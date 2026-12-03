@@ -110,6 +110,47 @@ func TestRequireSecureEndpoint(t *testing.T) {
 	}
 }
 
+func TestPlainHTTPGoesOnlyToTheBaseURLThatAllowsIt(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.BaseURL = "http://hey2-staging-app-01"
+
+	if err := cfg.RequireSecureEndpoint("http://hey2-staging-app-01/oauth/tokens"); err == nil {
+		t.Fatal("expected plain HTTP to be refused until it is allowed")
+	}
+
+	cfg.AllowPlainHTTP = true
+	if err := cfg.RequireSecureEndpoint("http://hey2-staging-app-01/oauth/tokens"); err != nil {
+		t.Fatalf("expected the base URL to be allowed plain HTTP, got %v", err)
+	}
+	for _, refused := range []string{
+		"http://hey2-staging-app-01:8080/oauth/tokens",
+		"http://example.com/oauth/tokens",
+		"ftp://hey2-staging-app-01/oauth/tokens",
+	} {
+		if err := cfg.RequireSecureEndpoint(refused); err == nil {
+			t.Errorf("expected %s to be refused", refused)
+		}
+	}
+
+	// An HTTPS base URL lets no plain HTTP through to its host.
+	cfg.BaseURL = "https://app.hey.com"
+	if err := cfg.RequireSecureEndpoint("http://app.hey.com/oauth/tokens"); err == nil {
+		t.Fatal("expected plain HTTP to an HTTPS base URL's host to be refused")
+	}
+	if err := (*Config)(nil).RequireSecureEndpoint("http://example.com"); err == nil {
+		t.Fatal("expected a nil Config to allow nothing more")
+	}
+}
+
+func TestAllowPlainHTTPFromTheEnvironment(t *testing.T) {
+	t.Setenv("HEY_ALLOW_PLAIN_HTTP", "1")
+	cfg := DefaultConfig()
+	cfg.LoadConfigFromEnv()
+	if !cfg.AllowPlainHTTP {
+		t.Fatal("expected HEY_ALLOW_PLAIN_HTTP=1 to allow plain HTTP")
+	}
+}
+
 func TestRedactHeaders(t *testing.T) {
 	h := http.Header{}
 	h.Set("Authorization", "Bearer secret")

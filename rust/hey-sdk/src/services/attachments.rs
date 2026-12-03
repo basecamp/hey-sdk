@@ -14,7 +14,7 @@ use crate::generated::types::{
 };
 use crate::http::header::AUTHORIZATION;
 use crate::http::{HeaderMap, HeaderName, HeaderValue, Method, Request};
-use crate::security::require_secure_endpoint;
+use crate::security::require_secure_endpoint_or;
 
 pub use crate::generated::services::attachments::*;
 
@@ -90,7 +90,7 @@ fn reserved(upload: DirectUpload) -> Result<DirectUpload, Error> {
 /// cannot be what runs the caller out of memory.
 async fn store(client: &Client, target: &DirectUploadTarget, content: Bytes) -> Result<(), Error> {
     let url = Url::parse(&target.url)?;
-    require_secure_endpoint(&url)
+    require_secure_endpoint_or(&url, client.plain_http_to())
         .map_err(|error| Error::usage(format!("unsafe attachment upload target: {error}")))?;
 
     let path = url.path().to_string();

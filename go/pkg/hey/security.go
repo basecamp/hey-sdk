@@ -164,9 +164,18 @@ func isLocalhost(rawURL string) bool {
 }
 
 // RequireSecureEndpoint validates that an endpoint URL is secure: HTTPS, or plain HTTP on
-// localhost. Localhost lets no other scheme through.
+// localhost. Localhost lets no other scheme through. Config.RequireSecureEndpoint also lets
+// plain HTTP through to a base URL that allows it.
 func RequireSecureEndpoint(rawURL string) error {
-	if u, err := url.Parse(rawURL); err == nil && strings.EqualFold(u.Scheme, "http") && isLocalhost(rawURL) {
+	return requireSecureEndpointOr(rawURL, "")
+}
+
+// requireSecureEndpointOr is RequireSecureEndpoint letting plain HTTP through to the origin
+// of plainHTTPTo too, which Config.AllowPlainHTTP names. The origin is scheme, host and port,
+// so an HTTPS base URL lets no plain HTTP through, and another port on its host is refused.
+func requireSecureEndpointOr(rawURL, plainHTTPTo string) error {
+	if u, err := url.Parse(rawURL); err == nil && strings.EqualFold(u.Scheme, "http") &&
+		(isLocalhost(rawURL) || (plainHTTPTo != "" && isSameOrigin(rawURL, plainHTTPTo))) {
 		return nil
 	}
 	return requireHTTPS(rawURL)

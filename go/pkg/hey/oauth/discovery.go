@@ -15,6 +15,16 @@ import (
 // Discoverer fetches OAuth 2.0 server configuration from discovery endpoints.
 type Discoverer struct {
 	httpClient *http.Client
+	config     *hey.Config
+}
+
+// ConfiguredBy is the discoverer letting plain HTTP through to the base URL of cfg, for the
+// issuer and the endpoints its metadata names, when cfg.AllowPlainHTTP is set. Every other
+// endpoint must still be HTTPS.
+func (d *Discoverer) ConfiguredBy(cfg *hey.Config) *Discoverer {
+	configured := *d
+	configured.config = cfg
+	return &configured
 }
 
 // NewDiscoverer creates a Discoverer with the given HTTP client, or http.DefaultClient's
@@ -43,7 +53,7 @@ func (d *Discoverer) Discover(ctx context.Context, baseURL string) (*Config, err
 		// The issuer stays out of the error, which is logged, as it may carry a password.
 		return nil, fmt.Errorf("OAuth issuer must be an absolute URL without a query, fragment or credentials")
 	}
-	if err := hey.RequireSecureEndpoint(baseURL); err != nil {
+	if err := d.config.RequireSecureEndpoint(baseURL); err != nil {
 		return nil, fmt.Errorf("OAuth issuer validation failed: %w", err)
 	}
 	// The well-known path goes between the host and the issuer's own path (RFC 8414 §3.1),
@@ -84,7 +94,7 @@ func (d *Discoverer) Discover(ctx context.Context, baseURL string) (*Config, err
 	if err := json.Unmarshal(body, &config); err != nil {
 		return nil, fmt.Errorf("parsing discovery response: %w", err)
 	}
-	if err := config.validate(baseURL); err != nil {
+	if err := config.validate(baseURL, d.config); err != nil {
 		return nil, err
 	}
 
@@ -103,7 +113,7 @@ func plainURL(rawURL string) (*url.URL, bool) {
 // is not used, which keeps one server from answering for another. Endpoints may sit on other
 // hosts, but every one must be HTTPS, with no credentials or fragment, and the three a client
 // needs must be there.
-func (c *Config) validate(issuer string) error {
+func (c *Config) validate(issuer string, config *hey.Config) error {
 	if c.Issuer == "" || c.AuthorizationEndpoint == "" || c.TokenEndpoint == "" {
 		return fmt.Errorf("incomplete discovery response: issuer, authorization_endpoint and token_endpoint are required")
 	}
@@ -115,7 +125,7 @@ func (c *Config) validate(issuer string) error {
 		if parsed, err := url.Parse(endpoint); err != nil || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" {
 			return fmt.Errorf("invalid discovery response: an endpoint is not an absolute URL without credentials or fragment")
 		}
-		if err := hey.RequireSecureEndpoint(endpoint); err != nil {
+		if err := config.RequireSecureEndpoint(endpoint); err != nil {
 			return fmt.Errorf("invalid discovery response: %w", err)
 		}
 	}
