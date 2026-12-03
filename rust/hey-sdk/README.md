@@ -252,6 +252,14 @@ operation rather than two, and how a changes feed whose 409 comes back as `full_
 reports an operation that ended the way the caller sees it, with the request hooks still
 hearing the 409.
 
+### The contract
+
+`hey_sdk::OPENAPI_JSON` is the OpenAPI document the crate was generated from, byte for byte,
+and its `info.version` is `hey_sdk::API_VERSION`. A server or a tool that depends on the crate
+can check its own answers against exactly the contract this crate version was built from — the
+fields it marks required among them — without fetching anything. It costs a binary nothing
+unless it is used.
+
 ### Pages
 
 Reads HEY paginates answer a `Page<T>`. It derefs to the response, and carries the next

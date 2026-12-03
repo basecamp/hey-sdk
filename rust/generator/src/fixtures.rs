@@ -684,3 +684,38 @@ fn the_marked_account_filter_is_left_to_the_transport_but_an_unmarked_one_is_not
     assert!(!file(&files, "services/boxes.rs").contains("filtered_account_id"));
     assert!(file(&files, "services/stages.rs").contains("filtered_account_id"));
 }
+
+/// The contract goes into the generated directory as written, whitespace and all, and a copy
+/// that no longer matches it fails `--check` by name.
+#[test]
+fn the_contract_is_copied_as_written_and_a_stale_copy_fails_the_check() {
+    let model = build(
+        json!({ "/boxes": read("ListBoxes", "Boxes", &[], &json_body("Box")) }),
+        box_schema(),
+        &["ListBoxes"],
+    )
+    .unwrap();
+    // Spacing serde_json would never write, so a parse and re-serialize would show.
+    let contract = "{ \"info\":{\"version\" : \"2026-01-01\"} }\n".to_string();
+    let files = crate::render_with_contract(&model, contract.clone());
+    assert!(
+        file(&files, "mod.rs")
+            .contains("pub const OPENAPI_JSON: &str = include_str!(\"openapi.json\");")
+    );
+
+    let target =
+        std::env::temp_dir().join(format!("hey-sdk-generator-fixture-{}", std::process::id()));
+    crate::write(&target, &files).unwrap();
+    let written = std::fs::read_to_string(target.join("openapi.json")).unwrap();
+    assert_eq!(written, contract, "the copy is the contract byte for byte");
+    crate::verify(&target, &files).unwrap();
+
+    std::fs::write(
+        target.join("openapi.json"),
+        contract.replace("2026-01-01", "2026-01-02"),
+    )
+    .unwrap();
+    let stale = crate::verify(&target, &files).unwrap_err();
+    let _ = std::fs::remove_dir_all(&target);
+    assert!(stale.contains("openapi.json"), "{stale}");
+}

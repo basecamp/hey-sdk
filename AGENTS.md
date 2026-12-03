@@ -65,7 +65,10 @@ retry loop reads each route's policy — `max` is Smithy's `maxAttempts`, the se
 and the client's own settings only lower the count and, but for `max_delay`, lengthen the
 waits (`max_delay` caps the policy's wait like any other, which is how a test suite winds the
 backoff down), so changing a policy in the model and regenerating is what changes what goes
-over the wire. An `unsigned` route (`x-hey-unsigned`) goes out without asking the auth
+over the wire. The generator also copies `openapi.json` byte for byte into
+`src/generated/openapi.json`, which the crate compiles in as `OPENAPI_JSON` beside `API_VERSION`,
+so a server or tool can check its answers against the exact contract a crate version was built
+from; `rs-check-drift` fails on a stale copy like any stale generated file. An `unsigned` route (`x-hey-unsigned`) goes out without asking the auth
 strategy, takes its 401 as the answer and skips the account scope, and a `no_redirect` route
 (`x-hey-no-redirect`) takes a 3xx as an error, body unread; a client built with the
 `NoCredentials` strategy sends only unsigned routes, refusing the rest as `auth_required`
