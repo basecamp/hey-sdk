@@ -396,6 +396,20 @@ class HttpTransport implements Transport {
         response.body?.cancel().catch(() => {});
         throw responseError(response, undefined);
       }
+      // No redirect is followed, so a 3xx is the answer in its status and Location, and its
+      // body is no part of it. Reading it anyway turned one cut off into a network failure,
+      // hiding the 303 that says an undo or a restore went through: a caller who tried the
+      // undo again would call back the next held message.
+      if (response.status >= 300 && response.status < 400 && response.status !== 304) {
+        response.body?.cancel().catch(() => {});
+        if (meta.emptyOn?.includes(response.status))
+          return {
+            data: undefined,
+            status: response.status,
+            headers: response.headers,
+          };
+        throw responseError(response, undefined);
+      }
       let text: string;
       try {
         text = await readBounded(response, this.maxBytes, signal);

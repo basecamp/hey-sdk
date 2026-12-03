@@ -352,6 +352,34 @@ describe("HEY transport", () => {
     expect(restore.requests[0]!.method).toBe("PUT");
     expect(restore.requests[0]!.url).toBe("https://app.hey.com/entries/77/status/active.json");
   });
+  it("keeps the 303 an undo or a restore answers with when its body is cut off", async () => {
+    // A body that fails part way must not turn the redirect into a network failure: the
+    // 303 is the write having gone through, and a caller who saw a failure might undo again.
+    const cutOff = (location: string) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("<html>"));
+            controller.error(new TypeError("terminated"));
+          },
+        }),
+        { status: 303, headers: { Location: location } },
+      );
+    const undo = mock([cutOff("/messages/77/edit")]);
+    await expect(
+      new HeyClient({ token: "secret", fetch: undo.fetch, maxRetries: 3 }).undoTopicSend({
+        path: { topicId: 9 },
+      }),
+    ).rejects.toMatchObject({ code: "api_error", httpStatus: 303, retryable: false });
+    expect(undo.requests).toHaveLength(1);
+    const restore = mock([cutOff("/topics/9")]);
+    await expect(
+      new HeyClient({ token: "secret", fetch: restore.fetch, maxRetries: 3 }).restoreEntry({
+        path: { entryId: 77 },
+      }),
+    ).rejects.toMatchObject({ code: "api_error", httpStatus: 303, retryable: false });
+    expect(restore.requests).toHaveLength(1);
+  });
   it.each([400, 503])(
     "never sends an undo again after a %s, whatever the client allows",
     async (status) => {
