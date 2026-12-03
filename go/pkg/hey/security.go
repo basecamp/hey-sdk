@@ -130,7 +130,8 @@ func resolveURL(base, target string) string {
 	return bu.ResolveReference(tu).String()
 }
 
-// normalizeHost returns the host with default ports stripped.
+// normalizeHost returns the host with default ports stripped. A port left on is joined as
+// net.JoinHostPort does, so an IPv6 host keeps its brackets: [::1]:8080 is not [::1:8080].
 func normalizeHost(u *url.URL) string {
 	host := u.Hostname()
 	port := u.Port()
@@ -141,7 +142,7 @@ func normalizeHost(u *url.URL) string {
 		(strings.EqualFold(u.Scheme, "http") && port == "80") {
 		return host
 	}
-	return host + ":" + port
+	return net.JoinHostPort(host, port)
 }
 
 // isLocalhost checks if a URL points to localhost (for test environments).
@@ -173,8 +174,9 @@ func RequireSecureEndpoint(rawURL string) error {
 // requireSecureEndpointOr is RequireSecureEndpoint letting plain HTTP through to the origin
 // of plainHTTPTo too, which Config.AllowPlainHTTP names. The origin is scheme, host and port,
 // so an HTTPS base URL lets no plain HTTP through, and another port on its host is refused.
+// A URL with no host, such as an opaque http:name, is never that origin.
 func requireSecureEndpointOr(rawURL, plainHTTPTo string) error {
-	if u, err := url.Parse(rawURL); err == nil && strings.EqualFold(u.Scheme, "http") &&
+	if u, err := url.Parse(rawURL); err == nil && strings.EqualFold(u.Scheme, "http") && u.Host != "" &&
 		(isLocalhost(rawURL) || (plainHTTPTo != "" && isSameOrigin(rawURL, plainHTTPTo))) {
 		return nil
 	}

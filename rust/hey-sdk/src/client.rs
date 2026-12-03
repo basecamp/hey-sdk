@@ -1843,7 +1843,9 @@ fn parse_base_url(config: &Config) -> Result<Url, Error> {
     let base_url = &config.base_url;
     let mut url = Url::parse(base_url)
         .map_err(|error| Error::usage(format!("base URL {base_url}: {error}")))?;
-    require_secure_endpoint_or(&url, config.plain_http_to().as_ref())?;
+    require_secure_endpoint_or(&url, config.plain_http_to().as_ref()).map_err(|error| {
+        error.with_hint("allow_plain_http, or HEY_ALLOW_PLAIN_HTTP, lets a base URL be plain HTTP")
+    })?;
     if !url.path().ends_with('/') {
         url.set_path(&format!("{}/", url.path()));
     }

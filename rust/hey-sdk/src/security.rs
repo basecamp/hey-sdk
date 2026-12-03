@@ -22,8 +22,7 @@ pub fn require_secure_endpoint_or(url: &Url, plain_http_to: Option<&Url>) -> Res
     if url.scheme() == "https" || (url.scheme() == "http" && plain_http_allowed) {
         Ok(())
     } else {
-        Err(Error::usage(format!("{url} must use HTTPS"))
-            .with_hint("HEY_ALLOW_PLAIN_HTTP lets plain HTTP through to the base URL"))
+        Err(Error::usage(format!("{url} must use HTTPS")))
     }
 }
 

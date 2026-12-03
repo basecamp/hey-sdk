@@ -43,7 +43,9 @@ func NewDiscoverer(httpClient *http.Client) *Discoverer {
 
 // Discover fetches the metadata the issuer at baseURL publishes (RFC 8414). The issuer must be
 // HTTPS, with no query, fragment or credentials, and is refused before anything is sent. The
-// metadata is used only when it names that same issuer and HTTPS endpoints for it.
+// metadata is used only when it names that same issuer and HTTPS endpoints for it. A
+// discoverer ConfiguredBy a hey.Config that sets AllowPlainHTTP also takes plain HTTP for the
+// issuer and endpoints on the config's base URL, and nowhere else.
 //
 // HEY publishes its metadata only at its canonical origin (https://app.hey.com), and answers
 // 404 on any other host; the endpoints it names are /oauth/authorizations/new and /oauth/tokens.
@@ -111,8 +113,8 @@ func plainURL(rawURL string) (*url.URL, bool) {
 
 // validate holds the metadata to RFC 8414 §3.3: it names the issuer it was asked for, or it
 // is not used, which keeps one server from answering for another. Endpoints may sit on other
-// hosts, but every one must be HTTPS, with no credentials or fragment, and the three a client
-// needs must be there.
+// hosts, but every one must be HTTPS, or plain HTTP on a base URL config allows it to, with
+// no credentials or fragment, and the three a client needs must be there.
 func (c *Config) validate(issuer string, config *hey.Config) error {
 	if c.Issuer == "" || c.AuthorizationEndpoint == "" || c.TokenEndpoint == "" {
 		return fmt.Errorf("incomplete discovery response: issuer, authorization_endpoint and token_endpoint are required")
