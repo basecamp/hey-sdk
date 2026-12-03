@@ -513,20 +513,24 @@ func (s *TopicsService) UndoSend(ctx context.Context, topicID int64) (entryID in
 	}
 
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, rerr := s.client.genClient().UndoTopicSendWithResponse(contextWithRedirectAsAnswer(ctx), topicID)
+		// The raw request, not UndoTopicSendWithResponse: that reads the body first, and a
+		// redirect whose body fails to arrive would report an undo that went through as
+		// failed, inviting a second undo that calls back the next held message.
+		resp, rerr := s.client.genClient().UndoTopicSend(contextWithRedirectAsAnswer(ctx), topicID)
 		if rerr != nil {
 			return rerr
 		}
-		if location, redirected := redirectAnswer(resp.HTTPResponse); redirected {
+		defer resp.Body.Close()
+		if location, redirected := redirectAnswer(resp); redirected {
 			entryID, _ = UndoneEntryID(location)
 			return nil
 		}
-		if resp.StatusCode() == http.StatusBadRequest {
+		if resp.StatusCode == http.StatusBadRequest {
 			nothing := ErrAPI(http.StatusBadRequest, "nothing to undo: the message was already sent, or none was held")
-			nothing.RequestID = resp.HTTPResponse.Header.Get("X-Request-Id")
+			nothing.RequestID = resp.Header.Get("X-Request-Id")
 			return nothing
 		}
-		return CheckResponse(resp.HTTPResponse)
+		return CheckResponse(resp)
 	})
 	return entryID, err
 }

@@ -252,3 +252,42 @@ func TestRedirectAsAnswerTakesOnlyACompletedWritesRedirect(t *testing.T) {
 		}
 	}
 }
+
+// brokenRedirect answers a 303 whose body is cut off: it promises more bytes than it sends
+// and drops the connection, so reading the body fails after the status has arrived.
+func brokenRedirect(location string) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", location)
+		w.Header().Set("Content-Length", "100")
+		w.WriteHeader(http.StatusSeeOther)
+		_, _ = w.Write([]byte("<html>"))
+		if conn, _, err := w.(http.Hijacker).Hijack(); err == nil {
+			_ = conn.Close()
+		}
+	}
+}
+
+// The redirect is the answer even when its body never arrives: the undo went through, and
+// reporting it as failed would invite a second undo that calls back the next held message.
+func TestTopicsService_UndoSendTakesTheRedirectBeforeItsBody(t *testing.T) {
+	client, requests := redirectingServer(t, brokenRedirect("/messages/77/edit"))
+
+	entryID, err := client.Topics().UndoSend(context.Background(), 9)
+	if err != nil {
+		t.Fatalf("expected the undo to stand, got %v", err)
+	}
+	if entryID != 77 {
+		t.Errorf("expected entry 77 called back, got %d", entryID)
+	}
+	if got := requests.Load(); got != 1 {
+		t.Errorf("expected one request, got %d", got)
+	}
+}
+
+func TestEntriesService_RestoreTakesTheRedirectBeforeItsBody(t *testing.T) {
+	client, _ := redirectingServer(t, brokenRedirect("/topics/9"))
+
+	if err := client.Entries().Restore(context.Background(), 77); err != nil {
+		t.Fatalf("expected the restore to stand, got %v", err)
+	}
+}

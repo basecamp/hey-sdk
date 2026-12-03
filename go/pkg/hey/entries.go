@@ -141,14 +141,16 @@ func (s *EntriesService) Restore(ctx context.Context, entryID int64) error {
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, err := s.client.genClient().RestoreEntryWithResponse(contextWithRedirectAsAnswer(ctx), entryID)
+		// The raw request, so the redirect is read before its body, which may fail to arrive.
+		resp, err := s.client.genClient().RestoreEntry(contextWithRedirectAsAnswer(ctx), entryID)
 		if err != nil {
 			return err
 		}
-		if _, redirected := redirectAnswer(resp.HTTPResponse); redirected {
+		defer resp.Body.Close()
+		if _, redirected := redirectAnswer(resp); redirected {
 			return nil
 		}
-		return CheckResponse(resp.HTTPResponse)
+		return CheckResponse(resp)
 	})
 }
 
