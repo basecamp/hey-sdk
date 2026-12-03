@@ -502,3 +502,29 @@ async fn the_audience_of_a_note_is_read_without_posting_one() {
     assert_eq!(private.visible_to, Some(vec![]));
     assert_eq!(private.collection_only, Some(true));
 }
+
+/// The redirect is the undo's answer even when its body cannot be read, here one past the
+/// client's cap: the undo went through, and calling it a failure would invite a second undo
+/// that calls back the next held message.
+#[tokio::test]
+async fn an_undo_takes_its_redirect_without_reading_the_body() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/topics/9/undo_send.json"))
+        .respond_with(
+            ResponseTemplate::new(303)
+                .insert_header("Location", "/messages/77/edit")
+                .set_body_string("x".repeat(4096)),
+        )
+        .mount(&server)
+        .await;
+    let client = builder(&server)
+        .max_response_body_bytes(64)
+        .build()
+        .unwrap();
+
+    let entry_id = client.topics().undo_topic_send(9).await.unwrap();
+
+    assert_eq!(entry_id, Some(77));
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+}
