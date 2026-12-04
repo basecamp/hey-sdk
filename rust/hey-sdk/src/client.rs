@@ -190,7 +190,8 @@ pub struct Response {
     pub status: StatusCode,
     /// The headers that came with it.
     pub headers: HeaderMap,
-    /// The body, read whole.
+    /// The body, read whole; empty, and never read, for a redirect the route takes as its
+    /// answer (`empty` is set), whose status and `Location` are the whole of it.
     pub body: Bytes,
     /// Where the answer came from, once any redirects were followed.
     pub url: Url,
@@ -221,6 +222,19 @@ impl std::panic::UnwindSafe for UnreadBody {}
 impl std::panic::RefUnwindSafe for UnreadBody {}
 
 impl Response {
+    /// A redirect the route takes for its answer, its body left unread.
+    fn unread_redirect(status: StatusCode, headers: HeaderMap, url: Url) -> Response {
+        Response {
+            status,
+            headers,
+            body: Bytes::new(),
+            url,
+            from_cache: false,
+            empty: true,
+            body_error: None,
+        }
+    }
+
     /// Why the body is empty, when HEY answered a write to a path the model does not cover
     /// with a success and its body could not then be read in full (lost mid-read, or past
     /// the size limit). The request took effect; see the field's notes on [`Response`].
@@ -1470,6 +1484,13 @@ impl Client {
                 &headers,
                 &[],
             ));
+        }
+
+        // A redirect the route takes for its answer is answered by its status and Location,
+        // so its body goes unread: one cut off or past the cap would otherwise report a write
+        // that went through as failed, and an undo sent again calls back the next held message.
+        if status.is_redirection() && operation.empty_on.contains(&status.as_u16()) {
+            return Ok(Response::unread_redirect(status, headers, final_url));
         }
 
         let bound = self.buffer_bound(operation);
