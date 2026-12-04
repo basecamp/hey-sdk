@@ -190,7 +190,8 @@ pub struct Response {
     pub status: StatusCode,
     /// The headers that came with it.
     pub headers: HeaderMap,
-    /// The body, read whole.
+    /// The body, read whole; empty, and never read, for a redirect the route takes as its
+    /// answer (`empty` is set), whose status and `Location` are the whole of it.
     pub body: Bytes,
     /// Where the answer came from, once any redirects were followed.
     pub url: Url,

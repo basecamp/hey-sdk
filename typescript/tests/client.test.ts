@@ -358,9 +358,16 @@ describe("HEY transport", () => {
     const cutOff = (location: string) =>
       new Response(
         new ReadableStream({
-          start(controller) {
+          // The first read gets part of the page and the next one fails, as a connection
+          // dropped mid-body does.
+          pull(controller) {
             controller.enqueue(new TextEncoder().encode("<html>"));
-            controller.error(new TypeError("terminated"));
+            return new Promise<void>((resolve) => {
+              setTimeout(() => {
+                controller.error(new TypeError("terminated"));
+                resolve();
+              }, 0);
+            });
           },
         }),
         { status: 303, headers: { Location: location } },

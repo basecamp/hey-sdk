@@ -146,11 +146,16 @@ func (s *EntriesService) Restore(ctx context.Context, entryID int64) error {
 		if err != nil {
 			return err
 		}
-		defer resp.Body.Close()
 		if _, redirected := redirectAnswer(resp); redirected {
+			_ = resp.Body.Close()
 			return nil
 		}
-		return CheckResponse(resp)
+		// Anything else is read by the generated parser, as UndoSend's is.
+		parsed, perr := generated.ParseRestoreEntryResponse(resp)
+		if perr != nil {
+			return perr
+		}
+		return CheckResponse(parsed.HTTPResponse)
 	})
 }
 

@@ -520,17 +520,23 @@ func (s *TopicsService) UndoSend(ctx context.Context, topicID int64) (entryID in
 		if rerr != nil {
 			return rerr
 		}
-		defer resp.Body.Close()
 		if location, redirected := redirectAnswer(resp); redirected {
+			_ = resp.Body.Close()
 			entryID, _ = UndoneEntryID(location)
 			return nil
 		}
-		if resp.StatusCode == http.StatusBadRequest {
+		// Anything else is read by the generated parser, whose read keeps a body the cap
+		// refused on the error, where errors.Is finds ErrResponseTooLarge.
+		parsed, perr := generated.ParseUndoTopicSendResponse(resp)
+		if perr != nil {
+			return perr
+		}
+		if parsed.StatusCode() == http.StatusBadRequest {
 			nothing := ErrAPI(http.StatusBadRequest, "nothing to undo: the message was already sent, or none was held")
-			nothing.RequestID = resp.Header.Get("X-Request-Id")
+			nothing.RequestID = parsed.HTTPResponse.Header.Get("X-Request-Id")
 			return nothing
 		}
-		return CheckResponse(resp)
+		return CheckResponse(parsed.HTTPResponse)
 	})
 	return entryID, err
 }

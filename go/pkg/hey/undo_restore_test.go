@@ -2,8 +2,10 @@ package hey
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -289,5 +291,31 @@ func TestEntriesService_RestoreTakesTheRedirectBeforeItsBody(t *testing.T) {
 
 	if err := client.Entries().Restore(context.Background(), 77); err != nil {
 		t.Fatalf("expected the restore to stand, got %v", err)
+	}
+}
+
+// An error answer still goes through the generated parser, so a body past the cap keeps
+// ErrResponseTooLarge on the error beside its status.
+func TestUndoAndRestoreKeepARefusedErrorBodysCause(t *testing.T) {
+	oversized404 := func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"error":"` + strings.Repeat("x", 4096) + `"}`))
+	}
+	client, _ := newCappedTestClient(t, oversized404)
+
+	_, err := client.Topics().UndoSend(context.Background(), 9)
+	assertRefusedNotFound(t, "UndoSend", err)
+	assertRefusedNotFound(t, "Restore", client.Entries().Restore(context.Background(), 77))
+}
+
+func assertRefusedNotFound(t *testing.T, name string, err error) {
+	t.Helper()
+	if !errors.Is(err, ErrResponseTooLarge) {
+		t.Errorf("%s: err = %v, want one that wraps ErrResponseTooLarge", name, err)
+	}
+	var apiErr *Error
+	if !errors.As(err, &apiErr) || apiErr.HTTPStatus != http.StatusNotFound {
+		t.Errorf("%s: err = %v, want the 404 it answered", name, err)
 	}
 }
