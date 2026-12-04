@@ -88,7 +88,7 @@ func (s *AttachmentsService) Upload(ctx context.Context, filename, contentType s
 	if upload == nil || upload.DirectUpload.Url == "" {
 		return nil, fmt.Errorf("HEY returned an empty attachment upload target")
 	}
-	if err := RequireSecureEndpoint(upload.DirectUpload.Url); err != nil {
+	if err := s.client.cfg.RequireSecureEndpoint(upload.DirectUpload.Url); err != nil {
 		return nil, fmt.Errorf("unsafe attachment upload target: %w", err)
 	}
 

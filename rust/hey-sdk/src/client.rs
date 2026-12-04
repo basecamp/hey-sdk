@@ -27,7 +27,7 @@ use crate::observability::{
 use crate::operation::Operation;
 use crate::pagination::Page;
 use crate::route::Route;
-use crate::security::{is_same_origin, require_secure_endpoint};
+use crate::security::{is_same_origin, require_secure_endpoint_or};
 use crate::services::boxes::BoxKinds;
 #[cfg(feature = "tracing")]
 use crate::trace::label;
@@ -423,7 +423,7 @@ impl ClientBuilder {
     /// The client, or a usage error for a builder without credentials, with no timeout, or
     /// with no pages to read.
     pub fn build(self) -> Result<Client, Error> {
-        let base_url = parse_base_url(&self.config.base_url)?;
+        let base_url = parse_base_url(&self.config)?;
         let auth = self.auth.ok_or_else(|| {
             Error::usage_with_hint(
                 "a token provider or auth strategy is required",
@@ -514,6 +514,15 @@ impl Client {
     /// Where HEY is, with the trailing slash every path is joined to.
     pub fn base_url(&self) -> &Url {
         &self.shared.base_url
+    }
+
+    /// The base URL when the config lets credentials go to it over plain HTTP.
+    pub(crate) fn plain_http_to(&self) -> Option<&Url> {
+        if self.config().allow_plain_http {
+            Some(self.base_url())
+        } else {
+            None
+        }
     }
 
     /// The linked account this client presents, or `None` for All Accounts.
@@ -1368,7 +1377,7 @@ impl Client {
                     .retryable());
                 }
                 Some(next) => {
-                    require_secure_endpoint(&next)?;
+                    require_secure_endpoint_or(&next, self.plain_http_to())?;
                     // The credentials come off on the way to another origin and do not go
                     // back on for a hop that returns: from here on nothing is signed.
                     if !is_same_origin(&next, &url) {
@@ -1830,10 +1839,13 @@ fn keeps_method(method: &Method, status: StatusCode) -> bool {
     }
 }
 
-fn parse_base_url(base_url: &str) -> Result<Url, Error> {
+fn parse_base_url(config: &Config) -> Result<Url, Error> {
+    let base_url = &config.base_url;
     let mut url = Url::parse(base_url)
         .map_err(|error| Error::usage(format!("base URL {base_url}: {error}")))?;
-    require_secure_endpoint(&url)?;
+    require_secure_endpoint_or(&url, config.plain_http_to().as_ref()).map_err(|error| {
+        error.with_hint("allow_plain_http, or HEY_ALLOW_PLAIN_HTTP, lets a base URL be plain HTTP")
+    })?;
     if !url.path().ends_with('/') {
         url.set_path(&format!("{}/", url.path()));
     }
@@ -2532,13 +2544,29 @@ mod tests {
 
     #[test]
     fn base_url_must_be_https_or_local() {
-        assert!(parse_base_url("https://app.hey.com").is_ok());
-        assert!(parse_base_url("http://127.0.0.1:3000").is_ok());
+        let parsed = |base_url: &str| parse_base_url(&Config::default().with_base_url(base_url));
+
+        assert!(parsed("https://app.hey.com").is_ok());
+        assert!(parsed("http://127.0.0.1:3000").is_ok());
         assert_eq!(
-            parse_base_url("http://evil.example.com")
-                .unwrap_err()
-                .code(),
+            parsed("http://evil.example.com").unwrap_err().code(),
             crate::ErrorCode::Usage
+        );
+    }
+
+    #[test]
+    fn a_base_url_off_this_machine_may_be_plain_http_only_when_allowed() {
+        let config = Config::default().with_base_url("http://hey2-staging-app-01");
+
+        assert_eq!(
+            crate::ErrorCode::Usage,
+            parse_base_url(&config).unwrap_err().code()
+        );
+        assert_eq!(
+            "http://hey2-staging-app-01/",
+            parse_base_url(&config.with_plain_http_allowed(true))
+                .unwrap()
+                .as_str()
         );
     }
 }

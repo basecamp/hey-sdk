@@ -302,8 +302,8 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 		}
 	}
 
-	if c.cfg.BaseURL != "" && !isLocalhost(c.cfg.BaseURL) {
-		if err := requireHTTPS(c.cfg.BaseURL); err != nil {
+	if c.cfg.BaseURL != "" {
+		if err := c.cfg.RequireSecureEndpoint(c.cfg.BaseURL); err != nil {
 			panic("hey: base URL must use HTTPS: " + c.cfg.BaseURL)
 		}
 	}
