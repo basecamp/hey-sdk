@@ -355,7 +355,15 @@ class HttpTransport implements Transport {
         Accept: meta.responseMediaType ?? "application/json",
         "User-Agent": this.options.userAgent ?? USER_AGENT,
       });
-      if (token) headers.set("Authorization", `Bearer ${token.value}`);
+      if (token) {
+        try {
+          headers.set("Authorization", `Bearer ${token.value}`);
+        } catch {
+          // Headers refuses a value carrying CR, LF or NUL with a TypeError that
+          // quotes the value, so the refusal is passed on without it.
+          throw new HeyError("auth_required", "access token is not a valid header value");
+        }
+      }
       if (encoded !== undefined)
         headers.set("Content-Type", "application/json");
       const cacheKey = `${token ? createHash("sha256").update(token.value).digest("hex") : "unsigned"} ${url.href}`;
