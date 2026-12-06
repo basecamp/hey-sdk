@@ -296,6 +296,52 @@ async fn a_hops_refusal_carries_its_status_alone() {
     }
 }
 
+/// A redirect back to the very URL asked for is still a hop: what answers it is whatever
+/// handled the redirected request, so its refusal carries its status alone too.
+#[tokio::test]
+async fn a_redirect_to_the_same_url_still_refuses_by_status_alone() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/boxes.json"))
+        .respond_with(
+            ResponseTemplate::new(302)
+                .insert_header("Location", format!("{}/boxes.json", server.uri())),
+        )
+        .up_to_n_times(1)
+        .with_priority(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/boxes.json"))
+        .respond_with(
+            ResponseTemplate::new(422)
+                .set_body_json(json!({"errors": ["signature distinctive-secret expired"]})),
+        )
+        .with_priority(2)
+        .mount(&server)
+        .await;
+
+    let refused = client(&server).boxes().list().await.unwrap_err();
+
+    assert_eq!(refused.http_status(), Some(422));
+    assert_eq!(
+        server.received_requests().await.unwrap().len(),
+        2,
+        "the hop was followed"
+    );
+    assert_eq!(refused.body(), None, "the hop's body is not kept");
+    for text in [
+        refused.to_string(),
+        format!("{refused:?}"),
+        refused.hint().unwrap_or_default().to_string(),
+    ] {
+        assert!(
+            !text.contains("distinctive-secret"),
+            "the signature leaked into {text}"
+        );
+    }
+}
+
 /// The bytes go out on the client's own HTTP client, so whatever the caller configured it
 /// with — a proxy, a certificate, the headers below standing in for both — reaches the
 /// storage service too. Only the HEY credentials are held back.

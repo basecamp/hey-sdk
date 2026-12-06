@@ -854,6 +854,7 @@ impl Client {
                 operation,
                 &url,
                 answered.url,
+                answered.redirected,
                 answered.response,
                 answered.cached,
             )
@@ -1071,6 +1072,7 @@ impl Client {
                         return Ok(Answered {
                             url: received.url,
                             response: received.response,
+                            redirected: received.redirected,
                             cached,
                             sending,
                             duration,
@@ -1463,6 +1465,7 @@ impl Client {
         operation: &Operation,
         url: &Url,
         final_url: Url,
+        redirected: bool,
         response: HttpResponse<Body>,
         cached: Option<(String, CachedResponse)>,
     ) -> Result<Response, Error> {
@@ -1570,13 +1573,13 @@ impl Client {
             })
         } else {
             // A hop's refusal is a document from wherever the redirect pointed — a storage
-            // service, which can echo the signature it refused — so it carries its status alone.
-            let answered_by_hey = final_url == *url;
+            // service, which can echo the signature it refused — so it carries its status alone,
+            // even when the redirect led back to the URL asked for.
             Err(Error::from_response(
                 status,
                 &operation.method,
                 &headers,
-                if answered_by_hey { &body } else { &[] },
+                if redirected { &[] } else { &body },
             ))
         }
     }
@@ -1745,6 +1748,8 @@ struct Received {
 struct Answered {
     url: Url,
     response: HttpResponse<Body>,
+    /// Whether a redirect was followed to reach the answer, even back to the URL asked for.
+    redirected: bool,
     cached: Option<(String, CachedResponse)>,
     sending: Sending,
     duration: Duration,
