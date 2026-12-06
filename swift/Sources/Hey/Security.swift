@@ -88,6 +88,41 @@ func redactURLs(_ text: String) -> String {
     return urlInText.stringByReplacingMatches(in: text, range: range, withTemplate: "$1$2")
 }
 
+/// A transport failure rebuilt from parts the SDK chooses. `URLError` carries the URL it failed on
+/// in its `userInfo` — the failing URL, its string twin, and whatever description the transport
+/// wrote around it — and every rendering of the error prints all of it, query included: on an
+/// upload, the storage service's signed URL. The rebuilt error keeps the code alone, so a
+/// cancellation or a timeout classifies as it did, and names the failing URL by its origin and
+/// path when it is on `apiOrigin` and carries no userinfo — HEY's own path, the token riding in
+/// the header — and by its origin alone anywhere else, since a storage service can sign the path
+/// as readily as the query. Never its query, userinfo or fragment. Any other error passes through.
+func projectedTransportError(_ error: any Error, apiOrigin: URL) -> any Error {
+    guard let urlError = error as? URLError else { return error }
+    var userInfo: [String: Any] = [:]
+    let failing = urlError.failingURL
+        ?? (urlError.userInfo[NSURLErrorFailingURLStringErrorKey] as? String).flatMap(parseAbsoluteURL)
+    if let failing {
+        let onAPI = isSameOrigin(failing, apiOrigin) && failing.user == nil && failing.password == nil
+        if let projected = projectedURL(failing, keepPath: onAPI) {
+            userInfo[NSURLErrorFailingURLErrorKey] = projected
+            userInfo[NSURLErrorFailingURLStringErrorKey] = projected.absoluteString
+        }
+    }
+    return URLError(urlError.code, userInfo: userInfo)
+}
+
+/// A URL cut back to its scheme, host and port, and its path when `keepPath`: never its userinfo,
+/// query or fragment.
+func projectedURL(_ url: URL, keepPath: Bool) -> URL? {
+    guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+    components.user = nil
+    components.password = nil
+    components.query = nil
+    components.fragment = nil
+    if !keepPath { components.path = "" }
+    return components.url
+}
+
 /// A `Location` as an error may name it: the path alone, with no userinfo, query or fragment,
 /// since a signed query is what a redirect target is likeliest to carry.
 func redactLocation(_ location: String) -> String {
