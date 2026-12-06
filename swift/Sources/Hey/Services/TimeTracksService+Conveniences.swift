@@ -34,7 +34,7 @@ extension TimeTracksService {
         let body = UpdateTimeTrackRequestContent(
             calendarTimeTrack: UpdateTimeTrackPayload(
                 categoryTitle: categoryTitle.flatMap { $0.isEmpty ? nil : $0 },
-                endsAt: nowISO8601()))
+                endsAt: Date()))
         var operation = try client.operation(Routes.updateTimeTrack, [timeTrackId])
         operation.operationName("StopTimeTrack")
         operation.resourceId(timeTrackId)

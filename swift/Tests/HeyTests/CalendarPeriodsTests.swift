@@ -5,8 +5,9 @@ import XCTest
 
 final class CalendarPeriodsTests: XCTestCase {
     func testCalendarPeriodsAreReadByTheDateTheyAreDrawnFrom() async throws {
-        let period = #"{"starts_at":"2026-09-15","ends_at":"2026-09-15","kind":"day","recordings":{}}"#
-        let year = #"{"starts_at":"2026-01-01","ends_at":"2026-12-31","kind":"year","padding_days_count":3,"days":[],"spanned_events":[]}"#
+        // HEY writes a period's bounds as instants (`day.starts_at.utc`), which the model types as such.
+        let period = #"{"starts_at":"2026-09-15T00:00:00.000Z","ends_at":"2026-09-15T23:59:59.999Z","kind":"day","recordings":{}}"#
+        let year = #"{"starts_at":"2026-01-01T00:00:00.000Z","ends_at":"2026-12-31T23:59:59.999Z","kind":"year","padding_days_count":3,"days":[],"spanned_events":[]}"#
         let hey = mockHey(ok(period), ok(#"{"days":[\#(period)]}"#), ok(period), ok(#"{"weeks":[]}"#), ok(year))
         let client = try hey.client()
         _ = try await client.calendarPeriods.day(date: "now")

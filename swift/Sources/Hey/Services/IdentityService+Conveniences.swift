@@ -38,21 +38,19 @@ public enum Weekday: Int, Sendable, Equatable, CaseIterable {
     }
 }
 
-/// The clock HEY renders times on.
-public enum TimeFormat: String, Sendable, Equatable, CaseIterable {
-    /// A 12-hour clock, HEY's `twelve_hour`.
-    case twelveHour = "twelve_hour"
-    /// A 24-hour clock, HEY's `twenty_four_hour`.
-    case twentyFourHour = "twenty_four_hour"
-
+/// The clock HEY renders times on: the generated open enum ``TimeFormat``, with the reading a
+/// caller's own input goes through.
+extension TimeFormat {
     /// The format as HEY's identity names it.
     public var wire: String { rawValue }
 
-    /// Reads a format as HEY writes it.
+    /// Reads a format a caller wrote, refusing one this SDK does not know: a caller asks for one
+    /// of the clocks there are. What HEY answers is read as it is, known or not.
     ///
     /// - Throws: ``HeyError/usage(message:hint:)`` for anything else.
     public static func parse(_ source: String) throws -> TimeFormat {
-        guard let format = TimeFormat(rawValue: source) else {
+        let format = TimeFormat(rawValue: source)
+        guard format.isKnown else {
             throw HeyError.usage(message: "time format \"\(source)\" is neither \"twelve_hour\" nor \"twenty_four_hour\"")
         }
         return format
@@ -87,25 +85,12 @@ extension IdentityService {
     }
 
     /// Sets whether HEY renders times on a 12-hour or a 24-hour clock, and answers the format HEY
-    /// stored. A stored format that is neither is HEY's answer failing to read, not a mistake of
-    /// the caller's, so it is an API error, heard by the hooks as the caller gets it.
-    ///
-    /// - Throws: ``HeyError/api(message:httpStatus:retryable:detail:)`` when HEY answers a format
-    ///   that is neither.
+    /// stored. ``TimeFormat`` is an open enum, so a format HEY stores that this SDK does not know
+    /// yet comes back as it is (`isUnknown`, its `rawValue` as HEY wrote it) rather than failing
+    /// the read, as Go's `UpdateTimeFormat` answers it.
     public func setTimeFormat(_ format: TimeFormat) async throws -> TimeFormat {
         var operation = try client.operation(Routes.updateTimeFormat, [])
         try operation.json(UpdateTimeFormatRequestContent(twentyFourHourTimeFormat: format == .twentyFourHour))
-        operation.quiet()
-        let client = self.client
-        let request = operation
-        return try await client.asOperation(operation.info) {
-            let stored = try await client.send(request, as: UpdateTimeFormatResponseContent.self)
-            guard let format = TimeFormat(rawValue: stored.timeFormat) else {
-                throw HeyError.api(
-                    message: "time format \"\(stored.timeFormat)\" is neither \"twelve_hour\" nor \"twenty_four_hour\"",
-                    httpStatus: nil, retryable: false, detail: ErrorDetail())
-            }
-            return format
-        }
+        return try await client.send(operation, as: UpdateTimeFormatResponseContent.self).timeFormat
     }
 }

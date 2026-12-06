@@ -25,6 +25,15 @@ struct Schema {
 enum Shape {
     case structure(fields: [Field], polymorphic: Polymorphic?)
     case alias(FieldType)
+    /// An open enum (`x-hey-open-enum`): a value type over the wire string with a constant for
+    /// each value the model names, in the model's order.
+    case openEnum([OpenEnumValue])
+}
+
+/// A value an open enum names, and the constant it is held under.
+struct OpenEnumValue: Equatable {
+    let value: String
+    let identifier: String
 }
 
 /// A schema with a discriminator: each variant is named by the model, and matched by every
@@ -167,7 +176,9 @@ private func buildSchemas(_ openapi: JSON, _ naming: Naming) throws -> [Schema] 
     return try components.sorted { $0.0 < $1.0 }.map { schemaName, schema in
         let name = naming.type(for: schemaName)
         let shape: Shape
-        if let properties = schema["properties"] {
+        if schema["enum"] != nil {
+            shape = .openEnum(try openEnumValues(name, schema))
+        } else if let properties = schema["properties"] {
             let required = Set(schema["required"]?.array?.compactMap(\.string) ?? [])
             guard let members = properties.object else {
                 throw GeneratorError("\(name).properties is not an object")
@@ -183,9 +194,20 @@ private func buildSchemas(_ openapi: JSON, _ naming: Naming) throws -> [Schema] 
                     boxed: kind == .named(name)
                 )
             }
+            for field in fields {
+                if let nested = nestedInstant(field.kind) {
+                    throw GeneratorError(
+                        "\(name).\(field.wireName): \(nested) holds instants in a collection, which a model's own coding cannot reach; only a member that is one instant is typed")
+                }
+            }
             shape = .structure(fields: fields, polymorphic: try polymorphic(schemaName, schema))
         } else {
-            shape = .alias(try fieldType(schemaName, schema, naming))
+            let kind = try fieldType(schemaName, schema, naming)
+            if kind == .dateTime || nestedInstant(kind) != nil {
+                throw GeneratorError(
+                    "\(name): an alias of instants is decoded by the coder's date strategy, not by a model; declare the instant as a member")
+            }
+            shape = .alias(kind)
         }
         return Schema(name: name, description: schema["description"]?.string, shape: shape)
     }
@@ -216,12 +238,18 @@ private func fieldType(_ name: String, _ property: JSON, _ naming: Naming) throw
     if let reference = property["$ref"]?.string {
         return .named(naming.type(for: try referenceName(reference)))
     }
+    if property["enum"] != nil {
+        throw GeneratorError(
+            "\(name): an inline enum has no type to name; declare it as a component schema with \(openEnumMarker): true")
+    }
     let format = property["format"]?.string
     switch property["type"]?.string {
     case "string":
         if property["x-hey-sensitive"] != nil { return .sensitiveString }
-        if format == "date-time" || name.hasSuffix("_at") { return .dateTime }
-        if format == "date" || name.hasSuffix("_on") { return .date }
+        // The declared format alone decides: a member named `starts_at` that the model types
+        // as a day is a day, and one named `_at` with no format is a string.
+        if format == "date-time" { return .dateTime }
+        if format == "date" { return .date }
         return .string
     case "boolean":
         return .bool
@@ -237,6 +265,77 @@ private func fieldType(_ name: String, _ property: JSON, _ naming: Naming) throw
     case let other:
         throw GeneratorError("\(name): unsupported schema type \(other ?? "none")")
     }
+}
+
+/// A collection type that holds instants (`[Date]`, `[String: Date]`), named as Swift spells it,
+/// or nil. A `Date` member is decoded by its model's own coding, whatever date strategy the
+/// coder carries; one inside a collection would fall back to the coder's, so it is refused.
+private func nestedInstant(_ kind: FieldType) -> String? {
+    switch kind {
+    case let .list(inner), let .map(inner):
+        return containsInstant(inner) ? swiftType(kind) : nil
+    default:
+        return nil
+    }
+}
+
+private func containsInstant(_ kind: FieldType) -> Bool {
+    switch kind {
+    case .dateTime: return true
+    case let .list(inner), let .map(inner): return containsInstant(inner)
+    default: return false
+    }
+}
+
+/// Member names an open enum declares besides its constants: a constant spelled like one would
+/// not compile, or would shadow it.
+private let openEnumReservedMembers: Set<String> = [
+    "allKnown", "rawValue", "description", "isKnown", "isUnknown", "hashValue", "init", "self", "Type", "Protocol",
+]
+
+/// The values of an open enum and their constants. Every enum is open: one without the marker,
+/// with values that are not strings, with none, or whose values would name the same constant is
+/// refused, since renaming one to dodge a collision would make a constant's name depend on what
+/// else is in the list.
+func openEnumValues(_ name: String, _ schema: JSON) throws -> [OpenEnumValue] {
+    guard schema[openEnumMarker] == .bool(true) else {
+        throw GeneratorError(
+            "\(name): enum schema without \(openEnumMarker): true (a JSON boolean); every enum is open, and this generator emits no closed one")
+    }
+    guard schema["type"] == .string("string") else {
+        throw GeneratorError("\(name): an open enum must be of type string")
+    }
+    guard let elements = schema["enum"]?.array, !elements.isEmpty else {
+        throw GeneratorError("\(name): an open enum needs at least one value")
+    }
+    var seen: [String: String] = [:]
+    var out: [OpenEnumValue] = []
+    for element in elements {
+        guard let value = element.string else { throw GeneratorError("\(name): an open enum's values must be strings") }
+        let id = try enumCaseIdentifier(name, value)
+        if openEnumReservedMembers.contains(id) {
+            throw GeneratorError("\(name): value \"\(value)\" names the constant \(id), which the open enum declares itself")
+        }
+        if let other = seen[id] {
+            throw GeneratorError("\(name): values \"\(other)\" and \"\(value)\" both name the constant \(id)")
+        }
+        seen[id] = value
+        out.append(OpenEnumValue(value: value, identifier: id))
+    }
+    return out
+}
+
+/// The constant for an enum's wire value: the value split on every character that is not an
+/// ASCII letter or digit, then lower camel case — `twenty_four_hour` is `twentyFourHour`,
+/// `Calendar::Event` is `calendarEvent`. A leading digit gets a `_` prefix.
+func enumCaseIdentifier(_ name: String, _ value: String) throws -> String {
+    let parts = value.split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.map(String.init)
+    guard let first = parts.first else {
+        throw GeneratorError("\(name): value \"\(value)\" has no letters or digits to name a constant after")
+    }
+    let id = (first.first.map { $0.lowercased() + first.dropFirst() } ?? first)
+        + parts.dropFirst().map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
+    return id.first?.isNumber == true ? "_" + id : id
 }
 
 private func buildServices(_ openapi: JSON, _ behavior: JSON, _ naming: Naming) throws -> [Service] {
@@ -466,6 +565,7 @@ private func checkReferences(_ schemas: [Schema], _ services: [Service]) throws 
         switch schema.shape {
         case let .structure(fields, _): mentioned = fields.map(\.kind)
         case let .alias(kind): mentioned = [kind]
+        case .openEnum: mentioned = []
         }
         for kind in mentioned {
             if let name = kind.named, !known.contains(name) {
