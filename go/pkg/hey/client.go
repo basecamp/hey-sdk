@@ -202,8 +202,11 @@ type ClientOption func(*Client)
 // accepts then gets the cleanup every client's hops get: a hop off the origin goes out
 // without the credentials, and no hop carries the validator of the URL asked for. Its
 // transport is kept too, beneath the one that holds the credentials back from such a hop
-// at the wire, past anything a Jar adds. WithTransport keeps all of what the built client
-// carries and swaps only the transport underneath.
+// at the wire, past anything a Jar adds. That transport only ever carries requests to HEY's
+// own origin: a redirect from HEY to another origin is refused, the 3xx the answer, and the
+// storage hops of a blob download and an attachment upload go out on a transport the SDK
+// builds. WithTransport keeps all of what the built client carries and swaps only the
+// transport underneath.
 func WithHTTPClient(c *http.Client) ClientOption {
 	return func(client *Client) {
 		client.httpClient = c
@@ -271,19 +274,25 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 		// decides each hop and is followed by the SDK's own cleanup of the hops it
 		// accepts, and for its transport, which the credential strip wraps. The copy
 		// keeps the caller's client as it was, since the same one may be in use elsewhere.
+		//
+		// A transport of the caller's may add a credential to whatever it sends, as
+		// oauth2.Transport does, beneath the strip and out of its reach. So a chain that
+		// leaves the origin never goes through it: an API request's hop off the origin is
+		// refused, and the storage hops (a blob download's signed URL, the attachment
+		// upload's PUT) go on a transport the SDK builds.
 		supplied := *c.httpClient
-		supplied.CheckRedirect = redirectPolicy(c.httpClient.CheckRedirect)
-		transport := c.httpClient.Transport
-		if transport == nil {
-			transport = http.DefaultTransport
+		callerTransport := c.httpClient.Transport != nil
+		supplied.CheckRedirect = redirectPolicy(c.httpClient.CheckRedirect, callerTransport)
+		strip := &credentialStrippingTransport{inner: c.httpClient.Transport}
+		if !callerTransport {
+			strip.inner = http.DefaultTransport
+		} else {
+			strip.offOrigin = newDefaultTransport()
 		}
-		supplied.Transport = &credentialStrippingTransport{inner: transport}
+		supplied.Transport = strip
 		c.httpClient = &supplied
 	} else {
-		transport := c.httpOpts.Transport
-		if transport == nil {
-			transport = newDefaultTransport()
-		}
+		callerTransport := c.httpOpts.Transport != nil
 
 		// The cap sits inside the logging transport, so logging and hooks see every round
 		// trip, and outside the transport that negotiated the encoding, so it counts the
@@ -291,14 +300,24 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 		// all, on the request as net/http hands it over: a hook may give the chain beneath
 		// a context of its own, and the redirect state the strip reads must not be lost
 		// with the one it replaced.
-		transport = &bodyLimitTransport{inner: transport, limit: c.httpOpts.responseBodyLimit(), apiOrigin: c.cfg.BaseURL}
-		transport = &loggingTransport{inner: transport, client: c}
-		transport = &credentialStrippingTransport{inner: transport}
+		layered := func(base http.RoundTripper) http.RoundTripper {
+			base = &bodyLimitTransport{inner: base, limit: c.httpOpts.responseBodyLimit(), apiOrigin: c.cfg.BaseURL}
+			return &loggingTransport{inner: base, client: c}
+		}
+		strip := &credentialStrippingTransport{}
+		if callerTransport {
+			// WithTransport's transport carries API requests alone; a chain off the
+			// origin goes on the SDK's own, under the same cap, logging and hooks.
+			strip.inner = layered(c.httpOpts.Transport)
+			strip.offOrigin = layered(newDefaultTransport())
+		} else {
+			strip.inner = layered(newDefaultTransport())
+		}
 
 		c.httpClient = &http.Client{
 			Timeout:       c.httpOpts.Timeout,
-			Transport:     transport,
-			CheckRedirect: redirectPolicy(nil),
+			Transport:     strip,
+			CheckRedirect: redirectPolicy(nil, callerTransport),
 		}
 	}
 
@@ -333,13 +352,13 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 // the credentials the strategy set, as does every hop after it, whether or not it comes
 // back. The strip is made again at the transport, since net/http adds a Jar's cookies to
 // the hop only after this has run.
-func redirectPolicy(next func(req *http.Request, via []*http.Request) error) func(req *http.Request, via []*http.Request) error {
+func redirectPolicy(next func(req *http.Request, via []*http.Request) error, callerTransport bool) func(req *http.Request, via []*http.Request) error {
 	return func(req *http.Request, via []*http.Request) error {
 		// An operation that follows no redirect takes the 3xx for its answer, whatever the
 		// caller's policy would decide: its body carries secrets a 307 or 308 would carry
 		// to the Location.
 		if operationMetadataOf(req).NoRedirect || redirectIsAnswer(req.Context()) {
-			return http.ErrUseLastResponse
+			return refuseHop(req)
 		}
 		if next != nil {
 			if err := next(req, via); err != nil {
@@ -347,6 +366,12 @@ func redirectPolicy(next func(req *http.Request, via []*http.Request) error) fun
 			}
 		} else if len(via) >= 10 {
 			return fmt.Errorf("stopped after 10 redirects")
+		}
+		// The SDK's own refusals judge the hop as it will be sent, after the caller's
+		// policy has had its say; each surfaces the 3xx as the answer, an api_error
+		// carrying its status, rather than an error naming the Location.
+		if len(via) > 0 && !hopAllowed(req, via, callerTransport) {
+			return refuseHop(req)
 		}
 		// A send without a state of its own — the attachment upload's PUT to storage — is
 		// given one on its first hop, and every later hop takes over the hop before's:
@@ -376,6 +401,41 @@ func redirectPolicy(next func(req *http.Request, via []*http.Request) error) fun
 		}
 		return nil
 	}
+}
+
+// hopAllowed reports whether the SDK follows a redirect to req, given the chain so far.
+// It refuses a hop to a scheme other than http or https, a hop from https down to plain
+// http on any hop of the chain (a 307 or 308 would resend the body in the clear), and a
+// Location carrying userinfo on any origin, which net/http turns into Basic Authorization
+// after this policy has run, out of the strip's reach and into what hooks and logs
+// render. Under a transport of the caller's, which may add a credential the strip
+// cannot see, an API request's hop off the origin is refused too; a storage hop (a
+// request the hooks see projected, as a blob download is) is followed on the SDK's own
+// transport instead (credentialStrippingTransport.offOrigin).
+func hopAllowed(req *http.Request, via []*http.Request, callerTransport bool) bool {
+	previous := via[len(via)-1].URL
+	scheme := strings.ToLower(req.URL.Scheme)
+	switch {
+	case scheme != "https" && scheme != "http":
+		return false
+	case strings.EqualFold(previous.Scheme, "https") && scheme == "http":
+		return false
+	case req.URL.User != nil:
+		return false
+	case callerTransport && !isProjectedRequest(req.Context()) && !isSameOrigin(req.URL.String(), via[0].URL.String()):
+		return false
+	}
+	return true
+}
+
+// refuseHop declines a hop, making its 3xx the answer. net/http has already reopened the
+// body of a 307 or 308 for the hop, and returns without closing it when the hop is
+// declined, so it is closed here: a file or a caller's stream would otherwise stay open.
+func refuseHop(req *http.Request) error {
+	if req.Body != nil && req.Body != http.NoBody {
+		_ = req.Body.Close()
+	}
+	return http.ErrUseLastResponse
 }
 
 // refreshCredentials renews what the next request will authenticate with, and reports

@@ -2,6 +2,7 @@ package hey
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"slices"
 	"time"
@@ -133,7 +134,10 @@ func WithMaxPages(n int) ClientOption {
 
 // WithTransport sets a custom HTTP transport. The SDK still wraps it with its own
 // response body cap, logging and hooks; WithHTTPClient is the option that replaces all of
-// that.
+// that. It only ever carries requests to HEY's own origin: a redirect from HEY to another
+// origin is refused, the 3xx the answer, and the storage hops of a blob download and an
+// attachment upload go out, without credentials, on a transport the SDK builds, since a
+// transport that adds credentials of its own would add them beneath the SDK's strip.
 func WithTransport(t http.RoundTripper) ClientOption {
 	return func(c *Client) {
 		c.httpOpts.Transport = t
@@ -164,8 +168,22 @@ func (r *retryableError) Unwrap() error {
 }
 
 // newDefaultTransport creates an HTTP transport with sensible defaults.
+// It clones http.DefaultTransport to keep its proxy, HTTP/2, dial and TLS settings; a
+// program that replaced http.DefaultTransport with a RoundTripper of its own gets
+// net/http's stock settings instead of a panic.
 func newDefaultTransport() http.RoundTripper {
-	t := http.DefaultTransport.(*http.Transport).Clone()
+	var t *http.Transport
+	if stock, ok := http.DefaultTransport.(*http.Transport); ok && stock != nil {
+		t = stock.Clone()
+	} else {
+		t = &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			DialContext:           (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			ForceAttemptHTTP2:     true,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ExpectContinueTimeout: 1 * time.Second,
+		}
+	}
 	t.MaxIdleConns = 100
 	t.MaxIdleConnsPerHost = 10
 	t.IdleConnTimeout = 90 * time.Second
@@ -294,8 +312,15 @@ func noteSigning(req *http.Request, signedUnder generation, signedWith string) {
 // of the same host — another origin — would carry them. Every client gets one, outermost,
 // on the request as net/http hands it over and before anything beneath can replace the
 // context the redirect state is read from.
+//
+// offOrigin, when set, is the transport such a chain goes on instead of inner: inner is
+// then a transport of the caller's, which may add a credential of its own to whatever it
+// sends (an oauth2.Transport sets Authorization on every request), beneath this strip and
+// out of its reach. The SDK builds offOrigin, so nothing it sends carries more than the
+// strip left.
 type credentialStrippingTransport struct {
-	inner http.RoundTripper
+	inner     http.RoundTripper
+	offOrigin http.RoundTripper
 }
 
 // RoundTrip sends the request as it is unless the chain it belongs to has left the origin,
@@ -311,6 +336,9 @@ func (t *credentialStrippingTransport) RoundTrip(req *http.Request) (*http.Respo
 	stripped.Header.Del("Authorization")
 	for _, name := range state.credentialHeaders {
 		stripped.Header.Del(name)
+	}
+	if t.offOrigin != nil {
+		return t.offOrigin.RoundTrip(stripped)
 	}
 	return t.inner.RoundTrip(stripped)
 }

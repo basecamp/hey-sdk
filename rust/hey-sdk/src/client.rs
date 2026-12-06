@@ -1368,10 +1368,13 @@ impl Client {
                 request.body().clone(),
             );
             let response = self.shared.http.send(request).await?;
+            // A hop from https down to plain http is never taken, on any hop of the chain: a
+            // 307 or 308 would resend the body in the clear. The 3xx is the answer, an error
+            // carrying its status, as for a route that follows no redirect.
             let next = if operation.capture_redirects || !follows_redirects(operation) {
                 None
             } else {
-                redirect_target(&url, &response)
+                redirect_target(&url, &response).filter(|next| !is_downgrade(&url, next))
             };
             match next {
                 None => {
@@ -1806,6 +1809,12 @@ fn shipped_http_client(_timeout: Duration) -> Result<Arc<dyn HttpClient>, Error>
     Err(Error::usage(
         "no HTTP client: supply one with ClientBuilder::http_client, or enable the reqwest feature",
     ))
+}
+
+/// Whether a hop from `from` to `next` leaves https for plain http, which a redirect never
+/// may.
+fn is_downgrade(from: &Url, next: &Url) -> bool {
+    from.scheme() == "https" && next.scheme() == "http"
 }
 
 /// Where a redirect points, when the answer is one and says where. A 3xx without a
@@ -2318,15 +2327,83 @@ mod tests {
         assert!(sent[1].2.get(AUTHORIZATION).is_none());
     }
 
+    /// A hop from https down to plain http is never taken, to this machine or off it: the 3xx
+    /// is the answer, so a 307 or 308 never resends the body in the clear.
     #[tokio::test]
-    async fn a_redirect_to_plain_http_elsewhere_is_refused() {
+    async fn a_redirect_from_https_down_to_plain_http_is_the_answer() {
+        for status in [301, 302, 303, 307, 308] {
+            for location in [
+                "http://evil.test/",
+                "http://localhost:3000/thing.json",
+                "HTTP://evil.test/",
+            ] {
+                let http = Canned::new(move |_| redirect_with(status, location));
+                let client = client_over(http.clone());
+
+                let error = client.get("/anything").await.unwrap_err();
+
+                assert_eq!(error.code(), ErrorCode::Api, "{status} to {location}");
+                assert_eq!(error.http_status(), Some(status));
+                assert!(!error.is_retryable());
+                assert!(
+                    !error.to_string().contains("thing.json")
+                        && !error.to_string().contains("evil"),
+                    "the error names nothing of the Location: {error}"
+                );
+                assert_eq!(
+                    http.sent().len(),
+                    1,
+                    "{status} to {location} is never followed"
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn from_a_plain_http_base_on_this_machine_a_hop_stays_http_only_on_this_machine() {
+        let local_base = |http: Arc<Canned>| {
+            Client::builder(Config::default().with_base_url("http://localhost:3000"))
+                .token_provider(StaticTokenProvider::new("secret"))
+                .http_client(http)
+                .max_retries(0)
+                .build()
+                .unwrap()
+        };
+        let http = Canned::new(|request| {
+            if request.uri().path() == "/moved" {
+                answer(200, "{}")
+            } else {
+                redirect("http://localhost:3000/moved")
+            }
+        });
+        local_base(http.clone()).get("/anything").await.unwrap();
+        assert_eq!(
+            http.sent().len(),
+            2,
+            "http to http on this machine is no downgrade"
+        );
+
         let http = Canned::new(|_| redirect("http://evil.test/"));
+        let error = local_base(http.clone()).get("/anything").await.unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Usage);
+        assert_eq!(http.sent().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_downgrade_on_a_later_hop_is_refused_too() {
+        let http = Canned::new(|request| {
+            if request.uri().host() == Some("hey.test") {
+                redirect("https://storage.test/a")
+            } else {
+                redirect_with(307, "http://storage.test/b")
+            }
+        });
         let client = client_over(http.clone());
 
         let error = client.get("/anything").await.unwrap_err();
 
-        assert_eq!(error.code(), ErrorCode::Usage);
-        assert_eq!(http.sent().len(), 1);
+        assert_eq!(error.http_status(), Some(307));
+        assert_eq!(http.sent().len(), 2);
     }
 
     #[tokio::test]

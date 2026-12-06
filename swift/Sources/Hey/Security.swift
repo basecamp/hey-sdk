@@ -37,6 +37,11 @@ func resolveReference(_ base: URL, _ reference: String) -> URL? {
     return resolved
 }
 
+/// Whether a hop from `from` to `to` leaves https for plain http, which a redirect never may.
+func isDowngrade(_ from: URL, _ to: URL) -> Bool {
+    from.scheme?.lowercased() == "https" && to.scheme?.lowercased() == "http"
+}
+
 /// Whether a host is this machine: `localhost`, a `.localhost` name, or a loopback address.
 func isLocalhostHost(_ host: String) -> Bool {
     var lowered = host.lowercased()

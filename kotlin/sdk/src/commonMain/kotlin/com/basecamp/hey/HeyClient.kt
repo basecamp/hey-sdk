@@ -941,7 +941,10 @@ class HeyClient internal constructor(
                 // (RFC 9449, 8.2), and the proofs for that origin name it from then on: the hop
                 // after it among them.
                 response.headers[DPOP_NONCE]?.let { shared.heardNonce(url, it) }
-                val next = if (operation.captureRedirects) null else redirectTarget(url, response)
+                // A hop from https down to plain http is never taken, on any hop of the chain:
+                // a 307 or 308 would resend the body in the clear. The 3xx is the answer, an
+                // error carrying its status, as for a route that follows no redirect.
+                val next = if (operation.captureRedirects) null else redirectTarget(url, response)?.takeUnless { isDowngrade(url, it) }
                 // A request whose body is itself a credential takes no hop, since a redirect that
                 // kept the body would hand it to wherever the Location points: the 3xx is its answer.
                 if (next != null && operation.followsRedirects) Outcome.Redirect(next, response.status.value) else Outcome.Answer(receive(operation, url, response, hops > 0, authenticated, signedUnder, credentials.headers["authorization"]?.firstOrNull()))
