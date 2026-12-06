@@ -542,3 +542,41 @@ func TestAStorageHopSetsNoCookieInTheJar(t *testing.T) {
 		t.Errorf("HEY's next request carried Cookie %q, want the jar's own session=original", got)
 	}
 }
+
+// With no transport of its own, a WithHTTPClient client sends on http.DefaultTransport,
+// which a process may have replaced with one that authenticates whatever it sends. A
+// storage hop never goes through it.
+func TestAReplacedDefaultTransportNeverCarriesAStorageHop(t *testing.T) {
+	var storageAuth atomic.Value
+	storageAuth.Store("")
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		storageAuth.Store(r.Header.Get("Authorization"))
+		_, _ = w.Write([]byte("bytes"))
+	}))
+	t.Cleanup(storage.Close)
+	hey := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, storage.URL+"/blob?signature=SECRETVALUE", http.StatusFound)
+	}))
+	t.Cleanup(hey.Close)
+
+	original := http.DefaultTransport
+	replaced := &credentialAddingTransport{inner: original}
+	http.DefaultTransport = replaced
+	t.Cleanup(func() { http.DefaultTransport = original })
+
+	client := NewClient(&Config{BaseURL: hey.URL}, &StaticTokenProvider{Token: "HEYTOKEN"},
+		WithMaxRetries(0), WithHTTPClient(&http.Client{}))
+	if _, err := client.GetBlob(context.Background(), "/rails/active_storage/blobs/1/a.txt"); err != nil {
+		t.Fatalf("GetBlob: %v", err)
+	}
+	if got := storageAuth.Load().(string); got != "" {
+		t.Errorf("the storage hop carried Authorization %q", got)
+	}
+	replaced.mu.Lock()
+	defer replaced.mu.Unlock()
+	for _, host := range replaced.hosts {
+		if host == mustHost(t, storage.URL) {
+			t.Errorf("the storage hop went through the replaced default transport")
+		}
+	}
+}

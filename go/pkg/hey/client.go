@@ -286,9 +286,11 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 		strip := &credentialStrippingTransport{inner: c.httpClient.Transport}
 		if !callerTransport {
 			strip.inner = http.DefaultTransport
-		} else {
-			strip.offOrigin = newDefaultTransport()
 		}
+		// A hop off the origin goes on a transport the SDK builds even with no transport
+		// set: the client's default is http.DefaultTransport, which a process may have
+		// replaced with one that adds a credential of its own.
+		strip.offOrigin = newDefaultTransport()
 		supplied.Transport = strip
 		c.httpClient = &supplied
 	} else {

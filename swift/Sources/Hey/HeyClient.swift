@@ -720,9 +720,10 @@ public final class HeyClient: Sendable {
                 // A redirect about to be followed, a 304, a status the operation takes for "nothing
                 // there", the redirect a form takes for its answer, and the redirect a route that
                 // follows none is refused by carry nothing the SDK reads, so their bodies are not read
-                // at all — and so cannot be refused for their size.
+                // at all — and so cannot be refused for their size, or lost mid-read into a failure
+                // the retry loop would answer. A downgrade, refused below, is such a redirect too.
                 if follows, redirectStatuses.contains(status), let location = headers["Location"],
-                   let target = resolveReference(from, location), !isDowngrade(from, target)
+                   resolveReference(from, location) != nil
                 {
                     return nil
                 }
