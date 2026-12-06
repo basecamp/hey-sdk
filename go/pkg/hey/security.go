@@ -249,7 +249,7 @@ func projectTransportError(err error, apiOrigin string) (projected bool, result 
 		innerProjected, inner := projectTransportError(e.Err, apiOrigin)
 		if !innerProjected && inner != nil && strings.HasPrefix(inner.Error(), unparsableLocation) {
 			// A trusted URL can wrap a signed one: see unparsableLocation.
-			inner, innerProjected = unparsableLocationError, true
+			inner, innerProjected = errUnparsableLocation, true
 		}
 		if projectedURL == e.URL && !innerProjected {
 			return false, err
@@ -306,9 +306,9 @@ func trustedURL(rawURL, apiOrigin string) bool {
 // fails if a Go release rewords it.
 const unparsableLocation = "failed to parse Location header"
 
-// unparsableLocationError stands in for net/http's error about a Location it could not
+// errUnparsableLocation stands in for net/http's error about a Location it could not
 // parse.
-var unparsableLocationError = errors.New(unparsableLocation)
+var errUnparsableLocation = errors.New(unparsableLocation)
 
 // isHop reports a request net/http built to follow a redirect. Its URL is the redirect
 // target, which a storage service signs on any host, the API's own included, so a hop is

@@ -109,7 +109,9 @@ func (s *AttachmentsService) Upload(ctx context.Context, filename, contentType s
 		return nil, ErrNetwork(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if err := CheckResponse(resp); err != nil {
+	// The storage service's refusal is a document of its own, which can echo the signature
+	// it refused: its status says it all, whatever the transport left on resp.Request.
+	if err := statusError(resp); err != nil {
 		return nil, err
 	}
 	if _, err := io.Copy(io.Discard, resp.Body); err != nil {

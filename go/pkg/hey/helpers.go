@@ -50,7 +50,13 @@ func CheckResponse(resp *http.Response) error {
 // HEY's to describe a failure with: not a hop's answer, which comes from wherever the
 // redirect pointed, nor a projected request's, the storage service's own.
 func answeredByHEY(resp *http.Response) bool {
-	return resp.Request == nil || (!isHop(resp.Request) && !isProjectedRequest(resp.Request.Context()))
+	if resp.Request == nil {
+		return true
+	}
+	// The request's context is read for the mark it carries (isProjectedRequest), not
+	// carried on.
+	projected, _ := resp.Request.Context().Value(projectedRequestKey{}).(bool)
+	return !isHop(resp.Request) && !projected
 }
 
 // describeRefusal gives e the words of an RFC 6749 refusal in body,
@@ -105,7 +111,11 @@ func statusError(resp *http.Response) error {
 		return &Error{Code: CodeRateLimit, Message: "rate limited - try again later", HTTPStatus: 429, Retryable: true, RequestID: requestID}
 	default:
 		retryable := resp.StatusCode >= 500 && resp.StatusCode < 600
-		return &Error{Code: CodeAPI, Message: fmt.Sprintf("API error: %s", resp.Status), HTTPStatus: resp.StatusCode, Retryable: retryable, RequestID: requestID}
+		// The status by its number and standard text: an HTTP/1.1 reason phrase is whatever
+		// the answering server or a proxy chose to send, and a storage service's can echo the
+		// signature it refused.
+		status := strings.TrimSpace(fmt.Sprintf("%d %s", resp.StatusCode, http.StatusText(resp.StatusCode)))
+		return &Error{Code: CodeAPI, Message: "API error: " + status, HTTPStatus: resp.StatusCode, Retryable: retryable, RequestID: requestID}
 	}
 }
 

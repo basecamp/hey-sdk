@@ -329,7 +329,7 @@ func nextCalendarChangesCursor(requestedURL string, headers http.Header) (page, 
 
 	next := resolveURL(requestedURL, link)
 	if !isSameOrigin(next, requestedURL) {
-		return nil, nil, fmt.Errorf("changes Link header points to a different origin: %s", next)
+		return nil, nil, fmt.Errorf("changes Link header points to a different origin: %s", projectURL(next, false))
 	}
 
 	cursor, cerr := CalendarChangesCursorFrom(next)

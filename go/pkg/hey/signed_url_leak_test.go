@@ -3,8 +3,10 @@ package hey
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -319,6 +321,100 @@ func TestAnOversizedHopAnswerNamesNoSignedPath(t *testing.T) {
 			}
 			assertNoneContain(t, "error", errorTexts(err), "SECRETVALUE", "SIGPATH")
 			assertNoneContain(t, "hooks", hooks.texts, "SECRETVALUE", "SIGPATH")
+		})
+	}
+}
+
+// TestABlobHopsRefusalCarriesItsStatusAlone: GetBlob, DownloadBlob and a raw read of a
+// caller's absolute URL go through the hand-written request path, which reads HEY's own
+// refusals for their reasons: a storage service's is a document of its own, and carries
+// its status alone.
+func TestABlobHopsRefusalCarriesItsStatusAlone(t *testing.T) {
+	refusals := map[string]struct {
+		status int
+		body   string
+	}{
+		"validation 422": {http.StatusUnprocessableEntity, `{"errors":["signature SECRETVALUE expired"]}`},
+		"message 400":    {http.StatusBadRequest, `{"message":"signature SECRETVALUE expired"}`},
+		"error 409":      {http.StatusConflict, `{"error":"signature SECRETVALUE expired"}`},
+	}
+	for name, refusal := range refusals {
+		storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(refusal.status)
+			_, _ = w.Write([]byte(refusal.body))
+		}))
+		t.Cleanup(storage.Close)
+		signed := storage.URL + "/blob/SIGPATH?sig=SECRETVALUE"
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, signed, http.StatusFound)
+		}))
+		t.Cleanup(api.Close)
+		reads := map[string]func(*Client) error{
+			"GetBlob": func(c *Client) error {
+				_, err := c.GetBlob(context.Background(), "/rails/blobs/abc")
+				return err
+			},
+			"DownloadBlob": func(c *Client) error {
+				_, _, err := c.DownloadBlob(context.Background(), "/rails/blobs/abc", io.Discard)
+				return err
+			},
+			"Get of an absolute URL": func(c *Client) error {
+				_, err := c.Get(context.Background(), api.URL+"/rails/blobs/abc")
+				return err
+			},
+		}
+		for read, run := range reads {
+			t.Run(read+"/"+name, func(t *testing.T) {
+				hooks := &leakHooks{}
+				client := NewClient(&Config{BaseURL: api.URL}, &StaticTokenProvider{Token: "test-token"}, WithMaxRetries(0), WithHooks(hooks))
+				err := run(client)
+				sdkErr := AsError(err)
+				if sdkErr == nil || sdkErr.HTTPStatus != refusal.status {
+					t.Fatalf("expected the storage status %d, got %v", refusal.status, err)
+				}
+				assertNoneContain(t, "error", errorTexts(err), "SECRETVALUE", "SIGPATH")
+				assertNoneContain(t, "hooks", hooks.texts, "SECRETVALUE", "SIGPATH")
+			})
+		}
+	}
+}
+
+// TestAStatusErrorNamesNoReasonPhrase: an HTTP/1.1 reason phrase is whatever text the
+// answering server or a proxy chose, so a status error names the status by its number and
+// its standard text alone.
+func TestAStatusErrorNamesNoReasonPhrase(t *testing.T) {
+	resp := &http.Response{StatusCode: http.StatusServiceUnavailable, Status: "503 signature SECRETVALUE",
+		Header: http.Header{}, Body: http.NoBody}
+	err := CheckResponse(resp)
+	if sdkErr := AsError(err); sdkErr == nil || sdkErr.HTTPStatus != http.StatusServiceUnavailable || !sdkErr.Retryable {
+		t.Fatalf("expected a retryable 503, got %v", err)
+	}
+	assertNoneContain(t, "error", errorTexts(err), "SECRETVALUE")
+}
+
+// TestPaginationErrorsNameNoSignedURL: a page reached through a hop has the hop's URL as
+// its request URL, and a Link the SDK refuses to follow is the server's text: neither is
+// rendered whole.
+func TestPaginationErrorsNameNoSignedURL(t *testing.T) {
+	client := NewClient(&Config{BaseURL: "https://app.hey.com"}, &StaticTokenProvider{Token: "test-token"})
+	signed, err := url.Parse("https://storage.example.com/blob/SIGPATH?sig=SECRETVALUE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	links := map[string]string{
+		"unresolvable": `<http://[::1/SIGPATH?sig=SECRETVALUE>; rel="next"`,
+		"cross-origin": `<https://elsewhere.example.com/SIGPATH?sig=SECRETVALUE>; rel="next"`,
+	}
+	for name, link := range links {
+		t.Run(name, func(t *testing.T) {
+			resp := &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Link": {link}},
+				Request: &http.Request{URL: signed}}
+			_, err := client.FollowPagination(context.Background(), resp, 1, 0)
+			if err == nil {
+				t.Fatal("expected the Link to be refused")
+			}
+			assertNoneContain(t, "error", errorTexts(err), "SECRETVALUE", "SIGPATH")
 		})
 	}
 }
