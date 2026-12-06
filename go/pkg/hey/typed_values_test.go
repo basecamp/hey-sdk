@@ -3,8 +3,10 @@ package hey
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/basecamp/hey-sdk/go/pkg/generated"
+	"github.com/basecamp/hey-sdk/go/pkg/types"
 )
 
 // An open enum decodes a value HEY adds after this SDK shipped, keeps it, and sends it
@@ -33,5 +35,30 @@ func TestOpenEnumKeepsAnUnknownValue(t *testing.T) {
 	}
 	if back["status"] != "suspended" || back["trial_ends_on"] != "2024-02-29" {
 		t.Fatalf("re-encoded %s, want status suspended and trial_ends_on 2024-02-29", out)
+	}
+}
+
+// A to-do's day is format: date, so the generated payload sends it as YYYY-MM-DD, never as
+// an instant; and an account not in trial, whose trial_ends_on HEY writes as null, reads.
+func TestDatesFollowTheDeclaredFormat(t *testing.T) {
+	day := types.Date{Year: 2024, Month: time.February, Day: 29}
+	out, err := json.Marshal(generated.CreateCalendarTodoJSONRequestBody{
+		CalendarTodo: generated.CalendarTodoPayload{Title: "Buy milk", StartsAt: &day},
+	})
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	if want := `{"calendar_todo":{"starts_at":"2024-02-29","title":"Buy milk"}}`; string(out) != want {
+		t.Fatalf("encoded %s, want %s", out, want)
+	}
+
+	for _, blank := range []string{"null", `""`} {
+		var account generated.Account
+		if err := json.Unmarshal([]byte(`{"id":1,"trial":false,"trial_ends_on":`+blank+`}`), &account); err != nil {
+			t.Fatalf("decode trial_ends_on %s: %v", blank, err)
+		}
+		if !account.TrialEndsOn.IsZero() {
+			t.Fatalf("trial_ends_on %s = %v, want none", blank, account.TrialEndsOn)
+		}
 	}
 }

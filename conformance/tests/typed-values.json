@@ -1,7 +1,7 @@
 [
   {
     "name": "typed values: open enums and dates on the identity decode, and re-encode as HEY sent them",
-    "description": "AccountStatus, AccountPurpose and TimeFormat are open enums (x-hey-open-enum). A value haystack adds after this SDK shipped ('suspended') must not fail the read: it decodes into the unknown case, which keeps the raw string and re-encodes it unchanged. 'work' and 'domains' are both known purposes (HEY writes 'work' for a domains account until the apps read 'domains'). trial_ends_on is an RFC 3339 full-date (format: date) and re-encodes as the same day whatever the zone. The responseBody assertions read the SDK's decoded result re-encoded, so a decoder that drops or rewrites a value fails here.",
+    "description": "AccountStatus, AccountPurpose and TimeFormat are open enums (x-hey-open-enum). A value haystack adds after this SDK shipped ('suspended') must not fail the read: it decodes into the unknown case, which keeps the raw string and re-encodes it unchanged. 'work' and 'domains' are both known purposes (HEY writes 'work' for a domains account until the apps read 'domains'). trial_ends_on is an RFC 3339 full-date (format: date) and re-encodes as the same day whatever the zone. The responseBody assertions read the SDK's decoded result re-encoded, so a decoder that drops or rewrites a value fails here. The second account is not in trial, and HEY writes its trial_ends_on as null (accounts/_account.json.jbuilder), which must read as no date.",
     "operation": "GetIdentity",
     "method": "GET",
     "path": "/identity.json",
@@ -26,7 +26,8 @@
               "name": "Acme",
               "status": "active",
               "purpose": "domains",
-              "trial": false
+              "trial": false,
+              "trial_ends_on": null
             }
           ]
         }
