@@ -1,0 +1,269 @@
+[
+  {
+    "name": "typed values: open enums and dates on the identity decode, and re-encode as HEY sent them",
+    "description": "AccountStatus, AccountPurpose and TimeFormat are open enums (x-hey-open-enum). A value haystack adds after this SDK shipped ('suspended') must not fail the read: it decodes into the unknown case, which keeps the raw string and re-encodes it unchanged. 'work' and 'domains' are both known purposes (HEY writes 'work' for a domains account until the apps read 'domains'). trial_ends_on is an RFC 3339 full-date (format: date) and re-encodes as the same day whatever the zone. The responseBody assertions read the SDK's decoded result re-encoded, so a decoder that drops or rewrites a value fails here.",
+    "operation": "GetIdentity",
+    "method": "GET",
+    "path": "/identity.json",
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "id": 1,
+          "name": "Ann",
+          "time_format": "twenty_four_hour",
+          "accounts": [
+            {
+              "id": 10,
+              "name": "Home",
+              "status": "suspended",
+              "purpose": "work",
+              "trial": true,
+              "trial_ends_on": "2024-02-29"
+            },
+            {
+              "id": 11,
+              "name": "Acme",
+              "status": "active",
+              "purpose": "domains",
+              "trial": false
+            }
+          ]
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "noError"
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "responseBody",
+        "path": "time_format",
+        "expected": "twenty_four_hour"
+      },
+      {
+        "type": "responseBody",
+        "path": "accounts.0.status",
+        "expected": "suspended"
+      },
+      {
+        "type": "responseBody",
+        "path": "accounts.0.purpose",
+        "expected": "work"
+      },
+      {
+        "type": "responseBody",
+        "path": "accounts.0.trial_ends_on",
+        "expected": "2024-02-29"
+      },
+      {
+        "type": "responseBody",
+        "path": "accounts.1.status",
+        "expected": "active"
+      },
+      {
+        "type": "responseBody",
+        "path": "accounts.1.purpose",
+        "expected": "domains"
+      }
+    ],
+    "tags": [
+      "typed-values",
+      "open-enum",
+      "dates",
+      "decode"
+    ]
+  },
+  {
+    "name": "typed values: a calendar's kind and its timestamps decode, known or not, with or without a fraction or a Z",
+    "description": "CalendarKind is an open enum: 'maybe' decodes as the known value, 'birthdays' as the unknown case keeping its string. created_at and updated_at are format: date-time; HEY sends milliseconds and a Z, and an RFC 3339 numeric offset or a missing fraction must read too. Timestamps are asserted as instants: a runner whose SDK has a native instant type compares the re-encoded value with the expected one by the moment it names, so an equal moment in another spelling passes and a dropped offset or fraction fails.",
+    "operation": "ListCalendars",
+    "method": "GET",
+    "path": "/calendars.json",
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "calendars": [
+            {
+              "calendar": {
+                "id": 1,
+                "name": "Maybe",
+                "kind": "maybe",
+                "created_at": "2026-01-02T03:04:05.678+05:30",
+                "updated_at": "2026-01-02T03:04:05Z"
+              },
+              "recording_changes_url": "https://app.hey.com/calendars/1/recording_changes"
+            },
+            {
+              "calendar": {
+                "id": 2,
+                "name": "Birthdays",
+                "kind": "birthdays",
+                "created_at": "2026-01-02T03:04:05.678Z",
+                "updated_at": "2026-01-02T03:04:05.678Z"
+              },
+              "recording_changes_url": "https://app.hey.com/calendars/2/recording_changes"
+            }
+          ],
+          "calendar_changes_url": "https://app.hey.com/calendar/changes",
+          "selected_calendar_ids": [
+            1,
+            2
+          ]
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "calendars.0.calendar.kind",
+        "expected": "maybe"
+      },
+      {
+        "type": "responseBody",
+        "path": "calendars.1.calendar.kind",
+        "expected": "birthdays"
+      },
+      {
+        "type": "responseBody",
+        "path": "calendars.0.calendar.created_at",
+        "expected": "2026-01-02T03:04:05.678+05:30"
+      },
+      {
+        "type": "responseBody",
+        "path": "calendars.0.calendar.updated_at",
+        "expected": "2026-01-02T03:04:05Z"
+      },
+      {
+        "type": "responseBody",
+        "path": "calendars.1.calendar.created_at",
+        "expected": "2026-01-02T03:04:05.678Z"
+      }
+    ],
+    "tags": [
+      "typed-values",
+      "open-enum",
+      "dates",
+      "decode"
+    ]
+  },
+  {
+    "name": "typed values: an event's attendance statuses decode, known or not",
+    "description": "AttendanceStatus is an open enum (RFC 5545 PARTSTAT in lower snake case). The identity's own attendance_status carries a value this SDK does not know and must decode as the unknown case keeping its string; the attendees' statuses are known values.",
+    "operation": "GetCalendarRecordings",
+    "method": "GET",
+    "path": "/calendars/{calendarId}/recordings",
+    "pathParams": {
+      "calendarId": 456
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "Calendar::Event": [
+            {
+              "id": 702,
+              "type": "Calendar::Event",
+              "title": "Weekly planning",
+              "starts_at": "2026-08-03T15:00:00.000Z",
+              "ends_at": "2026-08-03T16:00:00.000Z",
+              "attendance_status": "counter_proposed",
+              "attendances": [
+                {
+                  "id": 1,
+                  "email_address": "ann@hey.com",
+                  "status": "accepted",
+                  "name": "Ann"
+                },
+                {
+                  "id": 2,
+                  "email_address": "bo@hey.com",
+                  "status": "needs_action",
+                  "name": "Bo"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "Calendar::Event.0.attendance_status",
+        "expected": "counter_proposed"
+      },
+      {
+        "type": "responseBody",
+        "path": "Calendar::Event.0.attendances.0.status",
+        "expected": "accepted"
+      },
+      {
+        "type": "responseBody",
+        "path": "Calendar::Event.0.attendances.1.status",
+        "expected": "needs_action"
+      },
+      {
+        "type": "responseBody",
+        "path": "Calendar::Event.0.starts_at",
+        "expected": "2026-08-03T15:00:00.000Z"
+      }
+    ],
+    "tags": [
+      "typed-values",
+      "open-enum",
+      "dates",
+      "decode"
+    ]
+  },
+  {
+    "name": "typed values: a calendar to-do's day goes on the wire as a bare date",
+    "description": "CalendarTodoPayload.starts_at is format: date (RFC 3339 full-date): haystack files the to-do on that day (Calendar::TodosController). An SDK that typed it from its _at suffix sent a timestamp; it must send YYYY-MM-DD.",
+    "operation": "CreateCalendarTodo",
+    "method": "POST",
+    "path": "/calendar/todos.json",
+    "requestBody": {
+      "title": "Buy milk",
+      "starts_at": "2024-02-29"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "id": 123,
+          "type": "Calendar::Todo",
+          "title": "Buy milk",
+          "starts_at": "2024-02-29T00:00:00.000Z"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "noError"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "calendar_todo.title": "Buy milk",
+          "calendar_todo.starts_at": "2024-02-29"
+        }
+      }
+    ],
+    "tags": [
+      "typed-values",
+      "dates",
+      "encode"
+    ]
+  }
+]
