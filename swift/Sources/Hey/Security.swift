@@ -97,22 +97,34 @@ private let failingURLStringKey = "NSErrorFailingURLStringKey"
 /// wrote around it — and every rendering of the error prints all of it, query included: on an
 /// upload, the storage service's signed URL. The rebuilt error keeps the code alone, so a
 /// cancellation or a timeout classifies as it did, and names the failing URL by its origin and
-/// path when it is on `apiOrigin` and carries no userinfo — HEY's own path, the token riding in
-/// the header — and by its origin alone anywhere else, since a storage service can sign the path
-/// as readily as the query. Never its query, userinfo or fragment. Any other error passes through.
-func projectedTransportError(_ error: any Error, apiOrigin: URL) -> any Error {
+/// path when it is `requested` — a URL the SDK built for HEY, on `apiOrigin` with no userinfo,
+/// whose path is HEY's own and whose token rides in the header — and by its origin alone
+/// anywhere else: a hop, a storage URL on any host, the API's included, since a storage service
+/// can sign the path as readily as the query. Never its query, userinfo or fragment. Any other
+/// error passes through.
+func projectedTransportError(_ error: any Error, apiOrigin: URL, requested: URL?) -> any Error {
     guard let urlError = error as? URLError else { return error }
     var userInfo: [String: Any] = [:]
     let failing = urlError.failingURL
         ?? (urlError.userInfo[failingURLStringKey] as? String).flatMap(parseAbsoluteURL)
     if let failing {
-        let onAPI = isSameOrigin(failing, apiOrigin) && failing.user == nil && failing.password == nil
+        let built = requested.map { isSameOrigin(failing, $0) && failing.path == $0.path } ?? false
+        let onAPI = built && isSameOrigin(failing, apiOrigin) && failing.user == nil && failing.password == nil
         if let projected = projectedURL(failing, keepPath: onAPI) {
             userInfo[NSURLErrorFailingURLErrorKey] = projected
             userInfo[failingURLStringKey] = projected.absoluteString
         }
     }
     return URLError(urlError.code, userInfo: userInfo)
+}
+
+/// A rebuilt transport failure as a hint reads it: its code and the URL it names, spelled out
+/// rather than left to Foundation's description of it, which names the URL on some releases and
+/// not on others.
+func transportFailureText(_ error: URLError) -> String {
+    let named = (error.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString
+        ?? error.userInfo[failingURLStringKey] as? String
+    return named.map { "URLError \(error.code.rawValue) at \($0)" } ?? "URLError \(error.code.rawValue)"
 }
 
 /// A URL cut back to its scheme, host and port, and its path when `keepPath`: never its userinfo,
