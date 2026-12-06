@@ -350,12 +350,20 @@ fun lookup(value: JsonElement, path: String): JsonElement? {
  * Whether two JSON values are the same value of the same kind. A number and the string of
  * that number are not: an SDK that writes `"1"` where the fixture expects `1` has changed the
  * type on the wire, which is what these fixtures exist to catch. Numbers compare as numbers,
- * so `1` and `1.0` agree.
+ * so `1` and `1.0` agree, and two RFC 3339 date-times compare as the instants they name: the
+ * SDK reads a `format: date-time` member as an instant and writes it back in UTC, so
+ * `2026-01-02T03:04:05.678+05:30` and `2026-01-01T21:34:05.678Z` agree, while a dropped
+ * offset or fraction does not.
  */
 fun valuesMatch(expected: JsonElement, actual: JsonElement): Boolean {
     if (expected is JsonPrimitive && actual is JsonPrimitive) {
         if (expected.isString != actual.isString) return false
-        if (expected.isString) return expected.content == actual.content
+        if (expected.isString) {
+            val expectedInstant = instantOrNull(expected.content)
+            val actualInstant = instantOrNull(actual.content)
+            if (expectedInstant != null && actualInstant != null) return expectedInstant == actualInstant
+            return expected.content == actual.content
+        }
         // Exact decimal arithmetic: 1 and 1.0 are the same number, 9007199254740993 and
         // 9007199254740992.0 are not, whatever a double would make of them.
         val expectedNumber = expected.content.toBigDecimalOrNull()
@@ -368,5 +376,9 @@ fun valuesMatch(expected: JsonElement, actual: JsonElement): Boolean {
     }
     return expected == actual
 }
+
+/** The instant an RFC 3339 date-time names, or null for any other string: a bare date is not one. */
+fun instantOrNull(value: String): java.time.Instant? =
+    runCatching { java.time.OffsetDateTime.parse(value).toInstant() }.getOrNull()
 
 fun display(value: JsonElement): String = if (value is JsonPrimitive && value.isString) value.content else value.toString()

@@ -2,6 +2,8 @@ package com.basecamp.hey
 
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.Account
+import com.basecamp.hey.generated.models.AccountPurpose
+import com.basecamp.hey.generated.models.AccountStatus
 import com.basecamp.hey.generated.models.Identity
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -1219,9 +1221,9 @@ class HeyClient internal constructor(
 }
 
 private fun accountIsAccessible(account: Account): Boolean {
-    val status = account.status.orEmpty()
-    val purpose = account.purpose.orEmpty()
-    return status == "active" || (status == "inactive" && (purpose == "work" || purpose == "domains"))
+    val status = account.status
+    val purpose = account.purpose
+    return status == AccountStatus.ACTIVE || (status == AccountStatus.INACTIVE && (purpose == AccountPurpose.WORK || purpose == AccountPurpose.DOMAINS))
 }
 
 private fun defaultSenderFor(identity: Identity, accountId: Long?): Long? {
