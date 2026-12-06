@@ -506,9 +506,12 @@ func TestARedirectCarriesNoReferer(t *testing.T) {
 // Jar scopes by host alone, so it would take it and send it to HEY next.
 func TestAStorageHopSetsNoCookieInTheJar(t *testing.T) {
 	var storageURL string
+	var mu sync.Mutex
 	var heyCookies []string
 	hey := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		heyCookies = append(heyCookies, r.Header.Get("Cookie"))
+		mu.Unlock()
 		if r.URL.Path == "/blob" {
 			http.Redirect(w, r, storageURL+"/stored", http.StatusFound)
 			return
@@ -538,6 +541,8 @@ func TestAStorageHopSetsNoCookieInTheJar(t *testing.T) {
 	if _, err := client.Get(context.Background(), "/after.json"); err != nil {
 		t.Fatalf("Get: %v", err)
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	if got := heyCookies[len(heyCookies)-1]; got != "session=original" {
 		t.Errorf("HEY's next request carried Cookie %q, want the jar's own session=original", got)
 	}
