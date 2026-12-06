@@ -87,8 +87,15 @@ extension IdentityService {
     /// Sets whether HEY renders times on a 12-hour or a 24-hour clock, and answers the format HEY
     /// stored. ``TimeFormat`` is an open enum, so a format HEY stores that this SDK does not know
     /// yet comes back as it is (`isUnknown`, its `rawValue` as HEY wrote it) rather than failing
-    /// the read, as Go's `UpdateTimeFormat` answers it.
+    /// the read, as Go's `UpdateTimeFormat` answers it. Only the two clocks can be set: any
+    /// other format, one read back from HEY included, is refused before anything is sent.
+    ///
+    /// - Throws: ``HeyError/usage(message:hint:)`` for a format other than `.twelveHour` or
+    ///   `.twentyFourHour`.
     public func setTimeFormat(_ format: TimeFormat) async throws -> TimeFormat {
+        guard format == .twelveHour || format == .twentyFourHour else {
+            throw HeyError.usage(message: "time format \(format.rawValue) is neither twelve_hour nor twenty_four_hour")
+        }
         var operation = try client.operation(Routes.updateTimeFormat, [])
         try operation.json(UpdateTimeFormatRequestContent(twentyFourHourTimeFormat: format == .twentyFourHour))
         return try await client.send(operation, as: UpdateTimeFormatResponseContent.self).timeFormat

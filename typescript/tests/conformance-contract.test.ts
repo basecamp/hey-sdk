@@ -184,7 +184,7 @@ it("compares timestamps as instants: an equal moment passes, a dropped offset or
     ["2026-01-02T03:04:05Z", null],
   ])
     expect(sameInstant(expected, actual), `${expected} vs ${actual}`).toBe(false);
-  for (const notInstant of ["2024-02-29", "2026-01-02T03:04:05", "2026-02-30T00:00:00Z", "2026-01-02 03:04:05Z", "maybe", 1])
+  for (const notInstant of ["2024-02-29", "2026-01-02T03:04:05", "2026-02-30T00:00:00Z", "2026-01-02 03:04:05Z", "2026-01-02T03:04:05+01:60", "2026-01-02T03:04:05+24:00", "maybe", 1])
     expect(parseInstant(notInstant), String(notInstant)).toBeUndefined();
   expect(() => assertResponseValue("2026-08-03T15:00:00Z", "2026-08-03T15:00:00.000Z", "p")).not.toThrow();
   expect(() => assertResponseValue("2026-08-03T15:00:01Z", "2026-08-03T15:00:00.000Z", "p")).toThrow();

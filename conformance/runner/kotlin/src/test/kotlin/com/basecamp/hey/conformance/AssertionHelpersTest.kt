@@ -41,12 +41,13 @@ class AssertionHelpersTest {
 
     @Test
     fun dateTimesMatchAsTheInstantsTheyName() {
-        assertTrue(valuesMatch(JsonPrimitive("2026-01-02T03:04:05.678+05:30"), JsonPrimitive("2026-01-01T21:34:05.678Z")), "an offset is the same moment in UTC")
-        assertTrue(valuesMatch(JsonPrimitive("2026-08-03T15:00:00.000Z"), JsonPrimitive("2026-08-03T15:00:00Z")), "a zero fraction is the same moment")
-        assertEquals(false, valuesMatch(JsonPrimitive("2026-01-02T03:04:05.678+05:30"), JsonPrimitive("2026-01-02T03:04:05.678Z")), "a dropped offset is another moment")
-        assertEquals(false, valuesMatch(JsonPrimitive("2026-01-02T03:04:05.678Z"), JsonPrimitive("2026-01-02T03:04:05Z")), "a dropped fraction is another moment")
-        assertEquals(false, valuesMatch(JsonPrimitive("2024-02-29"), JsonPrimitive("2024-02-29T00:00:00Z")), "a day is not an instant")
-        assertTrue(valuesMatch(JsonPrimitive("2024-02-29"), JsonPrimitive("2024-02-29")))
+        assertTrue(valuesMatch(JsonPrimitive("2026-01-02T03:04:05.678+05:30"), JsonPrimitive("2026-01-01T21:34:05.678Z"), instants = true), "an offset is the same moment in UTC")
+        assertTrue(valuesMatch(JsonPrimitive("2026-08-03T15:00:00.000Z"), JsonPrimitive("2026-08-03T15:00:00Z"), instants = true), "a zero fraction is the same moment")
+        assertEquals(false, valuesMatch(JsonPrimitive("2026-01-02T03:04:05.678+05:30"), JsonPrimitive("2026-01-02T03:04:05.678Z"), instants = true), "a dropped offset is another moment")
+        assertEquals(false, valuesMatch(JsonPrimitive("2026-01-02T03:04:05.678Z"), JsonPrimitive("2026-01-02T03:04:05Z"), instants = true), "a dropped fraction is another moment")
+        assertEquals(false, valuesMatch(JsonPrimitive("2024-02-29"), JsonPrimitive("2024-02-29T00:00:00Z"), instants = true), "a day is not an instant")
+        assertTrue(valuesMatch(JsonPrimitive("2024-02-29"), JsonPrimitive("2024-02-29"), instants = true))
+        assertEquals(false, valuesMatch(JsonPrimitive("2026-06-05T06:00:00Z"), JsonPrimitive("2026-06-05T01:00:00-05:00")), "a request body's string is the wire itself, so another spelling of the moment is not it")
     }
 
     @Test

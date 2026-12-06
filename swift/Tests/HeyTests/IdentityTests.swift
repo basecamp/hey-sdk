@@ -42,6 +42,10 @@ final class IdentityTests: XCTestCase {
         XCTAssertTrue(unknown.isUnknown)
         XCTAssertEqual(log.ended.last, "Identity.UpdateTimeFormat:nil")
         XCTAssertEqual(log.ended.count, 3, "each write is one operation")
+        // Only the two clocks can be set: sending an unknown format, even one HEY answered,
+        // would write the 12-hour clock in its place, so it is refused before any request.
+        await assertThrows(HeyError.codeUsage, try await client.identity.setTimeFormat(unknown))
+        XCTAssertEqual(hey.requests.count, 3, "nothing was sent")
         // A caller's own input is still read strictly.
         assertThrowsSync(HeyError.codeUsage) { try TimeFormat.parse("decimal") }
         XCTAssertEqual(try TimeFormat.parse("twelve_hour"), .twelveHour)

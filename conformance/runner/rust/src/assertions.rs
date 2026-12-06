@@ -369,7 +369,7 @@ fn check_request_body(run: &Run, assertion: &Assertion) -> Result<(), String> {
                     display(want)
                 ));
             }
-            (_, Some(got)) if values_match(want, got) => {}
+            (_, Some(got)) if values_match(want, got, false) => {}
             (_, Some(got)) => {
                 return Err(format!(
                     "Expected body key {path:?} = {}, got {}",
@@ -587,7 +587,7 @@ fn check_response_body(run: &Run, assertion: &Assertion) -> Result<(), String> {
     };
     let actual = lookup(body, path)
         .ok_or_else(|| format!("Expected responseBody.{path}, but field not present"))?;
-    if values_match(&assertion.expected, actual) {
+    if values_match(&assertion.expected, actual, true) {
         Ok(())
     } else {
         Err(format!(
@@ -680,10 +680,15 @@ fn lookup<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
     Some(current)
 }
 
-fn values_match(expected: &Value, actual: &Value) -> bool {
-    // Timestamps compare as instants: the SDK decodes an RFC 3339 date-time to a
-    // `DateTime` and re-encodes it in its own spelling (UTC, no trailing zero fraction), so
-    // an equal moment passes and a dropped offset or fraction fails.
+fn values_match(expected: &Value, actual: &Value, instants: bool) -> bool {
+    // With `instants`, which only a responseBody assertion passes, timestamps compare as
+    // instants: the SDK decodes an RFC 3339 date-time to a `DateTime` and re-encodes it in
+    // its own spelling (UTC, no trailing zero fraction), so an equal moment passes and a
+    // dropped offset or fraction fails. A request body is the wire itself, so there a
+    // string must be exactly what the fixture says.
+    if !instants && let (Some(expected), Some(actual)) = (expected.as_str(), actual.as_str()) {
+        return expected == actual;
+    }
     if let (Some(expected), Some(actual)) = (instant(expected), instant(actual)) {
         expected == actual
     } else if let (Some(expected), Some(actual)) = (expected.as_i64(), actual.as_i64()) {
@@ -709,5 +714,51 @@ fn display(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::values_match;
+
+    #[test]
+    fn a_response_compares_date_times_as_instants() {
+        assert!(values_match(
+            &json!("2026-08-03T15:00:00.000Z"),
+            &json!("2026-08-03T15:00:00Z"),
+            true
+        ));
+        assert!(values_match(
+            &json!("2026-01-02T03:04:05.678+05:30"),
+            &json!("2026-01-01T21:34:05.678Z"),
+            true
+        ));
+        assert!(!values_match(
+            &json!("2026-01-02T03:04:05.678+05:30"),
+            &json!("2026-01-02T03:04:05.678Z"),
+            true
+        ));
+        assert!(!values_match(
+            &json!("2024-02-29"),
+            &json!("2024-02-29T00:00:00Z"),
+            true
+        ));
+    }
+
+    #[test]
+    fn a_request_body_string_is_the_wire_itself() {
+        assert!(!values_match(
+            &json!("2026-06-05T06:00:00Z"),
+            &json!("2026-06-05T01:00:00-05:00"),
+            false
+        ));
+        assert!(values_match(
+            &json!("2026-06-05T06:00:00Z"),
+            &json!("2026-06-05T06:00:00Z"),
+            false
+        ));
+        assert!(values_match(&json!(1), &json!(1.0), false));
     }
 }
