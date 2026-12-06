@@ -181,4 +181,86 @@ final class AttachmentsTests: XCTestCase {
         XCTAssertEqual(transcript.log.filter { $0.hasPrefix("response:") }, ["response:200:nil", "response:403:forbidden"])
         XCTAssertEqual(transcript.log.last, "end:CreateDirectUpload:forbidden", "the operation ends after the put, with the put's failure")
     }
+    /// A storage hop that fails names the signed URL in `URLError`'s `userInfo`, and every rendering
+    /// of that error prints it whole. Whatever the caller is handed — a failure, a body cut off, a
+    /// cancellation — and whatever the hooks hear names no more of it than its origin.
+    func testAStorageHopsTransportFailureNamesNoMoreOfItsURLThanItsOrigin() async throws {
+        let signed = "https://storage.example.com/blobs/abc?signature=distinctive-secret"
+        let signedURL = try XCTUnwrap(URL(string: signed))
+        func failing(_ code: URLError.Code) -> URLError {
+            URLError(code, userInfo: [
+                NSURLErrorFailingURLErrorKey: signedURL,
+                NSURLErrorFailingURLStringErrorKey: signed,
+                NSLocalizedDescriptionKey: "could not finish \(signed)",
+            ])
+        }
+        let cases: [(String, Answer, Bool)] = [
+            ("a timeout", failure(failing(.timedOut)), false),
+            ("a cancellation", failure(failing(.cancelled)), true),
+            ("a body cut off", interrupted(500, "", failing(.networkConnectionLost)), false),
+        ]
+        for (name, answer, cancelled) in cases {
+            let hey = mockHey(ok(directUpload(signed)), answer)
+            let heard = HeardErrors()
+            let client = try hey.client(hooks: heard, configure: { $0.maxRetries = 0 })
+            do {
+                _ = try await client.attachments.upload(filename: "report.pdf", contentType: "application/pdf", content: Data("hello".utf8))
+                XCTFail("\(name): the upload should fail")
+            } catch {
+                XCTAssertEqual(isCancellation(error), cancelled, "\(name): a cancellation is still one, and nothing else becomes one")
+                var texts = [String(describing: error), String(reflecting: error), "\((error as NSError).userInfo)"]
+                if let hey = error as? HeyError { texts.append(hey.hint ?? "") }
+                if let urlError = error as? URLError {
+                    texts.append(urlError.failingURL?.absoluteString ?? "")
+                    XCTAssertEqual(urlError.failingURL?.absoluteString, "https://storage.example.com", "\(name): named by its origin")
+                }
+                for text in texts + heard.texts {
+                    XCTAssertFalse(text.contains("distinctive-secret"), "\(name): the signature leaked into \(text)")
+                    XCTAssertFalse(text.contains("/blobs/abc"), "\(name): the storage path leaked into \(text)")
+                }
+            }
+        }
+    }
+
+    /// An API request's transport failure keeps its URL's path, which is HEY's own, but never its
+    /// query.
+    func testAnAPIRequestsTransportFailureKeepsItsPathButNotItsQuery() async throws {
+        let failing = "https://app.hey.com/boxes.json?page=distinctive-cursor"
+        let hey = mockHey(failure(URLError(.timedOut, userInfo: [
+            NSURLErrorFailingURLErrorKey: try XCTUnwrap(URL(string: failing)),
+            NSURLErrorFailingURLStringErrorKey: failing,
+        ])))
+        let error = await assertThrows(HeyError.codeNetwork, try await hey.client(configure: { $0.maxRetries = 0 }).boxes.list())
+        let hint = try XCTUnwrap(error?.hint)
+        XCTAssertFalse(hint.contains("distinctive-cursor"), hint)
+        XCTAssertTrue(hint.contains("https://app.hey.com/boxes.json"), hint)
+    }
+}
+
+/// Hooks that keep every error they hear, as text.
+final class HeardErrors: HeyHooks, @unchecked Sendable {
+    private let lock = NSLock()
+    private var heard: [String] = []
+
+    var texts: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return heard
+    }
+
+    private func hear(_ error: (any Error)?) {
+        guard let error else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        heard += [String(describing: error), String(reflecting: error)]
+    }
+
+    func onOperationEnd(_ info: OperationInfo, result: OperationResult) { hear(result.error) }
+    func onRequestStart(_ info: RequestInfo) {
+        lock.lock()
+        defer { lock.unlock() }
+        heard.append(info.url)
+    }
+    func onRequestEnd(_ info: RequestInfo, result: RequestResult) { hear(result.error) }
+    func onRetry(_ info: RequestInfo, attempt: Int, error: any Error, delay: Duration) { hear(error) }
 }

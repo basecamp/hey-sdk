@@ -553,6 +553,7 @@ func (c *Client) initGeneratedClient() {
 		if c.cache != nil {
 			doer = &cachingDoer{client: c}
 		}
+		doer = &projectingDoer{inner: doer, client: c}
 
 		gen, err := generated.NewClientWithResponses(serverURL,
 			generated.WithHTTPClient(doer),
