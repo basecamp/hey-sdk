@@ -1116,7 +1116,10 @@ class HeyClient internal constructor(
                 requestId = headers["X-Request-Id"],
             )
         }
-        throw HeyException.fromResponse(status, operation.method, headers, body)
+        // A storage service's refusal, or a hop's, is a document of its own, and one that echoes
+        // the signature it refused would carry it into the error: its status says it all.
+        val answeredByHey = !operation.selfAuthenticating && !received.redirected
+        throw HeyException.fromResponse(status, operation.method, headers, if (answeredByHey) body else ByteArray(0))
     }
 
     /**

@@ -593,6 +593,39 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
         assertNull(hey.requests[2].header("Authorization"))
     }
 
+    /**
+     * A storage service answers a refusal with a document of its own, and one that echoes the
+     * signature it refused would carry it into the error: a storage failure, or a hop's, carries
+     * its status alone.
+     */
+    @Test
+    fun aStorageOrHopRefusalCarriesItsStatusAlone() = runTest {
+        val refusals = listOf(
+            403 to """{"error":"denied","error_description":"signature distinctive-secret does not match"}""",
+            422 to """{"errors":["signature distinctive-secret expired"]}""",
+            400 to """{"message":"signature distinctive-secret expired"}""",
+        )
+        val json = mapOf("Content-Type" to "application/json")
+        for ((code, body) in refusals) {
+            val storage = mockHey(ok(directUpload("https://storage.example.com/blobs/abc?signature=distinctive-secret")), status(code, body, json))
+            val refused = assertFailsWith<HeyException> { storage.client { maxRetries = 0 }.attachments.upload("a.txt", null, "x".encodeToByteArray()) }
+            assertEquals(code, refused.httpStatus)
+            assertNull(refused.body, "$code: the storage service's body is not kept")
+            for (text in listOf(refused.message.orEmpty(), refused.hint.orEmpty(), refused.toString())) {
+                assertFalse(text.contains("distinctive-secret"), "$code: the signature leaked into $text")
+            }
+
+            val hop = mockHey(status(302, null, mapOf("Location" to "https://storage.example.com/blobs/abc?signature=distinctive-secret")), status(code, body, json))
+            val hopRefused = assertFailsWith<HeyException> { hop.client { maxRetries = 0 }.boxes.list() }
+            assertEquals(code, hopRefused.httpStatus)
+            assertEquals(2, hop.requests.size, "$code: the hop was followed")
+            assertNull(hopRefused.body, "$code: the hop's body is not kept")
+            for (text in listOf(hopRefused.message.orEmpty(), hopRefused.hint.orEmpty(), hopRefused.toString())) {
+                assertFalse(text.contains("distinctive-secret"), "$code: the signature leaked into $text")
+            }
+        }
+    }
+
     @Test
     fun aStorageThatRefusesOrRedirectsGetsNoCredentialsEitherWay() = runTest {
         var refreshes = 0

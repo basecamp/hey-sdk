@@ -87,13 +87,16 @@ fn reserved(upload: DirectUpload) -> Result<DirectUpload, Error> {
 ///
 /// A storage service answers a failure with a document of its own, and that is all this
 /// reads: the answer is held to [`MAX_RESPONSE_BODY_BYTES`] so a service saying too much
-/// cannot be what runs the caller out of memory.
+/// cannot be what runs the caller out of memory. The error carries its status alone, never
+/// the document, which can echo the signature it refused.
 async fn store(client: &Client, target: &DirectUploadTarget, content: Bytes) -> Result<(), Error> {
     let url = Url::parse(&target.url)?;
     require_secure_endpoint_or(&url, client.plain_http_to())
         .map_err(|error| Error::usage(format!("unsafe attachment upload target: {error}")))?;
 
-    let path = url.path().to_string();
+    // A refusal names the request by the storage service's origin: it signs the path as
+    // readily as the query.
+    let named = url.origin().ascii_serialization();
     let mut request = Request::builder()
         .method(Method::PUT)
         .uri(url.as_str())
@@ -101,7 +104,8 @@ async fn store(client: &Client, target: &DirectUploadTarget, content: Bytes) -> 
         .map_err(Error::from_std)?;
     *request.headers_mut() = storage_headers(target)?;
     // The storage service's answer is held to the operation's deadline like HEY's own.
-    let (status, headers, body) = client
+    // The answer is read to its end, under the cap, so the connection goes back to the pool.
+    let (status, headers, _answer) = client
         .within_deadline(client.deadline(), async {
             let answered = client.http().send(request).await?;
             let status = answered.status();
@@ -110,7 +114,7 @@ async fn store(client: &Client, target: &DirectUploadTarget, content: Bytes) -> 
                 answered.into_body(),
                 MAX_RESPONSE_BODY_BYTES,
                 &Method::PUT,
-                &path,
+                &named,
             )
             .await?;
             Ok((status, headers, body))
@@ -119,7 +123,9 @@ async fn store(client: &Client, target: &DirectUploadTarget, content: Bytes) -> 
     if status.is_success() {
         Ok(())
     } else {
-        Err(Error::from_response(status, &Method::PUT, &headers, &body))
+        // The storage service's refusal is a document of its own, and one that echoes the
+        // signature it refused would carry it into the error: its status says it all.
+        Err(Error::from_response(status, &Method::PUT, &headers, &[]))
     }
 }
 

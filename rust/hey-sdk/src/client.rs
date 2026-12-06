@@ -1569,11 +1569,14 @@ impl Client {
                 body_error: None,
             })
         } else {
+            // A hop's refusal is a document from wherever the redirect pointed — a storage
+            // service, which can echo the signature it refused — so it carries its status alone.
+            let answered_by_hey = final_url == *url;
             Err(Error::from_response(
                 status,
                 &operation.method,
                 &headers,
-                &body,
+                if answered_by_hey { &body } else { &[] },
             ))
         }
     }
