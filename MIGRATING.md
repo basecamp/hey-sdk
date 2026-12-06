@@ -20,13 +20,15 @@ URL instead.
 
 ### Go: a caller's transport stays on HEY
 
-A transport set with `WithTransport`, or carried by a `WithHTTPClient` client, now sends
-only requests to HEY's own origin. A redirect from HEY to another origin is refused, the 3xx
-the answer, since a transport that adds credentials of its own (an oauth2 transport, say)
-would add them beneath the SDK's strip. The storage hops of `DownloadBlob` and
-`GetBlob`, and an attachment upload's PUT, go out on a transport the SDK builds, with no
-credentials and no cookie from a Jar. A redirect whose `Location` carries a userinfo
-(`https://user:pass@…`) is refused for every client.
+A transport set with `WithTransport`, or carried by a `WithHTTPClient` client, no longer
+carries a hop off the origin a request started on, since a transport that adds credentials
+of its own (an oauth2 transport, say) would add them beneath the SDK's strip. An API
+redirect to another origin is refused, the 3xx the answer. The storage hops of
+`DownloadBlob` and `GetBlob`, an attachment upload's PUT, and a hop off the origin of an
+absolute URL passed to a raw method go out on a transport the SDK builds, with no
+credentials, no `Referer` and no cookie from a Jar, and their answers set no cookie in it.
+A redirect whose `Location` carries a userinfo (`https://user:pass@…`) is refused for
+every client.
 
 **What breaks:** storage traffic no longer goes through the caller's transport. A transport
 that set custom root certificates, a client certificate or a proxy of its own no longer

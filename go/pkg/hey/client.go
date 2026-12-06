@@ -202,10 +202,10 @@ type ClientOption func(*Client)
 // accepts then gets the cleanup every client's hops get: a hop off the origin goes out
 // without the credentials, and no hop carries the validator of the URL asked for. Its
 // transport is kept too, beneath the one that holds the credentials back from such a hop
-// at the wire, past anything a Jar adds. That transport only ever carries requests to HEY's
-// own origin: a redirect from HEY to another origin is refused, the 3xx the answer, and the
-// storage hops of a blob download and an attachment upload go out on a transport the SDK
-// builds. WithTransport keeps all of what the built client carries and swaps only the
+// at the wire, past anything a Jar adds. That transport never carries a hop off the origin a
+// request started on: such an API redirect is refused, the 3xx the answer, and the storage
+// hops of a blob download and an attachment upload, and any hop off the origin of an
+// absolute URL the caller names, go out on a transport the SDK builds. WithTransport keeps all of what the built client carries and swaps only the
 // transport underneath.
 func WithHTTPClient(c *http.Client) ClientOption {
 	return func(client *Client) {
@@ -390,6 +390,9 @@ func redirectPolicy(next func(req *http.Request, via []*http.Request) error, cal
 		}
 		state.followed = true
 		req.Header.Del("If-None-Match")
+		// net/http sets Referer to the URL the hop came from, path and query whole; on a
+		// storage chain that is a signed URL, which the next origin has no business seeing.
+		req.Header.Del("Referer")
 		if len(via) > 0 && !isSameOrigin(req.URL.String(), via[0].URL.String()) {
 			state.unauthenticated = true
 		}

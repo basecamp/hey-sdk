@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -461,5 +462,83 @@ func TestUnsendableTokenIsNotQuotedInTheError(t *testing.T) {
 	}
 	if hits.Load() != 0 {
 		t.Errorf("the server got %d requests, want none", hits.Load())
+	}
+}
+
+// A hop never carries the URL it came from: net/http would set Referer to it, path and
+// query whole, and on a storage chain that is the signed URL.
+func TestARedirectCarriesNoReferer(t *testing.T) {
+	var mu sync.Mutex
+	referers := map[string]string{}
+	third := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		referers["third"] = r.Header.Get("Referer")
+		mu.Unlock()
+		_, _ = w.Write([]byte("bytes"))
+	}))
+	t.Cleanup(third.Close)
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		referers["storage"] = r.Header.Get("Referer")
+		mu.Unlock()
+		http.Redirect(w, r, third.URL+"/next", http.StatusFound)
+	}))
+	t.Cleanup(storage.Close)
+	hey := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, storage.URL+"/blob/SIGNEDPATH?signature=SECRETVALUE", http.StatusFound)
+	}))
+	t.Cleanup(hey.Close)
+
+	client := NewClient(&Config{BaseURL: hey.URL}, &StaticTokenProvider{Token: "HEYTOKEN"}, WithMaxRetries(0))
+	if _, err := client.GetBlob(context.Background(), "/rails/active_storage/blobs/1/a.txt"); err != nil {
+		t.Fatalf("GetBlob: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for _, hop := range []string{"storage", "third"} {
+		if referers[hop] != "" {
+			t.Errorf("the %s hop carried Referer %q", hop, referers[hop])
+		}
+	}
+}
+
+// Storage on another port of HEY's host answers with a cookie of the name HEY set: the
+// Jar scopes by host alone, so it would take it and send it to HEY next.
+func TestAStorageHopSetsNoCookieInTheJar(t *testing.T) {
+	var storageURL string
+	var heyCookies []string
+	hey := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		heyCookies = append(heyCookies, r.Header.Get("Cookie"))
+		if r.URL.Path == "/blob" {
+			http.Redirect(w, r, storageURL+"/stored", http.StatusFound)
+			return
+		}
+		_, _ = w.Write([]byte("{}"))
+	}))
+	t.Cleanup(hey.Close)
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "session", Value: "planted", Path: "/"})
+		_, _ = w.Write([]byte("bytes"))
+	}))
+	t.Cleanup(storage.Close)
+	storageURL = storage.URL
+
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	heyURL, _ := url.Parse(hey.URL)
+	jar.SetCookies(heyURL, []*http.Cookie{{Name: "session", Value: "original", Path: "/"}})
+	client := NewClient(&Config{BaseURL: hey.URL}, &StaticTokenProvider{Token: "HEYTOKEN"},
+		WithMaxRetries(0), WithHTTPClient(&http.Client{Jar: jar}))
+
+	if _, err := client.GetBlob(context.Background(), "/blob"); err != nil {
+		t.Fatalf("GetBlob: %v", err)
+	}
+	if _, err := client.Get(context.Background(), "/after.json"); err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got := heyCookies[len(heyCookies)-1]; got != "session=original" {
+		t.Errorf("HEY's next request carried Cookie %q, want the jar's own session=original", got)
 	}
 }

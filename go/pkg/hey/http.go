@@ -134,10 +134,11 @@ func WithMaxPages(n int) ClientOption {
 
 // WithTransport sets a custom HTTP transport. The SDK still wraps it with its own
 // response body cap, logging and hooks; WithHTTPClient is the option that replaces all of
-// that. It only ever carries requests to HEY's own origin: a redirect from HEY to another
-// origin is refused, the 3xx the answer, and the storage hops of a blob download and an
-// attachment upload go out, without credentials, on a transport the SDK builds, since a
-// transport that adds credentials of its own would add them beneath the SDK's strip.
+// that. It never carries a hop off the origin a request started on, since a transport that
+// adds credentials of its own would add them beneath the SDK's strip: such an API redirect
+// is refused, the 3xx the answer, and the storage hops of a blob download and an
+// attachment upload, and any hop off the origin of an absolute URL the caller names, go
+// out without credentials on a transport the SDK builds.
 func WithTransport(t http.RoundTripper) ClientOption {
 	return func(c *Client) {
 		c.httpOpts.Transport = t
@@ -334,13 +335,23 @@ func (t *credentialStrippingTransport) RoundTrip(req *http.Request) (*http.Respo
 	stripped := req.Clone(req.Context())
 	stripped.Header.Del("Cookie")
 	stripped.Header.Del("Authorization")
+	stripped.Header.Del("Referer")
 	for _, name := range state.credentialHeaders {
 		stripped.Header.Del(name)
 	}
+	next := t.inner
 	if t.offOrigin != nil {
-		return t.offOrigin.RoundTrip(stripped)
+		next = t.offOrigin
 	}
-	return t.inner.RoundTrip(stripped)
+	resp, err := next.RoundTrip(stripped)
+	if resp != nil {
+		// net/http hands this answer's cookies to the client's Jar once the transport
+		// returns. The jar scopes a cookie by host, not port, so storage on another port
+		// of HEY's host could set one HEY's next request sends: a hop off the origin
+		// takes nothing from it, as it carries nothing to it.
+		resp.Header.Del("Set-Cookie")
+	}
+	return resp, err
 }
 
 // displayURL is url as the hooks and the SDK's own error text show it: whole on an
