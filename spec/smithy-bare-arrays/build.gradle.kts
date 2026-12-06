@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.basecamp"
-version = "1.0.0"
+version = "1.1.0"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_11
@@ -17,7 +17,8 @@ repositories {
 
 dependencies {
     implementation("software.amazon.smithy:smithy-openapi:1.68.0")
-    testImplementation("org.junit.jupiter:junit-jupiter:6.0.3")
+    // JUnit 6 needs Java 17, and the jar targets 11 (what the Smithy CLI may run on).
+    testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -29,6 +30,12 @@ publishing {
     publications {
         create<MavenPublication>("maven") {
             from(components["java"])
+        }
+    }
+    // `./gradlew publish` writes the jar where spec/smithy-build.json resolves it.
+    repositories {
+        maven {
+            url = uri(layout.projectDirectory.dir("../lib"))
         }
     }
 }
