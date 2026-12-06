@@ -1,9 +1,10 @@
 //! Writing calendar todos with the day sent as a bare date.
 //!
-//! `starts_at` goes on the wire as `YYYY-MM-DD`, which HEY casts in the reader's time zone.
-//! The generated [`CalendarTodoPayload`](crate::models::CalendarTodoPayload) types it as an
-//! instant instead, and an instant at UTC midnight lands on the previous day once HEY casts
-//! it — so these two send the body themselves rather than through the generated payload.
+//! `starts_at` goes on the wire as `YYYY-MM-DD`, which HEY casts in the reader's time zone;
+//! an instant at UTC midnight would land on the previous day once HEY cast it. The generated
+//! [`CalendarTodoPayload`](crate::models::CalendarTodoPayload) types it as a [`Date`] too,
+//! from the model's `format: date`. These two add what the generated methods leave to the
+//! caller: today's date where none is given, and an edit that refuses to change nothing.
 
 use serde_json::{Map, Value, json};
 

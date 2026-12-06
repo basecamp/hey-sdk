@@ -13,6 +13,7 @@ mod emit;
 mod fixtures;
 mod model;
 mod naming;
+mod open_enum;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

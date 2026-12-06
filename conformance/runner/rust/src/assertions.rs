@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use hey_sdk::pagination::next_link;
 use hey_sdk::routes;
-use hey_sdk::{Error, ErrorCode};
+use hey_sdk::{DateTime, Error, ErrorCode};
 use serde_json::{Map, Value};
 use url::Url;
 
@@ -681,7 +681,12 @@ fn lookup<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
 }
 
 fn values_match(expected: &Value, actual: &Value) -> bool {
-    if let (Some(expected), Some(actual)) = (expected.as_i64(), actual.as_i64()) {
+    // Timestamps compare as instants: the SDK decodes an RFC 3339 date-time to a
+    // `DateTime` and re-encodes it in its own spelling (UTC, no trailing zero fraction), so
+    // an equal moment passes and a dropped offset or fraction fails.
+    if let (Some(expected), Some(actual)) = (instant(expected), instant(actual)) {
+        expected == actual
+    } else if let (Some(expected), Some(actual)) = (expected.as_i64(), actual.as_i64()) {
         expected == actual
     } else if let (Some(expected), Some(actual)) = (expected.as_f64(), actual.as_f64()) {
         expected == actual
@@ -690,6 +695,14 @@ fn values_match(expected: &Value, actual: &Value) -> bool {
     } else {
         display(expected) == display(actual)
     }
+}
+
+/// An RFC 3339 date-time; a bare date or any other string is not one.
+fn instant(value: &Value) -> Option<DateTime> {
+    value
+        .as_str()
+        .filter(|text| text.contains('T'))
+        .and_then(|text| text.parse().ok())
 }
 
 fn display(value: &Value) -> String {

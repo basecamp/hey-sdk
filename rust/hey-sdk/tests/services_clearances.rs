@@ -2,8 +2,8 @@
 
 mod support;
 
-use hey_sdk::ErrorCode;
 use hey_sdk::services::{ClearanceStatus, ScreenOptions};
+use hey_sdk::{ErrorCode, models};
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -104,7 +104,7 @@ async fn screening_sends_only_the_options_that_were_asked_for() {
         .await
         .unwrap();
 
-    assert_eq!(clearance.status.as_deref(), Some("approved"));
+    assert_eq!(clearance.status, Some(models::ClearanceStatus::Approved));
     assert_eq!(
         sent_json(&server, 0).await,
         json!({ "status": "approved", "designation_box_id": 7, "mark_topics_as_seen": true })
@@ -168,8 +168,11 @@ async fn the_decided_list_reads_from_the_identitys_own_clearances() {
     let clearances = client(&server).clearances().screened(None).await.unwrap();
 
     assert_eq!(clearances.len(), 2);
-    assert_eq!(clearances[0].status.as_deref(), Some("approved"));
-    assert_eq!(clearances[1].status.as_deref(), Some("denied"));
+    assert_eq!(
+        clearances[0].status,
+        Some(models::ClearanceStatus::Approved)
+    );
+    assert_eq!(clearances[1].status, Some(models::ClearanceStatus::Denied));
     assert_eq!(
         server.received_requests().await.unwrap()[0].url.query(),
         None
@@ -194,7 +197,7 @@ async fn rescreening_changes_a_decision_already_taken() {
         .await
         .unwrap();
 
-    assert_eq!(clearance.status.as_deref(), Some("denied"));
+    assert_eq!(clearance.status, Some(models::ClearanceStatus::Denied));
     assert_eq!(sent_json(&server, 0).await, json!({ "status": "denied" }));
 }
 

@@ -54,6 +54,9 @@ pub(crate) struct Schema {
 pub(crate) enum Shape {
     Struct(Struct),
     Alias(FieldType),
+    /// An open enum: the values the model declares, each a variant, beside the
+    /// `Unknown(String)` every emitted enum carries for a value HEY adds later.
+    Enum(Vec<String>),
 }
 
 pub(crate) struct Struct {
@@ -201,6 +204,9 @@ impl Model {
             .as_str()
             .ok_or("openapi.json has no info.version")?
             .to_string();
+        // The document writes an open enum as anyOf [known values, any string]; read back
+        // as one enum, it is a schema like any other.
+        let openapi = &crate::open_enum::collapse_open_enums(openapi.clone())?;
         let mut schemas = build_schemas(openapi, naming)?;
         let services = build_services(openapi, behavior, naming, resource_types)?;
         check_references(&schemas, &services)?;
@@ -279,6 +285,25 @@ fn build_schemas(openapi: &Value, naming: &Naming) -> Result<Vec<Schema>, String
                 fields,
                 polymorphic: polymorphic_of(schema),
             })
+        } else if let Some(values) = schema.get("enum") {
+            // Every enum the model declares is open (x-hey-open-enum): there is one Rust
+            // shape for it, with `Unknown(String)`, so the marker selects nothing here.
+            if schema["type"].as_str() != Some("string") {
+                return Err(format!("{name}: an enum must be of type string"));
+            }
+            let values: Vec<String> = values
+                .as_array()
+                .ok_or(format!("{name}.enum is not an array"))?
+                .iter()
+                .map(|value| {
+                    value
+                        .as_str()
+                        .map(str::to_string)
+                        .ok_or(format!("{name}: enum values must be strings"))
+                })
+                .collect::<Result<_, _>>()?;
+            check_variants(&name, &values)?;
+            Shape::Enum(values)
         } else {
             Shape::Alias(field_type(schema_name, schema, naming)?)
         };
@@ -313,6 +338,7 @@ fn mark_request_side(schemas: &mut [Schema], services: &[Service]) {
                     pending.extend(shape.fields.iter().filter_map(|field| field.kind.named()));
                 }
                 Shape::Alias(kind) => pending.extend(kind.named()),
+                Shape::Enum(_) => {}
             }
         }
     }
@@ -362,7 +388,7 @@ fn field_type(name: &str, property: &Value, naming: &Naming) -> Result<FieldType
     }
     let format = property["format"].as_str();
     match property["type"].as_str() {
-        Some("string") => Ok(string_type(name, property, format)),
+        Some("string") => Ok(string_type(property, format)),
         Some("boolean") => Ok(FieldType::Bool),
         Some("integer") => match format {
             Some("int32") => Ok(FieldType::Int32),
@@ -384,16 +410,45 @@ fn field_type(name: &str, property: &Value, naming: &Naming) -> Result<FieldType
     }
 }
 
-fn string_type(name: &str, property: &Value, format: Option<&str>) -> FieldType {
+/// A string is a date or an instant only when the model declares its `format`: a member's
+/// name says nothing about its wire shape (`CalendarTodoPayload.starts_at` is a bare day).
+fn string_type(property: &Value, format: Option<&str>) -> FieldType {
     if property.get("x-hey-sensitive").is_some() {
         FieldType::SensitiveString
-    } else if format == Some("date-time") || name.ends_with("_at") {
+    } else if format == Some("date-time") {
         FieldType::DateTime
-    } else if format == Some("date") || name.ends_with("_on") {
+    } else if format == Some("date") {
         FieldType::Date
     } else {
         FieldType::String
     }
+}
+
+/// Refuses an enum whose values do not each become a distinct Rust variant: two values that
+/// fold to one name, a value that becomes the `Unknown` catch-all or `Self`, or one with no
+/// identifier characters at all. Each would otherwise fail to compile far from its cause,
+/// or, for `Unknown`, shadow the open case.
+fn check_variants(name: &str, values: &[String]) -> Result<(), String> {
+    let mut seen: BTreeMap<String, &str> = BTreeMap::new();
+    for value in values {
+        let variant = crate::naming::variant_name(value);
+        if variant.is_empty() || !variant.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(format!(
+                "{name}: enum value {value:?} has no Rust variant name"
+            ));
+        }
+        if variant == "Unknown" || variant == "Self" {
+            return Err(format!(
+                "{name}: enum value {value:?} becomes {variant}, which is the open enum's catch-all or a keyword"
+            ));
+        }
+        if let Some(other) = seen.insert(variant.clone(), value) {
+            return Err(format!(
+                "{name}: enum values {other:?} and {value:?} both become {variant}"
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn build_services(
@@ -702,6 +757,7 @@ fn check_references(schemas: &[Schema], services: &[Service]) -> Result<(), Stri
         let mentioned: Vec<&FieldType> = match &schema.shape {
             Shape::Struct(shape) => shape.fields.iter().map(|field| &field.kind).collect(),
             Shape::Alias(kind) => vec![kind],
+            Shape::Enum(_) => vec![],
         };
         for kind in mentioned {
             if let Some(name) = kind.named()
