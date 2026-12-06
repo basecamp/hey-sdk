@@ -41,7 +41,11 @@ export function parseInstant(value: unknown): { seconds: number; fraction: strin
   const month = Number(mo), day = Number(d), hour = Number(h), minute = Number(mi), second = Number(s);
   if (month < 1 || month > 12 || day < 1 || hour > 23 || minute > 59 || second > 59) return undefined;
   if (!z && (Number(oh) > 23 || Number(om) > 59)) return undefined;
-  const local = Date.UTC(Number(y), month - 1, day, hour, minute, second);
+  // Date.UTC reads a year below 100 as 19xx; setUTCFullYear takes the year as written.
+  const at = new Date(0);
+  at.setUTCFullYear(Number(y), month - 1, day);
+  at.setUTCHours(hour, minute, second, 0);
+  const local = at.getTime();
   // Date.UTC rolls an impossible day over into the next month; RFC 3339 does not.
   if (new Date(local).getUTCDate() !== day) return undefined;
   const offset = z ? 0 : (sign === "-" ? -1 : 1) * (Number(oh) * 60 + Number(om)) * 60;

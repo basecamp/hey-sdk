@@ -182,6 +182,7 @@ it("compares timestamps as instants: an equal moment passes, a dropped offset or
     ["2026-01-02T03:04:05Z", "2026-01-02"],
     ["2026-01-02T03:04:05Z", 1767323045],
     ["2026-01-02T03:04:05Z", null],
+    ["0001-01-01T00:00:00Z", "1901-01-01T00:00:00Z"],
   ])
     expect(sameInstant(expected, actual), `${expected} vs ${actual}`).toBe(false);
   for (const notInstant of ["2024-02-29", "2026-01-02T03:04:05", "2026-02-30T00:00:00Z", "2026-01-02 03:04:05Z", "2026-01-02T03:04:05+01:60", "2026-01-02T03:04:05+24:00", "maybe", 1])
