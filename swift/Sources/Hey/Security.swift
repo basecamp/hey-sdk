@@ -88,6 +88,10 @@ func redactURLs(_ text: String) -> String {
     return urlInText.stringByReplacingMatches(in: text, range: range, withTemplate: "$1$2")
 }
 
+// Foundation's `NSURLErrorFailingURLStringErrorKey`, spelled out: Linux's Foundation deprecates the
+// constant, and a transport may still set that key alone.
+private let failingURLStringKey = "NSErrorFailingURLStringKey"
+
 /// A transport failure rebuilt from parts the SDK chooses. `URLError` carries the URL it failed on
 /// in its `userInfo` — the failing URL, its string twin, and whatever description the transport
 /// wrote around it — and every rendering of the error prints all of it, query included: on an
@@ -100,12 +104,12 @@ func projectedTransportError(_ error: any Error, apiOrigin: URL) -> any Error {
     guard let urlError = error as? URLError else { return error }
     var userInfo: [String: Any] = [:]
     let failing = urlError.failingURL
-        ?? (urlError.userInfo[NSURLErrorFailingURLStringErrorKey] as? String).flatMap(parseAbsoluteURL)
+        ?? (urlError.userInfo[failingURLStringKey] as? String).flatMap(parseAbsoluteURL)
     if let failing {
         let onAPI = isSameOrigin(failing, apiOrigin) && failing.user == nil && failing.password == nil
         if let projected = projectedURL(failing, keepPath: onAPI) {
             userInfo[NSURLErrorFailingURLErrorKey] = projected
-            userInfo[NSURLErrorFailingURLStringErrorKey] = projected.absoluteString
+            userInfo[failingURLStringKey] = projected.absoluteString
         }
     }
     return URLError(urlError.code, userInfo: userInfo)

@@ -190,7 +190,7 @@ final class AttachmentsTests: XCTestCase {
         func failing(_ code: URLError.Code) -> URLError {
             URLError(code, userInfo: [
                 NSURLErrorFailingURLErrorKey: signedURL,
-                NSURLErrorFailingURLStringErrorKey: signed,
+                "NSErrorFailingURLStringKey": signed,
                 NSLocalizedDescriptionKey: "could not finish \(signed)",
             ])
         }
@@ -228,7 +228,7 @@ final class AttachmentsTests: XCTestCase {
         let failing = "https://app.hey.com/boxes.json?page=distinctive-cursor"
         let hey = mockHey(failure(URLError(.timedOut, userInfo: [
             NSURLErrorFailingURLErrorKey: try XCTUnwrap(URL(string: failing)),
-            NSURLErrorFailingURLStringErrorKey: failing,
+            "NSErrorFailingURLStringKey": failing,
         ])))
         let error = await assertThrows(HeyError.codeNetwork, try await hey.client(configure: { $0.maxRetries = 0 }).boxes.list())
         let hint = try XCTUnwrap(error?.hint)
