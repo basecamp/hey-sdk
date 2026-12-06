@@ -5,6 +5,9 @@ import {
 } from "../../conformance/runner/typescript/contract.js";
 import {
   assertBodyFields,
+  assertResponseValue,
+  parseInstant,
+  sameInstant,
   serializeMockResponseBody,
 } from "../../conformance/runner/typescript/assertions.js";
 const legitimate: Record<string, unknown>[] = [
@@ -160,4 +163,34 @@ it("fails closed on unknown assertions, fields, configurations and empty asserti
   expect(() =>
     validateFixture({ name: "test", assertions: [{ type: "noError" }] }),
   ).not.toThrow();
+});
+
+it("compares timestamps as instants: an equal moment passes, a dropped offset or fraction fails", () => {
+  for (const [expected, actual] of [
+    ["2026-08-03T15:00:00.000Z", "2026-08-03T15:00:00Z"],
+    ["2026-01-02T03:04:05.678+05:30", "2026-01-01T21:34:05.678Z"],
+    ["2026-01-02T03:04:05.678+05:30", "2026-01-02T03:04:05.67800+05:30"],
+    ["2026-01-02T03:04:05Z", "2026-01-02t03:04:05z"],
+    ["2026-01-02T03:04:05.123456789Z", "2026-01-02T03:04:05.123456789Z"],
+  ])
+    expect(sameInstant(expected, actual), `${expected} vs ${actual}`).toBe(true);
+  for (const [expected, actual] of [
+    ["2026-01-02T03:04:05.678+05:30", "2026-01-02T03:04:05.678"],
+    ["2026-01-02T03:04:05.678+05:30", "2026-01-02T03:04:05.678Z"],
+    ["2026-01-02T03:04:05.678Z", "2026-01-02T03:04:05Z"],
+    ["2026-01-02T03:04:05.123456789Z", "2026-01-02T03:04:05.123456788Z"],
+    ["2026-01-02T03:04:05Z", "2026-01-02"],
+    ["2026-01-02T03:04:05Z", 1767323045],
+    ["2026-01-02T03:04:05Z", null],
+  ])
+    expect(sameInstant(expected, actual), `${expected} vs ${actual}`).toBe(false);
+  for (const notInstant of ["2024-02-29", "2026-01-02T03:04:05", "2026-02-30T00:00:00Z", "2026-01-02 03:04:05Z", "maybe", 1])
+    expect(parseInstant(notInstant), String(notInstant)).toBeUndefined();
+  expect(() => assertResponseValue("2026-08-03T15:00:00Z", "2026-08-03T15:00:00.000Z", "p")).not.toThrow();
+  expect(() => assertResponseValue("2026-08-03T15:00:01Z", "2026-08-03T15:00:00.000Z", "p")).toThrow();
+  // A bare date is no instant, and compares as the string it is.
+  expect(() => assertResponseValue("2024-02-29", "2024-02-29", "p")).not.toThrow();
+  expect(() => assertResponseValue("2024-02-29T00:00:00Z", "2024-02-29", "p")).toThrow();
+  expect(() => assertResponseValue("suspended", "suspended", "p")).not.toThrow();
+  expect(() => assertResponseValue("active", "suspended", "p")).toThrow();
 });
