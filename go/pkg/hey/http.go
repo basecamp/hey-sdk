@@ -333,13 +333,12 @@ type loggingTransport struct {
 
 // RoundTrip implements http.RoundTripper with logging and hooks.
 func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	// A hop net/http followed off the API origin — HEY handing a read to a storage host —
-	// is heard as its origin too, and its failure as its classification alone: a storage
-	// service signs the query or the path, and a request's whole URL is only safe to show
-	// when it is the API's own. The mark is carried on for a projected request alone, so a
-	// hop back to the API origin is heard whole again.
+	// A hop net/http followed — HEY handing a read to a storage host — is heard as its
+	// origin too, and its failure as its classification alone: a storage service signs
+	// the query or the path, on its own host or the API's, and a request's whole URL is
+	// only safe to show when it is one the SDK built for the API.
 	marked := isProjectedRequest(req.Context())
-	projected := marked || !trustedURL(req.URL.String(), t.client.cfg.BaseURL)
+	projected := marked || isHop(req) || !trustedURL(req.URL.String(), t.client.cfg.BaseURL)
 	displayURL := req.URL.String()
 	if projected {
 		displayURL = projectURL(displayURL, false)

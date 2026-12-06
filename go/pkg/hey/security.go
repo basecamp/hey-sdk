@@ -247,6 +247,10 @@ func projectTransportError(err error, apiOrigin string) (projected bool, result 
 			return true, &url.Error{Op: transportOp(e.Op), URL: projectedURL, Err: stand}
 		}
 		innerProjected, inner := projectTransportError(e.Err, apiOrigin)
+		if !innerProjected && inner != nil && strings.HasPrefix(inner.Error(), unparsableLocation) {
+			// A trusted URL can wrap a signed one: see unparsableLocation.
+			inner, innerProjected = unparsableLocationError, true
+		}
 		if projectedURL == e.URL && !innerProjected {
 			return false, err
 		}
@@ -292,6 +296,35 @@ func trustedURL(rawURL, apiOrigin string) bool {
 	}
 	u, err := url.Parse(rawURL)
 	return err == nil && u.User == nil
+}
+
+// unparsableLocation is the prefix net/http gives the error it returns when a redirect's
+// Location will not parse, which quotes the Location whole — signature and all — beneath
+// the *url.Error of the request that answered with it, a trusted URL. The stand-in keeps
+// what went wrong and drops the Location. Matched by its wording, since net/http builds it
+// with fmt.Errorf and %v; TestGeneratedOperationMalformedSignedLocationRendersNoSignature
+// fails if a Go release rewords it.
+const unparsableLocation = "failed to parse Location header"
+
+// unparsableLocationError stands in for net/http's error about a Location it could not
+// parse.
+var unparsableLocationError = errors.New(unparsableLocation)
+
+// isHop reports a request net/http built to follow a redirect. Its URL is the redirect
+// target, which a storage service signs on any host, the API's own included, so a hop is
+// shown by its origin alone wherever it lands.
+func isHop(req *http.Request) bool {
+	return req != nil && req.Response != nil
+}
+
+// hopOrigin is apiOrigin for a transport failure on req itself, and none for one net/http
+// met on a hop it followed: the *url.Error then names the hop's URL, not req's.
+func hopOrigin(apiOrigin string, req *http.Request, err error) string {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) && urlErr.URL != req.URL.String() {
+		return ""
+	}
+	return apiOrigin
 }
 
 // projectURL projects rawURL to its origin — scheme and host — or, for a trusted URL,

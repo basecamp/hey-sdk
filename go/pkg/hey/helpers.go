@@ -21,13 +21,19 @@ import (
 // other error status's body is read for an RFC 6749 refusal, which HEY's token endpoint
 // answers with: its error_description becomes the message and its error the OAuthCode, while
 // the error's code, status and retryability stay the status's. Either way the body is left
-// for the caller to read again.
+// for the caller to read again. A response from anywhere but HEY — a redirect's hop, the
+// attachment upload's storage request — is converted by its status alone.
 //
 // Converting the response is all this does. Of what the model says about an operation, the
 // generated client honours that a 401 on an unsigned one is its answer, and that a
 // no-redirect one follows no redirect when its Doer is an *http.Client; leaving an unsigned
 // operation's credentials off is a request editor's to do, and only the Client's own does.
 func CheckResponse(resp *http.Response) error {
+	if resp != nil && !answeredByHEY(resp) {
+		// A storage service's refusal is a document of its own, and one that echoes the
+		// signature it refused would carry it into the message: its status says it all.
+		return statusError(resp)
+	}
 	if resp != nil && resp.StatusCode == http.StatusUnprocessableEntity {
 		e := validationFromBody(peekErrorBody(resp))
 		e.RequestID = resp.Header.Get("X-Request-Id")
@@ -38,6 +44,13 @@ func CheckResponse(resp *http.Response) error {
 		describeRefusal(e, peekErrorBody(resp))
 	}
 	return err
+}
+
+// answeredByHEY reports a response to a request the SDK built for HEY, whose body is
+// HEY's to describe a failure with: not a hop's answer, which comes from wherever the
+// redirect pointed, nor a projected request's, the storage service's own.
+func answeredByHEY(resp *http.Response) bool {
+	return resp.Request == nil || (!isHop(resp.Request) && !isProjectedRequest(resp.Request.Context()))
 }
 
 // describeRefusal gives e the words of an RFC 6749 refusal in body,

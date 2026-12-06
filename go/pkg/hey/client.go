@@ -291,7 +291,7 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 		// all, on the request as net/http hands it over: a hook may give the chain beneath
 		// a context of its own, and the redirect state the strip reads must not be lost
 		// with the one it replaced.
-		transport = &bodyLimitTransport{inner: transport, limit: c.httpOpts.responseBodyLimit()}
+		transport = &bodyLimitTransport{inner: transport, limit: c.httpOpts.responseBodyLimit(), apiOrigin: c.cfg.BaseURL}
 		transport = &loggingTransport{inner: transport, client: c}
 		transport = &credentialStrippingTransport{inner: transport}
 
@@ -834,7 +834,7 @@ func (c *Client) sendBodyRequest(ctx context.Context, method, reqURL, contentTyp
 
 	resp, err := noRedirectClient.Do(req)
 	if err != nil {
-		return nil, networkError(err, c.trustedOrigin(ctx))
+		return nil, networkError(err, hopOrigin(c.trustedOrigin(ctx), req, err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -1184,7 +1184,7 @@ func (c *Client) singleRequest(ctx context.Context, method, url string, body any
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, networkError(err, c.trustedOrigin(ctx))
+		return nil, networkError(err, hopOrigin(c.trustedOrigin(ctx), req, err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 
