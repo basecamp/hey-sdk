@@ -1367,15 +1367,21 @@ impl Client {
                 request.headers().clone(),
                 request.body().clone(),
             );
-            let response = self.shared.http.send(request).await?;
+            let mut response = self.shared.http.send(request).await?;
             // A hop from https down to plain http is never taken, on any hop of the chain: a
             // 307 or 308 would resend the body in the clear. The 3xx is the answer, an error
-            // carrying its status, as for a route that follows no redirect.
-            let next = if operation.capture_redirects || !follows_redirects(operation) {
+            // carrying its status, as for a route that follows no redirect, and its body goes
+            // unread, so a stalled or cut-off one cannot stand in for that answer.
+            let target = if operation.capture_redirects || !follows_redirects(operation) {
                 None
             } else {
-                redirect_target(&url, &response).filter(|next| !is_downgrade(&url, next))
+                redirect_target(&url, &response)
             };
+            let downgrade = target.as_ref().is_some_and(|next| is_downgrade(&url, next));
+            if downgrade {
+                *response.body_mut() = Body::empty();
+            }
+            let next = target.filter(|_| !downgrade);
             match next {
                 None => {
                     return Ok(Received {
@@ -2386,6 +2392,30 @@ mod tests {
         let http = Canned::new(|_| redirect("http://evil.test/"));
         let error = local_base(http.clone()).get("/anything").await.unwrap_err();
         assert_eq!(error.code(), ErrorCode::Usage);
+        assert_eq!(http.sent().len(), 1);
+    }
+
+    /// The refused downgrade's body is never read, so one that stalls cannot hold the 3xx
+    /// answer back until a timeout stands in for it.
+    #[tokio::test]
+    async fn a_refused_downgrade_reads_nothing_of_its_body() {
+        let http = Canned::new(|_| {
+            let mut response = redirect_with(307, "http://evil.test/");
+            *response.body_mut() = Body::from_stream(
+                futures_util::stream::pending::<Result<Bytes, Error>>(),
+                Some(1000),
+            );
+            response
+        });
+        let client = client_over(http.clone());
+
+        let error = tokio::time::timeout(Duration::from_secs(5), client.get("/anything"))
+            .await
+            .expect("a stalled body is never waited on")
+            .unwrap_err();
+
+        assert_eq!(error.code(), ErrorCode::Api);
+        assert_eq!(error.http_status(), Some(307));
         assert_eq!(http.sent().len(), 1);
     }
 

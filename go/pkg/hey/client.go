@@ -362,18 +362,20 @@ func redirectPolicy(next func(req *http.Request, via []*http.Request) error, cal
 		if operationMetadataOf(req).NoRedirect || redirectIsAnswer(req.Context()) {
 			return refuseHop(req)
 		}
+		// The SDK's own refusals come first, ahead of the caller's policy and the hop
+		// limit, so a forbidden hop is always the 3xx answer, an api_error carrying its
+		// status rather than an error naming the Location or one the retry loop resends.
+		// Its body goes unread: nothing downstream can fail reading it.
+		if len(via) > 0 && !hopAllowed(req, via, callerTransport) {
+			discardAnswer(req)
+			return refuseHop(req)
+		}
 		if next != nil {
 			if err := next(req, via); err != nil {
 				return err
 			}
 		} else if len(via) >= 10 {
 			return fmt.Errorf("stopped after 10 redirects")
-		}
-		// The SDK's own refusals judge the hop as it will be sent, after the caller's
-		// policy has had its say; each surfaces the 3xx as the answer, an api_error
-		// carrying its status, rather than an error naming the Location.
-		if len(via) > 0 && !hopAllowed(req, via, callerTransport) {
-			return refuseHop(req)
 		}
 		// A send without a state of its own — the attachment upload's PUT to storage — is
 		// given one on its first hop, and every later hop takes over the hop before's:
@@ -436,6 +438,16 @@ func hopAllowed(req *http.Request, via []*http.Request, callerTransport bool) bo
 // refuseHop declines a hop, making its 3xx the answer. net/http has already reopened the
 // body of a 307 or 308 for the hop, and returns without closing it when the hop is
 // declined, so it is closed here: a file or a caller's stream would otherwise stay open.
+// discardAnswer closes the body of the 3xx that led to req, the response net/http hands
+// back once the hop is refused, and leaves it empty.
+func discardAnswer(req *http.Request) {
+	if req.Response != nil && req.Response.Body != nil {
+		_ = req.Response.Body.Close()
+		req.Response.Body = http.NoBody
+		req.Response.ContentLength = 0
+	}
+}
+
 func refuseHop(req *http.Request) error {
 	if req.Body != nil && req.Body != http.NoBody {
 		_ = req.Body.Close()

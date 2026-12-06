@@ -585,3 +585,23 @@ func TestAReplacedDefaultTransportNeverCarriesAStorageHop(t *testing.T) {
 		}
 	}
 }
+
+// A refused hop's 3xx is the answer whatever its body does: one cut off mid-read is never
+// read, so a generated operation reports the status, not the read failure.
+func TestARefusedDowngradeReadsNothingOfItsBody(t *testing.T) {
+	secure := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", "http://plain.example.com/boxes.json")
+		w.Header().Set("Content-Length", "1000")
+		w.WriteHeader(http.StatusTemporaryRedirect)
+		_, _ = w.Write([]byte("cut"))
+	}))
+	t.Cleanup(secure.Close)
+	client := NewClient(&Config{BaseURL: secure.URL}, &StaticTokenProvider{Token: "HEYTOKEN"},
+		WithMaxRetries(0), WithTransport(secure.Client().Transport))
+
+	_, err := client.Boxes().List(context.Background())
+	var apiErr *Error
+	if !errors.As(err, &apiErr) || apiErr.Code != CodeAPI || apiErr.HTTPStatus != http.StatusTemporaryRedirect {
+		t.Fatalf("expected an api_error carrying 307, got %T: %v", err, err)
+	}
+}
