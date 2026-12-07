@@ -181,4 +181,208 @@ final class AttachmentsTests: XCTestCase {
         XCTAssertEqual(transcript.log.filter { $0.hasPrefix("response:") }, ["response:200:nil", "response:403:forbidden"])
         XCTAssertEqual(transcript.log.last, "end:CreateDirectUpload:forbidden", "the operation ends after the put, with the put's failure")
     }
+    /// A storage hop that fails names the signed URL in `URLError`'s `userInfo`, and every rendering
+    /// of that error prints it whole. Whatever the caller is handed — a failure, a body cut off, a
+    /// cancellation — and whatever the hooks hear names no more of it than its origin.
+    func testAStorageHopsTransportFailureNamesNoMoreOfItsURLThanItsOrigin() async throws {
+        let signed = "https://storage.example.com/blobs/abc?signature=distinctive-secret"
+        let signedURL = try XCTUnwrap(URL(string: signed))
+        func failing(_ code: URLError.Code) -> URLError {
+            URLError(code, userInfo: [
+                NSURLErrorFailingURLErrorKey: signedURL,
+                "NSErrorFailingURLStringKey": signed,
+                NSLocalizedDescriptionKey: "could not finish \(signed)",
+            ])
+        }
+        let cases: [(String, Answer, Bool)] = [
+            ("a timeout", failure(failing(.timedOut)), false),
+            ("a cancellation", failure(failing(.cancelled)), true),
+            ("a body cut off", interrupted(500, "", failing(.networkConnectionLost)), false),
+        ]
+        for (name, answer, cancelled) in cases {
+            let hey = mockHey(ok(directUpload(signed)), answer)
+            let heard = HeardErrors()
+            let client = try hey.client(hooks: heard, configure: { $0.maxRetries = 0 })
+            do {
+                _ = try await client.attachments.upload(filename: "report.pdf", contentType: "application/pdf", content: Data("hello".utf8))
+                XCTFail("\(name): the upload should fail")
+            } catch {
+                XCTAssertEqual(isCancellation(error), cancelled, "\(name): a cancellation is still one, and nothing else becomes one")
+                XCTAssertEqual(hey.requests.count, 2, "\(name): the bytes went to storage")
+                XCTAssertEqual(heard.requestEnds, 2, "\(name): the hooks heard both requests end")
+                XCTAssertEqual(heard.operationEnds, 1, "\(name): the hooks heard the operation end")
+                var texts = [String(describing: error), String(reflecting: error), "\((error as NSError).userInfo)"]
+                if cancelled {
+                    let urlError = try XCTUnwrap(error as? URLError, "\(name): a cancellation is still the transport's URLError")
+                    XCTAssertEqual(urlError.code, .cancelled)
+                    XCTAssertEqual(urlError.failingURL?.absoluteString, "https://storage.example.com", "\(name): named by its origin")
+                    XCTAssertEqual(urlError.userInfo["NSErrorFailingURLStringKey"] as? String, "https://storage.example.com")
+                    XCTAssertNil(urlError.userInfo[NSLocalizedDescriptionKey], "\(name): the transport's description goes")
+                } else {
+                    let failure = try XCTUnwrap(error as? HeyError, "\(name): the SDK's network error")
+                    XCTAssertEqual(failure.code, HeyError.codeNetwork)
+                    let hint = try XCTUnwrap(failure.hint)
+                    XCTAssertTrue(hint.contains("https://storage.example.com"), "\(name): the hint names the origin: \(hint)")
+                    texts.append(hint)
+                }
+                for text in texts + heard.texts {
+                    XCTAssertFalse(text.contains("distinctive-secret"), "\(name): the signature leaked into \(text)")
+                    XCTAssertFalse(text.contains("/blobs/abc"), "\(name): the storage path leaked into \(text)")
+                }
+            }
+        }
+    }
+
+    /// An API request's transport failure keeps its URL's path, which is HEY's own, but never its
+    /// query.
+    func testAnAPIRequestsTransportFailureKeepsItsPathButNotItsQuery() async throws {
+        let failing = "https://app.hey.com/boxes.json?page=distinctive-cursor"
+        let hey = mockHey(failure(URLError(.timedOut, userInfo: [
+            NSURLErrorFailingURLErrorKey: try XCTUnwrap(URL(string: failing)),
+            "NSErrorFailingURLStringKey": failing,
+        ])))
+        let error = await assertThrows(HeyError.codeNetwork, try await hey.client(configure: { $0.maxRetries = 0 }).boxes.list())
+        let hint = try XCTUnwrap(error?.hint)
+        XCTAssertFalse(hint.contains("distinctive-cursor"), hint)
+        XCTAssertTrue(hint.contains("https://app.hey.com/boxes.json"), hint)
+
+        // A transport may name the URL by its string alone.
+        let stringOnly = mockHey(failure(URLError(.timedOut, userInfo: ["NSErrorFailingURLStringKey": failing])))
+        let named = await assertThrows(HeyError.codeNetwork, try await stringOnly.client(configure: { $0.maxRetries = 0 }).boxes.list())
+        let stringHint = try XCTUnwrap(named?.hint)
+        XCTAssertFalse(stringHint.contains("distinctive-cursor"), stringHint)
+        XCTAssertTrue(stringHint.contains("https://app.hey.com/boxes.json"), stringHint)
+    }
+
+    /// A storage service can sit on HEY's own origin, and signs its path there as anywhere: an
+    /// upload's URL is named by its origin alone whatever host it is on.
+    func testASameOriginStorageURLIsNamedByItsOriginAlone() async throws {
+        let signed = "https://app.hey.com/rails/blobs/distinctive-path?signature=distinctive-secret"
+        let signedURL = try XCTUnwrap(URL(string: signed))
+        for code in [URLError.Code.cancelled, .timedOut] {
+            let hey = mockHey(
+                ok(directUpload(signed)),
+                failure(URLError(code, userInfo: [NSURLErrorFailingURLErrorKey: signedURL, "NSErrorFailingURLStringKey": signed])))
+            let heard = HeardErrors()
+            let client = try hey.client(hooks: heard, configure: { $0.maxRetries = 0 })
+            do {
+                _ = try await client.attachments.upload(filename: "a.txt", content: Data("x".utf8))
+                XCTFail("the upload should fail")
+            } catch {
+                XCTAssertEqual(hey.requests.count, 2)
+                XCTAssertEqual(heard.requestEnds, 2)
+                var texts = [String(describing: error), String(reflecting: error), "\((error as NSError).userInfo)"]
+                if let urlError = error as? URLError {
+                    XCTAssertEqual(urlError.code, .cancelled)
+                    XCTAssertEqual(urlError.failingURL?.absoluteString, "https://app.hey.com")
+                    XCTAssertEqual(urlError.userInfo["NSErrorFailingURLStringKey"] as? String, "https://app.hey.com")
+                } else {
+                    let failure = try XCTUnwrap(error as? HeyError)
+                    XCTAssertEqual(failure.code, HeyError.codeNetwork)
+                    texts.append(failure.hint ?? "")
+                }
+                for text in texts + heard.texts {
+                    XCTAssertFalse(text.contains("distinctive-secret"), "the signature leaked into \(text)")
+                    XCTAssertFalse(text.contains("distinctive-path"), "the storage path leaked into \(text)")
+                }
+            }
+        }
+    }
+
+    /// A storage service answers a refusal with a document of its own, and one that echoes the
+    /// signature it refused would carry it into the error: a storage failure, or a hop's, carries
+    /// its status alone.
+    func testAStorageOrHopRefusalCarriesItsStatusAlone() async throws {
+        let refusals: [(Int, String)] = [
+            (403, #"{"error":"denied","error_description":"signature distinctive-secret does not match"}"#),
+            (422, #"{"errors":["signature distinctive-secret expired"]}"#),
+            (400, #"{"message":"signature distinctive-secret expired"}"#),
+        ]
+        for (code, body) in refusals {
+            let storage = mockHey(
+                ok(directUpload("https://storage.example.com/blobs/abc?signature=distinctive-secret")),
+                status(code, body, [("Content-Type", "application/json")]))
+            let heard = HeardErrors()
+            do {
+                _ = try await storage.client(hooks: heard, configure: { $0.maxRetries = 0 }).attachments.upload(filename: "a.txt", content: Data("x".utf8))
+                XCTFail("\(code): the upload should fail")
+            } catch {
+                let failure = try XCTUnwrap(error as? HeyError)
+                XCTAssertEqual(failure.httpStatus, code)
+                XCTAssertNil(failure.body, "\(code): the storage service's body is not kept")
+                for text in [failure.message, failure.hint ?? "", String(describing: error), String(reflecting: error)] + heard.texts {
+                    XCTAssertFalse(text.contains("distinctive-secret"), "\(code): the signature leaked into \(text)")
+                }
+            }
+
+            let hop = mockHey(
+                status(302, nil, [("Location", "https://storage.example.com/blobs/abc?signature=distinctive-secret")]),
+                status(code, body, [("Content-Type", "application/json")]))
+            let heardHop = HeardErrors()
+            do {
+                _ = try await hop.client(hooks: heardHop, configure: { $0.maxRetries = 0 }).boxes.list()
+                XCTFail("\(code): the read should fail")
+            } catch {
+                let failure = try XCTUnwrap(error as? HeyError)
+                XCTAssertEqual(failure.httpStatus, code)
+                XCTAssertEqual(hop.requests.count, 2, "\(code): the hop was followed")
+                XCTAssertNil(failure.body, "\(code): the hop's body is not kept")
+                for text in [failure.message, failure.hint ?? "", String(describing: error), String(reflecting: error)] + heardHop.texts {
+                    XCTAssertFalse(text.contains("distinctive-secret"), "\(code): the signature leaked into \(text)")
+                }
+            }
+        }
+    }
+}
+
+/// Hooks that keep every error they hear, as text, and count the ends they hear.
+final class HeardErrors: HeyHooks, @unchecked Sendable {
+    private let lock = NSLock()
+    private var heard: [String] = []
+    private var ends = 0
+    private var operations = 0
+
+    var texts: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return heard
+    }
+
+    var requestEnds: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return ends
+    }
+
+    var operationEnds: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return operations
+    }
+
+    private func hear(_ error: (any Error)?) {
+        guard let error else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        heard += [String(describing: error), String(reflecting: error)]
+    }
+
+    func onOperationEnd(_ info: OperationInfo, result: OperationResult) {
+        lock.lock()
+        operations += 1
+        lock.unlock()
+        hear(result.error)
+    }
+    func onRequestStart(_ info: RequestInfo) {
+        lock.lock()
+        defer { lock.unlock() }
+        heard.append(info.url)
+    }
+    func onRequestEnd(_ info: RequestInfo, result: RequestResult) {
+        lock.lock()
+        ends += 1
+        lock.unlock()
+        hear(result.error)
+    }
+    func onRetry(_ info: RequestInfo, attempt: Int, error: any Error, delay: Duration) { hear(error) }
 }

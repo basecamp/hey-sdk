@@ -386,9 +386,10 @@ public final class HeyClient: Sendable {
                 if isCancellation(error) {
                     hooks.onRequestEnd(
                         info, result: RequestResult(statusCode: 0, duration: shared.clock() - started, error: reported(error, "request cancelled")))
-                    throw error
+                    // Still a cancellation, but the transport's names the URL it was cut off from.
+                    throw projectedTransportError(error, apiOrigin: shared.baseURL, requested: requestedURL(operation, url))
                 }
-                let failure = (error as? HeyError) ?? networkFailure(error)
+                let failure = (error as? HeyError) ?? networkFailure(error, requested: requestedURL(operation, url))
                 hooks.onRequestEnd(info, result: RequestResult(statusCode: 0, duration: shared.clock() - started, error: failure))
                 if failure.isRetryable, attempt < attempts {
                     let wait = waitFor(delay)
@@ -449,16 +450,27 @@ public final class HeyClient: Sendable {
     }
 
     /// A transport failure as the SDK reports it: what went wrong, with any URL the transport
-    /// quoted cut back to its origin, since a redirect target can carry a signed query. The
+    /// quoted cut back to its origin — to its origin and path on HEY's own — since a redirect
+    /// target or an upload's storage URL can carry a signed query. The
     /// transport's own error is not kept, for the same reason. A timeout is as retryable as any
     /// other failure to get an answer; the operation's idempotency and its budget say whether it is
     /// resent.
     /// A transport failure. One after a write's success is not retryable: the write took effect,
     /// and resending it would repeat it.
-    private func networkFailure(_ error: any Error, retryable: Bool = true) -> HeyError {
-        .network(
+    private func networkFailure(_ error: any Error, requested: URL?, retryable: Bool = true) -> HeyError {
+        // A `URLError` is rebuilt naming nothing the SDK did not choose; any other error is the
+        // transport's own text, every URL in it cut back to its origin.
+        let projected = projectedTransportError(error, apiOrigin: shared.baseURL, requested: requested)
+        let text = (projected as? URLError).map(transportFailureText) ?? redactURLs(String(describing: error))
+        return .network(
             message: "Network error", retryable: retryable,
-            detail: ErrorDetail(hint: HeyError.truncate(redactURLs(String(describing: error)))))
+            detail: ErrorDetail(hint: HeyError.truncate(text)))
+    }
+
+    /// The URL a transport failure may name by its path: the one the SDK built for HEY, never a
+    /// storage URL, which carries its own signature.
+    private func requestedURL(_ operation: HeyOperation, _ url: URL) -> URL? {
+        operation.carriesItsSignature ? nil : url
     }
 
     // MARK: - Credential refresh
@@ -764,7 +776,8 @@ public final class HeyClient: Sendable {
                     url: url, status: response.status, headers: response.headers, body: Data(), refusal: nil,
                     redirected: hops > 0, authenticated: authenticated, signedUnder: signedUnder,
                     bearer: credentials.headers["authorization"]?.first,
-                    bodyError: kept && !lenient ? networkFailure(interruption, retryable: false) : nil)
+                    bodyError: kept && !lenient
+                        ? networkFailure(interruption, requested: hops > 0 ? nil : requestedURL(operation, url), retryable: false) : nil)
             }
             let refusal: HeyError? = response.bodyExceeded
                 ? .api(
@@ -880,7 +893,10 @@ public final class HeyClient: Sendable {
                 message: "\(operation.label) answered \(status); a form write completes with a 302 or 303, and a \(status) asks for the request again",
                 httpStatus: status, retryable: false, detail: ErrorDetail(requestId: headers["X-Request-Id"]))
         }
-        throw HeyError.fromResponse(status: status, method: operation.method, headers: headers, body: body)
+        // A storage service's refusal, or a hop's, is a document of its own, and one that echoes the
+        // signature it refused would carry it into the error: its status says it all.
+        let answeredByHEY = !operation.carriesItsSignature && !received.redirected
+        throw HeyError.fromResponse(status: status, method: operation.method, headers: headers, body: answeredByHEY ? body : Data())
     }
 
     private func waitFor(_ delay: Duration) -> Duration {

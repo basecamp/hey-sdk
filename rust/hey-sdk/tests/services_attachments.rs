@@ -200,6 +200,148 @@ async fn a_storage_service_that_refuses_the_bytes_reports_its_status() {
     assert_eq!(refused.http_status(), Some(403));
 }
 
+/// A storage service answers a refusal with a document of its own, and one that echoes the
+/// signature it refused would carry it into the error: a storage failure carries its status
+/// alone.
+#[tokio::test]
+async fn a_storage_refusal_carries_its_status_alone() {
+    for (status, body) in [
+        (
+            403,
+            json!({"error": "denied", "error_description": "signature distinctive-secret does not match"}),
+        ),
+        (
+            422,
+            json!({"errors": ["signature distinctive-secret expired"]}),
+        ),
+        (
+            400,
+            json!({"message": "signature distinctive-secret expired"}),
+        ),
+    ] {
+        let storage = MockServer::start().await;
+        mock_storage(&storage, ResponseTemplate::new(status).set_body_json(body)).await;
+        let server = MockServer::start().await;
+        mock_direct_upload(
+            &server,
+            ResponseTemplate::new(200).set_body_json(direct_upload(&storage.uri())),
+        )
+        .await;
+
+        let refused = client(&server)
+            .attachments()
+            .upload("quarterly-report.pdf", Some("application/pdf"), CONTENTS)
+            .await
+            .unwrap_err();
+
+        assert_eq!(refused.http_status(), Some(status));
+        assert_eq!(
+            refused.body(),
+            None,
+            "{status}: the storage service's body is not kept"
+        );
+        for text in [
+            refused.to_string(),
+            format!("{refused:?}"),
+            refused.message().to_string(),
+            refused.hint().unwrap_or_default().to_string(),
+        ] {
+            assert!(
+                !text.contains("distinctive-secret"),
+                "{status}: the signature leaked into {text}"
+            );
+        }
+    }
+}
+
+/// A read HEY redirects to a storage service carries the hop's refusal by its status alone.
+#[tokio::test]
+async fn a_hops_refusal_carries_its_status_alone() {
+    let storage = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/blob"))
+        .respond_with(ResponseTemplate::new(403).set_body_json(
+            json!({"error": "denied", "error_description": "signature distinctive-secret does not match"}),
+        ))
+        .mount(&storage)
+        .await;
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/boxes.json"))
+        .respond_with(ResponseTemplate::new(302).insert_header(
+            "Location",
+            format!("{}/blob?signature=distinctive-secret", storage.uri()),
+        ))
+        .mount(&server)
+        .await;
+
+    let refused = client(&server).boxes().list().await.unwrap_err();
+
+    assert_eq!(refused.http_status(), Some(403));
+    assert_eq!(
+        storage.received_requests().await.unwrap().len(),
+        1,
+        "the hop was followed"
+    );
+    assert_eq!(refused.body(), None, "the hop's body is not kept");
+    for text in [
+        refused.to_string(),
+        format!("{refused:?}"),
+        refused.hint().unwrap_or_default().to_string(),
+    ] {
+        assert!(
+            !text.contains("distinctive-secret"),
+            "the signature leaked into {text}"
+        );
+    }
+}
+
+/// A redirect back to the very URL asked for is still a hop: what answers it is whatever
+/// handled the redirected request, so its refusal carries its status alone too.
+#[tokio::test]
+async fn a_redirect_to_the_same_url_still_refuses_by_status_alone() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/boxes.json"))
+        .respond_with(
+            ResponseTemplate::new(302)
+                .insert_header("Location", format!("{}/boxes.json", server.uri())),
+        )
+        .up_to_n_times(1)
+        .with_priority(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/boxes.json"))
+        .respond_with(
+            ResponseTemplate::new(422)
+                .set_body_json(json!({"errors": ["signature distinctive-secret expired"]})),
+        )
+        .with_priority(2)
+        .mount(&server)
+        .await;
+
+    let refused = client(&server).boxes().list().await.unwrap_err();
+
+    assert_eq!(refused.http_status(), Some(422));
+    assert_eq!(
+        server.received_requests().await.unwrap().len(),
+        2,
+        "the hop was followed"
+    );
+    assert_eq!(refused.body(), None, "the hop's body is not kept");
+    for text in [
+        refused.to_string(),
+        format!("{refused:?}"),
+        refused.hint().unwrap_or_default().to_string(),
+    ] {
+        assert!(
+            !text.contains("distinctive-secret"),
+            "the signature leaked into {text}"
+        );
+    }
+}
+
 /// The bytes go out on the client's own HTTP client, so whatever the caller configured it
 /// with — a proxy, a certificate, the headers below standing in for both — reaches the
 /// storage service too. Only the HEY credentials are held back.

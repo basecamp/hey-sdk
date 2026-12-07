@@ -291,7 +291,7 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 		// all, on the request as net/http hands it over: a hook may give the chain beneath
 		// a context of its own, and the redirect state the strip reads must not be lost
 		// with the one it replaced.
-		transport = &bodyLimitTransport{inner: transport, limit: c.httpOpts.responseBodyLimit()}
+		transport = &bodyLimitTransport{inner: transport, limit: c.httpOpts.responseBodyLimit(), apiOrigin: c.cfg.BaseURL}
 		transport = &loggingTransport{inner: transport, client: c}
 		transport = &credentialStrippingTransport{inner: transport}
 
@@ -553,6 +553,7 @@ func (c *Client) initGeneratedClient() {
 		if c.cache != nil {
 			doer = &cachingDoer{client: c}
 		}
+		doer = &projectingDoer{inner: doer, client: c}
 
 		gen, err := generated.NewClientWithResponses(serverURL,
 			generated.WithHTTPClient(doer),
@@ -833,7 +834,7 @@ func (c *Client) sendBodyRequest(ctx context.Context, method, reqURL, contentTyp
 
 	resp, err := noRedirectClient.Do(req)
 	if err != nil {
-		return nil, networkError(err, c.trustedOrigin(ctx))
+		return nil, networkError(err, hopOrigin(c.trustedOrigin(ctx), req, err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -1183,7 +1184,7 @@ func (c *Client) singleRequest(ctx context.Context, method, url string, body any
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, networkError(err, c.trustedOrigin(ctx))
+		return nil, networkError(err, hopOrigin(c.trustedOrigin(ctx), req, err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -1295,7 +1296,11 @@ func (c *Client) singleRequest(ctx context.Context, method, url string, body any
 
 	case http.StatusUnprocessableEntity:
 		// HEY's reasons are the error a caller can act on, as they are on the service
-		// methods (CheckResponse).
+		// methods (CheckResponse). A hop's or a storage request's refusal is the storage
+		// service's own document, which can echo the signature it refused: its status alone.
+		if !answeredByHEY(resp) {
+			return nil, statusError(resp)
+		}
 		respBody, _ := limitedReadAll(resp.Body, MaxErrorBodyBytes)
 		e := validationFromBody(respBody)
 		e.RequestID = resp.Header.Get("X-Request-Id")
@@ -1313,6 +1318,9 @@ func (c *Client) singleRequest(ctx context.Context, method, url string, body any
 		}
 
 	default:
+		if !answeredByHEY(resp) {
+			return nil, ErrAPI(resp.StatusCode, fmt.Sprintf("Request failed (HTTP %d)", resp.StatusCode))
+		}
 		respBody, _ := limitedReadAll(resp.Body, MaxErrorBodyBytes)
 		var apiErr struct {
 			Error   string `json:"error"`

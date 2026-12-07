@@ -6,7 +6,30 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+
+	"github.com/basecamp/hey-sdk/go/pkg/generated"
 )
+
+// projectingDoer hands the generated client a transport failure with every URL in it
+// projected, as networkError does on the hand-written paths. net/http's *url.Error names
+// the URL it failed on, which after a redirect is the hop's — a signed storage URL, as
+// likely as not — and the generated client returns the error as it got it, so without
+// this the signed query reached the caller's error and every rendering of it. A hop is
+// projected to its origin whatever host it lands on (hopOrigin). The
+// projection keeps the *url.Error, its net.Error flags and the context sentinels it
+// wrapped, so the retry loop and a caller's errors.As and errors.Is classify it as before.
+type projectingDoer struct {
+	inner  generated.HttpRequestDoer
+	client *Client
+}
+
+func (d *projectingDoer) Do(req *http.Request) (*http.Response, error) {
+	resp, err := d.inner.Do(req)
+	if err != nil {
+		err = redactTransportError(err, hopOrigin(d.client.trustedOrigin(req.Context()), req, err))
+	}
+	return resp, err
+}
 
 // cachingDoer sends the generated client's requests through the response cache the way
 // singleRequest does for hand-written ones: a GET whose URL and credentials have a cached
