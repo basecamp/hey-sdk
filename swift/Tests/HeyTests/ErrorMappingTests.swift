@@ -148,8 +148,10 @@ final class ErrorMappingTests: XCTestCase {
         XCTAssertEqual(error?.hint, "connect to https://files.example.com failed")
 
         let downgrade = mockHey(status(302, nil, [("Location", "http://app.hey.com/export.json?\(secret)")]))
-        let refused = await assertThrows(HeyError.codeUsage, try await downgrade.client().boxes.list())
-        XCTAssertEqual(refused?.message, "http://app.hey.com must use HTTPS")
+        let refused = await assertThrows(HeyError.codeAPI, try await downgrade.client().boxes.list())
+        XCTAssertEqual(refused?.httpStatus, 302, "a downgrade is the 3xx answer")
+        let rendered = "\(String(describing: refused)) \(refused?.hint ?? "")"
+        XCTAssertFalse(rendered.contains("distinctive") || rendered.contains("export.json"), "it names nothing of the Location: \(rendered)")
     }
 
     func testAURLInATransportMessageIsCutBackToItsOrigin() {

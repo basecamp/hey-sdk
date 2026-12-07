@@ -239,10 +239,44 @@ final class RedirectTests: XCTestCase {
         XCTAssertEqual(hey.requests.count, 11)
     }
 
-    func testAHopToPlainHTTPOffThisMachineIsRefused() async throws {
-        let hey = mockHey(status(302, nil, [("Location", "http://files.example.com/export.json")]))
-        let error = await assertThrows(HeyError.codeUsage, try await hey.client().boxes.list())
+    /// A hop from https down to plain http is never taken, to this machine or off it, and the
+    /// 3xx is the answer: a 307 or 308 would resend the body in the clear.
+    func testAHopFromHTTPSDownToHTTPIsTheAnswer() async throws {
+        for code in [301, 302, 303, 307, 308] {
+            for location in ["http://files.example.com/thing.json", "http://localhost:3000/thing.json", "HTTP://files.example.com/thing.json"] {
+                let hey = mockHey(status(code, nil, [("Location", location)]), ok("{}"))
+                let client = try hey.client()
+                var put = client.request(.put, "/thing")
+                put.jsonBody(Data(#"{"secret":"BODY"}"#.utf8))
+                let error = await assertThrows(HeyError.codeAPI, try await client.execute(put))
+                XCTAssertEqual(error?.httpStatus, code, "\(code) to \(location)")
+                XCTAssertEqual(error?.isRetryable, false)
+                XCTAssertEqual(hey.requests.count, 1, "a \(code) to \(location) is never followed")
+                XCTAssertFalse(error?.message.contains("thing.json") ?? true, "the error names nothing of the Location")
+            }
+        }
+    }
+
+    func testFromAPlainHTTPBaseOnThisMachineAHopStaysHTTPOnlyOnThisMachine() async throws {
+        let local = mockHey(status(302, nil, [("Location", "http://localhost:3000/moved.json")]), ok("{}"))
+        let localClient = try local.client(configure: { $0.baseURL = "http://localhost:3000" })
+        try await localClient.execute(localClient.request(.get, "/thing"))
+        XCTAssertEqual(local.requests.count, 2, "http to http on this machine is no downgrade")
+
+        let away = mockHey(status(302, nil, [("Location", "http://files.example.com/moved.json")]))
+        let awayClient = try away.client(configure: { $0.baseURL = "http://localhost:3000" })
+        let error = await assertThrows(HeyError.codeUsage, try await awayClient.execute(awayClient.request(.get, "/thing")))
         XCTAssertTrue(error?.message.contains("must use HTTPS") == true)
-        XCTAssertEqual(hey.requests.count, 1)
+        XCTAssertEqual(away.requests.count, 1)
+    }
+
+    func testADowngradeOnALaterHopIsRefusedToo() async throws {
+        let hey = mockHey(
+            status(302, nil, [("Location", "https://files.example.com/a.json")]),
+            status(307, nil, [("Location", "http://files.example.com/b.json")]),
+            ok("{}"))
+        let error = await assertThrows(HeyError.codeAPI, try await hey.client().boxes.get(boxId: 7))
+        XCTAssertEqual(error?.httpStatus, 307)
+        XCTAssertEqual(hey.requests.count, 2, "the first hop stays on https and is followed; the second is not")
     }
 }

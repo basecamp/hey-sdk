@@ -167,8 +167,9 @@ class ErrorMappingTest {
         assertEquals("connect to https://files.example.com failed", error.hint)
 
         val downgrade = mockHey(status(302, headers = mapOf("Location" to "http://app.hey.com/export.json?$secret")))
-        val refused = assertFailsWith<HeyException.Usage> { downgrade.client().boxes.list() }
-        assertEquals("http://app.hey.com must use HTTPS", refused.message)
+        val refused = assertFailsWith<HeyException.Api> { downgrade.client().boxes.list() }
+        assertEquals(302, refused.httpStatus, "a downgrade is the 3xx answer")
+        assertEquals(false, refused.toString().contains("distinctive") || refused.toString().contains("export.json"), "it names nothing of the Location: $refused")
     }
 
     @Test

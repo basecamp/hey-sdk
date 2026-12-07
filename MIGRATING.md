@@ -3,6 +3,41 @@
 Breaking changes to the SDKs' public surface, by release, with what to change. Wire behavior
 is not versioned here; the conformance fixtures under `conformance/tests/` hold that.
 
+## Go, Kotlin, Swift and Rust: the first release after 0.37.0
+
+### No redirect from https down to http
+
+No SDK follows a redirect from an `https` URL to an `http` one any longer, on any hop of the
+chain and to any host, this machine's included: it would have resent the request, and a 307 or
+308's body, in the clear. The 3xx is the answer, an API error carrying its status that is not
+retried. Before, Go followed one anywhere, and Kotlin, Swift and Rust followed one to
+`localhost` (Rust also to a plain-HTTP base URL's own origin) and refused any other with a
+usage error. TypeScript follows no redirect.
+
+**What breaks:** nothing HEY sends. A proxy or test server in front of an `https` base URL
+that redirects to `http` now fails with the redirect's status; point the client at the final
+URL instead.
+
+### Go: a caller's transport stays on HEY
+
+A transport set with `WithTransport`, or carried by a `WithHTTPClient` client, no longer
+carries a hop off the origin a request started on, since a transport that adds credentials
+of its own (an oauth2 transport, say) would add them beneath the SDK's strip. An API
+redirect to another origin is refused, the 3xx the answer. The storage hops of
+`DownloadBlob` and `GetBlob`, an attachment upload's PUT, and a hop off the origin of an
+absolute URL passed to a raw method go out on a transport the SDK builds, with no
+credentials, no `Referer` and no cookie from a Jar, and their answers set no cookie in it.
+A redirect whose `Location` carries a userinfo (`https://user:pass@…`) is refused for
+every client.
+
+**What breaks:** storage traffic no longer goes through the caller's transport. A transport
+that set custom root certificates, a client certificate or a proxy of its own no longer
+applies to it, so storage behind a private CA fails its TLS handshake, and a test double
+handed in with `WithTransport` no longer answers the storage hop, which goes to the real
+network. The SDK's transport honours `HTTPS_PROXY` and the system's roots. A redirect from
+HEY to another origin under a caller's transport, which HEY does not send for API reads,
+now fails with its status.
+
 ## Every SDK: typed dates and open enums, the first release after 0.35.1
 
 The spec now says which members are dates and which strings are drawn from a set HEY

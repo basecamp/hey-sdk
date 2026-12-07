@@ -720,7 +720,8 @@ public final class HeyClient: Sendable {
                 // A redirect about to be followed, a 304, a status the operation takes for "nothing
                 // there", the redirect a form takes for its answer, and the redirect a route that
                 // follows none is refused by carry nothing the SDK reads, so their bodies are not read
-                // at all — and so cannot be refused for their size.
+                // at all — and so cannot be refused for their size, or lost mid-read into a failure
+                // the retry loop would answer. A downgrade, refused below, is such a redirect too.
                 if follows, redirectStatuses.contains(status), let location = headers["Location"],
                    resolveReference(from, location) != nil
                 {
@@ -733,8 +734,11 @@ public final class HeyClient: Sendable {
                 }
                 return bound
             }
+            // A hop from https down to plain http is never taken, on any hop of the chain: a 307 or
+            // 308 would resend the body in the clear. The 3xx is the answer, an error carrying its
+            // status, as for a route that follows no redirect.
             if follows, redirectStatuses.contains(response.status), let location = response.headers["Location"],
-               let target = resolveReference(url, location)
+               let target = resolveReference(url, location), !isDowngrade(url, target)
             {
                 guard hops < maxRedirects else {
                     throw HeyError.network(

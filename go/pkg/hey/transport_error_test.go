@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -104,12 +105,14 @@ func TestAttachmentsUploadTransportErrorRendersNoSignedURL(t *testing.T) {
 // failure the way a transport built on another http.Client would: as a *url.Error of
 // its own, rendering the whole URL.
 type leakyStorageTransport struct {
-	inner http.RoundTripper
-	plain bool // report a plain error interpolating the URL rather than a *url.Error
+	inner  http.RoundTripper
+	plain  bool // report a plain error interpolating the URL rather than a *url.Error
+	sawPut atomic.Bool
 }
 
 func (t *leakyStorageTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Method == http.MethodPut {
+		t.sawPut.Store(true)
 		if t.plain {
 			return nil, fmt.Errorf("PUT %s failed", req.URL)
 		}
@@ -139,10 +142,17 @@ func testAttachmentsUploadCustomTransportError(t *testing.T, plain bool) {
 	}))
 	t.Cleanup(server.Close)
 	hooks := &requestRecordingHooks{}
+	leaky := &leakyStorageTransport{inner: http.DefaultTransport, plain: plain}
 	client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"},
-		WithMaxRetries(0), WithHooks(hooks), WithTransport(&leakyStorageTransport{inner: http.DefaultTransport, plain: plain}))
+		WithMaxRetries(0), WithHooks(hooks), WithTransport(leaky))
 
 	_, err := client.Attachments().Upload(context.Background(), "note.txt", "text/plain", strings.NewReader("contents"))
+	// The storage PUT goes out on the SDK's own transport, never the caller's, so the
+	// caller's transport has no chance to render the signed URL: the failure checked
+	// below is the SDK transport's own refused connection.
+	if leaky.sawPut.Load() {
+		t.Error("the storage PUT went through the caller's transport")
+	}
 	if err == nil {
 		t.Fatal("expected a network error")
 	}
