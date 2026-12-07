@@ -256,7 +256,9 @@ func runTest(tc TestCase) TestResult {
 	// signed is that client's to decide, and the generated one signs with whatever editors
 	// it is handed, as this runner's own does.
 	layer, _ := tc.ConfigOverrides["clientLayer"].(string)
-	if meta, _ := generated.GetOperationMetadata(tc.Operation); layer == "hey" || meta.Unsigned {
+	// A typed-values case asserts what the SDK decoded, re-encoded; the generated client
+	// hands back the raw body, so those cases read through the HEY client's typed result.
+	if meta, _ := generated.GetOperationMetadata(tc.Operation); layer == "hey" || meta.Unsigned || slices.Contains(tc.Tags, "typed-values") {
 		// The HEY client's own retry settings are a ceiling over each operation's policy,
 		// and a case that exercises the ceiling says where it sits (configOverrides
 		// maxRetries, baseDelayMs); any other case runs with no resends.
@@ -927,6 +929,18 @@ func checkAssertion(testName string, a Assertion, s checkState) TestResult {
 
 // compareValues compares expected and actual values with precision-safe numeric handling.
 func compareValues(testName, label string, expected, actual interface{}) *TestResult {
+	// Timestamps are compared as instants: the SDK decodes an RFC 3339 date-time to a
+	// time.Time and re-encodes it in its own spelling (no trailing zero fraction), so an
+	// equal moment passes and a dropped offset or fraction fails.
+	if expInstant, ok := parseInstant(expected); ok {
+		if actInstant, ok := parseInstant(actual); ok {
+			if !actInstant.Equal(expInstant) {
+				r := fail(testName, "Expected %s = %v, got %v", label, expected, actual)
+				return &r
+			}
+			return nil
+		}
+	}
 	switch exp := expected.(type) {
 	case json.Number:
 		if expInt, err := exp.Int64(); err == nil {
@@ -1745,6 +1759,14 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return map[string]any{"entry_id": entryID}, nil
 	case "RestoreEntry":
 		return nil, client.Entries().Restore(ctx, getInt64Param(tc.PathParams, "entryId"))
+	case "GetIdentity":
+		return client.Identity().GetIdentity(ctx)
+	case "ListCalendars":
+		return client.Calendars().List(ctx)
+	case "GetCalendarRecordings":
+		return client.Calendars().GetRecordings(ctx, getInt64Param(tc.PathParams, "calendarId"), nil)
+	case "CreateCalendarTodo":
+		return client.CalendarTodos().Create(ctx, getStringParam(tc.RequestBody, "title"), getStringParam(tc.RequestBody, "starts_at"))
 	case "ListBoxes":
 		return client.Boxes().List(ctx)
 	case "GetCollection":
@@ -1910,6 +1932,16 @@ func getInt32SliceParam(params map[string]interface{}, key string) []int32 {
 }
 
 // getTimeParam extracts an RFC 3339 timestamp from a map.
+// parseInstant reads an RFC 3339 date-time; a bare date or any other string is not one.
+func parseInstant(v interface{}) (time.Time, bool) {
+	s, ok := v.(string)
+	if !ok || !strings.Contains(s, "T") {
+		return time.Time{}, false
+	}
+	t, err := time.Parse(time.RFC3339Nano, s)
+	return t, err == nil
+}
+
 func getTimeParam(params map[string]interface{}, key string) time.Time {
 	parsed, err := time.Parse(time.RFC3339, getStringParam(params, key))
 	if err != nil {

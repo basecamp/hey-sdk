@@ -51,7 +51,11 @@ impl Identity<'_> {
         let body = UpdateTimeFormatRequestContent {
             twenty_four_hour_time_format: format == TimeFormat::TwentyFourHour,
         };
-        self.update_time_format(&body).await?.time_format.parse()
+        self.update_time_format(&body)
+            .await?
+            .time_format
+            .as_str()
+            .parse()
     }
 }
 

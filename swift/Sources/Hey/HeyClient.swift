@@ -1127,9 +1127,9 @@ struct Generation: Equatable {
 // MARK: - Helpers
 
 private func accountIsAccessible(_ account: Account) -> Bool {
-    let status = account.status ?? ""
-    let purpose = account.purpose ?? ""
-    return status == "active" || (status == "inactive" && (purpose == "work" || purpose == "domains"))
+    let status = account.status
+    let purpose = account.purpose
+    return status == .active || (status == .inactive && (purpose == .work || purpose == .domains))
 }
 
 private func defaultSender(_ identity: Identity, _ accountId: Int?) -> Int? {

@@ -98,6 +98,12 @@ private func page<T: Encodable>(_ client: HeyClient, _ result: Page<T>, _ follow
     return .page(value: try encoded(result.value), nextPage: result.nextPage, totalCount: result.totalCount, nextURLCheck: check)
 }
 
+/// A fixture's time as the SDK takes it: a Date, exact to the nanosecond the fixture wrote.
+private func instant(_ text: String) throws -> Date {
+    guard let parsed = RFC3339Instant(text) else { throw HeyError.usage(message: "\(text) is not an RFC 3339 date-time") }
+    return Date(timeIntervalSince1970: Double(parsed.seconds) + Double(parsed.nanoseconds) / 1_000_000_000)
+}
+
 private func unknown(_ operation: String) -> HeyError {
     .usage(message: "unknown operation: \(operation)")
 }
@@ -190,9 +196,14 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
             follow)
 
     case "CreateCalendarTodo":
+        var startsAt: CalendarDate?
+        if let day = body.stringOrNil("starts_at") {
+            guard let parsed = CalendarDate(day) else { throw HeyError.usage(message: "starts_at \(day) is not a YYYY-MM-DD day") }
+            startsAt = parsed
+        }
         return try asJSON(
             try await client.calendarTodos.create(
-                body: CreateCalendarTodoRequestContent(calendarTodo: CalendarTodoPayload(title: body.string("title")))))
+                body: CreateCalendarTodoRequestContent(calendarTodo: CalendarTodoPayload(title: body.string("title"), startsAt: startsAt))))
     case "CompleteCalendarTodo": return try asJSON(try await client.calendarTodos.complete(todoId: path.int("todoId")))
     case "UncompleteCalendarTodo": return try asJSON(try await client.calendarTodos.uncomplete(todoId: path.int("todoId")))
     case "DeleteCalendarTodo":
@@ -452,7 +463,7 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
         return try asJSON(
             try await client.timeTracks.create(
                 body: TimeTrackRequestContent(
-                    startsAt: body.string("starts_at"), endsAt: body.string("ends_at"),
+                    startsAt: try instant(body.string("starts_at")), endsAt: try instant(body.string("ends_at")),
                     categoryTitle: body.nonEmptyString("category_title"), notes: body.nonEmptyString("notes"))))
     case "DeleteTimeTrack":
         try await client.timeTracks.delete(timeTrackId: path.int("timeTrackId"))

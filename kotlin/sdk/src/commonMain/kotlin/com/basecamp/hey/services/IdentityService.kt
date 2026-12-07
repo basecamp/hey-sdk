@@ -87,7 +87,7 @@ class IdentityService(client: HeyClient) : GeneratedIdentityService(client) {
         operation.quiet()
         return client.asOperation(operation.info) {
             val stored = client.send<UpdateTimeFormatResponseContent>(operation)
-            TimeFormat.entries.firstOrNull { it.wire == stored.timeFormat }
+            TimeFormat.entries.firstOrNull { it.wire == stored.timeFormat.value }
                 ?: throw HeyException.Api("time format \"${stored.timeFormat}\" is neither \"twelve_hour\" nor \"twenty_four_hour\"", httpStatus = null, retryable = false)
         }
     }

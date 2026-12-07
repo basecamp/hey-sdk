@@ -16,7 +16,7 @@ Options considered:
 
 ## Decision
 
-Vendor the JAR. Commit `spec/lib/smithy-bare-arrays-1.0.0.jar` and reference via `file://` Maven repo in `smithy-build.json`:
+Vendor the JAR. Commit `spec/lib/com/basecamp/smithy-bare-arrays/<version>/smithy-bare-arrays-<version>.jar` (1.1.0 today) and reference via `file://` Maven repo in `smithy-build.json`:
 
 ```json
 {
@@ -29,12 +29,12 @@ Vendor the JAR. Commit `spec/lib/smithy-bare-arrays-1.0.0.jar` and reference via
 }
 ```
 
-The vendored artifact lives in a Maven-style directory layout under `spec/lib/com/basecamp/smithy-bare-arrays/1.0.0/`. The `file://lib` URL is relative to the `spec/` directory where `smithy-build.json` lives.
+The vendored artifact lives in a Maven-style directory layout under `spec/lib/com/basecamp/smithy-bare-arrays/<version>/`. The `file://lib` URL is relative to the `spec/` directory where `smithy-build.json` lives.
 
 Keep Gradle source in `spec/smithy-bare-arrays/` for rebuilds. The Makefile's `smithy-mapper` target validates the JAR exists but does not rebuild it.
 
 ## Consequences
 
 - `smithy build` works with only the Smithy CLI installed — no JDK/Gradle needed for normal development.
-- Changing the mapper requires: edit source → `cd spec/smithy-bare-arrays && ./gradlew publishToMavenLocal` → copy JAR to `spec/lib/` → commit.
+- Changing the mapper requires: edit source → bump `version` in `spec/smithy-bare-arrays/build.gradle.kts` → `./kotlin/gradlew -p spec/smithy-bare-arrays test publish` (publishes straight into `spec/lib/`) → point `spec/smithy-build.json` and the Makefile's `smithy-mapper` check at the new version → `git rm` the old version's directory → commit.
 - The vendored JAR is ~15 KB. Acceptable for a committed artifact.

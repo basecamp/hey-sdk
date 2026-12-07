@@ -33,12 +33,27 @@ final class ClearancesTests: XCTestCase {
         XCTAssertEqual(next.pendingClearancesCount, 2)
     }
 
+    /// ClearanceStatus is an open enum, so a caller can hold a status that is no decision:
+    /// pending, or one HEY adds later. Screening with it is refused before anything is sent.
+    func testAStatusThatIsNoDecisionIsRefusedBeforeAnythingIsSent() async throws {
+        let hey = mockHey()
+        let client = try hey.client()
+        for status in [ClearanceStatus.pending, ClearanceStatus(rawValue: "quarantined")] {
+            await assertThrows(HeyError.codeUsage, try await client.clearances.screen(clearanceId: 11, status: status))
+            await assertThrows(HeyError.codeUsage, try await client.clearances.screenMany(clearanceIds: [11], status: status))
+            await assertThrows(HeyError.codeUsage, try await client.clearances.rescreen(clearanceId: 11, status: status))
+            await assertThrows(HeyError.codeUsage, try await client.contacts.screen(contactId: 5, status: status))
+        }
+        XCTAssertEqual(hey.requests.count, 0)
+        XCTAssertEqual(ClearanceStatus.decisions, [.approved, .denied])
+    }
+
     func testScreeningSendsTheDecisionAndOnlyTheOptionsThatAreOn() async throws {
         let hey = mockHey(ok(#"{"id":11,"status":"approved"}"#), ok(#"{"id":12,"status":"denied"}"#))
         let client = try hey.client()
         let approved = try await client.clearances.screen(
             clearanceId: 11, status: .approved, options: ScreenOptions(designationBoxId: 3, markTopicsAsSeen: true))
-        XCTAssertEqual(approved.status, "approved")
+        XCTAssertEqual(approved.status, .approved)
         XCTAssertEqual(hey.requests[0].method, "PATCH")
         XCTAssertEqual(hey.requests[0].path, "/clearances/11.json")
         let sent = try jsonObject(hey.requests[0].body)
@@ -81,7 +96,7 @@ final class ClearancesTests: XCTestCase {
         XCTAssertEqual(hey.requests[1].query("page"), "xyz")
 
         let rescreened = try await client.clearances.rescreen(clearanceId: 21, status: .denied)
-        XCTAssertEqual(rescreened.status, "denied")
+        XCTAssertEqual(rescreened.status, .denied)
         XCTAssertEqual(hey.requests[2].path, "/my/clearances/21.json")
         XCTAssertEqual(hey.requests[2].body, #"{"status":"denied"}"#)
     }

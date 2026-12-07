@@ -62,10 +62,75 @@ use hey.traits#heyLenientSuccess
 use hey.traits#heyUnsigned
 use hey.traits#heyNoRedirect
 use hey.traits#heyAccountScope
+use hey.traits#heyWireFormat
 
 /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 @timestampFormat("date-time")
 timestamp DateTime
+
+/// A calendar day, RFC 3339 full-date (`YYYY-MM-DD`), with no time or zone.
+@heyWireFormat("date")
+string ISO8601Date
+
+// =============================================================================
+// OPEN ENUMS
+// =============================================================================
+// A member whose value is one of a set haystack defines is an enum. Every enum is
+// open: the OpenAPI writes it as anyOf [the known values, any string]
+// (WireFormatSchemaMapper), and every SDK reads a value it does not know without
+// failing, keeps the string, and sends it back unchanged. Each enum cites the haystack
+// file its values come from, at the revision spec/api-provenance.json pins. Request-side
+// statuses and list filters stay strings.
+
+/// An account's state (haystack app/models/account.rb, `enum :status`).
+enum AccountStatus {
+    ACTIVE = "active"
+    INACTIVE = "inactive"
+    CANCELED = "canceled"
+    PURGED = "purged"
+}
+
+/// What an account is for (haystack app/models/account.rb, `enum :purpose`). HEY
+/// writes "work" for a "domains" account until the apps read "domains"
+/// (app/views/accounts/_account.json.jbuilder), so all three can arrive.
+enum AccountPurpose {
+    HOME = "home"
+    WORK = "work"
+    DOMAINS = "domains"
+}
+
+/// Where a first-time sender stands in the Screener (haystack app/models/clearance.rb,
+/// `enum :status`).
+enum ClearanceStatus {
+    PENDING = "pending"
+    APPROVED = "approved"
+    DENIED = "denied"
+    UNEXAMINED = "unexamined"
+    PUNTING = "punting"
+}
+
+/// A calendar's kind (haystack app/models/calendar.rb, `enum :kind`).
+enum CalendarKind {
+    NORMAL = "normal"
+    MAYBE = "maybe"
+}
+
+/// An attendee's answer to an event invitation, RFC 5545 PARTSTAT in lower snake case
+/// (haystack app/models/calendar/event/attendance.rb, `enum :status`).
+enum AttendanceStatus {
+    NEEDS_ACTION = "needs_action"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    TENTATIVE = "tentative"
+    DELEGATED = "delegated"
+}
+
+/// How an identity reads clock times (haystack
+/// app/models/identity/preference/time_formats.rb, `enum :time_format`).
+enum TimeFormat {
+    TWELVE_HOUR = "twelve_hour"
+    TWENTY_FOUR_HOUR = "twenty_four_hour"
+}
 
 /// HEY API
 @restJson1
@@ -570,7 +635,7 @@ structure Domain {
 structure Clearance {
     @required
     id: Long
-    status: String
+    status: ClearanceStatus
     created_at: DateTime
     updated_at: DateTime
     petitioner: Contact
@@ -592,10 +657,16 @@ structure Account {
     id: Long
     name: String
     domain: String
-    status: String
-    purpose: String
+    status: AccountStatus
+
+    /// HEY writes "work" for an account on its own domain (the model's "domains"), until
+    /// the apps read "domains" (app/views/accounts/_account.json.jbuilder).
+    purpose: AccountPurpose
+
     trial: Boolean
-    trial_ends_on: String
+
+    /// The day a trial account's renewal falls on; null for an account not in trial.
+    trial_ends_on: ISO8601Date
     burner: Boolean
     readonly: Boolean
 }
@@ -933,7 +1004,7 @@ structure Calendar {
     id: Long
 
     name: String
-    kind: String
+    kind: CalendarKind
     created_at: DateTime
     updated_at: DateTime
     owned: Boolean
@@ -1004,7 +1075,7 @@ structure Attendance {
     id: Long
 
     email_address: String
-    status: String
+    status: AttendanceStatus
     name: String
 }
 
@@ -1094,7 +1165,9 @@ structure Recording {
     url: String
     location: String
     manage_attendance: Boolean
-    attendance_status: String
+
+    /// The signed-in identity's own answer to the invitation; absent when it is not invited.
+    attendance_status: AttendanceStatus
     organizer: Organizer
     attendances: AttendanceList
     attendances_summary: String
@@ -1303,7 +1376,7 @@ structure Identity {
     time_zone_offset: Integer
     auto_time_zone: Boolean
     first_week_day: Integer
-    time_format: String
+    time_format: TimeFormat
     primary_contact: Contact
     all_users: UserList
     accounts: AccountList
@@ -1404,9 +1477,9 @@ structure UpdateTimeFormatOutput {
 }
 
 structure TimeFormatPreference {
-    /// "twelve_hour" or "twenty_four_hour", as GetIdentity serves it.
+    /// As GetIdentity serves it.
     @required
-    time_format: String
+    time_format: TimeFormat
 }
 
 // =============================================================================
@@ -2939,8 +3012,8 @@ structure CalendarTodoPayload {
     @required
     title: String
 
-    /// Date string (YYYY-MM-DD). Defaults to today if omitted.
-    starts_at: String
+    /// The day the to-do is filed on. Defaults to today if omitted.
+    starts_at: ISO8601Date
 }
 
 structure CreateCalendarTodoOutput {
@@ -2984,8 +3057,8 @@ structure UpdateCalendarTodoRequestContent {
 structure CalendarTodoChanges {
     title: String
 
-    /// Date string (YYYY-MM-DD). The day the to-do is filed on.
-    starts_at: String
+    /// The day the to-do is filed on.
+    starts_at: ISO8601Date
 
     focused: Boolean
 }
@@ -4986,10 +5059,10 @@ structure CreateTimeTrackInput {
 
 structure TimeTrackRequestContent {
     @required
-    starts_at: String
+    starts_at: DateTime
 
     @required
-    ends_at: String
+    ends_at: DateTime
 
     category_title: String
     notes: String

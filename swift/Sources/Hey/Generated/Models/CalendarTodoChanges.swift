@@ -3,13 +3,13 @@
 /// Nothing here is required: a rename sends a title and leaves the day alone.
 public struct CalendarTodoChanges: Codable, Sendable, Equatable {
     public var title: String?
-    /// Date string (YYYY-MM-DD). The day the to-do is filed on.
-    public var startsAt: String?
+    /// The day the to-do is filed on.
+    public var startsAt: CalendarDate?
     public var focused: Bool?
 
     public init(
         title: String? = nil,
-        startsAt: String? = nil,
+        startsAt: CalendarDate? = nil,
         focused: Bool? = nil
     ) {
         self.title = title

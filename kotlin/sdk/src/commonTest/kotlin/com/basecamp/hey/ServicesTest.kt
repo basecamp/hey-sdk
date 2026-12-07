@@ -829,8 +829,8 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
 
     @Test
     fun calendarPeriodsAreReadByTheDateTheyAreDrawnFrom() = runTest {
-        val period = """{"starts_at":"2026-09-15","ends_at":"2026-09-15","kind":"day","recordings":{}}"""
-        val year = """{"starts_at":"2026-01-01","ends_at":"2026-12-31","kind":"year","padding_days_count":3,"days":[],"spanned_events":[]}"""
+        val period = """{"starts_at":"2026-09-15T00:00:00.000Z","ends_at":"2026-09-15T23:59:59.999Z","kind":"day","recordings":{}}"""
+        val year = """{"starts_at":"2026-01-01T00:00:00.000Z","ends_at":"2026-12-31T23:59:59.999Z","kind":"year","padding_days_count":3,"days":[],"spanned_events":[]}"""
         val hey = mockHey(ok(period), ok("""{"days":[$period]}"""), ok(period), ok("""{"weeks":[]}"""), ok(year))
         val client = hey.client()
         client.calendarPeriods.day("now")

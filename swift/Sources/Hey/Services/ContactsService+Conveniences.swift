@@ -123,7 +123,7 @@ extension ContactsService {
 
     /// Answers the Screener for a contact.
     public func screen(contactId: Int, status: ClearanceStatus) async throws {
-        try await updateClearance(contactId: contactId, body: UpdateContactClearanceRequestContent(status: status.wire))
+        try await updateClearance(contactId: contactId, body: UpdateContactClearanceRequestContent(status: try status.decision()))
     }
 
     /// Writes the private note kept on a contact, replacing whatever was there, and answers the

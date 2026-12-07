@@ -2,6 +2,7 @@
 
 package com.basecamp.hey.generated.models
 
+import com.basecamp.hey.CalendarDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -9,8 +10,8 @@ import kotlinx.serialization.Serializable
 data class CalendarTodoPayload(
     val title: String,
     /**
-     * Date string (YYYY-MM-DD). Defaults to today if omitted.
+     * The day the to-do is filed on. Defaults to today if omitted.
      */
     @SerialName("starts_at")
-    val startsAt: String? = null,
+    val startsAt: CalendarDate? = null,
 )
