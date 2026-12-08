@@ -25,6 +25,11 @@ import {
   stringifyJSON,
 } from "./security.js";
 import { USER_AGENT } from "./version.js";
+import {
+  resolveUrl,
+  type ResolvedUrl,
+  type ResolveUrlOptions,
+} from "./resolve-url.js";
 
 export interface TokenProvider {
   getToken(): string | Promise<string>;
@@ -619,6 +624,20 @@ export class HeyClient extends GeneratedOperations {
     client.http = scoped;
     client.transport = scoped;
     return client;
+  }
+  /**
+   * Resolves a HEY URL from outside the program (a tapped link, a notification's target, an
+   * `app_url`) to the modeled read it addresses, by docs/url-resolution.md's algorithm. Pure and
+   * synchronous: it sends nothing. URLs count as this client's HEY on the base URL's origin and
+   * on any of `options.origins`; a malformed origin throws HeyError `usage`, and every other
+   * outcome is a value.
+   */
+  resolveUrl(url: string, options?: ResolveUrlOptions): ResolvedUrl {
+    return resolveUrl(
+      this.http.options.baseUrl ?? "https://app.hey.com",
+      url,
+      options,
+    );
   }
   accountSenderId(): number | bigint {
     return this.http.senderId();
