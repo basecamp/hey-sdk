@@ -24,6 +24,7 @@ coverage/
 # Internal documentation (keep docs/decisions/)
 docs/*
 !docs/decisions/
+!docs/url-resolution.md
 
 # Conformance test runner artifacts
 conformance/runner/go/conformance-runner
