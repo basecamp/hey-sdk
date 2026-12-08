@@ -29,9 +29,9 @@ public struct ResourceRef: Sendable, Equatable {
     public let params: [ResourceParam]
     /// The entry the page was opened scrolled to (`#__entry_<id>`): an unverified focus id of
     /// unknown kind. Nil when the URL has none.
-    public let anchor: Int64?
+    public let anchor: Int?
 
-    public init(kind: ResourceKind, operation: String, params: [ResourceParam], anchor: Int64? = nil) {
+    public init(kind: ResourceKind, operation: String, params: [ResourceParam], anchor: Int? = nil) {
         self.kind = kind
         self.operation = operation
         self.params = params
@@ -39,7 +39,7 @@ public struct ResourceRef: Sendable, Equatable {
     }
 
     /// The integer label `name`, or nil when the reference has no such id.
-    public func id(_ name: String) -> Int64? {
+    public func id(_ name: String) -> Int? {
         for param in params where param.name == name {
             if case let .id(value) = param.value { return value }
         }
@@ -71,7 +71,7 @@ public struct ResourceParam: Sendable, Equatable {
 /// A label's value: an integer id, or for a calendar read's day, week or year a date written
 /// YYYY-MM-DD.
 public enum ResourceParamValue: Sendable, Equatable {
-    case id(Int64)
+    case id(Int)
     case date(String)
 }
 
@@ -120,7 +120,7 @@ func acceptedResolverOrigins(_ baseURL: String, _ extra: [String]) throws -> Set
 }
 
 /// 2^53 - 1, the largest id every SDK's generated reads take without rounding.
-private let maxResolvedID: Int64 = (1 << 53) - 1
+private let maxResolvedID: Int = (1 << 53) - 1
 
 private struct ResolverAuthority {
     /// "https" or "http".
@@ -154,8 +154,8 @@ private func allDigits(_ s: some Collection<UInt8>) -> Bool {
 }
 
 /// The value of a run of ASCII digits short enough not to overflow.
-private func digitValue(_ s: some Collection<UInt8>) -> Int64 {
-    s.reduce(Int64(0)) { $0 * 10 + Int64($1 - UInt8(ascii: "0")) }
+private func digitValue(_ s: some Collection<UInt8>) -> Int {
+    s.reduce(0) { $0 * 10 + Int($1 - UInt8(ascii: "0")) }
 }
 
 private func hasPrefix(_ s: some Collection<UInt8>, _ prefix: String) -> Bool {
@@ -348,7 +348,7 @@ private func matchResourcePath(_ pattern: String, _ segments: [[UInt8]], _ label
 }
 
 /// An integer label: ASCII digits, no leading zero, 1 to 2^53 - 1.
-private func parseResolvedID(_ s: ArraySlice<UInt8>) -> Int64? {
+private func parseResolvedID(_ s: ArraySlice<UInt8>) -> Int? {
     guard !s.isEmpty, s.count <= 16, s.first != UInt8(ascii: "0"), allDigits(s) else { return nil }
     let n = digitValue(s)
     return n <= maxResolvedID ? n : nil
@@ -366,7 +366,7 @@ private func parseResolvedDate(_ s: [UInt8]) -> String? {
     return String(decoding: s, as: UTF8.self)
 }
 
-private func daysInMonth(_ year: Int64, _ month: Int64) -> Int64 {
+private func daysInMonth(_ year: Int, _ month: Int) -> Int {
     switch month {
     case 2:
         return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 ? 29 : 28

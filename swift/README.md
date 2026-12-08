@@ -201,7 +201,7 @@ target), offline: it sends nothing. See [docs/url-resolution.md](../docs/url-res
 ```swift
 switch try client.resolveURL(link, origins: ["https://app.hey-staging.example"]) {
 case let .resource(ref) where ref.kind == .topic:
-    let topic = try await client.topics.get(topicId: Int(ref.id("topicId")!))
+    let topic = try await client.topics.get(topicId: ref.id("topicId")!)
     scroll(to: ref.anchor)  // the entry the page was opened at, if any
 case .resource, .unrecognized: openInBrowser(link)  // this HEY, no read here to show
 case .foreign, .invalid: break                      // not this client's HEY

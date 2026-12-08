@@ -18,7 +18,7 @@ private struct ResolutionVectors: Decodable {
         init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             name = try container.decode(String.self, forKey: .name)
-            if let id = try? container.decode(Int64.self, forKey: .value) {
+            if let id = try? container.decode(Int.self, forKey: .value) {
                 value = .id(id)
             } else {
                 value = .date(try container.decode(String.self, forKey: .value))
@@ -32,7 +32,7 @@ private struct ResolutionVectors: Decodable {
         let kind: String?
         let operation: String?
         let params: [Param]?
-        let anchor: Int64?
+        let anchor: Int?
     }
 
     struct Case: Decodable {
