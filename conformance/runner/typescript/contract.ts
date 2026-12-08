@@ -50,7 +50,7 @@ const shapes: Record<string, { required: Record<string, Check>; optional?: Recor
   responseBody: { required: { path: nonempty, expected: json } },
 };
 const errorFields: Record<string, Check> = {
-  httpStatus: integer, retryable: value => typeof value === "boolean", requestId: text,
+  httpStatus: integer, retryable: value => typeof value === "boolean", requestId: text, keptDraftId: integer,
   fieldErrors: value => Array.isArray(value) && value.every(entry =>
     record(entry) && text(entry.message) && (entry.field === undefined || text(entry.field))),
 };

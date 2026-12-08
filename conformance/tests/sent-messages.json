@@ -263,7 +263,7 @@
   },
   {
     "name": "SendMessage kept unsent as a draft is HEY's redirect to its editor, not a send",
-    "description": "HEY enters a new message as a draft before it delivers it. One it then keeps unsent (addressed to no one it could deliver to, the account at its sending limit, or a delivery it could not queue) is answered with a 303 to the draft's editor, and the draft stays in Drafts. Followed, that read as a send. The send convenience takes the redirect as an error with its status and does not follow it.",
+    "description": "HEY enters a new message as a draft before it delivers it. One it then keeps unsent (addressed to no one it could deliver to, the account at its sending limit, or a delivery it could not queue) is answered with a 303 to the draft's editor, and the draft stays in Drafts. Followed, that read as a send. The send convenience takes the redirect as an error with its status, naming the draft HEY kept, and does not follow it.",
     "operation": "SendMessage",
     "method": "POST",
     "path": "/messages.json",
@@ -314,6 +314,67 @@
         "type": "errorField",
         "path": "requestId",
         "expected": "req-send-redirect"
+      },
+      {
+        "type": "errorField",
+        "path": "keptDraftId",
+        "expected": 777
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "messages",
+      "send",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "SendMessage answered with a 307 to a draft's editor names no kept draft",
+    "description": "A 307 or 308 asks for the write again somewhere else rather than saying what HEY did with it, so it is no draft HEY kept, whatever its Location names. The send convenience takes it as an error with its status, naming no draft, and does not follow it.",
+    "operation": "SendMessage",
+    "method": "POST",
+    "path": "/messages.json",
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Quarterly planning",
+      "content": "<div>Agenda.</div>",
+      "to": [
+        "someone@example.com"
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 307,
+        "headers": {
+          "Location": "/messages/777/edit",
+          "X-Request-Id": "req-send-redirect"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 777,
+          "topic_id": 9
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 307
+      },
+      {
+        "type": "errorField",
+        "path": "keptDraftId",
+        "expected": 0
       }
     ],
     "configOverrides": {
@@ -377,7 +438,7 @@
   },
   {
     "name": "CreateReply kept unsent as a draft is HEY's redirect to the thread, not a send",
-    "description": "HEY enters a reply as a draft before it delivers it, and answers one it then keeps unsent with a 303 to the thread with the draft expanded. The reply convenience takes the redirect as an error with its status and does not follow it.",
+    "description": "HEY enters a reply as a draft before it delivers it, and answers one it then keeps unsent with a 303 to the thread with the draft expanded, anchored at the draft. The reply convenience takes the redirect as an error with its status, naming the draft HEY kept from expanded_draft, and does not follow it.",
     "operation": "CreateReply",
     "method": "POST",
     "path": "/entries/{entryId}/replies.json",
@@ -396,7 +457,7 @@
       {
         "status": 303,
         "headers": {
-          "Location": "/topics/881?expanded_draft=2202",
+          "Location": "/topics/881?expanded_draft=2202#__entry_2202",
           "X-Request-Id": "req-reply-redirect"
         }
       },
@@ -431,6 +492,11 @@
         "type": "errorField",
         "path": "requestId",
         "expected": "req-reply-redirect"
+      },
+      {
+        "type": "errorField",
+        "path": "keptDraftId",
+        "expected": 2202
       }
     ],
     "configOverrides": {
@@ -499,6 +565,11 @@
         "type": "errorField",
         "path": "requestId",
         "expected": "req-reply-redirect"
+      },
+      {
+        "type": "errorField",
+        "path": "keptDraftId",
+        "expected": 0
       }
     ],
     "configOverrides": {

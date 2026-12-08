@@ -13,6 +13,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import {
   HeyClient,
   HeyError,
+  keptDraftId,
   type OperationName,
 } from "../../../typescript/src/index.js";
 import { operationMetadata } from "../../../typescript/src/generated/operations.js";
@@ -264,10 +265,14 @@ async function run(tc: Fixture) {
       case "errorField":
         assert.ok(error);
         assert.ok(
-          ["httpStatus", "retryable", "requestId", "fieldErrors"].includes(a.path),
+          ["httpStatus", "retryable", "requestId", "fieldErrors", "keptDraftId"].includes(a.path),
           `Unknown error field ${a.path}`,
         );
-        assert.deepEqual(at(error, a.path), a.expected);
+        // The TypeScript surface is generated only, so a send's error carries the redirect's
+        // location and keptDraftId reads the draft out of it; 0 is no draft named.
+        if (a.path === "keptDraftId")
+          assert.equal(keptDraftId((error as HeyError).location) ?? 0, a.expected);
+        else assert.deepEqual(at(error, a.path), a.expected);
         break;
       case "statusCode":
         assert.equal(result?.status ?? error?.httpStatus, a.expected);

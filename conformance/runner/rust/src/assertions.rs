@@ -187,6 +187,18 @@ fn check_error_field(run: &Run, assertion: &Assertion) -> Result<(), String> {
                 ))
             }
         }
+        "keptDraftId" => {
+            // 0 is no draft named.
+            let expected = expected_int(assertion, "errorField.keptDraftId")?;
+            let actual = error.kept_draft_id().unwrap_or_default();
+            if actual == expected {
+                Ok(())
+            } else {
+                Err(format!(
+                    "Expected error keptDraftId {expected}, got {actual}"
+                ))
+            }
+        }
         "fieldErrors" => {
             let expected = expected_field_errors(assertion)?;
             let actual: Vec<(Option<String>, String)> = error

@@ -156,6 +156,11 @@ private func checkErrorField(_ run: Run, _ assertion: Assertion) throws {
         let expected = try expectedString(assertion, "errorField.requestId")
         let actual = error.requestId ?? ""
         if actual != expected { throw fail("Expected error requestId \"\(expected)\", got \"\(actual)\"") }
+    case "keptDraftId":
+        // 0 is no draft named.
+        let expected = try expectedInt(assertion, "errorField.keptDraftId")
+        let actual = error.keptDraftId ?? 0
+        if actual != expected { throw fail("Expected error keptDraftId \(expected), got \(actual)") }
     case "fieldErrors":
         let expected = try expectedFieldErrors(assertion)
         if error.fieldErrors != expected { throw fail("Expected error fieldErrors \(expected), got \(error.fieldErrors)") }

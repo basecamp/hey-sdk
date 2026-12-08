@@ -19,6 +19,10 @@ func TestSendAndReplyRedirectIsNotASend(t *testing.T) {
 	}{
 		{http.StatusSeeOther, "/messages/77/edit", 77},
 		{http.StatusSeeOther, "/topics/9?expanded_draft=77", 77},
+		// HEY anchors a reply's draft in its thread; the fragment is not part of the id.
+		{http.StatusSeeOther, "/topics/9?expanded_draft=77#__entry_77", 77},
+		// A 307 or 308 asks for the write again elsewhere; it names no draft HEY kept.
+		{http.StatusTemporaryRedirect, "/messages/77/edit", 0},
 		{http.StatusFound, "https://app.hey.com/messages/77/edit", 77},
 		{http.StatusSeeOther, "/topics/9", 0},
 		{http.StatusSeeOther, "/topics/9?expanded_draft=draft", 0},

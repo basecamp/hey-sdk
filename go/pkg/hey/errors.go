@@ -73,11 +73,15 @@ type Error struct {
 	// what a client acts on: a 401 invalid_grant is a dead refresh token, a 401
 	// invalid_client a misconfigured client. It is empty for any other error.
 	OAuthCode string
-	// KeptDraftID is the draft HEY kept a send as instead of sending it: a new message, a
-	// reply or a draft sent that HEY answered with a redirect to that draft's editor,
-	// /messages/{id}/edit (an account at its sending limit, nobody it could deliver to, a
-	// delivery it could not queue). It names the draft to send again later, where sending
-	// the message again would make a second draft. It is zero for any other error.
+	// KeptDraftID is the draft HEY kept a send as instead of sending it: a new message
+	// (MessagesService.Send, and Create, which forwards use), a reply
+	// (EntriesService.CreateReply) or a draft sent (MessagesService.SendDraft) that HEY
+	// answered with a 302 or 303 to that draft's editor, /messages/{id}/edit, or to its
+	// thread with the draft expanded, /topics/{id}?expanded_draft={id} (an account at its
+	// sending limit, nobody it could deliver to, a delivery it could not queue). It names
+	// the draft to send later with SendDraft, where sending the message again would make a
+	// second draft. It is zero for any other error, a send's redirect to anywhere else
+	// included.
 	KeptDraftID int64
 
 	// fieldErrors is what FieldErrors answers. A pointer keeps Error comparable, as it

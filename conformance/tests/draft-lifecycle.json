@@ -322,6 +322,11 @@
         "type": "errorField",
         "path": "requestId",
         "expected": "req-send-redirect"
+      },
+      {
+        "type": "errorField",
+        "path": "keptDraftId",
+        "expected": 0
       }
     ],
     "configOverrides": {
@@ -390,6 +395,11 @@
         "type": "errorField",
         "path": "requestId",
         "expected": "req-send-redirect"
+      },
+      {
+        "type": "errorField",
+        "path": "keptDraftId",
+        "expected": 777
       }
     ],
     "configOverrides": {
@@ -550,6 +560,11 @@
         "type": "errorField",
         "path": "requestId",
         "expected": "req-save-redirect"
+      },
+      {
+        "type": "errorField",
+        "path": "keptDraftId",
+        "expected": 0
       }
     ],
     "configOverrides": {

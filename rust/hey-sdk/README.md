@@ -346,7 +346,12 @@ status, whether it is worth retrying, HEY's `X-Request-Id`, and a hint when the 
 SDK had one. A 422 answers `field_errors()`: each reason HEY gave, in order, as a
 `FieldError` with the `message` and the `field` when HEY named one. It also keeps the body HEY
 answered the failure with, for the endpoints that describe a refusal there rather than in the
-status:
+status. A send HEY keeps as a draft (the account at its sending limit, nobody it could deliver
+to, a delivery it could not queue) is an `Api` error with the redirect's status from
+`messages().send`, `entries().reply` and `messages().send_draft`, and `kept_draft_id()` names
+the draft HEY kept: send that one later with `send_draft`, since sending the message again
+makes a second draft. It is `None` for every other error, a send's redirect anywhere else
+included:
 
 ```rust
 match client.contacts().create_contact(&params).await {

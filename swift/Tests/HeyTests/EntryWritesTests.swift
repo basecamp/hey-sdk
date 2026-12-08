@@ -90,8 +90,13 @@ final class EntryWritesTests: XCTestCase {
     }
 
     func testASendRedirectedAwaySentNothing() async throws {
-        for (code, location) in [(303, "/topics/9"), (303, "/"), (303, "/messages/77/edit"), (302, "https://app.hey.com/topics/9"),
-                                (303, "/world/posts/new")] {
+        // Only the editor or the thread with the draft expanded names the draft HEY kept.
+        let cases: [(Int, String, Int?)] = [
+            (303, "/topics/9", nil), (303, "/", nil), (303, "/messages/77/edit", 77),
+            (303, "/topics/9?expanded_draft=77#__entry_77", 77), (302, "https://app.hey.com/topics/9", nil),
+            (303, "/world/posts/new", nil),
+        ]
+        for (code, location, kept) in cases {
             let hey = mockHey(status(code, nil, [("Location", location), ("X-Request-Id", "req-send")]), ok(#"{"id":77}"#))
             let log = OperationLog()
             let client = try hey.client(hooks: log)
@@ -100,16 +105,18 @@ final class EntryWritesTests: XCTestCase {
                 try await client.messages.sendDraft(entryId: 77, draft: DraftContent(subject: "s", content: "c", to: ["a@example.com"], actingSenderId: 5)))
             XCTAssertEqual(error?.httpStatus, code, location)
             XCTAssertEqual(error?.requestId, "req-send", location)
+            XCTAssertEqual(error?.keptDraftId, kept, location)
             XCTAssertEqual(error?.isRetryable, false, location)
             XCTAssertTrue(error?.message.contains("did not send") == true, "\(location): \(String(describing: error?.message))")
             XCTAssertEqual(hey.requests.count, 1, "\(location): the redirect is not followed")
             XCTAssertEqual(log.ended, ["Messages.UpdateMessage:api_error"], "the hooks hear the error the caller gets")
         }
-        for code in [307, 308] {
-            let hey = mockHey(status(code, nil, [("Location", "/world/posts/1a2b3c4d")]), ok(#"{"id":77}"#))
+        for (code, location) in [(307, "/world/posts/1a2b3c4d"), (308, "/world/posts/1a2b3c4d"), (307, "/messages/77/edit")] {
+            let hey = mockHey(status(code, nil, [("Location", location)]), ok(#"{"id":77}"#))
             let error = await assertThrowsHeyError(
                 try await hey.client().messages.sendDraft(entryId: 77, draft: DraftContent(subject: "s", content: "c", to: ["a@example.com"], actingSenderId: 5)))
             XCTAssertEqual(error?.httpStatus, code)
+            XCTAssertNil(error?.keptDraftId, "\(code) \(location): a 307 or 308 names no draft HEY kept")
             XCTAssertEqual(hey.requests.count, 1)
         }
     }
@@ -127,8 +134,15 @@ final class EntryWritesTests: XCTestCase {
     }
 
     func testANewMessageOrReplyRedirectedAwaySentNothing() async throws {
-        for (code, location) in [(303, "/messages/77/edit"), (303, "/topics/9?expanded_draft=77"), (302, "https://app.hey.com/messages/77/edit"),
-                                (303, "/world/posts/new"), (307, "/world/posts/1a2b3c4d"), (308, "/world/posts/1a2b3c4d")] {
+        // The editor and the thread with the draft expanded name the draft HEY kept; nothing else does.
+        let cases: [(Int, String, Int?)] = [
+            (303, "/messages/77/edit", 77), (303, "/topics/9?expanded_draft=77", 77),
+            (303, "/topics/9?expanded_draft=77#__entry_77", 77), (302, "https://app.hey.com/messages/77/edit", 77),
+            (303, "/topics/9", nil), (303, "/topics/9?expanded_draft=draft", nil), (303, "/messages/0/edit", nil),
+            (303, "/world/posts/new", nil), (307, "/messages/77/edit", nil),
+            (307, "/world/posts/1a2b3c4d", nil), (308, "/world/posts/1a2b3c4d", nil),
+        ]
+        for (code, location, kept) in cases {
             for reply in [false, true] {
                 let hey = mockHey(status(code, nil, [("Location", location), ("X-Request-Id", "req-send")]), ok(#"{"id":77}"#))
                 let log = OperationLog()
@@ -140,6 +154,7 @@ final class EntryWritesTests: XCTestCase {
                 XCTAssertEqual(error?.httpStatus, code, location)
                 XCTAssertEqual(error?.isRetryable, false, location)
                 XCTAssertEqual(error?.requestId, "req-send", location)
+                XCTAssertEqual(error?.keptDraftId, kept, "\(reply) \(code) \(location)")
                 // A 307 or 308 is refused before it reaches the send, as for sendDraft.
                 if code == 302 || code == 303 {
                     XCTAssertTrue(error?.message.contains("did not send") == true, "\(location): \(String(describing: error?.message))")

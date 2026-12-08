@@ -243,7 +243,7 @@ func entryWriteRedirected(resp *http.Response, location string, entryID int64, f
 	}
 	e := ErrAPI(resp.StatusCode, message)
 	e.RequestID = resp.Header.Get("X-Request-Id")
-	if done == "sent" {
+	if done == "sent" && (resp.StatusCode == http.StatusFound || resp.StatusCode == http.StatusSeeOther) {
 		e.KeptDraftID = keptDraftID(location)
 	}
 	return e
@@ -251,26 +251,13 @@ func entryWriteRedirected(resp *http.Response, location string, entryID int64, f
 
 // keptDraftID is the draft a send's redirect names as the one HEY kept it as: the draft's
 // editor, /messages/{id}/edit, or its thread with that draft expanded,
-// /topics/{id}?expanded_draft={id}. Zero for any other Location.
+// /topics/{id}?expanded_draft={id} (haystack's EntryResponses: respond_to_not_addressed_entry,
+// respond_to_delivery_not_allowed_for_entry, respond_to_delivery_not_enqueued_for_entry).
+// These are the Locations an undo send answers with, so UndoneEntryID reads them. Zero for
+// any other Location: the thread alone, where HEY sends a message sent and since trashed,
+// names no draft.
 func keptDraftID(location string) int64 {
-	parsed, err := url.Parse(location)
-	if err != nil {
-		return 0
-	}
-	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
-	var raw string
-	switch {
-	case len(parts) == 3 && parts[0] == "messages" && parts[2] == "edit":
-		raw = parts[1]
-	case len(parts) == 2 && parts[0] == "topics":
-		raw = parsed.Query().Get("expanded_draft")
-	default:
-		return 0
-	}
-	id, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || id <= 0 {
-		return 0
-	}
+	id, _ := UndoneEntryID(location)
 	return id
 }
 

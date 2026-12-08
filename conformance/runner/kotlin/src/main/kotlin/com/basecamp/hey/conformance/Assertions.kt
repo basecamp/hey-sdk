@@ -121,6 +121,12 @@ private fun checkErrorField(run: Run, assertion: Assertion) {
             val actual = error.requestId ?: ""
             if (actual != expected) fail("Expected error requestId \"$expected\", got \"$actual\"")
         }
+        "keptDraftId" -> {
+            // 0 is no draft named.
+            val expected = expectedInt(assertion, "errorField.keptDraftId")
+            val actual = (error as? HeyException.Api)?.keptDraftId ?: 0L
+            if (actual != expected) fail("Expected error keptDraftId $expected, got $actual")
+        }
         "fieldErrors" -> {
             val expected = expectedFieldErrors(assertion)
             val actual = (error as? HeyException.Validation)?.fieldErrors.orEmpty()

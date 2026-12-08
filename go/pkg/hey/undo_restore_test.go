@@ -503,6 +503,8 @@ func TestMessagesService_SendDraftRedirectIsNotASend(t *testing.T) {
 		{http.StatusSeeOther, "/", 0},
 		{http.StatusSeeOther, "/topics/nettings", 0},
 		{http.StatusSeeOther, "/messages/77/edit", 77},
+		{http.StatusSeeOther, "/topics/9?expanded_draft=77#__entry_77", 77},
+		{http.StatusTemporaryRedirect, "/messages/77/edit", 0},
 		{http.StatusFound, "https://app.hey.com/topics/9", 0},
 		// The composer is no post: its segment is not a token.
 		{http.StatusSeeOther, "/world/posts/new", 0},

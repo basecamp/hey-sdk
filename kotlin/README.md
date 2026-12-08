@@ -271,7 +271,12 @@ Every failure is a `HeyException`, a sealed class, so a `when` over it is exhaus
 answered, whether the call is `retryable`, the `X-Request-Id` HEY answered with, HEY's own
 message as the `hint`, and the failure body up to a megabyte. A `Validation` error's
 `fieldErrors` are each reason HEY gave for the 422, in order, with the `message` and the
-`field` when HEY named one. An HTML error page is never echoed into a message.
+`field` when HEY named one. An HTML error page is never echoed into a message. A send HEY keeps
+as a draft (the account at its sending limit, nobody it could deliver to, a delivery it could not
+queue) is an `Api` error with the redirect's status from `messages.send`, `entries.reply` and
+`messages.sendDraft`, and its `keptDraftId` names the draft HEY kept: send that one later with
+`sendDraft`, since sending the message again makes a second draft. It is null for every other
+error, a send's redirect anywhere else included.
 
 ```kotlin
 try {

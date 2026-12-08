@@ -184,6 +184,21 @@ export function undoneEntryId(location: string | undefined): number | bigint | u
   return undefined;
 }
 /**
+ * The draft HEY kept a send as instead of sending it, read out of the send's redirect
+ * (`HeyError.location` on `createMessage`'s, `createReply`'s or `updateMessage`'s 302 or 303):
+ * the draft's editor, `/messages/{id}/edit`, or its thread with the draft expanded,
+ * `/topics/{topicId}?expanded_draft={id}`, which is how HEY answers a send it keeps as a draft (the
+ * account at its sending limit, nobody it could deliver to, a delivery it could not queue). It
+ * names the draft to send later with `updateMessage`, where sending the message again would make
+ * a second draft. Anything else names no draft and answers undefined: the thread alone, where HEY
+ * sends a message sent and since trashed, and HEY World's post, which is the send
+ * (`publishedToWorld`). These are the Locations an undo send answers with too, so it reads them as
+ * `undoneEntryId` does; read it only from a send's error.
+ */
+export function keptDraftId(location: string | undefined): number | bigint | undefined {
+  return undoneEntryId(location);
+}
+/**
  * Whether a send's redirect (`HeyError.location` on `updateMessage`'s or `createMessage`'s 302 or
  * 303) is HEY publishing the message to HEY World: `/world/posts/{token}`, the post. That redirect
  * is the send. Any other redirect from a send sent nothing: to wherever a message sent and since

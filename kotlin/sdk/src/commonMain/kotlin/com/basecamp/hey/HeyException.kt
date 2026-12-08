@@ -127,6 +127,19 @@ sealed class HeyException(
         init {
             this.responseTooLarge = responseTooLarge
         }
+
+        /**
+         * The draft HEY kept a send as instead of sending it: a new message
+         * (`MessagesService.send`), a reply (`EntriesService.reply`) or a draft sent
+         * (`MessagesService.sendDraft`) that HEY answered with a 302 or 303 to that draft's editor,
+         * `/messages/{id}/edit`, or to its thread with the draft expanded,
+         * `/topics/{id}?expanded_draft={id}` (the account at its sending limit, nobody it could
+         * deliver to, a delivery it could not queue). It names the draft to send later, where
+         * sending the message again would make a second draft. Null for any other error, a send's
+         * redirect to anywhere else included.
+         */
+        var keptDraftId: Long? = null
+            internal set
     }
 
     /** Validation error: HEY's 422. A 400 is an [Api] error with that status, as it is in the Go and Rust SDKs. */

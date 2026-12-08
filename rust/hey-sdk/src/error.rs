@@ -146,6 +146,10 @@ pub struct Error {
     request_id: Option<String>,
     source: Option<Box<dyn std::error::Error + Send + Sync>>,
     response_too_large: bool,
+    /// The draft HEY kept a send as instead of sending it. See [`Error::kept_draft_id`].
+    /// Never zero, which keeps `Option` from widening the error past clippy's
+    /// `result_large_err` bound.
+    kept_draft_id: Option<std::num::NonZeroI64>,
     /// What HEY answered the failure with, kept whole so a caller can read the model's own
     /// account of the refusal. See [`Error::body`]. A boxed slice rather than a
     /// [`bytes::Bytes`]: an error is never cloned, so there is nothing for the sharing to
@@ -166,6 +170,7 @@ impl Error {
             request_id: None,
             source: None,
             response_too_large: false,
+            kept_draft_id: None,
             body: None,
         }
     }
@@ -488,6 +493,27 @@ impl Error {
     /// The `X-Request-Id` HEY answered with, when it did.
     pub fn request_id(&self) -> Option<&str> {
         self.request_id.as_deref()
+    }
+
+    /// The draft HEY kept a send as instead of sending it: a new message (`Messages::send`),
+    /// a reply (`Entries::reply`) or a draft sent (`Messages::send_draft`) that HEY
+    /// answered with a 302 or 303 to that draft's editor, `/messages/{id}/edit`, or to its
+    /// thread with the draft expanded, `/topics/{id}?expanded_draft={id}` (the account at its
+    /// sending limit, nobody it could deliver to, a delivery it could not queue). It names the
+    /// draft to send later, where sending the message again would make a second draft. `None`
+    /// for any other error, a send's redirect to anywhere else included.
+    pub fn kept_draft_id(&self) -> Option<i64> {
+        self.kept_draft_id.map(std::num::NonZeroI64::get)
+    }
+
+    /// Records the draft a send's redirect named as the one HEY kept it as.
+    #[must_use]
+    pub(crate) fn with_kept_draft_id(
+        mut self,
+        kept_draft_id: Option<std::num::NonZeroI64>,
+    ) -> Error {
+        self.kept_draft_id = kept_draft_id;
+        self
     }
 
     /// The answer was longer than the client will hold in memory, whether that refusal is
