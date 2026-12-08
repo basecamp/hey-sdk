@@ -35,7 +35,7 @@ func TestOnlyTheTokenOperationsAreUnsignedOrFollowNoRedirect(t *testing.T) {
 	slices.Sort(unsigned)
 	slices.Sort(noRedirect)
 	wantUnsigned := []string{"CreateToken", "RevokeToken"}
-	wantNoRedirect := []string{"CreateToken", "MarkEntrySpam", "RestoreEntry", "RevokeToken"}
+	wantNoRedirect := []string{"CreateToken", "MarkEntrySpam", "RestoreEntry", "RevokeToken", "UpdateMessage"}
 	if !slices.Equal(unsigned, wantUnsigned) || !slices.Equal(noRedirect, wantNoRedirect) {
 		t.Errorf("unsigned %v, no-redirect %v; want %v and %v", unsigned, noRedirect, wantUnsigned, wantNoRedirect)
 	}

@@ -490,6 +490,85 @@ func TestMessagesService_UpdateDraftRedirectIsNotASave(t *testing.T) {
 	}
 }
 
+// A send HEY refuses before it chooses between saving and sending is a redirect: to the
+// thread of a message sent and since trashed, or to wherever a draft HEY kept unsent goes.
+// Followed, it read as a send. None is followed, and each is an error with its status.
+func TestMessagesService_SendDraftRedirectIsNotASend(t *testing.T) {
+	cases := []struct {
+		status   int
+		location string
+	}{
+		{http.StatusSeeOther, "/topics/9"},
+		{http.StatusSeeOther, "/"},
+		{http.StatusSeeOther, "/topics/nettings"},
+		{http.StatusSeeOther, "/messages/77/edit"},
+		{http.StatusFound, "https://app.hey.com/topics/9"},
+		// The composer is no post: its segment is not a token.
+		{http.StatusSeeOther, "/world/posts/new"},
+		// A 307 or 308 to a post asks for the write again; it is not HEY's answer.
+		{http.StatusTemporaryRedirect, "/world/posts/1a2b3c4d"},
+		{http.StatusPermanentRedirect, "/world/posts/1a2b3c4d"},
+	}
+	for _, c := range cases {
+		client, requests := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"id":77,"topic_id":9}`))
+				return
+			}
+			w.Header().Set("Location", c.location)
+			w.Header().Set("X-Request-Id", "req-send")
+			w.WriteHeader(c.status)
+		})
+		sent, err := client.Messages().SendDraft(context.Background(), 77, DraftContent{Subject: "s", Content: "c", To: []string{"a@example.com"}, ActingSenderID: 5})
+		if err == nil {
+			t.Fatalf("%d %s: expected an error, not a send (%+v)", c.status, c.location, sent)
+		}
+		apiErr := AsError(err)
+		if apiErr.HTTPStatus != c.status || apiErr.Retryable || apiErr.RequestID != "req-send" || !strings.Contains(apiErr.Message, "did not send") {
+			t.Errorf("%d %s: expected status %d saying it did not send, got %+v", c.status, c.location, c.status, apiErr)
+		}
+		if got := requests.Load(); got != 1 {
+			t.Errorf("%d %s: expected the redirect not followed, got %d requests", c.status, c.location, got)
+		}
+	}
+}
+
+// A draft addressed to HEY World is published, and HEY answers with a redirect to the post.
+// That redirect is the send: it is not followed and not an error.
+func TestMessagesService_SendDraftToHEYWorldIsASend(t *testing.T) {
+	for _, location := range []string{"/world/posts/1a2b3c4d?bypass_backlink=true", "https://app.hey.com/world/posts/1a2b3c4d"} {
+		for _, status := range []int{http.StatusFound, http.StatusSeeOther} {
+			client, requests := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Location", location)
+				w.WriteHeader(status)
+			})
+			sent, err := client.Messages().SendDraft(context.Background(), 77, DraftContent{Subject: "s", Content: "c", To: []string{"world@hey.com"}, ActingSenderID: 5})
+			if err != nil {
+				t.Fatalf("%d %s: expected the post's redirect to be the send, got %v", status, location, err)
+			}
+			if sent == nil || sent.Id != 0 || sent.Delayed {
+				t.Errorf("%d %s: expected an empty SentMessage, got %+v", status, location, sent)
+			}
+			if got := requests.Load(); got != 1 {
+				t.Errorf("%d %s: expected the redirect not followed, got %d requests", status, location, got)
+			}
+		}
+	}
+}
+
+// The family reactivation redirect reads as what it is, on a send as on any entry write.
+func TestMessagesService_SendDraftOnAnInactiveFamilyAccount(t *testing.T) {
+	client, _ := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", "/accounts/5/family_reactivations/new")
+		w.WriteHeader(http.StatusSeeOther)
+	})
+	_, err := client.Messages().SendDraft(context.Background(), 77, DraftContent{Subject: "s", Content: "c", To: []string{"a@example.com"}, ActingSenderID: 5})
+	if apiErr := AsError(err); err == nil || apiErr.HTTPStatus != http.StatusSeeOther || !strings.Contains(apiErr.Message, "nothing was sent") {
+		t.Errorf("expected the family reactivation read as nothing sent, got %v", err)
+	}
+}
+
 // brokenError answers status with a JSON body cut off: it promises more bytes than it
 // sends and drops the connection.
 func brokenError(t *testing.T, status int) func(w http.ResponseWriter, r *http.Request) {

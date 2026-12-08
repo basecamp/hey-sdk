@@ -116,7 +116,7 @@ impl Messages<'_> {
             .client()
             .operation(&routes::UPDATE_MESSAGE, &[&entry_id]);
         operation.json(&body)?;
-        operation.capture_redirects();
+        operation.take_refused_redirect();
         // The redirect is made the error inside the operation, so the hooks hear the error
         // the caller gets.
         operation.quiet();
@@ -154,7 +154,15 @@ impl Messages<'_> {
     ///
     /// It answers what HEY said about the delivery, as [`Messages::send`] does. The entry
     /// that went out is normally the draft itself; a draft that breaks out into a thread of
-    /// its own on a Domains account goes out as a new entry, and `id` names that one.
+    /// its own on a Domains account goes out as a new entry, and `id` names that one. A draft
+    /// addressed to HEY World alone is published there rather than mailed: HEY answers with a
+    /// redirect to the post, which is the send, and the answer is an empty [`SentMessage`].
+    ///
+    /// Any other redirect sent nothing, and is an [`crate::ErrorCode::Api`] error whose
+    /// `http_status` is the redirect's; the redirect is not followed. HEY answers so for an
+    /// entry it will not revise (a message sent and since trashed) and for a draft it kept
+    /// unsent (addressed to no one it could deliver to, the account at its sending limit, or a
+    /// delivery it could not queue).
     pub async fn send_draft(
         &self,
         entry_id: i64,
@@ -179,8 +187,34 @@ impl Messages<'_> {
             .operation(&routes::UPDATE_MESSAGE, &[&entry_id]);
         operation.json(&body)?;
         operation.idempotent(false);
-        let response = self.client().execute(operation).await?;
-        Ok(sent_message(&response))
+        operation.take_refused_redirect();
+        // The redirect is made the error inside the operation, so the hooks hear the error the
+        // caller gets.
+        operation.quiet();
+        let info = operation.info.clone();
+        self.client()
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    let response = self.client().execute(operation).await?;
+                    if crate::services::entries::redirects_to_world_post(&response) {
+                        Ok(SentMessage::default())
+                    } else if response.status.is_redirection() {
+                        Err(crate::services::entries::entry_write_redirected(
+                            &response,
+                            entry_id,
+                            false,
+                            "sent",
+                            &format!(
+                                "HEY did not send entry {entry_id}: it answered with a redirect, not the sent message (a message sent and since trashed, or a draft HEY kept unsent)"
+                            ),
+                        ))
+                    } else {
+                        Ok(sent_message(&response))
+                    }
+                }),
+            )
+            .await
     }
 
     async fn sender_for(&self, chosen: Option<i64>) -> Result<i64, Error> {
@@ -684,6 +718,83 @@ mod tests {
             assert_eq!(error.http_status(), Some(status));
             assert!(error.to_string().contains("did not save"), "{error}");
             assert_eq!(server.received_requests().await.unwrap().len(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn send_draft_takes_a_redirect_as_no_send() {
+        // A message sent and since trashed goes back to where it was; a draft HEY kept unsent
+        // goes to its editor. 307 and 308 ask for the write again, even to a post.
+        for (status, location) in [
+            (303, "/topics/9"),
+            (303, "/"),
+            (303, "/messages/777/edit"),
+            (302, "https://app.hey.com/topics/9"),
+            (303, "/world/posts/new"),
+            (307, "/world/posts/1a2b3c4d"),
+            (308, "/world/posts/1a2b3c4d"),
+        ] {
+            let server = MockServer::start().await;
+            Mock::given(method("PUT"))
+                .and(path("/messages/777.json"))
+                .respond_with(
+                    ResponseTemplate::new(status)
+                        .insert_header("Location", location)
+                        .insert_header("X-Request-Id", "req-send"),
+                )
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": 777 })))
+                .mount(&server)
+                .await;
+
+            let error = client(&server)
+                .messages()
+                .send_draft(777, &deliverable_draft())
+                .await
+                .unwrap_err();
+
+            assert_eq!(error.code(), ErrorCode::Api, "{status} {location}");
+            assert_eq!(error.http_status(), Some(status), "{status} {location}");
+            assert!(!error.is_retryable(), "{status} {location}");
+            if matches!(status, 302 | 303) {
+                assert!(error.to_string().contains("did not send"), "{error}");
+                assert_eq!(error.request_id(), Some("req-send"), "{status} {location}");
+            }
+            assert_eq!(
+                server.received_requests().await.unwrap().len(),
+                1,
+                "{status} {location}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn send_draft_takes_hey_worlds_redirect_as_the_send() {
+        for (status, location) in [
+            (303, "/world/posts/1a2b3c4d?bypass_backlink=true"),
+            (302, "https://app.hey.com/world/posts/1a2b3c4d"),
+        ] {
+            let server = MockServer::start().await;
+            Mock::given(method("PUT"))
+                .and(path("/messages/777.json"))
+                .respond_with(ResponseTemplate::new(status).insert_header("Location", location))
+                .mount(&server)
+                .await;
+
+            let sent = client(&server)
+                .messages()
+                .send_draft(777, &deliverable_draft())
+                .await
+                .unwrap();
+
+            assert_eq!(sent, SentMessage::default(), "{status} {location}");
+            assert_eq!(
+                server.received_requests().await.unwrap().len(),
+                1,
+                "{status} {location}"
+            );
         }
     }
 

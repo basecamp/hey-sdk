@@ -1781,6 +1781,51 @@
       "name": "id 2^53",
       "url": "https://app.hey.com/topics/9007199254740992",
       "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 9007199254740992
+          }
+        ]
+      }
+    },
+    {
+      "name": "id 2^53 + 1",
+      "url": "https://app.hey.com/topics/9007199254740993",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 9007199254740993
+          }
+        ]
+      }
+    },
+    {
+      "name": "id 2^63 - 1",
+      "url": "https://app.hey.com/topics/9223372036854775807",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 9223372036854775807
+          }
+        ]
+      }
+    },
+    {
+      "name": "id 2^63",
+      "url": "https://app.hey.com/topics/9223372036854775808",
+      "expect": {
         "outcome": "unrecognized"
       }
     },
@@ -2602,8 +2647,40 @@
       }
     },
     {
-      "name": "anchor past 2^53 - 1 ignored",
-      "url": "https://app.hey.com/topics/1000008#__entry_9007199254740992",
+      "name": "anchor past 2^53",
+      "url": "https://app.hey.com/topics/1000008#__entry_9007199254740993",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ],
+        "anchor": 9007199254740993
+      }
+    },
+    {
+      "name": "anchor 2^63 - 1",
+      "url": "https://app.hey.com/topics/1000008#__entry_9223372036854775807",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ],
+        "anchor": 9223372036854775807
+      }
+    },
+    {
+      "name": "anchor past 2^63 - 1 ignored",
+      "url": "https://app.hey.com/topics/1000008#__entry_9223372036854775808",
       "expect": {
         "outcome": "resource",
         "kind": "Topic",

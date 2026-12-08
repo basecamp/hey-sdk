@@ -89,6 +89,43 @@ final class EntryWritesTests: XCTestCase {
         XCTAssertEqual(saved.requests.count, 1)
     }
 
+    func testASendRedirectedAwaySentNothing() async throws {
+        for (code, location) in [(303, "/topics/9"), (303, "/"), (303, "/messages/77/edit"), (302, "https://app.hey.com/topics/9"),
+                                (303, "/world/posts/new")] {
+            let hey = mockHey(status(code, nil, [("Location", location), ("X-Request-Id", "req-send")]), ok(#"{"id":77}"#))
+            let log = OperationLog()
+            let client = try hey.client(hooks: log)
+            let error = await assertThrows(
+                HeyError.codeAPI,
+                try await client.messages.sendDraft(entryId: 77, draft: DraftContent(subject: "s", content: "c", to: ["a@example.com"], actingSenderId: 5)))
+            XCTAssertEqual(error?.httpStatus, code, location)
+            XCTAssertEqual(error?.requestId, "req-send", location)
+            XCTAssertEqual(error?.isRetryable, false, location)
+            XCTAssertTrue(error?.message.contains("did not send") == true, "\(location): \(String(describing: error?.message))")
+            XCTAssertEqual(hey.requests.count, 1, "\(location): the redirect is not followed")
+            XCTAssertEqual(log.ended, ["Messages.UpdateMessage:api_error"], "the hooks hear the error the caller gets")
+        }
+        for code in [307, 308] {
+            let hey = mockHey(status(code, nil, [("Location", "/world/posts/1a2b3c4d")]), ok(#"{"id":77}"#))
+            let error = await assertThrowsHeyError(
+                try await hey.client().messages.sendDraft(entryId: 77, draft: DraftContent(subject: "s", content: "c", to: ["a@example.com"], actingSenderId: 5)))
+            XCTAssertEqual(error?.httpStatus, code)
+            XCTAssertEqual(hey.requests.count, 1)
+        }
+    }
+
+    func testASendToHeyWorldIsItsRedirectToThePost() async throws {
+        for (code, location) in [(303, "/world/posts/1a2b3c4d?bypass_backlink=true"), (302, "https://app.hey.com/world/posts/1a2b3c4d")] {
+            let hey = mockHey(status(code, nil, [("Location", location)]), ok(#"{"id":77}"#))
+            let log = OperationLog()
+            let sent = try await hey.client(hooks: log).messages.sendDraft(
+                entryId: 77, draft: DraftContent(subject: "s", content: "c", to: ["world@hey.com"], actingSenderId: 5))
+            XCTAssertEqual(sent, SentMessage(), location)
+            XCTAssertEqual(hey.requests.count, 1, "\(location): the redirect is the answer, not followed")
+            XCTAssertEqual(log.ended, ["Messages.UpdateMessage:nil"])
+        }
+    }
+
     func testAnErrorWhoseBodyBreaksKeepsItsStatus() async throws {
         for code in [404, 422, 500] {
             let hey = mockHey(interrupted(code, #"{"error":"#, URLError(.networkConnectionLost)))

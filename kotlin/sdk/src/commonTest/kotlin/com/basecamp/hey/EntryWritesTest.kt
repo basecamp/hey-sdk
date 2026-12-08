@@ -1,6 +1,7 @@
 package com.basecamp.hey
 
 import com.basecamp.hey.generated.entries
+import com.basecamp.hey.generated.models.SentMessage
 import com.basecamp.hey.generated.messages
 import com.basecamp.hey.generated.topics
 import com.basecamp.hey.services.DraftContent
@@ -93,6 +94,46 @@ class EntryWritesTest {
         val saved = mockHey(status(204, headers = mapOf("Location" to "/messages/77/edit")))
         saved.client().messages.updateDraft(77, DraftContent(subject = "s", content = "c", actingSenderId = 5))
         assertEquals(1, saved.requests.size)
+    }
+
+    @Test
+    fun aSendRedirectedAwaySentNothing() = runTest {
+        for ((code, location) in listOf(
+            303 to "/topics/9", 303 to "/", 303 to "/messages/77/edit", 302 to "https://app.hey.com/topics/9",
+            303 to "/world/posts/new",
+        )) {
+            val hey = mockHey(status(code, headers = mapOf("Location" to location, "X-Request-Id" to "req-send")), ok("""{"id":77}"""))
+            val log = OperationLog()
+            val error = assertFailsWith<HeyException.Api> {
+                hey.client { hooks = log }.messages.sendDraft(77, DraftContent(subject = "s", content = "c", to = listOf("a@example.com"), actingSenderId = 5))
+            }
+            assertEquals(code, error.httpStatus, location)
+            assertEquals("req-send", error.requestId, location)
+            assertFalse(error.retryable, location)
+            assertTrue("did not send" in error.message!!, "$location: ${error.message}")
+            assertEquals(1, hey.requests.size, "$location: the redirect is not followed")
+            assertEquals(listOf("Messages.UpdateMessage:api_error"), log.ended, "the hooks hear the error the caller gets")
+        }
+        for (code in listOf(307, 308)) {
+            val hey = mockHey(status(code, headers = mapOf("Location" to "/world/posts/1a2b3c4d")), ok("""{"id":77}"""))
+            val error = assertFailsWith<HeyException> {
+                hey.client().messages.sendDraft(77, DraftContent(subject = "s", content = "c", to = listOf("a@example.com"), actingSenderId = 5))
+            }
+            assertEquals(code, error.httpStatus)
+            assertEquals(1, hey.requests.size)
+        }
+    }
+
+    @Test
+    fun aSendToHeyWorldIsItsRedirectToThePost() = runTest {
+        for ((code, location) in listOf(303 to "/world/posts/1a2b3c4d?bypass_backlink=true", 302 to "https://app.hey.com/world/posts/1a2b3c4d")) {
+            val hey = mockHey(status(code, headers = mapOf("Location" to location)), ok("""{"id":77}"""))
+            val log = OperationLog()
+            val sent = hey.client { hooks = log }.messages.sendDraft(77, DraftContent(subject = "s", content = "c", to = listOf("world@hey.com"), actingSenderId = 5))
+            assertEquals(SentMessage(), sent, location)
+            assertEquals(1, hey.requests.size, "$location: the redirect is the answer, not followed")
+            assertEquals(listOf("Messages.UpdateMessage:null"), log.ended)
+        }
     }
 
     @Test

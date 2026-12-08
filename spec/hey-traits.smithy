@@ -311,7 +311,7 @@ structure heyUnsigned {}
 /// revoke — that a 307 or 308 would carry wherever it points, from an endpoint that never
 /// redirects. And a write whose redirect says what it did or did not do, where the page it
 /// points to says nothing more and reading it would report a write HEY refused as one it
-/// made (RestoreEntry, MarkEntrySpam). The 3xx's own body is not read.
+/// made (RestoreEntry, MarkEntrySpam, UpdateMessage). The 3xx's own body is not read.
 /// Emits x-hey-no-redirect extension to OpenAPI for SDK code generators.
 /// behavior-model.json carries it as `no_redirect`.
 @trait(selector: "operation")

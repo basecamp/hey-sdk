@@ -132,7 +132,14 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
      *
      * It answers what HEY said about the delivery, as [send] does. The entry that went out is
      * normally the draft itself; a draft that breaks out into a thread of its own on a Domains
-     * account goes out as a new entry, and `id` names that one.
+     * account goes out as a new entry, and `id` names that one. A draft addressed to HEY World
+     * alone is published there rather than mailed: HEY answers with a redirect to the post, which
+     * is the send, and the answer is an empty [SentMessage].
+     *
+     * Any other redirect sent nothing, and is a [HeyException.Api] whose `httpStatus` is the
+     * redirect's; the redirect is not followed. HEY answers so for an entry it will not revise (a
+     * message sent and since trashed) and for a draft it kept unsent (addressed to no one it could
+     * deliver to, the account at its sending limit, or a delivery it could not queue).
      */
     suspend fun sendDraft(entryId: Long, draft: DraftContent): SentMessage {
         if (!hasRecipients(draft.to, draft.cc, draft.bcc)) {
@@ -147,7 +154,20 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
         operation.resourceId(entryId)
         operation.json(body)
         operation.idempotent(false)
-        return client.execute(operation) { sentMessageFrom(it) }
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        return client.asOperation(operation.info) {
+            val response = client.execute(operation)
+            when {
+                redirectsToWorldPost(response) -> SentMessage()
+                response.status in 300..399 -> throw entryWriteRedirected(
+                    response, entryId, flushes = false, done = "sent",
+                    otherwise = "HEY did not send entry $entryId: it answered with a redirect, not the sent message (a message sent and since trashed, or a draft HEY kept unsent)",
+                )
+                else -> sentMessageFrom(response)
+            }
+        }
     }
 
     private suspend fun draftedRequest(draft: DraftContent): CreateMessageRequestContent {

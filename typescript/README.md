@@ -89,6 +89,9 @@ if (result.outcome === 'resource') {
 hey.resolveUrl(url, { origins: ['http://localhost:3000'] }); // also accept a local HEY
 ```
 
+An id is a `number` up to 2^53 − 1 and a `bigint` past it, up to 2^63 − 1, as the SDK reads ids
+from JSON; the generated reads take either.
+
 ## Pagination and data fidelity
 
 Each method fetches **one page**; metadata and envelopes remain intact. To follow Link
@@ -163,6 +166,11 @@ the entry it called back; its 400 is nothing left to call back. A restore's redi
 success only when `restoredTopicId(error.location)` names the thread: a redirect to the
 draft's editor (a held message HEY could not send) or to the family reactivation page
 restored nothing. `markEntrySpam` is acknowledged by its 204 alone; a redirect is no mark.
+A send (`updateMessage` or `createMessage` without `entry.status: 'drafted'`) answers 200 and
+the sent message, except a message addressed to HEY World alone, which HEY publishes and answers
+with a 303 to the post: `publishedToWorld(error.location)` is true for that redirect alone. Any
+other redirect from a send sent nothing (a message sent and since trashed, or a draft HEY kept
+unsent).
 An error whose body is cut off keeps its status.
 
 HTTPS is mandatory except localhost HTTP. Default timeout is 30 seconds per operation,
@@ -197,7 +205,7 @@ npm run smoke             # pack, isolated offline install, ESM + consumer typec
 The generator adapts Basecamp's openapi-typescript/metadata/service pipeline, not its
 account-prefix stripping, service definitions, traits or operation maps. Generated
 files are committed; never edit them directly. Conformance uses real HTTP loopback
-requests and fails closed on unknown fixtures/assertions. Nine named fixtures are
+requests and fails closed on unknown fixtures/assertions. Ten named fixtures are
 explicitly not applicable: the conveniences the other SDKs hand-write, and the cases
 where a redirect is followed or taken for an answer. See the runner manifest for the exact
 applicability boundary.

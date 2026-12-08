@@ -52,5 +52,11 @@
     "name": "Restoring an entry is HEY's redirect to its thread, not followed",
     "operation": "RestoreEntry",
     "reason": "Go, Rust, Kotlin and Swift hand-write a convenience that takes the restore's redirect to the entry's thread as the restore. The TypeScript surface is generated only: its restoreEntry surfaces the redirect as a HeyError whose httpStatus is the redirect's and whose location restoredTopicId reads the thread out of."
+  },
+  {
+    "file": "draft-lifecycle.json",
+    "name": "SendDraft to HEY World is HEY's redirect to the post, a send",
+    "operation": "SendDraft",
+    "reason": "Go, Rust, Kotlin and Swift hand-write a SendDraft convenience that takes the 303 to the published post as the send. The TypeScript surface is generated only: its updateMessage surfaces every redirect as a HeyError whose httpStatus is the redirect's, and publishedToWorld(error.location) tells this one from a refusal."
   }
 ]

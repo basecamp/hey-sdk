@@ -18,11 +18,13 @@ export type { ResourceKind } from "./resource-routes.gen.js";
 
 /**
  * One label of a {@link ResourceRef}, named as the operation names it: an integer id (1 to
- * 2^53 - 1), or for a calendar read's day, week or year a date written YYYY-MM-DD.
+ * 2^63 - 1, a number while it is safe and a bigint past that, as the SDK reads ids from JSON and
+ * as the generated reads take them), or for a calendar read's day, week or year a date written
+ * YYYY-MM-DD.
  */
 export interface ResourceParam {
   readonly name: string;
-  readonly value: number | string;
+  readonly value: number | bigint | string;
 }
 
 /**
@@ -39,7 +41,7 @@ export interface ResourceRef {
    * The entry the page was opened scrolled to ("#__entry_<id>"): an unverified focus id of
    * unknown kind. Absent when the URL has none.
    */
-  readonly anchor?: number;
+  readonly anchor?: number | bigint;
 }
 
 /**
@@ -64,8 +66,8 @@ export interface ResolveUrlOptions {
   origins?: readonly string[];
 }
 
-/** 2^53 - 1, the largest id every SDK's generated reads take without rounding. */
-const MAX_RESOLVED_ID = Number.MAX_SAFE_INTEGER;
+/** 2^63 - 1, the largest id the generated reads take: HEY's ids are int64. */
+const MAX_RESOLVED_ID = 9223372036854775807n;
 
 type Authority = { scheme: string; host: string; port: string; rest: string };
 
@@ -207,17 +209,21 @@ function acceptedOrigins(
   return accepted;
 }
 
-/** An integer label: ASCII digits, no leading zero, 1 to 2^53 - 1. */
-function parseId(s: string): number | undefined {
+/**
+ * An integer label: ASCII digits, no leading zero, 1 to 2^63 - 1. A number while it is safe and
+ * a bigint past that, never rounded; past int64, none.
+ */
+function parseId(s: string): number | bigint | undefined {
   if (
     s === "" ||
-    s.length > 16 ||
+    s.length > 19 ||
     s.charCodeAt(0) === 0x30 ||
     !allASCIIDigits(s)
   )
     return undefined;
-  const n = Number(s);
-  return Number.isSafeInteger(n) && n <= MAX_RESOLVED_ID ? n : undefined;
+  const n = BigInt(s);
+  if (n > MAX_RESOLVED_ID) return undefined;
+  return n <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : n;
 }
 
 /** A date label: YYYY-MM-DD naming a real proleptic Gregorian date in years 0001 to 9999. */
@@ -247,7 +253,7 @@ function matchPath(
 ): ResourceParam[] | undefined {
   const parts = pattern === "/" ? [] : pattern.slice(1).split("/");
   if (parts.length !== segments.length) return undefined;
-  const values = new Map<string, number | string>();
+  const values = new Map<string, number | bigint | string>();
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i]!;
     const seg = segments[i]!;

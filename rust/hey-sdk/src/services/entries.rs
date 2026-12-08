@@ -190,6 +190,27 @@ pub(crate) fn entry_write_redirected(
     }
 }
 
+/// Whether `response` is the redirect HEY answers a message it has just published to HEY World
+/// with: a 302 or 303 to the post, `/world/posts/{token}`. A 307 or 308 asks for the write again
+/// somewhere else, so it is no answer.
+pub(crate) fn redirects_to_world_post(response: &Response) -> bool {
+    matches!(response.status.as_u16(), 302 | 303)
+        && location(response)
+            .and_then(against_any_origin)
+            .is_some_and(|target| {
+                matches!(segments(&target).as_slice(), ["world", "posts", token] if is_post_token(token))
+            })
+}
+
+/// A HEY World post's token: lowercase hex (`SecureRandom.hex`), so `/world/posts/new`, the
+/// composer, is no post. Its length is not pinned, so a longer token still reads as the send.
+fn is_post_token(token: &str) -> bool {
+    !token.is_empty()
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
 /// A `Location`, often a path rather than a whole URL, read against a base that stands for
 /// wherever it came from: only its path and query are looked at.
 fn against_any_origin(location: &str) -> Option<Url> {

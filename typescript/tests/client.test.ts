@@ -1,5 +1,5 @@
 import { describe, it, expect, expectTypeOf, vi } from "vitest";
-import { HeyClient, HeyError, restoredTopicId, undoneEntryId } from "../src/index.js";
+import { HeyClient, HeyError, publishedToWorld, restoredTopicId, undoneEntryId } from "../src/index.js";
 import { nextLink, parseJSON, stringifyJSON } from "../src/security.js";
 import { VERSION, API_VERSION } from "../src/version.js";
 import { operationMetadata } from "../src/generated/operations.js";
@@ -446,6 +446,38 @@ describe("HEY transport", () => {
       expect((redirected as HeyError).location).toBeUndefined();
       expect(restoredTopicId((redirected as HeyError).location)).toBeUndefined();
     }
+  });
+  it("tells a send published to HEY World from a send HEY refused with a redirect", async () => {
+    for (const [location, published] of [
+      ["/world/posts/1a2b3c4d?bypass_backlink=true", true],
+      ["https://app.hey.com/world/posts/1a2b3c4d", true],
+      ["/topics/9", false],
+      ["/", false],
+      ["/messages/77/edit", false],
+      ["/accounts/5/family_reactivations/new", false],
+    ] as const) {
+      const m = mock([
+        new Response(null, { status: 303, headers: { Location: location } }),
+        new Response(JSON.stringify({ id: 77 }), { status: 200 }),
+      ]);
+      const error = await new HeyClient({ token: "secret", fetch: m.fetch, maxRetries: 3 })
+        .updateMessage({
+          path: { messageId: 77 },
+          body: {
+            acting_sender_id: 5,
+            message: { subject: "s", content: "c" },
+            entry: { addressed: { directly: ["a@example.com"] } },
+          },
+        })
+        .catch((e: HeyError) => e);
+      expect(error).toBeInstanceOf(HeyError);
+      expect((error as HeyError).httpStatus).toBe(303);
+      expect((error as HeyError).location).toBe(location);
+      expect(publishedToWorld((error as HeyError).location)).toBe(published);
+      expect(m.requests).toHaveLength(1);
+    }
+    for (const l of [undefined, "", "/world/posts", "/world/posts/", "/world/posts/1a2b/edit", "/world/lists/1", "/world/posts/new", "/world/posts/ABCD"])
+      expect(publishedToWorld(l)).toBe(false);
   });
   it("takes a spam mark's 204 as the mark and a redirect as none", async () => {
     const m = mock([

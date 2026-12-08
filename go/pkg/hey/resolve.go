@@ -101,10 +101,6 @@ func WithOrigins(origins ...string) ResolveOption {
 	return func(o *resolveOptions) { o.origins = append(o.origins, origins...) }
 }
 
-// maxResolvedID is 2^53 - 1, the largest id every SDK's generated reads take
-// without rounding.
-const maxResolvedID = 1<<53 - 1
-
 type resourceLabel struct {
 	name string
 	date bool
@@ -381,13 +377,14 @@ func matchResourcePath(pattern string, segments []string, labels []resourceLabel
 }
 
 // parseResolvedID reads an integer label: ASCII digits, no leading zero, 1 to
-// 2^53 - 1.
+// 2^63 - 1, the int64 every generated read takes. A larger one overflows ParseInt and
+// is refused, never clamped.
 func parseResolvedID(s string) (int64, bool) {
-	if s == "" || len(s) > 16 || s[0] == '0' || !allASCIIDigits(s) {
+	if s == "" || len(s) > 19 || s[0] == '0' || !allASCIIDigits(s) {
 		return 0, false
 	}
 	n, err := strconv.ParseInt(s, 10, 64)
-	if err != nil || n > maxResolvedID {
+	if err != nil {
 		return 0, false
 	}
 	return n, true

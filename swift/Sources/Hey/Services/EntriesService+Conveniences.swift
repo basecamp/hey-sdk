@@ -154,6 +154,21 @@ func entryWriteRedirected(_ response: Response, entryId: Int, flushes: Bool, don
         detail: ErrorDetail(requestId: response.header("X-Request-Id")))
 }
 
+/// Whether `response` is the redirect HEY answers a message it has just published to HEY World with:
+/// a 302 or 303 to the post, `/world/posts/{token}`. A 307 or 308 asks for the write again somewhere
+/// else, so it is no answer.
+func redirectsToWorldPost(_ response: Response) -> Bool {
+    guard response.status == 302 || response.status == 303 else { return false }
+    let segments = redirectLocation(response).flatMap(locationComponents).map(pathSegments) ?? []
+    return segments.count == 3 && segments[0] == "world" && segments[1] == "posts" && isPostToken(segments[2])
+}
+
+/// A HEY World post's token: lowercase hex (`SecureRandom.hex`), so `/world/posts/new`, the composer, is
+/// no post. Its length is not pinned, so a longer token still reads as the send.
+private func isPostToken(_ token: String) -> Bool {
+    !token.isEmpty && token.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) || (UInt8(ascii: "a")...UInt8(ascii: "f")).contains($0) }
+}
+
 /// A `Location`, often a path rather than a whole URL, read against a base that stands for wherever
 /// it came from: only its path and query are looked at.
 private func locationComponents(_ location: String) -> URLComponents? {
