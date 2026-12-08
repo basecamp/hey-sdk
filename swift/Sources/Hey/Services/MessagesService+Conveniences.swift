@@ -89,6 +89,9 @@ extension MessagesService {
     /// somebody to deliver to, so at least one recipient is required. A message addressed to HEY
     /// World alone is published there rather than mailed: HEY answers with a redirect to the post,
     /// which is the send, and the answer is an empty `SentMessage`.
+    /// Publishing takes a session-equivalent token: under a scoped one HEY refuses the message
+    /// with an `insufficient_scope` error and writes nothing. An author HEY does not let publish
+    /// gets an ordinary delivery.
     ///
     /// - Throws: ``HeyError/usage(message:hint:)`` for a message addressed to nobody, before
     ///   anything is sent. `HeyError.api` whose `httpStatus` is the redirect's for any other
@@ -174,6 +177,9 @@ extension MessagesService {
     /// account goes out as a new entry, and `id` names that one. A draft addressed to HEY World alone
     /// is published there rather than mailed: HEY answers with a redirect to the post, which is the
     /// send, and the answer is an empty `SentMessage`.
+    /// Publishing takes a session-equivalent token: under a scoped one HEY refuses the message
+    /// with an `insufficient_scope` error and writes nothing. An author HEY does not let publish
+    /// gets an ordinary delivery.
     ///
     /// - Throws: ``HeyError/usage(message:hint:)`` for a draft addressed to nobody, before anything
     ///   is sent. `HeyError.api` whose `httpStatus` is the redirect's for any other redirect, which

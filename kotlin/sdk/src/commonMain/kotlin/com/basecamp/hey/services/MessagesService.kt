@@ -74,6 +74,9 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
      *
      * A message addressed to HEY World alone is published there rather than mailed: HEY answers
      * with a redirect to the post, which is the send, and the answer is an empty [SentMessage].
+     * Publishing takes a session-equivalent token: under a scoped one HEY refuses the message
+     * with an `insufficient_scope` error and writes nothing. An author HEY does not let publish
+     * gets an ordinary delivery.
      * Any other redirect sent nothing, and is a [HeyException.Api] whose `httpStatus` is the
      * redirect's; the redirect is not followed. HEY enters a new message as a draft before it
      * delivers it, and answers so for one it then keeps unsent (addressed to no one it could
@@ -159,6 +162,9 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
      * account goes out as a new entry, and `id` names that one. A draft addressed to HEY World
      * alone is published there rather than mailed: HEY answers with a redirect to the post, which
      * is the send, and the answer is an empty [SentMessage].
+     * Publishing takes a session-equivalent token: under a scoped one HEY refuses the message
+     * with an `insufficient_scope` error and writes nothing. An author HEY does not let publish
+     * gets an ordinary delivery.
      *
      * Any other redirect sent nothing, and is a [HeyException.Api] whose `httpStatus` is the
      * redirect's; the redirect is not followed. HEY answers so for an entry it will not revise (a
