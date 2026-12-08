@@ -411,9 +411,13 @@ jobs:
       # route-coverage.json, the shape fingerprint, and the forward/reverse drift
       # checks against the haystack route snapshot. These are what stop the SDK
       # modelling routes HEY does not serve. (behavior-model-check needs the Smithy
-      # AST, so it lives in the smithy-verify workflow.)
+      # AST, so it lives in the smithy-verify workflow.) The resource-route gate
+      # (docs/url-resolution.md) is node and jq over the same inputs.
       - name: Check generated artifacts and route drift
         run: make url-routes-check drift-check-mvp
+
+      - name: Check resource routes and their gate
+        run: make resource-routes-check test-check-resource-routes
 
   api-compat:
     name: API Compatibility

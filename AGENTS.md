@@ -444,13 +444,17 @@ input through a small document and broken copies of it.
 
    ```bash
    make url-routes                      # go/pkg/hey/url-routes.json
+   make resource-routes                 # spec/resource-routes.json + each SDK's copy
    ./scripts/generate-shape-fingerprint # spec/shape-fingerprint.json
    ./scripts/generate-route-coverage    # spec/route-coverage.json
    ```
 
-   Only the first has a make target; the other two are standalone scripts. All three
-   are verified by `make check` (`url-routes-check`, `drift-check-shape` and
-   `drift-check-coverage`), so forgetting any of them fails the build loudly.
+   The first two have make targets; the other two are standalone scripts. All four
+   are verified by `make check` (`url-routes-check`, `resource-routes-check`,
+   `drift-check-shape` and `drift-check-coverage`), so forgetting any of them fails
+   the build loudly. A read a URL can address (a record, or a fixed page such as a box)
+   gets `@heyResourceRoute` so the URL resolver knows it; see
+   [docs/url-resolution.md](docs/url-resolution.md).
 4. `make go-generate` -- regenerates `go/pkg/generated/client.gen.go` via oapi-codegen.
    Note the name: this repo has no `go-generate-services` target, unlike the seed's
    vocabulary, and this step does not touch `go/pkg/hey`.

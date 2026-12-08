@@ -1,0 +1,2555 @@
+{
+  "$comment": "URL resolver conformance vectors (docs/url-resolution.md \"Conformance\"). Every expected outcome is written by hand; ids are synthetic. Each SDK's unit tests run every case against a client configured with config: a case with origins passes them to the resolver, and expect.error \"usage\" means the call refuses them with the SDK's usage error.",
+  "config": {
+    "base_url": "https://app.hey.com"
+  },
+  "cases": [
+    {
+      "name": "table /set_aside",
+      "url": "https://app.hey.com/set_aside",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Asidebox",
+        "operation": "GetAsidebox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /set_aside.json",
+      "url": "https://app.hey.com/set_aside.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Asidebox",
+        "operation": "GetAsidebox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /set_aside/",
+      "url": "https://app.hey.com/set_aside/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Asidebox",
+        "operation": "GetAsidebox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /boxes/1000001",
+      "url": "https://app.hey.com/boxes/1000001",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Box",
+        "operation": "GetBox",
+        "params": [
+          {
+            "name": "boxId",
+            "value": 1000001
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /boxes/1000001.json",
+      "url": "https://app.hey.com/boxes/1000001.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Box",
+        "operation": "GetBox",
+        "params": [
+          {
+            "name": "boxId",
+            "value": 1000001
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /boxes/1000001/",
+      "url": "https://app.hey.com/boxes/1000001/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Box",
+        "operation": "GetBox",
+        "params": [
+          {
+            "name": "boxId",
+            "value": 1000001
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /boxes/1000001/groups/1000002",
+      "url": "https://app.hey.com/boxes/1000001/groups/1000002",
+      "expect": {
+        "outcome": "resource",
+        "kind": "BoxGroup",
+        "operation": "GetBoxGroup",
+        "params": [
+          {
+            "name": "boxId",
+            "value": 1000001
+          },
+          {
+            "name": "groupId",
+            "value": 1000002
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /boxes/1000001/groups/1000002.json",
+      "url": "https://app.hey.com/boxes/1000001/groups/1000002.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "BoxGroup",
+        "operation": "GetBoxGroup",
+        "params": [
+          {
+            "name": "boxId",
+            "value": 1000001
+          },
+          {
+            "name": "groupId",
+            "value": 1000002
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /boxes/1000001/groups/1000002/",
+      "url": "https://app.hey.com/boxes/1000001/groups/1000002/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "BoxGroup",
+        "operation": "GetBoxGroup",
+        "params": [
+          {
+            "name": "boxId",
+            "value": 1000001
+          },
+          {
+            "name": "groupId",
+            "value": 1000002
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /bubble_up",
+      "url": "https://app.hey.com/bubble_up",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Bubblebox",
+        "operation": "GetBubblebox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /bubble_up.json",
+      "url": "https://app.hey.com/bubble_up.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Bubblebox",
+        "operation": "GetBubblebox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /bubble_up/",
+      "url": "https://app.hey.com/bubble_up/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Bubblebox",
+        "operation": "GetBubblebox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /postings/1000003/bundles/unseen",
+      "url": "https://app.hey.com/postings/1000003/bundles/unseen",
+      "expect": {
+        "outcome": "resource",
+        "kind": "BundleUnseenPostings",
+        "operation": "GetBundleUnseenPostings",
+        "params": [
+          {
+            "name": "postingId",
+            "value": 1000003
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /postings/1000003/bundles/unseen.json",
+      "url": "https://app.hey.com/postings/1000003/bundles/unseen.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "BundleUnseenPostings",
+        "operation": "GetBundleUnseenPostings",
+        "params": [
+          {
+            "name": "postingId",
+            "value": 1000003
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /postings/1000003/bundles/unseen/",
+      "url": "https://app.hey.com/postings/1000003/bundles/unseen/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "BundleUnseenPostings",
+        "operation": "GetBundleUnseenPostings",
+        "params": [
+          {
+            "name": "postingId",
+            "value": 1000003
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /calendar/days/2026-12-08",
+      "url": "https://app.hey.com/calendar/days/2026-12-08",
+      "expect": {
+        "outcome": "resource",
+        "kind": "CalendarDay",
+        "operation": "GetCalendarDay",
+        "params": [
+          {
+            "name": "day",
+            "value": "2026-12-08"
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /calendar/days/2026-12-08.json",
+      "url": "https://app.hey.com/calendar/days/2026-12-08.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "CalendarDay",
+        "operation": "GetCalendarDay",
+        "params": [
+          {
+            "name": "day",
+            "value": "2026-12-08"
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /calendar/days/2026-12-08/",
+      "url": "https://app.hey.com/calendar/days/2026-12-08/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "CalendarDay",
+        "operation": "GetCalendarDay",
+        "params": [
+          {
+            "name": "day",
+            "value": "2026-12-08"
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /calendar/weeks/2026-12-07",
+      "url": "https://app.hey.com/calendar/weeks/2026-12-07",
+      "expect": {
+        "outcome": "resource",
+        "kind": "CalendarWeek",
+        "operation": "GetCalendarWeek",
+        "params": [
+          {
+            "name": "week",
+            "value": "2026-12-07"
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /calendar/weeks/2026-12-07.json",
+      "url": "https://app.hey.com/calendar/weeks/2026-12-07.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "CalendarWeek",
+        "operation": "GetCalendarWeek",
+        "params": [
+          {
+            "name": "week",
+            "value": "2026-12-07"
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /calendar/weeks/2026-12-07/",
+      "url": "https://app.hey.com/calendar/weeks/2026-12-07/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "CalendarWeek",
+        "operation": "GetCalendarWeek",
+        "params": [
+          {
+            "name": "week",
+            "value": "2026-12-07"
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /calendar/years/2026-01-01",
+      "url": "https://app.hey.com/calendar/years/2026-01-01",
+      "expect": {
+        "outcome": "resource",
+        "kind": "CalendarYear",
+        "operation": "GetCalendarYear",
+        "params": [
+          {
+            "name": "year",
+            "value": "2026-01-01"
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /calendar/years/2026-01-01.json",
+      "url": "https://app.hey.com/calendar/years/2026-01-01.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "CalendarYear",
+        "operation": "GetCalendarYear",
+        "params": [
+          {
+            "name": "year",
+            "value": "2026-01-01"
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /calendar/years/2026-01-01/",
+      "url": "https://app.hey.com/calendar/years/2026-01-01/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "CalendarYear",
+        "operation": "GetCalendarYear",
+        "params": [
+          {
+            "name": "year",
+            "value": "2026-01-01"
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /clearances",
+      "url": "https://app.hey.com/clearances",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Clearances",
+        "operation": "GetClearances",
+        "params": []
+      }
+    },
+    {
+      "name": "table /clearances.json",
+      "url": "https://app.hey.com/clearances.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Clearances",
+        "operation": "GetClearances",
+        "params": []
+      }
+    },
+    {
+      "name": "table /clearances/",
+      "url": "https://app.hey.com/clearances/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Clearances",
+        "operation": "GetClearances",
+        "params": []
+      }
+    },
+    {
+      "name": "table /collections/1000004",
+      "url": "https://app.hey.com/collections/1000004",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Collection",
+        "operation": "GetCollection",
+        "params": [
+          {
+            "name": "collectionId",
+            "value": 1000004
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /collections/1000004.json",
+      "url": "https://app.hey.com/collections/1000004.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Collection",
+        "operation": "GetCollection",
+        "params": [
+          {
+            "name": "collectionId",
+            "value": 1000004
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /collections/1000004/",
+      "url": "https://app.hey.com/collections/1000004/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Collection",
+        "operation": "GetCollection",
+        "params": [
+          {
+            "name": "collectionId",
+            "value": 1000004
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /contacts/1000005",
+      "url": "https://app.hey.com/contacts/1000005",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Contact",
+        "operation": "GetContact",
+        "params": [
+          {
+            "name": "contactId",
+            "value": 1000005
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /contacts/1000005.json",
+      "url": "https://app.hey.com/contacts/1000005.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Contact",
+        "operation": "GetContact",
+        "params": [
+          {
+            "name": "contactId",
+            "value": 1000005
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /contacts/1000005/",
+      "url": "https://app.hey.com/contacts/1000005/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Contact",
+        "operation": "GetContact",
+        "params": [
+          {
+            "name": "contactId",
+            "value": 1000005
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /contacts/1000005/note",
+      "url": "https://app.hey.com/contacts/1000005/note",
+      "expect": {
+        "outcome": "resource",
+        "kind": "ContactNote",
+        "operation": "GetContactNote",
+        "params": [
+          {
+            "name": "contactId",
+            "value": 1000005
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /contacts/1000005/note.json",
+      "url": "https://app.hey.com/contacts/1000005/note.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "ContactNote",
+        "operation": "GetContactNote",
+        "params": [
+          {
+            "name": "contactId",
+            "value": 1000005
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /contacts/1000005/note/",
+      "url": "https://app.hey.com/contacts/1000005/note/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "ContactNote",
+        "operation": "GetContactNote",
+        "params": [
+          {
+            "name": "contactId",
+            "value": 1000005
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /messages/1000006/edit",
+      "url": "https://app.hey.com/messages/1000006/edit",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Draft",
+        "operation": "GetMessageEdit",
+        "params": [
+          {
+            "name": "messageId",
+            "value": 1000006
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /messages/1000006/edit.json",
+      "url": "https://app.hey.com/messages/1000006/edit.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Draft",
+        "operation": "GetMessageEdit",
+        "params": [
+          {
+            "name": "messageId",
+            "value": 1000006
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /messages/1000006/edit/",
+      "url": "https://app.hey.com/messages/1000006/edit/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Draft",
+        "operation": "GetMessageEdit",
+        "params": [
+          {
+            "name": "messageId",
+            "value": 1000006
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /entries/drafts",
+      "url": "https://app.hey.com/entries/drafts",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Drafts",
+        "operation": "ListDrafts",
+        "params": []
+      }
+    },
+    {
+      "name": "table /entries/drafts.json",
+      "url": "https://app.hey.com/entries/drafts.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Drafts",
+        "operation": "ListDrafts",
+        "params": []
+      }
+    },
+    {
+      "name": "table /entries/drafts/",
+      "url": "https://app.hey.com/entries/drafts/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Drafts",
+        "operation": "ListDrafts",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/everything",
+      "url": "https://app.hey.com/topics/everything",
+      "expect": {
+        "outcome": "resource",
+        "kind": "EverythingTopics",
+        "operation": "GetEverythingTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/everything.json",
+      "url": "https://app.hey.com/topics/everything.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "EverythingTopics",
+        "operation": "GetEverythingTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/everything/",
+      "url": "https://app.hey.com/topics/everything/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "EverythingTopics",
+        "operation": "GetEverythingTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /feedbox",
+      "url": "https://app.hey.com/feedbox",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Feedbox",
+        "operation": "GetFeedbox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /feedbox.json",
+      "url": "https://app.hey.com/feedbox.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Feedbox",
+        "operation": "GetFeedbox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /feedbox/",
+      "url": "https://app.hey.com/feedbox/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Feedbox",
+        "operation": "GetFeedbox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /folders/1000007",
+      "url": "https://app.hey.com/folders/1000007",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Folder",
+        "operation": "GetFolder",
+        "params": [
+          {
+            "name": "folderId",
+            "value": 1000007
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /folders/1000007.json",
+      "url": "https://app.hey.com/folders/1000007.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Folder",
+        "operation": "GetFolder",
+        "params": [
+          {
+            "name": "folderId",
+            "value": 1000007
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /folders/1000007/",
+      "url": "https://app.hey.com/folders/1000007/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Folder",
+        "operation": "GetFolder",
+        "params": [
+          {
+            "name": "folderId",
+            "value": 1000007
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /identity",
+      "url": "https://app.hey.com/identity",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Identity",
+        "operation": "GetIdentity",
+        "params": []
+      }
+    },
+    {
+      "name": "table /identity.json",
+      "url": "https://app.hey.com/identity.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Identity",
+        "operation": "GetIdentity",
+        "params": []
+      }
+    },
+    {
+      "name": "table /identity/",
+      "url": "https://app.hey.com/identity/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Identity",
+        "operation": "GetIdentity",
+        "params": []
+      }
+    },
+    {
+      "name": "table /imbox",
+      "url": "https://app.hey.com/imbox",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Imbox",
+        "operation": "GetImbox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /imbox.json",
+      "url": "https://app.hey.com/imbox.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Imbox",
+        "operation": "GetImbox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /imbox/",
+      "url": "https://app.hey.com/imbox/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Imbox",
+        "operation": "GetImbox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /imbox/seen",
+      "url": "https://app.hey.com/imbox/seen",
+      "expect": {
+        "outcome": "resource",
+        "kind": "ImboxSeen",
+        "operation": "GetImboxSeen",
+        "params": []
+      }
+    },
+    {
+      "name": "table /imbox/seen.json",
+      "url": "https://app.hey.com/imbox/seen.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "ImboxSeen",
+        "operation": "GetImboxSeen",
+        "params": []
+      }
+    },
+    {
+      "name": "table /imbox/seen/",
+      "url": "https://app.hey.com/imbox/seen/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "ImboxSeen",
+        "operation": "GetImboxSeen",
+        "params": []
+      }
+    },
+    {
+      "name": "table /calendar/days/2026-12-08/journal_entry",
+      "url": "https://app.hey.com/calendar/days/2026-12-08/journal_entry",
+      "expect": {
+        "outcome": "resource",
+        "kind": "JournalEntry",
+        "operation": "GetJournalEntry",
+        "params": [
+          {
+            "name": "day",
+            "value": "2026-12-08"
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /calendar/days/2026-12-08/journal_entry.json",
+      "url": "https://app.hey.com/calendar/days/2026-12-08/journal_entry.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "JournalEntry",
+        "operation": "GetJournalEntry",
+        "params": [
+          {
+            "name": "day",
+            "value": "2026-12-08"
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /calendar/days/2026-12-08/journal_entry/",
+      "url": "https://app.hey.com/calendar/days/2026-12-08/journal_entry/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "JournalEntry",
+        "operation": "GetJournalEntry",
+        "params": [
+          {
+            "name": "day",
+            "value": "2026-12-08"
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /reply_later",
+      "url": "https://app.hey.com/reply_later",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Laterbox",
+        "operation": "GetLaterbox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /reply_later.json",
+      "url": "https://app.hey.com/reply_later.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Laterbox",
+        "operation": "GetLaterbox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /reply_later/",
+      "url": "https://app.hey.com/reply_later/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Laterbox",
+        "operation": "GetLaterbox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /messages/1000006",
+      "url": "https://app.hey.com/messages/1000006",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Message",
+        "operation": "GetMessage",
+        "params": [
+          {
+            "name": "messageId",
+            "value": 1000006
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /messages/1000006.json",
+      "url": "https://app.hey.com/messages/1000006.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Message",
+        "operation": "GetMessage",
+        "params": [
+          {
+            "name": "messageId",
+            "value": 1000006
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /messages/1000006/",
+      "url": "https://app.hey.com/messages/1000006/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Message",
+        "operation": "GetMessage",
+        "params": [
+          {
+            "name": "messageId",
+            "value": 1000006
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /topics/sent",
+      "url": "https://app.hey.com/topics/sent",
+      "expect": {
+        "outcome": "resource",
+        "kind": "SentTopics",
+        "operation": "GetSentTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/sent.json",
+      "url": "https://app.hey.com/topics/sent.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "SentTopics",
+        "operation": "GetSentTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/sent/",
+      "url": "https://app.hey.com/topics/sent/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "SentTopics",
+        "operation": "GetSentTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/spam",
+      "url": "https://app.hey.com/topics/spam",
+      "expect": {
+        "outcome": "resource",
+        "kind": "SpamTopics",
+        "operation": "GetSpamTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/spam.json",
+      "url": "https://app.hey.com/topics/spam.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "SpamTopics",
+        "operation": "GetSpamTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/spam/",
+      "url": "https://app.hey.com/topics/spam/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "SpamTopics",
+        "operation": "GetSpamTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/1000008",
+      "url": "https://app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /topics/1000008.json",
+      "url": "https://app.hey.com/topics/1000008.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /topics/1000008/",
+      "url": "https://app.hey.com/topics/1000008/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /topics/1000008/publication",
+      "url": "https://app.hey.com/topics/1000008/publication",
+      "expect": {
+        "outcome": "resource",
+        "kind": "TopicPublication",
+        "operation": "GetTopicPublication",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /topics/1000008/publication.json",
+      "url": "https://app.hey.com/topics/1000008/publication.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "TopicPublication",
+        "operation": "GetTopicPublication",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /topics/1000008/publication/",
+      "url": "https://app.hey.com/topics/1000008/publication/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "TopicPublication",
+        "operation": "GetTopicPublication",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /paper_trail",
+      "url": "https://app.hey.com/paper_trail",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Trailbox",
+        "operation": "GetTrailbox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /paper_trail.json",
+      "url": "https://app.hey.com/paper_trail.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Trailbox",
+        "operation": "GetTrailbox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /paper_trail/",
+      "url": "https://app.hey.com/paper_trail/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Trailbox",
+        "operation": "GetTrailbox",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/trash",
+      "url": "https://app.hey.com/topics/trash",
+      "expect": {
+        "outcome": "resource",
+        "kind": "TrashTopics",
+        "operation": "GetTrashTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/trash.json",
+      "url": "https://app.hey.com/topics/trash.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "TrashTopics",
+        "operation": "GetTrashTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/trash/",
+      "url": "https://app.hey.com/topics/trash/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "TrashTopics",
+        "operation": "GetTrashTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /workflows/1000009",
+      "url": "https://app.hey.com/workflows/1000009",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Workflow",
+        "operation": "GetWorkflow",
+        "params": [
+          {
+            "name": "workflowId",
+            "value": 1000009
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /workflows/1000009.json",
+      "url": "https://app.hey.com/workflows/1000009.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Workflow",
+        "operation": "GetWorkflow",
+        "params": [
+          {
+            "name": "workflowId",
+            "value": 1000009
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /workflows/1000009/",
+      "url": "https://app.hey.com/workflows/1000009/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Workflow",
+        "operation": "GetWorkflow",
+        "params": [
+          {
+            "name": "workflowId",
+            "value": 1000009
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /workflows/1000009/stages/1000010",
+      "url": "https://app.hey.com/workflows/1000009/stages/1000010",
+      "expect": {
+        "outcome": "resource",
+        "kind": "WorkflowStage",
+        "operation": "GetWorkflowStage",
+        "params": [
+          {
+            "name": "workflowId",
+            "value": 1000009
+          },
+          {
+            "name": "stageId",
+            "value": 1000010
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /workflows/1000009/stages/1000010.json",
+      "url": "https://app.hey.com/workflows/1000009/stages/1000010.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "WorkflowStage",
+        "operation": "GetWorkflowStage",
+        "params": [
+          {
+            "name": "workflowId",
+            "value": 1000009
+          },
+          {
+            "name": "stageId",
+            "value": 1000010
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /workflows/1000009/stages/1000010/",
+      "url": "https://app.hey.com/workflows/1000009/stages/1000010/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "WorkflowStage",
+        "operation": "GetWorkflowStage",
+        "params": [
+          {
+            "name": "workflowId",
+            "value": 1000009
+          },
+          {
+            "name": "stageId",
+            "value": 1000010
+          }
+        ]
+      }
+    },
+    {
+      "name": "root is the Imbox",
+      "url": "https://app.hey.com/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Imbox",
+        "operation": "GetImbox",
+        "params": []
+      }
+    },
+    {
+      "name": "root with no path is the Imbox",
+      "url": "https://app.hey.com",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Imbox",
+        "operation": "GetImbox",
+        "params": []
+      }
+    },
+    {
+      "name": "root with a query is the Imbox",
+      "url": "https://app.hey.com?page=2",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Imbox",
+        "operation": "GetImbox",
+        "params": []
+      }
+    },
+    {
+      "name": "root .json names nothing",
+      "url": "https://app.hey.com/.json",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "app_url topic",
+      "url": "https://app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "app_url topic entry anchored",
+      "url": "https://app.hey.com/topics/1000008#__entry_1000011",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ],
+        "anchor": 1000011
+      }
+    },
+    {
+      "name": "app_url shadowed topic entry in a collection",
+      "url": "https://app.hey.com/collections/1000004#__entry_1000011",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Collection",
+        "operation": "GetCollection",
+        "params": [
+          {
+            "name": "collectionId",
+            "value": 1000004
+          }
+        ],
+        "anchor": 1000011
+      }
+    },
+    {
+      "name": "app_url message (a draft resource)",
+      "url": "https://app.hey.com/messages/1000006",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Message",
+        "operation": "GetMessage",
+        "params": [
+          {
+            "name": "messageId",
+            "value": 1000006
+          }
+        ]
+      }
+    },
+    {
+      "name": "edit_url draft page",
+      "url": "https://app.hey.com/messages/1000006/edit",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Draft",
+        "operation": "GetMessageEdit",
+        "params": [
+          {
+            "name": "messageId",
+            "value": 1000006
+          }
+        ]
+      }
+    },
+    {
+      "name": "app_url contact (a bundle posting)",
+      "url": "https://app.hey.com/contacts/1000005",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Contact",
+        "operation": "GetContact",
+        "params": [
+          {
+            "name": "contactId",
+            "value": 1000005
+          }
+        ]
+      }
+    },
+    {
+      "name": "app_bundle_url unseen bundle",
+      "url": "https://app.hey.com/postings/1000003/bundles/unseen",
+      "expect": {
+        "outcome": "resource",
+        "kind": "BundleUnseenPostings",
+        "operation": "GetBundleUnseenPostings",
+        "params": [
+          {
+            "name": "postingId",
+            "value": 1000003
+          }
+        ]
+      }
+    },
+    {
+      "name": "app_url workflow",
+      "url": "https://app.hey.com/workflows/1000009",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Workflow",
+        "operation": "GetWorkflow",
+        "params": [
+          {
+            "name": "workflowId",
+            "value": 1000009
+          }
+        ]
+      }
+    },
+    {
+      "name": "app_url folder",
+      "url": "https://app.hey.com/folders/1000007",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Folder",
+        "operation": "GetFolder",
+        "params": [
+          {
+            "name": "folderId",
+            "value": 1000007
+          }
+        ]
+      }
+    },
+    {
+      "name": "app_url collection",
+      "url": "https://app.hey.com/collections/1000004",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Collection",
+        "operation": "GetCollection",
+        "params": [
+          {
+            "name": "collectionId",
+            "value": 1000004
+          }
+        ]
+      }
+    },
+    {
+      "name": "app_url named box imbox",
+      "url": "https://app.hey.com/imbox",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Imbox",
+        "operation": "GetImbox",
+        "params": []
+      }
+    },
+    {
+      "name": "app_url named box feedbox",
+      "url": "https://app.hey.com/feedbox",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Feedbox",
+        "operation": "GetFeedbox",
+        "params": []
+      }
+    },
+    {
+      "name": "app_url named box paper_trail",
+      "url": "https://app.hey.com/paper_trail",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Trailbox",
+        "operation": "GetTrailbox",
+        "params": []
+      }
+    },
+    {
+      "name": "app_url named box set_aside",
+      "url": "https://app.hey.com/set_aside",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Asidebox",
+        "operation": "GetAsidebox",
+        "params": []
+      }
+    },
+    {
+      "name": "app_url named box reply_later",
+      "url": "https://app.hey.com/reply_later",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Laterbox",
+        "operation": "GetLaterbox",
+        "params": []
+      }
+    },
+    {
+      "name": "app_url named box bubble_up",
+      "url": "https://app.hey.com/bubble_up",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Bubblebox",
+        "operation": "GetBubblebox",
+        "params": []
+      }
+    },
+    {
+      "name": "edit_app_url contact edit page",
+      "url": "https://app.hey.com/contacts/1000005/edit",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "app_url domain",
+      "url": "https://app.hey.com/domains/1000012",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "app_url HEY World post on app host",
+      "url": "https://app.hey.com/world/posts/1000013",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "HEY World public post",
+      "url": "https://world.hey.com/someone/a-post-1a2b3c4d",
+      "expect": {
+        "outcome": "foreign"
+      }
+    },
+    {
+      "name": "HEY World as a caller origin",
+      "url": "https://world.hey.com/someone/a-post-1a2b3c4d",
+      "origins": [
+        "https://world.hey.com"
+      ],
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "message page inside its topic",
+      "url": "https://app.hey.com/topics/1000008/messages/1000006",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "topic entries index",
+      "url": "https://app.hey.com/topics/1000008/entries",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "topic print page",
+      "url": "https://app.hey.com/topics/1000008/print",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "topic with trailing junk",
+      "url": "https://app.hey.com/topics/1000008/x",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "message edit with trailing junk",
+      "url": "https://app.hey.com/messages/1000006/edit/x",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "topics index",
+      "url": "https://app.hey.com/topics",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "boxes index",
+      "url": "https://app.hey.com/boxes",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "contacts index",
+      "url": "https://app.hey.com/contacts",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "collections index",
+      "url": "https://app.hey.com/collections",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "feed is not a route",
+      "url": "https://app.hey.com/feed",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "screener is not a route",
+      "url": "https://app.hey.com/screener",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "calendar home",
+      "url": "https://app.hey.com/calendar",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "relative day now",
+      "url": "https://app.hey.com/calendar/days/now",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "relative day today",
+      "url": "https://app.hey.com/calendar/days/today",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "day as YYYYMMDD",
+      "url": "https://app.hey.com/calendar/days/20261208",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "impossible date",
+      "url": "https://app.hey.com/calendar/days/2026-02-30",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "leap day",
+      "url": "https://app.hey.com/calendar/days/2028-02-29",
+      "expect": {
+        "outcome": "resource",
+        "kind": "CalendarDay",
+        "operation": "GetCalendarDay",
+        "params": [
+          {
+            "name": "day",
+            "value": "2028-02-29"
+          }
+        ]
+      }
+    },
+    {
+      "name": "not a leap day",
+      "url": "https://app.hey.com/calendar/days/2027-02-29",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "year 0000",
+      "url": "https://app.hey.com/calendar/days/0000-01-01",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "year 0001",
+      "url": "https://app.hey.com/calendar/days/0001-01-01",
+      "expect": {
+        "outcome": "resource",
+        "kind": "CalendarDay",
+        "operation": "GetCalendarDay",
+        "params": [
+          {
+            "name": "day",
+            "value": "0001-01-01"
+          }
+        ]
+      }
+    },
+    {
+      "name": "year 9999",
+      "url": "https://app.hey.com/calendar/years/9999-12-31",
+      "expect": {
+        "outcome": "resource",
+        "kind": "CalendarYear",
+        "operation": "GetCalendarYear",
+        "params": [
+          {
+            "name": "year",
+            "value": "9999-12-31"
+          }
+        ]
+      }
+    },
+    {
+      "name": "month 13",
+      "url": "https://app.hey.com/calendar/weeks/2026-13-01",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "date with one-digit month",
+      "url": "https://app.hey.com/calendar/days/2026-1-08",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "advanced search",
+      "url": "https://app.hey.com/advanced_search?q=invoice",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "search page",
+      "url": "https://app.hey.com/search?q=invoice",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "new topic form",
+      "url": "https://app.hey.com/topics/new",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "box postings changes feed",
+      "url": "https://app.hey.com/boxes/1000001/postings/changes.json",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "reply form",
+      "url": "https://app.hey.com/entries/1000011/replies/new",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "imbox unseen",
+      "url": "https://app.hey.com/imbox/unseen",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "literal case matters",
+      "url": "https://app.hey.com/Imbox",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "literal percent-encoded",
+      "url": "https://app.hey.com/%69mbox",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "id percent-encoded",
+      "url": "https://app.hey.com/topics/%31000008",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "id with a leading zero",
+      "url": "https://app.hey.com/topics/01000008",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "id zero",
+      "url": "https://app.hey.com/topics/0",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "id 2^53 - 1",
+      "url": "https://app.hey.com/topics/9007199254740991",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 9007199254740991
+          }
+        ]
+      }
+    },
+    {
+      "name": "id 2^53",
+      "url": "https://app.hey.com/topics/9007199254740992",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "id past int64",
+      "url": "https://app.hey.com/topics/99999999999999999999",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "negative id",
+      "url": "https://app.hey.com/topics/-1",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "query ignored",
+      "url": "https://app.hey.com/topics/1000008?page=2&utm_source=x",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "query and anchor",
+      "url": "https://app.hey.com/topics/1000008?page=2#__entry_1000011",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ],
+        "anchor": 1000011
+      }
+    },
+    {
+      "name": "unknown fragment ignored",
+      "url": "https://app.hey.com/topics/1000008#reply",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "anchor with a leading zero ignored",
+      "url": "https://app.hey.com/topics/1000008#__entry_01000011",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "anchor not an id ignored",
+      "url": "https://app.hey.com/topics/1000008#__entry_abc",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "basecamp anchor ignored",
+      "url": "https://app.hey.com/topics/1000008#__recording_1000011",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "anchor on a box",
+      "url": "https://app.hey.com/imbox#__entry_1000011",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Imbox",
+        "operation": "GetImbox",
+        "params": [],
+        "anchor": 1000011
+      }
+    },
+    {
+      "name": "anchor on .json",
+      "url": "https://app.hey.com/topics/1000008.json#__entry_1000011",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ],
+        "anchor": 1000011
+      }
+    },
+    {
+      "name": "question mark in the fragment",
+      "url": "https://app.hey.com/topics/1000008#__entry_1?x",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "fragment before query",
+      "url": "https://app.hey.com/topics/1000008#x?page=1",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "two trailing slashes",
+      "url": "https://app.hey.com/topics/1000008//",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "double slash root",
+      "url": "https://app.hey.com//",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "empty segment",
+      "url": "https://app.hey.com/topics//1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "dot segment",
+      "url": "https://app.hey.com/topics/./1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "dot-dot segment",
+      "url": "https://app.hey.com/topics/../imbox",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "encoded dot-dot",
+      "url": "https://app.hey.com/topics/%2E%2e/imbox",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "encoded dot",
+      "url": "https://app.hey.com/topics/%2e/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "encoded slash",
+      "url": "https://app.hey.com/topics/1%2F2",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "encoded backslash",
+      "url": "https://app.hey.com/topics/1%5c2",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "bad percent escape",
+      "url": "https://app.hey.com/topics/1000008%",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "bad percent hex",
+      "url": "https://app.hey.com/topics/%zz",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "percent in query is not read",
+      "url": "https://app.hey.com/topics/1000008?q=%",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": ".json twice",
+      "url": "https://app.hey.com/topics/1000008.json.json",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": ".json on a middle segment",
+      "url": "https://app.hey.com/topics.json/1000008",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": ".JSON in capitals",
+      "url": "https://app.hey.com/topics/1000008.JSON",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "space",
+      "url": "https://app.hey.com/topics/1000008 ",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "leading space",
+      "url": " https://app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "tab",
+      "url": "https://app.hey.com/topics/\t1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "newline",
+      "url": "https://app.hey.com/topics/1000008\n",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "DEL",
+      "url": "https://app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "non-ASCII",
+      "url": "https://app.hey.com/topics/1000008é",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "backslash",
+      "url": "https://app.hey.com\\topics\\1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "no scheme",
+      "url": "app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "relative path",
+      "url": "/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "empty string",
+      "url": "",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "ftp scheme",
+      "url": "ftp://app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "javascript scheme",
+      "url": "javascript://app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "hey: deep link scheme",
+      "url": "hey://app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "scheme without slashes",
+      "url": "https:app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "empty authority",
+      "url": "https:///topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "userinfo",
+      "url": "https://user@app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "userinfo with password",
+      "url": "https://u:p@app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "evil userinfo",
+      "url": "https://app.hey.com@evil.example/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "percent-encoded host",
+      "url": "https://app%2Ehey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "IPv6 literal",
+      "url": "https://[::1]/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "two colons",
+      "url": "https://app.hey.com:443:443/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "empty port",
+      "url": "https://app.hey.com:/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "port zero",
+      "url": "https://app.hey.com:0/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "port 65536",
+      "url": "https://app.hey.com:65536/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "port six digits",
+      "url": "https://app.hey.com:000443/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "host label ending in hyphen",
+      "url": "https://app-.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "host label starting with hyphen",
+      "url": "https://-app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "empty host label",
+      "url": "https://app..hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "trailing dot host",
+      "url": "https://app.hey.com./topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "underscore host",
+      "url": "https://app_hey.com/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "scheme and host in capitals",
+      "url": "HTTPS://APP.HEY.COM/topics/1000008",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "default port written",
+      "url": "https://app.hey.com:443/topics/1000008",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "default port with leading zero",
+      "url": "https://app.hey.com:0443/topics/1000008",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "another port",
+      "url": "https://app.hey.com:8443/topics/1000008",
+      "expect": {
+        "outcome": "foreign"
+      }
+    },
+    {
+      "name": "plain http to the https host",
+      "url": "http://app.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "foreign"
+      }
+    },
+    {
+      "name": "suffix host",
+      "url": "https://app.hey.com.evil.example/topics/1000008",
+      "expect": {
+        "outcome": "foreign"
+      }
+    },
+    {
+      "name": "prefix host",
+      "url": "https://evilapp.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "foreign"
+      }
+    },
+    {
+      "name": "bare hey.com",
+      "url": "https://hey.com/topics/1000008",
+      "expect": {
+        "outcome": "foreign"
+      }
+    },
+    {
+      "name": "www.hey.com",
+      "url": "https://www.hey.com/topics/1000008",
+      "expect": {
+        "outcome": "foreign"
+      }
+    },
+    {
+      "name": "IPv4 host",
+      "url": "https://127.0.0.1/topics/1000008",
+      "expect": {
+        "outcome": "foreign"
+      }
+    },
+    {
+      "name": "local origin from the caller",
+      "url": "http://app.hey.localhost:3000/topics/1000008",
+      "origins": [
+        "http://app.hey.localhost:3000"
+      ],
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "caller origin with a trailing slash",
+      "url": "http://localhost:3000/imbox",
+      "origins": [
+        "http://localhost:3000/"
+      ],
+      "expect": {
+        "outcome": "resource",
+        "kind": "Imbox",
+        "operation": "GetImbox",
+        "params": []
+      }
+    },
+    {
+      "name": "caller origin in capitals",
+      "url": "http://localhost:3000/imbox",
+      "origins": [
+        "HTTP://LOCALHOST:3000"
+      ],
+      "expect": {
+        "outcome": "resource",
+        "kind": "Imbox",
+        "operation": "GetImbox",
+        "params": []
+      }
+    },
+    {
+      "name": "caller loopback IPv4",
+      "url": "http://127.0.0.1:3000/imbox",
+      "origins": [
+        "http://127.0.0.1:3000"
+      ],
+      "expect": {
+        "outcome": "resource",
+        "kind": "Imbox",
+        "operation": "GetImbox",
+        "params": []
+      }
+    },
+    {
+      "name": "caller https staging",
+      "url": "https://app.hey-staging.example/topics/1000008",
+      "origins": [
+        "https://app.hey-staging.example"
+      ],
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "caller origin is not its other port",
+      "url": "http://localhost:3001/imbox",
+      "origins": [
+        "http://localhost:3000"
+      ],
+      "expect": {
+        "outcome": "foreign"
+      }
+    },
+    {
+      "name": "base origin still accepted with caller origins",
+      "url": "https://app.hey.com/imbox",
+      "origins": [
+        "http://localhost:3000"
+      ],
+      "expect": {
+        "outcome": "resource",
+        "kind": "Imbox",
+        "operation": "GetImbox",
+        "params": []
+      }
+    },
+    {
+      "name": "refused: plain http off localhost",
+      "url": "https://app.hey.com/imbox",
+      "origins": [
+        "http://app.hey-staging.example"
+      ],
+      "expect": {
+        "error": "usage"
+      }
+    },
+    {
+      "name": "refused: origin with a path",
+      "url": "https://app.hey.com/imbox",
+      "origins": [
+        "https://app.hey-staging.example/x"
+      ],
+      "expect": {
+        "error": "usage"
+      }
+    },
+    {
+      "name": "refused: origin with a query",
+      "url": "https://app.hey.com/imbox",
+      "origins": [
+        "https://app.hey-staging.example?x"
+      ],
+      "expect": {
+        "error": "usage"
+      }
+    },
+    {
+      "name": "refused: origin with userinfo",
+      "url": "https://app.hey.com/imbox",
+      "origins": [
+        "https://u@app.hey-staging.example"
+      ],
+      "expect": {
+        "error": "usage"
+      }
+    },
+    {
+      "name": "refused: not a URL",
+      "url": "https://app.hey.com/imbox",
+      "origins": [
+        "app.hey-staging.example"
+      ],
+      "expect": {
+        "error": "usage"
+      }
+    },
+    {
+      "name": "refused: ftp origin",
+      "url": "https://app.hey.com/imbox",
+      "origins": [
+        "ftp://app.hey-staging.example"
+      ],
+      "expect": {
+        "error": "usage"
+      }
+    },
+    {
+      "name": "refused: origin with a space",
+      "url": "https://app.hey.com/imbox",
+      "origins": [
+        "https://app.hey-staging.example "
+      ],
+      "expect": {
+        "error": "usage"
+      }
+    },
+    {
+      "name": "refused even for an invalid url",
+      "url": "not a url",
+      "origins": [
+        "http://example.test"
+      ],
+      "expect": {
+        "error": "usage"
+      }
+    },
+    {
+      "name": "refused: a host that only contains localhost",
+      "url": "https://app.hey.com/imbox",
+      "origins": [
+        "http://localhost.evil.example"
+      ],
+      "expect": {
+        "error": "usage"
+      }
+    }
+  ]
+}

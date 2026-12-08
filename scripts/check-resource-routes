@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+// Hold the URL resolver's route table (docs/url-resolution.md) to its
+// invariants:
+//
+//   1. spec/resource-routes.json and every SDK's emitted copy match what
+//      scripts/generate-resource-routes writes from openapi.json.
+//   2. Every kind's operation is a GET with no request body whose only required
+//      inputs are its path labels; kinds are unique, operations are unique, and
+//      a kind is a PascalCase identifier every SDK can name.
+//   3. Every path starts with /, its segments are lowercase literals or whole
+//      labels, and its labels are exactly the operation's, in the operation's
+//      order.
+//   4. No two paths, of one kind or two, can match the same URL path under the
+//      resolver's matching rules, so match order never matters.
+//   5. Every path is a GET route in spec/route-snapshot.json, HEY's own routes
+//      at the revision spec/api-provenance.json pins (labels matched by
+//      position, since the snapshot writes {id}).
+//
+// Usage: scripts/check-resource-routes [--root DIR]   (DIR defaults to the repo)
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const args = process.argv.slice(2);
+const i = args.indexOf('--root');
+const root = i >= 0 ? path.resolve(args[i + 1]) : path.resolve(__dirname, '..');
+const read = (rel) => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
+
+const errors = [];
+const err = (msg) => errors.push(msg);
+
+// 1. Freshness.
+try {
+  execFileSync(path.join(__dirname, 'generate-resource-routes'),
+    ['--check', '--openapi', path.join(root, 'openapi.json'), '--out-dir', root], { stdio: 'pipe' });
+} catch (e) {
+  err(String(e.stderr || e.message).trim().replace(/^ERROR: /, 'stale: '));
+}
+
+const openapi = read('openapi.json');
+const table = read('spec/resource-routes.json');
+const snapshot = read('spec/route-snapshot.json');
+
+const operations = {};
+for (const [p, item] of Object.entries(openapi.paths || {})) {
+  for (const [method, op] of Object.entries(item)) {
+    if (op && op.operationId) operations[op.operationId] = { method, path: p, op, item };
+  }
+}
+
+// 2 and 3.
+const seenKinds = new Set();
+const seenOps = new Set();
+const labelPattern = /^\{(\w+)\}$/;
+const literalPattern = /^[a-z0-9_]+$/;
+const segmentsOf = (p) => (p === '/' ? [] : p.slice(1).split('/'));
+for (const k of table.kinds || []) {
+  const where = k.kind + ' (' + k.operation + ')';
+  if (!/^[A-Z][A-Za-z0-9]*$/.test(k.kind)) err(where + ': a kind is a PascalCase identifier');
+  if (seenKinds.has(k.kind)) err(where + ': kind ' + k.kind + ' names two operations');
+  if (seenOps.has(k.operation)) err(where + ': operation ' + k.operation + ' has two kinds');
+  seenKinds.add(k.kind);
+  seenOps.add(k.operation);
+
+  const found = operations[k.operation];
+  if (!found) {
+    err(where + ': no such operation in openapi.json');
+    continue;
+  }
+  if (found.method !== 'get') err(where + ': is a ' + found.method.toUpperCase() + '; only a GET is a read');
+  if (found.op.requestBody) err(where + ': takes a request body');
+  const params = [...(found.item.parameters || []), ...(found.op.parameters || [])];
+  for (const p of params) {
+    if (p.required && p.in !== 'path') err(where + ': requires ' + p.in + ' parameter ' + p.name + ', which no URL path carries');
+  }
+  const opLabels = k.labels.map((l) => l.name);
+  for (const p of k.paths) {
+    if (!p.startsWith('/') || (p !== '/' && p.endsWith('/'))) {
+      err(where + ': path ' + p + ' must start with / and not end with one');
+      continue;
+    }
+    const labels = [];
+    for (const seg of segmentsOf(p)) {
+      const m = seg.match(labelPattern);
+      if (m) labels.push(m[1]);
+      else if (!literalPattern.test(seg)) err(where + ': path ' + p + ' has segment ' + JSON.stringify(seg) + ', neither a lowercase literal nor a whole label');
+    }
+    if (labels.join(',') !== opLabels.join(',')) err(where + ': path ' + p + ' has labels [' + labels.join(', ') + '], not the operation\'s [' + opLabels.join(', ') + '] in its order');
+  }
+}
+
+// 4. Unambiguity. A literal matches itself; an integer label matches digits
+// with no leading zero from 1 to 2^53 - 1; a date label matches YYYY-MM-DD.
+// An integer and a date never match one segment.
+const typeOf = {};
+for (const k of table.kinds || []) for (const l of k.labels) typeOf[k.kind + '.' + l.name] = l.type;
+const isID = (s) => /^[1-9][0-9]{0,15}$/.test(s) && Number(s) <= Number.MAX_SAFE_INTEGER;
+const isDate = (s) => {
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const t = new Date(Date.UTC(2000, mo - 1, d));
+  t.setUTCFullYear(y);
+  return y >= 1 && t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+};
+const parts = (k, p) => segmentsOf(p).map((seg) => {
+  const m = seg.match(labelPattern);
+  return m ? { label: typeOf[k.kind + '.' + m[1]] || 'integer' } : { literal: seg };
+});
+const overlap = (a, b) => {
+  if (a.literal !== undefined && b.literal !== undefined) return a.literal === b.literal;
+  if (a.literal !== undefined) return b.label === 'date' ? isDate(a.literal) : isID(a.literal);
+  if (b.literal !== undefined) return overlap(b, a);
+  return a.label === b.label;
+};
+const all = [];
+for (const k of table.kinds || []) for (const p of k.paths) all.push({ k, p, parts: parts(k, p) });
+for (let x = 0; x < all.length; x++) {
+  for (let y = x + 1; y < all.length; y++) {
+    const a = all[x];
+    const b = all[y];
+    if (a.parts.length === b.parts.length && a.parts.every((s, n) => overlap(s, b.parts[n]))) {
+      err('ambiguous: ' + a.k.kind + ' ' + a.p + ' and ' + b.k.kind + ' ' + b.p + ' can match the same URL path');
+    }
+  }
+}
+
+// 5. Evidence.
+const routes = snapshot.filter((r) => r.method === 'GET').map((r) => segmentsOf(r.path));
+for (const { k, p } of all) {
+  const segs = segmentsOf(p);
+  const served = routes.some((r) => r.length === segs.length && r.every((s, n) => {
+    const ours = segs[n];
+    return labelPattern.test(ours) ? labelPattern.test(s) : s === ours;
+  }));
+  if (!served) err(k.kind + ': path ' + p + ' is no GET route in spec/route-snapshot.json');
+}
+
+if (errors.length) {
+  for (const e of errors) console.error('ERROR: ' + e);
+  process.exit(1);
+}
+console.log('Resource routes hold: ' + table.kinds.length + ' kinds, ' + all.length + ' paths, each served by a snapshot route');
