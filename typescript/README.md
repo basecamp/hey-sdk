@@ -74,6 +74,21 @@ Explicit acting IDs remain caller-controlled, as in Go; use `accountSenderId()` 
 authorization boundary**: Calendar and Journal remain identity-wide. Re-derive after
 membership changes. Separate unlinked identities require separate root token providers.
 
+## Resolving HEY URLs
+
+`resolveUrl` maps a HEY URL from outside the program (a tapped link, an `app_url`) to the
+modeled read it addresses, offline and synchronously; it sends nothing. The algorithm and its
+outcomes are specified in the repository's `docs/url-resolution.md`.
+
+```ts
+const result = hey.resolveUrl('https://app.hey.com/topics/123#__entry_456');
+if (result.outcome === 'resource') {
+  const { kind, operation, params, anchor } = result.resource; // 'Topic', 'GetTopic', [{ name: 'topicId', value: 123 }], 456
+}
+// Other outcomes: 'unrecognized' (this HEY, no modeled read), 'foreign', 'invalid'.
+hey.resolveUrl(url, { origins: ['http://localhost:3000'] }); // also accept a local HEY
+```
+
 ## Pagination and data fidelity
 
 Each method fetches **one page**; metadata and envelopes remain intact. To follow Link
