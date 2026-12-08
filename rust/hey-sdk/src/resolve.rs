@@ -444,6 +444,31 @@ mod tests {
         assert_eq!(parse_date("+026-01-01"), None);
     }
 
+    // Every kind in the table is reachable by at least one vector, so a kind added without
+    // one fails here rather than ships untested.
+    #[test]
+    fn the_vectors_cover_every_kind() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../conformance/vectors/url-resolution.json"
+        );
+        let text = std::fs::read_to_string(path).unwrap();
+        let vectors: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let covered: HashSet<&str> = vectors["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|case| case["expect"]["kind"].as_str())
+            .collect();
+        for route in RESOURCE_ROUTES {
+            assert!(
+                covered.contains(route.kind.as_str()),
+                "no vector resolves to {}",
+                route.kind.as_str()
+            );
+        }
+    }
+
     #[test]
     fn ids_stop_at_two_to_the_fifty_third_minus_one() {
         assert_eq!(parse_id("9007199254740991"), Some(MAX_RESOLVED_ID));

@@ -257,7 +257,9 @@ use hey_sdk::{ResolvedUrl, ResourceKind};
 
 match client.resolve_url("https://app.hey.com/topics/42#__entry_7", &["https://hey.localhost:3000"])? {
     ResolvedUrl::Resource(r) if r.kind == ResourceKind::Topic => {
-        let topic = client.topics().get(r.id("topicId").unwrap_or_default()).await?; // r.anchor == Some(7)
+        if let Some(topic_id) = r.id("topicId") {
+            let topic = client.topics().get(topic_id).await?; // scroll to r.anchor, Some(7)
+        }
     }
     ResolvedUrl::Resource(_) | ResolvedUrl::Unrecognized => { /* this HEY, another page */ }
     _ => { /* Foreign or Invalid: not this client's HEY */ }
