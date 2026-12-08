@@ -10,11 +10,16 @@ extension PublicationsService {
     /// requests under it, as they do in Go, and hear it end only once the link is in hand — with
     /// the failure, when the read-back fails.
     ///
-    /// HEY answers a forbidden error on accounts that are not eligible to publish.
+    /// HEY answers the post with a redirect to the sharing panel,
+    /// `/topics/{topicId}/publication/edit`, which is the success; any other answer, a redirect
+    /// anywhere else included (HEY's account guards send a write to an account page before it
+    /// runs), is an API error carrying the status and request id, not followed, and nothing is read
+    /// back. HEY answers a forbidden error on accounts that are not eligible to publish.
     public func publish(topicId: Int) async throws -> TopicPublication {
         let info = writeInfo(service: "Publications", operation: "CreateTopicPublication", resourceType: "publication", resourceId: topicId)
         return try await client.asOperation(info) {
-            var operation = client.form(.post, "/topics/\(topicId)/publication")
+            var operation = client.form(
+                .post, "/topics/\(topicId)/publication", success: .redirectsTo("/topics/\(topicId)/publication/edit"))
             operation.form([])
             operation.quiet()
             try await client.sendVoid(operation)
@@ -25,9 +30,13 @@ extension PublicationsService {
         }
     }
 
-    /// Unpublishes a thread, breaking its public link.
+    /// Unpublishes a thread, breaking its public link. HEY answers it with a redirect to the
+    /// thread, `/topics/{topicId}`, which is the success.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and is not
+    /// followed.
     public func unpublish(topicId: Int) async throws {
-        var operation = client.form(.delete, "/topics/\(topicId)/publication")
+        var operation = client.form(.delete, "/topics/\(topicId)/publication", success: .redirectsTo("/topics/\(topicId)"))
         operation.info = writeInfo(service: "Publications", operation: "DeleteTopicPublication", resourceType: "publication", resourceId: topicId)
         try await client.sendVoid(operation)
     }

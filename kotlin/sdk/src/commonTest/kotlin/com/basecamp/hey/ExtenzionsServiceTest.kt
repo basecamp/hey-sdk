@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -43,11 +44,18 @@ class ExtenzionsServiceTest {
     }
 
     @Test
-    fun aWriteThatOnlyRedirectsHandsNothingBack() = runTest {
-        val redirect = status(302, headers = mapOf("Location" to "/accounts/1/domains/extenzions"))
-        val hey = mockHey(redirect, redirect)
+    fun aWriteThatRedirectsIsAnErrorAndOneWhoseBodyIsEmptyHandsNothingBack() = runTest {
+        val redirect = status(302, headers = mapOf("Location" to "/accounts/1/domains/extenzions", "X-Request-Id" to "req-redirected"))
+        val hey = mockHey(redirect, redirect, Answer(201, ""), ok(""))
         val client = hey.client()
-        assertNull(client.extenzions.create(1, CreateExtenzionParams("sales")))
+        val created = assertFailsWith<HeyException.Api> { client.extenzions.create(1, CreateExtenzionParams("sales")) }
+        assertEquals(302, created.httpStatus)
+        assertEquals("req-redirected", created.requestId)
+        assertFalse(created.retryable)
+        val updated = assertFailsWith<HeyException.Api> { client.extenzions.update(1, 10, UpdateExtenzionParams(name = "support")) }
+        assertEquals(302, updated.httpStatus)
+        assertEquals(2, hey.requests.size, "neither redirect is followed")
+        assertNull(client.extenzions.create(1, CreateExtenzionParams("sales")), "a 2xx whose body did not arrive took effect, and answers null")
         assertNull(client.extenzions.update(1, 10, UpdateExtenzionParams(name = "support")))
     }
 
@@ -86,7 +94,7 @@ class ExtenzionsServiceTest {
 
     @Test
     fun anEmptyMembershipClearsAndANullOneIsLeftAlone() = runTest {
-        val hey = mockHey(status(302, headers = mapOf("Location" to "/accounts/1/domains/extenzions/7")), status(302, headers = mapOf("Location" to "/accounts/1/domains/extenzions/7")))
+        val hey = mockHey(ok(""), ok(""))
         val client = hey.client()
         client.extenzions.update(1, 7, UpdateExtenzionParams(members = emptyList()))
         client.extenzions.update(1, 7, UpdateExtenzionParams(members = null))

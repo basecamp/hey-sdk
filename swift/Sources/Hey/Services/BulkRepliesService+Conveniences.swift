@@ -29,10 +29,14 @@ extension BulkRepliesService {
     }
 
     /// Calls a delayed bulk reply back before it goes out. HEY answers this one with a redirect
-    /// rather than JSON — the same answer its own apps read. Once the replies have gone out there
-    /// is nothing left to call back, and HEY refuses; the SDK does not check the delivery first.
+    /// rather than JSON — the same answer its own apps read. The redirect to the bulk reply undone,
+    /// `/bulk_replies/{bulkReplyId}` (a query string is fine), is the success, and it is not
+    /// followed. Once the replies have gone out HEY redirects to `/` instead ("Replies already
+    /// sent"), which is an API error carrying that status and the request id; so is any other
+    /// answer, a redirect to an account page included, which HEY's account guards send a write to
+    /// before it runs. The SDK does not check the delivery first.
     public func undo(bulkReplyId: Int) async throws {
-        var operation = client.form(.post, "/bulk_replies/\(bulkReplyId)/undo_send")
+        var operation = client.form(.post, "/bulk_replies/\(bulkReplyId)/undo_send", success: .redirectsTo("/bulk_replies/\(bulkReplyId)"))
         operation.info = writeInfo(service: "BulkReplies", operation: "UndoBulkReplySend", resourceType: "bulk_reply", resourceId: bulkReplyId)
         operation.form([])
         try await client.sendVoid(operation)

@@ -4,6 +4,7 @@
 use url::Url;
 
 use crate::error::Error;
+use crate::form_success::FormSuccess;
 use crate::generated::types::{
     BulkReplyMessagePayload, BulkReplyRequestContent, CreateBulkReplyResponseContent,
     NewBulkReplyResponseContent,
@@ -55,8 +56,12 @@ impl BulkReplies<'_> {
     /// Calls a delayed bulk reply back before it goes out.
     ///
     /// HEY answers this one with a redirect rather than JSON — the same answer its own apps
-    /// read. Once the replies have gone out there is nothing left to call back, and HEY
-    /// refuses; the SDK does not check the delivery first.
+    /// read: a redirect to the bulk reply, `/bulk_replies/{bulk_reply_id}`, is the success.
+    /// Once the replies have gone out there is nothing left to call back, and HEY refuses with
+    /// a redirect to `/` instead, which is an error; the SDK does not check the delivery
+    /// first. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// write to an account page before it runs), is an API error carrying the status and
+    /// request id, and is not followed.
     pub async fn undo(&self, bulk_reply_id: i64) -> Result<(), Error> {
         let mut operation = self.client().form(
             Method::POST,
@@ -69,7 +74,13 @@ impl BulkReplies<'_> {
             Some(bulk_reply_id),
         ));
         operation.form(&[]);
-        self.client().send_unit(operation).await
+        self.client()
+            .submit_form(
+                operation,
+                &FormSuccess::redirects_to(&[&format!("/bulk_replies/{bulk_reply_id}")]),
+            )
+            .await
+            .map(|_| ())
     }
 }
 

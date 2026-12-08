@@ -32,6 +32,16 @@ final class AssertionTests: XCTestCase {
         XCTAssertEqual(withJSONExtension("/a.b/c"), "/a.b/c.json", "only the last segment's dot counts")
     }
 
+    func testOnlyAGeneratedRouteHasItsPathNormalised() throws {
+        let cases = try TestCase.load(
+            #"""
+            [{"name":"route","operation":"GetBox","mockResponses":[],"assertions":[]},
+             {"name":"convenience","operation":"CreateSnippet","mockResponses":[],"assertions":[]}]
+            """#)
+        XCTAssertTrue(cases[0].isGeneratedRoute)
+        XCTAssertFalse(cases[1].isGeneratedRoute, "a hand-written convenience's fixture names the path it sends, so it is compared as written")
+    }
+
     func testADottedPathWalksObjectsAndArrays() throws {
         let value = try json(#"{"postings":[{"id":7,"kind":"topic"}],"id":33}"#)
         XCTAssertEqual(lookup(value, "postings.0.id"), .number("7"))

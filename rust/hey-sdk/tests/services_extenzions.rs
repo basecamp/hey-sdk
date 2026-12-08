@@ -90,16 +90,46 @@ async fn creating_answers_the_extenzion_under_its_contact_id() {
     );
 }
 
-/// A server without the JSON create branch redirects to the extensions page, which names
-/// nothing about the new extenzion.
+/// The `.json` create answers a 201 with the extenzion; a redirect, even to the extensions
+/// page, is an account guard's or the password check's, and confirms nothing.
 #[tokio::test]
-async fn a_create_that_only_redirects_hands_nothing_back() {
+async fn a_create_that_redirects_is_an_error() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/accounts/1/domains/extenzions.json"))
         .respond_with(
-            ResponseTemplate::new(302).insert_header("Location", "/accounts/1/domains/extenzions"),
+            ResponseTemplate::new(302)
+                .insert_header("Location", "/accounts/1/domains/extenzions")
+                .insert_header("X-Request-Id", "req-extenzion"),
         )
+        .mount(&server)
+        .await;
+
+    let refused = client(&server)
+        .extenzions()
+        .create(
+            1,
+            &CreateExtenzionParams {
+                name: "sales".to_string(),
+                ..CreateExtenzionParams::default()
+            },
+        )
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.code(), hey_sdk::ErrorCode::Api);
+    assert_eq!(refused.http_status(), Some(302));
+    assert_eq!(refused.request_id(), Some("req-extenzion"));
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+}
+
+/// A 2xx whose body did not arrive took effect and cannot be read back: `None`.
+#[tokio::test]
+async fn a_create_answered_with_no_body_hands_nothing_back() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/accounts/1/domains/extenzions.json"))
+        .respond_with(ResponseTemplate::new(201))
         .mount(&server)
         .await;
 
@@ -197,17 +227,17 @@ async fn an_empty_membership_goes_out_as_one_blank_member() {
 }
 
 #[tokio::test]
-async fn an_update_that_only_redirects_hands_nothing_back() {
+async fn an_update_that_redirects_is_an_error() {
     let server = MockServer::start().await;
     Mock::given(method("PATCH"))
         .and(path("/accounts/1/domains/extenzions/10.json"))
         .respond_with(
-            ResponseTemplate::new(302).insert_header("Location", "/accounts/1/domains/extenzions"),
+            ResponseTemplate::new(303).insert_header("Location", "/accounts/1/domains/extenzions"),
         )
         .mount(&server)
         .await;
 
-    let updated = client(&server)
+    let refused = client(&server)
         .extenzions()
         .update(
             1,
@@ -218,9 +248,11 @@ async fn an_update_that_only_redirects_hands_nothing_back() {
             },
         )
         .await
-        .unwrap();
+        .unwrap_err();
 
-    assert_eq!(updated, None);
+    assert_eq!(refused.code(), hey_sdk::ErrorCode::Api);
+    assert_eq!(refused.http_status(), Some(303));
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
 }
 
 /// Listing the extenzions is one operation of its own, not the identity read it is built

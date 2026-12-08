@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -85,6 +86,14 @@ func formWrites() []formWrite {
 			_, err := c.Extenzions().Create(ctx, 1, CreateExtenzionParams{Name: "sales"})
 			return err
 		}, 201, "", []string{"/accounts/1/domains/extenzions"}, false},
+		{"CalendarEvents.Update", func(c *Client) error {
+			_, err := c.CalendarEvents().Update(ctx, 99, UpdateCalendarEventParams{})
+			return err
+		}, 200, "", []string{"/calendar/events/99"}, false},
+		{"Extenzions.Update", func(c *Client) error {
+			_, err := c.Extenzions().Update(ctx, 1, 99, UpdateExtenzionParams{Name: "sales"})
+			return err
+		}, 200, "", []string{"/accounts/1/domains/extenzions/99"}, false},
 		{"World.Publish", func(c *Client) error {
 			_, err := c.World().Publish(ctx, "Hello", "World")
 			return err
@@ -227,6 +236,16 @@ func TestFormSuccess_ComparesThePathOnly(t *testing.T) {
 	for _, location := range []string{"", "/workflows/88010", "/workflows/8801/edit", "/workflows", "workflows", "::"} {
 		if want.matches(&FormResponse{StatusCode: http.StatusSeeOther, Location: location}) {
 			t.Errorf("expected %q not to match", location)
+		}
+	}
+	// A caller's value is literal, whatever it holds.
+	for _, token := range []string{"*", "#"} {
+		exact := redirectsToExactly("world", "posts", token)
+		if exact.matches(&FormResponse{StatusCode: http.StatusSeeOther, Location: "/world/posts/a1b2c3d4"}) {
+			t.Errorf("expected a token of %q to match only itself", token)
+		}
+		if !exact.matches(&FormResponse{StatusCode: http.StatusSeeOther, Location: "/world/posts/" + url.PathEscape(token)}) {
+			t.Errorf("expected a token of %q to match itself", token)
 		}
 	}
 	imports := redirectsTo("/world/lists/*/imports/#")

@@ -103,8 +103,7 @@ class WorkflowsServiceTest {
 
     @Test
     fun aStageIsMadeWithAnEmptyFormThenRenamedAndRemoved() = runTest {
-        val redirect = status(302, headers = mapOf("Location" to "/workflows/8801"))
-        val hey = mockHey(redirect, redirect, redirect)
+        val hey = mockHey(status(204), status(303, headers = mapOf("Location" to "/workflows/8801/stages/5512")), status(204))
         val log = OperationLog()
         val client = hey.client { hooks = log }
         client.workflows.createStage(8801)
@@ -114,11 +113,13 @@ class WorkflowsServiceTest {
         assertEquals("/workflows/8801/stages", hey.requests[0].path)
         assertEquals("application/x-www-form-urlencoded", hey.requests[0].header("Content-Type"), "an empty form is still a form")
         assertEquals("", hey.requests[0].body)
+        assertEquals("*/*", hey.requests[0].header("Accept"), "a browser's Accept gets a 406: the stage create answers JSON or a Turbo Stream")
         assertEquals("PATCH", hey.requests[1].method)
         assertEquals("/workflows/8801/stages/5512", hey.requests[1].path)
         assertEquals(listOf("workflow_stage[name]" to "Phone screen"), formPairs(hey.requests[1].body))
         assertEquals("DELETE", hey.requests[2].method)
         assertEquals("/workflows/8801/stages/5512", hey.requests[2].path)
+        assertEquals("*/*", hey.requests[2].header("Accept"))
         assertEquals(
             listOf(
                 "Workflows.CreateWorkflowStage:workflow_stage:true:8801",
@@ -131,7 +132,8 @@ class WorkflowsServiceTest {
 
     @Test
     fun stagingATopicFilesItThenMovesItToTheStageAskedForAsOneOperation() = runTest {
-        val hey = mockHey(status(204), status(204))
+        val workflows = status(303, headers = mapOf("Location" to "/topics/4471829/workflows"))
+        val hey = mockHey(workflows, workflows)
         val log = OperationLog()
         hey.client { hooks = log }.workflows.stageTopic(4471829, 8801, 5512)
         assertEquals(listOf("Workflows.CreateWorkflowStaging:workflow_staging:true:4471829"), log.started, "the stage selection is quiet, so this is one operation however many requests it takes")
@@ -147,7 +149,7 @@ class WorkflowsServiceTest {
 
     @Test
     fun aStageThatWillNotTakeTheTopicSurfacesAfterTheTopicIsFiled() = runTest {
-        val hey = mockHey(status(204), status(422, """{"error":"stage is not part of this workflow"}"""))
+        val hey = mockHey(status(303, headers = mapOf("Location" to "/topics/4471829/workflows")), status(422, """{"error":"stage is not part of this workflow"}"""))
         val refused = assertFailsWith<HeyException> { hey.client().workflows.stageTopic(4471829, 8801, 5512) }
         assertEquals(422, refused.httpStatus)
         assertEquals(2, hey.requests.size, "the topic was filed before the stage was refused")
@@ -155,7 +157,7 @@ class WorkflowsServiceTest {
 
     @Test
     fun movingAStagedTopicSendsTheStageAsAForm() = runTest {
-        val hey = mockHey(status(204))
+        val hey = mockHey(status(303, headers = mapOf("Location" to "/topics/4471829/workflows")))
         val log = OperationLog()
         hey.client { hooks = log }.workflows.moveTopicToStage(4471829, 8801, 5512)
         val request = hey.requests.single()

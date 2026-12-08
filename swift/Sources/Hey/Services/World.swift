@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where a published message lands, and what the token naming the post follows.
+/// Where a post lives: the token naming it follows.
 private let postPath = "/world/posts/"
 
 /// The part a subscriber import is read from.
@@ -18,11 +18,13 @@ public final class WorldService: BaseService, @unchecked Sendable {
 
     /// Writes a HEY World post by sending a message to ``worldAddress``, and answers the post's
     /// token — the handle ``updatePost(token:subject:content:)`` and ``deletePost(token:)`` take.
-    /// The message goes out either way, so a landing that is not a post is reported as what it is
-    /// rather than as a failure to send.
+    /// HEY answers a publish with a redirect to the post, `/world/posts/{token}`, which is the
+    /// success and is not followed. Any other answer, a redirect to a draft HEY kept unsent or to an
+    /// account page included (HEY's account guards send a write to one before it runs), is an API
+    /// error carrying the status and request id.
     public func publish(subject: String, content: String) async throws -> String {
         let senderId = try await client.defaultSenderId()
-        var operation = client.form(.post, "/messages")
+        var operation = client.form(.post, "/messages", success: .redirectsTo("/world/posts/*"))
         operation.info = writeInfo(service: "World", operation: "PublishWorldPost", resourceType: "world_post")
         operation.form([
             ("acting_sender_id", String(senderId)),
@@ -31,34 +33,38 @@ public final class WorldService: BaseService, @unchecked Sendable {
             ("entry[addressed][directly]", Self.worldAddress),
             ("entry[status]", "active"),
         ])
-        // Where HEY sent the caller is read inside the operation, so a message that became
-        // something other than a post ends the operation the hooks hear with that failure.
+        // The answer is checked inside the operation, so a message that became something other
+        // than a post ends the operation the hooks hear with that failure. By the time it is read
+        // here it is the redirect to a post, whose last segment is the token.
         return try await client.execute(operation) { response in
-            let location = FormResponse.of(response).location ?? ""
-            guard let token = postToken(location) else {
-                throw HeyError.api(
-                    message: "the message was sent but did not become a HEY World post (landed on \"\(redactLocation(location))\")",
-                    httpStatus: nil, retryable: false, detail: ErrorDetail())
-            }
-            return token
+            formRedirectSegments(FormResponse.of(response).location ?? "")?.last ?? ""
         }
     }
 
     /// Edits a published post. An empty subject or body is left off the wire, and HEY leaves what
-    /// a request does not name alone.
+    /// a request does not name alone. HEY answers it with a redirect to the post,
+    /// `/world/posts/{token}` (the token sent), which is the success.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and is not
+    /// followed.
     public func updatePost(token: String, subject: String, content: String) async throws {
         var fields: [(String, String)] = []
         if !subject.isEmpty { fields.append(("world_post[subject]", subject)) }
         if !content.isEmpty { fields.append(("world_post[content]", content)) }
-        var operation = client.form(.patch, worldPostPath(token))
+        var operation = client.form(.patch, worldPostPath(token), success: .redirectsToExactly("world", "posts", token))
         operation.info = writeInfo(service: "World", operation: "UpdateWorldPost", resourceType: "world_post")
         operation.form(fields)
         try await client.sendVoid(operation)
     }
 
-    /// Takes a post off HEY World.
+    /// Takes a post off HEY World. HEY answers it with a redirect to the post's list,
+    /// `/world/lists/{list}`; any list counts, since the token alone does not say which one the
+    /// post was on.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and is not
+    /// followed.
     public func deletePost(token: String) async throws {
-        var operation = client.form(.delete, worldPostPath(token))
+        var operation = client.form(.delete, worldPostPath(token), success: .redirectsTo("/world/lists/*"))
         operation.info = writeInfo(service: "World", operation: "DeleteWorldPost", resourceType: "world_post")
         try await client.sendVoid(operation)
     }
@@ -81,62 +87,28 @@ public final class WorldService: BaseService, @unchecked Sendable {
     /// HEY answers an upload it accepted with a redirect to the import,
     /// `/world/lists/{list}/imports/{id}`, and processes the file in the background: a return
     /// means HEY accepted the import, not that it added the subscribers, and the processing can
-    /// still fail. Any other redirect or success is not a confirmed import.
+    /// still fail. Any other redirect or success is not a confirmed import, and the redirect is not
+    /// followed.
     ///
     /// - Throws: ``HeyError/usage(message:hint:)`` before anything is sent when `filename`
     ///   carries a line break; ``HeyError/api(message:httpStatus:retryable:detail:)``, with the
     ///   status and request id, for any redirect or success but the import, as HEY sends a file it
-    ///   refuses back to the upload form, `/world/lists/{list}/imports/new`. An error status maps
-    ///   as any request's does, so a 422 is a validation error.
+    ///   refuses back to the upload form, `/world/lists/{list}/imports/new`, and its account guards
+    ///   send a write to an account page before it runs. An error status maps as any request's
+    ///   does, so a 422 is a validation error.
     public func importSubscribers(listEmailAddress: String, filename: String, csv: Data) async throws {
         let (contentType, body) = try subscriberImportBody(filename: filename, csv: csv)
-        var operation = client.form(.post, "/world/lists/\(percentEncodeComponent(listEmailAddress))/imports")
+        var operation = client.form(
+            .post, "/world/lists/\(percentEncodeComponent(listEmailAddress))/imports", success: .redirectsTo("/world/lists/*/imports/#"))
         operation.info = writeInfo(service: "World", operation: "ImportWorldSubscribers", resourceType: "world_list")
         operation.bodyBytes(contentType: contentType, body)
-        // The answer is read inside the operation, so the hooks hear the error the caller gets.
-        try await client.execute(operation) { response in
-            let location = FormResponse.of(response).location ?? ""
-            guard response.status == 302 || response.status == 303, isSubscriberImport(location) else {
-                throw HeyError.api(
-                    message: "HEY did not import the subscribers: it answered with something other than the import, as it does for a file it refuses",
-                    httpStatus: response.status, retryable: false,
-                    detail: ErrorDetail(requestId: response.header("X-Request-Id")))
-            }
-        }
+        try await client.sendVoid(operation)
     }
-}
-
-/// Whether `location` is the import HEY made of a list's subscribers,
-/// `/world/lists/{list}/imports/{id}`. The upload form, `/imports/new`, is where it sends a file it
-/// refuses.
-func isSubscriberImport(_ location: String) -> Bool {
-    guard let resolved = URL(string: location, relativeTo: URL(string: "https://hey.invalid/")),
-        let components = URLComponents(url: resolved.absoluteURL, resolvingAgainstBaseURL: false)
-    else { return false }
-    let segments = components.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
-        .dropFirst().map(String.init)
-    return segments.count == 5 && segments[0] == "world" && segments[1] == "lists" && !segments[2].isEmpty
-        && segments[3] == "imports" && (Int(segments[4]) ?? 0) > 0
 }
 
 extension HeyClient {
     /// The HEY World service: publishing posts and keeping a list's subscribers.
     public var world: WorldService { WorldService(client: self) }
-}
-
-/// The token out of the location a publish redirected to, as Go's `/world/posts/([0-9a-f]+)`
-/// reads it: the first `/world/posts/` followed by at least one hex digit, and the run of hex
-/// digits after it. A message that landed anywhere else names no token.
-func postToken(_ location: String) -> String? {
-    var searchFrom = location.startIndex
-    while let found = location.range(of: postPath, range: searchFrom..<location.endIndex) {
-        let token = location[found.upperBound...].prefix { character in
-            character.asciiValue.map { (0x30...0x39).contains($0) || (0x61...0x66).contains($0) } ?? false
-        }
-        if !token.isEmpty { return String(token) }
-        searchFrom = location.index(after: found.lowerBound)
-    }
-    return nil
 }
 
 private func worldPostPath(_ token: String) -> String { postPath + percentEncodeComponent(token) }

@@ -77,7 +77,7 @@ async fn a_workflows_stages_come_off_the_workflow_itself() {
 #[tokio::test]
 async fn a_workflow_is_made_on_the_account_it_names() {
     let server = MockServer::start().await;
-    mock_form(&server, "POST", "/workflows").await;
+    mock_form(&server, "POST", "/workflows", "/workflows").await;
 
     client(&server)
         .workflows()
@@ -99,7 +99,7 @@ async fn a_workflow_is_made_on_the_account_it_names() {
 #[tokio::test]
 async fn a_workflow_made_without_an_account_leaves_hey_to_pick_one() {
     let server = MockServer::start().await;
-    mock_form(&server, "POST", "/workflows").await;
+    mock_form(&server, "POST", "/workflows", "/workflows").await;
     let client = client(&server);
 
     client.workflows().create("Hiring", None).await.unwrap();
@@ -117,8 +117,8 @@ async fn a_workflow_made_without_an_account_leaves_hey_to_pick_one() {
 #[tokio::test]
 async fn renaming_and_throwing_away_a_workflow() {
     let server = MockServer::start().await;
-    mock_form(&server, "PATCH", "/workflows/8801").await;
-    mock_form(&server, "DELETE", "/workflows/8801").await;
+    mock_form(&server, "PATCH", "/workflows/8801", "/workflows/8801").await;
+    mock_form(&server, "DELETE", "/workflows/8801", "/workflows").await;
     let client = client(&server);
 
     client.workflows().update(8801, "Recruiting").await.unwrap();
@@ -139,7 +139,7 @@ async fn renaming_and_throwing_away_a_workflow() {
 #[tokio::test]
 async fn a_new_stage_is_posted_with_an_empty_form() {
     let server = MockServer::start().await;
-    mock_form(&server, "POST", "/workflows/8801/stages").await;
+    mock_document(&server, "POST", "/workflows/8801/stages").await;
 
     client(&server)
         .workflows()
@@ -159,8 +159,14 @@ async fn a_new_stage_is_posted_with_an_empty_form() {
 #[tokio::test]
 async fn renaming_and_removing_a_stage() {
     let server = MockServer::start().await;
-    mock_form(&server, "PATCH", "/workflows/8801/stages/5512").await;
-    mock_form(&server, "DELETE", "/workflows/8801/stages/5512").await;
+    mock_form(
+        &server,
+        "PATCH",
+        "/workflows/8801/stages/5512",
+        "/workflows/8801/stages/5512",
+    )
+    .await;
+    mock_document(&server, "DELETE", "/workflows/8801/stages/5512").await;
     let client = client(&server);
 
     client
@@ -273,7 +279,13 @@ async fn moving_a_staged_topic_sends_the_stage_as_a_form() {
 #[tokio::test]
 async fn unstaging_a_topic_takes_it_off_the_workflow() {
     let server = MockServer::start().await;
-    mock_form(&server, "DELETE", "/topics/4471829/workflows/8801/stagings").await;
+    mock_form(
+        &server,
+        "DELETE",
+        "/topics/4471829/workflows/8801/stagings",
+        "/topics/4471829/workflows",
+    )
+    .await;
 
     client(&server)
         .workflows()
@@ -289,20 +301,32 @@ async fn unstaging_a_topic_takes_it_off_the_workflow() {
     assert!(requests[0].body.is_empty());
 }
 
-async fn mock_form(server: &MockServer, verb: &str, at: &str) {
+/// A form write HEY answers with a redirect to `location`, its success.
+async fn mock_form(server: &MockServer, verb: &str, at: &str, location: &str) {
     Mock::given(method(verb))
         .and(path(at.to_string()))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", at))
+        .respond_with(ResponseTemplate::new(302).insert_header("Location", location))
         .mount(server)
         .await;
 }
 
-/// The two staging requests are modelled routes rather than form endpoints, so HEY answers
-/// them with a status rather than a redirect.
+/// A form write HEY answers with a 204, its success.
+async fn mock_document(server: &MockServer, verb: &str, at: &str) {
+    Mock::given(method(verb))
+        .and(path(at.to_string()))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(server)
+        .await;
+}
+
+/// Both staging requests are sent with the form representation, and HEY answers each with
+/// a redirect to the topic's workflows.
 async fn mock_staging(server: &MockServer, verb: &str) {
     Mock::given(method(verb))
         .and(path("/topics/4471829/workflows/8801/stagings"))
-        .respond_with(ResponseTemplate::new(204))
+        .respond_with(
+            ResponseTemplate::new(303).insert_header("Location", "/topics/4471829/workflows"),
+        )
         .mount(server)
         .await;
 }

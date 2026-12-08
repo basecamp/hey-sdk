@@ -6,7 +6,8 @@ import com.basecamp.hey.Method
 import com.basecamp.hey.OperationInfo
 import com.basecamp.hey.generated.models.Recording
 import com.basecamp.hey.generated.services.DeleteCalendarEventOccurrenceOptions
-import com.basecamp.hey.FormResponse
+import com.basecamp.hey.FormSuccess
+import com.basecamp.hey.submitForm
 import com.basecamp.hey.writeInfo
 import kotlin.time.Duration
 import com.basecamp.hey.generated.services.CalendarEventsService as GeneratedCalendarEventsService
@@ -300,7 +301,10 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
     /**
      * Creates an event and answers it as a recording. An event needs a title and a day, and
      * a timed one both clock times; those are refused here rather than sent for HEY to
-     * refuse.
+     * refuse. HEY answers the `.json` create with a 201 and the recording, which is the
+     * success. Any redirect, an account guard's included (HEY's account guards send a write
+     * to an account page before it runs), is a [HeyException.Api] carrying the status and
+     * request id, and is not followed.
      */
     suspend fun create(params: CreateCalendarEventParams): Recording {
         if (params.title.isEmpty()) throw HeyException.Usage("a calendar event needs a title")
@@ -332,7 +336,12 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
         client.sendUnit(operation)
     }
 
-    /** Revises an event from the whole of [params] and answers it as a recording. */
+    /**
+     * Revises an event from the whole of [params] and answers it as a recording. HEY answers
+     * the `.json` update with a 200 and the whole recording, which is the success. Any
+     * redirect, an account guard's included, is a [HeyException.Api] carrying the status and
+     * request id, and is not followed.
+     */
     suspend fun updateEvent(eventId: Long, params: UpdateCalendarEventParams): Recording =
         write(
             Method.PATCH,
@@ -345,7 +354,9 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
      * Revises one day of a repeating event and answers it as a recording. A date that is not
      * an occurrence of that series is a 404, as is an event the caller cannot edit. A null
      * [UpdateCalendarEventParams.repeat] keeps the series' schedule: HEY would read silence
-     * here as "stop repeating".
+     * here as "stop repeating". HEY answers the `.json` update with a 200 and the recording,
+     * which is the success. Any redirect, an account guard's included, is a [HeyException.Api]
+     * carrying the status and request id, and is not followed.
      */
     suspend fun updateOccurrence(occurrence: OccurrenceId, scope: OccurrenceScope, params: UpdateCalendarEventParams): Recording {
         val fields = updateEventFields(params).toMutableList()
@@ -361,16 +372,26 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
 
     /**
      * Posts a calendar form to a `.json` path and reads the recording it answers, inside the
-     * operation the hooks hear. An older server answers a redirect instead, whose URL still
-     * names the recording's id; the type is not in it, so it stays empty as Go's and Rust's do.
+     * operation the hooks hear. HEY answers with a 2xx and the recording, which is the success.
+     * Any redirect, an account guard's included (HEY's account guards send a write to an
+     * account page before it runs), is a [HeyException.Api] carrying the status and request
+     * id, and is not followed; so is a 2xx with no recording in it.
      */
     private suspend fun write(method: Method, path: String, info: OperationInfo, fields: List<Pair<String, String>>): Recording {
         val operation = client.form(method, path)
         operation.info(info)
         operation.form(fields)
-        return client.execute(operation) { response ->
-            val answered = FormResponse.of(response)
-            if (answered.body.isEmpty()) Recording(id = answered.extractId(), type = "") else response.json(Recording.serializer())
+        return client.submitForm(operation, FormSuccess.answersDocument()) { response ->
+            response.bodyError?.let { throw it }
+            if (response.body.isEmpty()) {
+                throw HeyException.Api(
+                    "HEY answered HTTP ${response.status} with no recording",
+                    httpStatus = response.status,
+                    retryable = false,
+                    requestId = response.header("X-Request-Id"),
+                )
+            }
+            response.json(Recording.serializer())
         }
     }
 

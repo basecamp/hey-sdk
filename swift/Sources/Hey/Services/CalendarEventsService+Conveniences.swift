@@ -380,6 +380,11 @@ public enum OccurrenceScope: String, Sendable, Equatable, CaseIterable {
 extension CalendarEventsService {
     /// Creates an event and answers it as a recording. An event needs a title and a day, and a
     /// timed one both clock times; those are refused here rather than sent for HEY to refuse.
+    ///
+    /// HEY answers the `.json` create with a 201 and the whole recording. Any redirect is an API
+    /// error with its status and request id, not followed: an account guard (an inactive, closed or
+    /// family-suspended account) redirects a write before it runs, so a redirect never confirms the
+    /// event was made.
     public func create(params: CreateCalendarEventParams) async throws -> Recording {
         if params.title.isEmpty { throw HeyError.usage(message: "a calendar event needs a title") }
         if params.startsAt.isEmpty { throw HeyError.usage(message: "a calendar event needs a day: startsAt is required") }
@@ -406,7 +411,9 @@ extension CalendarEventsService {
         try await client.sendVoid(operation)
     }
 
-    /// Revises an event from the whole of `params` and answers it as a recording.
+    /// Revises an event from the whole of `params` and answers it as a recording. HEY answers the
+    /// `.json` update with a 200 and the whole recording. Any redirect is an API error with its
+    /// status and request id, not followed, as it is for ``create(params:)``.
     public func updateEvent(eventId: Int, params: UpdateCalendarEventParams) async throws -> Recording {
         try await calendarWrite(
             .patch, "/calendar/events/\(eventId).json",
@@ -417,7 +424,8 @@ extension CalendarEventsService {
     /// Revises one day of a repeating event and answers it as a recording. A date that is not an
     /// occurrence of that series is a 404, as is an event the caller cannot edit. A nil
     /// ``UpdateCalendarEventParams/repeat`` keeps the series' schedule: HEY would read silence
-    /// here as "stop repeating".
+    /// here as "stop repeating". HEY answers with a 200 and the recording; any redirect is an API
+    /// error with its status and request id, not followed, as it is for ``create(params:)``.
     public func updateOccurrence(occurrence: OccurrenceId, scope: OccurrenceScope, params: UpdateCalendarEventParams) async throws -> Recording {
         var fields = updateEventFields(params)
         fields.append(("apply_to_future", checkbox(scope == .thisAndFollowing)))
@@ -439,15 +447,20 @@ extension CalendarEventsService {
     }
 
     /// Posts a calendar form to a `.json` path and reads the recording it answers, inside the
-    /// operation the hooks hear. An older server answers a redirect instead, whose URL still names
-    /// the recording's id; the type is not in it, so it stays empty as Go's and Rust's do.
+    /// operation the hooks hear. The write is a 2xx by then (anything else was refused as not its
+    /// success), so an answer with no recording in it is an API error carrying the status and
+    /// request id, and one whose body did not arrive is that failure.
     private func calendarWrite(_ method: HTTPMethod, _ path: String, _ info: OperationInfo, _ fields: [(String, String)]) async throws -> Recording {
-        var operation = client.form(method, path)
+        var operation = client.form(method, path, success: .answersDocument())
         operation.info = info
         operation.form(fields)
         return try await client.execute(operation) { response in
-            let answered = FormResponse.of(response)
-            if answered.body.isEmpty { return Recording(id: try answered.extractId(), type: "") }
+            if let bodyError = response.bodyError { throw bodyError }
+            guard !response.body.isEmpty else {
+                throw HeyError.api(
+                    message: "HEY answered HTTP \(response.status) with no recording", httpStatus: response.status, retryable: false,
+                    detail: ErrorDetail(requestId: response.header("X-Request-Id")))
+            }
             return try response.json(Recording.self)
         }
     }

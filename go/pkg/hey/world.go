@@ -79,7 +79,7 @@ func (s *WorldService) Update(ctx context.Context, token, subject, content strin
 			values.Set("world_post[content]", content)
 		}
 
-		_, err := s.client.submitForm(ctx, "PATCH", "/world/posts/"+url.PathEscape(token), values, redirectsTo("/world/posts/"+token))
+		_, err := s.client.submitForm(ctx, "PATCH", "/world/posts/"+url.PathEscape(token), values, redirectsToExactly("world", "posts", token))
 		return err
 	})
 }

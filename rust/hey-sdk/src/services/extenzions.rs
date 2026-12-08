@@ -9,7 +9,7 @@ use std::borrow::Cow;
 
 use crate::client::Response;
 use crate::error::Error;
-use crate::form::FormResponse;
+use crate::form_success::FormSuccess;
 use crate::generated::routes;
 use crate::generated::types::{Extenzion as ExtenzionPayload, NavigationItem, NavigationResponse};
 use crate::http::Method;
@@ -80,8 +80,12 @@ impl Extenzions<'_> {
         extenzions_from_navigation(&navigation)
     }
 
-    /// Creates an extenzion and answers it. A server without the JSON create branch hands
-    /// nothing back, and the answer is then `None`.
+    /// Creates an extenzion and answers it. HEY answers the `.json` create with a 201 and the
+    /// extenzion, which is the success. Any redirect is an API error with its status and
+    /// request id, not followed: an account guard (a suspended domain, an inactive or closed
+    /// account) or the password check for forwarding mail outward redirects a write before it
+    /// runs, so a redirect never confirms the extenzion was made. A 2xx whose body did not
+    /// arrive answers `None`.
     pub async fn create(
         &self,
         account_id: i64,
@@ -103,11 +107,18 @@ impl Extenzions<'_> {
             None,
         ));
         operation.form(&fields);
-        extenzion_from_form_response(&self.client().execute(operation).await?)
+        extenzion_from_form_response(
+            &self
+                .client()
+                .submit_form(operation, &FormSuccess::answers_document())
+                .await?,
+        )
     }
 
-    /// Revises an extenzion and answers it. The id is the extenzion's contact id. A server
-    /// without the JSON update branch hands nothing back, and the answer is then `None`.
+    /// Revises an extenzion and answers it. The id is the extenzion's contact id. HEY answers
+    /// the `.json` update with a 200 and the extenzion; any redirect is an API error with its
+    /// status and request id, as it is for [`Extenzions::create`]. A 2xx whose body did not
+    /// arrive answers `None`.
     pub async fn update(
         &self,
         account_id: i64,
@@ -144,7 +155,12 @@ impl Extenzions<'_> {
             Some(extenzion_id),
         ));
         operation.form(&fields);
-        extenzion_from_form_response(&self.client().execute(operation).await?)
+        extenzion_from_form_response(
+            &self
+                .client()
+                .submit_form(operation, &FormSuccess::answers_document())
+                .await?,
+        )
     }
 }
 
@@ -170,14 +186,14 @@ fn listed_extenzion(entry: &NavigationItem) -> Result<Option<Extenzion>, Error> 
     }))
 }
 
-/// The extenzion a JSON write answered with. A server without the JSON branch redirects to
-/// the extenzions page instead, which leaves nothing to read.
+/// The extenzion a JSON write answered with. The write is a 2xx by then (the form check
+/// refused anything else); one whose body did not arrive answers `None`, as a write that
+/// took effect but cannot be read back.
 fn extenzion_from_form_response(answered: &Response) -> Result<Option<Extenzion>, Error> {
-    let written = FormResponse::new(answered);
-    if written.body.is_empty() {
+    if answered.body.is_empty() {
         Ok(None)
     } else {
-        let payload: ExtenzionPayload = serde_json::from_str(&written.body)?;
+        let payload: ExtenzionPayload = serde_json::from_slice(&answered.body)?;
         let app_url = payload.app_url.unwrap_or_default();
         let id = contact_id_from_url(&app_url)?
             .ok_or_else(|| Error::api(0, format!("no contact id in {app_url:?}")))?;

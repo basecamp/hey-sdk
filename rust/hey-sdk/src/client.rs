@@ -590,8 +590,23 @@ impl Client {
     }
 
     /// Sends an operation whose answer carries no body worth reading.
+    ///
+    /// A redirect the operation captured ([`Operation::capture_redirects`]) is not taken for
+    /// success here: HEY answers a write it turned away with a 302 or 303 too (an account guard
+    /// sends every write to an account page before it runs), and this has no way to tell that
+    /// from the write's own destination. It is an API error carrying the status and request
+    /// id. Read a captured redirect with [`Client::send_form`] or [`Client::execute`], and check
+    /// its `Location` against where the write's success points.
     pub async fn send_unit(&self, operation: Operation) -> Result<(), Error> {
-        self.execute(operation).await.map(|_| ())
+        let response = self.execute(operation).await?;
+        if response.empty && response.status.is_redirection() {
+            crate::form_success::check_form_answer(
+                &response,
+                &crate::form_success::FormSuccess::answers_document(),
+            )
+        } else {
+            Ok(())
+        }
     }
 
     /// Sends an operation and reads its body as text: the HTML page a route serves no

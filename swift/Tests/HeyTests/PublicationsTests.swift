@@ -6,7 +6,7 @@ import XCTest
 final class PublicationsTests: XCTestCase {
     func testPublishingReadsThePublicLinkBackUnderTheOperationThatAskedForIt() async throws {
         let hey = mockHey(
-            status(302, nil, [("Location", "/topics/5/sharing")]),
+            status(302, nil, [("Location", "/topics/5/publication/edit")]),
             ok(#"{"published":true,"url":"https://app.hey.com/p/abc"}"#),
             status(302, nil, [("Location", "/topics/5")]))
         let transcript = AnnouncementLog()
@@ -41,7 +41,7 @@ final class PublicationsTests: XCTestCase {
     }
 
     func testAPublishWhoseReadBackFailsEndsItsOneOperationWithThatFailure() async throws {
-        let hey = mockHey(status(302, nil, [("Location", "/topics/5/sharing")]), status(404, #"{"error":"gone"}"#))
+        let hey = mockHey(status(302, nil, [("Location", "/topics/5/publication/edit")]), status(404, #"{"error":"gone"}"#))
         let transcript = Transcript()
         await assertThrows(HeyError.codeNotFound, try await hey.client(hooks: transcript).publications.publish(topicId: 5))
         XCTAssertEqual(transcript.log.filter { $0.hasPrefix("start:") }.count, 1)

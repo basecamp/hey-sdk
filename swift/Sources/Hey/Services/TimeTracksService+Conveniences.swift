@@ -42,26 +42,41 @@ extension TimeTracksService {
         try await client.sendVoid(operation)
     }
 
-    /// Adds a category to file tracks under.
+    /// Adds a category to file tracks under. HEY answers it with a redirect to
+    /// `/calendar/time_tracks/categories`, which is the success.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and is not
+    /// followed.
     public func createCategory(title: String) async throws {
-        var operation = client.form(.post, "/calendar/time_tracks/categories")
+        var operation = client.form(.post, "/calendar/time_tracks/categories", success: .redirectsTo("/calendar/time_tracks/categories"))
         operation.info = writeInfo(service: "TimeTracks", operation: "CreateTimeTrackCategory", resourceType: "category")
         operation.form([("category[title]", title)])
         try await client.sendVoid(operation)
     }
 
-    /// Renames a category.
+    /// Renames a category. HEY answers it with a redirect to the category,
+    /// `/calendar/time_tracks/categories/{categoryId}`, which is the success.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and is not
+    /// followed.
     public func updateCategory(categoryId: Int, title: String) async throws {
-        var operation = client.form(.patch, "/calendar/time_tracks/categories/\(categoryId)")
+        var operation = client.form(
+            .patch, "/calendar/time_tracks/categories/\(categoryId)",
+            success: .redirectsTo("/calendar/time_tracks/categories/\(categoryId)"))
         operation.info = writeInfo(
             service: "TimeTracks", operation: "UpdateTimeTrackCategory", resourceType: "category", resourceId: categoryId)
         operation.form([("category[title]", title)])
         try await client.sendVoid(operation)
     }
 
-    /// Removes a category. The tracks filed under it stay, uncategorized.
+    /// Removes a category. The tracks filed under it stay, uncategorized. HEY answers it with a
+    /// redirect to `/calendar/time_tracks/categories`, which is the success.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and is not
+    /// followed.
     public func deleteCategory(categoryId: Int) async throws {
-        var operation = client.form(.delete, "/calendar/time_tracks/categories/\(categoryId)")
+        var operation = client.form(
+            .delete, "/calendar/time_tracks/categories/\(categoryId)", success: .redirectsTo("/calendar/time_tracks/categories"))
         operation.info = writeInfo(
             service: "TimeTracks", operation: "DeleteTimeTrackCategory", resourceType: "category", resourceId: categoryId)
         try await client.sendVoid(operation)

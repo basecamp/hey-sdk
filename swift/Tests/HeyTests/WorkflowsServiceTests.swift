@@ -67,8 +67,7 @@ final class WorkflowsServiceTests: XCTestCase {
     }
 
     func testAStageIsMadeWithAnEmptyFormThenRenamedAndRemoved() async throws {
-        let redirect = status(302, nil, [("Location", "/workflows/8801")])
-        let hey = mockHey(redirect, redirect, redirect)
+        let hey = mockHey(status(204), status(302, nil, [("Location", "/workflows/8801/stages/5512")]), status(204))
         let log = OperationLog()
         let client = try hey.client(hooks: log)
         try await client.workflows.createStage(workflowId: 8801)
@@ -78,8 +77,11 @@ final class WorkflowsServiceTests: XCTestCase {
         XCTAssertEqual(hey.requests[0].path, "/workflows/8801/stages")
         XCTAssertEqual(hey.requests[0].header("Content-Type"), "application/x-www-form-urlencoded", "an empty form is still a form")
         XCTAssertEqual(hey.requests[0].body, "")
+        XCTAssertEqual(hey.requests[0].header("Accept"), "*/*", "a browser Accept gets a 406 from an action with only JSON and Turbo Streams")
         XCTAssertEqual(hey.requests[1].method, "PATCH")
         XCTAssertEqual(hey.requests[1].path, "/workflows/8801/stages/5512")
+        XCTAssertEqual(hey.requests[1].header("Accept"), browserAcceptHeader)
+        XCTAssertEqual(hey.requests[2].header("Accept"), "*/*")
         XCTAssertEqual(fields(hey.requests[1].body), ["workflow_stage[name]=Phone screen"])
         XCTAssertEqual(hey.requests[2].method, "DELETE")
         XCTAssertEqual(hey.requests[2].path, "/workflows/8801/stages/5512")
@@ -91,7 +93,8 @@ final class WorkflowsServiceTests: XCTestCase {
     }
 
     func testStagingATopicFilesItThenMovesItToTheStageAskedForAsOneOperation() async throws {
-        let hey = mockHey(status(204), status(204))
+        let workflows = status(303, nil, [("Location", "/topics/4471829/workflows")])
+        let hey = mockHey(workflows, workflows)
         let log = OperationLog()
         try await hey.client(hooks: log).workflows.stageTopic(topicId: 4471829, workflowId: 8801, stageId: 5512)
         XCTAssertEqual(
@@ -108,14 +111,14 @@ final class WorkflowsServiceTests: XCTestCase {
     }
 
     func testAStageThatWillNotTakeTheTopicSurfacesAfterTheTopicIsFiled() async throws {
-        let hey = mockHey(status(204), status(422, #"{"error":"stage is not part of this workflow"}"#))
+        let hey = mockHey(status(303, nil, [("Location", "/topics/4471829/workflows")]), status(422, #"{"error":"stage is not part of this workflow"}"#))
         let refused = await assertThrowsHeyError(try await hey.client().workflows.stageTopic(topicId: 4471829, workflowId: 8801, stageId: 5512))
         XCTAssertEqual(refused?.httpStatus, 422)
         XCTAssertEqual(hey.requests.count, 2, "the topic was filed before the stage was refused")
     }
 
     func testMovingAStagedTopicSendsTheStageAsAForm() async throws {
-        let hey = mockHey(status(204))
+        let hey = mockHey(status(303, nil, [("Location", "/topics/4471829/workflows")]))
         let log = OperationLog()
         try await hey.client(hooks: log).workflows.moveTopicToStage(topicId: 4471829, workflowId: 8801, stageId: 5512)
         XCTAssertEqual(hey.requests.count, 1)
@@ -178,14 +181,14 @@ final class WorkflowsServiceTests: XCTestCase {
     }
 
     func testAStagingOfTwoRequestsEndsOnceBothAreInWithTheErrorTheCallerGets() async throws {
-        let hey = mockHey(ok(""), status(422, #"{"error":"no such stage"}"#))
+        let hey = mockHey(status(303, nil, [("Location", "/topics/5/workflows")]), status(422, #"{"error":"no such stage"}"#))
         let transcript = Transcript()
         let client = try hey.client(hooks: transcript)
         await assertThrows(HeyError.codeValidation, try await client.workflows.stageTopic(topicId: 5, workflowId: 8801, stageId: 99))
         XCTAssertEqual(transcript.log, [
             "start:Workflows.CreateWorkflowStaging:workflow_staging:true:5",
             "request:POST:1",
-            "response:200:nil",
+            "response:303:nil",
             "request:PATCH:1",
             "response:422:validation",
             "end:CreateWorkflowStaging:validation",

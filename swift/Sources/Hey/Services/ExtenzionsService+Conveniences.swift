@@ -56,9 +56,8 @@ public struct UpdateExtenzionParams: Sendable, Equatable {
 
 /// The custom addresses a custom-domain account carries, such as `sales@yourdomain.com`, on top
 /// of the generated surface (`delete`). ``create(accountId:params:)`` and
-/// ``update(accountId:extenzionId:params:)`` post a form to the `.json` path, so a current server
-/// answers the written extenzion while one without the JSON branch redirects and hands nothing
-/// back.
+/// ``update(accountId:extenzionId:params:)`` post a form to the `.json` path, and HEY answers the
+/// written extenzion. Any redirect is an API error with its status and request id, not followed.
 extension ExtenzionsService {
     /// The extenzions on the account. This reads the navigation payload rather than scraping the
     /// extenzions page, so it carries only what navigation carries: each extenzion's name and its
@@ -71,19 +70,25 @@ extension ExtenzionsService {
         return try await client.execute(operation) { try extenzionsFromNavigation($0.json(NavigationResponse.self)) }
     }
 
-    /// Creates an extenzion and answers it. A server without the JSON create branch hands nothing
-    /// back, and the answer is then nil.
+    /// Creates an extenzion and answers it. HEY answers the `.json` create with a 201 and the
+    /// extenzion. Any redirect is an API error with its status and request id, not followed: an
+    /// account guard (a suspended domain, an inactive or closed account) or the password check for
+    /// forwarding mail outward redirects a write before it runs, so a redirect never confirms the
+    /// extenzion was made. A 2xx whose body did not arrive answers nil: a write that took effect
+    /// but cannot be read back.
     public func create(accountId: Int, params: CreateExtenzionParams) async throws -> ExtenzionContact? {
         var fields = [("extenzion[name]", params.name)]
         for member in params.members { fields.append(("extenzion[members][]", member)) }
-        var operation = client.form(.post, "/accounts/\(accountId)/domains/extenzions.json")
+        var operation = client.form(.post, "/accounts/\(accountId)/domains/extenzions.json", success: .answersDocument())
         operation.info = writeInfo(service: "Extenzions", operation: "CreateExtenzion", resourceType: "extenzion")
         operation.form(fields)
         return try await client.execute(operation, transform: extenzionFromFormResponse)
     }
 
-    /// Revises an extenzion and answers it. The id is the extenzion's contact id. A server without
-    /// the JSON update branch hands nothing back, and the answer is then nil.
+    /// Revises an extenzion and answers it. The id is the extenzion's contact id. HEY answers the
+    /// `.json` update with a 200 and the extenzion; any redirect is an API error with its status
+    /// and request id, as it is for ``create(accountId:params:)``. A 2xx whose body did not
+    /// arrive answers nil.
     public func update(accountId: Int, extenzionId: Int, params: UpdateExtenzionParams) async throws -> ExtenzionContact? {
         var fields: [(String, String)] = []
         if let name = params.name, !name.isEmpty { fields.append(("extenzion[name]", name)) }
@@ -97,7 +102,8 @@ extension ExtenzionsService {
                 for member in members { fields.append(("extenzion[members][]", member)) }
             }
         }
-        var operation = client.form(.patch, "/accounts/\(accountId)/domains/extenzions/\(extenzionId).json")
+        var operation = client.form(
+            .patch, "/accounts/\(accountId)/domains/extenzions/\(extenzionId).json", success: .answersDocument())
         operation.info = writeInfo(service: "Extenzions", operation: "UpdateExtenzion", resourceType: "extenzion", resourceId: extenzionId)
         operation.form(fields)
         return try await client.execute(operation, transform: extenzionFromFormResponse)
@@ -119,10 +125,11 @@ private func listedExtenzion(_ entry: NavigationItem) throws -> ExtenzionContact
     return ExtenzionContact(id: id, name: entry.title ?? "", appUrl: appUrl)
 }
 
-/// The extenzion a JSON write answered with. A server without the JSON branch redirects to the
-/// extenzions page instead, which leaves nothing to read.
+/// The extenzion a JSON write answered with. The write is a 2xx by then (anything else was refused
+/// as not its success); one whose body did not arrive answers nil, as a write that took effect but
+/// cannot be read back.
 private func extenzionFromFormResponse(_ answered: Response) throws -> ExtenzionContact? {
-    if FormResponse.of(answered).body.isEmpty { return nil }
+    if answered.body.isEmpty { return nil }
     let payload = try answered.json(Extenzion.self)
     let appUrl = payload.appUrl ?? ""
     guard let id = try contactIdFromUrl(appUrl) else {

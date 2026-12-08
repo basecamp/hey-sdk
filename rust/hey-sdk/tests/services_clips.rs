@@ -11,11 +11,11 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use support::{builder, client};
 
 #[tokio::test]
-async fn clipping_an_entry_posts_the_form_and_takes_the_redirect_for_the_answer() {
+async fn clipping_an_entry_posts_the_form_and_takes_the_200_for_the_answer() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/clips"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/clips"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("<turbo-stream></turbo-stream>"))
         .mount(&server)
         .await;
     let recorder = Recorder::new();
@@ -55,7 +55,7 @@ async fn throwing_a_clip_away_deletes_it_by_id_and_sends_no_body() {
     let server = MockServer::start().await;
     Mock::given(method("DELETE"))
         .and(path("/clips/9182"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/clips"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("<turbo-stream></turbo-stream>"))
         .mount(&server)
         .await;
 

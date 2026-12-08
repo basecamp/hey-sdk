@@ -233,6 +233,13 @@ let workflow_id = created.extract_id()?;         // out of the redirect's Locati
 The model describes none of these paths, so `write_info` is what the call tells the hooks it
 is; without it they only hear that something raw went out.
 
+`send_form` hands back any 302 or 303, whatever it points to. HEY's account guards (an
+inactive, closed or suspended account, a family reactivation, a pending setup) answer every
+write with a 303 to an account page before it runs, so check the `Location` against the
+write's own destination before reading the answer as success. The SDK's own form
+conveniences each declare their success answer, and take anything else as an API error
+carrying HEY's status and request id, not followed.
+
 `post_form`, `patch_form`, `delete_form` and `post_multipart` are those two together for the
 common shapes. Unlike Go, a form failure keeps the code and hint HEY answered with rather than
 being flattened to "Form request failed (HTTP 503)"; both keep the request id.

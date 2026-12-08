@@ -289,7 +289,7 @@ async fn a_convenience_of_two_requests_gets_one_limit() {
         .respond_with(
             ResponseTemplate::new(302)
                 .set_delay(Duration::from_millis(70))
-                .insert_header("Location", "/topics/5"),
+                .insert_header("Location", "/topics/5/publication/edit"),
         )
         .mount(&server)
         .await;
@@ -324,7 +324,7 @@ async fn the_hooks_hear_the_timeout_inside_a_two_request_convenience() {
         .respond_with(
             ResponseTemplate::new(302)
                 .set_delay(Duration::from_secs(5))
-                .insert_header("Location", "/topics/5"),
+                .insert_header("Location", "/topics/5/publication/edit"),
         )
         .mount(&server)
         .await;

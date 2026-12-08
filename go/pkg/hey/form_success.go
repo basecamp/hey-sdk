@@ -22,10 +22,15 @@ type formSuccess struct {
 	// document is a write HEY answers with a 2xx (a .json path, a Turbo Stream, a 204).
 	// Any 3xx is then an error.
 	document bool
-	// destinations are the paths a 302 or 303 may point to, as segments. "*" stands for
-	// any one non-empty segment and "#" for a positive integer; every other segment must
-	// match exactly.
-	destinations [][]string
+	// destinations are the paths a 302 or 303 may point to, as segments.
+	destinations [][]pathSegment
+}
+
+// pathSegment is one segment of a destination: a wildcard ("*" for any one non-empty
+// segment, "#" for a positive integer) or a literal that must match exactly.
+type pathSegment struct {
+	text    string
+	literal bool
 }
 
 // answersDocument is the formSuccess of a write HEY answers with a 2xx.
@@ -33,15 +38,30 @@ func answersDocument() formSuccess {
 	return formSuccess{document: true}
 }
 
-// redirectsTo is the formSuccess of a write HEY answers with a 302 or 303 to one of paths.
-// Only the path is compared: the origin is not, and neither is the query string, so a
-// native app's notice parameters still match. A trailing slash is ignored.
+// redirectsTo is the formSuccess of a write HEY answers with a 302 or 303 to one of paths,
+// written as templates: a "*" segment stands for any one non-empty segment and a "#" segment
+// for a positive integer. Only the path is compared: the origin is not, and neither is the
+// query string, so a native app's notice parameters still match. A trailing slash is ignored.
+// A template holds only the SDK's own text and integer ids; a value the caller supplied goes
+// through redirectsToExactly, so it is never read as a wildcard.
 func redirectsTo(paths ...string) formSuccess {
-	destinations := make([][]string, len(paths))
+	destinations := make([][]pathSegment, len(paths))
 	for i, path := range paths {
-		destinations[i] = pathSegments(path)
+		for _, text := range pathSegments(path) {
+			destinations[i] = append(destinations[i], pathSegment{text: text, literal: text != "*" && text != "#"})
+		}
 	}
 	return formSuccess{destinations: destinations}
+}
+
+// redirectsToExactly is the formSuccess of a write HEY answers with a 302 or 303 to the one
+// path whose segments are segments, each matched literally.
+func redirectsToExactly(segments ...string) formSuccess {
+	destination := make([]pathSegment, len(segments))
+	for i, text := range segments {
+		destination[i] = pathSegment{text: text, literal: true}
+	}
+	return formSuccess{destinations: [][]pathSegment{destination}}
 }
 
 func pathSegments(path string) []string {
@@ -81,24 +101,24 @@ func (s formSuccess) matches(resp *FormResponse) bool {
 	return false
 }
 
-func segmentsMatch(pattern, segments []string) bool {
+func segmentsMatch(pattern []pathSegment, segments []string) bool {
 	if len(pattern) != len(segments) {
 		return false
 	}
 	for i, want := range pattern {
 		got := segments[i]
-		switch want {
-		case "*":
+		switch {
+		case want.literal:
+			if got != want.text {
+				return false
+			}
+		case want.text == "*":
 			if got == "" {
 				return false
 			}
-		case "#":
+		default:
 			id, err := strconv.ParseInt(got, 10, 64)
 			if err != nil || id <= 0 {
-				return false
-			}
-		default:
-			if got != want {
 				return false
 			}
 		}

@@ -61,17 +61,20 @@ async fn creating_a_timed_event_carries_the_clock_times_and_the_zone_they_are_wr
     );
 }
 
-/// A server without the JSON create branch redirects to the event, which still names its id.
+/// The `.json` create answers a 201 with the recording; a redirect, even to the event, is no
+/// confirmation (an account guard redirects a write before it runs), and is not followed.
 #[tokio::test]
-async fn a_create_that_only_redirects_answers_the_id_the_redirect_names() {
+async fn a_create_that_redirects_is_an_error() {
     let server = MockServer::start().await;
     mock_create(
         &server,
-        ResponseTemplate::new(302).insert_header("Location", "/calendar/events/99"),
+        ResponseTemplate::new(302)
+            .insert_header("Location", "/calendar/events/99")
+            .insert_header("X-Request-Id", "req-create"),
     )
     .await;
 
-    let recording = client(&server)
+    let refused = client(&server)
         .calendar_events()
         .create(&CreateCalendarEventParams {
             calendar_id: 1,
@@ -82,10 +85,40 @@ async fn a_create_that_only_redirects_answers_the_id_the_redirect_names() {
             ..CreateCalendarEventParams::default()
         })
         .await
-        .unwrap();
+        .unwrap_err();
 
-    assert_eq!(recording.id, 99);
-    assert_eq!(recording.title, None);
+    assert_eq!(refused.code(), hey_sdk::ErrorCode::Api);
+    assert_eq!(refused.http_status(), Some(302));
+    assert_eq!(refused.request_id(), Some("req-create"));
+    assert!(!refused.is_retryable());
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+}
+
+/// A 2xx with no recording in it is one whose body did not arrive: an error carrying the
+/// status and request id, not a recording made of nothing.
+#[tokio::test]
+async fn a_create_answered_with_no_recording_is_an_error() {
+    let server = MockServer::start().await;
+    mock_create(
+        &server,
+        ResponseTemplate::new(201).insert_header("X-Request-Id", "req-empty"),
+    )
+    .await;
+
+    let refused = client(&server)
+        .calendar_events()
+        .create(&CreateCalendarEventParams {
+            calendar_id: 1,
+            title: "Meeting".to_string(),
+            starts_at: "2026-04-06".to_string(),
+            ..CreateCalendarEventParams::default()
+        })
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.code(), hey_sdk::ErrorCode::Api);
+    assert_eq!(refused.http_status(), Some(201));
+    assert_eq!(refused.request_id(), Some("req-empty"));
 }
 
 #[tokio::test]
@@ -260,9 +293,9 @@ async fn an_update_answers_the_recording_it_wrote() {
     );
 }
 
-/// A server without the JSON update branch redirects to the event, which still names its id.
+/// The `.json` update answers a 200 with the recording; a redirect is an error.
 #[tokio::test]
-async fn an_update_that_only_redirects_answers_the_id_the_redirect_names() {
+async fn an_update_that_redirects_is_an_error() {
     let server = MockServer::start().await;
     mock_update(
         &server,
@@ -270,7 +303,7 @@ async fn an_update_that_only_redirects_answers_the_id_the_redirect_names() {
     )
     .await;
 
-    let recording = client(&server)
+    let refused = client(&server)
         .calendar_events()
         .update_event(
             99,
@@ -280,9 +313,10 @@ async fn an_update_that_only_redirects_answers_the_id_the_redirect_names() {
             },
         )
         .await
-        .unwrap();
+        .unwrap_err();
 
-    assert_eq!(recording.id, 99);
+    assert_eq!(refused.http_status(), Some(302));
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
 }
 
 /// HEY defaults all four content fields to nothing on every write, so an update that only

@@ -193,6 +193,13 @@ val workflowId = answer.extractId()      // the rightmost number in the redirect
 The model describes none of those paths, so say what the call means with `writeInfo` before
 sending it, or the hooks only hear that something raw went out.
 
+`sendForm` hands back any 302 or 303: it knows nothing of the write's success. HEY's account
+guards answer every write with a 303 to an account page (`/accounts/{id}/reactivation/new`,
+`/accounts/{id}/closed`, ...) before the action runs, so check `answer.location` against the
+write's own destination before taking it for done. `sendUnit` takes no captured redirect for
+an answer: it is a `HeyException.Api` with the status and request id. The SDK's own form
+conveniences each take only their write's own success answer.
+
 ### Pagination
 
 A paginated read answers a `Page`: the value HEY answered, the cursor for the page after it,

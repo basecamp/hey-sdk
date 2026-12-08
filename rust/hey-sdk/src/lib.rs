@@ -36,6 +36,7 @@ pub mod config;
 /// The error every call can answer with, its categories, and the exit status each maps to.
 pub mod error;
 pub mod form;
+mod form_success;
 mod generated;
 pub mod http;
 /// Signing in to HEY over OAuth 2.0: discovery, the authorization code flow with PKCE, and

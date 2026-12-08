@@ -1213,6 +1213,104 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
             )
             .await
         }
+        // The form conveniences, each taking only its own success answer (form-success.json).
+        "CreateSnippet" => {
+            client
+                .snippets()
+                .create(&string_param(body, "name"), &string_param(body, "content"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "UndoBulkReplySend" => {
+            client
+                .bulk_replies()
+                .undo(int64_param(path, "bulkReplyId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "CreateTopicCollecting" => {
+            client
+                .collections()
+                .add_topic(
+                    int64_param(path, "topicId"),
+                    int64_param(path, "collectionId"),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "UpdateWorkflow" => {
+            client
+                .workflows()
+                .update(int64_param(path, "workflowId"), &string_param(body, "name"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "UpdateWorkflowStage" => {
+            client
+                .workflows()
+                .update_stage(
+                    int64_param(path, "workflowId"),
+                    int64_param(path, "stageId"),
+                    &string_param(body, "name"),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "DeleteWorkflowStaging" => {
+            client
+                .workflows()
+                .unstage_topic(
+                    int64_param(path, "topicId"),
+                    int64_param(path, "workflowId"),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "CreateWorkflowStage" => {
+            client
+                .workflows()
+                .create_stage(int64_param(path, "workflowId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "UpdateTimeTrackCategory" => {
+            client
+                .time_tracks()
+                .update_category(
+                    int64_param(path, "categoryId"),
+                    &string_param(body, "title"),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "UpdateWorldPost" => {
+            client
+                .world()
+                .update_post(
+                    &string_param(body, "token"),
+                    &string_param(body, "subject"),
+                    &string_param(body, "content"),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "DeleteWorldPost" => {
+            client
+                .world()
+                .delete_post(&string_param(body, "token"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "CreateClip" => {
+            client
+                .clips()
+                .create(
+                    int64_param(body, "entry_id"),
+                    &string_param(body, "content"),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "GetWorkflowStage" => json(
             client
                 .workflows()

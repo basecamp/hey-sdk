@@ -10,6 +10,7 @@ use bytes::Bytes;
 use jiff::Timestamp;
 
 use crate::error::Error;
+use crate::form_success::FormSuccess;
 use crate::generated::routes;
 use crate::generated::types::{Recording, UpdateTimeTrackPayload, UpdateTimeTrackRequestContent};
 use crate::http::Method;
@@ -17,6 +18,9 @@ use crate::observability::OperationInfo;
 use crate::services::write_info;
 
 pub use crate::generated::services::time_tracks::*;
+
+/// Where the categories live, and where a category write is redirected.
+const CATEGORIES: &str = "/calendar/time_tracks/categories";
 
 impl TimeTracks<'_> {
     /// Starts a time track. It takes nothing: HEY ignores the request body here and starts a
@@ -89,7 +93,10 @@ impl TimeTracks<'_> {
         self.client().send_unit(operation).await
     }
 
-    /// Adds a category to file tracks under.
+    /// Adds a category to file tracks under. HEY answers with a redirect to the categories,
+    /// `/calendar/time_tracks/categories`, which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// write to an account page before it runs), is an API error carrying the status and
+    /// request id, and is not followed.
     pub async fn create_category(&self, title: &str) -> Result<(), Error> {
         let mut operation = self
             .client()
@@ -101,10 +108,16 @@ impl TimeTracks<'_> {
             None,
         ));
         operation.form(&[("category[title]", title)]);
-        self.client().send_unit(operation).await
+        self.client()
+            .submit_form(operation, &FormSuccess::redirects_to(&[CATEGORIES]))
+            .await
+            .map(|_| ())
     }
 
-    /// Renames a category.
+    /// Renames a category. HEY answers with a redirect to the category,
+    /// `/calendar/time_tracks/categories/{category_id}`, which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// write to an account page before it runs), is an API error carrying the status and
+    /// request id, and is not followed.
     pub async fn update_category(&self, category_id: i64, title: &str) -> Result<(), Error> {
         let mut operation = self.client().form(
             Method::PATCH,
@@ -117,10 +130,20 @@ impl TimeTracks<'_> {
             Some(category_id),
         ));
         operation.form(&[("category[title]", title)]);
-        self.client().send_unit(operation).await
+        self.client()
+            .submit_form(
+                operation,
+                &FormSuccess::redirects_to(&[&format!("{CATEGORIES}/{category_id}")]),
+            )
+            .await
+            .map(|_| ())
     }
 
-    /// Removes a category. The tracks filed under it stay, uncategorized.
+    /// Removes a category. The tracks filed under it stay, uncategorized. HEY answers with a
+    /// redirect to the categories, `/calendar/time_tracks/categories`, which is the success.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// write to an account page before it runs), is an API error carrying the status and
+    /// request id, and is not followed.
     pub async fn delete_category(&self, category_id: i64) -> Result<(), Error> {
         let mut operation = self.client().form(
             Method::DELETE,
@@ -132,7 +155,10 @@ impl TimeTracks<'_> {
             "category",
             Some(category_id),
         ));
-        self.client().send_unit(operation).await
+        self.client()
+            .submit_form(operation, &FormSuccess::redirects_to(&[CATEGORIES]))
+            .await
+            .map(|_| ())
     }
 
     /// Every completed time track as CSV, newest first, under the columns Start, End,

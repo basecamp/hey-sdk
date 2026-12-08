@@ -106,53 +106,79 @@ extension WorkflowsService {
         WorkflowStageView(try await getStage(workflowId: workflowId, stageId: stageId))
     }
 
-    /// Adds a workflow. No account — nil or a zero id — leaves HEY to pick your first.
+    /// Adds a workflow. No account — nil or a zero id — leaves HEY to pick your first. HEY answers
+    /// it with a redirect to `/workflows`, which is the success.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and is not
+    /// followed.
     public func create(name: String, accountId: Int? = nil) async throws {
         var fields = [("workflow[name]", name)]
         if let accountId, accountId != 0 { fields.append(("account_id", String(accountId))) }
-        var operation = client.form(.post, "/workflows")
+        var operation = client.form(.post, "/workflows", success: .redirectsTo("/workflows"))
         operation.info = writeInfo(service: "Workflows", operation: "CreateWorkflow", resourceType: "workflow")
         operation.form(fields)
         try await client.sendVoid(operation)
     }
 
-    /// Renames a workflow.
+    /// Renames a workflow. HEY answers it with a redirect to the workflow,
+    /// `/workflows/{workflowId}`, which is the success.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and is not
+    /// followed.
     public func update(workflowId: Int, name: String) async throws {
-        var operation = client.form(.patch, "/workflows/\(workflowId)")
+        var operation = client.form(.patch, "/workflows/\(workflowId)", success: .redirectsTo("/workflows/\(workflowId)"))
         operation.info = writeInfo(service: "Workflows", operation: "UpdateWorkflow", resourceType: "workflow", resourceId: workflowId)
         operation.form([("workflow[name]", name)])
         try await client.sendVoid(operation)
     }
 
-    /// Throws a workflow away.
+    /// Throws a workflow away. HEY answers it with a redirect to `/workflows`, which is the
+    /// success.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and is not
+    /// followed.
     public func delete(workflowId: Int) async throws {
-        var operation = client.form(.delete, "/workflows/\(workflowId)")
+        var operation = client.form(.delete, "/workflows/\(workflowId)", success: .redirectsTo("/workflows"))
         operation.info = writeInfo(service: "Workflows", operation: "DeleteWorkflow", resourceType: "workflow", resourceId: workflowId)
         try await client.sendVoid(operation)
     }
 
     /// Adds a column to a workflow. HEY names it "Untitled"; rename it with
-    /// ``updateStage(workflowId:stageId:name:)``.
+    /// ``updateStage(workflowId:stageId:name:)``. HEY answers it with a 2xx (a 204), which is the
+    /// success; it is asked for with `Accept: */*`, since a browser's `Accept` gets a 406 from an
+    /// action that answers only JSON and Turbo Streams. Any redirect (HEY's account guards send a
+    /// write to an account page before it runs) is an API error carrying the status and request id,
+    /// and is not followed.
     public func createStage(workflowId: Int) async throws {
-        var operation = client.form(.post, "/workflows/\(workflowId)/stages")
+        var operation = client.form(.post, "/workflows/\(workflowId)/stages", success: .answersDocument())
+        operation.accept = "*/*"
         operation.info = writeInfo(
             service: "Workflows", operation: "CreateWorkflowStage", resourceType: "workflow_stage", resourceId: workflowId)
         operation.form([])
         try await client.sendVoid(operation)
     }
 
-    /// Renames a workflow column.
+    /// Renames a workflow column. HEY answers it with a redirect to the column,
+    /// `/workflows/{workflowId}/stages/{stageId}`, which is the success.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and is not
+    /// followed.
     public func updateStage(workflowId: Int, stageId: Int, name: String) async throws {
-        var operation = client.form(.patch, "/workflows/\(workflowId)/stages/\(stageId)")
+        var operation = client.form(
+            .patch, "/workflows/\(workflowId)/stages/\(stageId)", success: .redirectsTo("/workflows/\(workflowId)/stages/\(stageId)"))
         operation.info = writeInfo(
             service: "Workflows", operation: "UpdateWorkflowStage", resourceType: "workflow_stage", resourceId: stageId)
         operation.form([("workflow_stage[name]", name)])
         try await client.sendVoid(operation)
     }
 
-    /// Removes a workflow column.
+    /// Removes a workflow column. HEY answers it with a 2xx (a 204), which is the success; it is
+    /// asked for with `Accept: */*`, as ``createStage(workflowId:)`` is. Any redirect (HEY's
+    /// account guards send a write to an account page before it runs) is an API error carrying the
+    /// status and request id, and is not followed.
     public func deleteStage(workflowId: Int, stageId: Int) async throws {
-        var operation = client.form(.delete, "/workflows/\(workflowId)/stages/\(stageId)")
+        var operation = client.form(.delete, "/workflows/\(workflowId)/stages/\(stageId)", success: .answersDocument())
+        operation.accept = "*/*"
         operation.info = writeInfo(
             service: "Workflows", operation: "DeleteWorkflowStage", resourceType: "workflow_stage", resourceId: stageId)
         try await client.sendVoid(operation)
@@ -164,11 +190,17 @@ extension WorkflowsService {
     /// requests on its own. Both requests go quiet inside one operation, so the hooks hear
     /// `Workflows.CreateWorkflowStaging` once, as they do in Go and Rust, and hear it end only
     /// once the stage is selected — with the failure, when selecting it fails.
+    ///
+    /// Each request succeeds on its own redirect, not followed: adding the topic on one to
+    /// `/topics/{topicId}/workflows` (or `/topics/{topicId}`, HEY's mobile answer), selecting the
+    /// stage on one to `/topics/{topicId}/workflows`. Any other answer, a redirect anywhere else
+    /// included (HEY's account guards send a write to an account page before it runs), is an API
+    /// error carrying the status and request id, and is not followed.
     public func stageTopic(topicId: Int, workflowId: Int, stageId: Int) async throws {
         let info = writeInfo(service: "Workflows", operation: "CreateWorkflowStaging", resourceType: "workflow_staging", resourceId: topicId)
         try await client.asOperation(info) {
             var operation = try client.operation(Routes.createWorkflowStaging, [topicId, workflowId])
-            operation.formRepresentation()
+            operation.submitsForm(topicWorkflowsAnswer(topicId))
             operation.quiet()
             try await client.sendVoid(operation)
             try await moveToStage(topicId: topicId, workflowId: workflowId, stageId: stageId, info: nil)
@@ -177,15 +209,24 @@ extension WorkflowsService {
 
     /// Moves a staged topic to another stage of its workflow. The generated
     /// ``moveStaging(topicId:workflowId:body:)`` sends the same request as JSON, which HEY's own
-    /// apps do not; this one sends the form they do.
+    /// apps do not; this one sends the form they do. HEY answers it with a redirect to
+    /// `/topics/{topicId}/workflows`, which is the success.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and is not
+    /// followed.
     public func moveTopicToStage(topicId: Int, workflowId: Int, stageId: Int) async throws {
         let info = writeInfo(service: "Workflows", operation: "MoveWorkflowStaging", resourceType: "workflow_staging", resourceId: topicId)
         try await moveToStage(topicId: topicId, workflowId: workflowId, stageId: stageId, info: info)
     }
 
-    /// Takes a topic back off a workflow.
+    /// Takes a topic back off a workflow. HEY answers it with a redirect to
+    /// `/topics/{topicId}/workflows` (or `/topics/{topicId}`, HEY's mobile answer), which is the
+    /// success.
+    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and is not
+    /// followed.
     public func unstageTopic(topicId: Int, workflowId: Int) async throws {
-        var operation = client.form(.delete, "/topics/\(topicId)/workflows/\(workflowId)/stagings")
+        var operation = client.form(.delete, "/topics/\(topicId)/workflows/\(workflowId)/stagings", success: topicWorkflowsAnswer(topicId))
         operation.info = writeInfo(
             service: "Workflows", operation: "DeleteWorkflowStaging", resourceType: "workflow_staging", resourceId: topicId)
         try await client.sendVoid(operation)
@@ -197,11 +238,17 @@ extension WorkflowsService {
     /// request inside an operation already running.
     private func moveToStage(topicId: Int, workflowId: Int, stageId: Int, info: OperationInfo?) async throws {
         var operation = try client.operation(Routes.moveWorkflowStaging, [topicId, workflowId])
-        operation.formRepresentation()
+        operation.submitsForm(.redirectsTo("/topics/\(topicId)/workflows"))
         operation.form([("workflow_staging[workflow_stage_id]", String(stageId))])
         if let info { operation.info = info } else { operation.quiet() }
         try await client.sendVoid(operation)
     }
+}
+
+/// What adding a topic to a workflow, or taking it off, succeeds with: a redirect to the topic's
+/// workflows, or to the topic itself for HEY's mobile apps.
+private func topicWorkflowsAnswer(_ topicId: Int) -> FormSuccess {
+    .redirectsTo("/topics/\(topicId)/workflows", "/topics/\(topicId)")
 }
 
 /// The workflow a row names. A row too short to carry a name, or whose first column is no id, is

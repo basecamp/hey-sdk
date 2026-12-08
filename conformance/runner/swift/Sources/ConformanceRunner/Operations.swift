@@ -557,6 +557,40 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
             listEmailAddress: body.string("list_email_address"), filename: body.string("filename"),
             csv: Data(body.string("csv").utf8))
         return .unit
+    // The form conveniences, each taking only its own success answer as success.
+    case "CreateSnippet":
+        try await client.snippets.create(name: body.string("name"), content: body.string("content"))
+        return .unit
+    case "UndoBulkReplySend":
+        try await client.bulkReplies.undo(bulkReplyId: path.int("bulkReplyId"))
+        return .unit
+    case "CreateTopicCollecting":
+        try await client.collections.addTopic(topicId: path.int("topicId"), collectionId: path.int("collectionId"))
+        return .unit
+    case "UpdateWorkflow":
+        try await client.workflows.update(workflowId: path.int("workflowId"), name: body.string("name"))
+        return .unit
+    case "UpdateWorkflowStage":
+        try await client.workflows.updateStage(workflowId: path.int("workflowId"), stageId: path.int("stageId"), name: body.string("name"))
+        return .unit
+    case "DeleteWorkflowStaging":
+        try await client.workflows.unstageTopic(topicId: path.int("topicId"), workflowId: path.int("workflowId"))
+        return .unit
+    case "CreateWorkflowStage":
+        try await client.workflows.createStage(workflowId: path.int("workflowId"))
+        return .unit
+    case "UpdateTimeTrackCategory":
+        try await client.timeTracks.updateCategory(categoryId: path.int("categoryId"), title: body.string("title"))
+        return .unit
+    case "UpdateWorldPost":
+        try await client.world.updatePost(token: body.string("token"), subject: body.string("subject"), content: body.string("content"))
+        return .unit
+    case "DeleteWorldPost":
+        try await client.world.deletePost(token: body.string("token"))
+        return .unit
+    case "CreateClip":
+        try await client.clips.create(entryId: body.int("entry_id"), content: body.string("content"))
+        return .unit
     default:
         throw unknown(testCase.operation)
     }

@@ -631,6 +631,51 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
             client.world.importSubscribers(body.string("list_email_address"), body.string("filename"), body.string("csv").encodeToByteArray())
             Outcome.Unit
         }
+        // The form writes, each taking only its own success answer (form-success.json).
+        "CreateSnippet" -> {
+            client.snippets.create(body.string("name"), body.string("content"))
+            Outcome.Unit
+        }
+        "UndoBulkReplySend" -> {
+            client.bulkReplies.undo(path.int64("bulkReplyId"))
+            Outcome.Unit
+        }
+        "CreateTopicCollecting" -> {
+            client.collections.addTopic(path.int64("topicId"), path.int64("collectionId"))
+            Outcome.Unit
+        }
+        "UpdateWorkflow" -> {
+            client.workflows.update(path.int64("workflowId"), body.string("name"))
+            Outcome.Unit
+        }
+        "UpdateWorkflowStage" -> {
+            client.workflows.updateStage(path.int64("workflowId"), path.int64("stageId"), body.string("name"))
+            Outcome.Unit
+        }
+        "DeleteWorkflowStaging" -> {
+            client.workflows.unstageTopic(path.int64("topicId"), path.int64("workflowId"))
+            Outcome.Unit
+        }
+        "CreateWorkflowStage" -> {
+            client.workflows.createStage(path.int64("workflowId"))
+            Outcome.Unit
+        }
+        "UpdateTimeTrackCategory" -> {
+            client.timeTracks.updateCategory(path.int64("categoryId"), body.string("title"))
+            Outcome.Unit
+        }
+        "UpdateWorldPost" -> {
+            client.world.updatePost(body.string("token"), body.string("subject"), body.string("content"))
+            Outcome.Unit
+        }
+        "DeleteWorldPost" -> {
+            client.world.deletePost(body.string("token"))
+            Outcome.Unit
+        }
+        "CreateClip" -> {
+            client.clips.create(body.int64("entry_id"), body.string("content"))
+            Outcome.Unit
+        }
         else -> unknown(case.operation)
     }
 }

@@ -14,15 +14,17 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use support::{builder, client};
 
 /// The redirect lands on the sharing panel rather than carrying the link, so publishing
-/// posts the form and then reads the publication back. The read-back is quiet, so the hooks
-/// hear one `CreateTopicPublication` and see both requests it took, the way Go's
-/// un-instrumented read does.
+/// posts the form and then reads the publication back. Both requests are quiet inside the
+/// one operation, so the hooks hear one `CreateTopicPublication`, see both requests it took,
+/// and hear it end after the read-back, the way Go's instrumented pair does.
 #[tokio::test]
 async fn publishing_a_thread_reads_the_public_link_back_under_the_operation_that_asked_for_it() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/topics/5/publication"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/topics/5"))
+        .respond_with(
+            ResponseTemplate::new(302).insert_header("Location", "/topics/5/publication/edit"),
+        )
         .mount(&server)
         .await;
     Mock::given(method("GET"))
@@ -59,8 +61,8 @@ async fn publishing_a_thread_reads_the_public_link_back_under_the_operation_that
         [
             "start Publications.CreateTopicPublication publication Some(5)",
             "request POST /topics/5/publication",
-            "end Publications.CreateTopicPublication",
             "request GET /topics/5/publication.json",
+            "end Publications.CreateTopicPublication",
         ]
     );
 }

@@ -1,5 +1,6 @@
 package com.basecamp.hey.services
 
+import com.basecamp.hey.FormSuccess
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.HeyException
 import com.basecamp.hey.Method
@@ -9,6 +10,7 @@ import com.basecamp.hey.generated.models.Recording
 import com.basecamp.hey.generated.models.UpdateTimeTrackPayload
 import com.basecamp.hey.generated.models.UpdateTimeTrackRequestContent
 import com.basecamp.hey.json
+import com.basecamp.hey.submitForm
 import com.basecamp.hey.writeInfo
 import kotlin.time.Clock
 import com.basecamp.hey.generated.services.TimeTracksService as GeneratedTimeTracksService
@@ -65,27 +67,45 @@ class TimeTracksService(client: HeyClient) : GeneratedTimeTracksService(client) 
         client.sendUnit(operation)
     }
 
-    /** Adds a category to file tracks under. */
+    /**
+     * Adds a category to file tracks under. HEY answers it with a redirect to the categories,
+     * `/calendar/time_tracks/categories`, which is the success.
+     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
+     * request id, and is not followed.
+     */
     suspend fun createCategory(title: String) {
-        val operation = client.form(Method.POST, "/calendar/time_tracks/categories")
+        val operation = client.form(Method.POST, CATEGORIES)
         operation.info(writeInfo("TimeTracks", "CreateTimeTrackCategory", "category"))
         operation.form(listOf("category[title]" to title))
-        client.sendUnit(operation)
+        client.submitForm(operation, FormSuccess.redirectsTo(CATEGORIES))
     }
 
-    /** Renames a category. */
+    /**
+     * Renames a category. HEY answers it with a redirect to the category,
+     * `/calendar/time_tracks/categories/{categoryId}`, which is the success.
+     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
+     * request id, and is not followed.
+     */
     suspend fun updateCategory(categoryId: Long, title: String) {
-        val operation = client.form(Method.PATCH, "/calendar/time_tracks/categories/$categoryId")
+        val operation = client.form(Method.PATCH, "$CATEGORIES/$categoryId")
         operation.info(writeInfo("TimeTracks", "UpdateTimeTrackCategory", "category", categoryId))
         operation.form(listOf("category[title]" to title))
-        client.sendUnit(operation)
+        client.submitForm(operation, FormSuccess.redirectsTo("$CATEGORIES/$categoryId"))
     }
 
-    /** Removes a category. The tracks filed under it stay, uncategorized. */
+    /**
+     * Removes a category. The tracks filed under it stay, uncategorized. HEY answers it with a
+     * redirect to the categories, `/calendar/time_tracks/categories`, which is the success.
+     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
+     * request id, and is not followed.
+     */
     suspend fun deleteCategory(categoryId: Long) {
-        val operation = client.form(Method.DELETE, "/calendar/time_tracks/categories/$categoryId")
+        val operation = client.form(Method.DELETE, "$CATEGORIES/$categoryId")
         operation.info(writeInfo("TimeTracks", "DeleteTimeTrackCategory", "category", categoryId))
-        client.sendUnit(operation)
+        client.submitForm(operation, FormSuccess.redirectsTo(CATEGORIES))
     }
 
     /**
@@ -101,3 +121,6 @@ class TimeTracksService(client: HeyClient) : GeneratedTimeTracksService(client) 
         return client.execute(operation) { it.body }
     }
 }
+
+/** The time-track categories, where HEY sends a category it made or removed. */
+private const val CATEGORIES = "/calendar/time_tracks/categories"
