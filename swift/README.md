@@ -138,8 +138,8 @@ Foundation's calendar nor the standard library's protocol.
 
 ### Form-backed writes
 
-Parts of HEY have no JSON surface: they are browser forms that answer a redirect. The calendar
-event update is one, and the SDK covers it; for an endpoint nothing covers, `client.form` builds
+Parts of HEY have no JSON surface: they are browser forms that answer a redirect. Creating a
+workflow is one, and the SDK covers it; for an endpoint nothing covers, `client.form` builds
 the request — the path as written, a browser's `Accept`, the redirect captured rather than
 followed, never retried — and `client.sendForm` sends it:
 
@@ -148,8 +148,23 @@ var operation = client.form(.post, "/workflows")
 operation.info = writeInfo(service: "Workflows", operation: "CreateWorkflow", resourceType: "workflow")
 operation.form([("workflow[name]", "Launch")])
 let answer = try await client.sendForm(operation)
-let workflowId = try answer.extractId()     // the rightmost number in the redirect's Location
+// HEY answers a created workflow with a 303 to /workflows; anything else, an account guard's
+// /accounts/{id}/reactivation/new included, is not a created workflow.
+let path = answer.location.flatMap { URLComponents(string: $0)?.path }
+let created = (302...303).contains(answer.status) && (path == "/workflows" || path == "/workflows/")
+if !created {
+    print("HEY answered \(answer.status) to \(path ?? "no Location"): the workflow could not be confirmed as created")
+}
 ```
+
+(`client.workflows.create` does this for you; the raw form is for an endpoint the SDK does not
+cover.)
+
+`sendForm` hands back any 302 or 303: it knows nothing of the write's success. HEY's account
+guards answer every write with a 303 to an account page (`/accounts/{id}/reactivation/new`,
+`/accounts/{id}/closed`, ...) before the action runs, so check `answer.location` against the
+write's own destination before taking it for done. The SDK's own form conveniences each take
+only their write's own success answer.
 
 The model describes none of those paths, so say what the call means with `writeInfo` before
 sending it, or the hooks only hear that something raw went out.

@@ -401,20 +401,21 @@ func (s *CalendarEventsService) Create(ctx context.Context, params CreateCalenda
 }
 
 // recordingFromFormResponse reads the recording a JSON write answers with. The write is a
-// 2xx by then (submitForm refused anything else), so an answer with no recording in it is
-// one whose body did not arrive.
+// 2xx by then (submitForm refused anything else), so an answer with no recording in it (an
+// empty body, or a JSON null) is one whose body did not arrive, and one that will not decode
+// is no recording either: both are API errors carrying HEY's status and request id.
 func recordingFromFormResponse(resp *FormResponse) (*generated.Recording, error) {
 	if resp.BodyErr != nil {
 		return nil, resp.BodyErr
 	}
-	if len(resp.Body) == 0 {
-		apiErr := ErrAPI(resp.StatusCode, fmt.Sprintf("HEY answered HTTP %d with no recording", resp.StatusCode))
-		apiErr.RequestID = resp.RequestID
-		return nil, apiErr
+	var recording *generated.Recording
+	if len(resp.Body) > 0 {
+		if err := json.Unmarshal([]byte(resp.Body), &recording); err != nil {
+			return nil, formDocumentError(resp, fmt.Sprintf("HEY answered HTTP %d with a recording that will not decode", resp.StatusCode), err)
+		}
 	}
-	recording := &generated.Recording{}
-	if err := json.Unmarshal([]byte(resp.Body), recording); err != nil {
-		return nil, fmt.Errorf("failed to decode the recording: %w", err)
+	if recording == nil {
+		return nil, formDocumentError(resp, fmt.Sprintf("HEY answered HTTP %d with no recording", resp.StatusCode), nil)
 	}
 	return recording, nil
 }

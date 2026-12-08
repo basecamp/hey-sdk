@@ -329,3 +329,71 @@ func TestFormConveniences_DeclareTheirSuccess(t *testing.T) {
 		}
 	}
 }
+
+// A 2xx whose document is not the write's answer (a JSON null, a body that will not decode,
+// an extension naming no contact) is an API error carrying HEY's status and request id, and
+// the hooks hear the operation end with it.
+func TestFormWrites_A2xxWithoutTheDocumentIsAnAPIError(t *testing.T) {
+	writes := []struct {
+		name   string
+		status int
+		call   func(*Client) error
+	}{
+		{"CalendarEvents.Create", http.StatusCreated, func(c *Client) error {
+			recording, err := c.CalendarEvents().Create(context.Background(), CreateCalendarEventParams{CalendarID: 1, Title: "Meeting", StartsAt: "2026-04-06", AllDay: true})
+			if recording != nil {
+				t.Errorf("expected no recording, got %+v", recording)
+			}
+			return err
+		}},
+		{"CalendarEvents.Update", http.StatusOK, func(c *Client) error {
+			recording, err := c.CalendarEvents().Update(context.Background(), 99, UpdateCalendarEventParams{})
+			if recording != nil {
+				t.Errorf("expected no recording, got %+v", recording)
+			}
+			return err
+		}},
+		{"CalendarEvents.UpdateOccurrence", http.StatusOK, func(c *Client) error {
+			occurrence := EventOccurrence{EventID: 99, Date: time.Date(2026, 4, 6, 0, 0, 0, 0, time.UTC)}
+			recording, err := c.CalendarEvents().UpdateOccurrence(context.Background(), occurrence, OccurrenceScopeThisEvent, UpdateCalendarEventOccurrenceParams{})
+			if recording != nil {
+				t.Errorf("expected no recording, got %+v", recording)
+			}
+			return err
+		}},
+		{"Extenzions.Create", http.StatusCreated, func(c *Client) error {
+			extenzion, err := c.Extenzions().Create(context.Background(), 1, CreateExtenzionParams{Name: "sales"})
+			if extenzion != nil {
+				t.Errorf("expected no extension, got %+v", extenzion)
+			}
+			return err
+		}},
+	}
+	for _, write := range writes {
+		for _, body := range []string{"null", "{not json", `{"name": "sales", "app_url": "https://app.hey.com/contacts/all"}`} {
+			if strings.Contains(body, "app_url") && !strings.HasPrefix(write.name, "Extenzions") {
+				continue
+			}
+			hooks := &failedOps{}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("X-Request-Id", "req-form-doc")
+				w.WriteHeader(write.status)
+				_, _ = w.Write([]byte(body))
+			}))
+			client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"}, WithMaxRetries(0), WithHooks(hooks))
+			err := write.call(client)
+			server.Close()
+			var apiErr *Error
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("%s %s: expected an *Error, got %v", write.name, body, err)
+			}
+			if apiErr.Code != CodeAPI || apiErr.HTTPStatus != write.status || apiErr.RequestID != "req-form-doc" || apiErr.Retryable {
+				t.Errorf("%s %s: expected a non-retryable api_error with status %d and the request id, got %+v", write.name, body, write.status, apiErr)
+			}
+			if len(hooks.ends) != 1 || hooks.ends[0] != err {
+				t.Errorf("%s %s: expected the hooks to hear the operation end with %v, heard %v", write.name, body, err, hooks.ends)
+			}
+		}
+	}
+}

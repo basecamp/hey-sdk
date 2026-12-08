@@ -177,8 +177,8 @@ their value with `expose()`.
 
 ### Form-backed writes
 
-Parts of HEY have no JSON surface: they are browser forms that answer a redirect. The
-calendar event update is one, and the SDK covers it; for an endpoint nothing covers,
+Parts of HEY have no JSON surface: they are browser forms that answer a redirect. Creating a
+workflow is one, and the SDK covers it; for an endpoint nothing covers,
 `client.form` builds the request — the path as written, a browser's `Accept`, the redirect
 captured rather than followed, never retried — and `client.sendForm` sends it:
 
@@ -191,7 +191,7 @@ val answer = client.sendForm(operation)
 // /accounts/{id}/reactivation/new included, is not a created workflow.
 val path = answer.location?.let { Url(it).encodedPath.trimEnd('/') }
 check(answer.status in 302..303 && path == "/workflows") {
-    "HEY answered ${answer.status} to ${answer.location}: the workflow was not created"
+    "HEY answered ${answer.status} to ${path ?: "no Location"}: the workflow could not be confirmed as created"
 }
 ```
 

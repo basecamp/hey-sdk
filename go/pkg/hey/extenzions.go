@@ -164,7 +164,8 @@ func (s *ExtenzionsService) Delete(ctx context.Context, accountID int64, extID i
 
 // extenzionFromFormResponse reads the extenzion a JSON write answers with. The write is a 2xx
 // by then (submitForm refused anything else); one whose body did not arrive answers nil, as
-// a write that took effect but cannot be read back.
+// a write that took effect but cannot be read back. A body that will not decode, or names no
+// contact, is an API error carrying HEY's status and request id.
 //
 // The payload's own id is the Extenzion record's, while every write endpoint takes the
 // contact's — so the id comes out of app_url, the way List reads it out of navigation.
@@ -178,12 +179,12 @@ func extenzionFromFormResponse(resp *FormResponse) (*Extenzion, error) {
 		AppURL string `json:"app_url"`
 	}
 	if err := json.Unmarshal([]byte(resp.Body), &payload); err != nil {
-		return nil, fmt.Errorf("failed to decode the extension: %w", err)
+		return nil, formDocumentError(resp, fmt.Sprintf("HEY answered HTTP %d with an extension that will not decode", resp.StatusCode), err)
 	}
 
 	id, err := contactIDFromURL(payload.AppURL)
 	if err != nil {
-		return nil, err
+		return nil, formDocumentError(resp, fmt.Sprintf("HEY answered HTTP %d with an extension naming no contact", resp.StatusCode), err)
 	}
 	return &Extenzion{ID: id, Name: payload.Name, AppURL: payload.AppURL}, nil
 }

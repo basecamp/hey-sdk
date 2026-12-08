@@ -199,8 +199,8 @@ if changes.full_sync_required {
 ### Form-backed writes
 
 Workflows, collections, snippets, clips, publications, HEY World and the calendar writes have
-no JSON surface: HEY serves them only as browser forms that answer a redirect. The services
-cover them, so a caller does not have to know:
+no JSON surface: HEY serves them only as browser forms, most of which answer a redirect. The
+services cover them, so a caller does not have to know:
 
 ```rust
 use hey_sdk::services::CreateCollectionParams;
@@ -227,8 +227,21 @@ let mut operation = client.form(Method::POST, "/workflows")?;
 operation.info(write_info("Workflows", "CreateWorkflow", "workflow", None));
 operation.form(&[("workflow[name]", "Launch")]);
 let created = client.send_form(operation).await?;
-let workflow_id = created.extract_id()?;         // out of the redirect's Location
+// HEY answers a created workflow with a 303 to /workflows; anything else, an account guard's
+// /accounts/{id}/reactivation/new included, is not a created workflow. Its Location is often
+// absolute, so resolve it and compare only the path.
+let landed = created
+    .location
+    .as_deref()
+    .and_then(|location| url::Url::parse("https://app.hey.com/").ok()?.join(location).ok());
+let path = landed.as_ref().map(|url| url.path().trim_end_matches('/'));
+if path != Some("/workflows") {
+    return Err(hey_sdk::Error::api(created.status.as_u16(), "the workflow could not be confirmed as created"));
+}
 ```
+
+(`client.workflows().create` does this for you; the raw form is for an endpoint the SDK does not
+cover.)
 
 The model describes none of these paths, so `write_info` is what the call tells the hooks it
 is; without it they only hear that something raw went out.

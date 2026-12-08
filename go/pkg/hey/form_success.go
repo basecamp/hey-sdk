@@ -161,6 +161,15 @@ func (c *Client) submitForm(ctx context.Context, method, path string, values url
 	return checkFormAnswer(resp, want)
 }
 
+// formDocumentError is the API error for a 2xx form answer that does not carry the document
+// the write answers with: HEY's status and request id, not retryable, with the cause kept.
+func formDocumentError(resp *FormResponse, msg string, cause error) *Error {
+	apiErr := ErrAPI(resp.StatusCode, msg)
+	apiErr.RequestID = resp.RequestID
+	apiErr.Cause = cause
+	return apiErr
+}
+
 // submitMultipart is submitForm for a multipart upload.
 func (c *Client) submitMultipart(ctx context.Context, path, contentType string, body []byte, want formSuccess) (*FormResponse, error) {
 	resp, err := c.doBodyRequest(ctx, "POST", path, contentType, body)

@@ -195,7 +195,7 @@ fn extenzion_from_form_response(answered: &Response) -> Result<Option<Extenzion>
     if answered.body.is_empty() {
         Ok(None)
     } else {
-        let payload: ExtenzionPayload = serde_json::from_slice(&answered.body)?;
+        let payload: ExtenzionPayload = answered.json()?;
         let app_url = payload.app_url.unwrap_or_default();
         let id = contact_id_from_url(&app_url)?
             .ok_or_else(|| Error::api(0, format!("no contact id in {app_url:?}")))?;
