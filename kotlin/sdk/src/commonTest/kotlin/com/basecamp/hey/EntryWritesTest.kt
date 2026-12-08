@@ -159,10 +159,9 @@ class EntryWritesTest {
                 }
                 assertEquals(code, error.httpStatus, location)
                 assertFalse(error.retryable, location)
-                if (code == 302 || code == 303) {
-                    assertEquals("req-send", error.requestId, location)
-                    assertTrue("did not send" in error.message!!, "$location: ${error.message}")
-                }
+                assertEquals("req-send", error.requestId, location)
+                // A 307 or 308 is refused before it reaches the send, as for sendDraft.
+                if (code == 302 || code == 303) assertTrue("did not send" in error.message!!, "$location: ${error.message}")
                 assertEquals(1, hey.requests.size, "$location: the redirect is not followed")
                 val name = if (reply) "Entries.CreateReply" else "Messages.CreateMessage"
                 assertEquals(listOf("$name:api_error"), log.ended, "the hooks hear the error the caller gets")
@@ -184,7 +183,7 @@ class EntryWritesTest {
             val error = assertFailsWith<HeyException.Api> {
                 replied.client().entries.reply(70, ReplyContent(actingSenderId = 5, content = "c", to = listOf("world@hey.com")))
             }
-            assertEquals(code, error.httpStatus, "$location: a reply is never published to HEY World")
+            assertEquals(code, error.httpStatus, "$location: HEY's answer to a reply never names a HEY World post")
             assertEquals(1, replied.requests.size)
         }
     }
@@ -212,11 +211,12 @@ class EntryWritesTest {
 
     @Test
     fun aRenameRedirectedToTheTopicItWasMergedIntoRenamedNothing() = runTest {
-        val hey = mockHey(status(303, headers = mapOf("Location" to "/topics/10")), ok("""{"id":10}"""))
+        val hey = mockHey(status(303, headers = mapOf("Location" to "/topics/10", "X-Request-Id" to "req-rename")), ok("""{"id":10}"""))
         val error = assertFailsWith<HeyException> {
             hey.client().topics.rename(9, RenameTopicRequestContent(topic = TopicNamePayload(name = "New name")))
         }
         assertEquals(303, error.httpStatus)
+        assertEquals("req-rename", error.requestId)
         assertEquals(1, hey.requests.size, "the redirect is not followed")
     }
 

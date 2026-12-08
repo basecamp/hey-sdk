@@ -4449,6 +4449,29 @@ func TestWorldService_ImportSubscribers(t *testing.T) {
 	}
 }
 
+// HEY sends a file it refuses back to the upload form, and an account it holds back to a page
+// of its own: neither is an import, and each is an error with its status and request id.
+func TestWorldService_ImportSubscribersRefusedIsAnError(t *testing.T) {
+	for _, location := range []string{
+		"/world/lists/david@example.com/imports/new",
+		"/accounts/5/family_reactivations/new",
+		"/world/lists/david@example.com/imports",
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Location", location)
+			w.Header().Set("X-Request-Id", "req-import")
+			w.WriteHeader(http.StatusSeeOther)
+		}))
+		client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"}, WithMaxRetries(0))
+		err := client.World().ImportSubscribers(context.Background(), "david@example.com", "subscribers", []byte("email_address\n"))
+		server.Close()
+		apiErr := AsError(err)
+		if err == nil || apiErr.Code != CodeAPI || apiErr.HTTPStatus != http.StatusSeeOther || apiErr.RequestID != "req-import" {
+			t.Errorf("%s: expected an API error with status 303 and its request id, got %v", location, err)
+		}
+	}
+}
+
 // HEY reads the reminder list matching the event's all-day flag as it stands after the
 // write and unschedules the reminders when that list is absent. An update that says nothing
 // about the flag sends the durations under both lists, so an all-day event's reminders

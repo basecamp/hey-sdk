@@ -127,6 +127,8 @@ type FormResponse struct {
 	// .json path answer the created resource here instead of redirecting. It is a string
 	// rather than a byte slice so a FormResponse stays comparable.
 	Body string
+	// RequestID is the X-Request-Id HEY sent with a redirect, for an error that refuses it.
+	RequestID string
 	// BodyErr is set, as on Response, when a 2xx answer's body could not be read in full.
 	// The request took effect and Body is empty. It is always a *BodyReadError, a pointer,
 	// so a FormResponse stays comparable.
@@ -924,6 +926,7 @@ func (c *Client) sendBodyRequest(ctx context.Context, method, reqURL, contentTyp
 		return &FormResponse{
 			Location:   location,
 			StatusCode: resp.StatusCode,
+			RequestID:  resp.Header.Get("X-Request-Id"),
 		}, nil
 
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:

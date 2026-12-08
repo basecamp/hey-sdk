@@ -2,6 +2,7 @@ package com.basecamp.hey
 
 import com.basecamp.hey.services.WORLD_ADDRESS
 import com.basecamp.hey.services.importFilename
+import com.basecamp.hey.services.isSubscriberImport
 import com.basecamp.hey.services.postToken
 import com.basecamp.hey.services.subscriberImportBody
 import com.basecamp.hey.services.world
@@ -102,6 +103,27 @@ class WorldServiceTest {
         assertEquals(listOf("World.ImportWorldSubscribers:world_list:true:null"), log.started)
     }
 
+    /**
+     * HEY sends a file it refuses back to the upload form, and an account it holds back to a page
+     * of its own: neither is an import, and each is an error with its status and request id.
+     */
+    @Test
+    fun anImportRedirectedAnywhereButTheImportIsAnError() = runTest {
+        for (location in listOf(
+            "/world/lists/david@example.com/imports/new",
+            "/accounts/5/family_reactivations/new",
+            "/world/lists/david@example.com/imports",
+        )) {
+            val hey = mockHey(status(303, headers = mapOf("Location" to location, "X-Request-Id" to "req-import")))
+            val error = assertFailsWith<HeyException.Api>(location) {
+                hey.client().world.importSubscribers("david@example.com", "", "email_address\n".encodeToByteArray())
+            }
+            assertEquals(303, error.httpStatus, location)
+            assertEquals("req-import", error.requestId, location)
+            assertEquals(1, hey.requests.size, location)
+        }
+    }
+
     @Test
     fun anImportWithoutACsvNameGetsOne() {
         assertEquals("subscribers.csv", importFilename(""))
@@ -110,6 +132,15 @@ class WorldServiceTest {
         assertEquals("PEOPLE.CSV.csv", importFilename("PEOPLE.CSV"), "the suffix check is case-sensitive, as Go's is")
         val (_, body) = subscriberImportBody("say \"hi\"\\now", ByteArray(0))
         assertTrue(body.decodeToString().contains("filename=\"say \\\"hi\\\"\\\\now.csv\""), "a quote or backslash in the name is escaped rather than ending the field")
+    }
+
+    @Test
+    fun onlyTheImportsOwnPathIsAnImport() {
+        assertTrue(isSubscriberImport("/world/lists/david@example.com/imports/1"))
+        assertTrue(isSubscriberImport("https://app.hey.com/world/lists/david%40example.com/imports/42?x=1"))
+        assertTrue(!isSubscriberImport("/world/lists/david@example.com/imports/new"))
+        assertTrue(!isSubscriberImport("/world/lists/david@example.com/imports/0"))
+        assertTrue(!isSubscriberImport("/world/lists//imports/1"))
     }
 
     @Test

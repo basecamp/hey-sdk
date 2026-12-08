@@ -60,7 +60,7 @@ func TestSendAndReplyRedirectIsNotASend(t *testing.T) {
 	}
 }
 
-// A reply is never published to HEY World, so a redirect to a post is no send of one.
+// HEY's answer to a reply never names a HEY World post, so a redirect to one is no send of it.
 func TestCreateReplyRedirectToAWorldPostIsNotASend(t *testing.T) {
 	client, requests := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Location", "/world/posts/1a2b3c4d")

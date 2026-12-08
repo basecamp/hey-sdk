@@ -10,6 +10,7 @@ use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 
 use crate::client::Client;
 use crate::error::Error;
+use crate::form::FormResponse;
 use crate::http::Method;
 use crate::observability::OperationInfo;
 use crate::services::write_info;
@@ -147,8 +148,46 @@ impl<'a> World<'a> {
             None,
         ));
         operation.multipart(content_type, body);
-        self.client.send_unit(operation).await
+        // The answer is read inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet();
+        let info = operation.info.clone();
+        self.client
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    let response = self.client.execute(operation).await?;
+                    let location = FormResponse::new(&response).location.unwrap_or_default();
+                    if matches!(response.status.as_u16(), 302 | 303)
+                        && is_subscriber_import(&location)
+                    {
+                        Ok(())
+                    } else {
+                        let error = Error::api(
+                            response.status.as_u16(),
+                            "HEY did not import the subscribers: it answered with something other than the import, as it does for a file it refuses",
+                        );
+                        Err(match response.header("x-request-id") {
+                            Some(request_id) => error.with_request_id(request_id),
+                            None => error,
+                        })
+                    }
+                }),
+            )
+            .await
     }
+}
+
+/// Whether `location` is the import HEY made of a list's subscribers,
+/// `/world/lists/{list}/imports/{id}`. The upload form, `/imports/new`, is where it sends a
+/// file it refuses.
+fn is_subscriber_import(location: &str) -> bool {
+    let Ok(target) = url::Url::parse("https://hey.invalid/").and_then(|base| base.join(location))
+    else {
+        return false;
+    };
+    let segments: Vec<&str> = target.path().trim_matches('/').split('/').collect();
+    matches!(segments.as_slice(), ["world", "lists", list, "imports", id]
+        if !list.is_empty() && id.parse::<i64>().is_ok_and(|id| id > 0))
 }
 
 /// The token out of the location a publish redirected to, as Go's `/world/posts/([0-9a-f]+)`

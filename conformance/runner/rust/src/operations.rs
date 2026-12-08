@@ -1301,6 +1301,17 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
                     .await?,
             )
         }
+        "ImportWorldSubscribers" => {
+            client
+                .world()
+                .import_subscribers(
+                    &string_param(body, "list_email_address"),
+                    &string_param(body, "filename"),
+                    string_param(body, "csv").as_bytes(),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
         operation => Err(Error::usage(format!("unknown operation: {operation}"))),
     }
 }

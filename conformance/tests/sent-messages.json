@@ -445,7 +445,7 @@
   },
   {
     "name": "CreateReply redirected to a HEY World post is no send",
-    "description": "HEY never publishes a reply to HEY World, so a redirect to a post is no answer a reply gets: the reply convenience takes it as an error with its status, as it takes every redirect.",
+    "description": "HEY's answer to a reply never names a HEY World post, so a redirect to one is no answer a reply gets: the reply convenience takes it as an error with its status, as it takes every redirect.",
     "operation": "CreateReply",
     "method": "POST",
     "path": "/entries/{entryId}/replies.json",

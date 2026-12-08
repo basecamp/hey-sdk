@@ -938,9 +938,10 @@ mod tests {
                 assert_eq!(error.code(), ErrorCode::Api, "{case}");
                 assert_eq!(error.http_status(), Some(status), "{case}");
                 assert!(!error.is_retryable(), "{case}");
+                assert_eq!(error.request_id(), Some("req-send"), "{case}");
+                // A 307 or 308 is refused before it reaches the send, as for SendDraft.
                 if matches!(status, 302 | 303) {
                     assert!(error.to_string().contains("did not send"), "{error}");
-                    assert_eq!(error.request_id(), Some("req-send"), "{case}");
                 }
                 assert_eq!(server.received_requests().await.unwrap().len(), 1, "{case}");
             }
@@ -972,7 +973,7 @@ mod tests {
                 .unwrap();
             assert_eq!(sent, SentMessage::default(), "{status} {location}");
 
-            // A reply is never published to HEY World, so the same redirect is no send of one.
+            // HEY's answer to a reply never names a HEY World post, so the same redirect is no send of it.
             let error = client(&server)
                 .entries()
                 .reply(

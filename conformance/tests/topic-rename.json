@@ -120,6 +120,11 @@
         "type": "errorField",
         "path": "httpStatus",
         "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-rename-redirect"
       }
     ],
     "configOverrides": {

@@ -192,6 +192,37 @@ async fn mock_publish(server: &MockServer, location: &str) {
         .await;
 }
 
+/// HEY sends a file it refuses back to the upload form, and an account it holds back to a page
+/// of its own: neither is an import, and each is an error with its status and request id.
+#[tokio::test]
+async fn an_import_redirected_anywhere_but_the_import_is_an_error() {
+    for location in [
+        "/world/lists/david@example.com/imports/new",
+        "/accounts/5/family_reactivations/new",
+        "/world/lists/david@example.com/imports",
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(
+                ResponseTemplate::new(303)
+                    .insert_header("Location", location)
+                    .insert_header("X-Request-Id", "req-import"),
+            )
+            .mount(&server)
+            .await;
+
+        let error = client(&server)
+            .world()
+            .import_subscribers("david@example.com", "", b"email_address\n")
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Api, "{location}");
+        assert_eq!(error.http_status(), Some(303), "{location}");
+        assert_eq!(error.request_id(), Some("req-import"), "{location}");
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    }
+}
+
 async fn mock_import(server: &MockServer) {
     Mock::given(method("POST"))
         .and(path("/world/lists/david%40example.com/imports"))

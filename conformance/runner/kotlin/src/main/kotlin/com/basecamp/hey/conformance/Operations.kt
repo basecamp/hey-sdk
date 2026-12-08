@@ -74,6 +74,7 @@ import com.basecamp.hey.generated.services.ListStickiesOptions
 import com.basecamp.hey.services.OccurrenceId
 import com.basecamp.hey.services.OccurrenceScope
 import com.basecamp.hey.services.ReplyContent
+import com.basecamp.hey.services.world
 import com.basecamp.hey.generated.services.TrashTopicOptions
 import com.basecamp.hey.generated.services.UnfilePostingsOptions
 import kotlinx.serialization.json.Json
@@ -625,6 +626,10 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
                     ),
                 ),
             )
+        }
+        "ImportWorldSubscribers" -> {
+            client.world.importSubscribers(body.string("list_email_address"), body.string("filename"), body.string("csv").encodeToByteArray())
+            Outcome.Unit
         }
         else -> unknown(case.operation)
     }

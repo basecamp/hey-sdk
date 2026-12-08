@@ -139,8 +139,9 @@ final class EntryWritesTests: XCTestCase {
                         : try await client.messages.send(MessageContent(subject: "s", content: "c", to: ["a@example.com"], actingSenderId: 5)))
                 XCTAssertEqual(error?.httpStatus, code, location)
                 XCTAssertEqual(error?.isRetryable, false, location)
+                XCTAssertEqual(error?.requestId, "req-send", location)
+                // A 307 or 308 is refused before it reaches the send, as for sendDraft.
                 if code == 302 || code == 303 {
-                    XCTAssertEqual(error?.requestId, "req-send", location)
                     XCTAssertTrue(error?.message.contains("did not send") == true, "\(location): \(String(describing: error?.message))")
                 }
                 XCTAssertEqual(hey.requests.count, 1, "\(location): the redirect is not followed")
@@ -162,7 +163,7 @@ final class EntryWritesTests: XCTestCase {
             let replied = mockHey(status(code, nil, [("Location", location)]), ok(#"{"id":77}"#))
             let error = await assertThrowsHeyError(
                 try await replied.client().entries.reply(entryId: 70, reply: ReplyContent(actingSenderId: 5, content: "c", to: ["world@hey.com"])))
-            XCTAssertEqual(error?.httpStatus, code, "\(location): a reply is never published to HEY World")
+            XCTAssertEqual(error?.httpStatus, code, "\(location): HEY's answer to a reply never names a HEY World post")
             XCTAssertEqual(replied.requests.count, 1)
         }
     }
@@ -185,10 +186,11 @@ final class EntryWritesTests: XCTestCase {
     }
 
     func testARenameRedirectedToTheTopicItWasMergedIntoRenamedNothing() async throws {
-        let hey = mockHey(status(303, nil, [("Location", "/topics/10")]), ok(#"{"id":10}"#))
+        let hey = mockHey(status(303, nil, [("Location", "/topics/10"), ("X-Request-Id", "req-rename")]), ok(#"{"id":10}"#))
         let error = await assertThrowsHeyError(
             try await hey.client().topics.rename(topicId: 9, body: RenameTopicRequestContent(topic: TopicNamePayload(name: "New name"))))
         XCTAssertEqual(error?.httpStatus, 303)
+        XCTAssertEqual(error?.requestId, "req-rename")
         XCTAssertEqual(hey.requests.count, 1, "the redirect is not followed")
     }
 

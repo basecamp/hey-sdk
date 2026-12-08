@@ -18,7 +18,7 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     /// A success whose body is empty or does not decode is an empty result, not an error
     /// (heyLenientSuccess). A scheduled reply is a draft with a schedule, answered as one.
     ///
-    /// Every redirect sent nothing: a reply is never published to HEY World. HEY enters the
+    /// Every redirect sent nothing: HEY's answer to a reply never names a HEY World post. HEY enters the
     /// reply as a draft before it delivers it, and one it then keeps unsent (addressed to no one
     /// it could deliver to, the account at its sending limit, or a delivery it could not queue)
     /// is answered with a 303 to the thread with the draft expanded, or to the draft's editor:

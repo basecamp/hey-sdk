@@ -78,15 +78,42 @@ public final class WorldService: BaseService, @unchecked Sendable {
     /// one that does not already end in `.csv` gets it added: HEY reads the import by its
     /// extension.
     ///
+    /// HEY answers an import it made with a redirect to the import,
+    /// `/world/lists/{list}/imports/{id}`. Any other answer imported nothing.
+    ///
     /// - Throws: ``HeyError/usage(message:hint:)`` before anything is sent when `filename`
-    ///   carries a line break.
+    ///   carries a line break; ``HeyError/api(message:httpStatus:retryable:detail:)``, with the
+    ///   status and request id, for any answer but the import, as HEY sends a file it refuses back
+    ///   to the upload form, `/world/lists/{list}/imports/new`.
     public func importSubscribers(listEmailAddress: String, filename: String, csv: Data) async throws {
         let (contentType, body) = try subscriberImportBody(filename: filename, csv: csv)
         var operation = client.form(.post, "/world/lists/\(percentEncodeComponent(listEmailAddress))/imports")
         operation.info = writeInfo(service: "World", operation: "ImportWorldSubscribers", resourceType: "world_list")
         operation.bodyBytes(contentType: contentType, body)
-        try await client.sendVoid(operation)
+        // The answer is read inside the operation, so the hooks hear the error the caller gets.
+        try await client.execute(operation) { response in
+            let location = FormResponse.of(response).location ?? ""
+            guard response.status == 302 || response.status == 303, isSubscriberImport(location) else {
+                throw HeyError.api(
+                    message: "HEY did not import the subscribers: it answered with something other than the import, as it does for a file it refuses",
+                    httpStatus: response.status, retryable: false,
+                    detail: ErrorDetail(requestId: response.header("X-Request-Id")))
+            }
+        }
     }
+}
+
+/// Whether `location` is the import HEY made of a list's subscribers,
+/// `/world/lists/{list}/imports/{id}`. The upload form, `/imports/new`, is where it sends a file it
+/// refuses.
+func isSubscriberImport(_ location: String) -> Bool {
+    guard let resolved = URL(string: location, relativeTo: URL(string: "https://hey.invalid/")),
+        let components = URLComponents(url: resolved.absoluteURL, resolvingAgainstBaseURL: false)
+    else { return false }
+    let segments = components.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
+        .dropFirst().map(String.init)
+    return segments.count == 5 && segments[0] == "world" && segments[1] == "lists" && !segments[2].isEmpty
+        && segments[3] == "imports" && (Int(segments[4]) ?? 0) > 0
 }
 
 extension HeyClient {

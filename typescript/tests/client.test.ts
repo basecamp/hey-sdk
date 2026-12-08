@@ -479,6 +479,26 @@ describe("HEY transport", () => {
     for (const l of [undefined, "", "/world/posts", "/world/posts/", "/world/posts/1a2b/edit", "/world/lists/1", "/world/posts/new", "/world/posts/ABCD"])
       expect(publishedToWorld(l)).toBe(false);
   });
+  it("surfaces a send's, a reply's and a rename's redirect as an error and follows none", async () => {
+    const writes: [string, (c: HeyClient) => Promise<unknown>][] = [
+      ["/world/posts/1a2b3c4d", (c) => c.createMessage({ body: { acting_sender_id: 5, message: { subject: "s", content: "c" } } })],
+      ["/topics/9?expanded_draft=77", (c) => c.createReply({ path: { entryId: 1 }, body: { acting_sender_id: 5, message: { subject: "s", content: "c" } } })],
+      ["/topics/10", (c) => c.renameTopic({ path: { topicId: 9 }, body: { topic: { name: "Kitchen renovation" } } })],
+    ];
+    for (const [location, write] of writes) {
+      const m = mock([
+        new Response(null, { status: 303, headers: { Location: location, "X-Request-Id": "req-1" } }),
+        new Response(JSON.stringify({ id: 77 }), { status: 200 }),
+      ]);
+      const error = await write(new HeyClient({ token: "secret", fetch: m.fetch, maxRetries: 3 })).catch((e: HeyError) => e);
+      expect(error).toBeInstanceOf(HeyError);
+      expect((error as HeyError).httpStatus).toBe(303);
+      expect((error as HeyError).requestId).toBe("req-1");
+      expect((error as HeyError).location).toBe(location);
+      expect(publishedToWorld((error as HeyError).location)).toBe(location.startsWith("/world/posts/"));
+      expect(m.requests).toHaveLength(1);
+    }
+  });
   it("takes a spam mark's 204 as the mark and a redirect as none", async () => {
     const m = mock([
       new Response(null, { status: 204 }),

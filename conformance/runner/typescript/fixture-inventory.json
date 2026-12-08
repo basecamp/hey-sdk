@@ -1088,5 +1088,15 @@
       "name": "RestoreTopic is not sent again after a 503 under a client allowing retries",
       "operation": "RestoreTopic"
     }
+  ],
+  "world-imports.json": [
+    {
+      "name": "ImportWorldSubscribers answered with the import it made is the import",
+      "operation": "ImportWorldSubscribers"
+    },
+    {
+      "name": "ImportWorldSubscribers sent back to the upload form imported nothing",
+      "operation": "ImportWorldSubscribers"
+    }
   ]
 }

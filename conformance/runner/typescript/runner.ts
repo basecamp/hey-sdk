@@ -47,7 +47,7 @@ const inventory: Record<string, { name: string; operation: string }[]> =
   );
 assert.equal(
   exclusions.length,
-  11,
+  13,
   "Applicability boundary changed; review required",
 );
 const schemas = spec.components.schemas;

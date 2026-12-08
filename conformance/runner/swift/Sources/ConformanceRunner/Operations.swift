@@ -552,6 +552,11 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
                 MessageContent(
                     subject: draft.subject, content: draft.content, to: draft.to, cc: draft.cc, bcc: draft.bcc,
                     actingSenderId: draft.actingSenderId)))
+    case "ImportWorldSubscribers":
+        try await client.world.importSubscribers(
+            listEmailAddress: body.string("list_email_address"), filename: body.string("filename"),
+            csv: Data(body.string("csv").utf8))
+        return .unit
     default:
         throw unknown(testCase.operation)
     }

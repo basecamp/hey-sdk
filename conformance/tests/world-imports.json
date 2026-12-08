@@ -1,0 +1,103 @@
+[
+  {
+    "name": "ImportWorldSubscribers answered with the import it made is the import",
+    "description": "World::Lists::ImportsController#create redirects to the import it saved, /world/lists/{list}/imports/{id}. The import convenience takes that redirect as the import and does not follow it.",
+    "operation": "ImportWorldSubscribers",
+    "method": "POST",
+    "path": "/world/lists/david%40example.com/imports",
+    "requestBody": {
+      "list_email_address": "david@example.com",
+      "filename": "subscribers.csv",
+      "csv": "email_address\njane.dawson@example.com\n"
+    },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/world/lists/david@example.com/imports/12"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "world",
+      "import",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "ImportWorldSubscribers sent back to the upload form imported nothing",
+    "description": "World::Lists::ImportsController#create sends a file it could not save back to the upload form, /world/lists/{list}/imports/new, and imports nothing. Followed, or taken as any redirect, that read as an import. The import convenience takes every answer but the import itself as an error with its status and request id, and follows nothing.",
+    "operation": "ImportWorldSubscribers",
+    "method": "POST",
+    "path": "/world/lists/david%40example.com/imports",
+    "requestBody": {
+      "list_email_address": "david@example.com",
+      "filename": "subscribers.csv",
+      "csv": "email_address\n"
+    },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/world/lists/david@example.com/imports/new",
+          "X-Request-Id": "req-import-refused"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 302
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-import-refused"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "world",
+      "import",
+      "redirect",
+      "sdk-layer"
+    ]
+  }
+]
