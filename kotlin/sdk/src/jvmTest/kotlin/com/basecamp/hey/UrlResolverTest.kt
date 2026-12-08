@@ -107,6 +107,17 @@ class UrlResolverTest {
     }
 
     @Test
+    fun theBaseOriginCountsAsConfiguredAndAsParsed() {
+        val client = client("https://example.test:0008443")
+        try {
+            assertTrue(client.resolveUrl("https://example.test:8443/topics/42") is ResolvedUrl.Resource)
+            assertEquals(ResolvedUrl.Foreign, client.resolveUrl("https://example.test:8444/topics/42"))
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
     fun aDateLabelReadsAsADateOnly() {
         val client = client("https://app.hey.com")
         try {

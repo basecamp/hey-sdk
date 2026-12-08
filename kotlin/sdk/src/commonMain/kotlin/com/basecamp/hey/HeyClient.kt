@@ -343,7 +343,8 @@ class HeyClient internal constructor(
      * [HeyException.Usage].
      */
     fun resolveUrl(url: String, origins: List<String> = emptyList()): ResolvedUrl =
-        resolveRawUrl(url, resolverOrigins(shared.config.baseUrl, origins))
+        // The base URL as configured and as the client parsed it: both name this client's origin.
+        resolveRawUrl(url, resolverOrigins(listOf(shared.config.baseUrl, shared.baseUrl.toString()), origins))
 
     /**
      * Gets or creates a cached service instance. This is the extension point for external

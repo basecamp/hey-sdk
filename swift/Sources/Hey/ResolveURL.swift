@@ -86,22 +86,25 @@ extension HeyClient {
     /// ```swift
     /// if case let .resource(ref) = try client.resolveURL(link), ref.kind == .topic,
     ///    let topicId = ref.id("topicId") {
-    ///     let topic = try await client.topics.get(topicId: Int(topicId))
+    ///     let topic = try await client.topics.get(topicId: topicId)
     /// }
     /// ```
     ///
     /// - Throws: `HeyError.usage` for a malformed origin. Every URL, however malformed, is an
     ///   outcome rather than an error.
     public func resolveURL(_ url: String, origins: [String] = []) throws -> ResolvedURL {
-        resolveRawURL(Array(url.utf8), try acceptedResolverOrigins(config.baseURL, origins))
+        // The base URL as configured and as the client parsed it: both name this client's origin.
+        resolveRawURL(Array(url.utf8), try acceptedResolverOrigins([config.baseURL, baseURL.absoluteString], origins))
     }
 }
 
 /// acceptedOrigins: the base URL's origin and the caller's origins, each validated.
-func acceptedResolverOrigins(_ baseURL: String, _ extra: [String]) throws -> Set<String> {
+func acceptedResolverOrigins(_ bases: [String], _ extra: [String]) throws -> Set<String> {
     var accepted = Set<String>()
-    if let base = splitResolverAuthority(Array(baseURL.utf8)) {
-        accepted.insert(resolverOriginKey(base))
+    for baseURL in bases {
+        if let base = splitResolverAuthority(Array(baseURL.utf8)) {
+            accepted.insert(resolverOriginKey(base))
+        }
     }
     for raw in extra {
         let bytes = Array(raw.utf8)

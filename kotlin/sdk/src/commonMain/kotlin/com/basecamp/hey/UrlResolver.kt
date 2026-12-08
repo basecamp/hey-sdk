@@ -70,9 +70,9 @@ private class ResolverAuthority(val scheme: String, val host: String, val port: 
  * acceptedOrigins: the base URL's origin and the caller's [origins], each validated. A malformed
  * caller origin throws [HeyException.Usage].
  */
-internal fun resolverOrigins(baseUrl: String, origins: List<String>): Set<String> {
+internal fun resolverOrigins(bases: List<String>, origins: List<String>): Set<String> {
     val accepted = mutableSetOf<String>()
-    splitResolverAuthority(baseUrl)?.let { accepted.add(resolverOriginKey(it)) }
+    for (base in bases) splitResolverAuthority(base)?.let { accepted.add(resolverOriginKey(it)) }
     for (raw in origins) {
         val parts = splitResolverAuthority(raw)
         if (parts == null || (parts.rest != "" && parts.rest != "/") || hasResolverForbiddenChar(raw)) {

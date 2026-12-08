@@ -2,6 +2,7 @@ package hey
 
 import (
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -135,8 +136,16 @@ func (c *Client) ResolveURL(rawURL string, opts ...ResolveOption) (ResolvedURL, 
 // origins, each validated.
 func (c *Client) resolverOrigins(extra []string) (map[string]bool, error) {
 	accepted := map[string]bool{}
-	if scheme, host, port, _, ok := splitResolverAuthority(c.cfg.BaseURL); ok {
-		accepted[resolverOriginKey(scheme, host, port)] = true
+	// The base URL as configured and as net/url reads it for a request (which drops an
+	// empty port, say): both name this client's origin.
+	bases := []string{c.cfg.BaseURL}
+	if u, err := url.Parse(c.cfg.BaseURL); err == nil {
+		bases = append(bases, u.Scheme+"://"+strings.TrimSuffix(u.Host, ":"))
+	}
+	for _, base := range bases {
+		if scheme, host, port, _, ok := splitResolverAuthority(base); ok {
+			accepted[resolverOriginKey(scheme, host, port)] = true
+		}
 	}
 	for _, raw := range extra {
 		scheme, host, port, rest, ok := splitResolverAuthority(raw)

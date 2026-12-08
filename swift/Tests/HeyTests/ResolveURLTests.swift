@@ -123,6 +123,14 @@ final class ResolveURLTests: XCTestCase {
                        "the default origin resolved for a client on another base URL")
     }
 
+    func testBaseOriginAsParsed() throws {
+        let client = try HeyClient(accessToken: "test", config: HeyConfig(baseURL: "https://bücher.example"))
+        guard case .resource = try client.resolveURL("https://\(client.baseURL.host ?? "")/topics/42") else {
+            return XCTFail("the base URL's parsed origin was refused: \(client.baseURL)")
+        }
+        XCTAssertEqual(try client.resolveURL("https://other.example/topics/42"), .foreign)
+    }
+
     func testDateAccessor() throws {
         let client = try HeyClient(accessToken: "test")
         guard case let .resource(ref) = try client.resolveURL("https://app.hey.com/calendar/days/2026-12-08/journal_entry") else {

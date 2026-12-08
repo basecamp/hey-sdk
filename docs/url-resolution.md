@@ -159,9 +159,11 @@ FUNCTION resolveUrl(url, origins?) → ResolvedUrl
 END
 
 FUNCTION acceptedOrigins(base_url, origins?) → Set<Origin>
-  1. S ← { origin(base_url) }, and the origin the SDK's transport normalized base_url to,
-     where it normalizes (TypeScript's and Rust's URL parsers write `127.1` as
-     `127.0.0.1`): both name the client's own origin.
+  1. S ← { origin(base_url) as written, and origin(base_url) as the SDK's own URL parser
+     reads it }: both name the client's own origin, and parsers normalize spellings
+     differently (TypeScript's and Rust's write `127.1` as `127.0.0.1`, Kotlin's drops a
+     port's leading zeros, Swift's writes an international host in punycode). A form either
+     reading refuses adds nothing.
   2. For each of the caller's `origins`: it must be exactly a scheme, `://` and an
      authority as in step 1b, with no path (a lone trailing `/` is allowed), and must not
      hold a character step 1a refuses. Its scheme must be https, or http when its host,

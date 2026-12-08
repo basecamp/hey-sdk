@@ -157,6 +157,19 @@ func TestResolveURLPlainHTTPBaseURL(t *testing.T) {
 	}
 }
 
+func TestResolveURLBaseOriginAsParsed(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.BaseURL = "https://example.test:"
+	client := NewClient(cfg, &StaticTokenProvider{Token: "test"})
+	got, err := client.ResolveURL("https://example.test/topics/42")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Outcome != ResolvedResource {
+		t.Fatalf("the base URL's parsed origin was refused: %+v", got)
+	}
+}
+
 func TestResolveURLDateAccessor(t *testing.T) {
 	client := NewClient(DefaultConfig(), &StaticTokenProvider{Token: "test"})
 	got, err := client.ResolveURL("https://app.hey.com/calendar/days/2026-12-08/journal_entry")
