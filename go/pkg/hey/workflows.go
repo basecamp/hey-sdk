@@ -278,6 +278,7 @@ func (s *WorkflowsService) StageTopic(ctx context.Context, topicID, workflowID, 
 		if err != nil {
 			return err
 		}
+		defer func() { _ = resp.Body.Close() }()
 		if err := checkRedirectAnswer(resp, topicWorkflowsAnswer(topicID)); err != nil {
 			return err
 		}
@@ -286,9 +287,10 @@ func (s *WorkflowsService) StageTopic(ctx context.Context, topicID, workflowID, 
 }
 
 // MoveTopic moves a staged topic to another workflow stage. HEY answers it with a redirect to
-// /topics/{topicID}/workflows, which is the success, and it is not followed. Any other answer, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// /topics/{topicID}/workflows, which is the success, and it is not followed. Any other
+// answer, including a redirect anywhere else (HEY's account guards send a write to an account
+// page before it runs), is an API error carrying the status and request id, and is not
+// followed.
 func (s *WorkflowsService) MoveTopic(ctx context.Context, topicID, workflowID, stageID int64) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "MoveWorkflowStaging",
@@ -310,6 +312,7 @@ func (s *WorkflowsService) moveTopic(ctx context.Context, topicID, workflowID, s
 	if err != nil {
 		return err
 	}
+	defer func() { _ = resp.Body.Close() }()
 	return checkRedirectAnswer(resp, redirectsTo(fmt.Sprintf("/topics/%d/workflows", topicID)))
 }
 
