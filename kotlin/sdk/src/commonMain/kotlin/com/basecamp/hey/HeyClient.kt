@@ -332,6 +332,20 @@ class HeyClient internal constructor(
     val hooks: HeyHooks get() = shared.hooks
 
     /**
+     * Resolves [url] to the modeled read it addresses, by docs/url-resolution.md's algorithm:
+     * a tapped link, a notification's target or an `app_url` becomes a [ResolvedUrl.Resource]
+     * naming the operation and its labels, or [ResolvedUrl.Unrecognized], [ResolvedUrl.Foreign]
+     * or [ResolvedUrl.Invalid]. Pure and offline: it sends nothing and calls no hook.
+     *
+     * URLs on the base URL's origin count as this client's HEY; [origins] adds more (a staging or
+     * local HEY's, say). Each must be a scheme and an authority with no path, and use https
+     * unless its host is localhost, 127.0.0.1 or under .localhost; one that is not throws
+     * [HeyException.Usage].
+     */
+    fun resolveUrl(url: String, origins: List<String> = emptyList()): ResolvedUrl =
+        resolveRawUrl(url, resolverOrigins(shared.config.baseUrl, origins))
+
+    /**
      * Gets or creates a cached service instance. This is the extension point for external
      * modules to add services without subclassing:
      * ```kotlin
