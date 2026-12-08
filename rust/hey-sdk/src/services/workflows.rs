@@ -6,10 +6,12 @@
 use std::borrow::Cow;
 
 use crate::error::Error;
+use crate::form_success::FormSuccess;
 use crate::generated::routes;
 use crate::generated::types::{WorkflowStage, WorkflowStageDetail};
 use crate::http::Method;
 use crate::observability::OperationInfo;
+use crate::operation::Operation;
 use crate::services::write_info;
 
 pub use crate::generated::services::workflows::*;
@@ -115,6 +117,10 @@ impl Workflows<'_> {
     }
 
     /// Adds a workflow. No account — `None` or a zero id — leaves HEY to pick your first.
+    ///
+    /// HEY answers with a redirect to `/workflows`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
+    /// write to an account page before it runs), is an API error carrying the status and
+    /// request id, and is not followed.
     pub async fn create(&self, name: &str, account_id: Option<i64>) -> Result<(), Error> {
         let account = account_id
             .filter(|account_id| *account_id != 0)
@@ -127,10 +133,16 @@ impl Workflows<'_> {
         let mut operation = self.client().form(Method::POST, "/workflows")?;
         operation.info(write_info("Workflows", "CreateWorkflow", "workflow", None));
         operation.form(&fields);
-        self.client().send_unit(operation).await
+        self.client()
+            .submit_form(operation, &FormSuccess::redirects_to(&["/workflows"]))
+            .await
+            .map(|_| ())
     }
 
-    /// Renames a workflow.
+    /// Renames a workflow. HEY answers with a redirect to the workflow,
+    /// `/workflows/{workflow_id}`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
+    /// write to an account page before it runs), is an API error carrying the status and
+    /// request id, and is not followed.
     pub async fn update(&self, workflow_id: i64, name: &str) -> Result<(), Error> {
         let mut operation = self
             .client()
@@ -142,10 +154,19 @@ impl Workflows<'_> {
             Some(workflow_id),
         ));
         operation.form(&[("workflow[name]", name)]);
-        self.client().send_unit(operation).await
+        self.client()
+            .submit_form(
+                operation,
+                &FormSuccess::redirects_to(&[&format!("/workflows/{workflow_id}")]),
+            )
+            .await
+            .map(|_| ())
     }
 
-    /// Throws a workflow away.
+    /// Throws a workflow away. HEY answers with a redirect to `/workflows`, which is the
+    /// success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
+    /// write to an account page before it runs), is an API error carrying the status and
+    /// request id, and is not followed.
     pub async fn delete(&self, workflow_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client()
@@ -156,11 +177,17 @@ impl Workflows<'_> {
             "workflow",
             Some(workflow_id),
         ));
-        self.client().send_unit(operation).await
+        self.client()
+            .submit_form(operation, &FormSuccess::redirects_to(&["/workflows"]))
+            .await
+            .map(|_| ())
     }
 
     /// Adds a column to a workflow. HEY names it "Untitled"; rename it with
     /// [`Workflows::update_stage`].
+    ///
+    /// HEY answers with a 2xx (a 204), which is the success; any redirect is an API error
+    /// carrying the status and request id, and is not followed.
     pub async fn create_stage(&self, workflow_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client()
@@ -172,10 +199,16 @@ impl Workflows<'_> {
             Some(workflow_id),
         ));
         operation.form(&[]);
-        self.client().send_unit(operation).await
+        self.client()
+            .submit_form(operation, &FormSuccess::answers_document())
+            .await
+            .map(|_| ())
     }
 
-    /// Renames a workflow column.
+    /// Renames a workflow column. HEY answers with a redirect to the column,
+    /// `/workflows/{workflow_id}/stages/{stage_id}`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
+    /// write to an account page before it runs), is an API error carrying the status and
+    /// request id, and is not followed.
     pub async fn update_stage(
         &self,
         workflow_id: i64,
@@ -193,10 +226,19 @@ impl Workflows<'_> {
             Some(stage_id),
         ));
         operation.form(&[("workflow_stage[name]", name)]);
-        self.client().send_unit(operation).await
+        self.client()
+            .submit_form(
+                operation,
+                &FormSuccess::redirects_to(&[&format!(
+                    "/workflows/{workflow_id}/stages/{stage_id}"
+                )]),
+            )
+            .await
+            .map(|_| ())
     }
 
-    /// Removes a workflow column.
+    /// Removes a workflow column. HEY answers with a 2xx (a 204), which is the success; any
+    /// redirect is an API error carrying the status and request id, and is not followed.
     pub async fn delete_stage(&self, workflow_id: i64, stage_id: i64) -> Result<(), Error> {
         let mut operation = self.client().form(
             Method::DELETE,
@@ -208,7 +250,10 @@ impl Workflows<'_> {
             "workflow_stage",
             Some(stage_id),
         ));
-        self.client().send_unit(operation).await
+        self.client()
+            .submit_form(operation, &FormSuccess::answers_document())
+            .await
+            .map(|_| ())
     }
 
     /// Adds a topic to a workflow in the stage named.
@@ -217,9 +262,16 @@ impl Workflows<'_> {
     /// select it leaves the topic in the workflow's first stage. The generated
     /// [`Workflows::create_staging`] is the first of those two requests on its own.
     ///
-    /// The stage selection is a [quiet](crate::Operation::quiet) send, so the hooks hear
-    /// `Workflows.CreateWorkflowStaging` once and see both requests under it, as they do in
-    /// Go.
+    /// Each request succeeds on its own redirect, which is not followed: adding the topic on
+    /// one to `/topics/{topic_id}/workflows` (or `/topics/{topic_id}`, HEY's answer to its
+    /// mobile apps), selecting the stage on one to `/topics/{topic_id}/workflows`. Any other
+    /// answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// account page before it runs), is an API error carrying the status and request id, and
+    /// a refused first request makes no second.
+    ///
+    /// Both requests are [quiet](crate::Operation::quiet) sends inside the one operation, so
+    /// the hooks hear `Workflows.CreateWorkflowStaging` once, see both requests under it, and
+    /// hear it end the way the caller sees it end, as they do in Go.
     pub async fn stage_topic(
         &self,
         topic_id: i64,
@@ -237,36 +289,58 @@ impl Workflows<'_> {
                 Some(topic_id),
             ))
             .form_representation();
-        // Two requests, one operation: one limit over both.
+        let info = operation.info.clone();
         self.client()
-            .within_limit(Box::pin(async {
-                self.client().send_unit(operation).await?;
-                self.move_to_stage(topic_id, workflow_id, stage_id, None)
-                    .await
-            }))
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    self.client()
+                        .submit_form_quietly(operation, &topic_workflows(topic_id))
+                        .await?;
+                    self.client()
+                        .submit_form_quietly(
+                            self.stage_selection(topic_id, workflow_id, stage_id),
+                            &stage_selected(topic_id),
+                        )
+                        .await
+                        .map(|_| ())
+                }),
+            )
             .await
     }
 
     /// Moves a staged topic to another stage of its workflow. The generated
     /// [`Workflows::move_staging`] sends the same request as JSON, which HEY's own apps do
     /// not; this one sends the form they do.
+    ///
+    /// HEY answers with a redirect to `/topics/{topic_id}/workflows`, which is the success.
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
+    /// write to an account page before it runs), is an API error carrying the status and
+    /// request id, and is not followed.
     pub async fn move_topic_to_stage(
         &self,
         topic_id: i64,
         workflow_id: i64,
         stage_id: i64,
     ) -> Result<(), Error> {
-        let info = write_info(
+        let mut operation = self.stage_selection(topic_id, workflow_id, stage_id);
+        operation.info(write_info(
             "Workflows",
             "MoveWorkflowStaging",
             "workflow_staging",
             Some(topic_id),
-        );
-        self.move_to_stage(topic_id, workflow_id, stage_id, Some(info))
+        ));
+        self.client()
+            .submit_form(operation, &stage_selected(topic_id))
             .await
+            .map(|_| ())
     }
 
-    /// Takes a topic back off a workflow.
+    /// Takes a topic back off a workflow. HEY answers with a redirect to
+    /// `/topics/{topic_id}/workflows` (or `/topics/{topic_id}`, HEY's answer to its mobile
+    /// apps), which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
+    /// write to an account page before it runs), is an API error carrying the status and
+    /// request id, and is not followed.
     pub async fn unstage_topic(&self, topic_id: i64, workflow_id: i64) -> Result<(), Error> {
         let mut operation = self.client().form(
             Method::DELETE,
@@ -278,19 +352,15 @@ impl Workflows<'_> {
             "workflow_staging",
             Some(topic_id),
         ));
-        self.client().send_unit(operation).await
+        self.client()
+            .submit_form(operation, &topic_workflows(topic_id))
+            .await
+            .map(|_| ())
     }
 
     /// The stage selection [`Workflows::stage_topic`] and [`Workflows::move_topic_to_stage`]
-    /// share. What it announces itself as is the only difference, and no announcement at all
-    /// is the staging case: there it is one request inside an operation already running.
-    async fn move_to_stage(
-        &self,
-        topic_id: i64,
-        workflow_id: i64,
-        stage_id: i64,
-        info: Option<OperationInfo>,
-    ) -> Result<(), Error> {
+    /// share: the generated `MoveWorkflowStaging` sent with the form HEY's own apps send.
+    fn stage_selection(&self, topic_id: i64, workflow_id: i64, stage_id: i64) -> Operation {
         let stage = stage_id.to_string();
         let mut operation = self
             .client()
@@ -298,12 +368,22 @@ impl Workflows<'_> {
         operation
             .form_representation()
             .form(&[("workflow_staging[workflow_stage_id]", stage.as_str())]);
-        match info {
-            Some(info) => operation.info(info),
-            None => operation.quiet(),
-        };
-        self.client().send_unit(operation).await
+        operation
     }
+}
+
+/// What adding a topic to a workflow, or taking it off, succeeds with: a redirect to the
+/// topic's workflows, or to the topic itself for HEY's mobile apps.
+fn topic_workflows(topic_id: i64) -> FormSuccess {
+    FormSuccess::redirects_to(&[
+        &format!("/topics/{topic_id}/workflows"),
+        &format!("/topics/{topic_id}"),
+    ])
+}
+
+/// What selecting a staged topic's stage succeeds with: a redirect to the topic's workflows.
+fn stage_selected(topic_id: i64) -> FormSuccess {
+    FormSuccess::redirects_to(&[&format!("/topics/{topic_id}/workflows")])
 }
 
 /// The workflow a row names. A row too short to carry a name, or whose first column is no

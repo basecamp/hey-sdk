@@ -1,0 +1,1357 @@
+[
+  {
+    "name": "CreateSnippet succeeds on its redirect to /snippets",
+    "description": "SnippetsController#create redirects to snippets_url (haystack 733975a5); its success answer is a fixed index, /snippets. The convenience takes that answer as success and does not follow the redirect.",
+    "operation": "CreateSnippet",
+    "method": "POST",
+    "path": "/snippets",
+    "requestBody": {
+      "name": "Signature",
+      "content": "Thanks, Jane"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/snippets"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/snippets"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "CreateSnippet redirected to an account page is an API error",
+    "description": "HEY's account guards (RequireAccessibleAccount, AccountScoped) answer a write with a 303 to an account page before the action runs, so the write did not happen. Taken as any redirect, that read as success. The convenience takes everything but its own success answer as an api_error with the status and request id, not retryable, and follows nothing.",
+    "operation": "CreateSnippet",
+    "method": "POST",
+    "path": "/snippets",
+    "requestBody": {
+      "name": "Signature",
+      "content": "Thanks, Jane"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/reactivation/new",
+          "X-Request-Id": "req-guard-CreateSnippet"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-CreateSnippet"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UndoBulkReplySend succeeds on its redirect to /bulk_replies/77",
+    "description": "BulkReplies::UndoSendsController#create redirects an undone bulk reply to bulk_reply_url(bulk_reply) (haystack 733975a5); its success answer is the record the write names, /bulk_replies/{id}, with a query string. The convenience takes that answer as success and does not follow the redirect.",
+    "operation": "UndoBulkReplySend",
+    "method": "POST",
+    "path": "/bulk_replies/77/undo_send",
+    "pathParams": {
+      "bulkReplyId": 77
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/bulk_replies/77?notice=Undone%21+The+replies+were+not+sent"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/bulk_replies/77/undo_send"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UndoBulkReplySend redirected to an account page is an API error",
+    "description": "HEY's account guards (RequireAccessibleAccount, AccountScoped) answer a write with a 303 to an account page before the action runs, so the write did not happen. Taken as any redirect, that read as success. The convenience takes everything but its own success answer as an api_error with the status and request id, not retryable, and follows nothing.",
+    "operation": "UndoBulkReplySend",
+    "method": "POST",
+    "path": "/bulk_replies/77/undo_send",
+    "pathParams": {
+      "bulkReplyId": 77
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/reactivation/new",
+          "X-Request-Id": "req-guard-UndoBulkReplySend"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-UndoBulkReplySend"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "CreateTopicCollecting succeeds on its redirect to /topics/41",
+    "description": "Topics::CollectingsController#create redirects to the topic (haystack 733975a5); its success answer is the topic the write names, /topics/{id}. The convenience takes that answer as success and does not follow the redirect.",
+    "operation": "CreateTopicCollecting",
+    "method": "POST",
+    "path": "/topics/41/collecting",
+    "pathParams": {
+      "topicId": 41,
+      "collectionId": 12
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/topics/41"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/topics/41/collecting"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "CreateTopicCollecting redirected to an account page is an API error",
+    "description": "HEY's account guards (RequireAccessibleAccount, AccountScoped) answer a write with a 303 to an account page before the action runs, so the write did not happen. Taken as any redirect, that read as success. The convenience takes everything but its own success answer as an api_error with the status and request id, not retryable, and follows nothing.",
+    "operation": "CreateTopicCollecting",
+    "method": "POST",
+    "path": "/topics/41/collecting",
+    "pathParams": {
+      "topicId": 41,
+      "collectionId": 12
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/reactivation/new",
+          "X-Request-Id": "req-guard-CreateTopicCollecting"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-CreateTopicCollecting"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UpdateWorkflow succeeds on its redirect to /workflows/8801",
+    "description": "WorkflowsController#update redirects to the workflow (haystack 733975a5); its success answer is the workflow the write names, /workflows/{id}. The convenience takes that answer as success and does not follow the redirect.",
+    "operation": "UpdateWorkflow",
+    "method": "PATCH",
+    "path": "/workflows/8801",
+    "pathParams": {
+      "workflowId": 8801
+    },
+    "requestBody": {
+      "name": "Hiring"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/workflows/8801"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/workflows/8801"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UpdateWorkflow redirected to an account page is an API error",
+    "description": "HEY's account guards (RequireAccessibleAccount, AccountScoped) answer a write with a 303 to an account page before the action runs, so the write did not happen. Taken as any redirect, that read as success. The convenience takes everything but its own success answer as an api_error with the status and request id, not retryable, and follows nothing.",
+    "operation": "UpdateWorkflow",
+    "method": "PATCH",
+    "path": "/workflows/8801",
+    "pathParams": {
+      "workflowId": 8801
+    },
+    "requestBody": {
+      "name": "Hiring"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/reactivation/new",
+          "X-Request-Id": "req-guard-UpdateWorkflow"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-UpdateWorkflow"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UpdateWorkflowStage succeeds on its redirect to /workflows/8801/stages/5512",
+    "description": "Workflows::StagesController#update redirects to workflow_stage_url(@workflow, @stage) (haystack 733975a5); its success answer is a nested record, /workflows/{id}/stages/{stage_id}. The convenience takes that answer as success and does not follow the redirect.",
+    "operation": "UpdateWorkflowStage",
+    "method": "PATCH",
+    "path": "/workflows/8801/stages/5512",
+    "pathParams": {
+      "workflowId": 8801,
+      "stageId": 5512
+    },
+    "requestBody": {
+      "name": "Applied"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/workflows/8801/stages/5512"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/workflows/8801/stages/5512"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UpdateWorkflowStage redirected to an account page is an API error",
+    "description": "HEY's account guards (RequireAccessibleAccount, AccountScoped) answer a write with a 303 to an account page before the action runs, so the write did not happen. Taken as any redirect, that read as success. The convenience takes everything but its own success answer as an api_error with the status and request id, not retryable, and follows nothing.",
+    "operation": "UpdateWorkflowStage",
+    "method": "PATCH",
+    "path": "/workflows/8801/stages/5512",
+    "pathParams": {
+      "workflowId": 8801,
+      "stageId": 5512
+    },
+    "requestBody": {
+      "name": "Applied"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/reactivation/new",
+          "X-Request-Id": "req-guard-UpdateWorkflowStage"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-UpdateWorkflowStage"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "DeleteWorkflowStaging succeeds on its redirect to /topics/41/workflows",
+    "description": "Topics::Workflows::StagingsController#destroy redirects to topic_workflows_url(@topic) (haystack 733975a5); its success answer is a page of the topic the write names, /topics/{id}/workflows. The convenience takes that answer as success and does not follow the redirect.",
+    "operation": "DeleteWorkflowStaging",
+    "method": "DELETE",
+    "path": "/topics/41/workflows/8801/stagings",
+    "pathParams": {
+      "topicId": 41,
+      "workflowId": 8801
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/topics/41/workflows"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "DELETE"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/topics/41/workflows/8801/stagings"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "DeleteWorkflowStaging redirected to an account page is an API error",
+    "description": "HEY's account guards (RequireAccessibleAccount, AccountScoped) answer a write with a 303 to an account page before the action runs, so the write did not happen. Taken as any redirect, that read as success. The convenience takes everything but its own success answer as an api_error with the status and request id, not retryable, and follows nothing.",
+    "operation": "DeleteWorkflowStaging",
+    "method": "DELETE",
+    "path": "/topics/41/workflows/8801/stagings",
+    "pathParams": {
+      "topicId": 41,
+      "workflowId": 8801
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/reactivation/new",
+          "X-Request-Id": "req-guard-DeleteWorkflowStaging"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-DeleteWorkflowStaging"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UpdateTimeTrackCategory succeeds on its redirect to /calendar/time_tracks/categories/31",
+    "description": "Calendar::TimeTracks::CategoriesController#update redirects to calendar_time_tracks_category_path(@category) (haystack 733975a5); its success answer is a deeply nested record, /calendar/time_tracks/categories/{id}. The convenience takes that answer as success and does not follow the redirect.",
+    "operation": "UpdateTimeTrackCategory",
+    "method": "PATCH",
+    "path": "/calendar/time_tracks/categories/31",
+    "pathParams": {
+      "categoryId": 31
+    },
+    "requestBody": {
+      "title": "Deep work"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/calendar/time_tracks/categories/31"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/calendar/time_tracks/categories/31"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UpdateTimeTrackCategory redirected to an account page is an API error",
+    "description": "HEY's account guards (RequireAccessibleAccount, AccountScoped) answer a write with a 303 to an account page before the action runs, so the write did not happen. Taken as any redirect, that read as success. The convenience takes everything but its own success answer as an api_error with the status and request id, not retryable, and follows nothing.",
+    "operation": "UpdateTimeTrackCategory",
+    "method": "PATCH",
+    "path": "/calendar/time_tracks/categories/31",
+    "pathParams": {
+      "categoryId": 31
+    },
+    "requestBody": {
+      "title": "Deep work"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/reactivation/new",
+          "X-Request-Id": "req-guard-UpdateTimeTrackCategory"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-UpdateTimeTrackCategory"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UpdateWorldPost succeeds on its redirect to /world/posts/a1b2c3d4",
+    "description": "World::PostsController#update redirects to the post (haystack 733975a5); its success answer is the post the write names by its token, /world/posts/{token}. The convenience takes that answer as success and does not follow the redirect.",
+    "operation": "UpdateWorldPost",
+    "method": "PATCH",
+    "path": "/world/posts/a1b2c3d4",
+    "requestBody": {
+      "token": "a1b2c3d4",
+      "subject": "Hello again",
+      "content": ""
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/world/posts/a1b2c3d4"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/world/posts/a1b2c3d4"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UpdateWorldPost redirected to an account page is an API error",
+    "description": "HEY's account guards (RequireAccessibleAccount, AccountScoped) answer a write with a 303 to an account page before the action runs, so the write did not happen. Taken as any redirect, that read as success. The convenience takes everything but its own success answer as an api_error with the status and request id, not retryable, and follows nothing.",
+    "operation": "UpdateWorldPost",
+    "method": "PATCH",
+    "path": "/world/posts/a1b2c3d4",
+    "requestBody": {
+      "token": "a1b2c3d4",
+      "subject": "Hello again",
+      "content": ""
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/reactivation/new",
+          "X-Request-Id": "req-guard-UpdateWorldPost"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-UpdateWorldPost"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "DeleteWorldPost succeeds on its redirect to /world/lists/david",
+    "description": "World::PostsController#destroy redirects to the post's list, whose param is its author's short email address (haystack 733975a5); its success answer is a list the token does not name, /world/lists/{list}. The convenience takes that answer as success and does not follow the redirect.",
+    "operation": "DeleteWorldPost",
+    "method": "DELETE",
+    "path": "/world/posts/a1b2c3d4",
+    "requestBody": {
+      "token": "a1b2c3d4"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/world/lists/david"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "DELETE"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/world/posts/a1b2c3d4"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "DeleteWorldPost redirected to an account page is an API error",
+    "description": "HEY's account guards (RequireAccessibleAccount, AccountScoped) answer a write with a 303 to an account page before the action runs, so the write did not happen. Taken as any redirect, that read as success. The convenience takes everything but its own success answer as an api_error with the status and request id, not retryable, and follows nothing.",
+    "operation": "DeleteWorldPost",
+    "method": "DELETE",
+    "path": "/world/posts/a1b2c3d4",
+    "requestBody": {
+      "token": "a1b2c3d4"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/reactivation/new",
+          "X-Request-Id": "req-guard-DeleteWorldPost"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-DeleteWorldPost"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "CreateClip succeeds on its 200",
+    "description": "ClipsController#create renders create.turbo_stream (haystack 733975a5); its success answer is a 2xx document (a Turbo Stream). The convenience takes that answer as success.",
+    "operation": "CreateClip",
+    "method": "POST",
+    "path": "/clips",
+    "requestBody": {
+      "entry_id": 5512,
+      "content": "The cabinets arrive on Tuesday"
+    },
+    "mockResponses": [
+      {
+        "status": 200
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/clips"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "CreateClip redirected to an account page is an API error",
+    "description": "HEY's account guards (RequireAccessibleAccount, AccountScoped) answer a write with a 303 to an account page before the action runs, so the write did not happen. Taken as any redirect, that read as success. The convenience takes everything but its own success answer as an api_error with the status and request id, not retryable, and follows nothing.",
+    "operation": "CreateClip",
+    "method": "POST",
+    "path": "/clips",
+    "requestBody": {
+      "entry_id": 5512,
+      "content": "The cabinets arrive on Tuesday"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/reactivation/new",
+          "X-Request-Id": "req-guard-CreateClip"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-CreateClip"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "CreateWorkflowStage succeeds on its 204",
+    "description": "Workflows::StagesController#create answers head :no_content to */* (haystack 733975a5); its success answer is a 2xx with no body. The convenience takes that answer as success.",
+    "operation": "CreateWorkflowStage",
+    "method": "POST",
+    "path": "/workflows/8801/stages",
+    "pathParams": {
+      "workflowId": 8801
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 204
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/workflows/8801/stages"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "CreateWorkflowStage redirected to an account page is an API error",
+    "description": "HEY's account guards (RequireAccessibleAccount, AccountScoped) answer a write with a 303 to an account page before the action runs, so the write did not happen. Taken as any redirect, that read as success. The convenience takes everything but its own success answer as an api_error with the status and request id, not retryable, and follows nothing.",
+    "operation": "CreateWorkflowStage",
+    "method": "POST",
+    "path": "/workflows/8801/stages",
+    "pathParams": {
+      "workflowId": 8801
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/reactivation/new",
+          "X-Request-Id": "req-guard-CreateWorkflowStage"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-CreateWorkflowStage"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UndoBulkReplySend after the replies went out is an API error",
+    "description": "BulkReplies::UndoSendsController#create redirects to root_url (\"Replies already sent\") when the replies have already gone out, and undoes nothing. The convenience takes only the redirect to the bulk reply it named as the undo.",
+    "operation": "UndoBulkReplySend",
+    "method": "POST",
+    "path": "/bulk_replies/77/undo_send",
+    "pathParams": {
+      "bulkReplyId": 77
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/",
+          "X-Request-Id": "req-undo-too-late"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-undo-too-late"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UpdateWorkflow redirected to another workflow is an API error",
+    "description": "A destination that carries the request's own id must carry that id: a redirect to another workflow's page confirms nothing about this one.",
+    "operation": "UpdateWorkflow",
+    "method": "PATCH",
+    "path": "/workflows/8801",
+    "pathParams": {
+      "workflowId": 8801
+    },
+    "requestBody": {
+      "name": "Hiring"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/workflows/8802",
+          "X-Request-Id": "req-other-workflow"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-other-workflow"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "DeleteWorkflowStaging succeeds on its mobile-app redirect to the topic",
+    "description": "Topics::Workflows::StagingsController#destroy redirects HEY's mobile apps to the topic itself rather than its workflows (haystack 733975a5). The convenience takes either as success.",
+    "operation": "DeleteWorkflowStaging",
+    "method": "DELETE",
+    "path": "/topics/41/workflows/8801/stagings",
+    "pathParams": {
+      "topicId": 41,
+      "workflowId": 8801
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/topics/41"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "DeleteWorldPost succeeds on a native app's recede redirect",
+    "description": "World::PostsController#destroy answers with recede_or_redirect_to the post's list (haystack 733975a5). For a client whose User-Agent is one of HEY's native apps, turbo-rails answers a 303 to /recede_historical_location instead. The convenience takes either as success, and does not follow the redirect.",
+    "operation": "DeleteWorldPost",
+    "method": "DELETE",
+    "path": "/world/posts/a1b2c3d4",
+    "requestBody": {
+      "token": "a1b2c3d4"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/recede_historical_location"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  }
+]

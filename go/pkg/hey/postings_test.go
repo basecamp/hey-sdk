@@ -376,7 +376,7 @@ func TestPublicationsService_CreateIsOneOperation(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/topics/5/publication":
-			w.Header().Set("Location", "http://"+r.Host+"/topics/5")
+			w.Header().Set("Location", "http://"+r.Host+"/topics/5/publication/edit")
 			w.WriteHeader(http.StatusFound)
 		case r.Method == http.MethodGet && r.URL.Path == "/topics/5/publication.json":
 			w.Header().Set("Content-Type", "application/json")

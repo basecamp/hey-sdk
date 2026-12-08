@@ -158,7 +158,7 @@ private fun lastStatus(run: Run): Int = run.recorded.statuses.lastOrNull() ?: 0
 
 private fun checkRequestPath(run: Run, assertion: Assertion, which: Which) {
     val raw = expectedString(assertion, "requestPath")
-    val expected = if (run.case.asksForHtml) raw else withJsonExtension(raw)
+    val expected = if (run.case.asksForHtml || !run.case.isGeneratedRoute) raw else withJsonExtension(raw)
     val actual = which.pick(run.recorded.paths) ?: fail(noRequests())
     if (actual != expected) fail("Expected ${which.label} request path \"$expected\", got \"$actual\"")
 }
@@ -166,7 +166,8 @@ private fun checkRequestPath(run: Run, assertion: Assertion, which: Which) {
 /**
  * HEY answers JSON to paths ending in `.json`, and this SDK puts the extension back on a
  * path whose last segment has none, so the expected path is normalised the same way. A page
- * HEY serves as HTML is the exception: the SDK asks for it as written.
+ * HEY serves as HTML is the exception: the SDK asks for it as written. So is a hand-written
+ * convenience's path, which its fixture writes as sent (see [TestCase.isGeneratedRoute]).
  */
 fun withJsonExtension(path: String): String {
     val lastSegment = path.substringAfterLast('/')

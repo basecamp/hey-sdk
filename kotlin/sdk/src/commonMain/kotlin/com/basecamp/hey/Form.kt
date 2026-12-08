@@ -6,6 +6,10 @@ import io.ktor.http.parseUrl
  * The answer to a form request. A redirect is captured rather than followed, so a 302 or
  * 303 arrives here with its `Location` intact; an endpoint reached on a `.json` path
  * answers the record itself, which lands in [body] instead.
+ *
+ * A redirect here is not proof the write happened: HEY's account guards answer every write
+ * with a 303 to an account page before the action runs. Check [location] against the write's
+ * own destination before taking it for success.
  */
 class FormResponse internal constructor(
     /** Where the redirect pointed, exactly as HEY wrote it — often a path rather than a whole URL. */

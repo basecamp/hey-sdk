@@ -36,9 +36,21 @@ final class ExtenzionsServiceTests: XCTestCase {
         XCTAssertEqual(log.started, ["Extenzions.CreateExtenzion:extenzion:true:nil"])
     }
 
-    func testAWriteThatOnlyRedirectsHandsNothingBack() async throws {
-        let redirect = status(302, nil, [("Location", "/accounts/1/domains/extenzions")])
+    func testAWriteThatRedirectsIsAnErrorNotAnEmptyAnswer() async throws {
+        let redirect = status(302, nil, [("Location", "/accounts/1/domains/extenzions"), ("X-Request-Id", "req-redirected")])
         let hey = mockHey(redirect, redirect)
+        let client = try hey.client()
+        let created = await assertThrows(HeyError.codeAPI, try await client.extenzions.create(accountId: 1, params: CreateExtenzionParams(name: "sales")))
+        XCTAssertEqual(created?.httpStatus, 302)
+        XCTAssertEqual(created?.requestId, "req-redirected")
+        let updated = await assertThrows(
+            HeyError.codeAPI, try await client.extenzions.update(accountId: 1, extenzionId: 10, params: UpdateExtenzionParams(name: "support")))
+        XCTAssertEqual(updated?.httpStatus, 302)
+        XCTAssertEqual(hey.requests.count, 2, "neither redirect is followed")
+    }
+
+    func testASuccessWithNoBodyHandsNothingBack() async throws {
+        let hey = mockHey(Answer(status: 201, body: ""), ok(""))
         let client = try hey.client()
         let created = try await client.extenzions.create(accountId: 1, params: CreateExtenzionParams(name: "sales"))
         XCTAssertNil(created)
@@ -71,15 +83,28 @@ final class ExtenzionsServiceTests: XCTestCase {
         let refused = assertThrowsSync(HeyError.codeAPI) { try contactIdFromUrl("/contacts/99999999999999999999") }
         XCTAssertTrue(refused?.message.contains("is not a number") == true, refused?.message ?? "")
 
-        let hey = mockHey(Answer(status: 201, body: #"{"id":55,"name":"sales","app_url":"https://app.hey.com/accounts/1"}"#))
+        let requestId = [("X-Request-Id", "req-no-contact")]
+        let hey = mockHey(
+            Answer(status: 201, body: #"{"id":55,"name":"sales","app_url":"https://app.hey.com/accounts/1"}"#, headers: requestId),
+            Answer(
+                status: 201, body: #"{"id":55,"name":"sales","app_url":"https://app.hey.com/contacts/99999999999999999999"}"#,
+                headers: requestId))
+        let client = try hey.client()
         let unreadable = await assertThrows(
-            HeyError.codeAPI, try await hey.client().extenzions.create(accountId: 1, params: CreateExtenzionParams(name: "sales")))
+            HeyError.codeAPI, try await client.extenzions.create(accountId: 1, params: CreateExtenzionParams(name: "sales")))
         XCTAssertTrue(unreadable?.message.hasPrefix("no contact id in") == true, unreadable?.message ?? "")
+        let outOfRange = await assertThrows(
+            HeyError.codeAPI, try await client.extenzions.create(accountId: 1, params: CreateExtenzionParams(name: "sales")))
+        XCTAssertTrue(outOfRange?.message.contains("is not a number") == true, outOfRange?.message ?? "")
+        for answered in [unreadable, outOfRange] {
+            XCTAssertEqual(answered?.httpStatus, 201, "the answer's status")
+            XCTAssertEqual(answered?.requestId, "req-no-contact", "the answer's request id")
+        }
     }
 
     func testAnEmptyMembershipClearsAndANilOneIsLeftAlone() async throws {
-        let redirect = status(302, nil, [("Location", "/accounts/1/domains/extenzions/7")])
-        let hey = mockHey(redirect, redirect)
+        let answer = ok(#"{"id":55,"name":"support","app_url":"https://app.hey.com/contacts/7"}"#)
+        let hey = mockHey(answer, answer)
         let client = try hey.client()
         _ = try await client.extenzions.update(accountId: 1, extenzionId: 7, params: UpdateExtenzionParams(members: []))
         _ = try await client.extenzions.update(accountId: 1, extenzionId: 7, params: UpdateExtenzionParams(members: nil))

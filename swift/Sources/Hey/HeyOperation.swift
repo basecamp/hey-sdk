@@ -49,6 +49,9 @@ public struct HeyOperation: Sendable, CustomStringConvertible {
     var appendsJSONSuffix: Bool
     var skipsCache = false
     var capturesRedirects = false
+    /// The one answer this form write takes as success, when it declared one
+    /// (``submitsForm(_:)``): any other 2xx, 302 or 303 is then an error.
+    var formSuccess: FormSuccess?
     var isQuiet = false
     /// Set by ``unsigned()``; a route the model marks unsigned goes unsigned without it.
     private var unsignedRequested = false
@@ -129,6 +132,17 @@ public struct HeyOperation: Sendable, CustomStringConvertible {
     public mutating func formRepresentation() {
         accept = browserAccept
         appendsJSONSuffix = false
+    }
+
+    /// Sends the operation as a browser form, the redirect taken for the answer rather than
+    /// followed, and takes only `success` as its success: any other 2xx, 302 or 303 — a redirect
+    /// to an account page included, which HEY's account guards send a write to before it runs — is
+    /// an API error carrying HEY's status and request id, not followed. For a modelled route a
+    /// convenience sends with the form representation.
+    mutating func submitsForm(_ success: FormSuccess) {
+        formRepresentation()
+        captureRedirects()
+        formSuccess = success
     }
 
     /// Leaves the response cache alone for this read.

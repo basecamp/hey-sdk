@@ -50,6 +50,18 @@ impl Client {
     /// The sender a message goes out as when the caller names none: the scoped
     /// account's default sender, or the identity's default sender for All Accounts.
     pub async fn default_sender_id(&self) -> Result<i64, Error> {
+        self.sender_id(false).await
+    }
+
+    /// [`Client::default_sender_id`] for a convenience already running as an operation of its
+    /// own: the identity read, when the sender is not yet known, is a quiet request inside
+    /// that operation, so it neither passes the operation gate (the rate limiter) a second
+    /// time nor announces an operation of its own.
+    pub(crate) async fn default_sender_id_quietly(&self) -> Result<i64, Error> {
+        self.sender_id(true).await
+    }
+
+    async fn sender_id(&self, quiet: bool) -> Result<i64, Error> {
         // The lock is held across the identity read on purpose: it makes concurrent callers
         // share one read rather than each starting their own, and whoever arrives second
         // finds the answer already in hand.
@@ -57,7 +69,13 @@ impl Client {
         if let Some(id) = *cached {
             return Ok(id);
         }
-        let identity = self.identity().get().await?;
+        let identity: Identity = if quiet {
+            let mut operation = self.operation(&crate::generated::routes::GET_IDENTITY, &[]);
+            operation.quiet();
+            self.send(operation).await?
+        } else {
+            self.identity().get().await?
+        };
         let id = match (
             default_sender_for(&identity, self.account_id),
             self.account_id,

@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -43,11 +44,18 @@ class ExtenzionsServiceTest {
     }
 
     @Test
-    fun aWriteThatOnlyRedirectsHandsNothingBack() = runTest {
-        val redirect = status(302, headers = mapOf("Location" to "/accounts/1/domains/extenzions"))
-        val hey = mockHey(redirect, redirect)
+    fun aWriteThatRedirectsIsAnErrorAndOneWhoseBodyIsEmptyHandsNothingBack() = runTest {
+        val redirect = status(302, headers = mapOf("Location" to "/accounts/1/domains/extenzions", "X-Request-Id" to "req-redirected"))
+        val hey = mockHey(redirect, redirect, Answer(201, ""), ok(""))
         val client = hey.client()
-        assertNull(client.extenzions.create(1, CreateExtenzionParams("sales")))
+        val created = assertFailsWith<HeyException.Api> { client.extenzions.create(1, CreateExtenzionParams("sales")) }
+        assertEquals(302, created.httpStatus)
+        assertEquals("req-redirected", created.requestId)
+        assertFalse(created.retryable)
+        val updated = assertFailsWith<HeyException.Api> { client.extenzions.update(1, 10, UpdateExtenzionParams(name = "support")) }
+        assertEquals(302, updated.httpStatus)
+        assertEquals(2, hey.requests.size, "neither redirect is followed")
+        assertNull(client.extenzions.create(1, CreateExtenzionParams("sales")), "a 2xx whose body did not arrive took effect, and answers null")
         assertNull(client.extenzions.update(1, 10, UpdateExtenzionParams(name = "support")))
     }
 
@@ -79,14 +87,25 @@ class ExtenzionsServiceTest {
         val refused = assertFailsWith<HeyException.Api> { contactIdFromUrl("/contacts/99999999999999999999") }
         assertTrue(refused.message.orEmpty().contains("is not a number"), refused.message)
 
-        val hey = mockHey(Answer(201, """{"id":55,"name":"sales","app_url":"https://app.hey.com/accounts/1"}"""))
-        val unreadable = assertFailsWith<HeyException.Api> { hey.client().extenzions.create(1, CreateExtenzionParams("sales")) }
+        val requestId = mapOf("X-Request-Id" to "req-no-contact")
+        val hey = mockHey(
+            Answer(201, """{"id":55,"name":"sales","app_url":"https://app.hey.com/accounts/1"}""", requestId),
+            Answer(201, """{"id":55,"name":"sales","app_url":"https://app.hey.com/contacts/99999999999999999999"}""", requestId),
+        )
+        val client = hey.client()
+        val unreadable = assertFailsWith<HeyException.Api> { client.extenzions.create(1, CreateExtenzionParams("sales")) }
         assertTrue(unreadable.message.orEmpty().startsWith("no contact id in"), unreadable.message)
+        val outOfRange = assertFailsWith<HeyException.Api> { client.extenzions.create(1, CreateExtenzionParams("sales")) }
+        assertTrue(outOfRange.message.orEmpty().contains("is not a number"), outOfRange.message)
+        for (answered in listOf(unreadable, outOfRange)) {
+            assertEquals(201, answered.httpStatus, "the answer's status")
+            assertEquals("req-no-contact", answered.requestId, "the answer's request id")
+        }
     }
 
     @Test
     fun anEmptyMembershipClearsAndANullOneIsLeftAlone() = runTest {
-        val hey = mockHey(status(302, headers = mapOf("Location" to "/accounts/1/domains/extenzions/7")), status(302, headers = mapOf("Location" to "/accounts/1/domains/extenzions/7")))
+        val hey = mockHey(ok(""), ok(""))
         val client = hey.client()
         client.extenzions.update(1, 7, UpdateExtenzionParams(members = emptyList()))
         client.extenzions.update(1, 7, UpdateExtenzionParams(members = null))

@@ -191,14 +191,15 @@ private func checkStatusCode(_ run: Run, _ assertion: Assertion) throws {
 
 private func checkRequestPath(_ run: Run, _ assertion: Assertion, _ which: Which) throws {
     let raw = try expectedString(assertion, "requestPath")
-    let expected = run.testCase.asksForHTML ? raw : withJSONExtension(raw)
+    let expected = run.testCase.asksForHTML || !run.testCase.isGeneratedRoute ? raw : withJSONExtension(raw)
     guard let actual = which.pick(run.recorded.paths) else { throw fail(noRequests) }
     if actual != expected { throw fail("Expected \(which.label) request path \"\(expected)\", got \"\(actual)\"") }
 }
 
 /// HEY answers JSON to paths ending in `.json`, and this SDK puts the extension back on a path
 /// whose last segment has none, so the expected path is normalised the same way. A page HEY serves
-/// as HTML is the exception: the SDK asks for it as written.
+/// as HTML is the exception: the SDK asks for it as written. So is a hand-written convenience's path,
+/// which its fixture writes as sent (see `TestCase.isGeneratedRoute`).
 public func withJSONExtension(_ path: String) -> String {
     let lastSegment = path.split(separator: "/", omittingEmptySubsequences: false).last ?? ""
     return path.isEmpty || path.hasSuffix("/") || lastSegment.contains(".") ? path : path + ".json"

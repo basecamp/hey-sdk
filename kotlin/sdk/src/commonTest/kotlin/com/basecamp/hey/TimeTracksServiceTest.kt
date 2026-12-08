@@ -9,7 +9,7 @@ class TimeTracksServiceTest {
     @Test
     fun aCategoryIsMadeRenamedAndRemovedAsForms() = runTest {
         val redirect = status(302, headers = mapOf("Location" to "/calendar/time_tracks/categories"))
-        val hey = mockHey(redirect, redirect, redirect)
+        val hey = mockHey(redirect, status(302, headers = mapOf("Location" to "/calendar/time_tracks/categories/31")), redirect)
         val log = OperationLog()
         val client = hey.client { hooks = log }
         client.timeTracks.createCategory("Client work")

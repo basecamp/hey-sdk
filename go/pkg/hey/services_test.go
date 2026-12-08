@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1848,7 +1849,7 @@ func TestCalendarEventsService_Create(t *testing.T) {
 }
 
 // A server without the JSON create branch redirects to the event, which still names its id.
-func TestCalendarEventsService_Create_OnAServerWithoutTheJSONBranch(t *testing.T) {
+func TestCalendarEventsService_Create_ARedirectIsAnError(t *testing.T) {
 	client := newFormTestClient(t, "POST", "/calendar/events.json", nil, "/calendar/events/99")
 
 	recording, err := client.CalendarEvents().Create(context.Background(), CreateCalendarEventParams{
@@ -1861,14 +1862,9 @@ func TestCalendarEventsService_Create_OnAServerWithoutTheJSONBranch(t *testing.T
 		StartTimeZone: "America/New_York",
 		EndTimeZone:   "America/New_York",
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if recording.Id != 99 {
-		t.Errorf("expected ID 99, got %d", recording.Id)
-	}
-	if recording.Title != "" {
-		t.Errorf("expected no title from a redirect, got %q", recording.Title)
+	assertFormWriteRefused(t, err, 302)
+	if recording != nil {
+		t.Errorf("expected no recording from a redirect, got %+v", recording)
 	}
 }
 
@@ -2052,18 +2048,16 @@ func TestCalendarEventsService_Update_ClearingTheZones(t *testing.T) {
 }
 
 // A server without the JSON update branch redirects to the event, which still names its id.
-func TestCalendarEventsService_Update_OnAServerWithoutTheJSONBranch(t *testing.T) {
+func TestCalendarEventsService_Update_ARedirectIsAnError(t *testing.T) {
 	newTitle := "Updated Meeting"
 	client := newFormTestClient(t, "PATCH", "/calendar/events/%s", nil, "/calendar/events/99")
 
 	recording, err := client.CalendarEvents().Update(context.Background(), 99, UpdateCalendarEventParams{
 		Title: &newTitle,
 	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if recording.Id != 99 {
-		t.Errorf("expected ID 99, got %d", recording.Id)
+	assertFormWriteRefused(t, err, 302)
+	if recording != nil {
+		t.Errorf("expected no recording from a redirect, got %+v", recording)
 	}
 }
 
@@ -2608,13 +2602,11 @@ func TestExtenzionsService_Create(t *testing.T) {
 
 // A server without the JSON create branch redirects to the extensions page, which names
 // nothing about the new extension.
-func TestExtenzionsService_Create_OnAServerWithoutTheJSONBranch(t *testing.T) {
+func TestExtenzionsService_Create_ARedirectIsAnError(t *testing.T) {
 	client := newFormTestClient(t, "POST", "/accounts/%s/domains/extenzions.json", nil, "/accounts/1/domains/extenzions")
 
 	extenzion, err := client.Extenzions().Create(context.Background(), 1, CreateExtenzionParams{Name: "sales"})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	assertFormWriteRefused(t, err, 302)
 	if extenzion != nil {
 		t.Errorf("expected no extension back, got %+v", extenzion)
 	}
@@ -2645,13 +2637,11 @@ func TestExtenzionsService_Update(t *testing.T) {
 	}
 }
 
-func TestExtenzionsService_Update_OnAServerWithoutTheJSONBranch(t *testing.T) {
+func TestExtenzionsService_Update_ARedirectIsAnError(t *testing.T) {
 	client := newFormTestClient(t, "PATCH", "/accounts/%s/domains/extenzions/%s", nil, "/accounts/1/domains/extenzions")
 
 	extenzion, err := client.Extenzions().Update(context.Background(), 1, 10, UpdateExtenzionParams{Name: "support"})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	assertFormWriteRefused(t, err, 302)
 	if extenzion != nil {
 		t.Errorf("expected no extension back, got %+v", extenzion)
 	}
@@ -4027,12 +4017,12 @@ func TestClipsService_CreateAndDelete(t *testing.T) {
 		if values.Get("clip[content]") != "The cabinets arrive on Tuesday" {
 			t.Errorf("expected the clipped text, got %q", values.Get("clip[content]"))
 		}
-	}, "/clips")
+	}, "")
 	if err := creator.Clips().Create(context.Background(), 5512, "The cabinets arrive on Tuesday"); err != nil {
 		t.Fatalf("unexpected error creating: %v", err)
 	}
 
-	deleter := newFormTestClient(t, "DELETE", "/clips/%s", nil, "/clips")
+	deleter := newFormTestClient(t, "DELETE", "/clips/%s", nil, "")
 	if err := deleter.Clips().Delete(context.Background(), 9182); err != nil {
 		t.Fatalf("unexpected error deleting: %v", err)
 	}
@@ -4179,7 +4169,7 @@ func TestWorkflowsService_Writes(t *testing.T) {
 		t.Fatalf("unexpected error creating: %v", err)
 	}
 
-	stager := newFormTestClient(t, "POST", "/workflows/%s/stages", nil, "/workflows/8801")
+	stager := newFormTestClient(t, "POST", "/workflows/%s/stages", nil, "")
 	if err := stager.Workflows().CreateStage(context.Background(), 8801); err != nil {
 		t.Fatalf("unexpected error adding a stage: %v", err)
 	}
@@ -4199,7 +4189,7 @@ func TestWorkflowsService_Writes(t *testing.T) {
 		if values.Get("workflow_staging[workflow_stage_id]") != "5513" {
 			t.Errorf("expected the destination stage id, got %q", values.Get("workflow_staging[workflow_stage_id]"))
 		}
-	}, "")
+	}, "/topics/4471829/workflows")
 	if err := mover.Workflows().MoveTopic(context.Background(), 4471829, 8801, 5513); err != nil {
 		t.Fatalf("unexpected error moving a staged topic: %v", err)
 	}
@@ -4239,7 +4229,8 @@ func TestWorkflowsService_StageTopicMovesToRequestedStage(t *testing.T) {
 			t.Errorf("unexpected request %d", requestCount)
 		}
 
-		w.WriteHeader(http.StatusNoContent)
+		w.Header().Set("Location", "/topics/4471829/workflows")
+		w.WriteHeader(http.StatusSeeOther)
 	}))
 	t.Cleanup(server.Close)
 
@@ -4252,12 +4243,39 @@ func TestWorkflowsService_StageTopicMovesToRequestedStage(t *testing.T) {
 	}
 }
 
+// The filing's redirect body is closed before the move goes out. On a transport allowed one
+// connection per host, a move sent while the filing's body is still open waits for that
+// connection until the context gives up.
+func TestWorkflowsService_StageTopicFreesTheFilingsConnectionBeforeTheMove(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.Header().Set("Location", "/topics/41/workflows")
+		w.WriteHeader(http.StatusSeeOther)
+		_, _ = w.Write([]byte(strings.Repeat("redirecting ", 16384)))
+	}))
+	t.Cleanup(server.Close)
+	transport := &http.Transport{MaxConnsPerHost: 1}
+	t.Cleanup(transport.CloseIdleConnections)
+
+	client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"}, WithMaxRetries(0), WithTransport(transport))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := client.Workflows().StageTopic(ctx, 41, 8801, 5512); err != nil {
+		t.Fatalf("expected the move to go out once the filing was read, got %v", err)
+	}
+	if got := requests.Load(); got != 2 {
+		t.Fatalf("expected the filing and the move, got %d requests", got)
+	}
+}
+
 func TestWorkflowsService_StageTopicSurfacesStageSelectionError(t *testing.T) {
 	requestCount := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestCount++
 		if requestCount == 1 {
-			w.WriteHeader(http.StatusNoContent)
+			w.Header().Set("Location", "/topics/4471829/workflows")
+			w.WriteHeader(http.StatusSeeOther)
 			return
 		}
 		w.WriteHeader(http.StatusUnprocessableEntity)
@@ -4289,7 +4307,7 @@ func TestWorkflowsService_UpdateAndDelete(t *testing.T) {
 		t.Fatalf("unexpected error deleting: %v", err)
 	}
 
-	stageDeleter := newFormTestClient(t, "DELETE", "/workflows/%s/stages/%s", nil, "/workflows/8801")
+	stageDeleter := newFormTestClient(t, "DELETE", "/workflows/%s/stages/%s", nil, "")
 	if err := stageDeleter.Workflows().DeleteStage(context.Background(), 8801, 5512); err != nil {
 		t.Fatalf("unexpected error deleting a stage: %v", err)
 	}

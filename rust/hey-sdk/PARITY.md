@@ -26,6 +26,10 @@ suite.
 
 Unqualified Rust names are conveniences; `gen` marks a generated method.
 
+A form convenience's row names the answers it refuses: a redirect or a 2xx other than its own
+success. An error status maps as any request's does, so a 422 is `validation` in Rust; in Go a
+form write's error status, but for a 401, is an `api_error` carrying it.
+
 | Go | sends | Rust | notes |
 |---|---|---|---|
 | Postings.MarkSeen / MarkUnseen | MarkPostingsSeen / MarkPostingsUnseen | `mark_postings_seen` / `mark_postings_unseen` | every bulk method refuses an empty selection, as Go's `bulkAction` does |
@@ -71,7 +75,7 @@ Unqualified Rust names are conveniences; `gen` marks a generated method.
 | Calendars.Toggle | ToggleCalendar | `toggle_selection` | |
 | Calendars.ListWithChanges | GET `/calendars.json` | `list_with_changes` | |
 | Calendars.AllCalendarChanges / CalendarChanges / AllRecordingChanges / RecordingChanges | unmodelled change feeds | same names | |
-| CalendarEvents.Create / Update / UpdateOccurrence | forms | `create` / `update_event` / `update_occurrence` | Rust also has a narrower `update` |
+| CalendarEvents.Create / Update / UpdateOccurrence | forms | `create` / `update_event` / `update_occurrence` | each takes only the 2xx recording HEY answers the `.json` form as success in both; any redirect (an account guard answers a `.json` write with a redirect or a 404) is an API error carrying its status and request id, and neither follows one, and a 2xx with no recording is one too. Rust also has a narrower `update`, which takes only a 2xx the same way |
 | CalendarEvents.Delete / DeleteOccurrence | DeleteCalendarEvent / DeleteCalendarEventOccurrence | gen `delete` / `delete_occurrence_scoped` (hand-written over gen `delete_occurrence`) | |
 | CalendarPeriods.Day / Days / Week / Weeks / Year | GetCalendarDay … GetCalendarYear | `day` / `days` / `week` / `weeks` / `year` | |
 | CalendarTodos.Create / Update | CreateCalendarTodo / UpdateCalendarTodo | `create_todo(title, Option<Date>)` / `update_todo` | both bypass the generated timestamp payload for a bare date |
@@ -86,25 +90,25 @@ Unqualified Rust names are conveniences; `gen` marks a generated method.
 | TimeTracks.GetOngoing | GetOngoingTimeTrack | gen `get_ongoing` → `Option` | from the model's `empty_on` |
 | TimeTracks.Start | StartTimeTrack | `start_tracking` | 409 → conflict |
 | TimeTracks.Stop / StopAndFile | UpdateTimeTrack as `StopTimeTrack` | `stop` / `stop_and_file` | |
-| TimeTracks.CreateCategory / UpdateCategory / DeleteCategory / Export | forms, CSV | same names | |
+| TimeTracks.CreateCategory / UpdateCategory / DeleteCategory / Export | forms, CSV | same names | a create or delete takes only the 302 or 303 to `/calendar/time_tracks/categories` as success, an update only the one to its own category, in both; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one |
 | Workflows.List | autocomplete GET | `list` → `Vec<WorkflowSummary>` | |
 | Workflows.Get / Stages | GetWorkflow | gen `get` / `stages` | |
 | Workflows.GetStage → WorkflowStageView | GetWorkflowStage | `stage` → `WorkflowStageView`; gen `get_stage` → `WorkflowStageDetail` | the same reduction: `topic_id` ← `id`, `subject` ← `name`, `entry_count` ← `emails_count`; a stage HEY does not have is a 404 in both |
-| Workflows.Create / Update / Delete / CreateStage / UpdateStage / DeleteStage / UnstageTopic | forms | same names | |
-| Workflows.StageTopic / MoveTopic | CreateWorkflowStaging + MoveWorkflowStaging (form) | `stage_topic` / `move_topic_to_stage` | the read-back is `quiet()` in Rust; hooks hear one operation in both |
-| World.Publish / Update / Delete / ExportSubscribers / ImportSubscribers | forms, CSV, multipart | `publish` / `update_post` / `delete_post` / `export_subscribers` / `import_subscribers` | HEY's 302 or 303 to `/world/lists/{list}/imports/{id}` is an import HEY accepted and processes in the background, in both; any other redirect or success (the upload form HEY sends a refused file back to) is an API error carrying its status and request id, and an error status maps as any request's does: a 422 is `validation` in Rust and an `api_error` carrying 422 in Go |
+| Workflows.Create / Update / Delete / CreateStage / UpdateStage / DeleteStage / UnstageTopic | forms | same names | success in both: Create and Delete a redirect to `/workflows`, Update one to its own workflow, UpdateStage one to its own stage, CreateStage and DeleteStage a 2xx, UnstageTopic a redirect to `/topics/{id}/workflows` or the topic; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one |
+| Workflows.StageTopic / MoveTopic | CreateWorkflowStaging + MoveWorkflowStaging (form) | `stage_topic` / `move_topic_to_stage` | both requests are sent as forms and `quiet()` inside one operation in Rust; hooks hear one operation in both. Filing takes a redirect to `/topics/{id}/workflows` or the topic, the move only the first, in both; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one |
+| World.Publish / Update / Delete / ExportSubscribers / ImportSubscribers | forms, CSV, multipart | `publish` / `update_post` / `delete_post` / `export_subscribers` / `import_subscribers` | Publish takes only a redirect to `/world/posts/{token}`, the token lowercase hex (so `/world/posts/new` is an error), and answers the token, under one operation with its sender read inside it (quiet in Rust, so the read neither passes the gate again nor announces itself; a nested `GetIdentity` in Go); Update only the one to its own post; Delete one to `/world/lists/{list}` or, for a native app's User-Agent, `/recede_historical_location`; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one. For an import, HEY's 302 or 303 to `/world/lists/{list}/imports/{id}` is an import HEY accepted and processes in the background, in both; any other redirect or success (the upload form HEY sends a refused file back to) is an API error carrying its status and request id, and an error status maps as any request's does: a 422 is `validation` in Rust and an `api_error` carrying 422 in Go |
 | Search.Search / SearchPage / Filters | AdvancedSearch / GetAdvancedSearchFilters | `search` / `search_page` / gen `get_advanced_filters` | |
-| Publications.Get / Create / Delete | GetTopicPublication, forms | gen `get` / `publish` / `unpublish` | |
+| Publications.Get / Create / Delete | GetTopicPublication, forms | gen `get` / `publish` / `unpublish` | Create takes only the redirect to `/topics/{id}/publication/edit` and then reads the publication back, both inside one operation; Delete only the one to the topic; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one |
 | Extenzions.List | GetNavigation | `list` | Go announces a nested `GetNavigation`; Rust announces `ListExtenzions` only |
-| Extenzions.Create / Update / Delete | forms, DeleteExtenzion | `create` / `update` → `Option<Extenzion>` / gen `delete` | |
+| Extenzions.Create / Update / Delete | forms, DeleteExtenzion | `create` / `update` → `Option<Extenzion>` / gen `delete` | Create and Update take only a 2xx as success in both, `None` when it carries no body; any redirect (an account guard answers a `.json` write with a redirect or a 404) is an API error carrying its status and request id, and neither follows one |
 | Attachments.CreateDirectUpload / Upload | CreateDirectUpload, storage PUT | gen `create_direct_upload` / `upload` | Go refuses an empty reservation at the single call; Rust inside `upload` |
-| BulkReplies.Draft / Send / Undo | NewBulkReply / CreateBulkReply, form | `draft` / `send` / `undo` | |
+| BulkReplies.Draft / Send / Undo | NewBulkReply / CreateBulkReply, form | `draft` / `send` / `undo` | Undo takes only the redirect to its own bulk reply as success in both; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one, the one to `/` once the replies went out among them |
 | Collections.List / Get / GetPage | ListCollections / GetCollection | gen | |
-| Collections.Update / Create / AddTopic / RemoveTopic | UpdateCollection, forms | `update_collection` / `create` / `add_topic` / `remove_topic` | |
+| Collections.Update / Create / AddTopic / RemoveTopic | UpdateCollection, forms | `update_collection` / `create` / `add_topic` / `remove_topic` | Create takes only the redirect to `/collections`, AddTopic and RemoveTopic only the one to the topic, in both; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one |
 | Folders.Get / GetPage | GetFolder | gen `get` → `Page` | |
-| Clips.List / Create / Delete | ListClips, forms | gen `list` → `Page` / `create` / `delete` | |
+| Clips.List / Create / Delete | ListClips, forms | gen `list` → `Page` / `create` / `delete` | Create and Delete take only a 2xx (HEY's Turbo Stream) as success in both; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one |
 | Designations.Create / Destroy | CreateBoxDesignation / DeleteBoxDesignation | `create_box_designation` / gen `delete` | |
-| Snippets.List / Create / Update / Delete | ListSnippets, forms | gen `list` / `create` / `update` / `delete` | |
+| Snippets.List / Create / Update / Delete | ListSnippets, forms | gen `list` / `create` / `update` / `delete` | each takes only the redirect to `/snippets` as success in both; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one |
 | Stickies.List(limit) / Create / Update / Delete / Move | ListStickies … MoveSticky | `list_up_to` / `create_sticky` / `update_sticky` / gen `delete` / `move_to` | both clamp the limit to 100 |
 
 ## Rust-only

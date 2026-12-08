@@ -383,14 +383,16 @@ async fn a_cancelled_operation_closes_its_span_without_an_answer() {
 }
 
 /// A quiet send is one request inside another operation and opens no operation span of
-/// its own: its attempt hangs off whatever span its caller is in, the way the hooks hear of
-/// one operation rather than two.
+/// its own: a publish's post and read-back both hang off the one operation span the publish
+/// opens inside its caller's span, the way the hooks hear of one operation rather than two.
 #[tokio::test]
 async fn a_quiet_send_runs_in_the_span_its_caller_is_in() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/topics/5/publication"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/topics/5"))
+        .respond_with(
+            ResponseTemplate::new(302).insert_header("Location", "/topics/5/publication/edit"),
+        )
         .mount(&server)
         .await;
     Mock::given(method("GET"))
@@ -417,7 +419,7 @@ async fn a_quiet_send_runs_in_the_span_its_caller_is_in() {
     assert_eq!(operations[0].parent, Some(caller));
     let operation = capture.id_of("hey.operation", "CreateTopicPublication");
     let parents: Vec<Option<u64>> = capture.attempts().iter().map(|span| span.parent).collect();
-    assert_eq!(parents, [Some(operation), Some(caller)]);
+    assert_eq!(parents, [Some(operation), Some(operation)]);
 }
 
 /// A changes feed runs its send quietly inside an operation of its own, so that the

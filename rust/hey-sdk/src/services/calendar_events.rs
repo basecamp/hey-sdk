@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use crate::client::Response;
 use crate::error::Error;
-use crate::form::FormResponse;
+use crate::form_success::FormSuccess;
 use crate::generated::types::Recording;
 use crate::http::Method;
 use crate::observability::OperationInfo;
@@ -311,6 +311,11 @@ pub enum OccurrenceScope {
 
 impl CalendarEvents<'_> {
     /// Creates an event and answers it as a recording.
+    ///
+    /// HEY answers the `.json` create with a 201 and the whole recording, which is the
+    /// success. Any redirect is an API error with its status and request id, not followed, so a
+    /// redirect never confirms the event was made: HEY's account guards answer a `.json` write
+    /// with a 404 or a redirect before it runs.
     pub async fn create(&self, params: &CreateCalendarEventParams) -> Result<Recording, Error> {
         self.write(
             Method::POST,
@@ -333,6 +338,11 @@ impl CalendarEvents<'_> {
     ///
     /// [`CalendarEvents::update_event`] takes those alongside the dates and answers the
     /// recording; this one names the six fields a revision usually means and nothing else.
+    ///
+    /// It goes to the same `.json` path, which HEY answers with a 2xx; that is the success.
+    /// Any redirect is an API error carrying the status and request id, and is not followed, so
+    /// a redirect never confirms the event was revised: HEY's account guards answer a `.json`
+    /// write with a 404 or a redirect before it runs.
     pub async fn update(&self, event_id: i64, update: &CalendarEventUpdate) -> Result<(), Error> {
         let fields = update_fields(update);
         let mut operation = self
@@ -347,10 +357,17 @@ impl CalendarEvents<'_> {
             ))
             .form(&borrowed(&fields))
             .accept("application/json");
-        self.client().send_unit(operation).await
+        self.client()
+            .submit_form(operation, &FormSuccess::answers_document())
+            .await
+            .map(|_| ())
     }
 
     /// Revises an event from the whole of `params` and answers it as a recording.
+    ///
+    /// HEY answers the `.json` update with a 200 and the whole recording. Any redirect is an
+    /// API error with its status and request id, not followed, as it is for
+    /// [`CalendarEvents::create`].
     pub async fn update_event(
         &self,
         event_id: i64,
@@ -374,7 +391,9 @@ impl CalendarEvents<'_> {
     ///
     /// A date that is not an occurrence of that series is a 404, as is an event the caller
     /// cannot edit — the occurrence routes want edit rights on both the day and the series,
-    /// which is stricter than the whole-event update.
+    /// which is stricter than the whole-event update. HEY answers with a 200 and the
+    /// recording; any redirect is an API error with its status and request id, not followed,
+    /// as it is for [`CalendarEvents::create`].
     pub async fn update_occurrence(
         &self,
         occurrence: &OccurrenceId,
@@ -420,7 +439,8 @@ impl CalendarEvents<'_> {
     }
 
     /// Posts a calendar write and reads back what it wrote. HEY parses these out of form
-    /// parameters, and answers the recording on the `.json` path.
+    /// parameters, and answers the recording on the `.json` path: a 2xx is the success, and
+    /// any redirect is an error.
     async fn write(
         &self,
         method: Method,
@@ -431,7 +451,13 @@ impl CalendarEvents<'_> {
         let mut operation = self.client().form(method, &path)?;
         operation.info(info);
         operation.form(&borrowed(fields));
-        recording_from_form_response(&self.client().execute(operation).await?)
+        self.client()
+            .submit_form_reading(
+                operation,
+                &FormSuccess::answers_document(),
+                recording_from_form_response,
+            )
+            .await
     }
 }
 
@@ -726,17 +752,31 @@ fn borrowed<'a>(fields: &'a [(&'static str, String)]) -> Vec<(&'static str, &'a 
         .collect()
 }
 
-/// The recording a JSON write answers with, falling back to the redirect an older server
-/// sends, whose URL still carries the recording's id.
+/// The recording a JSON write answers with. The write is a 2xx by then (the form check
+/// refused anything else), so an answer with no recording in it is one whose body did not
+/// arrive: an API error carrying the status and request id, or the read failure itself. A
+/// document naming no id or type (a `{}`) is no recording either, never one with id 0.
 fn recording_from_form_response(answered: &Response) -> Result<Recording, Error> {
-    let written = FormResponse::new(answered);
-    if written.body.is_empty() {
-        Ok(Recording {
-            id: written.extract_id()?,
-            ..Recording::default()
-        })
+    let recording: Recording = answered.json()?;
+    if recording.id == 0 || recording.r#type.is_empty() {
+        Err(answered_error(
+            answered,
+            format!(
+                "HEY answered HTTP {} with a recording that names no id or type",
+                answered.status.as_u16()
+            ),
+        ))
     } else {
-        Ok(serde_json::from_str(&written.body)?)
+        Ok(recording)
+    }
+}
+
+/// An API error about what HEY answered, carrying its status and request id.
+fn answered_error(answered: &Response, message: String) -> Error {
+    let error = Error::api(answered.status.as_u16(), message);
+    match answered.header("x-request-id") {
+        Some(request_id) => error.with_request_id(request_id),
+        None => error,
     }
 }
 

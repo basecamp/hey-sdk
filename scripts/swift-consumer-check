@@ -109,12 +109,16 @@ func useIt(client: HeyClient, entryId: Int, a: Int, b: Int) async throws {
     print(ongoing as Any)
 }
 
-func forms(client: HeyClient) async throws -> Int {
+func forms(client: HeyClient) async throws {
     var operation = client.form(.post, "/workflows")
     operation.info = writeInfo(service: "Workflows", operation: "CreateWorkflow", resourceType: "workflow")
     operation.form([("workflow[name]", "Launch")])
     let answer = try await client.sendForm(operation)
-    return try answer.extractId()
+    let path = answer.location.flatMap { URLComponents(string: $0)?.path }
+    let created = (302...303).contains(answer.status) && (path == "/workflows" || path == "/workflows/")
+    if !created {
+        print("HEY answered \(answer.status) to \(path ?? "no Location"): the workflow could not be confirmed as created")
+    }
 }
 
 func pagination(client: HeyClient) async throws {

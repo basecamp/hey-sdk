@@ -13,8 +13,9 @@ private let accountFilterParameter = "filtered_account_id"
 private let maxRedirects = 10
 private let redirectStatuses: Set<Int> = [301, 302, 303, 307, 308]
 
-/// The redirects a browser form answers a completed write with. A 301, 307 or 308 is a request
-/// to send it again, not an answer.
+/// The redirects a browser form answers a completed write with, as the raw form transport
+/// (``HeyClient/sendForm(_:)``) hands them back. A 301, 307 or 308 is a request to send it again,
+/// not an answer. A form write that declared its success (``FormSuccess``) takes only that.
 private let formAnswerStatuses: Set<Int> = [302, 303]
 
 /// The root client for the HEY API: one authenticated identity, presenting mail from All
@@ -142,11 +143,26 @@ public final class HeyClient: Sendable {
     /// The model describes none of these paths, so say what the call means by setting
     /// ``Operation/info`` with ``writeInfo(service:operation:resourceType:resourceId:)`` before
     /// sending it.
+    ///
+    /// This is the raw form transport: it hands back any 302 or 303 with its `Location`
+    /// (``sendForm(_:)``), and does not know where a given write's success points. HEY also
+    /// answers a write it turned away with a 302 or 303 — an account guard sends an HTML form write to an
+    /// account page before it runs — so a caller must check the `Location` against the write's own
+    /// destination before reading the answer as success. The SDK's own form conveniences do.
     public func form(_ method: HTTPMethod, _ path: String) -> HeyOperation {
         var operation = request(method, path)
         operation.formRepresentation()
         operation.captureRedirects()
         operation.idempotent = false
+        return operation
+    }
+
+    /// A browser form request that takes only `success` as its success: what every hand-written
+    /// form convenience sends. Any other redirect or 2xx is an API error with HEY's status and request id,
+    /// made inside the operation, so the hooks hear the error the caller gets.
+    func form(_ method: HTTPMethod, _ path: String, success: FormSuccess) -> HeyOperation {
+        var operation = form(method, path)
+        operation.formSuccess = success
         return operation
     }
 
@@ -205,7 +221,9 @@ public final class HeyClient: Sendable {
         }
     }
 
-    /// Sends a form request and reads the redirect it answered with.
+    /// Sends a form request and reads the redirect it answered with. Any 302 or 303 comes back,
+    /// wherever it points: an account guard's redirect to an account page is one, so check the
+    /// `Location` against the write's own destination before taking it for success.
     public func sendForm(_ operation: HeyOperation) async throws -> FormResponse {
         try await execute(operation) { FormResponse.of($0) }
     }
@@ -863,6 +881,13 @@ public final class HeyClient: Sendable {
             }
             return Response(status: 200, headers: merged, body: entry.body, url: received.url, fromCache: true, empty: false)
         }
+        // A form write that declared its success takes nothing else for one: any other 2xx, 302 or
+        // 303 is an error carrying HEY's status and request id, and the redirect is not followed.
+        if let success = operation.formSuccess, (200...299).contains(status) || status == 302 || status == 303,
+           !success.matches(status: status, location: headers["Location"])
+        {
+            throw formAnswerRefused(status: status, headers: headers)
+        }
         // A route whose work is done once HEY answers a success reads a 2xx body it could not hold
         // as no body at all: the write went through either way.
         // A write the caller wrote reads it as no body too, and keeps the refusal for the caller.
@@ -951,9 +976,16 @@ public final class HeyClient: Sendable {
     /// The sender a message goes out as when the caller names none: the scoped account's default
     /// sender, or the identity's default sender for All Accounts.
     public func defaultSenderId() async throws -> Int {
+        try await defaultSenderId(quiet: false)
+    }
+
+    /// The default sender, read with the identity quiet when `quiet` is set: for a convenience
+    /// that reads it inside its own operation, so the hooks hear that operation and not
+    /// `Identity.GetIdentity` beside it.
+    func defaultSenderId(quiet: Bool) async throws -> Int {
         try await scope.lock.withLock {
             if let id = scope.defaultSenderId { return id }
-            let identity = try await self.identity()
+            let identity = try await self.identity(quiet: quiet)
             guard let id = defaultSender(identity, accountId) ?? (accountId == nil ? identity.primaryContact?.id : nil) else {
                 if let accountId {
                     throw HeyError.notFound(message: "sender for account not found: \(accountId)", detail: ErrorDetail())
@@ -980,8 +1012,10 @@ public final class HeyClient: Sendable {
     }
 
     /// The identity read the client makes for itself, sent as the `GetIdentity` operation.
-    func identity() async throws -> Identity {
-        try await send(try operation(Routes.getIdentity, []))
+    func identity(quiet: Bool = false) async throws -> Identity {
+        var read = try operation(Routes.getIdentity, [])
+        if quiet { read.quiet() }
+        return try await send(read)
     }
 
     /// Stops the client. Only the client the initializer made does so: one derived with

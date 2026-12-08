@@ -9,7 +9,7 @@ use std::borrow::Cow;
 
 use crate::client::Response;
 use crate::error::Error;
-use crate::form::FormResponse;
+use crate::form_success::FormSuccess;
 use crate::generated::routes;
 use crate::generated::types::{Extenzion as ExtenzionPayload, NavigationItem, NavigationResponse};
 use crate::http::Method;
@@ -80,8 +80,12 @@ impl Extenzions<'_> {
         extenzions_from_navigation(&navigation)
     }
 
-    /// Creates an extenzion and answers it. A server without the JSON create branch hands
-    /// nothing back, and the answer is then `None`.
+    /// Creates an extenzion and answers it. HEY answers the `.json` create with a 201 and the
+    /// extenzion, which is the success. Any redirect is an API error with its status and
+    /// request id, not followed, so a redirect never confirms the extenzion was made: HEY's
+    /// account guards answer a `.json` write with a 404 or a redirect before it runs, and the
+    /// password check for forwarding mail outward redirects one. A 2xx whose body did not
+    /// arrive answers `None`.
     pub async fn create(
         &self,
         account_id: i64,
@@ -103,11 +107,19 @@ impl Extenzions<'_> {
             None,
         ));
         operation.form(&fields);
-        extenzion_from_form_response(&self.client().execute(operation).await?)
+        self.client()
+            .submit_form_reading(
+                operation,
+                &FormSuccess::answers_document(),
+                extenzion_from_form_response,
+            )
+            .await
     }
 
-    /// Revises an extenzion and answers it. The id is the extenzion's contact id. A server
-    /// without the JSON update branch hands nothing back, and the answer is then `None`.
+    /// Revises an extenzion and answers it. The id is the extenzion's contact id. HEY answers
+    /// the `.json` update with a 200 and the extenzion; any redirect is an API error with its
+    /// status and request id, as it is for [`Extenzions::create`]. A 2xx whose body did not
+    /// arrive answers `None`.
     pub async fn update(
         &self,
         account_id: i64,
@@ -144,7 +156,13 @@ impl Extenzions<'_> {
             Some(extenzion_id),
         ));
         operation.form(&fields);
-        extenzion_from_form_response(&self.client().execute(operation).await?)
+        self.client()
+            .submit_form_reading(
+                operation,
+                &FormSuccess::answers_document(),
+                extenzion_from_form_response,
+            )
+            .await
     }
 }
 
@@ -170,17 +188,27 @@ fn listed_extenzion(entry: &NavigationItem) -> Result<Option<Extenzion>, Error> 
     }))
 }
 
-/// The extenzion a JSON write answered with. A server without the JSON branch redirects to
-/// the extenzions page instead, which leaves nothing to read.
+/// The extenzion a JSON write answered with. The write is a 2xx by then (the form check
+/// refused anything else); one whose body did not arrive answers `None`, as a write that
+/// took effect but cannot be read back.
 fn extenzion_from_form_response(answered: &Response) -> Result<Option<Extenzion>, Error> {
-    let written = FormResponse::new(answered);
-    if written.body.is_empty() {
+    if answered.body.is_empty() {
         Ok(None)
     } else {
-        let payload: ExtenzionPayload = serde_json::from_str(&written.body)?;
+        let payload: ExtenzionPayload = answered.json()?;
         let app_url = payload.app_url.unwrap_or_default();
-        let id = contact_id_from_url(&app_url)?
-            .ok_or_else(|| Error::api(0, format!("no contact id in {app_url:?}")))?;
+        // An answer naming no contact, or one the SDK cannot read, is still HEY's answer: the
+        // error carries its status and request id.
+        let answered_error = |message: String| {
+            let error = Error::api(answered.status.as_u16(), message);
+            match answered.header("x-request-id") {
+                Some(request_id) => error.with_request_id(request_id),
+                None => error,
+            }
+        };
+        let id = contact_id_from_url(&app_url)
+            .map_err(|error| answered_error(error.message().to_owned()))?
+            .ok_or_else(|| answered_error(format!("no contact id in {app_url:?}")))?;
         Ok(Some(Extenzion {
             id,
             name: payload.name.unwrap_or_default(),

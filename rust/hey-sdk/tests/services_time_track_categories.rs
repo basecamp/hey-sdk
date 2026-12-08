@@ -10,7 +10,13 @@ use support::client;
 #[tokio::test]
 async fn a_category_is_created_by_its_title() {
     let server = MockServer::start().await;
-    mock_form(&server, "POST", "/calendar/time_tracks/categories").await;
+    mock_form(
+        &server,
+        "POST",
+        "/calendar/time_tracks/categories",
+        "/calendar/time_tracks/categories",
+    )
+    .await;
 
     client(&server)
         .time_tracks()
@@ -29,7 +35,13 @@ async fn a_category_is_created_by_its_title() {
 #[tokio::test]
 async fn renaming_a_category_patches_the_one_named() {
     let server = MockServer::start().await;
-    mock_form(&server, "PATCH", "/calendar/time_tracks/categories/31").await;
+    mock_form(
+        &server,
+        "PATCH",
+        "/calendar/time_tracks/categories/31",
+        "/calendar/time_tracks/categories/31",
+    )
+    .await;
 
     client(&server)
         .time_tracks()
@@ -54,7 +66,13 @@ async fn renaming_a_category_patches_the_one_named() {
 #[tokio::test]
 async fn removing_a_category_sends_no_body() {
     let server = MockServer::start().await;
-    mock_form(&server, "DELETE", "/calendar/time_tracks/categories/31").await;
+    mock_form(
+        &server,
+        "DELETE",
+        "/calendar/time_tracks/categories/31",
+        "/calendar/time_tracks/categories",
+    )
+    .await;
 
     client(&server)
         .time_tracks()
@@ -89,10 +107,11 @@ async fn the_export_comes_back_as_the_file_hey_streamed() {
     assert_eq!(requests[0].url.path(), "/calendar/time_tracks/exports");
 }
 
-async fn mock_form(server: &MockServer, verb: &str, at: &str) {
+/// A category write HEY answers with a redirect to `location`, its success.
+async fn mock_form(server: &MockServer, verb: &str, at: &str, location: &str) {
     Mock::given(method(verb))
         .and(path(at.to_string()))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/calendar/time_tracks"))
+        .respond_with(ResponseTemplate::new(302).insert_header("Location", location))
         .mount(server)
         .await;
 }

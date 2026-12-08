@@ -42,7 +42,7 @@ final class BulkRepliesServiceTests: XCTestCase {
     }
 
     func testCallingABulkReplyBackPostsAnEmptyFormToItsUndoPath() async throws {
-        let hey = mockHey(status(302, nil, [("Location", "/imbox")]))
+        let hey = mockHey(status(302, nil, [("Location", "/bulk_replies/9?notice=Undone")]))
         let log = OperationLog()
         try await hey.client(hooks: log).bulkReplies.undo(bulkReplyId: 9)
         XCTAssertEqual(hey.requests.count, 1)
@@ -53,6 +53,14 @@ final class BulkRepliesServiceTests: XCTestCase {
         XCTAssertEqual(request.header("Content-Type"), "application/x-www-form-urlencoded")
         XCTAssertEqual(request.body, "")
         XCTAssertEqual(log.started, ["BulkReplies.UndoBulkReplySend:bulk_reply:true:9"])
+    }
+
+    func testCallingBackAReplyThatHasAlreadyGoneOutIsRefused() async throws {
+        let hey = mockHey(status(303, nil, [("Location", "/"), ("X-Request-Id", "req-sent")]))
+        let refused = await assertThrows(HeyError.codeAPI, try await hey.client().bulkReplies.undo(bulkReplyId: 9))
+        XCTAssertEqual(refused?.httpStatus, 303, "HEY redirects to / once the replies have been sent")
+        XCTAssertEqual(refused?.requestId, "req-sent")
+        XCTAssertEqual(hey.requests.count, 1, "the redirect is not followed")
     }
 
     func testCallingBackAReplyThatHasGoneOutSurfacesHeysRefusal() async throws {

@@ -36,6 +36,13 @@ data class TestCase(
     /** Whether the case's operation reads a page HEY serves as HTML, which the SDK asks for as written. */
     val asksForHtml: Boolean get() = Routes.ALL.any { it.id == operation && it.html }
 
+    /**
+     * Whether the operation is a generated route. A hand-written convenience has none, and its
+     * fixture writes the path as the convenience sends it: a form write to `/snippets` goes there
+     * as written, and a JSON one names its `.json` itself.
+     */
+    val isGeneratedRoute: Boolean get() = Routes.ALL.any { it.id == operation }
+
     /** Whether the case looks at what the SDK does with the `Link` header. */
     val followsNextPage: Boolean get() = assertions.any { it.type == "urlOrigin" }
 }

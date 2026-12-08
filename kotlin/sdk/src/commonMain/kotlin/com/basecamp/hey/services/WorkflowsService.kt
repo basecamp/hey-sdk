@@ -1,11 +1,14 @@
 package com.basecamp.hey.services
 
+import com.basecamp.hey.FormSuccess
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.HeyException
 import com.basecamp.hey.Method
 import com.basecamp.hey.OperationInfo
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.WorkflowStage
 import com.basecamp.hey.generated.models.WorkflowStageDetail
+import com.basecamp.hey.submitForm
 import com.basecamp.hey.writeInfo
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -91,52 +94,89 @@ class WorkflowsService(client: HeyClient) : GeneratedWorkflowsService(client) {
     /** One stage and the threads on it: what the generated [getStage] answers, as a [WorkflowStageView]. */
     suspend fun stage(workflowId: Long, stageId: Long): WorkflowStageView = WorkflowStageView.from(getStage(workflowId, stageId))
 
-    /** Adds a workflow. No account — null or a zero id — leaves HEY to pick your first. */
+    /**
+     * Adds a workflow. No account — null or a zero id — leaves HEY to pick your first. HEY
+     * answers it with a redirect to the workflows, `/workflows`, which is the success.
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
+     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
+     * request id, and is not followed.
+     */
     suspend fun create(name: String, accountId: Long? = null) {
         val fields = mutableListOf("workflow[name]" to name)
         accountId?.takeIf { it != 0L }?.let { fields += "account_id" to it.toString() }
         val operation = client.form(Method.POST, "/workflows")
         operation.info(writeInfo("Workflows", "CreateWorkflow", "workflow"))
         operation.form(fields)
-        client.sendUnit(operation)
+        client.submitForm(operation, FormSuccess.redirectsTo("/workflows"))
     }
 
-    /** Renames a workflow. */
+    /**
+     * Renames a workflow. HEY answers it with a redirect to the workflow,
+     * `/workflows/{workflowId}`, which is the success.
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
+     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
+     * request id, and is not followed.
+     */
     suspend fun update(workflowId: Long, name: String) {
         val operation = client.form(Method.PATCH, "/workflows/$workflowId")
         operation.info(writeInfo("Workflows", "UpdateWorkflow", "workflow", workflowId))
         operation.form(listOf("workflow[name]" to name))
-        client.sendUnit(operation)
+        client.submitForm(operation, FormSuccess.redirectsTo("/workflows/$workflowId"))
     }
 
-    /** Throws a workflow away. */
+    /**
+     * Throws a workflow away. HEY answers it with a redirect to the workflows, `/workflows`,
+     * which is the success.
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
+     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
+     * request id, and is not followed.
+     */
     suspend fun delete(workflowId: Long) {
         val operation = client.form(Method.DELETE, "/workflows/$workflowId")
         operation.info(writeInfo("Workflows", "DeleteWorkflow", "workflow", workflowId))
-        client.sendUnit(operation)
+        client.submitForm(operation, FormSuccess.redirectsTo("/workflows"))
     }
 
-    /** Adds a column to a workflow. HEY names it "Untitled"; rename it with [updateStage]. */
+    /**
+     * Adds a column to a workflow. HEY names it "Untitled"; rename it with [updateStage]. It
+     * goes out accepting any type, as Go and Rust send it, and HEY answers it with a 204, which
+     * is the success: a browser's `Accept` gets a 406. Any other redirect or 2xx, a redirect included
+     * (HEY's account guards send a write to an account page before it runs), is a
+     * [HeyException.Api] carrying the status and request id, and is not followed.
+     */
     suspend fun createStage(workflowId: Long) {
         val operation = client.form(Method.POST, "/workflows/$workflowId/stages")
         operation.info(writeInfo("Workflows", "CreateWorkflowStage", "workflow_stage", workflowId))
         operation.form(emptyList())
-        client.sendUnit(operation)
+        operation.accept("*/*")
+        client.submitForm(operation, FormSuccess.answersDocument())
     }
 
-    /** Renames a workflow column. */
+    /**
+     * Renames a workflow column. HEY answers it with a redirect to the column,
+     * `/workflows/{workflowId}/stages/{stageId}`, which is the success.
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
+     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
+     * request id, and is not followed.
+     */
     suspend fun updateStage(workflowId: Long, stageId: Long, name: String) {
         val operation = client.form(Method.PATCH, "/workflows/$workflowId/stages/$stageId")
         operation.info(writeInfo("Workflows", "UpdateWorkflowStage", "workflow_stage", stageId))
         operation.form(listOf("workflow_stage[name]" to name))
-        client.sendUnit(operation)
+        client.submitForm(operation, FormSuccess.redirectsTo("/workflows/$workflowId/stages/$stageId"))
     }
 
-    /** Removes a workflow column. */
+    /**
+     * Removes a workflow column. It goes out accepting any type, as Go and Rust send it, and HEY
+     * answers it with a 204, which is the success: a browser's `Accept` gets a 406. Any other
+     * answer, a redirect included (HEY's account guards send a write to an account page before
+     * it runs), is a [HeyException.Api] carrying the status and request id, and is not followed.
+     */
     suspend fun deleteStage(workflowId: Long, stageId: Long) {
         val operation = client.form(Method.DELETE, "/workflows/$workflowId/stages/$stageId")
         operation.info(writeInfo("Workflows", "DeleteWorkflowStage", "workflow_stage", stageId))
-        client.sendUnit(operation)
+        operation.accept("*/*")
+        client.submitForm(operation, FormSuccess.answersDocument())
     }
 
     /**
@@ -146,13 +186,20 @@ class WorkflowsService(client: HeyClient) : GeneratedWorkflowsService(client) {
      * requests on its own. Both requests go quiet inside one operation, so the hooks hear
      * `Workflows.CreateWorkflowStaging` once, as they do in Go and Rust, and hear it end
      * only once the stage is selected — with the failure, when selecting it fails.
+     *
+     * Both answers are redirects, taken as the answer rather than followed: the membership
+     * to the topic's workflows, `/topics/{topicId}/workflows` (or the topic itself,
+     * `/topics/{topicId}`, as HEY answers its mobile apps), and the stage selection to
+     * `/topics/{topicId}/workflows`. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
+     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
+     * request id, and is not followed; a refused membership sends no stage selection.
      */
     suspend fun stageTopic(topicId: Long, workflowId: Long, stageId: Long) {
         client.asOperation(writeInfo("Workflows", "CreateWorkflowStaging", "workflow_staging", topicId)) {
             val operation = client.operation(Routes.CREATE_WORKFLOW_STAGING, listOf(topicId, workflowId))
             operation.formRepresentation()
             operation.quiet()
-            client.sendUnit(operation)
+            client.submitForm(operation, topicWorkflows(topicId))
             moveToStage(topicId, workflowId, stageId, null)
         }
     }
@@ -160,17 +207,28 @@ class WorkflowsService(client: HeyClient) : GeneratedWorkflowsService(client) {
     /**
      * Moves a staged topic to another stage of its workflow. The generated [moveStaging]
      * sends the same request as JSON, which HEY's own apps do not; this one sends the form
-     * they do.
+     * they do. HEY answers it with a redirect to the topic's workflows,
+     * `/topics/{topicId}/workflows`, which is the success and is not followed.
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
+     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
+     * request id, and is not followed.
      */
     suspend fun moveTopicToStage(topicId: Long, workflowId: Long, stageId: Long) {
         moveToStage(topicId, workflowId, stageId, writeInfo("Workflows", "MoveWorkflowStaging", "workflow_staging", topicId))
     }
 
-    /** Takes a topic back off a workflow. */
+    /**
+     * Takes a topic back off a workflow. HEY answers it with a redirect to the topic's
+     * workflows, `/topics/{topicId}/workflows`, or to the topic itself, `/topics/{topicId}`, as
+     * it answers its mobile apps; either is the success.
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
+     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
+     * request id, and is not followed.
+     */
     suspend fun unstageTopic(topicId: Long, workflowId: Long) {
         val operation = client.form(Method.DELETE, "/topics/$topicId/workflows/$workflowId/stagings")
         operation.info(writeInfo("Workflows", "DeleteWorkflowStaging", "workflow_staging", topicId))
-        client.sendUnit(operation)
+        client.submitForm(operation, topicWorkflows(topicId))
     }
 
     /**
@@ -183,9 +241,12 @@ class WorkflowsService(client: HeyClient) : GeneratedWorkflowsService(client) {
         operation.formRepresentation()
         operation.form(listOf("workflow_staging[workflow_stage_id]" to stageId.toString()))
         if (info != null) operation.info(info) else operation.quiet()
-        client.sendUnit(operation)
+        client.submitForm(operation, FormSuccess.redirectsTo("/topics/$topicId/workflows"))
     }
 }
+
+/** Where HEY sends a topic it put on a workflow or took off one: its workflows, or the topic itself for a mobile app. */
+private fun topicWorkflows(topicId: Long): FormSuccess = FormSuccess.redirectsTo("/topics/$topicId/workflows", "/topics/$topicId")
 
 /**
  * The workflow a row names. A row too short to carry a name, or whose first column is no

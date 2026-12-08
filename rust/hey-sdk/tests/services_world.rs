@@ -35,8 +35,8 @@ async fn publishing_addresses_the_world_and_answers_the_post_token() {
     );
 }
 
-/// The message goes out either way, so a landing that is not a post is reported as what it
-/// is rather than as a failure to send.
+/// A landing that is not a post — a draft HEY kept unsent, an account page — is no publish:
+/// an API error carrying the status, naming where it landed.
 #[tokio::test]
 async fn a_message_that_did_not_become_a_post_says_where_it_landed() {
     let server = MockServer::start().await;
@@ -50,9 +50,10 @@ async fn a_message_that_did_not_become_a_post_says_where_it_landed() {
         .unwrap_err();
 
     assert_eq!(refused.code(), ErrorCode::Api);
+    assert_eq!(refused.http_status(), Some(302));
     assert_eq!(
         refused.message(),
-        "the message was sent but did not become a HEY World post (landed on \"/topics/4471829\")"
+        "HEY answered HTTP 302 to /topics/4471829, not this write's success answer, so the write is not confirmed"
     );
 }
 

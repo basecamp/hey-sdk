@@ -18,8 +18,13 @@
 //! [`identity::Identity::set_time_format`] take and answer the setting itself.
 //!
 //! The parts of HEY with no JSON surface go out as browser forms, built with
-//! [`crate::Client::form`] and sent with [`crate::Client::send_form`]. The model describes
-//! none of those paths, so such a call says what it means with [`write_info`].
+//! [`crate::Client::form`]. The model describes none of those paths, so such a call says what
+//! it means with [`write_info`]. Each convenience here declares the one answer it takes as
+//! success — a 2xx document, or a redirect to its own destination — and anything else is an
+//! API error carrying HEY's status and request id, not followed: HEY's account guards answer
+//! a form write with a redirect to an account page before it runs (a `.json` write with a
+//! 404 or a redirect), so a 302 or 303 alone confirms nothing. [`crate::Client::send_form`] is the raw form send, which hands back any
+//! redirect for its caller to check.
 //!
 //! A convenience whose answer is not what HEY answered — a changes feed's 409 that comes
 //! back as `full_sync_required`, a refusal reworded from the body it arrived in — marks its
@@ -94,7 +99,9 @@ pub use world::WORLD_ADDRESS;
 
 /// What a write to a path outside the model announces itself as. Build the request itself
 /// with [`crate::Client::form`] and hand it one of these with
-/// [`crate::Operation::info`].
+/// [`crate::Operation::info`]. [`crate::Client::send_form`] hands back whatever redirect HEY
+/// answered, an account guard's included, so check its `Location` against the write's own
+/// destination.
 ///
 /// ```no_run
 /// # use hey_sdk::services::write_info;
@@ -108,7 +115,18 @@ pub use world::WORLD_ADDRESS;
 ///     Some(workflow_id),
 /// ));
 /// operation.form(&[("workflow[name]", "Launch")]);
-/// client.send_form(operation).await?;
+/// let answered = client.send_form(operation).await?;
+/// let expected = format!("/workflows/{workflow_id}");
+/// // HEY's Location is often absolute (https://app.hey.com/workflows/8801), sometimes a bare
+/// // path: resolve it against the account's origin and compare only the path.
+/// let landed = answered
+///     .location
+///     .as_deref()
+///     .and_then(|location| url::Url::parse("https://app.hey.com/").ok()?.join(location).ok());
+/// let path = landed.as_ref().map(|url| url.path().trim_end_matches('/'));
+/// if path != Some(expected.as_str()) {
+///     return Err(hey_sdk::Error::api(answered.status.as_u16(), "the rename was not confirmed"));
+/// }
 /// # Ok(())
 /// # }
 /// ```

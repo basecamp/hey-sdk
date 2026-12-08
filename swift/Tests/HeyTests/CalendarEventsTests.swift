@@ -25,6 +25,20 @@ final class CalendarEventsTests: XCTestCase {
         XCTAssertEqual(formValue(timed, "calendar_event[all_day]"), "0")
     }
 
+    func testAPartialUpdateRedirectedToAnAccountPageIsAnErrorAndNotFollowed() async throws {
+        let hey = mockHey(
+            status(303, nil, [("Location", "/accounts/1/family_reactivations/new"), ("X-Request-Id", "req-guarded")]),
+            ok("<html>reactivate</html>"))
+        let refused = await assertThrows(
+            HeyError.codeAPI, try await hey.client().calendarEvents.update(eventId: 99, update: CalendarEventUpdate(title: "Standup")))
+        XCTAssertEqual(refused?.httpStatus, 303)
+        XCTAssertEqual(refused?.requestId, "req-guarded")
+        XCTAssertEqual(refused?.isRetryable, false)
+        XCTAssertEqual(hey.requests.count, 1, "the redirect is not followed to the page it names")
+        XCTAssertEqual(hey.requests[0].path, "/calendar/events/99.json")
+        XCTAssertEqual(hey.requests[0].header("Accept"), "application/json")
+    }
+
     func testAPartialUpdateSendsOnlyWhatItNamesInOrder() async throws {
         let hey = mockHey(ok(""))
         try await hey.client().calendarEvents.update(
@@ -38,7 +52,9 @@ final class CalendarEventsTests: XCTestCase {
     }
 
     func testAWholeEventUpdateSendsEverythingHEYWouldOtherwiseClear() async throws {
-        let hey = mockHey(ok(#"{"id":99,"type":"Calendar::Event","summary":"Standup"}"#), status(302, nil, [("Location", "/calendar/events/99")]))
+        let hey = mockHey(
+            ok(#"{"id":99,"type":"Calendar::Event","summary":"Standup"}"#), ok(#"{"id":99,"type":"Calendar::Event"}"#),
+            status(302, nil, [("Location", "/calendar/events/99"), ("X-Request-Id", "req-redirected")]))
         let client = try hey.client()
         let params = UpdateCalendarEventParams(
             title: "Standup",
@@ -81,15 +97,21 @@ final class CalendarEventsTests: XCTestCase {
         XCTAssertEqual(formValue(body, "calendar_event[ends_at_time_zone_name]"), "Europe/Zagreb", "the one zone named stands in for the other")
         XCTAssertEqual(formValues(body, "timed_reminder_durations[]"), ["600", "3600"])
 
-        let fallback = try await client.calendarEvents.updateEvent(eventId: 99, params: UpdateCalendarEventParams(title: "Renamed"))
-        XCTAssertEqual(fallback.id, 99, "an older server answers a redirect, whose URL still names the recording")
-        XCTAssertEqual(fallback.type, "", "and nothing else about it, so the type is not invented")
+        let renamed = try await client.calendarEvents.updateEvent(eventId: 99, params: UpdateCalendarEventParams(title: "Renamed"))
+        XCTAssertEqual(renamed.id, 99)
         let cleared = hey.requests[1].body
         XCTAssertEqual(formValue(cleared, "calendar_event[description]"), "", "what the params leave empty goes out empty, since HEY clears it either way")
         XCTAssertEqual(formValue(cleared, "calendar_event[entry_id]"), "")
         XCTAssertNil(formValue(cleared, "countdown_interval_duration_value"), "a zero countdown sends nothing, which deletes it")
         XCTAssertNil(formValue(cleared, "calendar_event[attendance_email_addresses][]"), "a nil guest list is left alone")
         XCTAssertNil(formValue(cleared, "calendar_event[set_time_zone]"), "no zone named says nothing about zones")
+
+        // A redirect, even to the event, is no recording: an account guard redirects a write before it runs.
+        let redirected = await assertThrows(
+            HeyError.codeAPI, try await client.calendarEvents.updateEvent(eventId: 99, params: UpdateCalendarEventParams(title: "Renamed")))
+        XCTAssertEqual(redirected?.httpStatus, 302)
+        XCTAssertEqual(redirected?.requestId, "req-redirected")
+        XCTAssertEqual(hey.requests.count, 3, "the redirect is not followed")
     }
 
     func testAnOccurrenceUpdateKeepsTheSeriesScheduleUnlessToldOtherwise() async throws {
@@ -158,7 +180,7 @@ final class CalendarEventsTests: XCTestCase {
     }
 
     func testACalendarEventIsCreatedFromAFormPostedToTheJSONPath() async throws {
-        let hey = mockHey(ok(#"{"id":7,"type":"Calendar::Event","summary":"Standup"}"#), status(302, nil, [("Location", "/calendar/events/8")]))
+        let hey = mockHey(ok(#"{"id":7,"type":"Calendar::Event","summary":"Standup"}"#), Answer(status: 201, body: #"{"id":8,"type":"Calendar::Event"}"#))
         let transcript = AnnouncementLog()
         let client = try hey.client(hooks: transcript)
         let timed = CreateCalendarEventParams(
@@ -213,8 +235,8 @@ final class CalendarEventsTests: XCTestCase {
         let allDay = try await client.calendarEvents.create(
             params: CreateCalendarEventParams(
                 calendarId: 3, title: "Holiday", startsAt: "2026-12-24", endsAt: "2026-12-26", allDay: true, reminders: [.seconds(3600)]))
-        XCTAssertEqual(allDay.id, 8, "an older server answers a redirect, whose URL still names the recording")
-        XCTAssertEqual(allDay.type, "")
+        XCTAssertEqual(allDay.id, 8)
+        XCTAssertEqual(allDay.type, "Calendar::Event")
         let whole = hey.requests[1].body
         XCTAssertEqual(formValue(whole, "calendar_event[all_day]"), "1")
         XCTAssertEqual(formValue(whole, "calendar_event[ends_at]"), "2026-12-26")

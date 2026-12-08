@@ -25,12 +25,39 @@ final class WorldTests: XCTestCase {
         XCTAssertEqual(log.started.last, "World.PublishWorldPost:world_post:true:nil")
     }
 
+    func testTheSenderReadAndThePostAreOnePublishOperation() async throws {
+        let hey = mockHey(ok(identityJSON), status(302, nil, [("Location", "/world/posts/a1b2c3d4")]))
+        let transcript = Transcript()
+        _ = try await hey.client(hooks: transcript).world.publish(subject: "On writing less", content: "<div>Fewer words.</div>")
+        XCTAssertEqual(transcript.log, [
+            "start:World.PublishWorldPost:world_post:true:nil",
+            "request:GET:1", "response:200:nil",
+            "request:POST:1", "response:302:nil",
+            "end:PublishWorldPost:nil",
+        ], "the identity read is quiet inside the publish, so the hooks hear one operation")
+    }
+
+    func testAFailedSenderLookupEndsThePublishWithThatFailure() async throws {
+        let hey = mockHey(status(404, #"{"error":"gone"}"#))
+        let transcript = Transcript()
+        await assertThrows(
+            HeyError.codeNotFound, try await hey.client(hooks: transcript).world.publish(subject: "On writing less", content: "<div>Fewer words.</div>"))
+        XCTAssertEqual(transcript.log, [
+            "start:World.PublishWorldPost:world_post:true:nil",
+            "request:GET:1", "response:404:not_found",
+            "end:PublishWorldPost:not_found",
+        ])
+        XCTAssertEqual(hey.requests.count, 1, "nothing is posted without a sender")
+    }
+
     func testAMessageThatDidNotBecomeAPostSaysWhereItLanded() async throws {
-        let hey = mockHey(ok(identityJSON), status(302, nil, [("Location", "/topics/4471829")]))
+        let hey = mockHey(ok(identityJSON), status(302, nil, [("Location", "/topics/4471829?expanded_draft=5"), ("X-Request-Id", "req-landed")]))
         let log = OperationLog()
         let refused = await assertThrows(
             HeyError.codeAPI, try await hey.client(hooks: log).world.publish(subject: "On writing less", content: "<div>Fewer words.</div>"))
-        XCTAssertEqual(refused?.message, "the message was sent but did not become a HEY World post (landed on \"/topics/4471829\")")
+        XCTAssertEqual(refused?.httpStatus, 302)
+        XCTAssertEqual(refused?.requestId, "req-landed")
+        XCTAssertEqual(refused?.message, "HEY answered HTTP 302 to /topics/4471829, not this write's success answer, so the write is not confirmed")
         XCTAssertEqual(log.ended.last, "World.PublishWorldPost:api_error", "the hooks hear the failure the caller gets")
     }
 
@@ -111,11 +138,12 @@ final class WorldTests: XCTestCase {
     }
 
     func testOnlyTheImportsOwnPathIsAnImport() {
-        XCTAssertTrue(isSubscriberImport("/world/lists/david@example.com/imports/1"))
-        XCTAssertTrue(isSubscriberImport("https://app.hey.com/world/lists/david%40example.com/imports/42?x=1"))
-        XCTAssertFalse(isSubscriberImport("/world/lists/david@example.com/imports/new"))
-        XCTAssertFalse(isSubscriberImport("/world/lists/david@example.com/imports/0"))
-        XCTAssertFalse(isSubscriberImport("/world/lists//imports/1"))
+        let imports = FormSuccess.redirectsTo("/world/lists/*/imports/#")
+        XCTAssertTrue(imports.matches(status: 302, location: "/world/lists/david@example.com/imports/1"))
+        XCTAssertTrue(imports.matches(status: 303, location: "https://app.hey.com/world/lists/david%40example.com/imports/42?x=1"))
+        XCTAssertFalse(imports.matches(status: 302, location: "/world/lists/david@example.com/imports/new"))
+        XCTAssertFalse(imports.matches(status: 302, location: "/world/lists/david@example.com/imports/0"))
+        XCTAssertFalse(imports.matches(status: 302, location: "/world/lists//imports/1"))
     }
 
     func testAnImportWithoutACsvNameGetsOne() throws {
@@ -129,13 +157,16 @@ final class WorldTests: XCTestCase {
             "a quote or backslash in the name is escaped rather than ending the field")
     }
 
-    func testThePostTokenIsTheHexRunAfterTheFirstPostsPathThatHasOne() {
-        XCTAssertEqual(postToken("https://app.hey.com/world/posts/a1b2c3d4?welcome=1"), "a1b2c3d4")
-        XCTAssertEqual(postToken("/world/posts/beef/edit"), "beef")
-        XCTAssertEqual(postToken("/world/posts/?/world/posts/beef"), "beef", "an empty run is skipped for a later one")
-        XCTAssertNil(postToken("/world/posts/"))
-        XCTAssertNil(postToken("/world/posts/ABCD"), "only lowercase hex is a token")
-        XCTAssertNil(postToken("/topics/4471829"))
+    func testThePostTokenIsTheLastSegmentOfTheRedirectToThePost() async throws {
+        let hey = mockHey(ok(identityJSON), status(303, nil, [("Location", "https://app.hey.com/world/posts/a1b2c3d4/?welcome=1")]))
+        let token = try await hey.client().world.publish(subject: "On writing less", content: "<div>Fewer words.</div>")
+        XCTAssertEqual(token, "a1b2c3d4", "the origin, a trailing slash and the query are not the token")
+        for location in ["/world/posts/a1b2c3d4/edit", "/world/posts/", "/world/posts"] {
+            let elsewhere = mockHey(ok(identityJSON), status(303, nil, [("Location", location)]))
+            let refused = await assertThrows(
+                HeyError.codeAPI, try await elsewhere.client().world.publish(subject: "On writing less", content: "<div>Fewer words.</div>"))
+            XCTAssertEqual(refused?.httpStatus, 303, location)
+        }
     }
 
     func testAnImportFilenameWithALineBreakIsRefusedBeforeAnythingIsSent() async throws {

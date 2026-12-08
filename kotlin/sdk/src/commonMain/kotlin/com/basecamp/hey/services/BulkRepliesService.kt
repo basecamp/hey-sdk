@@ -1,5 +1,6 @@
 package com.basecamp.hey.services
 
+import com.basecamp.hey.FormSuccess
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.HeyException
 import com.basecamp.hey.Method
@@ -8,6 +9,7 @@ import com.basecamp.hey.generated.models.BulkReplyRequestContent
 import com.basecamp.hey.generated.models.CreateBulkReplyResponseContent
 import com.basecamp.hey.generated.models.NewBulkReplyResponseContent
 import com.basecamp.hey.parseAbsoluteUrl
+import com.basecamp.hey.submitForm
 import com.basecamp.hey.writeInfo
 import com.basecamp.hey.generated.services.BulkRepliesService as GeneratedBulkRepliesService
 
@@ -41,15 +43,19 @@ class BulkRepliesService(client: HeyClient) : GeneratedBulkRepliesService(client
 
     /**
      * Calls a delayed bulk reply back before it goes out. HEY answers this one with a
-     * redirect rather than JSON — the same answer its own apps read. Once the replies have
-     * gone out there is nothing left to call back, and HEY refuses; the SDK does not check
-     * the delivery first.
+     * redirect rather than JSON — the same answer its own apps read — to the bulk reply,
+     * `/bulk_replies/{bulkReplyId}`, which is the success. Once the replies have gone out there
+     * is nothing left to call back, and HEY redirects to `/` instead ("Replies already sent");
+     * the SDK does not check the delivery first.
+     * Any other redirect or 2xx, including a redirect anywhere else, that one included (HEY's account guards send a
+     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
+     * request id, and is not followed.
      */
     suspend fun undo(bulkReplyId: Long) {
         val operation = client.form(Method.POST, "/bulk_replies/$bulkReplyId/undo_send")
         operation.info(writeInfo("BulkReplies", "UndoBulkReplySend", "bulk_reply", bulkReplyId))
         operation.form(emptyList())
-        client.sendUnit(operation)
+        client.submitForm(operation, FormSuccess.redirectsTo("/bulk_replies/$bulkReplyId"))
     }
 }
 

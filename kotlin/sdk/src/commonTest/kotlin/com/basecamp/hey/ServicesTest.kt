@@ -214,7 +214,10 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
 
     @Test
     fun aWholeEventUpdateSendsEverythingHeyWouldOtherwiseClear() = runTest {
-        val hey = mockHey(ok("""{"id":99,"type":"Calendar::Event","summary":"Standup"}"""), status(302, headers = mapOf("Location" to "/calendar/events/99")))
+        val hey = mockHey(
+            ok("""{"id":99,"type":"Calendar::Event","summary":"Standup"}"""),
+            status(302, headers = mapOf("Location" to "/calendar/events/99", "X-Request-Id" to "req-redirected")),
+        )
         val client = hey.client()
         val params = UpdateCalendarEventParams(
             title = "Standup",
@@ -258,9 +261,10 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
         assertEquals(listOf("600", "3600"), formValues(request.body, "timed_reminder_durations[]"))
 
         val defaults = UpdateCalendarEventParams(title = "Renamed")
-        val fallback = client.calendarEvents.updateEvent(99, defaults)
-        assertEquals(99L, fallback.id, "an older server answers a redirect, whose URL still names the recording")
-        assertEquals("", fallback.type, "and nothing else about it, so the type is not invented")
+        val redirected = assertFailsWith<HeyException.Api> { client.calendarEvents.updateEvent(99, defaults) }
+        assertEquals(302, redirected.httpStatus, "a redirect, even to the event, is no recording: the .json update answers one")
+        assertEquals("req-redirected", redirected.requestId)
+        assertEquals(2, hey.requests.size, "and it is not followed")
         val cleared = formFields(hey.requests[1].body)
         assertEquals("", cleared["calendar_event[description]"], "what the params leave empty goes out empty, since HEY clears it either way")
         assertEquals("", cleared["calendar_event[entry_id]"])
@@ -372,7 +376,7 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
 
     @Test
     fun aCalendarEventIsCreatedFromAFormPostedToTheJsonPath() = runTest {
-        val hey = mockHey(ok("""{"id":7,"type":"Calendar::Event","summary":"Standup"}"""), status(302, headers = mapOf("Location" to "/calendar/events/8")))
+        val hey = mockHey(ok("""{"id":7,"type":"Calendar::Event","summary":"Standup"}"""), Answer(201, """{"id":8,"type":"Calendar::Event"}"""))
         val transcript = Transcript()
         val client = hey.client { hooks = transcript }
         val timed = CreateCalendarEventParams(
@@ -425,8 +429,8 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
         assertNull(transcript.operations.single().resourceId, "a create names no record yet")
 
         val allDay = client.calendarEvents.create(CreateCalendarEventParams(calendarId = 3, title = "Holiday", startsAt = "2026-12-24", endsAt = "2026-12-26", allDay = true, reminders = listOf(1.hours)))
-        assertEquals(8L, allDay.id, "an older server answers a redirect, whose URL still names the recording")
-        assertEquals("", allDay.type)
+        assertEquals(8L, allDay.id)
+        assertEquals("Calendar::Event", allDay.type)
         val whole = formFields(hey.requests[1].body)
         assertEquals("1", whole["calendar_event[all_day]"])
         assertEquals("2026-12-26", whole["calendar_event[ends_at]"])
@@ -457,7 +461,7 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
     @Test
     fun publishingReadsThePublicLinkBackUnderTheOperationThatAskedForIt() = runTest {
         val hey = mockHey(
-            status(302, headers = mapOf("Location" to "/topics/5/sharing")),
+            status(302, headers = mapOf("Location" to "/topics/5/publication/edit")),
             ok("""{"published":true,"url":"https://app.hey.com/p/abc"}"""),
             status(302, headers = mapOf("Location" to "/topics/5")),
         )

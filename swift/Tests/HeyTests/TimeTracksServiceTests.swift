@@ -5,8 +5,8 @@ import XCTest
 
 final class TimeTracksServiceTests: XCTestCase {
     func testACategoryIsMadeRenamedAndRemovedAsForms() async throws {
-        let redirect = status(302, nil, [("Location", "/calendar/time_tracks/categories")])
-        let hey = mockHey(redirect, redirect, redirect)
+        let index = status(302, nil, [("Location", "/calendar/time_tracks/categories")])
+        let hey = mockHey(index, status(302, nil, [("Location", "/calendar/time_tracks/categories/31")]), index)
         let log = OperationLog()
         let client = try hey.client(hooks: log)
         try await client.timeTracks.createCategory(title: "Client work")

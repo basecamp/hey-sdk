@@ -1,15 +1,14 @@
 package com.basecamp.hey.services
 
-import com.basecamp.hey.FormResponse
+import com.basecamp.hey.FormSuccess
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.HeyException
 import com.basecamp.hey.Method
 import com.basecamp.hey.OperationInfo
 import com.basecamp.hey.encodePathSegment
-import com.basecamp.hey.redactLocation
-import com.basecamp.hey.resolveReference
+import com.basecamp.hey.redirectSegments
+import com.basecamp.hey.submitForm
 import com.basecamp.hey.writeInfo
-import io.ktor.http.Url
 import kotlin.random.Random
 
 /** The recipient that turns a message into a HEY World post. */
@@ -32,37 +31,47 @@ private const val DEFAULT_IMPORT_FILENAME = "subscribers.csv"
 class WorldService(client: HeyClient) : BaseService(client) {
     /**
      * Writes a HEY World post by sending a message to [WORLD_ADDRESS], and answers the post's
-     * token — the handle [updatePost] and [deletePost] take. The message goes out either way,
-     * so a landing that is not a post is reported as what it is rather than as a failure to
-     * send.
+     * token — the handle [updatePost] and [deletePost] take. HEY answers a publish with a
+     * redirect to the post, `/world/posts/{token}`, which is the success and is not followed;
+     * the token is HEY's lowercase hex (`SecureRandom.hex`), so `/world/posts/new` is no post.
+     * Any other redirect or 2xx, including a redirect to a draft HEY kept unsent or to an account page
+     * (HEY's account guards send a write to an account page before it runs), is a
+     * [HeyException.Api] carrying the status and request id.
      */
     suspend fun publish(subject: String, content: String): String {
-        val senderId = client.defaultSenderId()
-        val operation = client.form(Method.POST, "/messages")
-        operation.info(writeInfo("World", "PublishWorldPost", "world_post"))
-        operation.form(
-            listOf(
-                "acting_sender_id" to senderId.toString(),
-                "message[subject]" to subject,
-                "message[content]" to content,
-                "entry[addressed][directly]" to WORLD_ADDRESS,
-                "entry[status]" to "active",
-            ),
-        )
-        // Where HEY sent the caller is read inside the operation, so a message that became
-        // something other than a post ends the operation the hooks hear with that failure.
-        return client.execute(operation) { response ->
-            val location = FormResponse.of(response).location.orEmpty()
-            postToken(location)
-                ?: throw HeyException.Api(
-                    "the message was sent but did not become a HEY World post (landed on \"${redactLocation(location)}\")",
-                    httpStatus = null,
-                    retryable = false,
-                )
+        val info = writeInfo("World", "PublishWorldPost", "world_post")
+        // The sender lookup and the post are one operation: the hooks hear it start before the
+        // identity read and end with whichever error the caller gets, the lookup's included.
+        return client.asOperation(info) {
+            val senderId = client.defaultSenderIdQuietly()
+            val operation = client.form(Method.POST, "/messages")
+            operation.info(info)
+            operation.form(
+                listOf(
+                    "acting_sender_id" to senderId.toString(),
+                    "message[subject]" to subject,
+                    "message[content]" to content,
+                    "entry[addressed][directly]" to WORLD_ADDRESS,
+                    "entry[status]" to "active",
+                ),
+            )
+            operation.quiet()
+            // The token is the post's own segment: the check has already read the Location as
+            // `/world/posts/{token}`.
+            client.submitForm(operation, FormSuccess.redirectsTo("/world/posts/{hex}")) { response ->
+                redirectSegments(response.header("Location").orEmpty()).orEmpty().last()
+            }
         }
     }
 
-    /** Edits a published post. An empty subject or body is left off the wire, and HEY leaves what a request does not name alone. */
+    /**
+     * Edits a published post. An empty subject or body is left off the wire, and HEY leaves
+     * what a request does not name alone. HEY answers it with a redirect to the post,
+     * `/world/posts/{token}`, the token as sent, which is the success. Any other redirect or 2xx,
+     * including a redirect anywhere else (HEY's account guards send a write to an account
+     * page before it runs), is a [HeyException.Api] carrying the status and request id, and
+     * is not followed.
+     */
     suspend fun updatePost(token: String, subject: String, content: String) {
         val fields = mutableListOf<Pair<String, String>>()
         if (subject.isNotEmpty()) fields += "world_post[subject]" to subject
@@ -70,14 +79,21 @@ class WorldService(client: HeyClient) : BaseService(client) {
         val operation = client.form(Method.PATCH, postPath(token))
         operation.info(writeInfo("World", "UpdateWorldPost", "world_post"))
         operation.form(fields)
-        client.sendUnit(operation)
+        client.submitForm(operation, FormSuccess.redirectsToExactly("world", "posts", token))
     }
 
-    /** Takes a post off HEY World. */
+    /**
+     * Takes a post off HEY World. HEY answers it with a redirect to the post's list,
+     * `/world/lists/{list}`; any list counts, since the token alone does not say which one the
+     * post was on. A client whose User-Agent is a HEY native app's is answered instead with
+     * turbo-rails' 303 to `/recede_historical_location`, which is the success too. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards
+     * send a write to an account page before it runs), is a [HeyException.Api] carrying the
+     * status and request id, and is not followed.
+     */
     suspend fun deletePost(token: String) {
         val operation = client.form(Method.DELETE, postPath(token))
         operation.info(writeInfo("World", "DeleteWorldPost", "world_post"))
-        client.sendUnit(operation)
+        client.submitForm(operation, FormSuccess.redirectsTo("/world/lists/*", "/recede_historical_location"))
     }
 
     /**
@@ -111,52 +127,13 @@ class WorldService(client: HeyClient) : BaseService(client) {
         val operation = client.form(Method.POST, "/world/lists/${encodePathSegment(listEmailAddress)}/imports")
         operation.info(writeInfo("World", "ImportWorldSubscribers", "world_list"))
         operation.bodyBytes(contentType, body)
-        // The answer is read inside the operation, so the hooks hear the error the caller gets.
-        client.execute(operation) { response ->
-            val location = FormResponse.of(response).location.orEmpty()
-            if ((response.status != 302 && response.status != 303) || !isSubscriberImport(location)) {
-                throw HeyException.Api(
-                    "HEY did not import the subscribers: it answered with something other than the import, as it does for a file it refuses",
-                    httpStatus = response.status,
-                    retryable = false,
-                    requestId = response.header("X-Request-Id"),
-                )
-            }
-        }
+        client.submitForm(operation, FormSuccess.redirectsTo("/world/lists/*/imports/#"))
     }
-}
-
-/**
- * Whether [location] is the import HEY made of a list's subscribers,
- * `/world/lists/{list}/imports/{id}`. The upload form, `/imports/new`, is where it sends a file
- * it refuses.
- */
-internal fun isSubscriberImport(location: String): Boolean {
-    val segments = resolveReference(Url("https://hey.invalid/"), location)
-        ?.encodedPath?.trim('/')?.split('/')
-        ?: return false
-    return segments.size == 5 && segments[0] == "world" && segments[1] == "lists" && segments[2].isNotEmpty() &&
-        segments[3] == "imports" && (segments[4].toLongOrNull() ?: 0) > 0
 }
 
 /** The HEY World service: publishing posts and keeping a list's subscribers. */
 val HeyClient.world: WorldService
     get() = service("World") { WorldService(this) }
-
-/**
- * The token out of the location a publish redirected to, as Go's `/world/posts/([0-9a-f]+)`
- * reads it: the first `/world/posts/` followed by at least one hex digit, and the run of hex
- * digits after it. A message that landed anywhere else names no token.
- */
-internal fun postToken(location: String): String? {
-    var at = location.indexOf(POST_PATH)
-    while (at >= 0) {
-        val token = location.substring(at + POST_PATH.length).takeWhile { it in '0'..'9' || it in 'a'..'f' }
-        if (token.isNotEmpty()) return token
-        at = location.indexOf(POST_PATH, at + 1)
-    }
-    return null
-}
 
 private fun postPath(token: String): String = POST_PATH + encodePathSegment(token)
 

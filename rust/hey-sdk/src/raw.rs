@@ -131,6 +131,12 @@ impl Client {
     /// This and the three below are [`Client::form`] and [`Client::send_form`] together. A
     /// call that has something to say about itself builds the operation with those two
     /// instead, and gives it an [`Operation::info`] on the way.
+    ///
+    /// They hand back any 302 or 303 with its `Location`, and do not know where a given
+    /// write's success points. HEY also answers a write it turned away with a 302 or 303 (an
+    /// account guard sends a form write to an account page before it runs), so check the
+    /// `Location` against the write's own destination before reading the answer as success.
+    /// The SDK's own form conveniences do.
     pub async fn post_form(
         &self,
         path: &str,

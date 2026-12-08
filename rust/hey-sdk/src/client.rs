@@ -590,6 +590,13 @@ impl Client {
     }
 
     /// Sends an operation whose answer carries no body worth reading.
+    ///
+    /// A 302 or 303 the operation captured ([`Operation::capture_redirects`]) answers `Ok`
+    /// here, whatever it points to, and is not a confirmed write: HEY answers a write it turned
+    /// away with a 302 or 303 too (an account guard sends a browser's write to an account page
+    /// before it runs). Use the service's own convenience, which declares the answer that is
+    /// its success, or send with [`Client::send_form`] or [`Client::execute`] and check the
+    /// `Location` against where the write's success points.
     pub async fn send_unit(&self, operation: Operation) -> Result<(), Error> {
         self.execute(operation).await.map(|_| ())
     }

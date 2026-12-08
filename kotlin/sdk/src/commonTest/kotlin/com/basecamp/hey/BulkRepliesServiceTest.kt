@@ -53,7 +53,7 @@ class BulkRepliesServiceTest {
 
     @Test
     fun callingABulkReplyBackPostsAnEmptyFormToItsUndoPath() = runTest {
-        val hey = mockHey(status(302, headers = mapOf("Location" to "/imbox")))
+        val hey = mockHey(status(303, headers = mapOf("Location" to "/bulk_replies/9?notice=Undone&native_undo=true")))
         val log = OperationLog()
         hey.client { hooks = log }.bulkReplies.undo(9)
         val request = hey.requests.single()

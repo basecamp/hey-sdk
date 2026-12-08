@@ -1,6 +1,6 @@
 package com.basecamp.hey.services
 
-import com.basecamp.hey.FormResponse
+import com.basecamp.hey.FormSuccess
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.HeyException
 import com.basecamp.hey.Method
@@ -9,6 +9,7 @@ import com.basecamp.hey.Response
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.NavigationItem
 import com.basecamp.hey.generated.models.NavigationResponse
+import com.basecamp.hey.submitForm
 import com.basecamp.hey.writeInfo
 import com.basecamp.hey.generated.models.Extenzion as ExtenzionPayload
 import com.basecamp.hey.generated.services.ExtenzionsService as GeneratedExtenzionsService
@@ -52,8 +53,7 @@ data class UpdateExtenzionParams(
 /**
  * Extenzions service — the custom addresses a custom-domain account carries, such as
  * `sales@yourdomain.com` — on top of the generated surface (`delete`). [create] and [update]
- * post a form to the `.json` path, so a current server answers the written extenzion while
- * one without the JSON branch redirects and hands nothing back.
+ * post a form to the `.json` path, which HEY answers with the written extenzion.
  */
 class ExtenzionsService(client: HeyClient) : GeneratedExtenzionsService(client) {
     /**
@@ -69,19 +69,32 @@ class ExtenzionsService(client: HeyClient) : GeneratedExtenzionsService(client) 
         return client.execute(operation) { response -> extenzionsFromNavigation(response.json(NavigationResponse.serializer())) }
     }
 
-    /** Creates an extenzion and answers it. A server without the JSON create branch hands nothing back, and the answer is then null. */
+    /**
+     * Creates an extenzion and answers it. HEY answers the `.json` create with a 201 and the
+     * extenzion, which is the success; a 2xx whose body did not arrive answers null, as a write
+     * that took effect but cannot be read back. Any redirect is a [HeyException.Api] carrying
+     * its status and request id, and is not followed: the password check for forwarding mail
+     * outward, and the family-reactivation and suspension account guards, redirect a write
+     * before it runs, so a redirect never confirms the extenzion was made. An inactive, closed
+     * or not-yet-set-up account's guard answers a `.json` write with a 404 instead.
+     */
     suspend fun create(accountId: Long, params: CreateExtenzionParams): Extenzion? {
         val fields = mutableListOf("extenzion[name]" to params.name)
         for (member in params.members) fields += "extenzion[members][]" to member
         val operation = client.form(Method.POST, "/accounts/$accountId/domains/extenzions.json")
         operation.info(writeInfo("Extenzions", "CreateExtenzion", "extenzion"))
         operation.form(fields)
-        return client.execute(operation, ::extenzionFromFormResponse)
+        return client.submitForm(operation, FormSuccess.answersDocument(), ::extenzionFromFormResponse)
     }
 
     /**
-     * Revises an extenzion and answers it. The id is the extenzion's contact id. A server
-     * without the JSON update branch hands nothing back, and the answer is then null.
+     * Revises an extenzion and answers it. The id is the extenzion's contact id. HEY answers
+     * the `.json` update with a 200 and the extenzion, which is the success; a 2xx whose body
+     * did not arrive answers null. Any redirect is a [HeyException.Api] carrying its
+     * status and request id, and is not followed: the family-reactivation and suspension
+     * account guards redirect a write before it runs, so a redirect never confirms the update.
+     * An inactive, closed or not-yet-set-up account's guard answers a `.json` write with a 404
+     * instead.
      */
     suspend fun update(accountId: Long, extenzionId: Long, params: UpdateExtenzionParams): Extenzion? {
         val fields = mutableListOf<Pair<String, String>>()
@@ -95,7 +108,7 @@ class ExtenzionsService(client: HeyClient) : GeneratedExtenzionsService(client) 
         val operation = client.form(Method.PATCH, "/accounts/$accountId/domains/extenzions/$extenzionId.json")
         operation.info(writeInfo("Extenzions", "UpdateExtenzion", "extenzion", extenzionId))
         operation.form(fields)
-        return client.execute(operation, ::extenzionFromFormResponse)
+        return client.submitForm(operation, FormSuccess.answersDocument(), ::extenzionFromFormResponse)
     }
 }
 
@@ -112,12 +125,28 @@ private fun listedExtenzion(entry: NavigationItem): Extenzion? {
     return Extenzion(id = id, name = entry.title.orEmpty(), appUrl = appUrl)
 }
 
-/** The extenzion a JSON write answered with. A server without the JSON branch redirects to the extenzions page instead, which leaves nothing to read. */
+/**
+ * The extenzion a JSON write answered with. The write is a 2xx by then ([submitForm] refused
+ * anything else); one whose body did not arrive answers null, as a write that took effect but
+ * cannot be read back.
+ */
 private fun extenzionFromFormResponse(answered: Response): Extenzion? {
-    if (FormResponse.of(answered).body.isEmpty()) return null
+    if (answered.body.isEmpty()) return null
     val payload = answered.json(ExtenzionPayload.serializer())
     val appUrl = payload.appUrl.orEmpty()
-    val id = contactIdFromUrl(appUrl) ?: throw HeyException.Api("no contact id in \"$appUrl\"", httpStatus = answered.status, retryable = false)
+    // An answer naming no contact, or one the SDK cannot read, is still HEY's answer: the error
+    // carries its status and request id.
+    fun answeredError(message: String) = HeyException.Api(
+        message,
+        httpStatus = answered.status,
+        retryable = false,
+        requestId = answered.header("X-Request-Id"),
+    )
+    val id = try {
+        contactIdFromUrl(appUrl)
+    } catch (unreadable: HeyException.Api) {
+        throw answeredError(unreadable.message.orEmpty())
+    } ?: throw answeredError("no contact id in \"$appUrl\"")
     return Extenzion(id = id, name = payload.name.orEmpty(), appUrl = appUrl)
 }
 

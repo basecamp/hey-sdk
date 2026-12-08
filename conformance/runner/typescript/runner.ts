@@ -47,7 +47,7 @@ const inventory: Record<string, { name: string; operation: string }[]> =
   );
 assert.equal(
   exclusions.length,
-  13,
+  39,
   "Applicability boundary changed; review required",
 );
 const schemas = spec.components.schemas;
@@ -376,7 +376,14 @@ for (const file of files) {
     );
     if (exclusion) {
       assert.equal(tc.operation, exclusion.operation);
-      if (tc.operation === "GetWorkflowStage") {
+      if (file === "form-success.json") {
+        // A hand-written form convenience the other SDKs keep; it has no modeled operation.
+        assert.equal(tc.configOverrides?.clientLayer, "hey");
+        assert.ok(
+          !operations[tc.operation],
+          "Only an unmodeled hand-written convenience may be excluded",
+        );
+      } else if (tc.operation === "GetWorkflowStage") {
         // The case asserts the hand-written view the other SDKs reduce the stage to.
         assert.equal(tc.configOverrides?.clientLayer, "hey");
       } else if (tc.tags?.includes("redirect")) {

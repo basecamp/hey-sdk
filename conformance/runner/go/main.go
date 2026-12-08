@@ -1831,6 +1831,30 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 	case "ImportWorldSubscribers":
 		return nil, client.World().ImportSubscribers(ctx, getStringParam(tc.RequestBody, "list_email_address"),
 			getStringParam(tc.RequestBody, "filename"), []byte(getStringParam(tc.RequestBody, "csv")))
+	case "CreateSnippet":
+		return nil, client.Snippets().Create(ctx, getStringParam(tc.RequestBody, "name"), getStringParam(tc.RequestBody, "content"))
+	case "UndoBulkReplySend":
+		return nil, client.BulkReplies().Undo(ctx, getInt64Param(tc.PathParams, "bulkReplyId"))
+	case "CreateTopicCollecting":
+		return nil, client.Collections().AddTopic(ctx, getInt64Param(tc.PathParams, "topicId"), getInt64Param(tc.PathParams, "collectionId"))
+	case "UpdateWorkflow":
+		return nil, client.Workflows().Update(ctx, getInt64Param(tc.PathParams, "workflowId"), getStringParam(tc.RequestBody, "name"))
+	case "UpdateWorkflowStage":
+		return nil, client.Workflows().UpdateStage(ctx, getInt64Param(tc.PathParams, "workflowId"),
+			getInt64Param(tc.PathParams, "stageId"), getStringParam(tc.RequestBody, "name"))
+	case "DeleteWorkflowStaging":
+		return nil, client.Workflows().UnstageTopic(ctx, getInt64Param(tc.PathParams, "topicId"), getInt64Param(tc.PathParams, "workflowId"))
+	case "CreateWorkflowStage":
+		return nil, client.Workflows().CreateStage(ctx, getInt64Param(tc.PathParams, "workflowId"))
+	case "UpdateTimeTrackCategory":
+		return nil, client.TimeTracks().UpdateCategory(ctx, getInt64Param(tc.PathParams, "categoryId"), getStringParam(tc.RequestBody, "title"))
+	case "UpdateWorldPost":
+		return nil, client.World().Update(ctx, getStringParam(tc.RequestBody, "token"),
+			getStringParam(tc.RequestBody, "subject"), getStringParam(tc.RequestBody, "content"))
+	case "DeleteWorldPost":
+		return nil, client.World().Delete(ctx, getStringParam(tc.RequestBody, "token"))
+	case "CreateClip":
+		return nil, client.Clips().Create(ctx, getInt64Param(tc.RequestBody, "entry_id"), getStringParam(tc.RequestBody, "content"))
 	case "CreateToken":
 		return client.OAuth().CreateToken(ctx, generated.CreateTokenRequestContent{
 			GrantType:    getStringParam(tc.RequestBody, "grant_type"),

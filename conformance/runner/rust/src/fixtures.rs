@@ -75,6 +75,22 @@ pub struct Assertion {
     pub path: String,
 }
 
+/// The hand-written form conveniences the HEY layer runs (`execute_hey_operation`). Each
+/// sends to HEY's browser path as written, with no `.json` suffix.
+const FORM_CONVENIENCES: &[&str] = &[
+    "CreateSnippet",
+    "UndoBulkReplySend",
+    "CreateTopicCollecting",
+    "UpdateWorkflow",
+    "UpdateWorkflowStage",
+    "DeleteWorkflowStaging",
+    "CreateWorkflowStage",
+    "UpdateTimeTrackCategory",
+    "UpdateWorldPost",
+    "DeleteWorldPost",
+    "CreateClip",
+];
+
 impl TestCase {
     pub fn is_hey_layer(&self) -> bool {
         self.config_overrides.client_layer.as_deref() == Some("hey")
@@ -91,6 +107,12 @@ impl TestCase {
         ROUTES
             .iter()
             .any(|route| route.id == self.operation && route.html)
+    }
+
+    /// Whether the case's operation is a hand-written form convenience, which posts to HEY's
+    /// browser path as written: a form write has no `.json` twin.
+    pub fn sends_a_form(&self) -> bool {
+        self.is_hey_layer() && FORM_CONVENIENCES.contains(&self.operation.as_str())
     }
 
     /// Whether the case looks at what the SDK does with the `Link` header. Following it

@@ -38,6 +38,11 @@ public struct TestCase: Sendable {
     /// Whether the case's operation reads a page HEY serves as HTML, which the SDK asks for as written.
     public var asksForHTML: Bool { Routes.all.contains { $0.id == operation && $0.html } }
 
+    /// Whether the operation is a generated route. A hand-written convenience has none, and its
+    /// fixture writes the path as the convenience sends it: a form write to `/snippets` goes there
+    /// as written, and a JSON one names its `.json` itself.
+    public var isGeneratedRoute: Bool { Routes.all.contains { $0.id == operation } }
+
     /// Whether the case looks at what the SDK does with the `Link` header.
     public var followsNextPage: Bool { assertions.contains { $0.type == "urlOrigin" } }
 

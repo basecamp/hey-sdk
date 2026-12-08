@@ -198,9 +198,10 @@ if changes.full_sync_required {
 
 ### Form-backed writes
 
-Workflows, collections, snippets, clips, publications, HEY World and the calendar writes have
-no JSON surface: HEY serves them only as browser forms that answer a redirect. The services
-cover them, so a caller does not have to know:
+Workflows, collections, snippets, clips, publications and HEY World have no JSON surface: HEY
+serves them only as browser forms, most of which answer a redirect. The calendar event writes
+and the extenzion writes take a form-encoded body too, but on their `.json` routes, and HEY
+answers those with the JSON record. The services cover both, so a caller does not have to know:
 
 ```rust
 use hey_sdk::services::CreateCollectionParams;
@@ -227,11 +228,33 @@ let mut operation = client.form(Method::POST, "/workflows")?;
 operation.info(write_info("Workflows", "CreateWorkflow", "workflow", None));
 operation.form(&[("workflow[name]", "Launch")]);
 let created = client.send_form(operation).await?;
-let workflow_id = created.extract_id()?;         // out of the redirect's Location
+// HEY answers a created workflow with a 303 to /workflows; anything else, an account guard's
+// /accounts/{id}/reactivation/new included, is not a created workflow. Its Location is often
+// absolute, so resolve it and compare only the path.
+let landed = created
+    .location
+    .as_deref()
+    .and_then(|location| url::Url::parse("https://app.hey.com/").ok()?.join(location).ok());
+let path = landed.as_ref().map(|url| url.path().trim_end_matches('/'));
+if path != Some("/workflows") {
+    return Err(hey_sdk::Error::api(created.status.as_u16(), "the workflow could not be confirmed as created"));
+}
 ```
+
+(`client.workflows().create` does this for you; the raw form is for an endpoint the SDK does not
+cover.)
 
 The model describes none of these paths, so `write_info` is what the call tells the hooks it
 is; without it they only hear that something raw went out.
+
+`send_form` hands back any 302 or 303, whatever it points to. HEY's account guards (an
+inactive, closed or suspended account, a family reactivation, a pending setup) answer a form
+write with a 303 to an account page before it runs, so check the `Location` against the
+write's own destination before reading the answer as success. The SDK's own form
+conveniences each declare their success answer: a redirect anywhere else, a 2xx where a
+redirect was expected, or a 3xx where a 2xx was, is an API error carrying HEY's status and
+request id, not followed. An error status maps as any request's does (a 422 is
+`validation`).
 
 `post_form`, `patch_form`, `delete_form` and `post_multipart` are those two together for the
 common shapes. Unlike Go, a form failure keeps the code and hint HEY answered with rather than

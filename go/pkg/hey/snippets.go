@@ -42,6 +42,10 @@ func (s *SnippetsService) List(ctx context.Context) (result []generated.Snippet,
 	return result, err
 }
 
+// Create adds a snippet. HEY answers it with a redirect to /snippets, which is the success.
+// Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
+// write to an account page before it runs), is an API error carrying the status and request
+// id, and is not followed.
 func (s *SnippetsService) Create(ctx context.Context, name, content string) error {
 	op := OperationInfo{
 		Service: "Snippets", Operation: "CreateSnippet",
@@ -49,12 +53,15 @@ func (s *SnippetsService) Create(ctx context.Context, name, content string) erro
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.PostForm(ctx, "/snippets", snippetForm(name, content))
+		_, err := s.client.submitForm(ctx, "POST", "/snippets", snippetForm(name, content), redirectsTo("/snippets"))
 		return err
 	})
 }
 
-// Update edits a snippet. Empty fields are left alone.
+// Update edits a snippet. Empty fields are left alone. HEY answers it with a redirect to
+// /snippets, which is the success. Any other redirect or 2xx, including a redirect anywhere else (HEY's
+// account guards send a write to an account page before it runs), is an API error carrying the
+// status and request id, and is not followed.
 func (s *SnippetsService) Update(ctx context.Context, snippetID int64, name, content string) error {
 	op := OperationInfo{
 		Service: "Snippets", Operation: "UpdateSnippet",
@@ -62,12 +69,15 @@ func (s *SnippetsService) Update(ctx context.Context, snippetID int64, name, con
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.PatchForm(ctx, fmt.Sprintf("/snippets/%d", snippetID), snippetForm(name, content))
+		_, err := s.client.submitForm(ctx, "PATCH", fmt.Sprintf("/snippets/%d", snippetID), snippetForm(name, content), redirectsTo("/snippets"))
 		return err
 	})
 }
 
-// Delete throws a snippet away.
+// Delete throws a snippet away. HEY answers it with a redirect to /snippets, which is the
+// success. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
+// write to an account page before it runs), is an API error carrying the status and request
+// id, and is not followed.
 func (s *SnippetsService) Delete(ctx context.Context, snippetID int64) error {
 	op := OperationInfo{
 		Service: "Snippets", Operation: "DeleteSnippet",
@@ -75,7 +85,7 @@ func (s *SnippetsService) Delete(ctx context.Context, snippetID int64) error {
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.DeleteForm(ctx, fmt.Sprintf("/snippets/%d", snippetID))
+		_, err := s.client.submitForm(ctx, "DELETE", fmt.Sprintf("/snippets/%d", snippetID), nil, redirectsTo("/snippets"))
 		return err
 	})
 }
