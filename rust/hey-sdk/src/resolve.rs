@@ -18,9 +18,6 @@ use crate::error::Error;
 pub use crate::resource_routes_gen::ResourceKind;
 use crate::resource_routes_gen::{RESOURCE_ROUTES, ResourceLabel};
 
-/// The largest id every SDK's generated reads take without rounding: 2^53 - 1.
-const MAX_RESOLVED_ID: i64 = (1 << 53) - 1;
-
 /// What a URL turned out to be. Every outcome is a value; only a malformed origin passed to
 /// [`Client::resolve_url`] is an error.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,7 +107,7 @@ pub struct ResourceParam {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ResourceParamValue {
-    /// An integer id, 1 to 2^53 - 1.
+    /// An integer id, 1 to 2^63 - 1.
     Id(i64),
     /// A calendar read's day, week or year: a real date written `YYYY-MM-DD`.
     Date(String),
@@ -397,12 +394,13 @@ fn match_path(
         .collect()
 }
 
-/// An integer label: ASCII digits, no leading zero, 1 to 2^53 - 1.
+/// An integer label: ASCII digits, no leading zero, 1 to 2^63 - 1, the `i64` every generated
+/// read takes. A larger one fails to parse and is refused, never clamped.
 fn parse_id(s: &str) -> Option<i64> {
-    if s.is_empty() || s.len() > 16 || s.starts_with('0') || !all_ascii_digits(s) {
+    if s.is_empty() || s.len() > 19 || s.starts_with('0') || !all_ascii_digits(s) {
         return None;
     }
-    s.parse::<i64>().ok().filter(|n| *n <= MAX_RESOLVED_ID)
+    s.parse::<i64>().ok()
 }
 
 /// A date label: `YYYY-MM-DD` naming a real proleptic Gregorian date in years 0001 to 9999.
@@ -482,9 +480,11 @@ mod tests {
     }
 
     #[test]
-    fn ids_stop_at_two_to_the_fifty_third_minus_one() {
-        assert_eq!(parse_id("9007199254740991"), Some(MAX_RESOLVED_ID));
-        assert_eq!(parse_id("9007199254740992"), None);
+    fn ids_run_to_the_end_of_i64() {
+        assert_eq!(parse_id("9007199254740993"), Some(9_007_199_254_740_993));
+        assert_eq!(parse_id("9223372036854775807"), Some(i64::MAX));
+        assert_eq!(parse_id("9223372036854775808"), None);
+        assert_eq!(parse_id("10000000000000000000"), None);
         assert_eq!(parse_id("01"), None);
         assert_eq!(parse_id("+1"), None);
     }

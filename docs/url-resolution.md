@@ -109,9 +109,10 @@ UNION ResolvedUrl
 END
 ```
 
-`Int` is an id from 1 to 2^53 − 1 in every SDK: the largest every SDK's generated reads take
-without rounding (TypeScript's take `number`), so all five return one result for one URL, and a
-larger id is `Unrecognized`, never rounded. `Date` is a calendar date written `YYYY-MM-DD`, the
+`Int` is an id from 1 to 2^63 − 1 in every SDK, the int64 HEY's ids are and every SDK's generated
+reads take (Go `int64`, Rust `i64`, Kotlin `Long`, Swift `Int`; TypeScript a `number` up to
+2^53 − 1 and a `bigint` past it, as it reads ids from JSON), so all five return one result for one
+URL, and a larger id is `Unrecognized`, never clamped or rounded. `Date` is a calendar date written `YYYY-MM-DD`, the
 string the generated calendar reads take. `params` keeps the operation's label names (`topicId`,
 `day`) so a caller passes them straight to the generated method.
 
@@ -149,7 +150,7 @@ FUNCTION resolveUrl(url, origins?) → ResolvedUrl
      → Unrecognized.
   5. Match the segments against every path in the table:
      - a literal segment matches itself exactly, letter case included;
-     - an integer label matches ASCII digits with no leading zero naming 1 to 2^53 − 1;
+     - an integer label matches ASCII digits with no leading zero naming 1 to 2^63 − 1;
      - a date label matches `YYYY-MM-DD` naming a real date in the proleptic Gregorian
        calendar, years 0001 to 9999.
      No path matches → Unrecognized. The table is unambiguous, so at most one does.
@@ -238,7 +239,7 @@ with the file's `config`:
   local origin, refused `origins` entries, and foreign hosts (`app.hey.com.evil.example`,
   `app.hey.com@evil.example`, a percent-encoded host, another port, HEY World);
 - every step-1 and step-3 refusal, one and two trailing slashes, a query, an unknown fragment, an
-  id with a leading zero or past 2^53 − 1, an impossible date and a relative one.
+  id with a leading zero or past 2^63 − 1, ids either side of 2^53 (exact past it), an impossible date and a relative one.
 
 ## Departures from basecamp-sdk
 
@@ -255,5 +256,9 @@ differ:
   labels are dates, since HEY's day, week and year are plain strings in the model.
 - **Pages with no id resolve.** Basecamp leaves singletons out; HEY's boxes, the Screener and the
   topic lists are what its links most often name, so they have kinds, and `/` is the Imbox.
+- **Ids run to 2^63 − 1, not 2^53 − 1.** basecamp-sdk caps them where every one of its SDKs'
+  generated reads, TypeScript's `number` among them, takes an id unrounded. HEY's ids are int64
+  and its TypeScript SDK already reads and sends a `bigint` past 2^53 − 1, so the resolver takes
+  the whole int64 range and TypeScript returns such an id as a `bigint`.
 - **Evidence is `spec/route-snapshot.json`**, which this repository already keeps from HEY's routes
   at the pinned revision, rather than a documented-route file plus an allowlist.

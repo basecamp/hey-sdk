@@ -54,15 +54,12 @@ public sealed interface ResourceParam {
     /** The label's name, as the operation names it. */
     public val name: String
 
-    /** An integer label, 1 to 2^53 - 1. */
+    /** An integer label, 1 to 2^63 - 1. */
     public data class Id(override val name: String, public val value: Long) : ResourceParam
 
     /** A date label, written YYYY-MM-DD. */
     public data class Date(override val name: String, public val value: String) : ResourceParam
 }
-
-/** 2^53 - 1, the largest id every SDK's generated reads take without rounding. */
-private const val MAX_RESOLVED_ID: Long = (1L shl 53) - 1
 
 private class ResolverAuthority(val scheme: String, val host: String, val port: String, val rest: String)
 
@@ -203,11 +200,13 @@ private fun matchResourcePath(pattern: String, segments: List<String>, labels: L
     return labels.map { values.getValue(it.name) }
 }
 
-/** An integer label: ASCII digits, no leading zero, 1 to 2^53 - 1. */
+/**
+ * An integer label: ASCII digits, no leading zero, 1 to 2^63 - 1, the `Long` every generated read
+ * takes. A larger one fails to parse and is refused, never clamped.
+ */
 internal fun parseResolvedId(s: String): Long? {
-    if (s.isEmpty() || s.length > 16 || s[0] == '0' || !allAsciiDigits(s)) return null
-    val n = s.toLong()
-    return if (n <= MAX_RESOLVED_ID) n else null
+    if (s.isEmpty() || s.length > 19 || s[0] == '0' || !allAsciiDigits(s)) return null
+    return s.toLongOrNull()
 }
 
 /** A date label: YYYY-MM-DD naming a real proleptic Gregorian date in years 0001 to 9999. */

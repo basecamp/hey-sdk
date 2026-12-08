@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { HeyClient, HeyError, type ResolvedUrl } from "../src/index.js";
 import { RESOURCE_ROUTES } from "../src/resource-routes.gen.js";
+import { parseJSON } from "../src/security.js";
 
-// The URL resolver's shared conformance vectors (docs/url-resolution.md "Conformance").
+// The URL resolver's shared conformance vectors (docs/url-resolution.md "Conformance"), read as
+// the SDK reads JSON: an id past 2^53 - 1 is a bigint, not a rounded number.
 type Vectors = {
   config: { base_url: string };
   cases: {
@@ -15,8 +17,8 @@ type Vectors = {
       outcome?: string;
       kind?: string;
       operation?: string;
-      params?: { name: string; value: number | string }[];
-      anchor?: number;
+      params?: { name: string; value: number | bigint | string }[];
+      anchor?: number | bigint;
     };
   }[];
 };
@@ -24,7 +26,7 @@ const vectorsPath = new URL(
   "../../conformance/vectors/url-resolution.json",
   import.meta.url,
 );
-const vectors = JSON.parse(readFileSync(vectorsPath, "utf8")) as Vectors;
+const vectors = parseJSON(readFileSync(vectorsPath, "utf8")) as Vectors;
 const client = new HeyClient({
   token: "test",
   baseUrl: vectors.config.base_url,
@@ -107,6 +109,24 @@ describe("resolveUrl", () => {
     ).toStrictEqual({
       outcome: "foreign",
     });
+  });
+
+  it("returns an id past 2^53 - 1 as a bigint, exactly", () => {
+    const got = client.resolveUrl(
+      "https://app.hey.com/topics/9007199254740993#__entry_9223372036854775807",
+    );
+    expect(got).toStrictEqual({
+      outcome: "resource",
+      resource: {
+        kind: "Topic",
+        operation: "GetTopic",
+        params: [{ name: "topicId", value: 9007199254740993n }],
+        anchor: 9223372036854775807n,
+      },
+    });
+    expect(
+      client.resolveUrl("https://app.hey.com/topics/9007199254740991"),
+    ).toMatchObject({ resource: { params: [{ value: 9007199254740991 }] } });
   });
 
   it("returns dates as strings and ids as numbers", () => {

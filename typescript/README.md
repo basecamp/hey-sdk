@@ -89,6 +89,9 @@ if (result.outcome === 'resource') {
 hey.resolveUrl(url, { origins: ['http://localhost:3000'] }); // also accept a local HEY
 ```
 
+An id is a `number` up to 2^53 − 1 and a `bigint` past it, up to 2^63 − 1, as the SDK reads ids
+from JSON; the generated reads take either.
+
 ## Pagination and data fidelity
 
 Each method fetches **one page**; metadata and envelopes remain intact. To follow Link

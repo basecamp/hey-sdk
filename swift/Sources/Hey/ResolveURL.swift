@@ -122,9 +122,6 @@ func acceptedResolverOrigins(_ bases: [String], _ extra: [String]) throws -> Set
     return accepted
 }
 
-/// 2^53 - 1, the largest id every SDK's generated reads take without rounding.
-private let maxResolvedID: Int = (1 << 53) - 1
-
 private struct ResolverAuthority {
     /// "https" or "http".
     let scheme: String
@@ -350,11 +347,18 @@ private func matchResourcePath(_ pattern: String, _ segments: [[UInt8]], _ label
     return params
 }
 
-/// An integer label: ASCII digits, no leading zero, 1 to 2^53 - 1.
+/// An integer label: ASCII digits, no leading zero, 1 to `Int.max` (2^63 - 1 on the 64-bit platforms),
+/// the `Int` every generated read takes. A larger one overflows and is refused, never clamped.
 private func parseResolvedID(_ s: ArraySlice<UInt8>) -> Int? {
-    guard !s.isEmpty, s.count <= 16, s.first != UInt8(ascii: "0"), allDigits(s) else { return nil }
-    let n = digitValue(s)
-    return n <= maxResolvedID ? n : nil
+    guard !s.isEmpty, s.count <= 19, s.first != UInt8(ascii: "0"), allDigits(s) else { return nil }
+    var n = 0
+    for digit in s {
+        let (shifted, overflowed) = n.multipliedReportingOverflow(by: 10)
+        let (sum, carried) = shifted.addingReportingOverflow(Int(digit - UInt8(ascii: "0")))
+        guard !overflowed, !carried else { return nil }
+        n = sum
+    }
+    return n
 }
 
 /// A date label: YYYY-MM-DD naming a real proleptic Gregorian date in years 0001 to 9999.
