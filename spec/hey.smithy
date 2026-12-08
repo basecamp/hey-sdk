@@ -4052,7 +4052,7 @@ structure TrashTopicInput {
 @heyUntrustedContent(false)
 operation RestoreTopic {
     input: TopicStatusInput
-    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
 }
 
 /// Call back the last message the caller sent on a topic, while Undo Send still holds it

@@ -11820,6 +11820,15 @@ export interface operations {
                     "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
                 };
             };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                };
+            };
             /** @description NotFoundError 404 response */
             404: {
                 headers: {

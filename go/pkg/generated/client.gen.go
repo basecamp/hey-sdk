@@ -22749,6 +22749,8 @@ type RestoreTopicResponse struct {
 	HTTPResponse *http.Response
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenErrorResponseContent
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundErrorResponseContent
 	// JSON500 the response for an HTTP 500 `application/json` response
@@ -22760,6 +22762,11 @@ type RestoreTopicResponse struct {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r RestoreTopicResponse) GetJSON401() *UnauthorizedErrorResponseContent {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RestoreTopicResponse) GetJSON403() *ForbiddenErrorResponseContent {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -34521,6 +34528,13 @@ func ParseRestoreTopicResponse(rsp *http.Response) (*RestoreTopicResponse, error
 				return nil, err
 			}
 			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest ForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 			var dest NotFoundErrorResponseContent

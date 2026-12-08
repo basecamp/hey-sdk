@@ -12763,6 +12763,16 @@
               }
             }
           },
+          "403": {
+            "description": "ForbiddenError 403 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                }
+              }
+            }
+          },
           "404": {
             "description": "NotFoundError 404 response",
             "content": {
