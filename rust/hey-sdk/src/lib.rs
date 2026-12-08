@@ -48,6 +48,12 @@ pub mod operation;
 pub mod pagination;
 mod raw;
 pub mod resilience;
+/// Resolving a HEY URL to the modeled read it addresses, offline (docs/url-resolution.md).
+pub mod resolve;
+// Emitted by scripts/generate-resource-routes, which scripts/check-resource-routes holds
+// byte for byte to its output, so rustfmt leaves it as written.
+#[rustfmt::skip]
+mod resource_routes_gen;
 /// What the model says about an operation: its method, its path template and how it behaves.
 pub mod route;
 /// The checks that keep credentials on the HEY origin, and the redaction that keeps them out
@@ -72,6 +78,7 @@ pub use form::FormResponse;
 pub use http::HttpClient;
 pub use operation::Operation;
 pub use pagination::Page;
+pub use resolve::{ResolvedUrl, ResourceKind, ResourceParam, ResourceParamValue, ResourceRef};
 pub use types::{Date, DateTime, SensitiveString};
 pub use version::{API_VERSION, OPENAPI_JSON, VERSION};
 
