@@ -454,5 +454,50 @@
       "world",
       "sdk-layer"
     ]
+  },
+  {
+    "name": "UpdateMessage follows no redirect in the generated operation",
+    "description": "A send's redirect says whether HEY sent anything, and the page it points to says nothing more, so the generated operation follows none: the 303 is an error carrying its status, the only request sent.",
+    "operation": "UpdateMessage",
+    "method": "PUT",
+    "path": "/messages/{messageId}",
+    "pathParams": {
+      "messageId": 456
+    },
+    "requestBody": {
+      "subject": "Quarterly planning",
+      "content": "<div>Agenda.</div>"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/topics/9"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 456,
+          "topic_id": 880,
+          "subject": "Quarterly planning"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 303
+      }
+    ],
+    "tags": [
+      "messages",
+      "drafts",
+      "redirect"
+    ]
   }
 ]

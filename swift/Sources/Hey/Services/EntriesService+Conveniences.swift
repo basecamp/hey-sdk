@@ -160,7 +160,13 @@ func entryWriteRedirected(_ response: Response, entryId: Int, flushes: Bool, don
 func redirectsToWorldPost(_ response: Response) -> Bool {
     guard response.status == 302 || response.status == 303 else { return false }
     let segments = redirectLocation(response).flatMap(locationComponents).map(pathSegments) ?? []
-    return segments.count == 3 && segments[0] == "world" && segments[1] == "posts" && !segments[2].isEmpty
+    return segments.count == 3 && segments[0] == "world" && segments[1] == "posts" && isPostToken(segments[2])
+}
+
+/// A HEY World post's token: lowercase hex (`SecureRandom.hex`), so `/world/posts/new`, the composer, is
+/// no post. Its length is not pinned, so a longer token still reads as the send.
+private func isPostToken(_ token: String) -> Bool {
+    !token.isEmpty && token.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) || (UInt8(ascii: "a")...UInt8(ascii: "f")).contains($0) }
 }
 
 /// A `Location`, often a path rather than a whole URL, read against a base that stands for wherever

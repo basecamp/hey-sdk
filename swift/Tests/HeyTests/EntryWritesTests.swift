@@ -90,7 +90,8 @@ final class EntryWritesTests: XCTestCase {
     }
 
     func testASendRedirectedAwaySentNothing() async throws {
-        for (code, location) in [(303, "/topics/9"), (303, "/"), (303, "/messages/77/edit"), (302, "https://app.hey.com/topics/9")] {
+        for (code, location) in [(303, "/topics/9"), (303, "/"), (303, "/messages/77/edit"), (302, "https://app.hey.com/topics/9"),
+                                (303, "/world/posts/new")] {
             let hey = mockHey(status(code, nil, [("Location", location), ("X-Request-Id", "req-send")]), ok(#"{"id":77}"#))
             let log = OperationLog()
             let client = try hey.client(hooks: log)

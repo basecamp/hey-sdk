@@ -116,7 +116,7 @@ impl Messages<'_> {
             .client()
             .operation(&routes::UPDATE_MESSAGE, &[&entry_id]);
         operation.json(&body)?;
-        operation.capture_redirects();
+        operation.take_refused_redirect();
         // The redirect is made the error inside the operation, so the hooks hear the error
         // the caller gets.
         operation.quiet();
@@ -187,7 +187,7 @@ impl Messages<'_> {
             .operation(&routes::UPDATE_MESSAGE, &[&entry_id]);
         operation.json(&body)?;
         operation.idempotent(false);
-        operation.capture_redirects();
+        operation.take_refused_redirect();
         // The redirect is made the error inside the operation, so the hooks hear the error the
         // caller gets.
         operation.quiet();
@@ -730,6 +730,7 @@ mod tests {
             (303, "/"),
             (303, "/messages/777/edit"),
             (302, "https://app.hey.com/topics/9"),
+            (303, "/world/posts/new"),
             (307, "/world/posts/1a2b3c4d"),
             (308, "/world/posts/1a2b3c4d"),
         ] {

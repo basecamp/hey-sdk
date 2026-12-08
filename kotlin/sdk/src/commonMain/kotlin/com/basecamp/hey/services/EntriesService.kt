@@ -161,7 +161,13 @@ internal fun redirectsToWorldPost(response: Response): Boolean {
         ?.let { resolveReference(ENTRY_LOCATION_BASE, it) }
         ?.encodedPath?.trim('/')?.split('/')
         ?: return false
-    return segments.size == 3 && segments[0] == "world" && segments[1] == "posts" && segments[2].isNotEmpty()
+    return segments.size == 3 && segments[0] == "world" && segments[1] == "posts" && isPostToken(segments[2])
 }
+
+/**
+ * A HEY World post's token: lowercase hex (`SecureRandom.hex`), so `/world/posts/new`, the composer,
+ * is no post. Its length is not pinned, so a longer token still reads as the send.
+ */
+private fun isPostToken(token: String): Boolean = token.isNotEmpty() && token.all { it in '0'..'9' || it in 'a'..'f' }
 
 private val ENTRY_LOCATION_BASE = Url("https://hey.invalid/")

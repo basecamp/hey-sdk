@@ -2767,7 +2767,8 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
-        lenientSuccess: true
+        lenientSuccess: true,
+        noRedirect: true
     )
 
     /// `PATCH /my/clearances/{clearanceId}`

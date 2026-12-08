@@ -193,7 +193,14 @@ export function publishedToWorld(location: string | undefined): boolean {
   const target = locationURL(location);
   if (!target) return false;
   const segments = target.pathname.replace(/^\/+|\/+$/g, "").split("/");
-  return segments.length === 3 && segments[0] === "world" && segments[1] === "posts" && segments[2] !== "";
+  // The token is lowercase hex (SecureRandom.hex), so /world/posts/new, the composer, is no post.
+  // Its length is not pinned, so a longer token still reads as the send.
+  return (
+    segments.length === 3 &&
+    segments[0] === "world" &&
+    segments[1] === "posts" &&
+    /^[0-9a-f]+$/.test(segments[2]!)
+  );
 }
 /** A `Location`, often a path, read against a base standing for wherever it came from. */
 function locationURL(location: string | undefined): URL | undefined {

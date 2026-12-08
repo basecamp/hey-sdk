@@ -100,6 +100,7 @@ class EntryWritesTest {
     fun aSendRedirectedAwaySentNothing() = runTest {
         for ((code, location) in listOf(
             303 to "/topics/9", 303 to "/", 303 to "/messages/77/edit", 302 to "https://app.hey.com/topics/9",
+            303 to "/world/posts/new",
         )) {
             val hey = mockHey(status(code, headers = mapOf("Location" to location, "X-Request-Id" to "req-send")), ok("""{"id":77}"""))
             val log = OperationLog()

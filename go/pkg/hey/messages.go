@@ -414,7 +414,23 @@ func (s *MessagesService) SendDraft(ctx context.Context, entryID int64, draft Dr
 // sends a message it has just published to HEY World rather than mailed.
 func isWorldPost(location string) bool {
 	parts := locationSegments(location)
-	return len(parts) == 3 && parts[0] == "world" && parts[1] == "posts" && parts[2] != ""
+	return len(parts) == 3 && parts[0] == "world" && parts[1] == "posts" && isPostToken(parts[2])
+}
+
+// isPostToken reports a HEY World post's token: lowercase hex (SecureRandom.hex), so
+// /world/posts/new, the composer, is no post. Its length is not pinned, so a longer token
+// still reads as the send.
+func isPostToken(token string) bool {
+	if token == "" {
+		return false
+	}
+	for _, c := range token {
+		isHex := '0' <= c && c <= '9' || 'a' <= c && c <= 'f'
+		if !isHex {
+			return false
+		}
+	}
+	return true
 }
 
 // GetEdit answers a draft's editable state — the subject, the Trix HTML body, the

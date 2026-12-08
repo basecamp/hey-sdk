@@ -113,6 +113,10 @@
     {
       "name": "SendDraft to HEY World is HEY's redirect to the post, a send",
       "operation": "SendDraft"
+    },
+    {
+      "name": "UpdateMessage follows no redirect in the generated operation",
+      "operation": "UpdateMessage"
     }
   ],
   "empty-on-404.json": [

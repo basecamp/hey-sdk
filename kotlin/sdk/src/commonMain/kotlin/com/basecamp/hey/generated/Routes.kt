@@ -2780,6 +2780,7 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         lenientSuccess = true,
+        noRedirect = true,
     )
 
     /** `PATCH /my/clearances/{clearanceId}` */

@@ -30,7 +30,7 @@ class RouteTest {
         val tokenEndpoint = setOf("CreateToken", "RevokeToken")
         assertEquals(tokenEndpoint, Routes.ALL.filter { it.unsigned }.map { it.id }.toSet())
         assertEquals(
-            tokenEndpoint + setOf("MarkEntrySpam", "RestoreEntry"),
+            tokenEndpoint + setOf("MarkEntrySpam", "RestoreEntry", "UpdateMessage"),
             Routes.ALL.filter { it.noRedirect }.map { it.id }.toSet(),
         )
         assertEquals("OAuth", Routes.CREATE_TOKEN.service)

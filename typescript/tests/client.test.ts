@@ -476,7 +476,7 @@ describe("HEY transport", () => {
       expect(publishedToWorld((error as HeyError).location)).toBe(published);
       expect(m.requests).toHaveLength(1);
     }
-    for (const l of [undefined, "", "/world/posts", "/world/posts/", "/world/posts/1a2b/edit", "/world/lists/1"])
+    for (const l of [undefined, "", "/world/posts", "/world/posts/", "/world/posts/1a2b/edit", "/world/lists/1", "/world/posts/new", "/world/posts/ABCD"])
       expect(publishedToWorld(l)).toBe(false);
   });
   it("takes a spam mark's 204 as the mark and a redirect as none", async () => {

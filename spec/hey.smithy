@@ -2032,10 +2032,12 @@ structure MessagePayload {
 /// than mailed, and HEY answers with a 303 to the post (/world/posts/{token}): that
 /// redirect is the send. A trashed draft that was never sent is restored first.
 ///
-/// Any other redirect sent nothing, so it must not be followed and read as a success: HEY redirects an entry it will not revise (a message sent and since
-/// trashed) to where it was, and a draft it kept unsent (addressed to no one it could
-/// deliver to, the account at its sending limit, or a delivery it could not queue) to its
-/// editor.
+/// Any other redirect saved or sent nothing: HEY redirects an entry it will not revise (a
+/// message sent and since trashed) to where it was, and a draft it kept unsent (addressed to
+/// no one it could deliver to, the account at its sending limit, or a delivery it could not
+/// queue) to its editor. Reading the page it points to would report that as a success, so
+/// this follows no redirect: a 3xx is an error carrying its status, World's 303 included.
+/// The hand-written SendDraft and UpdateDraft conveniences tell the World post from the rest.
 /// The revision is not a patch: subject, content and any scheduled delivery are rewritten
 /// from this request (an omitted scheduled delivery clears one), while recipients are
 /// replaced only when entry.addressed is present.
@@ -2046,6 +2048,7 @@ structure MessagePayload {
 @http(method: "PUT", uri: "/messages/{messageId}")
 @tags(["Messages"])
 @heyIdempotent(natural: false)
+@heyNoRedirect
 @heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyDestructive(false)
 @heyOpenWorld(true)

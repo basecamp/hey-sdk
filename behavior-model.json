@@ -2541,7 +2541,7 @@
         }
       ],
       "idempotent": false,
-      "no_redirect": false,
+      "no_redirect": true,
       "open_world": true,
       "readonly": false,
       "retry": {

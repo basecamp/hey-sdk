@@ -198,8 +198,17 @@ pub(crate) fn redirects_to_world_post(response: &Response) -> bool {
         && location(response)
             .and_then(against_any_origin)
             .is_some_and(|target| {
-                matches!(segments(&target).as_slice(), ["world", "posts", token] if !token.is_empty())
+                matches!(segments(&target).as_slice(), ["world", "posts", token] if is_post_token(token))
             })
+}
+
+/// A HEY World post's token: lowercase hex (`SecureRandom.hex`), so `/world/posts/new`, the
+/// composer, is no post. Its length is not pinned, so a longer token still reads as the send.
+fn is_post_token(token: &str) -> bool {
+    !token.is_empty()
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 /// A `Location`, often a path rather than a whole URL, read against a base that stands for
