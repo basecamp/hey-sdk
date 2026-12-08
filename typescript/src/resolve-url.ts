@@ -178,12 +178,14 @@ function originKey({ scheme, host, port }: Authority): string {
 
 /** acceptedOrigins: the base URL's origin and the caller's origins, each validated. */
 function acceptedOrigins(
-  baseUrl: string,
+  bases: readonly string[],
   extra: readonly string[],
 ): Set<string> {
   const accepted = new Set<string>();
-  const base = splitAuthority(baseUrl);
-  if (base) accepted.add(originKey(base));
+  for (const baseUrl of bases) {
+    const base = splitAuthority(baseUrl);
+    if (base) accepted.add(originKey(base));
+  }
   for (const raw of extra) {
     const origin = typeof raw === "string" ? splitAuthority(raw) : undefined;
     if (
@@ -350,7 +352,7 @@ function resolve(raw: string, accepted: Set<string>): ResolvedUrl {
  * @internal
  */
 export function resolveUrl(
-  baseUrl: string,
+  baseUrl: string | readonly string[],
   url: string,
   options?: ResolveUrlOptions,
 ): ResolvedUrl {
@@ -366,5 +368,8 @@ export function resolveUrl(
   const origins = given === undefined ? [] : given;
   if (!Array.isArray(origins))
     throw new HeyError("usage", "resolver origins must be an array of strings");
-  return resolve(url, acceptedOrigins(baseUrl, origins));
+  return resolve(
+    url,
+    acceptedOrigins(typeof baseUrl === "string" ? [baseUrl] : baseUrl, origins),
+  );
 }

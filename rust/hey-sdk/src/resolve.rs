@@ -142,15 +142,18 @@ impl Client {
     /// A [`crate::ErrorCode::Usage`] error when an origin is malformed; every outcome for
     /// `url` itself is a value.
     pub fn resolve_url(&self, url: &str, origins: &[&str]) -> Result<ResolvedUrl, Error> {
-        let accepted = accepted_origins(&self.config().base_url, origins)?;
+        // The base URL as configured and as the transport parsed it: both name this client's
+        // origin (a configured http://127.1:3000 is sent to 127.0.0.1:3000).
+        let parsed = self.base_url().origin().ascii_serialization();
+        let accepted = accepted_origins(&[&self.config().base_url, &parsed], origins)?;
         Ok(resolve_raw_url(url, &accepted))
     }
 }
 
 /// acceptedOrigins: the base URL's origin and the caller's origins, each validated.
-fn accepted_origins(base_url: &str, extra: &[&str]) -> Result<HashSet<String>, Error> {
+fn accepted_origins(bases: &[&str], extra: &[&str]) -> Result<HashSet<String>, Error> {
     let mut accepted = HashSet::new();
-    if let Some(authority) = split_authority(base_url) {
+    for authority in bases.iter().filter_map(|base| split_authority(base)) {
         accepted.insert(authority.origin_key());
     }
     for raw in extra {

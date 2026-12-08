@@ -149,6 +149,26 @@ fn a_plain_http_base_url_is_its_own_origin() {
 }
 
 #[test]
+fn the_base_origin_counts_as_configured_and_as_parsed() {
+    let client = client("http://127.1:3000");
+    for url in [
+        "http://127.1:3000/topics/42",
+        "http://127.0.0.1:3000/topics/42",
+    ] {
+        assert!(
+            client.resolve_url(url, &[]).unwrap().resource().is_some(),
+            "{url}"
+        );
+    }
+    assert_eq!(
+        client
+            .resolve_url("http://127.0.0.2:3000/topics/42", &[])
+            .unwrap(),
+        ResolvedUrl::Foreign
+    );
+}
+
+#[test]
 fn a_date_label_reads_as_a_date_and_not_an_id() {
     let client = client("https://app.hey.com");
     let got = client

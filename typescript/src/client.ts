@@ -633,8 +633,10 @@ export class HeyClient extends GeneratedOperations {
    * outcome is a value.
    */
   resolveUrl(url: string, options?: ResolveUrlOptions): ResolvedUrl {
+    // The base URL as configured and as the transport normalized it: both name this
+    // client's origin (a configured http://127.1:3000 is sent to 127.0.0.1:3000).
     return resolveUrl(
-      this.http.options.baseUrl ?? "https://app.hey.com",
+      [this.http.options.baseUrl ?? "https://app.hey.com", this.http.base.origin],
       url,
       options,
     );
