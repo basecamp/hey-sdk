@@ -41,9 +41,9 @@ impl Client {
     /// Sends a form request and reads the redirect it answered with.
     ///
     /// A failure keeps the code, hint and request id HEY answered with. Go flattens every
-    /// status but 401 into a bare "Form request failed (HTTP 503)", which loses the request
-    /// id support would look the call up by and tells a caller nothing it could act on; a
-    /// 503 here still reads as the retryable API error it is.
+    /// status but 401 into a bare "Form request failed (HTTP 503)" carrying the status and
+    /// request id, which tells a caller nothing more it could act on; a 503 here still reads
+    /// as the retryable API error it is.
     pub async fn send_form(&self, operation: Operation) -> Result<FormResponse, Error> {
         let response = self.execute(operation).await?;
         Ok(FormResponse::new(&response))

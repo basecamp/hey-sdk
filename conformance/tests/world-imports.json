@@ -43,7 +43,7 @@
   },
   {
     "name": "ImportWorldSubscribers sent back to the upload form imported nothing",
-    "description": "World::Lists::ImportsController#create sends a file it could not save back to the upload form, /world/lists/{list}/imports/new, and imports nothing. Followed, or taken as any redirect, that read as an import. The import convenience takes every answer but the import itself as an error with its status and request id, and follows nothing.",
+    "description": "World::Lists::ImportsController#create sends a file it could not save back to the upload form, /world/lists/{list}/imports/new, and imports nothing. The mock answers with that refusal whatever the file holds: the case is how the SDK reads the answer, not which files HEY refuses. Followed, or taken as any redirect, that read as an import. The import convenience takes every answer but the import itself as an error with its status and request id, and follows nothing.",
     "operation": "ImportWorldSubscribers",
     "method": "POST",
     "path": "/world/lists/david%40example.com/imports",

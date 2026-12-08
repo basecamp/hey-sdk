@@ -234,8 +234,8 @@ The model describes none of these paths, so `write_info` is what the call tells 
 is; without it they only hear that something raw went out.
 
 `post_form`, `patch_form`, `delete_form` and `post_multipart` are those two together for the
-common shapes. Unlike Go, a form failure keeps the code, hint and request id HEY answered with
-rather than being flattened to "Form request failed (HTTP 503)".
+common shapes. Unlike Go, a form failure keeps the code and hint HEY answered with rather than
+being flattened to "Form request failed (HTTP 503)"; both keep the request id.
 
 ### Beyond the model
 
