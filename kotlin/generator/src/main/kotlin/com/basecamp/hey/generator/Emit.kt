@@ -21,10 +21,35 @@ fun render(model: Model): Map<String, String> {
 
 fun renderSchema(schema: Schema): String = buildString {
     append(HEADER)
+    val shape = schema.shape
+    if (shape is Shape.OpenEnum) {
+        append(renderOpenEnum(schema.name, schema.description, shape.values))
+        return@buildString
+    }
+    val kinds = when (shape) {
+        is Shape.Alias -> listOf(shape.kind)
+        is Shape.Struct -> shape.fields.map { it.kind }
+        is Shape.OpenEnum -> emptyList()
+    }
+    if (kinds.any { it.mentionsInstant() }) {
+        if (shape is Shape.Alias) {
+            throw GeneratorException("${schema.name}: a typealias to an instant cannot carry the SDK's serializer; give the member its format instead")
+        }
+        // Not the stdlib's own Instant serializer: it fails a malformed value with an
+        // IllegalArgumentException rather than as the SerializationException every other
+        // undecodable body is. WireInstantSerializer reads and writes what it does otherwise.
+        appendLine("@file:UseSerializers(WireInstantSerializer::class)")
+        appendLine()
+    }
     appendLine("package com.basecamp.hey.generated.models")
     appendLine()
     val imports = sortedSetOf<String>()
-    when (val shape = schema.shape) {
+    if (kinds.any { it.mentionsInstant() }) {
+        imports += "com.basecamp.hey.WireInstantSerializer"
+        imports += "kotlinx.serialization.UseSerializers"
+    }
+    when (shape) {
+        is Shape.OpenEnum -> {}
         is Shape.Alias -> collectImports(shape.kind, imports)
         is Shape.Struct -> {
             imports += "kotlinx.serialization.Serializable"
@@ -37,15 +62,26 @@ fun renderSchema(schema: Schema): String = buildString {
     for (import in imports) appendLine("import $import")
     if (imports.isNotEmpty()) appendLine()
     append(kdoc(schema.description, ""))
-    when (val shape = schema.shape) {
+    when (shape) {
+        is Shape.OpenEnum -> {}
         is Shape.Alias -> appendLine("typealias ${schema.name} = ${kotlinType(shape.kind)}")
         is Shape.Struct -> renderStruct(this, schema.name, shape)
     }
 }
 
+/** Whether a member of this type holds an instant, however deep in a list or map. */
+private fun FieldType.mentionsInstant(): Boolean = when (this) {
+    FieldType.DateTime -> true
+    is FieldType.ListOf -> inner.mentionsInstant()
+    is FieldType.MapOf -> inner.mentionsInstant()
+    else -> false
+}
+
 private fun collectImports(kind: FieldType, imports: MutableSet<String>) {
     when (kind) {
         FieldType.SensitiveStr -> imports += "com.basecamp.hey.SensitiveString"
+        FieldType.DateTime -> imports += "kotlin.time.Instant"
+        FieldType.Date -> imports += "com.basecamp.hey.CalendarDate"
         FieldType.Json -> imports += "kotlinx.serialization.json.JsonElement"
         is FieldType.ListOf -> collectImports(kind.inner, imports)
         is FieldType.MapOf -> collectImports(kind.inner, imports)
@@ -100,7 +136,9 @@ private fun renderStruct(out: StringBuilder, name: String, shape: Shape.Struct) 
 }
 
 fun kotlinType(kind: FieldType): String = when (kind) {
-    FieldType.Str, FieldType.DateTime, FieldType.Date -> "String"
+    FieldType.Str -> "String"
+    FieldType.DateTime -> "Instant"
+    FieldType.Date -> "CalendarDate"
     FieldType.SensitiveStr -> "SensitiveString"
     FieldType.Bool -> "Boolean"
     FieldType.Int32 -> "Int"
@@ -109,6 +147,118 @@ fun kotlinType(kind: FieldType): String = when (kind) {
     is FieldType.Named -> kind.name
     is FieldType.ListOf -> "List<${kotlinType(kind.inner)}>"
     is FieldType.MapOf -> "Map<String, ${kotlinType(kind.inner)}>"
+}
+
+// ---------------------------------------------------------------------------------------
+// Open enums
+
+/**
+ * The Kotlin name of an open-enum value's constant: SCREAMING_SNAKE_CASE, a Ruby namespace
+ * separator (`::`) and every camel-case boundary written as `_`, and a leading digit
+ * prefixed with `_`. `twenty_four_hour` is `TWENTY_FOUR_HOUR`.
+ */
+fun enumConstantName(value: String): String {
+    val words = value
+        .replace("::", "_")
+        .replace(Regex("([a-z0-9])([A-Z])"), "$1_$2")
+        .replace(Regex("([A-Z]+)([A-Z][a-z])"), "$1_$2")
+        .replace(Regex("[^A-Za-z0-9]+"), "_")
+        .trim('_')
+        .uppercase()
+    if (words.isEmpty()) throw GeneratorException("enum value \"$value\" has no letters or digits to name a constant by")
+    return if (words[0].isDigit()) "_$words" else words
+}
+
+/**
+ * An open enum as a final class over the wire string, with a companion constant per known
+ * value. A value HEY adds later decodes into an instance that keeps the string and encodes
+ * it back unchanged, so a read-modify-write sends what it read.
+ *
+ * Not a sealed class with an `Unknown(value)` case: an exhaustive `when` over today's values
+ * would make every value haystack adds a compile error in callers on the next SDK bump, and
+ * `Unknown("active")` would be a second, unequal spelling of a known value. Not a
+ * `@JvmInline value class`: it mangles the JVM name of every getter, constructor and `copy`
+ * that touches it, which Java callers of the published jar cannot call. The constructor is
+ * private so that every way in, [of] and the serializer, answers the shared constant for a
+ * known value. This is basecamp-sdk's Kotlin shape for its open enums.
+ */
+fun renderOpenEnum(name: String, description: String?, values: List<String>): String = buildString {
+    val constants = values.map { enumConstantName(it) to it }
+    val seen = mutableMapOf<String, String>()
+    for ((ident, value) in constants) {
+        seen.put(ident, value)?.let { prior ->
+            throw GeneratorException("$name: \"$prior\" and \"$value\" both become the constant $ident")
+        }
+    }
+    appendLine("package com.basecamp.hey.generated.models")
+    appendLine()
+    appendLine("import kotlin.jvm.JvmField")
+    appendLine("import kotlin.jvm.JvmStatic")
+    appendLine("import kotlinx.serialization.KSerializer")
+    appendLine("import kotlinx.serialization.Serializable")
+    appendLine("import kotlinx.serialization.descriptors.PrimitiveKind")
+    appendLine("import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor")
+    appendLine("import kotlinx.serialization.descriptors.SerialDescriptor")
+    appendLine("import kotlinx.serialization.encoding.Decoder")
+    appendLine("import kotlinx.serialization.encoding.Encoder")
+    appendLine()
+    val doc = buildString {
+        description?.trim()?.takeIf { it.isNotEmpty() }?.let { append(it).append("\n\n") }
+        append("An open enum: the wire value is kept as [value], so a value this SDK version does not\n")
+        append("know decodes without failing and encodes back unchanged. The known values are the\n")
+        append("companion constants, listed in [entries]; compare with == (or `when` with an `else`\n")
+        append("branch), and [isKnown] says whether the value is one of them. `$name(\"x\")` (Kotlin) or\n")
+        append("`$name.of(\"x\")` (Java) answers the constant for a known value and keeps any other\n")
+        append("string, to send a value the SDK does not list yet.\n\n")
+        append("@generated from OpenAPI spec — do not edit directly")
+    }
+    append(kdoc(doc, ""))
+    appendLine("@Serializable(with = $name.Serializer::class)")
+    appendLine("class $name private constructor(")
+    appendLine("    /** The value as HEY writes it. */")
+    appendLine("    val value: String,")
+    appendLine(") {")
+    appendLine("    /** Whether [value] is one of the values this SDK version knows ([entries]). */")
+    appendLine("    val isKnown: Boolean get() = this in entries")
+    appendLine()
+    appendLine("    override fun equals(other: Any?): Boolean = other is $name && other.value == value")
+    appendLine()
+    appendLine("    override fun hashCode(): Int = value.hashCode()")
+    appendLine()
+    appendLine("    /** The value as HEY writes it. */")
+    appendLine("    override fun toString(): String = value")
+    appendLine()
+    appendLine("    companion object {")
+    for ((ident, value) in constants) {
+        appendLine("        /** `${value.replace("*/", "* /").replace("`", "'")}` */")
+        appendLine("        @JvmField")
+        appendLine("        val $ident: $name = $name(${literal(value)})")
+        appendLine()
+    }
+    appendLine("        /** Every value this SDK version knows, in the model's order. */")
+    appendLine("        @JvmField")
+    appendLine("        val entries: List<$name> = listOf(${constants.joinToString(", ") { it.first }})")
+    appendLine()
+    appendLine("        /** The constant for a known [value], or [value] kept as one this SDK version does not know. */")
+    appendLine("        @JvmStatic")
+    appendLine("        fun of(value: String): $name = entries.firstOrNull { it.value == value } ?: $name(value)")
+    appendLine()
+    appendLine("        /** The Kotlin spelling of [of]: `$name(\"x\")`. */")
+    appendLine("        operator fun invoke(value: String): $name = of(value)")
+    appendLine("    }")
+    appendLine()
+    appendLine("    /** Encodes the wire string; decodes through [of], so no string fails. */")
+    appendLine("    object Serializer : KSerializer<$name> {")
+    appendLine("        override val descriptor: SerialDescriptor =")
+    appendLine("            PrimitiveSerialDescriptor(${literal("com.basecamp.hey.generated.models.$name")}, PrimitiveKind.STRING)")
+    appendLine()
+    appendLine("        override fun serialize(encoder: Encoder, value: $name) {")
+    appendLine("            encoder.encodeString(value.value)")
+    appendLine("        }")
+    appendLine()
+    appendLine("        override fun deserialize(decoder: Decoder): $name = of(decoder.decodeString())")
+    appendLine("    }")
+    appendLine("}")
 }
 
 // ---------------------------------------------------------------------------------------

@@ -43,6 +43,13 @@ func TestNewClient_LocalhostHTTP(t *testing.T) {
 	}
 }
 
+func TestNewClient_PlainHTTPBaseURLWhenAllowed(t *testing.T) {
+	cfg := &Config{BaseURL: "http://hey2-staging-app-01", AllowPlainHTTP: true}
+	if c := NewClient(cfg, &StaticTokenProvider{Token: "test"}); c == nil {
+		t.Fatal("expected non-nil client")
+	}
+}
+
 func TestNewClient_InvalidTimeout(t *testing.T) {
 	defer func() {
 		if r := recover(); r == nil {

@@ -38,7 +38,7 @@ class ModelTest {
     }
 
     private val boxSchemas = """{
-        "Box": {"type":"object","properties":{"id":{"type":"integer","format":"int64"},"kind":{"type":"string"},"owner":{"${'$'}ref":"#/components/schemas/Owner"},"created_at":{"type":"string"},"trial_ends_on":{"type":"string"},"email_address":{"type":"string","x-hey-sensitive":{"category":"pii"}},"labels":{"type":"array","items":{"type":"string"}},"extra":{"type":"object"},"counts":{"type":"object","additionalProperties":{"type":"integer","format":"int32"}}},"required":["id","kind"],"x-hey-polymorphic":{"discriminator":"kind","variants":{"topic":["name"],"Calendar::Event":[]},"discriminatorValues":{"Calendar::Event":["CalendarEvent","Calendar::Event"]}}},
+        "Box": {"type":"object","properties":{"id":{"type":"integer","format":"int64"},"kind":{"type":"string"},"owner":{"${'$'}ref":"#/components/schemas/Owner"},"created_at":{"type":"string","format":"date-time"},"trial_ends_on":{"type":"string","format":"date"},"seen_at":{"type":"string"},"renewed_on":{"type":"string"},"start_date":{"type":"string","format":"date"},"stamps":{"type":"array","items":{"type":"string","format":"date-time"}},"email_address":{"type":"string","x-hey-sensitive":{"category":"pii"}},"labels":{"type":"array","items":{"type":"string"}},"extra":{"type":"object"},"counts":{"type":"object","additionalProperties":{"type":"integer","format":"int32"}}},"required":["id","kind"],"x-hey-polymorphic":{"discriminator":"kind","variants":{"topic":["name"],"Calendar::Event":[]},"discriminatorValues":{"Calendar::Event":["CalendarEvent","Calendar::Event"]}}},
         "Owner": {"type":"object","properties":{"name":{"type":"string"}}},
         "GetBoxResponseContent": {"${'$'}ref":"#/components/schemas/Box"},
         "ListBoxesResponseContent": {"type":"array","items":{"${'$'}ref":"#/components/schemas/Box"}},
@@ -53,6 +53,77 @@ class ModelTest {
     }"""
 
     @Test
+    fun aModelWithInstantsAndDaysUsesTheSdkTypesAndTheInstantSerializer() {
+        val box = model(boxPaths, boxSchemas).schemas.first { it.name == "Box" }
+        val source = renderSchema(box)
+        assertTrue(source.startsWith(HEADER + "@file:UseSerializers(WireInstantSerializer::class)\n\npackage "), source.take(200))
+        assertContains(source, "import com.basecamp.hey.WireInstantSerializer\n")
+        assertContains(source, "import kotlin.time.Instant\n")
+        assertContains(source, "import com.basecamp.hey.CalendarDate\n")
+        assertContains(source, "    val createdAt: Instant? = null,\n")
+        assertContains(source, "    val trialEndsOn: CalendarDate? = null,\n")
+        assertContains(source, "    val seenAt: String? = null,\n")
+        assertContains(source, "    val stamps: List<Instant>? = null,\n")
+        val owner = renderSchema(model(boxPaths, boxSchemas).schemas.first { it.name == "Owner" })
+        assertFalse("UseSerializers" in owner, "a model with no instant names no serializer")
+    }
+
+    private val enumSchemas = """{
+        "Status": {"description":"Where a thing is.","anyOf":[{"type":"string","enum":["active","twenty_four_hour","Calendar::Event"]},{"type":"string"}],"x-hey-open-enum":true},
+        "Thing": {"type":"object","properties":{"id":{"type":"integer","format":"int64"},"status":{"${'$'}ref":"#/components/schemas/Status","description":"The thing's status."}},"required":["id"]}
+    }"""
+
+    private val thingPaths = """{
+        "/things.json": {"get": {"operationId":"GetThing","tags":["Boxes"],"responses":{"200":{"content":{"application/json":{"schema":{"${'$'}ref":"#/components/schemas/Thing"}}}}}}}
+    }"""
+
+    @Test
+    fun anOpenEnumIsOneTypeWithAConstantPerKnownValue() {
+        val model = model(thingPaths, enumSchemas)
+        val status = model.schemas.first { it.name == "Status" }
+        assertEquals(listOf("active", "twenty_four_hour", "Calendar::Event"), assertIs<Shape.OpenEnum>(status.shape).values)
+        val thing = assertIs<Shape.Struct>(model.schemas.first { it.name == "Thing" }.shape)
+        assertEquals(FieldType.Named("Status"), thing.fields.first { it.wireName == "status" }.kind)
+        val source = renderSchema(status)
+        assertContains(source, "@Serializable(with = Status.Serializer::class)\nclass Status private constructor(")
+        assertContains(source, " * Where a thing is.\n")
+        assertContains(source, "        val ACTIVE: Status = Status(\"active\")\n")
+        assertContains(source, "        val TWENTY_FOUR_HOUR: Status = Status(\"twenty_four_hour\")\n")
+        assertContains(source, "        val CALENDAR_EVENT: Status = Status(\"Calendar::Event\")\n")
+        assertContains(source, "val entries: List<Status> = listOf(ACTIVE, TWENTY_FOUR_HOUR, CALENDAR_EVENT)")
+        assertContains(source, "fun of(value: String): Status = entries.firstOrNull { it.value == value } ?: Status(value)")
+        assertContains(source, "override fun deserialize(decoder: Decoder): Status = of(decoder.decodeString())")
+        assertContains(renderSchema(model.schemas.first { it.name == "Thing" }), "    val status: Status? = null,\n")
+    }
+
+    @Test
+    fun theCollapsedFormReadsTheSameAsTheWrapper() {
+        val collapsed = """{
+            "Status": {"type":"string","description":"Where a thing is.","enum":["active","twenty_four_hour","Calendar::Event"],"x-hey-open-enum":true},
+            "Thing": {"type":"object","properties":{"id":{"type":"integer","format":"int64"},"status":{"${'$'}ref":"#/components/schemas/Status","description":"The thing's status."}},"required":["id"]}
+        }"""
+        assertEquals(render(model(thingPaths, enumSchemas)), render(model(thingPaths, collapsed)))
+    }
+
+    @Test
+    fun anEnumTheGeneratorCannotKeepOpenIsRefused() {
+        val closed = assertFailsWith<GeneratorException> {
+            model(thingPaths, """{"Status":{"type":"string","enum":["a"]},"Thing":{"type":"object","properties":{"status":{"${'$'}ref":"#/components/schemas/Status"}}}}""")
+        }
+        assertContains(closed.message!!, "Status: an enum without x-hey-open-enum")
+        val inline = assertFailsWith<GeneratorException> {
+            model(thingPaths, """{"Thing":{"type":"object","properties":{"status":{"type":"string","enum":["a"]}}}}""")
+        }
+        assertContains(inline.message!!, "status: an inline enum")
+        val clash = assertFailsWith<GeneratorException> {
+            render(model(thingPaths, """{"Status":{"anyOf":[{"type":"string","enum":["a-b","a_b"]},{"type":"string"}],"x-hey-open-enum":true},"Thing":{"type":"object","properties":{"status":{"${'$'}ref":"#/components/schemas/Status"}}}}"""))
+        }
+        assertContains(clash.message!!, "both become the constant A_B")
+        assertEquals("_24_HOUR", enumConstantName("24-hour"))
+        assertEquals("AUTOLINKED_IMAGE", enumConstantName("AutolinkedImage"))
+    }
+
+    @Test
     fun schemasBecomeStructsAndAliases() {
         val model = model(boxPaths, boxSchemas)
         assertEquals("2026-01-01", model.apiVersion)
@@ -64,6 +135,10 @@ class ModelTest {
         assertEquals(FieldType.Named("Owner"), byName.getValue("owner").kind)
         assertEquals(FieldType.DateTime, byName.getValue("created_at").kind)
         assertEquals(FieldType.Date, byName.getValue("trial_ends_on").kind)
+        assertEquals(FieldType.Str, byName.getValue("seen_at").kind, "an _at without a format is a string")
+        assertEquals(FieldType.Str, byName.getValue("renewed_on").kind, "an _on without a format is a string")
+        assertEquals(FieldType.Date, byName.getValue("start_date").kind, "a format: date is a day whatever the name")
+        assertEquals(FieldType.ListOf(FieldType.DateTime), byName.getValue("stamps").kind)
         assertEquals(FieldType.SensitiveStr, byName.getValue("email_address").kind)
         assertEquals(FieldType.ListOf(FieldType.Str), byName.getValue("labels").kind)
         assertEquals(FieldType.Json, byName.getValue("extra").kind)

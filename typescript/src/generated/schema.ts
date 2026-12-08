@@ -2226,13 +2226,33 @@ export interface components {
             id: number | bigint;
             name?: string;
             domain?: string;
-            status?: string;
-            purpose?: string;
+            status?: components["schemas"]["AccountStatus"];
+            /**
+             * @description HEY writes "work" for an account on its own domain (the model's "domains"), until
+             *     the apps read "domains" (app/views/accounts/_account.json.jbuilder).
+             */
+            purpose?: components["schemas"]["AccountPurpose"];
             trial?: boolean;
+            /**
+             * Format: date
+             * @description The day a trial account's renewal falls on; null for an account not in trial.
+             */
             trial_ends_on?: string;
             burner?: boolean;
             readonly?: boolean;
         };
+        /**
+         * @description What an account is for (haystack app/models/account.rb, `enum :purpose`). HEY
+         *     writes "work" for a "domains" account until the apps read "domains"
+         *     (app/views/accounts/_account.json.jbuilder), so all three can arrive.
+         * @enum {string}
+         */
+        AccountPurpose: "home" | "work" | "domains" | (string & {});
+        /**
+         * @description An account's state (haystack app/models/account.rb, `enum :status`).
+         * @enum {string}
+         */
+        AccountStatus: "active" | "inactive" | "canceled" | "purged" | (string & {});
         AddPostingsToBoxGroupRequestContent: {
             posting_ids: (number | bigint)[];
             /** Format: int64 */
@@ -2274,9 +2294,15 @@ export interface components {
             /** Format: int64 */
             id: number | bigint;
             email_address?: string;
-            status?: string;
+            status?: components["schemas"]["AttendanceStatus"];
             name?: string;
         };
+        /**
+         * @description An attendee's answer to an event invitation, RFC 5545 PARTSTAT in lower snake case
+         *     (haystack app/models/calendar/event/attendance.rb, `enum :status`).
+         * @enum {string}
+         */
+        AttendanceStatus: "needs_action" | "accepted" | "declined" | "tentative" | "delegated" | (string & {});
         BadRequestErrorResponseContent: {
             message: string;
         };
@@ -2381,7 +2407,7 @@ export interface components {
             /** Format: int64 */
             id: number | bigint;
             name?: string;
-            kind?: string;
+            kind?: components["schemas"]["CalendarKind"];
             /**
              * Format: date-time
              * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
@@ -2404,6 +2430,11 @@ export interface components {
         CalendarDayListPayload: {
             days: components["schemas"]["CalendarPeriod"][];
         };
+        /**
+         * @description A calendar's kind (haystack app/models/calendar.rb, `enum :kind`).
+         * @enum {string}
+         */
+        CalendarKind: "normal" | "maybe" | (string & {});
         /** @description CalendarListPayload */
         CalendarListPayload: {
             calendars?: components["schemas"]["CalendarWithRecordingChangesUrl"][];
@@ -2446,13 +2477,19 @@ export interface components {
         /** @description Nothing here is required: a rename sends a title and leaves the day alone. */
         CalendarTodoChanges: {
             title?: string;
-            /** @description Date string (YYYY-MM-DD). The day the to-do is filed on. */
+            /**
+             * Format: date
+             * @description The day the to-do is filed on.
+             */
             starts_at?: string;
             focused?: boolean;
         };
         CalendarTodoPayload: {
             title: string;
-            /** @description Date string (YYYY-MM-DD). Defaults to today if omitted. */
+            /**
+             * Format: date
+             * @description The day the to-do is filed on. Defaults to today if omitted.
+             */
             starts_at?: string;
         };
         CalendarWeekListPayload: {
@@ -2507,7 +2544,7 @@ export interface components {
         Clearance: {
             /** Format: int64 */
             id: number | bigint;
-            status?: string;
+            status?: components["schemas"]["ClearanceStatus"];
             /**
              * Format: date-time
              * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
@@ -2525,6 +2562,12 @@ export interface components {
         ClearanceListResponse: {
             clearances?: components["schemas"]["Clearance"][];
         };
+        /**
+         * @description Where a first-time sender stands in the Screener (haystack app/models/clearance.rb,
+         *     `enum :status`).
+         * @enum {string}
+         */
+        ClearanceStatus: "pending" | "approved" | "denied" | "unexamined" | "punting" | (string & {});
         /**
          * @description ClearanceSummary — The Screener's pending count, and the queue itself when asked for
          *
@@ -3029,7 +3072,7 @@ export interface components {
             auto_time_zone?: boolean;
             /** Format: int32 */
             first_week_day?: number;
-            time_format?: string;
+            time_format?: components["schemas"]["TimeFormat"];
             primary_contact?: components["schemas"]["Contact"];
             all_users?: components["schemas"]["User"][];
             accounts?: components["schemas"]["Account"][];
@@ -3416,7 +3459,8 @@ export interface components {
             url?: string;
             location?: string;
             manage_attendance?: boolean;
-            attendance_status?: string;
+            /** @description The signed-in identity's own answer to the invitation; absent when it is not invited. */
+            attendance_status?: components["schemas"]["AttendanceStatus"];
             organizer?: components["schemas"]["Organizer"];
             attendances?: components["schemas"]["Attendance"][];
             attendances_summary?: string;
@@ -3669,9 +3713,15 @@ export interface components {
         StickyRequestContent: {
             sticky: components["schemas"]["StickyPayload"];
         };
+        /**
+         * @description How an identity reads clock times (haystack
+         *     app/models/identity/preference/time_formats.rb, `enum :time_format`).
+         * @enum {string}
+         */
+        TimeFormat: "twelve_hour" | "twenty_four_hour" | (string & {});
         TimeFormatPreference: {
-            /** @description "twelve_hour" or "twenty_four_hour", as GetIdentity serves it. */
-            time_format: string;
+            /** @description As GetIdentity serves it. */
+            time_format: components["schemas"]["TimeFormat"];
         };
         TimeTrackCategory: {
             /** Format: int64 */
@@ -3689,7 +3739,15 @@ export interface components {
             updated_at?: string;
         };
         TimeTrackRequestContent: {
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
             starts_at: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
             ends_at: string;
             category_title?: string;
             notes?: string;

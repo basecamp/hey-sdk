@@ -373,7 +373,15 @@ private func checkResponseBody(_ run: Run, _ assertion: Assertion) throws {
     }
     guard let body = outcome.body else { throw fail("Expected responseBody.\(path), but no response body captured") }
     guard let actual = lookup(body, path) else { throw fail("Expected responseBody.\(path), but field not present") }
-    if !valuesMatch(assertion.expected, actual) {
+    // The body is the SDK's decoded result re-encoded, so a time is compared as the instant it names.
+    let matches: Bool
+    if case let .string(want) = assertion.expected, case let .string(got) = actual,
+       let same = sameRFC3339Instant(want, got, side: .response) {
+        matches = same
+    } else {
+        matches = valuesMatch(assertion.expected, actual)
+    }
+    if !matches {
         throw fail("Expected responseBody.\(path) = \(display(assertion.expected)), got \(display(actual))")
     }
 }

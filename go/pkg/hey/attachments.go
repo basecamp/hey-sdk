@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 
 	"github.com/basecamp/hey-sdk/go/pkg/generated"
 )
@@ -88,12 +89,22 @@ func (s *AttachmentsService) Upload(ctx context.Context, filename, contentType s
 	if upload == nil || upload.DirectUpload.Url == "" {
 		return nil, fmt.Errorf("HEY returned an empty attachment upload target")
 	}
-	if err := RequireSecureEndpoint(upload.DirectUpload.Url); err != nil {
+	if err := s.client.cfg.RequireSecureEndpoint(upload.DirectUpload.Url); err != nil {
 		return nil, fmt.Errorf("unsafe attachment upload target: %w", err)
 	}
+	if target, err := url.Parse(upload.DirectUpload.Url); err == nil && target.User != nil {
+		// net/http would send userinfo as Basic Authorization, a credential the storage
+		// host does not get and the hooks would render. The URL is not quoted: it is signed.
+		return nil, ErrAPI(0, "HEY returned an attachment upload target carrying userinfo")
+	}
 
-	// The upload URL is signed: the hooks see it projected, never whole.
-	req, err := http.NewRequestWithContext(markProjectedRequest(ctx), http.MethodPut, upload.DirectUpload.Url, content)
+	// The upload URL is signed: the hooks see it projected, never whole. The PUT leaves
+	// the HEY origin from its first byte, so it starts as a chain that already has: it
+	// carries none of HEY's credentials and goes on a transport the SDK builds, never one
+	// of the caller's, which could add its own.
+	ctx, state := contextWithRedirectState(markProjectedRequest(ctx))
+	state.unauthenticated = true
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, upload.DirectUpload.Url, content)
 	if err != nil {
 		return nil, fmt.Errorf("create attachment upload request: %w", err)
 	}
@@ -109,7 +120,9 @@ func (s *AttachmentsService) Upload(ctx context.Context, filename, contentType s
 		return nil, ErrNetwork(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if err := CheckResponse(resp); err != nil {
+	// The storage service's refusal is a document of its own, which can echo the signature
+	// it refused: its status says it all, whatever the transport left on resp.Request.
+	if err := statusError(resp); err != nil {
 		return nil, err
 	}
 	if _, err := io.Copy(io.Discard, resp.Body); err != nil {

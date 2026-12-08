@@ -122,7 +122,7 @@ final class ModelTests: XCTestCase {
 
     private let boxSchemas = #"""
         {
-        "Box": {"type":"object","properties":{"id":{"type":"integer","format":"int64"},"kind":{"type":"string"},"owner":{"$ref":"#/components/schemas/Owner"},"created_at":{"type":"string"},"trial_ends_on":{"type":"string"},"email_address":{"type":"string","x-hey-sensitive":{"category":"pii"}},"labels":{"type":"array","items":{"type":"string"}},"extra":{"type":"object"},"counts":{"type":"object","additionalProperties":{"type":"integer","format":"int32"}},"default":{"type":"boolean"},"parent":{"$ref":"#/components/schemas/Box"},"children":{"type":"array","items":{"$ref":"#/components/schemas/Box"}}},"required":["id","kind","parent"],"x-hey-polymorphic":{"discriminator":"kind","variants":{"topic":["name"],"Calendar::Event":[]},"discriminatorValues":{"Calendar::Event":["CalendarEvent","Calendar::Event"]}}},
+        "Box": {"type":"object","properties":{"id":{"type":"integer","format":"int64"},"kind":{"type":"string"},"owner":{"$ref":"#/components/schemas/Owner"},"created_at":{"type":"string","format":"date-time"},"trial_ends_on":{"type":"string","format":"date"},"seen_at":{"type":"string"},"renews_on":{"type":"string"},"email_address":{"type":"string","x-hey-sensitive":{"category":"pii"}},"labels":{"type":"array","items":{"type":"string"}},"extra":{"type":"object"},"counts":{"type":"object","additionalProperties":{"type":"integer","format":"int32"}},"default":{"type":"boolean"},"parent":{"$ref":"#/components/schemas/Box"},"children":{"type":"array","items":{"$ref":"#/components/schemas/Box"}}},"required":["id","kind","parent"],"x-hey-polymorphic":{"discriminator":"kind","variants":{"topic":["name"],"Calendar::Event":[]},"discriminatorValues":{"Calendar::Event":["CalendarEvent","Calendar::Event"]}}},
         "Owner": {"type":"object","properties":{"name":{"type":"string"}}},
         "Empty": {"type":"object","properties":{}},
         "GetBoxResponseContent": {"$ref":"#/components/schemas/Box"},
@@ -151,6 +151,8 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(byName["owner"]?.kind, .named("Owner"))
         XCTAssertEqual(byName["created_at"]?.kind, .dateTime)
         XCTAssertEqual(byName["trial_ends_on"]?.kind, .date)
+        XCTAssertEqual(byName["seen_at"]?.kind, .string, "a name's _at suffix types nothing; only the declared format does")
+        XCTAssertEqual(byName["renews_on"]?.kind, .string, "a name's _on suffix types nothing; only the declared format does")
         XCTAssertEqual(byName["email_address"]?.kind, .sensitiveString)
         XCTAssertEqual(byName["labels"]?.kind, .list(.string))
         XCTAssertEqual(byName["extra"]?.kind, .json)
@@ -356,6 +358,20 @@ final class ModelTests: XCTestCase {
         XCTAssertTrue(box.contains("    public var children: [Box]?\n"), box)
         XCTAssertTrue(box.contains("        parent: Box? = nil,\n"), "a member that is its own type is optional whatever the model says")
         XCTAssertTrue(box.contains("    public var isTopic: Bool { kind == \"topic\" }\n"), box)
+        // An instant is a Foundation Date the model codes itself; a day is a CalendarDate.
+        XCTAssertTrue(box.hasPrefix(header + "import Foundation\n\n"), box)
+        XCTAssertTrue(box.contains("    public var createdAt: Date?\n"), box)
+        XCTAssertTrue(box.contains("    public var trialEndsOn: CalendarDate?\n"), box)
+        XCTAssertTrue(box.contains("    public var seenAt: String?\n"), box)
+        XCTAssertTrue(box.contains("        self.createdAt = try container.decodeWireInstantIfPresent(forKey: .createdAt)\n"), box)
+        XCTAssertTrue(box.contains("        try container.encodeWireInstantIfPresent(self.createdAt, forKey: .createdAt)\n"), box)
+        XCTAssertTrue(box.contains("        self._parent = try container.decodeIfPresent(Indirect<Box>.self, forKey: ._parent)\n"), box)
+        XCTAssertTrue(box.contains("        try container.encodeIfPresent(self._parent, forKey: ._parent)\n"), box)
+        XCTAssertTrue(box.contains("        self.id = try container.decode(Int.self, forKey: .id)\n"), box)
+        XCTAssertTrue(box.contains("        try container.encode(self.id, forKey: .id)\n"), box)
+        XCTAssertTrue(box.contains("        self.`default` = try container.decodeIfPresent(Bool.self, forKey: .`default`)\n"), box)
+        XCTAssertEqual(files["Models/Owner.swift"]?.contains("import Foundation"), false, "a model with no instant codes itself as before")
+        XCTAssertEqual(files["Models/Owner.swift"]?.contains("init(from decoder"), false)
         XCTAssertTrue(box.contains("    public var isCalendarEvent: Bool { [\"CalendarEvent\", \"Calendar::Event\"].contains(kind) }\n"), box)
         XCTAssertEqual(files["Models/Empty.swift"]?.contains("public struct Empty: Codable, Sendable, Equatable {\n    public init() {}\n}"), true)
         XCTAssertEqual(files["Models/ListBoxesResponseContent.swift"]?.contains("public typealias ListBoxesResponseContent = [Box]"), true)
@@ -400,7 +416,7 @@ final class ModelTests: XCTestCase {
         // like the package's own types would not compile beside it. Settle a new collision in
         // [type_names].
         let taken: Set<String> = [
-            "Any", "Array", "Bool", "Calendar", "Character", "Clock", "Codable", "Collection", "Data", "Date", "Decoder",
+            "Any", "Array", "Bool", "Calendar", "CalendarDate", "Character", "Clock", "Codable", "Collection", "Data", "Date", "Decoder",
             "Dictionary", "Double", "Duration", "Encoder", "Equatable", "Error", "Float", "Hashable", "Identifiable", "Int",
             "Locale", "Never", "Optional", "Range", "Result", "Sendable", "Sequence", "Set", "String", "Task", "TimeZone",
             "URL", "UUID", "Void",

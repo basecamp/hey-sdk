@@ -16,6 +16,15 @@ import (
 // Exchanger handles OAuth 2.0 token exchange and refresh operations.
 type Exchanger struct {
 	httpClient *http.Client
+	config     *hey.Config
+}
+
+// ConfiguredBy is the exchanger letting plain HTTP through to the base URL of cfg, when
+// cfg.AllowPlainHTTP is set. Every other token endpoint must still be HTTPS.
+func (e *Exchanger) ConfiguredBy(cfg *hey.Config) *Exchanger {
+	configured := *e
+	configured.config = cfg
+	return &configured
 }
 
 // NewExchanger creates an Exchanger with the given HTTP client, or http.DefaultClient's
@@ -96,7 +105,7 @@ const maxTokenResponseBytes int64 = 1 * 1024 * 1024
 const maxErrorMessageLen = 500
 
 func (e *Exchanger) doTokenRequest(ctx context.Context, tokenEndpoint string, data url.Values) (*Token, error) {
-	if err := hey.RequireSecureEndpoint(tokenEndpoint); err != nil {
+	if err := e.config.RequireSecureEndpoint(tokenEndpoint); err != nil {
 		return nil, fmt.Errorf("token endpoint validation failed for %q: %w", tokenEndpoint, err)
 	}
 

@@ -9,6 +9,10 @@ generate:
   client: true
   models: true
   embedded-spec: false
+compatibility:
+  # Every enum constant is <Type><Value> (generated.AccountStatusActive,
+  # generated.TimeFormatTwelveHour), never a bare value that two enums could share.
+  always-prefix-enum-values: true
 output-options:
   # Use custom templates that read x-hey-* extensions
   user-templates:

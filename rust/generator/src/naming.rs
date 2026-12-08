@@ -102,6 +102,17 @@ pub(crate) fn constant_name(operation_id: &str) -> String {
     operation_id.to_snake_case().to_uppercase()
 }
 
+/// The Rust variant an enum value becomes: `twenty_four_hour` -> `TwentyFourHour`, and a
+/// value that would start with a digit gains a `V`.
+pub(crate) fn variant_name(value: &str) -> String {
+    let name = value.to_pascal_case();
+    if name.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+        format!("V{name}")
+    } else {
+        name
+    }
+}
+
 pub(crate) fn variant_method(variant: &str) -> String {
     format!("is_{}", variant.to_snake_case())
 }

@@ -9,10 +9,11 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use url::{Url, form_urlencoded};
 
+use crate::config::Config;
 use crate::error::{Error, MAX_ERROR_MESSAGE_BYTES, truncate};
 use crate::http::header::{ACCEPT, CONTENT_TYPE};
 use crate::http::{Body, HttpClient, Method, Request, Response, StatusCode};
-use crate::security::require_secure_endpoint;
+use crate::security::require_secure_endpoint_or;
 use crate::types::SensitiveString;
 
 const FORM_CONTENT_TYPE: &str = "application/x-www-form-urlencoded";
@@ -53,8 +54,9 @@ impl ServerMetadata {
 
     /// Holds discovered metadata to RFC 8414 §3.3: it names the issuer it was asked for, or
     /// it is not used, which keeps one server from answering for another. Endpoints may sit
-    /// on other hosts, but every one must be HTTPS.
-    fn validate(&self, issuer: &str) -> Result<(), Error> {
+    /// on other hosts, but every one must be HTTPS, or the origin in `plain_http_to`, which
+    /// [`Config::allow_plain_http`] names.
+    fn validate(&self, issuer: &str, plain_http_to: Option<&Url>) -> Result<(), Error> {
         let endpoints = [
             Some(&self.issuer),
             Some(&self.authorization_endpoint),
@@ -70,7 +72,7 @@ impl ServerMetadata {
                 return Err(Error::api(200, "Invalid OAuth discovery response")
                     .with_hint("an endpoint carries credentials or a fragment"));
             }
-            require_secure_endpoint(&url).map_err(|_| {
+            require_secure_endpoint_or(&url, plain_http_to).map_err(|_| {
                 Error::api(200, "Invalid OAuth discovery response")
                     .with_hint(format!("{endpoint} must use HTTPS"))
             })?;
@@ -222,6 +224,7 @@ pub struct RefreshRequest {
 #[derive(Clone)]
 pub struct OAuthClient {
     http: Arc<dyn HttpClient>,
+    plain_http_to: Option<Url>,
 }
 
 impl OAuthClient {
@@ -229,6 +232,18 @@ impl OAuthClient {
     pub fn new(http: impl HttpClient + 'static) -> OAuthClient {
         OAuthClient {
             http: Arc::new(http),
+            plain_http_to: None,
+        }
+    }
+
+    /// The client discovering and trading tokens over plain HTTP with the base URL of
+    /// `config`, when it [allows plain HTTP](Config::allow_plain_http). Every other endpoint
+    /// must still be HTTPS.
+    #[must_use]
+    pub fn configured_by(self, config: &Config) -> OAuthClient {
+        OAuthClient {
+            plain_http_to: config.plain_http_to(),
+            ..self
         }
     }
 
@@ -248,7 +263,7 @@ impl OAuthClient {
                 "OAuth issuer must have no query, fragment or credentials",
             ));
         }
-        require_secure_endpoint(&issuer)?;
+        require_secure_endpoint_or(&issuer, self.plain_http_to.as_ref())?;
         // The well-known path goes between the host and the issuer's own path (RFC 8414 §3.1).
         let mut url = issuer.clone();
         url.set_path(&format!(
@@ -267,7 +282,7 @@ impl OAuthClient {
         if status == StatusCode::OK {
             let body = read_capped(response, MAX_TOKEN_RESPONSE_BYTES).await?;
             let metadata: ServerMetadata = serde_json::from_slice(&body)?;
-            metadata.validate(base_url)?;
+            metadata.validate(base_url, self.plain_http_to.as_ref())?;
             Ok(metadata)
         } else {
             let body = read_truncated(response, MAX_DISCOVERY_ERROR_BYTES).await;
@@ -305,7 +320,7 @@ impl OAuthClient {
 
     async fn post_token_request(&self, token_endpoint: &str, form: String) -> Result<Token, Error> {
         let url = Url::parse(token_endpoint)?;
-        require_secure_endpoint(&url)?;
+        require_secure_endpoint_or(&url, self.plain_http_to.as_ref())?;
 
         let request = Request::builder()
             .method(Method::POST)
@@ -920,6 +935,96 @@ mod tests {
         let error = OAuthClient::default().refresh(&request).await.unwrap_err();
 
         assert_eq!(crate::error::ErrorCode::Usage, error.code());
+    }
+
+    /// Answers for any host, as a HEY off this machine would: metadata naming its own plain
+    /// HTTP endpoints at the well-known path, a token anywhere else. Counts what it is sent.
+    #[derive(Default)]
+    struct Staging {
+        sent: std::sync::Mutex<Vec<String>>,
+    }
+
+    #[async_trait::async_trait]
+    impl HttpClient for Arc<Staging> {
+        async fn send(&self, request: Request<Bytes>) -> Result<Response<Body>, Error> {
+            let uri = request.uri().to_string();
+            self.sent
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(uri.clone());
+            let body = if uri.contains("/.well-known/") {
+                json!({
+                    "issuer": "http://hey2-staging.test",
+                    "authorization_endpoint": "http://hey2-staging.test/authorize",
+                    "token_endpoint": "http://hey2-staging.test/token"
+                })
+            } else {
+                json!({ "access_token": "access", "token_type": "Bearer" })
+            };
+            let mut response = Response::new(Body::from(body.to_string().into_bytes()));
+            response
+                .headers_mut()
+                .insert(CONTENT_TYPE, "application/json".parse().unwrap());
+            Ok(response)
+        }
+    }
+
+    fn staging_refresh(token_endpoint: &str) -> RefreshRequest {
+        RefreshRequest {
+            token_endpoint: token_endpoint.to_string(),
+            refresh_token: "refresh-1".into(),
+            client_id: "client-1".to_string(),
+            client_secret: None,
+            install_id: "install-1".to_string(),
+        }
+    }
+
+    #[tokio::test]
+    async fn sign_in_goes_over_plain_http_only_to_the_base_url_that_allows_it() {
+        let staging = Arc::new(Staging::default());
+        let config = Config::default().with_base_url("http://hey2-staging.test");
+        let client = |config: &Config| OAuthClient::new(staging.clone()).configured_by(config);
+
+        for refusing in [
+            OAuthClient::new(staging.clone()),
+            client(&config),
+            client(&config.clone().with_base_url("https://hey2-staging.test")),
+        ] {
+            let discovered = refusing.discover("http://hey2-staging.test").await;
+            let refreshed = refusing
+                .refresh(&staging_refresh("http://hey2-staging.test/token"))
+                .await;
+            assert_eq!(
+                crate::error::ErrorCode::Usage,
+                discovered.unwrap_err().code()
+            );
+            assert_eq!(
+                crate::error::ErrorCode::Usage,
+                refreshed.unwrap_err().code()
+            );
+        }
+        assert!(staging.sent.lock().unwrap().is_empty());
+
+        let allowing = client(&config.with_plain_http_allowed(true));
+        let metadata = allowing.discover("http://hey2-staging.test").await.unwrap();
+        let token = allowing
+            .refresh(&staging_refresh(&metadata.token_endpoint))
+            .await
+            .unwrap();
+        assert_eq!("access", token.access_token.expose());
+
+        for elsewhere in [
+            "http://hey2-staging.test:8080/token",
+            "http://other.test/token",
+        ] {
+            let refused = allowing.refresh(&staging_refresh(elsewhere)).await;
+            assert_eq!(crate::error::ErrorCode::Usage, refused.unwrap_err().code());
+        }
+        assert!(
+            allowing.discover("http://other.test").await.is_err(),
+            "discovery of another plain HTTP issuer"
+        );
+        assert_eq!(2, staging.sent.lock().unwrap().len());
     }
 
     fn metadata(issuer: &str) -> ServerMetadata {

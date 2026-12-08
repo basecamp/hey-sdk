@@ -13,3 +13,6 @@ export type {
   RequestOptions,
 } from "./protocol.js";
 export * from "./generated/guards.js";
+// Open enums: each name is both an `as const` object of the known values
+// (TimeFormat.TwentyFourHour) and the type of the member, which admits any string.
+export * from "./generated/enums.js";

@@ -1,5 +1,6 @@
 package com.basecamp.hey.services
 
+import com.basecamp.hey.CalendarDate
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.HeyException
 import com.basecamp.hey.generated.models.CalendarTodoChanges
@@ -52,8 +53,6 @@ class CalendarTodosService(client: HeyClient) : GeneratedCalendarTodosService(cl
     }
 }
 
-/** A day as the calendar has it, or a refusal: Go and Rust hold the day in a date type that cannot name a day the calendar lacks. */
-private fun calendarDate(day: String): String {
-    if (!OccurrenceId.isCalendarDate(day)) throw HeyException.Usage("\"$day\" is not a YYYY-MM-DD the calendar has")
-    return day
-}
+/** A day as the calendar has it, or a refusal: a [CalendarDate] cannot name a day the calendar lacks. */
+private fun calendarDate(day: String): CalendarDate =
+    CalendarDate.parseOrNull(day) ?: throw HeyException.Usage("\"$day\" is not a YYYY-MM-DD the calendar has")

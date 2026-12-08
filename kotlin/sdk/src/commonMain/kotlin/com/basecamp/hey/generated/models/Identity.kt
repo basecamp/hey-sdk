@@ -24,7 +24,7 @@ data class Identity(
     @SerialName("first_week_day")
     val firstWeekDay: Int? = null,
     @SerialName("time_format")
-    val timeFormat: String? = null,
+    val timeFormat: TimeFormat? = null,
     @SerialName("primary_contact")
     val primaryContact: Contact? = null,
     @SerialName("all_users")

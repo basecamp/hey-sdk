@@ -20,14 +20,85 @@ func render(_ model: Model) -> [(String, String)] {
 
 func renderSchema(_ schema: Schema) -> String {
     var out = header
+    if case let .structure(fields, _) = schema.shape, fields.contains(where: { $0.kind == .dateTime }) {
+        out += "import Foundation\n\n"
+    }
     out += docComment(schema.description, indent: "")
     switch schema.shape {
     case let .alias(kind):
         out += "public typealias \(schema.name) = \(swiftType(kind))\n"
     case let .structure(fields, polymorphic):
         out += renderStruct(schema.name, fields, polymorphic)
+    case let .openEnum(values):
+        if docComment(schema.description, indent: "").isEmpty == false { out += "///\n" }
+        out += renderOpenEnum(schema.name, values)
     }
     return out
+}
+
+/// An open enum as a value type over the wire string, like Rust's `Unknown(String)` variant and
+/// Kotlin's value class: one `static let` per value the model names, never a Swift `enum`. A
+/// value HEY adds later decodes with its raw string rather than failing the read, and encodes
+/// back unchanged, so a model read and written back sends what it read. A value a later release
+/// names becomes one more constant, which breaks nobody's `switch`; an `enum` case would.
+/// Equality and hashing are the raw string's, so `X(rawValue: "active")` is `.active`.
+///
+/// Not `ExpressibleByStringLiteral`: a literal would be a second, unchecked way in beside
+/// `init(rawValue:)` (`status == "actve"` would compile and always be false).
+private func renderOpenEnum(_ name: String, _ values: [OpenEnumValue]) -> String {
+    var out = """
+    /// An open enum: HEY may send a value this SDK does not know yet. It decodes with its raw
+    /// string, never as an error, and encodes back unchanged. A `switch` over it matches the
+    /// constants and needs a `default`; `allKnown` lists the values this SDK was generated with.
+    public struct \(name): RawRepresentable, Codable, Sendable, Hashable, CustomStringConvertible {
+        /// The wire string.
+        public let rawValue: String
+
+        /// Never fails: any string is a value, known or not.
+        public init(rawValue: String) {
+            self.rawValue = rawValue
+        }
+
+
+    """
+    for value in values {
+        out += "    /// `\(value.value)`\n"
+        out += "    public static let \(constantName(value.identifier)) = \(name)(rawValue: \(literal(value.value)))\n"
+    }
+    out += "\n    /// Every known value, in the order the model lists them.\n"
+    out += "    public static let allKnown: [\(name)] = [\n"
+    for value in values { out += "        .\(constantName(value.identifier)),\n" }
+    out += "    ]\n\n"
+    out += "    /// Whether the value is one of `allKnown`.\n"
+    out += "    public var isKnown: Bool {\n"
+    out += "        switch rawValue {\n"
+    out += "        case \(values.map { literal($0.value) }.joined(separator: ", ")): return true\n"
+    out += "        default: return false\n"
+    out += "        }\n"
+    out += "    }\n\n"
+    out += """
+        /// Whether the value is one this SDK does not know: `rawValue` holds it as HEY sent it.
+        public var isUnknown: Bool { !isKnown }
+
+        public var description: String { rawValue }
+
+        public init(from decoder: any Decoder) throws {
+            self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.singleValueContainer()
+            try container.encode(rawValue)
+        }
+    }
+
+    """
+    return out
+}
+
+/// An open enum's constant as it is declared and referenced: backticked when it is a keyword.
+private func constantName(_ identifier: String) -> String {
+    swiftKeywords.contains(identifier) ? "`\(identifier)`" : identifier
 }
 
 /// Required members come first and take no default, so a body missing one fails to decode
@@ -83,7 +154,9 @@ private func renderStruct(_ name: String, _ fields: [Field], _ polymorphic: Poly
     }
     out += "    }\n"
 
-    if ordered.contains(where: { identifier($0.wireName) != $0.wireName || $0.boxed || declared($0.wireName) != identifier($0.wireName) }) {
+    // A model holding an instant decodes and encodes it itself, so CodingKeys are always written.
+    let codesInstants = ordered.contains { $0.kind == .dateTime }
+    if codesInstants || ordered.contains(where: { identifier($0.wireName) != $0.wireName || $0.boxed || declared($0.wireName) != identifier($0.wireName) }) {
         out += "\n    enum CodingKeys: String, CodingKey {\n"
         for field in ordered {
             let ident = identifier(field.wireName)
@@ -96,6 +169,8 @@ private func renderStruct(_ name: String, _ fields: [Field], _ polymorphic: Poly
         }
         out += "    }\n"
     }
+
+    if codesInstants { out += renderInstantCoding(ordered) }
 
     if let polymorphic {
         let discriminator = fields.first { $0.wireName == polymorphic.discriminator }
@@ -119,9 +194,53 @@ private func renderStruct(_ name: String, _ fields: [Field], _ polymorphic: Poly
     return out
 }
 
+/// The coding of a model that holds an instant. An instant is a Foundation `Date` read from and
+/// written as an RFC 3339 string by the model itself (`WireDates.swift`), so a decoder's
+/// `dateDecodingStrategy` and an encoder's `dateEncodingStrategy` are never consulted: a caller
+/// that re-decodes a model with a `JSONDecoder` of its own reads the same instants. Every other
+/// member is coded as the synthesized conformance would: a required one must be there, an
+/// optional one may be absent or null and is left off the wire when nil.
+private func renderInstantCoding(_ ordered: [Field]) -> String {
+    var out = "\n    public init(from decoder: any Decoder) throws {\n"
+    out += "        let container = try decoder.container(keyedBy: CodingKeys.self)\n"
+    for field in ordered {
+        let optional = !field.required || field.recursive
+        if field.boxed {
+            let ident = identifier(field.wireName)
+            out += "        self._\(ident) = try container.decodeIfPresent(Indirect<\(swiftType(field.kind))>.self, forKey: ._\(ident))\n"
+        } else if field.kind == .dateTime {
+            let helper = optional ? "decodeWireInstantIfPresent" : "decodeWireInstant"
+            out += "        self.\(declared(field.wireName)) = try container.\(helper)(forKey: .\(declared(field.wireName)))\n"
+        } else {
+            let helper = optional ? "decodeIfPresent" : "decode"
+            out += "        self.\(declared(field.wireName)) = try container.\(helper)(\(swiftType(field.kind)).self, forKey: .\(declared(field.wireName)))\n"
+        }
+    }
+    out += "    }\n\n"
+    out += "    public func encode(to encoder: any Encoder) throws {\n"
+    out += "        var container = encoder.container(keyedBy: CodingKeys.self)\n"
+    for field in ordered {
+        let optional = !field.required || field.recursive
+        if field.boxed {
+            let ident = identifier(field.wireName)
+            out += "        try container.encodeIfPresent(self._\(ident), forKey: ._\(ident))\n"
+        } else if field.kind == .dateTime {
+            let helper = optional ? "encodeWireInstantIfPresent" : "encodeWireInstant"
+            out += "        try container.\(helper)(self.\(declared(field.wireName)), forKey: .\(declared(field.wireName)))\n"
+        } else {
+            let helper = optional ? "encodeIfPresent" : "encode"
+            out += "        try container.\(helper)(self.\(declared(field.wireName)), forKey: .\(declared(field.wireName)))\n"
+        }
+    }
+    out += "    }\n"
+    return out
+}
+
 func swiftType(_ kind: FieldType) -> String {
     switch kind {
-    case .string, .dateTime, .date: return "String"
+    case .string: return "String"
+    case .dateTime: return "Date"
+    case .date: return "CalendarDate"
     case .sensitiveString: return "SensitiveString"
     case .bool: return "Bool"
     case .int32: return "Int32"
