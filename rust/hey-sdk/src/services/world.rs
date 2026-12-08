@@ -130,6 +130,14 @@ impl<'a> World<'a> {
     /// Uploads a CSV of subscribers to a list. A blank `filename` becomes `subscribers.csv`,
     /// and one that does not already end in `.csv` gets it added: HEY reads the import by its
     /// extension.
+    ///
+    /// HEY answers an upload it accepted with a redirect to the import,
+    /// `/world/lists/{list}/imports/{id}`, and processes the file in the background: `Ok` means
+    /// HEY accepted the import, not that it added the subscribers, and the processing can still
+    /// fail. Any other redirect or success is not a confirmed import and is an `api_error` with
+    /// its status and request id: HEY sends a file it refuses back to the upload form,
+    /// `/world/lists/{list}/imports/new`. An error status maps as any request's does, so a 422 is
+    /// a `validation` error.
     pub async fn import_subscribers(
         &self,
         list_email_address: &str,

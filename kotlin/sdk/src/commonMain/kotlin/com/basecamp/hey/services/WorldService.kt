@@ -98,10 +98,13 @@ class WorldService(client: HeyClient) : BaseService(client) {
      * and one that does not already end in `.csv` gets it added: HEY reads the import by its
      * extension.
      *
-     * HEY answers an import it made with a redirect to the import,
-     * `/world/lists/{list}/imports/{id}`. Any other redirect or success imported nothing and is a
+     * HEY answers an upload it accepted with a redirect to the import,
+     * `/world/lists/{list}/imports/{id}`, and processes the file in the background: a return
+     * means HEY accepted the import, not that it added the subscribers, and the processing can
+     * still fail. Any other redirect or success is not a confirmed import and is a
      * [HeyException.Api] with its status and request id: HEY sends a file it refuses back to the
-     * upload form, `/world/lists/{list}/imports/new`. An error status maps as any request's does.
+     * upload form, `/world/lists/{list}/imports/new`. An error status maps as any request's does,
+     * so a 422 is a [HeyException.Validation].
      */
     suspend fun importSubscribers(listEmailAddress: String, filename: String, csv: ByteArray) {
         val (contentType, body) = subscriberImportBody(filename, csv)

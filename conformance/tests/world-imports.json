@@ -1,7 +1,7 @@
 [
   {
-    "name": "ImportWorldSubscribers answered with the import it made is the import",
-    "description": "World::Lists::ImportsController#create redirects to the import it saved, /world/lists/{list}/imports/{id}. The import convenience takes that redirect as the import and does not follow it.",
+    "name": "ImportWorldSubscribers answered with the import it accepted is the import",
+    "description": "World::Lists::ImportsController#create redirects to the import it saved, /world/lists/{list}/imports/{id}, with a 303 as HEY answers every non-GET redirect, and processes the file in the background. The import convenience takes that redirect as the accepted import and does not follow it.",
     "operation": "ImportWorldSubscribers",
     "method": "POST",
     "path": "/world/lists/david%40example.com/imports",
@@ -12,7 +12,7 @@
     },
     "mockResponses": [
       {
-        "status": 302,
+        "status": 303,
         "headers": {
           "Location": "/world/lists/david@example.com/imports/12"
         }
@@ -54,7 +54,7 @@
     },
     "mockResponses": [
       {
-        "status": 302,
+        "status": 303,
         "headers": {
           "Location": "/world/lists/david@example.com/imports/new",
           "X-Request-Id": "req-import-refused"
@@ -77,7 +77,7 @@
       {
         "type": "errorField",
         "path": "httpStatus",
-        "expected": 302
+        "expected": 303
       },
       {
         "type": "errorField",

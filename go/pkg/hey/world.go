@@ -120,11 +120,13 @@ func (s *WorldService) ExportSubscribers(ctx context.Context, listEmailAddress s
 	return result, err
 }
 
-// ImportSubscribers uploads a CSV of subscribers to a HEY World list. HEY answers an import it
-// made with a redirect to the import, /world/lists/{list}/imports/{id}. Any other redirect or
-// success imported nothing and is an API error with its status and request id: HEY sends a file
-// it refuses back to the upload form, /world/lists/{list}/imports/new. An error status maps as
-// any form request's does.
+// ImportSubscribers uploads a CSV of subscribers to a HEY World list. HEY answers an upload it
+// accepted with a redirect to the import, /world/lists/{list}/imports/{id}, and processes the file
+// in the background: a nil error means HEY accepted the import, not that it added the subscribers,
+// and the processing can still fail. Any other redirect or success is not a confirmed import and
+// is an API error with its status and request id: HEY sends a file it refuses back to the upload
+// form, /world/lists/{list}/imports/new. An error status maps as any form request's does: a 422
+// is an API error carrying that status.
 func (s *WorldService) ImportSubscribers(ctx context.Context, listEmailAddress, filename string, csv []byte) error {
 	op := OperationInfo{
 		Service: "World", Operation: "ImportWorldSubscribers",

@@ -1091,7 +1091,7 @@
   ],
   "world-imports.json": [
     {
-      "name": "ImportWorldSubscribers answered with the import it made is the import",
+      "name": "ImportWorldSubscribers answered with the import it accepted is the import",
       "operation": "ImportWorldSubscribers"
     },
     {

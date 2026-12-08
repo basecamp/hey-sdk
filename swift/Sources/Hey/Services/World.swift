@@ -78,14 +78,16 @@ public final class WorldService: BaseService, @unchecked Sendable {
     /// one that does not already end in `.csv` gets it added: HEY reads the import by its
     /// extension.
     ///
-    /// HEY answers an import it made with a redirect to the import,
-    /// `/world/lists/{list}/imports/{id}`. Any other answer imported nothing.
+    /// HEY answers an upload it accepted with a redirect to the import,
+    /// `/world/lists/{list}/imports/{id}`, and processes the file in the background: a return
+    /// means HEY accepted the import, not that it added the subscribers, and the processing can
+    /// still fail. Any other redirect or success is not a confirmed import.
     ///
     /// - Throws: ``HeyError/usage(message:hint:)`` before anything is sent when `filename`
     ///   carries a line break; ``HeyError/api(message:httpStatus:retryable:detail:)``, with the
     ///   status and request id, for any redirect or success but the import, as HEY sends a file it
     ///   refuses back to the upload form, `/world/lists/{list}/imports/new`. An error status maps
-    ///   as any request's does.
+    ///   as any request's does, so a 422 is a validation error.
     public func importSubscribers(listEmailAddress: String, filename: String, csv: Data) async throws {
         let (contentType, body) = try subscriberImportBody(filename: filename, csv: csv)
         var operation = client.form(.post, "/world/lists/\(percentEncodeComponent(listEmailAddress))/imports")

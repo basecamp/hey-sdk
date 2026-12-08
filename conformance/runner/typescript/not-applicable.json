@@ -67,7 +67,7 @@
   },
   {
     "file": "world-imports.json",
-    "name": "ImportWorldSubscribers answered with the import it made is the import",
+    "name": "ImportWorldSubscribers answered with the import it accepted is the import",
     "operation": "ImportWorldSubscribers",
     "reason": "Go, Rust, Kotlin and Swift hand-write a subscriber import convenience over multipart, which reads HEY's redirect to the import as the import and any other answer as an error. ImportWorldSubscribers is not a modeled operation, so the generated-only TypeScript surface has no call to run."
   },
