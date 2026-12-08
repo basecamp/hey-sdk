@@ -484,6 +484,12 @@ describe("HEY transport", () => {
       expect(undoneEntryId(l)).toBe(77);
     for (const l of [undefined, "/topics/9", "/topics/9?expanded_draft=", "/messages/0/edit", "/messages/77"])
       expect(undoneEntryId(l)).toBeUndefined();
+    // Past the safe range an id is a bigint, as the SDK reads ids from JSON; past int64, none.
+    expect(restoredTopicId("/topics/9007199254740991")).toBe(9007199254740991);
+    expect(restoredTopicId("/topics/9007199254740993")).toBe(9007199254740993n);
+    expect(undoneEntryId("/messages/9007199254740993/edit")).toBe(9007199254740993n);
+    expect(undoneEntryId("/topics/9?expanded_draft=9223372036854775807")).toBe(9223372036854775807n);
+    expect(restoredTopicId("/topics/9223372036854775808")).toBeUndefined();
   });
   it("bounds success and error bodies including decompressed streamed chunks", async () => {
     for (const status of [200, 503]) {

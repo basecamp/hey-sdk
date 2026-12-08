@@ -157,7 +157,7 @@ function sameOriginLocation(response: Response, requested?: string): string | un
  * message Undo Send holds (still held), to the family reactivation page when the account's
  * family organizer has to reactivate it, or to a thread with a draft expanded in it.
  */
-export function restoredTopicId(location: string | undefined): number | undefined {
+export function restoredTopicId(location: string | undefined): number | bigint | undefined {
   const target = locationURL(location);
   if (!target || target.searchParams.has("expanded_draft")) return undefined;
   const segments = target.pathname.replace(/^\/+|\/+$/g, "").split("/");
@@ -171,7 +171,7 @@ export function restoredTopicId(location: string | undefined): number | undefine
  * of its own, `/topics/{topicId}?expanded_draft={id}` for a reply. Anything else names no
  * entry and answers undefined.
  */
-export function undoneEntryId(location: string | undefined): number | undefined {
+export function undoneEntryId(location: string | undefined): number | bigint | undefined {
   const target = locationURL(location);
   if (!target) return undefined;
   const segments = target.pathname.replace(/^\/+|\/+$/g, "").split("/");
@@ -190,8 +190,10 @@ function locationURL(location: string | undefined): URL | undefined {
     return undefined;
   }
 }
-function positiveId(text: string): number | undefined {
+/** A positive 64-bit id, a number while it is safe and a bigint past that, as the SDK reads ids from JSON. */
+function positiveId(text: string): number | bigint | undefined {
   if (!/^\d+$/.test(text)) return undefined;
-  const id = Number(text);
-  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+  const id = BigInt(text);
+  if (id <= 0n || id > 9223372036854775807n) return undefined;
+  return id <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(id) : id;
 }
