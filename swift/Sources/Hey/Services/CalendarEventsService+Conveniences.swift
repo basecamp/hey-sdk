@@ -382,8 +382,9 @@ extension CalendarEventsService {
     /// timed one both clock times; those are refused here rather than sent for HEY to refuse.
     ///
     /// HEY answers the `.json` create with a 201 and the whole recording. Any redirect is an API
-    /// error with its status and request id, not followed: an account guard (an inactive, closed or
-    /// family-suspended account) redirects a write before it runs, so a redirect never confirms the
+    /// error with its status and request id, not followed. HEY's account guards answer a `.json`
+    /// write with a 404 (an inactive, closed or pending-setup account) or a redirect (family
+    /// reactivation, suspension), so a redirect never confirms the
     /// event was made.
     public func create(params: CreateCalendarEventParams) async throws -> Recording {
         if params.title.isEmpty { throw HeyError.usage(message: "a calendar event needs a title") }

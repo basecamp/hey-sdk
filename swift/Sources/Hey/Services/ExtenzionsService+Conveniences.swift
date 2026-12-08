@@ -71,10 +71,10 @@ extension ExtenzionsService {
     }
 
     /// Creates an extenzion and answers it. HEY answers the `.json` create with a 201 and the
-    /// extenzion. Any redirect is an API error with its status and request id, not followed: an
-    /// account guard (a suspended domain, an inactive or closed account) or the password check for
-    /// forwarding mail outward redirects a write before it runs, so a redirect never confirms the
-    /// extenzion was made. A 2xx whose body did not arrive answers nil: a write that took effect
+    /// extenzion. Any redirect is an API error with its status and request id, not followed. HEY's
+    /// account guards answer a `.json` write with a 404 (an inactive, closed or pending-setup
+    /// account) or a redirect (family reactivation, a suspended domain), and the password check for
+    /// forwarding mail outward redirects too, so a redirect never confirms the extenzion was made. A 2xx whose body did not arrive answers nil: a write that took effect
     /// but cannot be read back.
     public func create(accountId: Int, params: CreateExtenzionParams) async throws -> ExtenzionContact? {
         var fields = [("extenzion[name]", params.name)]

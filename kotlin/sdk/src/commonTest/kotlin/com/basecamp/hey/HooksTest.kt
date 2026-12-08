@@ -14,6 +14,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import com.basecamp.hey.services.DraftContent
+import com.basecamp.hey.services.world
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -242,6 +243,28 @@ class HooksTest {
         assertEquals(1, log.count { it.startsWith("a:start:") })
         assertEquals("a:end:CreateTopicPublication:not_found", log.last())
         assertEquals(listOf("a:response:302:null", "a:response:404:not_found"), log.filter { it.startsWith("a:response:") })
+    }
+
+    @Test
+    fun aWorldPublishIsOneOperationFromTheSenderLookupToThePost() = runTest {
+        val hey = mockHey(ok(IDENTITY), status(303, headers = mapOf("Location" to "/world/posts/a1b2c3d4")))
+        val log = mutableListOf<String>()
+        assertEquals("a1b2c3d4", hey.client { hooks = Recording(log, "a") }.world.publish("Hello", "World"))
+        assertEquals(
+            listOf("a:start:World.PublishWorldPost:world_post:true:null", "a:request:GET:1", "a:response:200:null", "a:request:POST:1", "a:response:303:null", "a:end:PublishWorldPost:null"),
+            log,
+            "the identity read is the publish's own, not an operation of its own",
+        )
+
+        val lookup = mockHey(status(404, """{"error":"gone"}"""))
+        log.clear()
+        assertFailsWith<HeyException.NotFound> { lookup.client { hooks = Recording(log, "a") }.world.publish("Hello", "World") }
+        assertEquals(
+            listOf("a:start:World.PublishWorldPost:world_post:true:null", "a:request:GET:1", "a:response:404:not_found", "a:end:PublishWorldPost:not_found"),
+            log,
+            "a failed sender lookup ends the publish with the error the caller gets",
+        )
+        assertEquals(1, lookup.requests.size, "nothing is posted without a sender")
     }
 
     @Test

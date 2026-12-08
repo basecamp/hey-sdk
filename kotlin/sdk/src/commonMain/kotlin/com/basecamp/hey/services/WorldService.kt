@@ -38,22 +38,28 @@ class WorldService(client: HeyClient) : BaseService(client) {
      * [HeyException.Api] carrying the status and request id.
      */
     suspend fun publish(subject: String, content: String): String {
-        val senderId = client.defaultSenderId()
-        val operation = client.form(Method.POST, "/messages")
-        operation.info(writeInfo("World", "PublishWorldPost", "world_post"))
-        operation.form(
-            listOf(
-                "acting_sender_id" to senderId.toString(),
-                "message[subject]" to subject,
-                "message[content]" to content,
-                "entry[addressed][directly]" to WORLD_ADDRESS,
-                "entry[status]" to "active",
-            ),
-        )
-        // The token is the post's own segment: the check has already read the Location as
-        // `/world/posts/{token}`, inside the operation the hooks hear.
-        return client.submitForm(operation, FormSuccess.redirectsTo("/world/posts/*")) { response ->
-            redirectSegments(response.header("Location").orEmpty()).orEmpty().last()
+        val info = writeInfo("World", "PublishWorldPost", "world_post")
+        // The sender lookup and the post are one operation: the hooks hear it start before the
+        // identity read and end with whichever error the caller gets, the lookup's included.
+        return client.asOperation(info) {
+            val senderId = client.defaultSenderIdQuietly()
+            val operation = client.form(Method.POST, "/messages")
+            operation.info(info)
+            operation.form(
+                listOf(
+                    "acting_sender_id" to senderId.toString(),
+                    "message[subject]" to subject,
+                    "message[content]" to content,
+                    "entry[addressed][directly]" to WORLD_ADDRESS,
+                    "entry[status]" to "active",
+                ),
+            )
+            operation.quiet()
+            // The token is the post's own segment: the check has already read the Location as
+            // `/world/posts/{token}`.
+            client.submitForm(operation, FormSuccess.redirectsTo("/world/posts/*")) { response ->
+                redirectSegments(response.header("Location").orEmpty()).orEmpty().last()
+            }
         }
     }
 

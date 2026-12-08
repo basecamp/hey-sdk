@@ -60,10 +60,10 @@ func (s *WorldService) Publish(ctx context.Context, subject, content string) (to
 	return token, err
 }
 
-// Update edits a published post. Empty fields are left alone. HEY answers it with a redirect
-// to the post, /world/posts/{token}, which is the success. Any other answer, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// Update edits a published post. Empty fields are left alone. HEY answers it with a redirect to
+// the post, /world/posts/{token}, which is the success. Any other answer, including a redirect
+// anywhere else (HEY's account guards send a write to an account page before it runs), is an
+// API error carrying the status and request id, and is not followed.
 func (s *WorldService) Update(ctx context.Context, token, subject, content string) error {
 	op := OperationInfo{
 		Service: "World", Operation: "UpdateWorldPost",

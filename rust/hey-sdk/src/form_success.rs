@@ -177,6 +177,27 @@ impl Client {
             .await
     }
 
+    /// [`Client::submit_form`] with a read of the success answer inside the same operation,
+    /// so a body that will not read ends the operation with the error the caller gets rather
+    /// than as a success.
+    pub(crate) async fn submit_form_reading<T>(
+        &self,
+        mut operation: Operation,
+        want: &FormSuccess,
+        read: impl FnOnce(&Response) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        operation.quiet();
+        let info = operation.info.clone();
+        self.as_operation(
+            &info,
+            Box::pin(async move {
+                let answered = self.submit_form_quietly(operation, want).await?;
+                read(&answered)
+            }),
+        )
+        .await
+    }
+
     /// [`Client::submit_form`] for one request inside an operation already running: a
     /// convenience that makes two requests runs both inside its own `as_operation`.
     ///

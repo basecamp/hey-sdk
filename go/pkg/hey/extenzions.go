@@ -76,9 +76,9 @@ func (s *ExtenzionsService) List(ctx context.Context) (result []Extenzion, err e
 
 // Create creates a new extenzion and returns it. HEY answers the .json create with a 201 and
 // the extenzion. Any redirect is an API error with its status and request id, not followed:
-// an account guard (a suspended domain, an inactive or closed account) or the password check
-// for forwarding mail outward redirects a write before it runs, so a redirect never confirms
-// the extenzion was made.
+// the password check for forwarding mail outward, and the family-reactivation and suspension
+// account guards, redirect a write before it runs, so a redirect never confirms the extenzion
+// was made. An inactive or closed account's guard answers a .json write with a 404 instead.
 func (s *ExtenzionsService) Create(ctx context.Context, accountID int64, params CreateExtenzionParams) (extenzion *Extenzion, err error) {
 	op := OperationInfo{
 		Service: "Extenzions", Operation: "CreateExtenzion",

@@ -66,14 +66,15 @@ impl<'a> World<'a> {
     /// guards send a write to an account page before it runs), is an API error carrying the
     /// status and request id.
     ///
-    /// The default sender is read first, inside this operation, as Go reads it.
+    /// The default sender is read first, a quiet request inside this operation: it neither
+    /// passes the operation gate (the rate limiter) a second time nor announces itself.
     pub async fn publish(&self, subject: &str, content: &str) -> Result<String, Error> {
         let info = write_info("World", "PublishWorldPost", "world_post", None);
         self.client
             .as_operation(
                 &info,
                 Box::pin(async {
-                    let sender_id = self.client.default_sender_id().await?.to_string();
+                    let sender_id = self.client.default_sender_id_quietly().await?.to_string();
                     let mut operation = self.client.form(Method::POST, "/messages")?;
                     operation.info(info.clone());
                     operation.form(&[

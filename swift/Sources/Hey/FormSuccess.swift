@@ -2,8 +2,9 @@ import Foundation
 
 /// The one answer a hand-written form write takes as success. HEY answers a form write by
 /// redirecting to the page a browser would show next, and it answers the writes it turns away the
-/// same way: an account guard sends every write to the reactivation, closed-account,
-/// family-reactivation, setup or suspension page before the action runs, and a few actions send a
+/// same way: an account guard sends an HTML form write to the reactivation, closed-account,
+/// family-reactivation, setup or suspension page before the action runs (a `.json` write gets a
+/// 404 from the inactive, closed and setup guards, and a redirect from the others), and a few send a
 /// refusal somewhere else (an undo that came too late goes to `/`). So a 302 or 303 proves nothing
 /// on its own; only the redirect to the write's own destination does.
 ///

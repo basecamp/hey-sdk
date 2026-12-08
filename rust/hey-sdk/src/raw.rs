@@ -134,7 +134,7 @@ impl Client {
     ///
     /// They hand back any 302 or 303 with its `Location`, and do not know where a given
     /// write's success points. HEY also answers a write it turned away with a 302 or 303 (an
-    /// account guard sends every write to an account page before it runs), so check the
+    /// account guard sends a form write to an account page before it runs), so check the
     /// `Location` against the write's own destination before reading the answer as success.
     /// The SDK's own form conveniences do.
     pub async fn post_form(

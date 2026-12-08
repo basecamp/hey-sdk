@@ -82,9 +82,9 @@ impl Extenzions<'_> {
 
     /// Creates an extenzion and answers it. HEY answers the `.json` create with a 201 and the
     /// extenzion, which is the success. Any redirect is an API error with its status and
-    /// request id, not followed: an account guard (a suspended domain, an inactive or closed
-    /// account) or the password check for forwarding mail outward redirects a write before it
-    /// runs, so a redirect never confirms the extenzion was made. A 2xx whose body did not
+    /// request id, not followed, so a redirect never confirms the extenzion was made: HEY's
+    /// account guards answer a `.json` write with a 404 or a redirect before it runs, and the
+    /// password check for forwarding mail outward redirects one. A 2xx whose body did not
     /// arrive answers `None`.
     pub async fn create(
         &self,
@@ -107,12 +107,13 @@ impl Extenzions<'_> {
             None,
         ));
         operation.form(&fields);
-        extenzion_from_form_response(
-            &self
-                .client()
-                .submit_form(operation, &FormSuccess::answers_document())
-                .await?,
-        )
+        self.client()
+            .submit_form_reading(
+                operation,
+                &FormSuccess::answers_document(),
+                extenzion_from_form_response,
+            )
+            .await
     }
 
     /// Revises an extenzion and answers it. The id is the extenzion's contact id. HEY answers
@@ -155,12 +156,13 @@ impl Extenzions<'_> {
             Some(extenzion_id),
         ));
         operation.form(&fields);
-        extenzion_from_form_response(
-            &self
-                .client()
-                .submit_form(operation, &FormSuccess::answers_document())
-                .await?,
-        )
+        self.client()
+            .submit_form_reading(
+                operation,
+                &FormSuccess::answers_document(),
+                extenzion_from_form_response,
+            )
+            .await
     }
 }
 

@@ -196,9 +196,9 @@ sending it, or the hooks only hear that something raw went out.
 `sendForm` hands back any 302 or 303: it knows nothing of the write's success. HEY's account
 guards answer every write with a 303 to an account page (`/accounts/{id}/reactivation/new`,
 `/accounts/{id}/closed`, ...) before the action runs, so check `answer.location` against the
-write's own destination before taking it for done. `sendUnit` takes no captured redirect for
-an answer: it is a `HeyException.Api` with the status and request id. The SDK's own form
-conveniences each take only their write's own success answer.
+write's own destination before taking it for done. `sendUnit` returns on a captured redirect
+without reading it, so it confirms nothing either. The SDK's own form conveniences each take
+only their write's own success answer.
 
 ### Pagination
 

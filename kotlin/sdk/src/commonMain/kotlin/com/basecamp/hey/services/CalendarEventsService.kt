@@ -302,9 +302,11 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
      * Creates an event and answers it as a recording. An event needs a title and a day, and
      * a timed one both clock times; those are refused here rather than sent for HEY to
      * refuse. HEY answers the `.json` create with a 201 and the recording, which is the
-     * success. Any redirect, an account guard's included (HEY's account guards send a write
-     * to an account page before it runs), is a [HeyException.Api] carrying the status and
-     * request id, and is not followed.
+     * success. Any redirect is a [HeyException.Api] carrying its status and request id, and is
+     * not followed: the family-reactivation and suspension account guards redirect a write
+     * before it runs, so a redirect never confirms the event was made.
+     * An inactive, closed or not-yet-set-up account's guard answers a `.json` write with a 404
+     * instead.
      */
     suspend fun create(params: CreateCalendarEventParams): Recording {
         if (params.title.isEmpty()) throw HeyException.Usage("a calendar event needs a title")
@@ -338,9 +340,12 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
 
     /**
      * Revises an event from the whole of [params] and answers it as a recording. HEY answers
-     * the `.json` update with a 200 and the whole recording, which is the success. Any
-     * redirect, an account guard's included, is a [HeyException.Api] carrying the status and
-     * request id, and is not followed.
+     * the `.json` update with a 200 and the whole recording, which is the success.
+     * Any redirect is a [HeyException.Api] carrying its
+     * status and request id, and is not followed: the family-reactivation and suspension
+     * account guards redirect a write before it runs, so a redirect never confirms the update.
+     * An inactive, closed or not-yet-set-up account's guard answers a `.json` write with a 404
+     * instead.
      */
     suspend fun updateEvent(eventId: Long, params: UpdateCalendarEventParams): Recording =
         write(
@@ -355,8 +360,11 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
      * an occurrence of that series is a 404, as is an event the caller cannot edit. A null
      * [UpdateCalendarEventParams.repeat] keeps the series' schedule: HEY would read silence
      * here as "stop repeating". HEY answers the `.json` update with a 200 and the recording,
-     * which is the success. Any redirect, an account guard's included, is a [HeyException.Api]
-     * carrying the status and request id, and is not followed.
+     * which is the success. Any redirect is a [HeyException.Api] carrying its
+     * status and request id, and is not followed: the family-reactivation and suspension
+     * account guards redirect a write before it runs, so a redirect never confirms the update.
+     * An inactive, closed or not-yet-set-up account's guard answers a `.json` write with a 404
+     * instead.
      */
     suspend fun updateOccurrence(occurrence: OccurrenceId, scope: OccurrenceScope, params: UpdateCalendarEventParams): Recording {
         val fields = updateEventFields(params).toMutableList()
@@ -373,9 +381,11 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
     /**
      * Posts a calendar form to a `.json` path and reads the recording it answers, inside the
      * operation the hooks hear. HEY answers with a 2xx and the recording, which is the success.
-     * Any redirect, an account guard's included (HEY's account guards send a write to an
-     * account page before it runs), is a [HeyException.Api] carrying the status and request
-     * id, and is not followed; so is a 2xx with no recording in it.
+     * Any redirect is a [HeyException.Api] carrying its
+     * status and request id, and is not followed: the family-reactivation and suspension
+     * account guards redirect a write before it runs, so a redirect never confirms the write.
+     * An inactive, closed or not-yet-set-up account's guard answers a `.json` write with a 404
+     * instead. A 2xx with no recording in it is a [HeyException.Api] too.
      */
     private suspend fun write(method: Method, path: String, info: OperationInfo, fields: List<Pair<String, String>>): Recording {
         val operation = client.form(method, path)

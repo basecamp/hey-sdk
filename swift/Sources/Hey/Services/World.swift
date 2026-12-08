@@ -23,21 +23,27 @@ public final class WorldService: BaseService, @unchecked Sendable {
     /// account page included (HEY's account guards send a write to one before it runs), is an API
     /// error carrying the status and request id.
     public func publish(subject: String, content: String) async throws -> String {
-        let senderId = try await client.defaultSenderId()
-        var operation = client.form(.post, "/messages", success: .redirectsTo("/world/posts/*"))
-        operation.info = writeInfo(service: "World", operation: "PublishWorldPost", resourceType: "world_post")
-        operation.form([
-            ("acting_sender_id", String(senderId)),
-            ("message[subject]", subject),
-            ("message[content]", content),
-            ("entry[addressed][directly]", Self.worldAddress),
-            ("entry[status]", "active"),
-        ])
-        // The answer is checked inside the operation, so a message that became something other
-        // than a post ends the operation the hooks hear with that failure. By the time it is read
-        // here it is the redirect to a post, whose last segment is the token.
-        return try await client.execute(operation) { response in
-            formRedirectSegments(FormResponse.of(response).location ?? "")?.last ?? ""
+        let info = writeInfo(service: "World", operation: "PublishWorldPost", resourceType: "world_post")
+        // The sender read and the post are one operation, both requests quiet inside it, so a
+        // sender lookup that fails ends the publish the hooks heard start, with that failure.
+        return try await client.asOperation(info) {
+            let senderId = try await client.defaultSenderId(quiet: true)
+            var operation = client.form(.post, "/messages", success: .redirectsTo("/world/posts/*"))
+            operation.info = info
+            operation.form([
+                ("acting_sender_id", String(senderId)),
+                ("message[subject]", subject),
+                ("message[content]", content),
+                ("entry[addressed][directly]", Self.worldAddress),
+                ("entry[status]", "active"),
+            ])
+            operation.quiet()
+            // The answer is checked before it is handed back, so a message that became something
+            // other than a post fails here. By the time it is read it is the redirect to a post,
+            // whose last segment is the token.
+            return try await client.execute(operation) { response in
+                formRedirectSegments(FormResponse.of(response).location ?? "")?.last ?? ""
+            }
         }
     }
 

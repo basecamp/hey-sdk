@@ -43,7 +43,7 @@ impl Client {
     /// Any 302 or 303 comes back as a [`FormResponse`], whatever it points to: this is the
     /// raw form transport, and it does not know where a given write's success points. HEY
     /// also answers a write it turned away with a 302 or 303 — an account guard (an inactive,
-    /// closed or suspended account, a family reactivation, a pending setup) sends every write
+    /// closed or suspended account, a family reactivation, a pending setup) sends a form write
     /// to an account page before it runs — so check the `Location` against the write's own
     /// destination before reading the answer as success. The SDK's own form conveniences do.
     ///

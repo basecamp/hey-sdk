@@ -154,10 +154,10 @@ func workflowStageView(stage *generated.WorkflowStageDetail) *WorkflowStageView 
 	}
 }
 
-// Create adds a workflow. accountID of zero leaves the server to pick your first account.
-// HEY answers it with a redirect to /workflows, which is the success. Any other answer, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// Create adds a workflow. accountID of zero leaves the server to pick your first account. HEY
+// answers it with a redirect to /workflows, which is the success. Any other answer, including a
+// redirect anywhere else (HEY's account guards send a write to an account page before it runs),
+// is an API error carrying the status and request id, and is not followed.
 func (s *WorkflowsService) Create(ctx context.Context, name string, accountID int64) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "CreateWorkflow",
@@ -177,9 +177,9 @@ func (s *WorkflowsService) Create(ctx context.Context, name string, accountID in
 }
 
 // Update renames a workflow. HEY answers it with a redirect to the workflow,
-// /workflows/{workflowID}, which is the success. Any other answer, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// /workflows/{workflowID}, which is the success. Any other answer, including a redirect
+// anywhere else (HEY's account guards send a write to an account page before it runs), is an
+// API error carrying the status and request id, and is not followed.
 func (s *WorkflowsService) Update(ctx context.Context, workflowID int64, name string) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "UpdateWorkflow",
@@ -227,9 +227,9 @@ func (s *WorkflowsService) CreateStage(ctx context.Context, workflowID int64) er
 }
 
 // UpdateStage renames a workflow column. HEY answers it with a redirect to the column,
-// /workflows/{workflowID}/stages/{stageID}, which is the success. Any other answer, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// /workflows/{workflowID}/stages/{stageID}, which is the success. Any other answer, including a
+// redirect anywhere else (HEY's account guards send a write to an account page before it runs),
+// is an API error carrying the status and request id, and is not followed.
 func (s *WorkflowsService) UpdateStage(ctx context.Context, workflowID, stageID int64, name string) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "UpdateWorkflowStage",
@@ -264,9 +264,9 @@ func (s *WorkflowsService) DeleteStage(ctx context.Context, workflowID, stageID 
 // membership before selecting the stage, so a stage-selection error leaves the topic in the
 // workflow's first stage. Each request succeeds on its own redirect, not followed: adding the
 // topic on one to /topics/{topicID}/workflows (or /topics/{topicID}, HEY's mobile answer),
-// selecting the stage on one to /topics/{topicID}/workflows. Any other answer, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// selecting the stage on one to /topics/{topicID}/workflows. Any other answer, including a
+// redirect anywhere else (HEY's account guards send a write to an account page before it runs),
+// is an API error carrying the status and request id, and is not followed.
 func (s *WorkflowsService) StageTopic(ctx context.Context, topicID, workflowID, stageID int64) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "CreateWorkflowStaging",

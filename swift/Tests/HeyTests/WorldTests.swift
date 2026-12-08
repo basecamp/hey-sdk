@@ -25,6 +25,31 @@ final class WorldTests: XCTestCase {
         XCTAssertEqual(log.started.last, "World.PublishWorldPost:world_post:true:nil")
     }
 
+    func testTheSenderReadAndThePostAreOnePublishOperation() async throws {
+        let hey = mockHey(ok(identityJSON), status(302, nil, [("Location", "/world/posts/a1b2c3d4")]))
+        let transcript = Transcript()
+        _ = try await hey.client(hooks: transcript).world.publish(subject: "On writing less", content: "<div>Fewer words.</div>")
+        XCTAssertEqual(transcript.log, [
+            "start:World.PublishWorldPost:world_post:true:nil",
+            "request:GET:1", "response:200:nil",
+            "request:POST:1", "response:302:nil",
+            "end:PublishWorldPost:nil",
+        ], "the identity read is quiet inside the publish, so the hooks hear one operation")
+    }
+
+    func testAFailedSenderLookupEndsThePublishWithThatFailure() async throws {
+        let hey = mockHey(status(404, #"{"error":"gone"}"#))
+        let transcript = Transcript()
+        await assertThrows(
+            HeyError.codeNotFound, try await hey.client(hooks: transcript).world.publish(subject: "On writing less", content: "<div>Fewer words.</div>"))
+        XCTAssertEqual(transcript.log, [
+            "start:World.PublishWorldPost:world_post:true:nil",
+            "request:GET:1", "response:404:not_found",
+            "end:PublishWorldPost:not_found",
+        ])
+        XCTAssertEqual(hey.requests.count, 1, "nothing is posted without a sender")
+    }
+
     func testAMessageThatDidNotBecomeAPostSaysWhereItLanded() async throws {
         let hey = mockHey(ok(identityJSON), status(302, nil, [("Location", "/topics/4471829?expanded_draft=5"), ("X-Request-Id", "req-landed")]))
         let log = OperationLog()

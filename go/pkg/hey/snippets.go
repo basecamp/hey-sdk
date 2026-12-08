@@ -59,9 +59,9 @@ func (s *SnippetsService) Create(ctx context.Context, name, content string) erro
 }
 
 // Update edits a snippet. Empty fields are left alone. HEY answers it with a redirect to
-// /snippets, which is the success. Any other answer, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// /snippets, which is the success. Any other answer, including a redirect anywhere else (HEY's
+// account guards send a write to an account page before it runs), is an API error carrying the
+// status and request id, and is not followed.
 func (s *SnippetsService) Update(ctx context.Context, snippetID int64, name, content string) error {
 	op := OperationInfo{
 		Service: "Snippets", Operation: "UpdateSnippet",

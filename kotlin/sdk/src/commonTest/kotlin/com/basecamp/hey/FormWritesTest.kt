@@ -205,7 +205,8 @@ class FormWritesTest {
             val hey = MockHey(write.before + see("/accounts/1/reactivation/new"))
             val log = OperationLog()
             assertFailsWith<HeyException.Api>(write.name) { write.call(hey.client { hooks = log }) }
-            // The publish reads the default sender first, an operation of its own.
+            // The publish's sender lookup is part of its one operation.
+            assertEquals(1, log.started.size, write.name)
             assertEquals("${write.operation}:api_error", log.ended.last(), write.name)
             assertEquals(write.operation, log.started.last().substringBefore(':'), write.name)
         }
@@ -281,17 +282,16 @@ class FormWritesTest {
     }
 
     @Test
-    fun theRawFormSendStillHandsBackAnyRedirectAndSendUnitTakesNone() = runTest {
+    fun theRawFormSendsStillTakeAnyRedirect() = runTest {
         val guard = status(303, headers = mapOf("Location" to "/accounts/1/reactivation/new", "X-Request-Id" to "req-raw"))
         val hey = mockHey(guard, guard)
         val client = hey.client()
         val answer = client.sendForm(client.form(Method.POST, "/workflows"))
         assertEquals(303, answer.status)
         assertEquals("/accounts/1/reactivation/new", answer.location, "the raw escape hatch knows no success: its caller checks the Location")
-        val error = assertFailsWith<HeyException.Api> { client.sendUnit(client.form(Method.POST, "/workflows")) }
-        assertEquals(303, error.httpStatus)
-        assertEquals("req-raw", error.requestId)
-        assertFalse(error.retryable)
-        assertEquals(2, hey.requests.size)
+        // sendUnit is published and returns on a captured redirect as it always has; its docs
+        // say that is no confirmed write. The conveniences never reach it (FormConveniencesTest).
+        client.sendUnit(client.form(Method.POST, "/workflows"))
+        assertEquals(2, hey.requests.size, "neither redirect is followed")
     }
 }

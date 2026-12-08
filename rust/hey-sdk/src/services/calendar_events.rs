@@ -313,9 +313,9 @@ impl CalendarEvents<'_> {
     /// Creates an event and answers it as a recording.
     ///
     /// HEY answers the `.json` create with a 201 and the whole recording, which is the
-    /// success. Any redirect is an API error with its status and request id, not followed: an
-    /// account guard (an inactive, closed or family-suspended account) redirects a write
-    /// before it runs, so a redirect never confirms the event was made.
+    /// success. Any redirect is an API error with its status and request id, not followed, so a
+    /// redirect never confirms the event was made: HEY's account guards answer a `.json` write
+    /// with a 404 or a redirect before it runs.
     pub async fn create(&self, params: &CreateCalendarEventParams) -> Result<Recording, Error> {
         self.write(
             Method::POST,
@@ -340,9 +340,9 @@ impl CalendarEvents<'_> {
     /// recording; this one names the six fields a revision usually means and nothing else.
     ///
     /// It goes to the same `.json` path, which HEY answers with a 2xx; that is the success.
-    /// Any redirect is an API error carrying the status and request id, and is not followed:
-    /// an account guard (an inactive, closed or family-suspended account) redirects a write
-    /// before it runs, so a redirect never confirms the event was revised.
+    /// Any redirect is an API error carrying the status and request id, and is not followed, so
+    /// a redirect never confirms the event was revised: HEY's account guards answer a `.json`
+    /// write with a 404 or a redirect before it runs.
     pub async fn update(&self, event_id: i64, update: &CalendarEventUpdate) -> Result<(), Error> {
         let fields = update_fields(update);
         let mut operation = self
@@ -451,12 +451,13 @@ impl CalendarEvents<'_> {
         let mut operation = self.client().form(method, &path)?;
         operation.info(info);
         operation.form(&borrowed(fields));
-        recording_from_form_response(
-            &self
-                .client()
-                .submit_form(operation, &FormSuccess::answers_document())
-                .await?,
-        )
+        self.client()
+            .submit_form_reading(
+                operation,
+                &FormSuccess::answers_document(),
+                recording_from_form_response,
+            )
+            .await
     }
 }
 

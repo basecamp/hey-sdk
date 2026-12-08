@@ -134,8 +134,10 @@ func checkFormAnswer(resp *FormResponse, want formSuccess) (*FormResponse, error
 		return resp, nil
 	}
 	message := fmt.Sprintf("HEY answered HTTP %d, not this write's success answer, so the write is not confirmed", resp.StatusCode)
-	if resp.Location != "" {
-		message = fmt.Sprintf("HEY answered HTTP %d to %s, not this write's success answer, so the write is not confirmed", resp.StatusCode, resp.Location)
+	// Only the path is named: a Location's userinfo, query or fragment stays out of an error
+	// that callers and hooks log.
+	if target, err := url.Parse(resp.Location); resp.Location != "" && err == nil && target.Path != "" {
+		message = fmt.Sprintf("HEY answered HTTP %d to %s, not this write's success answer, so the write is not confirmed", resp.StatusCode, target.EscapedPath())
 	}
 	apiErr := ErrAPI(resp.StatusCode, message)
 	apiErr.RequestID = resp.RequestID

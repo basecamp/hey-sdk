@@ -51,9 +51,9 @@ func (s *PublicationsService) get(ctx context.Context, topicID int64) (*generate
 //
 // Answers a forbidden error on accounts that aren't eligible to publish. HEY answers the
 // publish with a redirect to the sharing panel, /topics/{topicID}/publication/edit, which is
-// the success; the link is then read back. Any other answer, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// the success; the link is then read back. Any other answer, including a redirect anywhere else
+// (HEY's account guards send a write to an account page before it runs), is an API error
+// carrying the status and request id, and is not followed.
 func (s *PublicationsService) Create(ctx context.Context, topicID int64) (result *generated.TopicPublication, err error) {
 	op := OperationInfo{
 		Service: "Publications", Operation: "CreateTopicPublication",
@@ -77,10 +77,10 @@ func (s *PublicationsService) Create(ctx context.Context, topicID int64) (result
 	return result, err
 }
 
-// Delete unpublishes a thread, breaking its public link. HEY answers it with a redirect to
-// the topic, /topics/{topicID}, which is the success. Any other answer, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// Delete unpublishes a thread, breaking its public link. HEY answers it with a redirect to the
+// topic, /topics/{topicID}, which is the success. Any other answer, including a redirect
+// anywhere else (HEY's account guards send a write to an account page before it runs), is an
+// API error carrying the status and request id, and is not followed.
 func (s *PublicationsService) Delete(ctx context.Context, topicID int64) error {
 	op := OperationInfo{
 		Service: "Publications", Operation: "DeleteTopicPublication",

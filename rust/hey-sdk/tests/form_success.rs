@@ -1,8 +1,9 @@
 //! Every hand-written form write takes only its own success answer as success.
 //!
 //! HEY answers a form write with a redirect to the next page, and its account guards
-//! (inactive, closed, family reactivation, pending setup, suspended domain) answer every write
-//! with a 303 to an account page before the action runs. So each convenience declares the
+//! (inactive, closed, family reactivation, pending setup, suspended domain) answer a form
+//! write with a 303 to an account page before the action runs (a `.json` write with a 404 or
+//! a redirect). So each convenience declares the
 //! answer that is its success — a 2xx document, or a redirect to its own destination — and any
 //! other answer is an API error carrying HEY's status and request id, not followed.
 
@@ -512,11 +513,10 @@ async fn the_hooks_hear_the_refusal() {
         let outcomes = Arc::new(Outcomes::default());
         let client = builder(&server).hooks(outcomes.clone()).build().unwrap();
         (write.call)(&client).await.unwrap_err();
-        // A publish reads the default sender first, an operation nested inside its own, so
-        // the last to end is the publish.
+        // One operation, ending once, with the error: a publish's sender read is quiet inside.
         assert_eq!(
-            outcomes.statuses().last(),
-            Some(&Some(303)),
+            outcomes.statuses(),
+            [Some(303)],
             "{}: {:?}",
             write.name,
             outcomes.statuses()
@@ -524,8 +524,8 @@ async fn the_hooks_hear_the_refusal() {
     }
 }
 
-/// A publish is one operation to its caller: the default sender read nests inside it, as Go's
-/// does, and the message itself is quiet.
+/// A publish is one operation to its caller: the default sender read and the message are
+/// both quiet inside it.
 #[tokio::test]
 async fn a_publish_is_one_operation_with_its_sender_read_inside() {
     let server = form_write_server(303, Some("/world/posts/a1b2c3d4")).await;
@@ -534,10 +534,56 @@ async fn a_publish_is_one_operation_with_its_sender_read_inside() {
 
     client.world().publish("Hello", "World").await.unwrap();
 
-    assert_eq!(
-        operations.started(),
-        ["World.PublishWorldPost", "Identity.GetIdentity"]
-    );
+    assert_eq!(operations.started(), ["World.PublishWorldPost"]);
+}
+
+/// The publish passes the operation gate once: a limiter with one token lets it through, the
+/// cold sender read included, rather than spending the token on the publish and refusing the
+/// read inside it.
+#[tokio::test]
+async fn a_publish_passes_a_one_token_limiter() {
+    let server = form_write_server(303, Some("/world/posts/a1b2c3d4")).await;
+    let client = builder(&server)
+        .rate_limit(hey_sdk::resilience::RateLimitConfig {
+            requests_per_second: 0.0001,
+            burst_size: 1,
+            ..hey_sdk::resilience::RateLimitConfig::default()
+        })
+        .build()
+        .unwrap();
+
+    let token = client.world().publish("Hello", "World").await.unwrap();
+
+    assert_eq!(token, "a1b2c3d4");
+    assert_eq!(server.received_requests().await.unwrap().len(), 2);
+}
+
+/// A 2xx whose body will not read is refused inside the operation, so the hooks hear it end
+/// with the error the caller gets, not as a success.
+#[tokio::test]
+async fn the_hooks_hear_a_success_answer_that_will_not_read() {
+    let server = MockServer::start().await;
+    Mock::given(any())
+        .respond_with(ResponseTemplate::new(201).insert_header("X-Request-Id", "req-empty"))
+        .mount(&server)
+        .await;
+    let outcomes = Arc::new(Outcomes::default());
+    let client = builder(&server).hooks(outcomes.clone()).build().unwrap();
+
+    let error = client
+        .calendar_events()
+        .create(&CreateCalendarEventParams {
+            calendar_id: 1,
+            title: "Standup".to_string(),
+            starts_at: "2026-04-06".to_string(),
+            all_day: true,
+            ..CreateCalendarEventParams::default()
+        })
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.http_status(), Some(201));
+    assert_eq!(outcomes.statuses(), [Some(201)]);
 }
 
 /// Publishing a post answers the token its redirect names, read as the path decodes.
@@ -582,10 +628,11 @@ async fn staging_a_topic_checks_each_request_on_its_own() {
     assert_eq!(writes(&server).await, 2);
 }
 
-/// `send_unit` has no destination to check a redirect against, so a captured one is an API
-/// error rather than a success. The raw `send_form` hands it back for its caller to check.
+/// `send_unit` is unchanged: a captured redirect answers `Ok` there, whatever it points to,
+/// and the raw `send_form` hands it back for its caller to check. The conveniences reach
+/// neither (`form_conveniences_declare_their_success`).
 #[tokio::test]
-async fn a_unit_send_takes_no_captured_redirect_for_success() {
+async fn a_unit_send_still_answers_a_captured_redirect() {
     let server = form_write_server(303, Some("/accounts/1/reactivation/new")).await;
     let client = client(&server);
 
@@ -593,9 +640,7 @@ async fn a_unit_send_takes_no_captured_redirect_for_success() {
         .form(hey_sdk::http::Method::POST, "/snippets")
         .unwrap();
     operation.form(&[]);
-    let error = client.send_unit(operation).await.unwrap_err();
-    assert_refused("send_unit", &error, 303);
-    assert_eq!(error.request_id(), Some("req-guarded"));
+    client.send_unit(operation).await.unwrap();
 
     let answered = client.post_form("/snippets", &[]).await.unwrap();
     assert_eq!(
@@ -676,7 +721,13 @@ fn form_conveniences_declare_their_success() {
             checked += 1;
             let name = compact.split(['(', '<']).next().unwrap_or_default();
             assert!(
-                compact.contains("submit_form(") || compact.contains("submit_form_quietly("),
+                [
+                    "submit_form(",
+                    "submit_form_quietly(",
+                    "submit_form_reading("
+                ]
+                .iter()
+                .any(|submit| compact.contains(submit)),
                 "{}: {name} sends a form without declaring its success answer",
                 file.display()
             );

@@ -234,7 +234,7 @@ The model describes none of these paths, so `write_info` is what the call tells 
 is; without it they only hear that something raw went out.
 
 `send_form` hands back any 302 or 303, whatever it points to. HEY's account guards (an
-inactive, closed or suspended account, a family reactivation, a pending setup) answer every
+inactive, closed or suspended account, a family reactivation, a pending setup) answer a form
 write with a 303 to an account page before it runs, so check the `Location` against the
 write's own destination before reading the answer as success. The SDK's own form
 conveniences each declare their success answer, and take anything else as an API error

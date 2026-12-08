@@ -22,8 +22,8 @@
 //! it means with [`write_info`]. Each convenience here declares the one answer it takes as
 //! success — a 2xx document, or a redirect to its own destination — and anything else is an
 //! API error carrying HEY's status and request id, not followed: HEY's account guards answer
-//! every write with a redirect to an account page before it runs, so a 302 or 303 alone
-//! confirms nothing. [`crate::Client::send_form`] is the raw form send, which hands back any
+//! a form write with a redirect to an account page before it runs (a `.json` write with a
+//! 404 or a redirect), so a 302 or 303 alone confirms nothing. [`crate::Client::send_form`] is the raw form send, which hands back any
 //! redirect for its caller to check.
 //!
 //! A convenience whose answer is not what HEY answered — a changes feed's 409 that comes

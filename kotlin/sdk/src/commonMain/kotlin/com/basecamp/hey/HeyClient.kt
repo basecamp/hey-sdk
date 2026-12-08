@@ -62,8 +62,8 @@ private val REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
 /**
  * The redirects a browser form answers a write with, completed or turned away: an account
  * guard answers the same way. A 301, 307 or 308 is a request to send it again, not an answer.
- * A captured one reaches its reader as an empty response; [HeyClient.sendForm] hands it back
- * and [HeyClient.sendUnit] refuses it, so a convenience declares its success ([FormSuccess]).
+ * A captured one reaches its reader as an empty response, so [HeyClient.sendForm] and
+ * [HeyClient.sendUnit] take any of them; a convenience declares its success ([FormSuccess]).
  */
 private val FORM_ANSWER_STATUSES = setOf(302, 303)
 
@@ -383,7 +383,7 @@ class HeyClient internal constructor(
      * [Operation.info] and [writeInfo] before sending it. Send it with [sendForm] and check
      * the redirect's `Location` against the write's own destination: HEY's account guards
      * answer every write with a 303 to an account page before the action runs, so a 302 or
-     * 303 alone does not say the write happened. [sendUnit] takes no redirect for an answer.
+     * 303 alone does not say the write happened. [sendUnit] returns on any of them unread.
      */
     fun form(method: Method, path: String): Operation =
         request(method, path).formRepresentation().captureRedirects().idempotent(false)
@@ -410,18 +410,14 @@ class HeyClient internal constructor(
     suspend inline fun <reified T> send(operation: Operation): T = send(operation, serializer<T>())
 
     /**
-     * Sends an operation whose answer carries no body worth reading. A redirect a [form]
-     * request captured is no answer here but a [HeyException.Api] carrying its status and
-     * request id: HEY's account guards answer every write with a 303 to an account page
-     * before the action runs, so only the write's own destination says it went through.
-     * Read the redirect with [sendForm] and check its `Location`.
+     * Sends an operation whose answer carries no body worth reading. A 302 or 303 a [form]
+     * request captured returns here unread, and it is not a confirmed write: HEY's account
+     * guards answer every write with a 303 to an account page before the action runs, so only
+     * the write's own destination says it went through. To know, send it with [sendForm] and
+     * check the redirect's `Location`.
      */
     suspend fun sendUnit(operation: Operation) {
-        execute(operation) { response ->
-            if (operation.captureRedirects && response.empty && response.status in FORM_ANSWER_STATUSES) {
-                throw unconfirmedFormAnswer(response, response.header("Location")?.takeIf { it.isNotEmpty() })
-            }
-        }
+        execute(operation)
     }
 
     /** Sends an operation and reads its body as text: the HTML page a route serves no JSON for. */
@@ -1233,9 +1229,18 @@ class HeyClient internal constructor(
      * The sender a message goes out as when the caller names none: the scoped account's
      * default sender, or the identity's default sender for All Accounts.
      */
-    suspend fun defaultSenderId(): Long = scope.lock.withLock {
+    suspend fun defaultSenderId(): Long = defaultSenderId(quiet = false)
+
+    /**
+     * [defaultSenderId] read inside a convenience's own operation ([asOperation]): the identity
+     * read is sent quiet, so the hooks hear only the convenience, ending with the error the
+     * lookup threw when it fails.
+     */
+    internal suspend fun defaultSenderIdQuietly(): Long = defaultSenderId(quiet = true)
+
+    private suspend fun defaultSenderId(quiet: Boolean): Long = scope.lock.withLock {
         scope.defaultSenderId?.let { return it }
-        val identity = identity()
+        val identity = identity(quiet)
         val id = defaultSenderFor(identity, accountId)
             ?: when (accountId) {
                 null -> identity.primaryContact?.id ?: throw HeyException.Api("no sender found in identity", httpStatus = null, retryable = false)
@@ -1259,7 +1264,8 @@ class HeyClient internal constructor(
     }
 
     /** The identity read the client makes for itself, sent as the `GetIdentity` operation. */
-    private suspend fun identity(): Identity = send(operation(Routes.GET_IDENTITY, emptyList()))
+    private suspend fun identity(quiet: Boolean = false): Identity =
+        send(operation(Routes.GET_IDENTITY, emptyList()).apply { if (quiet) quiet() })
 
     /**
      * Shuts down the HTTP client. Only the client the builder made does so: one derived with

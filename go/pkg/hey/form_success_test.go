@@ -220,6 +220,14 @@ func TestFormWrites_AnyOtherStatusIsAnAPIError(t *testing.T) {
 	}
 }
 
+func TestFormSuccess_TheErrorNamesThePathOnly(t *testing.T) {
+	_, err := checkFormAnswer(&FormResponse{StatusCode: http.StatusSeeOther, Location: "https://user:secret@app.hey.com/accounts/1/reactivation/new?signature=s3cret#top"}, redirectsTo("/snippets"))
+	message := err.Error()
+	if !strings.Contains(message, "/accounts/1/reactivation/new") || strings.Contains(message, "secret") || strings.Contains(message, "s3cret") {
+		t.Errorf("expected the path alone in %q", message)
+	}
+}
+
 func TestFormSuccess_ComparesThePathOnly(t *testing.T) {
 	want := redirectsTo("/workflows/8801")
 	for _, location := range []string{

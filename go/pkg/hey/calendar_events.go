@@ -348,9 +348,9 @@ func setTimeZones(values url.Values, start, end string) {
 // Create creates a new calendar event and returns it as a recording.
 //
 // HEY answers the .json create with a 201 and the whole recording. Any redirect is an API
-// error with its status and request id, not followed: an account guard (an inactive, closed
-// or family-suspended account) redirects a write before it runs, so a redirect never
-// confirms the event was made.
+// error with its status and request id, not followed: the family-reactivation and suspension
+// account guards redirect a write before it runs, so a redirect never confirms the event was
+// made. An inactive or closed account's guard answers a .json write with a 404 instead.
 func (s *CalendarEventsService) Create(ctx context.Context, params CreateCalendarEventParams) (recording *generated.Recording, err error) {
 	op := OperationInfo{
 		Service: "CalendarEvents", Operation: "CreateCalendarEvent",

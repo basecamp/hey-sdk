@@ -72,9 +72,11 @@ class ExtenzionsService(client: HeyClient) : GeneratedExtenzionsService(client) 
     /**
      * Creates an extenzion and answers it. HEY answers the `.json` create with a 201 and the
      * extenzion, which is the success; a 2xx whose body did not arrive answers null, as a write
-     * that took effect but cannot be read back. Any redirect, an account guard's included (HEY's
-     * account guards send a write to an account page before it runs), is a [HeyException.Api]
-     * carrying the status and request id, and is not followed.
+     * that took effect but cannot be read back. Any redirect is a [HeyException.Api] carrying
+     * its status and request id, and is not followed: the password check for forwarding mail
+     * outward, and the family-reactivation and suspension account guards, redirect a write
+     * before it runs, so a redirect never confirms the extenzion was made. An inactive, closed
+     * or not-yet-set-up account's guard answers a `.json` write with a 404 instead.
      */
     suspend fun create(accountId: Long, params: CreateExtenzionParams): Extenzion? {
         val fields = mutableListOf("extenzion[name]" to params.name)
@@ -88,8 +90,11 @@ class ExtenzionsService(client: HeyClient) : GeneratedExtenzionsService(client) 
     /**
      * Revises an extenzion and answers it. The id is the extenzion's contact id. HEY answers
      * the `.json` update with a 200 and the extenzion, which is the success; a 2xx whose body
-     * did not arrive answers null. Any redirect, an account guard's included, is a
-     * [HeyException.Api] carrying the status and request id, and is not followed.
+     * did not arrive answers null. Any redirect is a [HeyException.Api] carrying its
+     * status and request id, and is not followed: the family-reactivation and suspension
+     * account guards redirect a write before it runs, so a redirect never confirms the update.
+     * An inactive, closed or not-yet-set-up account's guard answers a `.json` write with a 404
+     * instead.
      */
     suspend fun update(accountId: Long, extenzionId: Long, params: UpdateExtenzionParams): Extenzion? {
         val fields = mutableListOf<Pair<String, String>>()
