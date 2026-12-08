@@ -94,7 +94,7 @@ impl TimeTracks<'_> {
     }
 
     /// Adds a category to file tracks under. HEY answers with a redirect to the categories,
-    /// `/calendar/time_tracks/categories`, which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// `/calendar/time_tracks/categories`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn create_category(&self, title: &str) -> Result<(), Error> {
@@ -115,7 +115,7 @@ impl TimeTracks<'_> {
     }
 
     /// Renames a category. HEY answers with a redirect to the category,
-    /// `/calendar/time_tracks/categories/{category_id}`, which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// `/calendar/time_tracks/categories/{category_id}`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn update_category(&self, category_id: i64, title: &str) -> Result<(), Error> {
@@ -141,7 +141,7 @@ impl TimeTracks<'_> {
 
     /// Removes a category. The tracks filed under it stay, uncategorized. HEY answers with a
     /// redirect to the categories, `/calendar/time_tracks/categories`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn delete_category(&self, category_id: i64) -> Result<(), Error> {

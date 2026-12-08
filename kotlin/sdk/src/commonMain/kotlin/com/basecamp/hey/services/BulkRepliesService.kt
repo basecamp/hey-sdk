@@ -47,7 +47,7 @@ class BulkRepliesService(client: HeyClient) : GeneratedBulkRepliesService(client
      * `/bulk_replies/{bulkReplyId}`, which is the success. Once the replies have gone out there
      * is nothing left to call back, and HEY redirects to `/` instead ("Replies already sent");
      * the SDK does not check the delivery first.
-     * Any other answer, including a redirect anywhere else, that one included (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else, that one included (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */

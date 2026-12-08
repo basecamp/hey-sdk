@@ -16,7 +16,7 @@ import (
 // action runs, and a few actions send a refusal somewhere else (an undo that came too late
 // goes to /). So a 302 or 303 proves nothing on its own; only the redirect to the write's own
 // destination does. Every convenience over the form helpers declares its formSuccess, and
-// checkFormAnswer turns any other answer into an API error carrying the status and the
+// checkFormAnswer turns any other redirect or 2xx into an API error carrying the status and the
 // request id, not retryable and not followed.
 type formSuccess struct {
 	// document is a write HEY answers with a 2xx (a .json path, a Turbo Stream, a 204).

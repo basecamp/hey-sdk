@@ -27,7 +27,7 @@ const WorldAddress = "world@hey.com"
 
 // Publish writes a HEY World post by sending a message to world@hey.com, and returns the
 // post's token. HEY answers a publish with a redirect to the post, /world/posts/{token}, which
-// is the success and is not followed. Any other answer, including a redirect to a draft HEY
+// is the success and is not followed. Any other redirect or 2xx, including a redirect to a draft HEY
 // kept unsent or to an account page, is an API error carrying the status and request id.
 func (s *WorldService) Publish(ctx context.Context, subject, content string) (token string, err error) {
 	op := OperationInfo{
@@ -61,7 +61,7 @@ func (s *WorldService) Publish(ctx context.Context, subject, content string) (to
 }
 
 // Update edits a published post. Empty fields are left alone. HEY answers it with a redirect to
-// the post, /world/posts/{token}, which is the success. Any other answer, including a redirect
+// the post, /world/posts/{token}, which is the success. Any other redirect or 2xx, including a redirect
 // anywhere else (HEY's account guards send a write to an account page before it runs), is an
 // API error carrying the status and request id, and is not followed.
 func (s *WorldService) Update(ctx context.Context, token, subject, content string) error {
@@ -87,7 +87,7 @@ func (s *WorldService) Update(ctx context.Context, token, subject, content strin
 // Delete takes a post off HEY World. HEY answers it with a redirect to the post's list,
 // /world/lists/{list}; any list counts, since the token alone does not say which one the post
 // was on. A client whose User-Agent is one of HEY's native apps is sent to
-// /recede_historical_location instead, which counts too. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// /recede_historical_location instead, which counts too. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
 // write to an account page before it runs), is an API error carrying the status and request
 // id, and is not followed.
 func (s *WorldService) Delete(ctx context.Context, token string) error {

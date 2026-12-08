@@ -38,7 +38,7 @@ impl Collections<'_> {
     /// The form post answers with a redirect to the collections index, `/collections`, rather
     /// than to the collection it made, so the new collection's id does not come back.
     /// [`Collections::list`] afterwards is how to find it. That redirect is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn create(&self, params: &CreateCollectionParams) -> Result<(), Error> {
@@ -82,7 +82,7 @@ impl Collections<'_> {
     }
 
     /// Files a topic into a collection. HEY answers with a redirect to the topic,
-    /// `/topics/{topic_id}`, which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// `/topics/{topic_id}`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn add_topic(&self, topic_id: i64, collection_id: i64) -> Result<(), Error> {
@@ -104,7 +104,7 @@ impl Collections<'_> {
 
     /// Takes a topic back out of a collection. A shadowed topic is silently left alone. HEY
     /// answers with a redirect to the topic, `/topics/{topic_id}`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn remove_topic(&self, topic_id: i64, collection_id: i64) -> Result<(), Error> {

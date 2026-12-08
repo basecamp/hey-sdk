@@ -41,7 +41,7 @@ class CollectionsService(client: HeyClient) : GeneratedCollectionsService(client
      * Makes a collection. The form post answers with a redirect to the collections index
      * rather than to the collection it made, so the new collection's id does not come back;
      * [list] afterwards is how to find it. That redirect, `/collections`, is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */
@@ -66,7 +66,7 @@ class CollectionsService(client: HeyClient) : GeneratedCollectionsService(client
     /**
      * Files a topic into a collection. HEY answers it with a redirect to the topic,
      * `/topics/{topicId}`, which is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */
@@ -81,7 +81,7 @@ class CollectionsService(client: HeyClient) : GeneratedCollectionsService(client
     /**
      * Takes a topic back out of a collection. A shadowed topic is silently left alone. HEY
      * answers it with a redirect to the topic, `/topics/{topicId}`, which is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */

@@ -7,7 +7,7 @@
 //! goes to `/`). So a 302 or 303 proves nothing on its own; only the redirect to the write's
 //! own destination does. Every convenience over a form declares its [`FormSuccess`] and sends
 //! through [`Client::submit_form`] (or [`Client::submit_form_quietly`] inside an operation of
-//! its own), which turns any other answer into an API error carrying HEY's status and request
+//! its own), which turns any other redirect or 2xx into an API error carrying HEY's status and request
 //! id, not retryable and not followed.
 //!
 //! [`Client::form`] with [`Client::send_form`], and the raw verbs over them, stay the raw

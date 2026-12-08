@@ -11,7 +11,7 @@ extension PublicationsService {
     /// the failure, when the read-back fails.
     ///
     /// HEY answers the post with a redirect to the sharing panel,
-    /// `/topics/{topicId}/publication/edit`, which is the success; any other answer, a redirect
+    /// `/topics/{topicId}/publication/edit`, which is the success; any other redirect or 2xx, a redirect
     /// anywhere else included (HEY's account guards send a write to an account page before it
     /// runs), is an API error carrying the status and request id, not followed, and nothing is read
     /// back. HEY answers a forbidden error on accounts that are not eligible to publish.
@@ -32,7 +32,7 @@ extension PublicationsService {
 
     /// Unpublishes a thread, breaking its public link. HEY answers it with a redirect to the
     /// thread, `/topics/{topicId}`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func unpublish(topicId: Int) async throws {

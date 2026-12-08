@@ -402,8 +402,9 @@ func (s *CalendarEventsService) Create(ctx context.Context, params CreateCalenda
 
 // recordingFromFormResponse reads the recording a JSON write answers with. The write is a
 // 2xx by then (submitForm refused anything else), so an answer with no recording in it (an
-// empty body, or a JSON null) is one whose body did not arrive, and one that will not decode
-// is no recording either: both are API errors carrying HEY's status and request id.
+// empty body, or a JSON null) is one whose body did not arrive, and one that will not decode,
+// or that names no id or type (a {}), is no recording either: all are API errors carrying
+// HEY's status and request id, never a recording with id 0.
 func recordingFromFormResponse(resp *FormResponse) (*generated.Recording, error) {
 	if resp.BodyErr != nil {
 		return nil, resp.BodyErr
@@ -416,6 +417,9 @@ func recordingFromFormResponse(resp *FormResponse) (*generated.Recording, error)
 	}
 	if recording == nil {
 		return nil, formDocumentError(resp, fmt.Sprintf("HEY answered HTTP %d with no recording", resp.StatusCode), nil)
+	}
+	if recording.Id == 0 || recording.Type == "" {
+		return nil, formDocumentError(resp, fmt.Sprintf("HEY answered HTTP %d with a recording that names no id or type", resp.StatusCode), nil)
 	}
 	return recording, nil
 }

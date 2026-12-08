@@ -13,7 +13,7 @@ pub use crate::generated::services::snippets::*;
 
 impl Snippets<'_> {
     /// Saves a snippet. HEY answers with a redirect to `/snippets`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn create(&self, name: &str, content: &str) -> Result<(), Error> {
@@ -27,7 +27,7 @@ impl Snippets<'_> {
     }
 
     /// Edits a snippet. An empty field is left out of the form, and so left as it was. HEY
-    /// answers with a redirect to `/snippets`, which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// answers with a redirect to `/snippets`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn update(&self, snippet_id: i64, name: &str, content: &str) -> Result<(), Error> {
@@ -48,7 +48,7 @@ impl Snippets<'_> {
     }
 
     /// Throws a snippet away. HEY answers with a redirect to `/snippets`, which is the
-    /// success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn delete(&self, snippet_id: i64) -> Result<(), Error> {

@@ -25,7 +25,7 @@ class PublicationsService(client: HeyClient) : GeneratedPublicationsService(clie
      *
      * HEY answers the publish with a redirect to the sharing panel,
      * `/topics/{topicId}/publication/edit`, which is the success; only then is the
-     * publication read back. Any other answer, including a redirect anywhere else (HEY's
+     * publication read back. Any other redirect or 2xx, including a redirect anywhere else (HEY's
      * account guards send a write to an account page before it runs), is a [HeyException.Api]
      * carrying the status and request id; it is not followed, and nothing is read back. HEY
      * answers a forbidden error on accounts that are not eligible to publish.
@@ -45,7 +45,7 @@ class PublicationsService(client: HeyClient) : GeneratedPublicationsService(clie
     /**
      * Unpublishes a thread, breaking its public link. HEY answers it with a redirect to the
      * topic, `/topics/{topicId}`, which is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */

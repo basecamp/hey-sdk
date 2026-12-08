@@ -15,7 +15,7 @@ pub use crate::generated::services::clips::*;
 
 impl Clips<'_> {
     /// Clips a piece of an entry, so it can be found again without the thread. HEY answers
-    /// with a 2xx, which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// with a 2xx, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn create(&self, entry_id: i64, content: &str) -> Result<(), Error> {
@@ -32,7 +32,7 @@ impl Clips<'_> {
             .map(|_| ())
     }
 
-    /// Throws a clip away. HEY answers with a 2xx, which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// Throws a clip away. HEY answers with a 2xx, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn delete(&self, clip_id: i64) -> Result<(), Error> {

@@ -287,7 +287,7 @@ func (s *TimeTracksService) Categories(ctx context.Context) (result []generated.
 }
 
 // CreateCategory adds a time track category. HEY answers it with a redirect to
-// /calendar/time_tracks/categories, which is the success. Any other answer, including a
+// /calendar/time_tracks/categories, which is the success. Any other redirect or 2xx, including a
 // redirect anywhere else (HEY's account guards send a write to an account page before it runs),
 // is an API error carrying the status and request id, and is not followed.
 func (s *TimeTracksService) CreateCategory(ctx context.Context, title string) error {
@@ -303,7 +303,7 @@ func (s *TimeTracksService) CreateCategory(ctx context.Context, title string) er
 }
 
 // UpdateCategory renames a time track category. HEY answers it with a redirect to the category,
-// /calendar/time_tracks/categories/{categoryID}, which is the success. Any other answer,
+// /calendar/time_tracks/categories/{categoryID}, which is the success. Any other redirect or 2xx,
 // including a redirect anywhere else (HEY's account guards send a write to an account page
 // before it runs), is an API error carrying the status and request id, and is not followed.
 func (s *TimeTracksService) UpdateCategory(ctx context.Context, categoryID int64, title string) error {
@@ -320,7 +320,7 @@ func (s *TimeTracksService) UpdateCategory(ctx context.Context, categoryID int64
 
 // DeleteCategory removes a time track category. The tracks filed under it stay, uncategorized.
 // HEY answers it with a redirect to /calendar/time_tracks/categories, which is the success.
-// Any other answer, including a redirect anywhere else (HEY's account guards send a
+// Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
 // write to an account page before it runs), is an API error carrying the status and request
 // id, and is not followed.
 func (s *TimeTracksService) DeleteCategory(ctx context.Context, categoryID int64) error {

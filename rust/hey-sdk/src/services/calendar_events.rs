@@ -754,9 +754,30 @@ fn borrowed<'a>(fields: &'a [(&'static str, String)]) -> Vec<(&'static str, &'a 
 
 /// The recording a JSON write answers with. The write is a 2xx by then (the form check
 /// refused anything else), so an answer with no recording in it is one whose body did not
-/// arrive: an API error carrying the status and request id, or the read failure itself.
+/// arrive: an API error carrying the status and request id, or the read failure itself. A
+/// document naming no id or type (a `{}`) is no recording either, never one with id 0.
 fn recording_from_form_response(answered: &Response) -> Result<Recording, Error> {
-    answered.json()
+    let recording: Recording = answered.json()?;
+    if recording.id == 0 || recording.r#type.is_empty() {
+        Err(answered_error(
+            answered,
+            format!(
+                "HEY answered HTTP {} with a recording that names no id or type",
+                answered.status.as_u16()
+            ),
+        ))
+    } else {
+        Ok(recording)
+    }
+}
+
+/// An API error about what HEY answered, carrying its status and request id.
+fn answered_error(answered: &Response, message: String) -> Error {
+    let error = Error::api(answered.status.as_u16(), message);
+    match answered.header("x-request-id") {
+        Some(request_id) => error.with_request_id(request_id),
+        None => error,
+    }
 }
 
 /// Whether the write reaches the following days too.

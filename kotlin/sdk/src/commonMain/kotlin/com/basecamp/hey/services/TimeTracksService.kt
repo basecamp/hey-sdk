@@ -70,7 +70,7 @@ class TimeTracksService(client: HeyClient) : GeneratedTimeTracksService(client) 
     /**
      * Adds a category to file tracks under. HEY answers it with a redirect to the categories,
      * `/calendar/time_tracks/categories`, which is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */
@@ -84,7 +84,7 @@ class TimeTracksService(client: HeyClient) : GeneratedTimeTracksService(client) 
     /**
      * Renames a category. HEY answers it with a redirect to the category,
      * `/calendar/time_tracks/categories/{categoryId}`, which is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */
@@ -98,7 +98,7 @@ class TimeTracksService(client: HeyClient) : GeneratedTimeTracksService(client) 
     /**
      * Removes a category. The tracks filed under it stay, uncategorized. HEY answers it with a
      * redirect to the categories, `/calendar/time_tracks/categories`, which is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */

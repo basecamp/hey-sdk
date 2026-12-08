@@ -37,7 +37,7 @@ extension CollectionsService {
     /// Makes a collection. The form post answers with a redirect to the collections index rather
     /// than to the collection it made, so the new collection's id does not come back; ``list()``
     /// afterwards is how to find it. That redirect, to `/collections`, is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func create(params: CreateCollectionParams) async throws {
@@ -60,7 +60,7 @@ extension CollectionsService {
 
     /// Files a topic into a collection. HEY answers it with a redirect to the topic,
     /// `/topics/{topicId}`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func addTopic(topicId: Int, collectionId: Int) async throws {
@@ -73,7 +73,7 @@ extension CollectionsService {
 
     /// Takes a topic back out of a collection. A shadowed topic is silently left alone. HEY answers
     /// it with a redirect to the topic, `/topics/{topicId}`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func removeTopic(topicId: Int, collectionId: Int) async throws {

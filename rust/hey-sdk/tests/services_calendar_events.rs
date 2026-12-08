@@ -121,6 +121,41 @@ async fn a_create_answered_with_no_recording_is_an_error() {
     assert_eq!(refused.request_id(), Some("req-empty"));
 }
 
+/// A 2xx document naming no id or type is no recording either: an error carrying the status
+/// and request id, never a recording with id 0.
+#[tokio::test]
+async fn a_create_answered_with_a_document_naming_no_recording_is_an_error() {
+    for body in [
+        json!({}),
+        json!({ "id": 0, "type": "" }),
+        json!({ "title": "Meeting" }),
+    ] {
+        let server = MockServer::start().await;
+        mock_create(
+            &server,
+            ResponseTemplate::new(201)
+                .insert_header("X-Request-Id", "req-empty-doc")
+                .set_body_json(body.clone()),
+        )
+        .await;
+
+        let refused = client(&server)
+            .calendar_events()
+            .create(&CreateCalendarEventParams {
+                calendar_id: 1,
+                title: "Meeting".to_string(),
+                starts_at: "2026-04-06".to_string(),
+                ..CreateCalendarEventParams::default()
+            })
+            .await
+            .unwrap_err();
+
+        assert_eq!(refused.code(), hey_sdk::ErrorCode::Api, "{body}");
+        assert_eq!(refused.http_status(), Some(201), "{body}");
+        assert_eq!(refused.request_id(), Some("req-empty-doc"), "{body}");
+    }
+}
+
 #[tokio::test]
 async fn an_all_day_create_carries_no_clock_times_and_files_its_reminders_as_all_day_ones() {
     let server = MockServer::start().await;

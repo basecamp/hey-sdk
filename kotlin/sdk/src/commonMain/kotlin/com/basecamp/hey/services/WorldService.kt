@@ -34,7 +34,7 @@ class WorldService(client: HeyClient) : BaseService(client) {
      * token — the handle [updatePost] and [deletePost] take. HEY answers a publish with a
      * redirect to the post, `/world/posts/{token}`, which is the success and is not followed;
      * the token is HEY's lowercase hex (`SecureRandom.hex`), so `/world/posts/new` is no post.
-     * Any other answer, including a redirect to a draft HEY kept unsent or to an account page
+     * Any other redirect or 2xx, including a redirect to a draft HEY kept unsent or to an account page
      * (HEY's account guards send a write to an account page before it runs), is a
      * [HeyException.Api] carrying the status and request id.
      */
@@ -67,7 +67,7 @@ class WorldService(client: HeyClient) : BaseService(client) {
     /**
      * Edits a published post. An empty subject or body is left off the wire, and HEY leaves
      * what a request does not name alone. HEY answers it with a redirect to the post,
-     * `/world/posts/{token}`, the token as sent, which is the success. Any other answer,
+     * `/world/posts/{token}`, the token as sent, which is the success. Any other redirect or 2xx,
      * including a redirect anywhere else (HEY's account guards send a write to an account
      * page before it runs), is a [HeyException.Api] carrying the status and request id, and
      * is not followed.
@@ -86,7 +86,7 @@ class WorldService(client: HeyClient) : BaseService(client) {
      * Takes a post off HEY World. HEY answers it with a redirect to the post's list,
      * `/world/lists/{list}`; any list counts, since the token alone does not say which one the
      * post was on. A client whose User-Agent is a HEY native app's is answered instead with
-     * turbo-rails' 303 to `/recede_historical_location`, which is the success too. Any other answer, including a redirect anywhere else (HEY's account guards
+     * turbo-rails' 303 to `/recede_historical_location`, which is the success too. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards
      * send a write to an account page before it runs), is a [HeyException.Api] carrying the
      * status and request id, and is not followed.
      */

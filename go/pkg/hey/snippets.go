@@ -43,7 +43,7 @@ func (s *SnippetsService) List(ctx context.Context) (result []generated.Snippet,
 }
 
 // Create adds a snippet. HEY answers it with a redirect to /snippets, which is the success.
-// Any other answer, including a redirect anywhere else (HEY's account guards send a
+// Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
 // write to an account page before it runs), is an API error carrying the status and request
 // id, and is not followed.
 func (s *SnippetsService) Create(ctx context.Context, name, content string) error {
@@ -59,7 +59,7 @@ func (s *SnippetsService) Create(ctx context.Context, name, content string) erro
 }
 
 // Update edits a snippet. Empty fields are left alone. HEY answers it with a redirect to
-// /snippets, which is the success. Any other answer, including a redirect anywhere else (HEY's
+// /snippets, which is the success. Any other redirect or 2xx, including a redirect anywhere else (HEY's
 // account guards send a write to an account page before it runs), is an API error carrying the
 // status and request id, and is not followed.
 func (s *SnippetsService) Update(ctx context.Context, snippetID int64, name, content string) error {
@@ -75,7 +75,7 @@ func (s *SnippetsService) Update(ctx context.Context, snippetID int64, name, con
 }
 
 // Delete throws a snippet away. HEY answers it with a redirect to /snippets, which is the
-// success. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// success. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
 // write to an account page before it runs), is an API error carrying the status and request
 // id, and is not followed.
 func (s *SnippetsService) Delete(ctx context.Context, snippetID int64) error {

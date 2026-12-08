@@ -89,7 +89,7 @@ func (s *BulkRepliesService) Send(ctx context.Context, entryIDs []int64, content
 // read. The redirect to the bulk reply undone, /bulk_replies/{bulkReplyID} (a query string
 // is fine), is the success, and it is not followed. Once the replies have gone out HEY
 // redirects to / instead ("Replies already sent"), which is an API error carrying that
-// status and the request id; so is any other answer, including a redirect to an account
+// status and the request id; so is any other redirect or 2xx, including a redirect to an account
 // page, which HEY's account guards send a write to before it runs.
 func (s *BulkRepliesService) Undo(ctx context.Context, bulkReplyID int64) error {
 	op := OperationInfo{

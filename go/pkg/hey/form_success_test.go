@@ -125,7 +125,7 @@ func formWriteServer(t *testing.T, status int, location string, requests *int) *
 		if status >= 200 && status < 300 && status != http.StatusNoContent {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(status)
-			_, _ = w.Write([]byte(`{"id":99,"name":"sales","app_url":"https://app.hey.com/contacts/4821"}`))
+			_, _ = w.Write([]byte(`{"id":99,"type":"Calendar::Event","name":"sales","app_url":"https://app.hey.com/contacts/4821"}`))
 			return
 		}
 		w.WriteHeader(status)
@@ -330,8 +330,8 @@ func TestFormConveniences_DeclareTheirSuccess(t *testing.T) {
 	}
 }
 
-// A 2xx whose document is not the write's answer (a JSON null, a body that will not decode,
-// an extension naming no contact) is an API error carrying HEY's status and request id, and
+// A 2xx whose document is not the write's answer (a JSON null, a {} naming no record, a body
+// that will not decode, an extension naming no contact) is an API error carrying HEY's status and request id, and
 // the hooks hear the operation end with it.
 func TestFormWrites_A2xxWithoutTheDocumentIsAnAPIError(t *testing.T) {
 	writes := []struct {
@@ -370,7 +370,7 @@ func TestFormWrites_A2xxWithoutTheDocumentIsAnAPIError(t *testing.T) {
 		}},
 	}
 	for _, write := range writes {
-		for _, body := range []string{"null", "{not json", `{"name": "sales", "app_url": "https://app.hey.com/contacts/all"}`} {
+		for _, body := range []string{"null", "{}", `{"id": 0, "type": ""}`, "{not json", `{"name": "sales", "app_url": "https://app.hey.com/contacts/all"}`} {
 			if strings.Contains(body, "app_url") && !strings.HasPrefix(write.name, "Extenzions") {
 				continue
 			}

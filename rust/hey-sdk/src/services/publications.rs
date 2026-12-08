@@ -17,7 +17,7 @@ impl Publications<'_> {
     ///
     /// HEY answers the publish with a redirect to the sharing panel,
     /// `/topics/{topic_id}/publication/edit`, which is the success; it carries no link, so the
-    /// publication is then read back. Any other answer, a redirect anywhere else included
+    /// publication is then read back. Any other redirect or 2xx, a redirect anywhere else included
     /// (HEY's account guards send a write to an account page before it runs), is an API error
     /// carrying the status and request id, is not followed, and nothing is read back.
     ///
@@ -58,7 +58,7 @@ impl Publications<'_> {
     }
 
     /// Unpublishes a thread, breaking its public link. HEY answers with a redirect to the
-    /// topic, `/topics/{topic_id}`, which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// topic, `/topics/{topic_id}`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn unpublish(&self, topic_id: i64) -> Result<(), Error> {

@@ -59,7 +59,7 @@ impl BulkReplies<'_> {
     /// read: a redirect to the bulk reply, `/bulk_replies/{bulk_reply_id}`, is the success.
     /// Once the replies have gone out there is nothing left to call back, and HEY refuses with
     /// a redirect to `/` instead, which is an error; the SDK does not check the delivery
-    /// first. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// first. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn undo(&self, bulk_reply_id: i64) -> Result<(), Error> {

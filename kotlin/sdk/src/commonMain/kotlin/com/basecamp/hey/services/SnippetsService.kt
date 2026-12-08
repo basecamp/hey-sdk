@@ -16,7 +16,7 @@ class SnippetsService(client: HeyClient) : GeneratedSnippetsService(client) {
     /**
      * Saves a snippet. HEY answers it with a redirect to the snippets, `/snippets`, which is the
      * success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */
@@ -30,7 +30,7 @@ class SnippetsService(client: HeyClient) : GeneratedSnippetsService(client) {
     /**
      * Edits a snippet. An empty field is left out of the form, and so left as it was. HEY
      * answers it with a redirect to the snippets, `/snippets`, which is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */
@@ -44,7 +44,7 @@ class SnippetsService(client: HeyClient) : GeneratedSnippetsService(client) {
     /**
      * Throws a snippet away. HEY answers it with a redirect to the snippets, `/snippets`, which
      * is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */

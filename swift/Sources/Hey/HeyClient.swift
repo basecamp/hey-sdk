@@ -158,7 +158,7 @@ public final class HeyClient: Sendable {
     }
 
     /// A browser form request that takes only `success` as its success: what every hand-written
-    /// form convenience sends. Any other answer is an API error with HEY's status and request id,
+    /// form convenience sends. Any other redirect or 2xx is an API error with HEY's status and request id,
     /// made inside the operation, so the hooks hear the error the caller gets.
     func form(_ method: HTTPMethod, _ path: String, success: FormSuccess) -> HeyOperation {
         var operation = form(method, path)

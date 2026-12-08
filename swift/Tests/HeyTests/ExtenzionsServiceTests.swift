@@ -83,10 +83,23 @@ final class ExtenzionsServiceTests: XCTestCase {
         let refused = assertThrowsSync(HeyError.codeAPI) { try contactIdFromUrl("/contacts/99999999999999999999") }
         XCTAssertTrue(refused?.message.contains("is not a number") == true, refused?.message ?? "")
 
-        let hey = mockHey(Answer(status: 201, body: #"{"id":55,"name":"sales","app_url":"https://app.hey.com/accounts/1"}"#))
+        let requestId = [("X-Request-Id", "req-no-contact")]
+        let hey = mockHey(
+            Answer(status: 201, body: #"{"id":55,"name":"sales","app_url":"https://app.hey.com/accounts/1"}"#, headers: requestId),
+            Answer(
+                status: 201, body: #"{"id":55,"name":"sales","app_url":"https://app.hey.com/contacts/99999999999999999999"}"#,
+                headers: requestId))
+        let client = try hey.client()
         let unreadable = await assertThrows(
-            HeyError.codeAPI, try await hey.client().extenzions.create(accountId: 1, params: CreateExtenzionParams(name: "sales")))
+            HeyError.codeAPI, try await client.extenzions.create(accountId: 1, params: CreateExtenzionParams(name: "sales")))
         XCTAssertTrue(unreadable?.message.hasPrefix("no contact id in") == true, unreadable?.message ?? "")
+        let outOfRange = await assertThrows(
+            HeyError.codeAPI, try await client.extenzions.create(accountId: 1, params: CreateExtenzionParams(name: "sales")))
+        XCTAssertTrue(outOfRange?.message.contains("is not a number") == true, outOfRange?.message ?? "")
+        for answered in [unreadable, outOfRange] {
+            XCTAssertEqual(answered?.httpStatus, 201, "the answer's status")
+            XCTAssertEqual(answered?.requestId, "req-no-contact", "the answer's request id")
+        }
     }
 
     func testAnEmptyMembershipClearsAndANilOneIsLeftAlone() async throws {

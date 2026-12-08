@@ -11,7 +11,7 @@ import io.ktor.http.decodeURLPart
  * send a refusal somewhere else (an undo that came too late goes to `/`). So a 302 or 303
  * proves nothing on its own; only the redirect to the write's own destination does. Every
  * convenience over [HeyClient.form] declares its success and sends through [submitForm],
- * which turns any other answer into a [HeyException.Api] carrying the status and the request
+ * which turns any other redirect or 2xx into a [HeyException.Api] carrying the status and the request
  * id, not retryable and not followed.
  */
 internal class FormSuccess private constructor(

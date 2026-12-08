@@ -122,7 +122,7 @@ func (s *CollectionsService) Update(ctx context.Context, collectionID int64, par
 //
 // HEY has no JSON endpoint for this — the form post answers with a redirect to the collections
 // index rather than the new collection, so the id is not returned. List afterwards to find it.
-// That redirect to /collections is the success. Any other answer, including a redirect anywhere
+// That redirect to /collections is the success. Any other redirect or 2xx, including a redirect anywhere
 // else (HEY's account guards send a write to an account page before it runs), is an API error
 // carrying the status and request id, and is not followed.
 func (s *CollectionsService) Create(ctx context.Context, params CreateCollectionParams) error {
@@ -149,7 +149,7 @@ func (s *CollectionsService) Create(ctx context.Context, params CreateCollection
 // AddTopic files a topic into a collection.
 //
 // HEY has no JSON endpoint for this — the form post answers with a redirect to the topic,
-// /topics/{topicID}, which is the success. Any other answer, including a redirect anywhere else
+// /topics/{topicID}, which is the success. Any other redirect or 2xx, including a redirect anywhere else
 // (HEY's account guards send a write to an account page before it runs), is an API error
 // carrying the status and request id, and is not followed.
 func (s *CollectionsService) AddTopic(ctx context.Context, topicID int64, collectionID int64) error {
@@ -168,7 +168,7 @@ func (s *CollectionsService) AddTopic(ctx context.Context, topicID int64, collec
 //
 // HEY has no JSON endpoint for this — the form post answers with a redirect to the topic,
 // /topics/{topicID}, which is the success. Shadowed topics are silently left alone, with the
-// same redirect. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// same redirect. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
 // write to an account page before it runs), is an API error carrying the status and request
 // id, and is not followed.
 func (s *CollectionsService) RemoveTopic(ctx context.Context, topicID int64, collectionID int64) error {

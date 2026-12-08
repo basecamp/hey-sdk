@@ -198,9 +198,10 @@ if changes.full_sync_required {
 
 ### Form-backed writes
 
-Workflows, collections, snippets, clips, publications, HEY World and the calendar writes have
-no JSON surface: HEY serves them only as browser forms, most of which answer a redirect. The
-services cover them, so a caller does not have to know:
+Workflows, collections, snippets, clips, publications and HEY World have no JSON surface: HEY
+serves them only as browser forms, most of which answer a redirect. The calendar event writes
+and the extenzion writes take a form-encoded body too, but on their `.json` routes, and HEY
+answers those with the JSON record. The services cover both, so a caller does not have to know:
 
 ```rust
 use hey_sdk::services::CreateCollectionParams;

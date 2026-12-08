@@ -19,7 +19,7 @@ public final class WorldService: BaseService, @unchecked Sendable {
     /// Writes a HEY World post by sending a message to ``worldAddress``, and answers the post's
     /// token — the handle ``updatePost(token:subject:content:)`` and ``deletePost(token:)`` take.
     /// HEY answers a publish with a redirect to the post, `/world/posts/{token}`, where the token is
-    /// lowercase hexadecimal, which is the success and is not followed. Any other answer, a redirect to a draft HEY kept unsent or to an
+    /// lowercase hexadecimal, which is the success and is not followed. Any other redirect or 2xx, a redirect to a draft HEY kept unsent or to an
     /// account page included (HEY's account guards send a write to one before it runs), is an API
     /// error carrying the status and request id.
     public func publish(subject: String, content: String) async throws -> String {
@@ -50,7 +50,7 @@ public final class WorldService: BaseService, @unchecked Sendable {
     /// Edits a published post. An empty subject or body is left off the wire, and HEY leaves what
     /// a request does not name alone. HEY answers it with a redirect to the post,
     /// `/world/posts/{token}` (the token sent), which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func updatePost(token: String, subject: String, content: String) async throws {
@@ -67,7 +67,7 @@ public final class WorldService: BaseService, @unchecked Sendable {
     /// `/world/lists/{list}`; any list counts, since the token alone does not say which one the
     /// post was on. A request whose User-Agent is a HEY native app's (HEY's own apps embed the SDK)
     /// is answered with a 303 to `/recede_historical_location` instead, which is the success too.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func deletePost(token: String) async throws {

@@ -17,7 +17,7 @@ import com.basecamp.hey.generated.services.ClipsService as GeneratedClipsService
 class ClipsService(client: HeyClient) : GeneratedClipsService(client) {
     /**
      * Clips a piece of an entry, so it can be found again without the thread. HEY answers it
-     * with a 200 Turbo Stream, which is the success. Any other answer, a redirect included
+     * with a 200 Turbo Stream, which is the success. Any other redirect or 2xx, a redirect included
      * (HEY's account guards send a write to an account page before it runs), is a
      * [com.basecamp.hey.HeyException.Api] carrying the status and request id, and is not followed.
      */

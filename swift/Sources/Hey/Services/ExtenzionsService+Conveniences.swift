@@ -132,8 +132,21 @@ private func extenzionFromFormResponse(_ answered: Response) throws -> Extenzion
     if answered.body.isEmpty { return nil }
     let payload = try answered.json(Extenzion.self)
     let appUrl = payload.appUrl ?? ""
-    guard let id = try contactIdFromUrl(appUrl) else {
-        throw HeyError.api(message: "no contact id in \"\(appUrl)\"", httpStatus: answered.status, retryable: false, detail: ErrorDetail())
+    // An answer naming no contact, or one the SDK cannot read, is still HEY's answer: the error
+    // carries its status and request id.
+    func answeredError(_ message: String) -> HeyError {
+        .api(
+            message: message, httpStatus: answered.status, retryable: false,
+            detail: ErrorDetail(requestId: answered.header("X-Request-Id")))
+    }
+    let contactId: Int?
+    do {
+        contactId = try contactIdFromUrl(appUrl)
+    } catch let unreadable as HeyError {
+        throw answeredError(unreadable.message)
+    }
+    guard let id = contactId else {
+        throw answeredError("no contact id in \"\(appUrl)\"")
     }
     return ExtenzionContact(id: id, name: payload.name ?? "", appUrl: appUrl)
 }

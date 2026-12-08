@@ -87,9 +87,20 @@ class ExtenzionsServiceTest {
         val refused = assertFailsWith<HeyException.Api> { contactIdFromUrl("/contacts/99999999999999999999") }
         assertTrue(refused.message.orEmpty().contains("is not a number"), refused.message)
 
-        val hey = mockHey(Answer(201, """{"id":55,"name":"sales","app_url":"https://app.hey.com/accounts/1"}"""))
-        val unreadable = assertFailsWith<HeyException.Api> { hey.client().extenzions.create(1, CreateExtenzionParams("sales")) }
+        val requestId = mapOf("X-Request-Id" to "req-no-contact")
+        val hey = mockHey(
+            Answer(201, """{"id":55,"name":"sales","app_url":"https://app.hey.com/accounts/1"}""", requestId),
+            Answer(201, """{"id":55,"name":"sales","app_url":"https://app.hey.com/contacts/99999999999999999999"}""", requestId),
+        )
+        val client = hey.client()
+        val unreadable = assertFailsWith<HeyException.Api> { client.extenzions.create(1, CreateExtenzionParams("sales")) }
         assertTrue(unreadable.message.orEmpty().startsWith("no contact id in"), unreadable.message)
+        val outOfRange = assertFailsWith<HeyException.Api> { client.extenzions.create(1, CreateExtenzionParams("sales")) }
+        assertTrue(outOfRange.message.orEmpty().contains("is not a number"), outOfRange.message)
+        for (answered in listOf(unreadable, outOfRange)) {
+            assertEquals(201, answered.httpStatus, "the answer's status")
+            assertEquals("req-no-contact", answered.requestId, "the answer's request id")
+        }
     }
 
     @Test

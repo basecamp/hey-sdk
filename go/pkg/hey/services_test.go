@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -4239,6 +4240,32 @@ func TestWorkflowsService_StageTopicMovesToRequestedStage(t *testing.T) {
 	}
 	if requestCount != 2 {
 		t.Fatalf("expected staging and move requests, got %d requests", requestCount)
+	}
+}
+
+// The filing's redirect body is closed before the move goes out. On a transport allowed one
+// connection per host, a move sent while the filing's body is still open waits for that
+// connection until the context gives up.
+func TestWorkflowsService_StageTopicFreesTheFilingsConnectionBeforeTheMove(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.Header().Set("Location", "/topics/41/workflows")
+		w.WriteHeader(http.StatusSeeOther)
+		_, _ = w.Write([]byte(strings.Repeat("redirecting ", 16384)))
+	}))
+	t.Cleanup(server.Close)
+	transport := &http.Transport{MaxConnsPerHost: 1}
+	t.Cleanup(transport.CloseIdleConnections)
+
+	client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"}, WithMaxRetries(0), WithTransport(transport))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := client.Workflows().StageTopic(ctx, 41, 8801, 5512); err != nil {
+		t.Fatalf("expected the move to go out once the filing was read, got %v", err)
+	}
+	if got := requests.Load(); got != 2 {
+		t.Fatalf("expected the filing and the move, got %d requests", got)
 	}
 }
 

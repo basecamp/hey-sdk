@@ -108,7 +108,7 @@ extension WorkflowsService {
 
     /// Adds a workflow. No account — nil or a zero id — leaves HEY to pick your first. HEY answers
     /// it with a redirect to `/workflows`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func create(name: String, accountId: Int? = nil) async throws {
@@ -122,7 +122,7 @@ extension WorkflowsService {
 
     /// Renames a workflow. HEY answers it with a redirect to the workflow,
     /// `/workflows/{workflowId}`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func update(workflowId: Int, name: String) async throws {
@@ -134,7 +134,7 @@ extension WorkflowsService {
 
     /// Throws a workflow away. HEY answers it with a redirect to `/workflows`, which is the
     /// success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func delete(workflowId: Int) async throws {
@@ -160,7 +160,7 @@ extension WorkflowsService {
 
     /// Renames a workflow column. HEY answers it with a redirect to the column,
     /// `/workflows/{workflowId}/stages/{stageId}`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func updateStage(workflowId: Int, stageId: Int, name: String) async throws {
@@ -193,7 +193,7 @@ extension WorkflowsService {
     ///
     /// Each request succeeds on its own redirect, not followed: adding the topic on one to
     /// `/topics/{topicId}/workflows` (or `/topics/{topicId}`, HEY's mobile answer), selecting the
-    /// stage on one to `/topics/{topicId}/workflows`. Any other answer, a redirect anywhere else
+    /// stage on one to `/topics/{topicId}/workflows`. Any other redirect or 2xx, a redirect anywhere else
     /// included (HEY's account guards send a write to an account page before it runs), is an API
     /// error carrying the status and request id, and is not followed.
     public func stageTopic(topicId: Int, workflowId: Int, stageId: Int) async throws {
@@ -211,7 +211,7 @@ extension WorkflowsService {
     /// ``moveStaging(topicId:workflowId:body:)`` sends the same request as JSON, which HEY's own
     /// apps do not; this one sends the form they do. HEY answers it with a redirect to
     /// `/topics/{topicId}/workflows`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func moveTopicToStage(topicId: Int, workflowId: Int, stageId: Int) async throws {
@@ -222,7 +222,7 @@ extension WorkflowsService {
     /// Takes a topic back off a workflow. HEY answers it with a redirect to
     /// `/topics/{topicId}/workflows` (or `/topics/{topicId}`, HEY's mobile answer), which is the
     /// success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func unstageTopic(topicId: Int, workflowId: Int) async throws {

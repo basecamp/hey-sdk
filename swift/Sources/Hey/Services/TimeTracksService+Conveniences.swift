@@ -44,7 +44,7 @@ extension TimeTracksService {
 
     /// Adds a category to file tracks under. HEY answers it with a redirect to
     /// `/calendar/time_tracks/categories`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func createCategory(title: String) async throws {
@@ -56,7 +56,7 @@ extension TimeTracksService {
 
     /// Renames a category. HEY answers it with a redirect to the category,
     /// `/calendar/time_tracks/categories/{categoryId}`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func updateCategory(categoryId: Int, title: String) async throws {
@@ -71,7 +71,7 @@ extension TimeTracksService {
 
     /// Removes a category. The tracks filed under it stay, uncategorized. HEY answers it with a
     /// redirect to `/calendar/time_tracks/categories`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func deleteCategory(categoryId: Int) async throws {

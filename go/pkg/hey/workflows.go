@@ -155,7 +155,7 @@ func workflowStageView(stage *generated.WorkflowStageDetail) *WorkflowStageView 
 }
 
 // Create adds a workflow. accountID of zero leaves the server to pick your first account. HEY
-// answers it with a redirect to /workflows, which is the success. Any other answer, including a
+// answers it with a redirect to /workflows, which is the success. Any other redirect or 2xx, including a
 // redirect anywhere else (HEY's account guards send a write to an account page before it runs),
 // is an API error carrying the status and request id, and is not followed.
 func (s *WorkflowsService) Create(ctx context.Context, name string, accountID int64) error {
@@ -177,7 +177,7 @@ func (s *WorkflowsService) Create(ctx context.Context, name string, accountID in
 }
 
 // Update renames a workflow. HEY answers it with a redirect to the workflow,
-// /workflows/{workflowID}, which is the success. Any other answer, including a redirect
+// /workflows/{workflowID}, which is the success. Any other redirect or 2xx, including a redirect
 // anywhere else (HEY's account guards send a write to an account page before it runs), is an
 // API error carrying the status and request id, and is not followed.
 func (s *WorkflowsService) Update(ctx context.Context, workflowID int64, name string) error {
@@ -196,7 +196,7 @@ func (s *WorkflowsService) Update(ctx context.Context, workflowID int64, name st
 }
 
 // Delete throws a workflow away. HEY answers it with a redirect to /workflows, which is the
-// success. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// success. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
 // write to an account page before it runs), is an API error carrying the status and request
 // id, and is not followed.
 func (s *WorkflowsService) Delete(ctx context.Context, workflowID int64) error {
@@ -227,7 +227,7 @@ func (s *WorkflowsService) CreateStage(ctx context.Context, workflowID int64) er
 }
 
 // UpdateStage renames a workflow column. HEY answers it with a redirect to the column,
-// /workflows/{workflowID}/stages/{stageID}, which is the success. Any other answer, including a
+// /workflows/{workflowID}/stages/{stageID}, which is the success. Any other redirect or 2xx, including a
 // redirect anywhere else (HEY's account guards send a write to an account page before it runs),
 // is an API error carrying the status and request id, and is not followed.
 func (s *WorkflowsService) UpdateStage(ctx context.Context, workflowID, stageID int64, name string) error {
@@ -264,7 +264,7 @@ func (s *WorkflowsService) DeleteStage(ctx context.Context, workflowID, stageID 
 // membership before selecting the stage, so a stage-selection error leaves the topic in the
 // workflow's first stage. Each request succeeds on its own redirect, not followed: adding the
 // topic on one to /topics/{topicID}/workflows (or /topics/{topicID}, HEY's mobile answer),
-// selecting the stage on one to /topics/{topicID}/workflows. Any other answer, including a
+// selecting the stage on one to /topics/{topicID}/workflows. Any other redirect or 2xx, including a
 // redirect anywhere else (HEY's account guards send a write to an account page before it runs),
 // is an API error carrying the status and request id, and is not followed.
 func (s *WorkflowsService) StageTopic(ctx context.Context, topicID, workflowID, stageID int64) error {
@@ -278,8 +278,11 @@ func (s *WorkflowsService) StageTopic(ctx context.Context, topicID, workflowID, 
 		if err != nil {
 			return err
 		}
-		defer func() { _ = resp.Body.Close() }()
-		if err := checkRedirectAnswer(resp, topicWorkflowsAnswer(topicID)); err != nil {
+		// The filing's body is closed before the move goes out, so the move never waits on a
+		// connection the filing still holds (a transport capped at one connection per host).
+		err = checkRedirectAnswer(resp, topicWorkflowsAnswer(topicID))
+		_ = resp.Body.Close()
+		if err != nil {
 			return err
 		}
 		return s.moveTopic(ctx, topicID, workflowID, stageID)
@@ -324,7 +327,7 @@ func topicWorkflowsAnswer(topicID int64) formSuccess {
 
 // UnstageTopic takes a topic back off a workflow. HEY answers it with a redirect to
 // /topics/{topicID}/workflows (or /topics/{topicID}, HEY's mobile answer), which is the
-// success. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// success. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
 // write to an account page before it runs), is an API error carrying the status and request
 // id, and is not followed.
 func (s *WorkflowsService) UnstageTopic(ctx context.Context, topicID, workflowID int64) error {

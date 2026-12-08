@@ -52,6 +52,43 @@ async fn listing_reads_the_extensions_group_out_of_navigation() {
     );
 }
 
+/// An answer whose `app_url` names no contact, or one too large to read, is an API error that
+/// still carries HEY's status and request id.
+#[tokio::test]
+async fn a_create_answer_naming_no_contact_keeps_its_status_and_request_id() {
+    for app_url in [
+        "https://app.hey.com/accounts/1",
+        "https://app.hey.com/contacts/99999999999999999999",
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/accounts/1/domains/extenzions.json"))
+            .respond_with(
+                ResponseTemplate::new(201)
+                    .insert_header("X-Request-Id", "req-no-contact")
+                    .set_body_json(json!({ "id": 55, "name": "sales", "app_url": app_url })),
+            )
+            .mount(&server)
+            .await;
+
+        let refused = client(&server)
+            .extenzions()
+            .create(
+                1,
+                &CreateExtenzionParams {
+                    name: "sales".to_string(),
+                    members: vec![],
+                },
+            )
+            .await
+            .unwrap_err();
+
+        assert_eq!(refused.code(), hey_sdk::ErrorCode::Api, "{app_url}");
+        assert_eq!(refused.http_status(), Some(201), "{app_url}");
+        assert_eq!(refused.request_id(), Some("req-no-contact"), "{app_url}");
+    }
+}
+
 /// The id is the contact's, out of `app_url` — the payload's own id belongs to the Extenzion
 /// record, which no write endpoint takes.
 #[tokio::test]

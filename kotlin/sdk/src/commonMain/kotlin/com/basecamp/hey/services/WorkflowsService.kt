@@ -97,7 +97,7 @@ class WorkflowsService(client: HeyClient) : GeneratedWorkflowsService(client) {
     /**
      * Adds a workflow. No account — null or a zero id — leaves HEY to pick your first. HEY
      * answers it with a redirect to the workflows, `/workflows`, which is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */
@@ -113,7 +113,7 @@ class WorkflowsService(client: HeyClient) : GeneratedWorkflowsService(client) {
     /**
      * Renames a workflow. HEY answers it with a redirect to the workflow,
      * `/workflows/{workflowId}`, which is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */
@@ -127,7 +127,7 @@ class WorkflowsService(client: HeyClient) : GeneratedWorkflowsService(client) {
     /**
      * Throws a workflow away. HEY answers it with a redirect to the workflows, `/workflows`,
      * which is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */
@@ -140,7 +140,7 @@ class WorkflowsService(client: HeyClient) : GeneratedWorkflowsService(client) {
     /**
      * Adds a column to a workflow. HEY names it "Untitled"; rename it with [updateStage]. It
      * goes out accepting any type, as Go and Rust send it, and HEY answers it with a 204, which
-     * is the success: a browser's `Accept` gets a 406. Any other answer, a redirect included
+     * is the success: a browser's `Accept` gets a 406. Any other redirect or 2xx, a redirect included
      * (HEY's account guards send a write to an account page before it runs), is a
      * [HeyException.Api] carrying the status and request id, and is not followed.
      */
@@ -155,7 +155,7 @@ class WorkflowsService(client: HeyClient) : GeneratedWorkflowsService(client) {
     /**
      * Renames a workflow column. HEY answers it with a redirect to the column,
      * `/workflows/{workflowId}/stages/{stageId}`, which is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */
@@ -190,7 +190,7 @@ class WorkflowsService(client: HeyClient) : GeneratedWorkflowsService(client) {
      * Both answers are redirects, taken as the answer rather than followed: the membership
      * to the topic's workflows, `/topics/{topicId}/workflows` (or the topic itself,
      * `/topics/{topicId}`, as HEY answers its mobile apps), and the stage selection to
-     * `/topics/{topicId}/workflows`. Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * `/topics/{topicId}/workflows`. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed; a refused membership sends no stage selection.
      */
@@ -209,7 +209,7 @@ class WorkflowsService(client: HeyClient) : GeneratedWorkflowsService(client) {
      * sends the same request as JSON, which HEY's own apps do not; this one sends the form
      * they do. HEY answers it with a redirect to the topic's workflows,
      * `/topics/{topicId}/workflows`, which is the success and is not followed.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */
@@ -221,7 +221,7 @@ class WorkflowsService(client: HeyClient) : GeneratedWorkflowsService(client) {
      * Takes a topic back off a workflow. HEY answers it with a redirect to the topic's
      * workflows, `/topics/{topicId}/workflows`, or to the topic itself, `/topics/{topicId}`, as
      * it answers its mobile apps; either is the success.
-     * Any other answer, including a redirect anywhere else (HEY's account guards send a
+     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
      * write to an account page before it runs), is a [HeyException.Api] carrying the status and
      * request id, and is not followed.
      */

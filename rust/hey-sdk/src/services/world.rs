@@ -62,7 +62,7 @@ impl<'a> World<'a> {
     ///
     /// HEY answers a publish with a redirect to the post, `/world/posts/{token}`, which is the
     /// success and is not followed; the token is that path's last segment, lowercase
-    /// hexadecimal as HEY makes it, so `/world/posts/new` is no publish. Any other answer,
+    /// hexadecimal as HEY makes it, so `/world/posts/new` is no publish. Any other redirect or 2xx,
     /// a redirect to a draft HEY kept unsent or to an account page included (HEY's account
     /// guards send a write to an account page before it runs), is an API error carrying the
     /// status and request id.
@@ -107,7 +107,7 @@ impl<'a> World<'a> {
     /// what a request does not name alone.
     ///
     /// HEY answers with a redirect to the post, `/world/posts/{token}` (the token given, read
-    /// literally), which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// literally), which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn update_post(
@@ -139,7 +139,7 @@ impl<'a> World<'a> {
     /// Takes a post off HEY World. HEY answers with a redirect to the post's list,
     /// `/world/lists/{list}`; any list counts, since the token alone does not say which one
     /// the post was on. A client whose User-Agent is a HEY native app's is answered with a
-    /// 303 to `/recede_historical_location` instead, which is the success too. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// 303 to `/recede_historical_location` instead, which is the success too. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn delete_post(&self, token: &str) -> Result<(), Error> {

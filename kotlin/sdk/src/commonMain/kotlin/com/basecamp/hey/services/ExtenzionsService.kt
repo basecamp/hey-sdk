@@ -134,7 +134,19 @@ private fun extenzionFromFormResponse(answered: Response): Extenzion? {
     if (answered.body.isEmpty()) return null
     val payload = answered.json(ExtenzionPayload.serializer())
     val appUrl = payload.appUrl.orEmpty()
-    val id = contactIdFromUrl(appUrl) ?: throw HeyException.Api("no contact id in \"$appUrl\"", httpStatus = answered.status, retryable = false)
+    // An answer naming no contact, or one the SDK cannot read, is still HEY's answer: the error
+    // carries its status and request id.
+    fun answeredError(message: String) = HeyException.Api(
+        message,
+        httpStatus = answered.status,
+        retryable = false,
+        requestId = answered.header("X-Request-Id"),
+    )
+    val id = try {
+        contactIdFromUrl(appUrl)
+    } catch (unreadable: HeyException.Api) {
+        throw answeredError(unreadable.message.orEmpty())
+    } ?: throw answeredError("no contact id in \"$appUrl\"")
     return Extenzion(id = id, name = payload.name.orEmpty(), appUrl = appUrl)
 }
 

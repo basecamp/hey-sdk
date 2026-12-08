@@ -4,7 +4,7 @@ import Foundation
 /// writes — every one of them redirects — so they are browser form posts.
 extension SnippetsService {
     /// Saves a snippet. HEY answers it with a redirect to `/snippets`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func create(name: String, content: String) async throws {
@@ -16,7 +16,7 @@ extension SnippetsService {
 
     /// Edits a snippet. An empty field is left out of the form, and so left as it was. HEY answers
     /// it with a redirect to `/snippets`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func update(snippetId: Int, name: String, content: String) async throws {
@@ -27,7 +27,7 @@ extension SnippetsService {
     }
 
     /// Throws a snippet away. HEY answers it with a redirect to `/snippets`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func delete(snippetId: Int) async throws {

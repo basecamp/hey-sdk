@@ -118,7 +118,7 @@ impl Workflows<'_> {
 
     /// Adds a workflow. No account — `None` or a zero id — leaves HEY to pick your first.
     ///
-    /// HEY answers with a redirect to `/workflows`, which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// HEY answers with a redirect to `/workflows`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn create(&self, name: &str, account_id: Option<i64>) -> Result<(), Error> {
@@ -140,7 +140,7 @@ impl Workflows<'_> {
     }
 
     /// Renames a workflow. HEY answers with a redirect to the workflow,
-    /// `/workflows/{workflow_id}`, which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// `/workflows/{workflow_id}`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn update(&self, workflow_id: i64, name: &str) -> Result<(), Error> {
@@ -164,7 +164,7 @@ impl Workflows<'_> {
     }
 
     /// Throws a workflow away. HEY answers with a redirect to `/workflows`, which is the
-    /// success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn delete(&self, workflow_id: i64) -> Result<(), Error> {
@@ -206,7 +206,7 @@ impl Workflows<'_> {
     }
 
     /// Renames a workflow column. HEY answers with a redirect to the column,
-    /// `/workflows/{workflow_id}/stages/{stage_id}`, which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// `/workflows/{workflow_id}/stages/{stage_id}`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn update_stage(
@@ -314,7 +314,7 @@ impl Workflows<'_> {
     /// not; this one sends the form they do.
     ///
     /// HEY answers with a redirect to `/topics/{topic_id}/workflows`, which is the success.
-    /// Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn move_topic_to_stage(
@@ -338,7 +338,7 @@ impl Workflows<'_> {
 
     /// Takes a topic back off a workflow. HEY answers with a redirect to
     /// `/topics/{topic_id}/workflows` (or `/topics/{topic_id}`, HEY's answer to its mobile
-    /// apps), which is the success. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// apps), which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn unstage_topic(&self, topic_id: i64, workflow_id: i64) -> Result<(), Error> {
