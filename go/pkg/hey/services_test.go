@@ -4424,9 +4424,10 @@ func TestWorldService_ExportSubscribers(t *testing.T) {
 }
 
 func TestWorldService_ImportSubscribers(t *testing.T) {
-	var contentType string
+	var method, path, contentType string
 	var body []byte
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, path = r.Method, r.URL.Path
 		contentType = r.Header.Get("Content-Type")
 		body, _ = io.ReadAll(r.Body)
 		w.Header().Set("Location", "/world/lists/david@example.com/imports/1")
@@ -4441,6 +4442,9 @@ func TestWorldService_ImportSubscribers(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
+	if method != "POST" || path != "/world/lists/david@example.com/imports" {
+		t.Errorf("expected POST /world/lists/david@example.com/imports, got %s %s", method, path)
+	}
 	if !strings.HasPrefix(contentType, "multipart/form-data") {
 		t.Errorf("expected a multipart upload, got %q", contentType)
 	}
