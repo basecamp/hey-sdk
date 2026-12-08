@@ -1,5 +1,5 @@
 import { describe, it, expect, expectTypeOf, vi } from "vitest";
-import { HeyClient, HeyError } from "../src/index.js";
+import { HeyClient, HeyError, restoredTopicId, undoneEntryId } from "../src/index.js";
 import { nextLink, parseJSON, stringifyJSON } from "../src/security.js";
 import { VERSION, API_VERSION } from "../src/version.js";
 import { operationMetadata } from "../src/generated/operations.js";
@@ -402,19 +402,88 @@ describe("HEY transport", () => {
       expect(m.requests).toHaveLength(1);
     },
   );
-  it("sends an entry restore again after a 503, twice in all", async () => {
-    vi.useFakeTimers();
-    try {
-      const m = mock([json({}, 503), json({}, 503), new Response(null, { status: 204 })]);
-      const request = new HeyClient({ token: "secret", fetch: m.fetch, maxRetries: 3 })
-        .restoreEntry({ path: { entryId: 77 } });
-      const refused = expect(request).rejects.toMatchObject({ httpStatus: 503 });
-      await vi.advanceTimersByTimeAsync(60_000);
-      await refused;
-      expect(m.requests).toHaveLength(2);
-    } finally {
-      vi.useRealTimers();
+  it("never sends a spam mark, an entry restore or a ham mark again after a 503", async () => {
+    // Each can send mail on the way (a held message, or a scheduled draft back in play), so
+    // none is resent on a failure whose outcome is unknown.
+    const m = mock([json({}, 503), json({}, 503), json({}, 503), new Response(null, { status: 204 })]);
+    const c = new HeyClient({ token: "secret", fetch: m.fetch, maxRetries: 3 });
+    await expect(c.markEntrySpam({ path: { entryId: 77 } })).rejects.toMatchObject({ httpStatus: 503 });
+    await expect(c.restoreEntry({ path: { entryId: 77 } })).rejects.toMatchObject({ httpStatus: 503 });
+    await expect(c.markTopicHam({ path: { topicId: 9 } })).rejects.toMatchObject({ httpStatus: 503 });
+    expect(m.requests).toHaveLength(3);
+  });
+  it("carries the Location of a redirect on the API's origin, and reads a restore out of it", async () => {
+    for (const [location, topicId] of [
+      ["/topics/9", 9],
+      ["https://app.hey.com/topics/9", 9],
+      ["/messages/77/edit", undefined],
+      ["/topics/9?expanded_draft=77", undefined],
+      ["/accounts/5/family_reactivations/new", undefined],
+    ] as const) {
+      const m = mock([new Response(null, { status: 302, headers: { Location: location } })]);
+      const error = await new HeyClient({ token: "secret", fetch: m.fetch })
+        .restoreEntry({ path: { entryId: 77 } })
+        .catch((e: HeyError) => e);
+      expect(error).toBeInstanceOf(HeyError);
+      expect((error as HeyError).httpStatus).toBe(302);
+      expect((error as HeyError).location).toBe(location);
+      expect(restoredTopicId((error as HeyError).location)).toBe(topicId);
     }
+    const elsewhere = mock([
+      new Response(null, { status: 302, headers: { Location: "https://elsewhere.example/topics/9" } }),
+    ]);
+    const error = await new HeyClient({ token: "secret", fetch: elsewhere.fetch })
+      .restoreEntry({ path: { entryId: 77 } })
+      .catch((e: HeyError) => e);
+    expect((error as HeyError).location).toBeUndefined();
+  });
+  it("takes a spam mark's 204 as the mark and a redirect as none", async () => {
+    const m = mock([
+      new Response(null, { status: 204 }),
+      new Response(null, { status: 302, headers: { Location: "/messages/77/edit" } }),
+    ]);
+    const c = new HeyClient({ token: "secret", fetch: m.fetch, maxRetries: 3 });
+    expect((await c.markEntrySpam({ path: { entryId: 77 } })).status).toBe(204);
+    await expect(c.markEntrySpam({ path: { entryId: 77 } })).rejects.toMatchObject({
+      code: "api_error",
+      httpStatus: 302,
+    });
+    expect(m.requests).toHaveLength(2);
+    expect(m.requests[1]!.redirect).toBe("manual");
+  });
+  it.each([401, 404, 422, 500])(
+    "keeps the %s of an error whose body is cut off",
+    async (status) => {
+      const m = mock([
+        new Response(
+          new ReadableStream({
+            pull(controller) {
+              controller.enqueue(new TextEncoder().encode('{"error":'));
+              return new Promise<void>((resolve) => {
+                setTimeout(() => {
+                  controller.error(new TypeError("terminated"));
+                  resolve();
+                }, 0);
+              });
+            },
+          }),
+          { status, headers: { "Content-Type": "application/json" } },
+        ),
+      ]);
+      await expect(
+        new HeyClient({ token: "secret", fetch: m.fetch }).getTopic({ path: { topicId: 1 } }),
+      ).rejects.toMatchObject({ httpStatus: status });
+    },
+  );
+  it("reads the thread a restore went to and the entry an undo called back out of a Location", () => {
+    for (const l of ["/topics/9", "https://app.hey.com/topics/9", "/topics/9/"])
+      expect(restoredTopicId(l)).toBe(9);
+    for (const l of [undefined, "", "/topics/0", "/topics/abc", "/topics/9/entries", "/topics/9?expanded_draft=77", "/messages/77/edit"])
+      expect(restoredTopicId(l)).toBeUndefined();
+    for (const l of ["/messages/77/edit", "/topics/9?expanded_draft=77", "https://app.hey.com/messages/77/edit?native_undo=true"])
+      expect(undoneEntryId(l)).toBe(77);
+    for (const l of [undefined, "/topics/9", "/topics/9?expanded_draft=", "/messages/0/edit", "/messages/77"])
+      expect(undoneEntryId(l)).toBeUndefined();
   });
   it("bounds success and error bodies including decompressed streamed chunks", async () => {
     for (const status of [200, 503]) {

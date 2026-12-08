@@ -2,11 +2,14 @@ package com.basecamp.hey.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.HeyException
+import com.basecamp.hey.Response
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateReplyRequestContent
 import com.basecamp.hey.generated.models.ReplyMessagePayload
 import com.basecamp.hey.generated.models.SentMessage
 import com.basecamp.hey.json
+import com.basecamp.hey.resolveReference
+import io.ktor.http.Url
 import com.basecamp.hey.generated.services.EntriesService as GeneratedEntriesService
 
 /** A reply, as the reply prefill (`EntriesService.newReply`) hands its parts over. */
@@ -65,9 +68,86 @@ class EntriesService(client: HeyClient) : GeneratedEntriesService(client) {
         return client.execute(operation) { entryIdFromLocation(it) }
     }
 
+    /**
+     * Restores an entry: active again if it was ever sent or received, a draft otherwise,
+     * whatever status it is in, and answers the thread HEY says it restored it to. Only the
+     * entry's status changes, never its topic's: a draft that was its topic's only entry is
+     * restored with `TopicsService.restore`, which brings back the topic and the draft
+     * together.
+     *
+     * HEY first sends on an entry Undo Send still holds, as before every entry status change,
+     * so this calls no send back (`TopicsService.undoTopicSend` does), and a restored draft
+     * keeps its schedule. It is never sent twice.
+     *
+     * HEY answers a restore with a redirect to the entry's thread, `/topics/{id}`, which this
+     * takes as the answer rather than follow ([restoredTopicId]). Any other redirect is HEY
+     * restoring nothing, a [HeyException.Api] whose `httpStatus` is the redirect's: one to the
+     * draft's editor when it could not hand a held message to delivery (the message is still
+     * held), one to the family reactivation page when the account's family organizer has to
+     * reactivate it.
+     *
+     * The generated [restore] follows no redirect, so every answer HEY gives it is an error
+     * carrying the 3xx, a restore's included.
+     */
+    suspend fun restoreEntry(entryId: Long): Long {
+        val operation = client.operation(Routes.RESTORE_ENTRY, listOf(entryId))
+        operation.resourceId(entryId)
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        return client.asOperation(operation.info) {
+            val response = client.execute(operation)
+            redirectLocation(response)?.let(::restoredTopicId)
+                ?: throw entryWriteRedirected(
+                    response, entryId, flushes = true, done = "restored",
+                    otherwise = "HEY answered with a redirect that is not the entry's thread, so nothing is known to be restored",
+                )
+        }
+    }
+
     private suspend fun senderFor(reply: ReplyContent): Long =
         if (reply.actingSenderId == 0L) client.defaultSenderId() else reply.actingSenderId
 
     private fun replyPayload(reply: ReplyContent): ReplyMessagePayload =
         ReplyMessagePayload(subject = reply.subject.ifEmpty { null }, content = reply.content)
 }
+
+/**
+ * The thread a restore's redirect names, for a caller holding that `Location`: `/topics/{id}`,
+ * the thread alone, is a restore, and anything else answers null. A thread with a draft
+ * expanded in it (`?expanded_draft=`) is where HEY sends a draft it could not send.
+ */
+fun restoredTopicId(location: String): Long? {
+    val target = resolveReference(ENTRY_LOCATION_BASE, location) ?: return null
+    if (target.parameters.contains("expanded_draft")) return null
+    val segments = target.encodedPath.trim('/').split('/')
+    return if (segments.size == 2 && segments[0] == "topics") segments[1].toLongOrNull()?.takeIf { it > 0 } else null
+}
+
+/** The `Location` of a redirect HEY answered with; null for any other answer. */
+internal fun redirectLocation(response: Response): String? =
+    if (response.status in 300..399) response.header("Location") else null
+
+/**
+ * The error for a redirect HEY answered an entry write with in place of making it. [flushes]
+ * says the write first sends what Undo Send holds, so a redirect to the draft's editor is that
+ * send failing; [done] says in the past tense what the write would have done, and [otherwise]
+ * is the message for a redirect with no reading. The redirect's own status is the error's, and
+ * the `Location` is not quoted.
+ */
+internal fun entryWriteRedirected(response: Response, entryId: Long, flushes: Boolean, done: String, otherwise: String): HeyException {
+    val segments = redirectLocation(response)
+        ?.let { resolveReference(ENTRY_LOCATION_BASE, it) }
+        ?.encodedPath?.trim('/')?.split('/')
+        .orEmpty()
+    val message = when {
+        flushes && segments == listOf("messages", entryId.toString(), "edit") ->
+            "HEY could not send the message Undo Send holds for entry $entryId, so nothing was $done; the message is still held"
+        segments.size == 4 && segments[0] == "accounts" && segments[2] == "family_reactivations" && segments[3] == "new" ->
+            "the account is inactive until its family organizer reactivates it, so nothing was $done"
+        else -> otherwise
+    }
+    return HeyException.Api(message, httpStatus = response.status, retryable = false, requestId = response.header("X-Request-Id"))
+}
+
+private val ENTRY_LOCATION_BASE = Url("https://hey.invalid/")

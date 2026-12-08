@@ -2,6 +2,11 @@ package hey
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/basecamp/hey-sdk/go/pkg/generated"
@@ -103,8 +108,18 @@ func (s *EntriesService) CreateReply(ctx context.Context, entryID, actingSenderI
 	return readSentMessage(resp)
 }
 
-// MarkSpam marks an entry as spam. The server denies the sender outright when every thread
-// from them is already spam.
+// MarkSpam marks an entry as spam, and its thread with it. When the thread was active HEY
+// drops the mail-analysis exceptions its sender had earned, and it screens the sender out
+// for the acting user when every thread from them that the user can see is spam.
+//
+// HEY first sends on an entry Undo Send still holds, as before every entry status change,
+// so marking a message the caller has just sent delivers it now; Topics().UndoSend calls a
+// send back. It is never sent twice.
+//
+// HEY acknowledges the mark with a 204 alone. When it cannot hand the held message to
+// delivery it marks nothing and redirects to the draft's editor, and an account waiting on
+// its family organizer is redirected too: either is an API error whose HTTPStatus is the
+// redirect's, never a mark, and the redirect is not followed.
 func (s *EntriesService) MarkSpam(ctx context.Context, entryID int64) error {
 	op := OperationInfo{
 		Service: "Entries", Operation: "MarkEntrySpam",
@@ -112,18 +127,33 @@ func (s *EntriesService) MarkSpam(ctx context.Context, entryID int64) error {
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, err := s.client.genClient().MarkEntrySpamWithResponse(ctx, entryID)
+		// The raw request, so a redirect is read before its body, which may fail to arrive.
+		resp, err := s.client.genClient().MarkEntrySpam(contextWithRedirectAsAnswer(ctx), entryID)
 		if err != nil {
 			return err
 		}
-		return CheckResponse(resp.HTTPResponse)
+		if location, redirected := redirectAnswer(resp); redirected {
+			_ = resp.Body.Close()
+			return entryWriteRedirected(resp, location, entryID, true, "marked as spam",
+				"HEY answered with a redirect rather than marking the entry as spam")
+		}
+		parsed, perr := generated.ParseMarkEntrySpamResponse(resp)
+		if perr != nil {
+			return perr
+		}
+		return CheckResponse(parsed.HTTPResponse)
 	})
 }
 
-// Restore brings an entry back from the trash: a trashed draft is a draft again, and a
-// trashed message returns to its thread. An entry that is not in the trash is left as it
-// is. HEY first delivers an entry Undo Send still holds, so this calls no send back;
-// Topics().UndoSend does.
+// Restore brings an entry back: active again if it was ever sent or received, a draft
+// otherwise, whatever status it is in. A trashed message returns to its thread, a trashed
+// draft is a draft again, and an entry in spam comes back the same way, entered into its
+// thread again as when it first arrived. Only the entry's status changes, not its
+// thread's.
+//
+// HEY first sends on an entry Undo Send still holds, as before every entry status change,
+// so this calls no send back; Topics().UndoSend does. A restored draft keeps its schedule,
+// so a scheduled one goes when it comes due. It is never sent twice.
 //
 // Only the entry is restored. A draft that was its topic's only entry took the topic to
 // the trash with it (DeleteDraft); restore that one with Topics().Restore, which brings
@@ -131,9 +161,12 @@ func (s *EntriesService) MarkSpam(ctx context.Context, entryID int64) error {
 // trashed topic, emptied from the trash with the rest. This is for a draft trashed out of
 // a thread that stayed, which Topics().Restore leaves in the trash.
 //
-// HEY answers with a redirect to the entry's topic rather than JSON. The SDK takes the
-// redirect as the answer rather than follow it, so a read of the thread that fails cannot
-// report a restore that went through as one that did not.
+// HEY answers a restore with a redirect to the entry's thread, /topics/{id}, and the SDK
+// takes that redirect as the answer rather than follow it. Any other redirect is HEY
+// restoring nothing, and is an API error whose HTTPStatus is the redirect's: one to the
+// draft's editor when it could not hand a held message to delivery (the message is still
+// held), one to the family reactivation page when the account's family organizer has to
+// reactivate it.
 func (s *EntriesService) Restore(ctx context.Context, entryID int64) error {
 	op := OperationInfo{
 		Service: "Entries", Operation: "RestoreEntry",
@@ -146,9 +179,13 @@ func (s *EntriesService) Restore(ctx context.Context, entryID int64) error {
 		if err != nil {
 			return err
 		}
-		if _, redirected := redirectAnswer(resp); redirected {
+		if location, redirected := redirectAnswer(resp); redirected {
 			_ = resp.Body.Close()
-			return nil
+			if _, restored := RestoredTopicID(location); restored {
+				return nil
+			}
+			return entryWriteRedirected(resp, location, entryID, true, "restored",
+				"HEY answered with a redirect that is not the entry's thread, so nothing is known to be restored")
 		}
 		// Anything else is read by the generated parser, as UndoSend's is.
 		parsed, perr := generated.ParseRestoreEntryResponse(resp)
@@ -157,6 +194,69 @@ func (s *EntriesService) Restore(ctx context.Context, entryID int64) error {
 		}
 		return CheckResponse(parsed.HTTPResponse)
 	})
+}
+
+// RestoredTopicID reads the thread a restore's redirect names, for a caller holding that
+// Location: /topics/{id}, the thread alone, is a restore, and ok is false for anything
+// else. A thread with a draft expanded in it (?expanded_draft=) is not: that is where HEY
+// sends a draft it could not send.
+func RestoredTopicID(location string) (topicID int64, ok bool) {
+	parsed, err := url.Parse(location)
+	if err != nil || parsed.Query().Has("expanded_draft") {
+		return 0, false
+	}
+	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	if len(parts) != 2 || parts[0] != "topics" {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	return id, true
+}
+
+// entryWriteRedirected is the error for a redirect HEY answered an entry write with in place
+// of making it. done says in the past tense what the write would have done ("restored"),
+// and otherwise is the message for a redirect the SDK has no reading of. flushes says the
+// write first sends what Undo Send holds, so a redirect to the draft's editor is that send
+// failing. The redirect's own status is the error's, so a caller can tell it from a
+// refusal HEY gave in JSON.
+func entryWriteRedirected(resp *http.Response, location string, entryID int64, flushes bool, done, otherwise string) *Error {
+	message := otherwise
+	switch {
+	case flushes && isDraftEditor(location, entryID):
+		message = fmt.Sprintf("HEY could not send the message Undo Send holds for entry %d, so nothing was %s; the message is still held", entryID, done)
+	case isFamilyReactivation(location):
+		message = "the account is inactive until its family organizer reactivates it, so nothing was " + done
+	}
+	e := ErrAPI(resp.StatusCode, message)
+	e.RequestID = resp.Header.Get("X-Request-Id")
+	return e
+}
+
+// isDraftEditor reports a Location naming the entry's draft editor, /messages/{id}/edit,
+// where HEY sends an entry write whose held message it could not hand to delivery.
+func isDraftEditor(location string, entryID int64) bool {
+	parts := locationSegments(location)
+	return len(parts) == 3 && parts[0] == "messages" && parts[1] == strconv.FormatInt(entryID, 10) && parts[2] == "edit"
+}
+
+// isFamilyReactivation reports a Location naming an account's family reactivation page,
+// /accounts/{id}/family_reactivations/new, where HEY sends every request from a family
+// member whose organizer has to reactivate the account, before it does anything.
+func isFamilyReactivation(location string) bool {
+	parts := locationSegments(location)
+	return len(parts) == 4 && parts[0] == "accounts" && parts[2] == "family_reactivations" && parts[3] == "new"
+}
+
+// locationSegments is a Location's path split into its segments; nil when it will not parse.
+func locationSegments(location string) []string {
+	parsed, err := url.Parse(location)
+	if err != nil {
+		return nil
+	}
+	return strings.Split(strings.Trim(parsed.Path, "/"), "/")
 }
 
 // DraftPage is one page of drafts along with the cursor for the page after it. The

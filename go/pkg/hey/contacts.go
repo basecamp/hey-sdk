@@ -207,12 +207,12 @@ func (s *ContactsService) Unbundle(ctx context.Context, contactID int64) error {
 
 // ClearanceApproved and ClearanceDenied are the two screener decisions the API accepts.
 const (
-	ClearanceApproved = "approved"
-	ClearanceDenied   = "denied"
+	ClearanceApproved = generated.ClearanceStatusApproved
+	ClearanceDenied   = generated.ClearanceStatusDenied
 )
 
 // Screen answers the screener for a contact. Status is ClearanceApproved or ClearanceDenied.
-func (s *ContactsService) Screen(ctx context.Context, contactID int64, status string) error {
+func (s *ContactsService) Screen(ctx context.Context, contactID int64, status generated.ClearanceStatus) error {
 	op := OperationInfo{
 		Service: "Contacts", Operation: "UpdateContactClearance",
 		ResourceType: "clearance", IsMutation: true, ResourceID: contactID,
@@ -223,7 +223,7 @@ func (s *ContactsService) Screen(ctx context.Context, contactID int64, status st
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, err := s.client.genClient().UpdateContactClearanceWithResponse(ctx, contactID, generated.UpdateContactClearanceRequestContent{Status: status})
+		resp, err := s.client.genClient().UpdateContactClearanceWithResponse(ctx, contactID, generated.UpdateContactClearanceRequestContent{Status: string(status)})
 		if err != nil {
 			return err
 		}

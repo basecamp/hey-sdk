@@ -224,9 +224,9 @@ sealed class HeyException(
         fun fromResponse(status: Int, method: Method, headers: Headers, body: ByteArray): HeyException = fromResponse(status, method, headers, body, null)
 
         /**
-         * As [fromResponse], for a failure whose body the client refused to hold: the error
-         * is still the one the status maps to, its hint is why the body is missing, and it
-         * says so in [responseTooLarge].
+         * As [fromResponse], for a failure whose body the client refused to hold or lost
+         * mid-read: the error is still the one the status maps to, its message says why the
+         * body is missing, and [responseTooLarge] says when that was the refusal.
          */
         internal fun fromResponse(status: Int, method: Method, headers: Headers, body: ByteArray, refusal: HeyException?): HeyException {
             val requestId = headers["X-Request-Id"]
@@ -236,7 +236,7 @@ sealed class HeyException(
             val said = if (status == 422) reasons(body).takeIf { it.isNotEmpty() }?.let { truncateMessage(it.joinToString("; ")) } else serverMessage(body)
             val message = said ?: refusal?.message
             val description = jsonObject(body)?.let { stringMember(it, "error_description") }?.let(::truncateMessage)
-            return mapped(status, method, headers, message, description, requestId, stored).also { it.responseTooLarge = refusal != null }
+            return mapped(status, method, headers, message, description, requestId, stored).also { it.responseTooLarge = refusal?.responseTooLarge == true }
         }
 
         /**

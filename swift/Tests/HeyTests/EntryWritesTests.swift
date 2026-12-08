@@ -1,0 +1,107 @@
+import Foundation
+import XCTest
+
+@testable import Hey
+
+/// Entry writes whose redirect says what HEY did, or did not do.
+final class EntryWritesTests: XCTestCase {
+    func testARestoreAnswersTheThreadItRedirectsTo() async throws {
+        for code in [302, 303] {
+            let hey = mockHey(status(code, nil, [("Location", "/topics/9")]), ok())
+            let log = OperationLog()
+            let topicId = try await hey.client(hooks: log) { $0.maxRetries = 3 }.entries.restoreEntry(entryId: 77)
+            XCTAssertEqual(topicId, 9)
+            XCTAssertEqual(hey.requests.count, 1, "the redirect is the answer, not followed")
+            XCTAssertEqual(hey.requests[0].method, "PUT")
+            XCTAssertEqual(hey.requests[0].path, "/entries/77/status/active.json")
+            XCTAssertEqual(log.ended, ["Entries.RestoreEntry:nil"])
+        }
+    }
+
+    func testARedirectThatRestoredNothingIsAnErrorThatSaysWhich() async throws {
+        for (location, says) in [
+            ("/messages/77/edit", "could not send the message Undo Send holds"),
+            ("/topics/9?expanded_draft=77", "not the entry's thread"),
+            ("/accounts/5/family_reactivations/new", "family organizer"),
+            ("/somewhere/else", "not the entry's thread"),
+        ] {
+            let hey = mockHey(status(302, nil, [("Location", location), ("X-Request-Id", "req-1")]), ok())
+            let log = OperationLog()
+            let client = try hey.client(hooks: log)
+            let error = await assertThrows(HeyError.codeAPI, try await client.entries.restoreEntry(entryId: 77))
+            XCTAssertEqual(error?.httpStatus, 302, location)
+            XCTAssertEqual(error?.requestId, "req-1", location)
+            XCTAssertEqual(error?.isRetryable, false, location)
+            XCTAssertTrue(error?.message.contains(says) == true, "\(location): \(String(describing: error?.message))")
+            XCTAssertFalse(error?.message.contains(location) == true, "the Location is not quoted")
+            XCTAssertEqual(hey.requests.count, 1, location)
+            XCTAssertEqual(log.ended, ["Entries.RestoreEntry:api_error"], "the hooks hear the error the caller gets")
+        }
+    }
+
+    func testARestoreNeitherFollowsNorResendsA307() async throws {
+        let hey = mockHey(status(307, nil, [("Location", "/topics/9")]), ok())
+        let client = try hey.client { $0.maxRetries = 3 }
+        let error = await assertThrowsHeyError(try await client.entries.restoreEntry(entryId: 77))
+        XCTAssertEqual(error?.httpStatus, 307)
+        XCTAssertEqual(hey.requests.count, 1)
+    }
+
+    func testASpamMarkIsTheAcknowledgementAloneAndARedirectIsNone() async throws {
+        let acknowledged = mockHey(status(204))
+        try await acknowledged.client().entries.markSpam(entryId: 77)
+        XCTAssertEqual(acknowledged.requests[0].path, "/entries/77/status/spam.json")
+
+        let hey = mockHey(status(302, nil, [("Location", "/messages/77/edit")]), ok())
+        let error = await assertThrowsHeyError(try await hey.client().entries.markSpam(entryId: 77))
+        XCTAssertEqual(error?.httpStatus, 302)
+        XCTAssertEqual(hey.requests.count, 1, "the redirect is not followed")
+    }
+
+    func testSpamRestoreAndHamAreNotResentAfterAFailure() async throws {
+        let hey = mockHey(status(503), status(503), status(503), ok())
+        let client = try hey.client { $0.maxRetries = 3 }
+        _ = await assertThrowsHeyError(try await client.entries.markSpam(entryId: 77))
+        _ = await assertThrowsHeyError(try await client.entries.restoreEntry(entryId: 77))
+        _ = await assertThrowsHeyError(try await client.topics.markHam(topicId: 9))
+        XCTAssertEqual(hey.requests.count, 3, "each is sent once")
+    }
+
+    func testADraftRevisionRedirectedAwaySavedNothing() async throws {
+        for code in [302, 303] {
+            let hey = mockHey(status(code, nil, [("Location", "/topics/9")]), ok())
+            let client = try hey.client()
+            let error = await assertThrows(
+                HeyError.codeAPI,
+                try await client.messages.updateDraft(entryId: 77, draft: DraftContent(subject: "s", content: "c", actingSenderId: 5)))
+            XCTAssertEqual(error?.httpStatus, code)
+            XCTAssertTrue(error?.message.contains("did not save") == true, String(describing: error?.message))
+            XCTAssertEqual(hey.requests.count, 1, "the redirect is not followed")
+        }
+        let saved = mockHey(status(204, nil, [("Location", "/messages/77/edit")]))
+        try await saved.client().messages.updateDraft(entryId: 77, draft: DraftContent(subject: "s", content: "c", actingSenderId: 5))
+        XCTAssertEqual(saved.requests.count, 1)
+    }
+
+    func testAnErrorWhoseBodyBreaksKeepsItsStatus() async throws {
+        for code in [404, 422, 500] {
+            let hey = mockHey(interrupted(code, #"{"error":"#, URLError(.networkConnectionLost)))
+            let error = await assertThrowsHeyError(try await hey.client().topics.get(topicId: 1))
+            XCTAssertEqual(error?.httpStatus, code, "\(code): \(String(describing: error))")
+            XCTAssertNotEqual(error?.code, HeyError.codeNetwork, "\(code)")
+            XCTAssertEqual(error?.responseTooLarge, false, "\(code): a lost body is not one refused for its size")
+        }
+    }
+
+    func testTheRestoredThreadIsReadOnlyOutOfTheThreadAlone() {
+        for location in ["/topics/9", "https://app.hey.com/topics/9", "/topics/9/", "/topics/9?notice=Restored"] {
+            XCTAssertEqual(restoredTopicId(location), 9, location)
+        }
+        for location in [
+            "", "/topics", "/topics/0", "/topics/-1", "/topics/abc", "/topics/9/entries",
+            "/topics/9?expanded_draft=77", "/messages/77/edit", "/accounts/5/family_reactivations/new",
+        ] {
+            XCTAssertNil(restoredTopicId(location), location)
+        }
+    }
+}

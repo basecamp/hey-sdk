@@ -1187,7 +1187,16 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
 
     match case.operation.as_str() {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "RenameTopic" | "GetCollection" | "RestoreEntry" => execute_operation(client, case).await,
+        "RenameTopic" | "GetCollection" => execute_operation(client, case).await,
+        // The restore convenience answers the thread; Go's answers nothing, so the cases read
+        // only whether it went through.
+        "RestoreEntry" => {
+            client
+                .entries()
+                .restore_entry(int64_param(path, "entryId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "UndoSend" => json(serde_json::json!({
             "entry_id": client
                 .topics()

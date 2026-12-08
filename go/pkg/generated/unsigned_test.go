@@ -18,9 +18,10 @@ var (
 	tokenRevocation = RevokeTokenRequestContent{ClientId: "client-1", Token: "token-1"}
 )
 
-// The model marks HEY's token endpoint, and nothing else, unsigned and redirect-free, and
-// the metadata carries what it marks: an ordinary operation read as unsigned would go out
-// without the caller's credentials.
+// The model marks HEY's token endpoint, and nothing else, unsigned, and the metadata carries
+// what it marks: an ordinary operation read as unsigned would go out without the caller's
+// credentials. The token endpoint follows no redirect, nor do the two entry writes whose
+// redirect says what they did or did not do.
 func TestOnlyTheTokenOperationsAreUnsignedOrFollowNoRedirect(t *testing.T) {
 	var unsigned, noRedirect []string
 	for operation, meta := range operationMetadata {
@@ -33,9 +34,10 @@ func TestOnlyTheTokenOperationsAreUnsignedOrFollowNoRedirect(t *testing.T) {
 	}
 	slices.Sort(unsigned)
 	slices.Sort(noRedirect)
-	want := []string{"CreateToken", "RevokeToken"}
-	if !slices.Equal(unsigned, want) || !slices.Equal(noRedirect, want) {
-		t.Errorf("unsigned %v, no-redirect %v; want %v for both", unsigned, noRedirect, want)
+	wantUnsigned := []string{"CreateToken", "RevokeToken"}
+	wantNoRedirect := []string{"CreateToken", "MarkEntrySpam", "RestoreEntry", "RevokeToken"}
+	if !slices.Equal(unsigned, wantUnsigned) || !slices.Equal(noRedirect, wantNoRedirect) {
+		t.Errorf("unsigned %v, no-redirect %v; want %v and %v", unsigned, noRedirect, wantUnsigned, wantNoRedirect)
 	}
 }
 

@@ -114,6 +114,24 @@ class RawWriteBodyTest {
         }
     }
 
+    // An error body cut short is still its status's error: a 404 or a 422 must not read as
+    // the connection dropping.
+    @Test
+    fun anErrorWhoseBodyBreaksKeepsItsStatus() = runTest {
+        for (status in listOf(404, 422, 500)) {
+            val hey = BrokenAnswer(status)
+            val client = hey.client()
+            try {
+                val error = assertFailsWith<HeyException> { client.execute(client.request(Method.GET, "/topics/1")) }
+                assertEquals(status, error.httpStatus, "$status: $error")
+                assertFalse(error is HeyException.Network, "$status: $error")
+                assertFalse(error.responseTooLarge, "$status: a lost body is not one refused for its size")
+            } finally {
+                client.close()
+            }
+        }
+    }
+
     @Test
     fun aRawGetWhoseBodyBreaksStillFails() = runTest {
         val hey = BrokenAnswer()

@@ -141,12 +141,19 @@ func (b *cappedBody) Read(p []byte) (int, error) {
 		return n, b.refuse(fmt.Errorf("%s %s: %w of %d bytes", b.method, b.named, ErrResponseTooLarge, b.limit))
 	}
 	b.remaining -= int64(n)
+	if err != nil && err != io.EOF && b.status != nil {
+		// An error body cut short, by the connection or anything beneath it, is still the
+		// status's error: read bare, the failure would reach the caller with no status, and
+		// a 404 or a 401 would read as a network error.
+		return n, b.refuse(err)
+	}
 	return n, err
 }
 
-// refuse is the error a read past the limit ends with: the refusal itself for a success,
-// and for an error response the status's own *Error with the refusal as its Cause, so
-// errors.As finds the status and errors.Is finds ErrResponseTooLarge.
+// refuse is the error a read past the limit, or an error body's read that fails, ends with:
+// the refusal itself for a success, and for an error response the status's own *Error with
+// the failure as its Cause, so errors.As finds the status and errors.Is finds
+// ErrResponseTooLarge or the read's own error.
 func (b *cappedBody) refuse(cause error) error {
 	if b.status == nil {
 		return cause

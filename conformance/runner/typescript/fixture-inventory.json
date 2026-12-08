@@ -1005,8 +1005,32 @@
       "operation": "UndoTopicSend"
     },
     {
-      "name": "RestoreEntry is sent again after a 503 and stops at its two attempts",
+      "name": "RestoreEntry is not sent again after a 503 under a client allowing retries",
       "operation": "RestoreEntry"
+    },
+    {
+      "name": "Restoring an entry is HEY's redirect to its thread, not followed",
+      "operation": "RestoreEntry"
+    },
+    {
+      "name": "A restore redirected to the draft's editor restored nothing",
+      "operation": "RestoreEntry"
+    },
+    {
+      "name": "A restore redirected to family reactivation restored nothing",
+      "operation": "RestoreEntry"
+    },
+    {
+      "name": "RestoreEntry follows no redirect in the generated operation",
+      "operation": "RestoreEntry"
+    },
+    {
+      "name": "MarkEntrySpam is acknowledged by its 204 alone and follows no redirect",
+      "operation": "MarkEntrySpam"
+    },
+    {
+      "name": "MarkEntrySpam is not sent again after a 503 under a client allowing retries",
+      "operation": "MarkEntrySpam"
     }
   ]
 }

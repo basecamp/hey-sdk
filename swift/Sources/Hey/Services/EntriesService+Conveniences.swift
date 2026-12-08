@@ -1,3 +1,5 @@
+import Foundation
+
 /// A reply, as the reply prefill (``EntriesService/newReply(entryId:)``) hands its parts over.
 public struct ReplyContent: Sendable, Equatable {
     /// The identity the reply goes out as. HEY resolves a reply's sender from the thread and hands
@@ -74,4 +76,94 @@ extension EntriesService {
     private func replyPayload(_ reply: ReplyContent) -> ReplyMessagePayload {
         ReplyMessagePayload(content: reply.content, subject: reply.subject.isEmpty ? nil : reply.subject)
     }
+}
+
+/// Restoring an entry, whose redirect says whether HEY restored it.
+extension EntriesService {
+    /// Restores an entry: active again if it was ever sent or received, a draft otherwise, whatever
+    /// status it is in, and answers the thread HEY says it restored it to. Only the entry's status
+    /// changes, never its topic's: a draft that was its topic's only entry is restored with
+    /// `TopicsService.restore`, which brings back the topic and the draft together.
+    ///
+    /// HEY first sends on an entry Undo Send still holds, as before every entry status change, so
+    /// this calls no send back (`TopicsService.undoTopicSend` does), and a restored draft keeps its
+    /// schedule. It is never sent twice.
+    ///
+    /// HEY answers a restore with a redirect to the entry's thread, `/topics/{id}`, which this takes
+    /// as the answer rather than follow (`restoredTopicId(_:)`). The generated `restore(entryId:)`
+    /// follows no redirect, so every answer HEY gives it is an error carrying the 3xx, a restore's
+    /// included.
+    ///
+    /// - Throws: `HeyError.api` whose `httpStatus` is the redirect's for any other redirect, HEY
+    ///   restoring nothing: one to the draft's editor when it could not hand a held message to
+    ///   delivery (the message is still held), one to the family reactivation page when the
+    ///   account's family organizer has to reactivate it.
+    @discardableResult
+    public func restoreEntry(entryId: Int) async throws -> Int {
+        var operation = try client.operation(Routes.restoreEntry, [entryId])
+        operation.resourceId(entryId)
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        return try await client.asOperation(operation.info) {
+            let response = try await client.execute(operation)
+            if let location = redirectLocation(response), let topicId = restoredTopicId(location) {
+                return topicId
+            }
+            throw entryWriteRedirected(
+                response, entryId: entryId, flushes: true, done: "restored",
+                otherwise: "HEY answered with a redirect that is not the entry's thread, so nothing is known to be restored")
+        }
+    }
+}
+
+/// The thread a restore's redirect names, for a caller holding that `Location`: `/topics/{id}`,
+/// the thread alone, is a restore, and anything else answers nil. A thread with a draft expanded in
+/// it (`?expanded_draft=`) is where HEY sends a draft it could not send.
+public func restoredTopicId(_ location: String) -> Int? {
+    guard let components = locationComponents(location),
+          !(components.queryItems ?? []).contains(where: { $0.name == "expanded_draft" })
+    else { return nil }
+    let segments = pathSegments(components)
+    guard segments.count == 2, segments[0] == "topics", let id = Int(segments[1]), id > 0 else { return nil }
+    return id
+}
+
+/// The `Location` of a redirect HEY answered with; nil for any other answer.
+func redirectLocation(_ response: Response) -> String? {
+    (300...399).contains(response.status) ? response.header("Location") : nil
+}
+
+/// The error for a redirect HEY answered an entry write with in place of making it. `flushes` says
+/// the write first sends what Undo Send holds, so a redirect to the draft's editor is that send
+/// failing; `done` says in the past tense what the write would have done, and `otherwise` is the
+/// message for a redirect with no reading. The redirect's own status is the error's, and the
+/// `Location` is not quoted.
+func entryWriteRedirected(_ response: Response, entryId: Int, flushes: Bool, done: String, otherwise: String) -> HeyError {
+    let segments = redirectLocation(response).flatMap(locationComponents).map(pathSegments) ?? []
+    let message: String
+    if flushes, segments == ["messages", String(entryId), "edit"] {
+        message = "HEY could not send the message Undo Send holds for entry \(entryId), so nothing was \(done); the message is still held"
+    } else if segments.count == 4, segments[0] == "accounts", segments[2] == "family_reactivations", segments[3] == "new" {
+        message = "the account is inactive until its family organizer reactivates it, so nothing was \(done)"
+    } else {
+        message = otherwise
+    }
+    return .api(
+        message: message, httpStatus: response.status, retryable: false,
+        detail: ErrorDetail(requestId: response.header("X-Request-Id")))
+}
+
+/// A `Location`, often a path rather than a whole URL, read against a base that stands for wherever
+/// it came from: only its path and query are looked at.
+private func locationComponents(_ location: String) -> URLComponents? {
+    guard let base = URL(string: "https://hey.invalid/"), let target = resolveReference(base, location) else { return nil }
+    return URLComponents(url: target, resolvingAgainstBaseURL: true)
+}
+
+private func pathSegments(_ components: URLComponents) -> [String] {
+    var path = Substring(components.percentEncodedPath)
+    while path.hasPrefix("/") { path.removeFirst() }
+    while path.hasSuffix("/") { path.removeLast() }
+    return path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
 }

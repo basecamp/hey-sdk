@@ -3068,7 +3068,7 @@ func TestContactsService_BundleAndUnbundle(t *testing.T) {
 func TestContactsService_Screen(t *testing.T) {
 	client := newRequestTestClient(t, "PATCH", "/contacts/%s/clearance.json", func(t *testing.T, r *http.Request) {
 		t.Helper()
-		if body := requestBody(t, r); body["status"] != ClearanceDenied {
+		if body := requestBody(t, r); body["status"] != string(ClearanceDenied) {
 			t.Errorf("expected status denied, got %v", body["status"])
 		}
 	}, 204, "")

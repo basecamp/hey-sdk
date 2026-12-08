@@ -306,10 +306,12 @@ structure heyLenientSuccess {}
 structure heyUnsigned {}
 
 /// Marks an operation that follows no redirect: a 3xx is the answer, an error carrying its
-/// status, and nothing goes to the Location. The body of such an operation carries secrets — an
-/// authorization code and its verifier, a refresh token, a token to revoke — that a 307 or 308
-/// would carry wherever it points, and an endpoint that never redirects has nothing to send
-/// there. The 3xx's own body is not read.
+/// status, and nothing goes to the Location. Two kinds of operation take it. One whose body
+/// carries secrets — an authorization code and its verifier, a refresh token, a token to
+/// revoke — that a 307 or 308 would carry wherever it points, from an endpoint that never
+/// redirects. And a write whose redirect says what it did or did not do, where the page it
+/// points to says nothing more and reading it would report a write HEY refused as one it
+/// made (RestoreEntry, MarkEntrySpam). The 3xx's own body is not read.
 /// Emits x-hey-no-redirect extension to OpenAPI for SDK code generators.
 /// behavior-model.json carries it as `no_redirect`.
 @trait(selector: "operation")

@@ -574,7 +574,13 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
     val body = case.requestBody
     return when (case.operation) {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "RenameTopic", "GetCollection", "RestoreEntry" -> executeOperation(client, case)
+        "RenameTopic", "GetCollection" -> executeOperation(client, case)
+        // The restore convenience answers the thread; Go's answers nothing, so the cases read
+        // only whether it went through.
+        "RestoreEntry" -> {
+            client.entries.restoreEntry(path.int64("entryId"))
+            Outcome.Unit
+        }
         "UndoSend" -> asJson(mapOf("entry_id" to client.topics.undoTopicSend(path.int64("topicId"))))
         "ListBoxes" -> page(client, client.boxes.list(), case.followsNextPage)
         "GetWorkflowStage" -> asJson(client.workflows.stage(path.int64("workflowId"), path.int64("stageId")))

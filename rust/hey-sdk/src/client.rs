@@ -1487,6 +1487,16 @@ impl Client {
                 .await;
         }
 
+        // A redirect the route takes for its answer is answered by its status and Location,
+        // so its body goes unread: one cut off or past the cap would otherwise report a write
+        // that went through as failed, and an undo sent again calls back the next held message.
+        // It comes before the refusal below: a convenience over a route that follows no
+        // redirect (RestoreEntry) captures the 302 or 303 to read where it points, and
+        // capturing follows nothing either.
+        if status.is_redirection() && operation.empty_on.contains(&status.as_u16()) {
+            return Ok(Response::unread_redirect(status, headers, final_url));
+        }
+
         // A route that follows no redirect takes the 3xx for its answer, an error with its
         // status, and reads nothing it carries: the body is no answer to the request.
         if refused_redirect(operation, status) {
@@ -1496,13 +1506,6 @@ impl Client {
                 &headers,
                 &[],
             ));
-        }
-
-        // A redirect the route takes for its answer is answered by its status and Location,
-        // so its body goes unread: one cut off or past the cap would otherwise report a write
-        // that went through as failed, and an undo sent again calls back the next held message.
-        if status.is_redirection() && operation.empty_on.contains(&status.as_u16()) {
-            return Ok(Response::unread_redirect(status, headers, final_url));
         }
 
         let bound = self.buffer_bound(operation);

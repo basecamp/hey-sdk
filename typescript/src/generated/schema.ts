@@ -1149,11 +1149,12 @@ export interface paths {
         };
         get?: never;
         /**
-         * @description Restore an entry from the trash (Entries::StatusController#active): a trashed draft
-         *     becomes a draft again, and a trashed message that had been sent or received returns to
-         *     its thread. An entry that is not in the trash is left as it is, so asking twice is
-         *     harmless. HEY first delivers an entry Undo Send still holds, as its other status changes
-         *     do, so this is not a way to call a send back (UndoTopicSend is).
+         * @description Restore an entry: HEY makes it active again if it was ever sent or received, and a draft
+         *     otherwise, whatever status it is in. A trashed message returns to its thread and a
+         *     trashed draft is a draft again; an entry in spam comes back the same way, and a message
+         *     coming back active is entered into its thread again as when it first arrived, which can
+         *     approve the people it was addressed to. HEY changes the entry's status, not its
+         *     thread's.
          *
          *     The entry alone is restored, never its topic. A draft that was the only entry of its
          *     topic took the topic to the trash with it (DeleteDraft), and restoring just the entry
@@ -1162,12 +1163,22 @@ export interface paths {
          *     This operation is for a draft trashed out of a thread that stayed, which RestoreTopic
          *     leaves in the trash.
          *
-         *     HEY answers with a redirect and no body, 303 to the entry's topic. A generated client
-         *     follows it and reads the thread; Go's wrapper takes the redirect as the answer.
-         *     TypeScript's client follows no redirect: there the 303 arrives as an error whose status
-         *     is 303, and that status is the restore having gone through. A scoped token needs write,
-         *     and send as well when the draft is scheduled to send, since a draft keeps its schedule
-         *     in the trash.
+         *     Open-world, on two counts. Before it changes anything HEY sends on an entry Undo Send
+         *     still holds, as it does before every entry status change, so this is not a way to call a
+         *     send back (UndoTopicSend is); the delivery makes the thread active. And a draft keeps its
+         *     schedule in the trash, so a restored scheduled draft goes when it comes due; a scoped
+         *     token needs send for that, as well as write. Not resent after a failure, as no open-world
+         *     write is.
+         *
+         *     HEY answers a restore with a redirect and no body, 302 or 303 to the entry's thread,
+         *     /topics/{topicId}. It answers with other redirects when it restored nothing: to the
+         *     draft's editor (/messages/{entryId}/edit) when it could not hand a message Undo Send
+         *     holds to delivery, which it keeps holding, and to the family reactivation page when the
+         *     account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+         *     is an error carrying its status; only a redirect to /topics/{topicId}, the thread alone,
+         *     is the restore. The Go, Rust, Kotlin and Swift conveniences read the Location and answer
+         *     a restore or an error that says which; TypeScript's error carries the Location for a
+         *     redirect on the API's origin.
          */
         put: operations["RestoreEntry"];
         post?: never;
@@ -1185,7 +1196,25 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Mark an entry as spam. Denies the sender when every thread from them is already spam. */
+        /**
+         * @description Mark an entry as spam. The whole thread goes to spam with it. When the thread was
+         *     active, HEY also drops every mail-analysis exception its sender had earned, so their mail
+         *     is flagged again as it was before anyone vouched for it; marking the thread not spam
+         *     (MarkTopicHam) stores at most this thread's exception again, never the others, so this is
+         *     destructive. The sender is screened out for the acting user when every thread from them
+         *     that the user can see is spam.
+         *
+         *     Open-world: before it changes anything HEY sends on an entry Undo Send still holds, as it
+         *     does before every entry status change, so marking a message the caller has just sent
+         *     delivers it now rather than calling it back (UndoTopicSend calls a send back). Not resent
+         *     after a failure, as no open-world write is.
+         *
+         *     HEY acknowledges the mark with 204 and no body, and only that. When it cannot hand the
+         *     held message to delivery, it marks nothing, keeps holding the message, and answers a
+         *     redirect to the draft's editor (/messages/{entryId}/edit); an account whose family
+         *     organizer has to reactivate it is answered with a redirect too. Neither is a mark, so this
+         *     follows no redirect: a 3xx is an error carrying its status.
+         */
         put: operations["MarkEntrySpam"];
         post?: never;
         delete?: never;
@@ -2097,7 +2126,19 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Mark a spam topic as ham. Every other spam topic from the same sender is hammed too. */
+        /**
+         * @description Mark a topic as not spam. HEY makes the thread active from whatever status it is in, the
+         *     trash included, approves its sender for everyone who can see it, and releases every other
+         *     spam thread from that sender that the caller can see. A thread already active is left as
+         *     it is. Marking a thread that was spam can also excuse its sender from the mail-analysis
+         *     warnings this message raised, so later mail from them is not flagged the same way.
+         *
+         *     Open-world: a thread brought out of the trash can hold a draft scheduled to send, which
+         *     HEY holds back only while its thread is in the trash, so the draft goes when it comes
+         *     due. Not resent after a failure, as no open-world write is. Not destructive: marking the
+         *     thread spam again (MarkEntrySpam) puts it back, and screening the sender out reverses the
+         *     approval.
+         */
         put: operations["MarkTopicHam"];
         post?: never;
         delete?: never;
@@ -2143,7 +2184,9 @@ export interface paths {
          *     the message: the caller's last delayed entry on the topic, which need not be the one a
          *     caller has in mind when two were sent to one thread within the delay. A reply that broke
          *     out into a thread of its own is called back on that thread, the one SentMessage's
-         *     topic_id names, and returns to the thread it answered.
+         *     topic_id names. It goes back to the thread it answered while the caller can still see that
+         *     thread, and the breakout thread is deleted once that leaves it empty; otherwise it stays a
+         *     draft on the breakout thread.
          *
          *     HEY answers a success with a redirect and no body, 303 to the draft: /messages/{entryId}/edit
          *     for a new message, /topics/{topicId}?expanded_draft={entryId} for a reply. That Location
