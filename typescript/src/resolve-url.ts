@@ -83,7 +83,8 @@ function isDigit(c: number): boolean {
 }
 
 function allASCIIDigits(s: string): boolean {
-  for (let i = 0; i < s.length; i++) if (!isDigit(s.charCodeAt(i))) return false;
+  for (let i = 0; i < s.length; i++)
+    if (!isDigit(s.charCodeAt(i))) return false;
   return true;
 }
 
@@ -115,11 +116,15 @@ function validPort(p: string): boolean {
 function validHost(h: string): boolean {
   if (h === "") return false;
   for (const label of h.split(".")) {
-    if (label === "" || label.startsWith("-") || label.endsWith("-")) return false;
+    if (label === "" || label.startsWith("-") || label.endsWith("-"))
+      return false;
     for (let i = 0; i < label.length; i++) {
       const c = label.charCodeAt(i);
       const ok =
-        (c >= 0x61 && c <= 0x7a) || (c >= 0x41 && c <= 0x5a) || isDigit(c) || c === 0x2d;
+        (c >= 0x61 && c <= 0x7a) ||
+        (c >= 0x41 && c <= 0x5a) ||
+        isDigit(c) ||
+        c === 0x2d;
       if (!ok) return false;
     }
   }
@@ -166,12 +171,16 @@ function isLocalHost(host: string): boolean {
 
 /** An origin with its scheme and host lowercased and its port always written. */
 function originKey({ scheme, host, port }: Authority): string {
-  const p = port === "" ? (scheme === "https" ? "443" : "80") : String(Number(port));
+  const p =
+    port === "" ? (scheme === "https" ? "443" : "80") : String(Number(port));
   return `${scheme}://${asciiLower(host)}:${p}`;
 }
 
 /** acceptedOrigins: the base URL's origin and the caller's origins, each validated. */
-function acceptedOrigins(baseUrl: string, extra: readonly string[]): Set<string> {
+function acceptedOrigins(
+  baseUrl: string,
+  extra: readonly string[],
+): Set<string> {
   const accepted = new Set<string>();
   const base = splitAuthority(baseUrl);
   if (base) accepted.add(originKey(base));
@@ -198,7 +207,12 @@ function acceptedOrigins(baseUrl: string, extra: readonly string[]): Set<string>
 
 /** An integer label: ASCII digits, no leading zero, 1 to 2^53 - 1. */
 function parseId(s: string): number | undefined {
-  if (s === "" || s.length > 16 || s.charCodeAt(0) === 0x30 || !allASCIIDigits(s))
+  if (
+    s === "" ||
+    s.length > 16 ||
+    s.charCodeAt(0) === 0x30 ||
+    !allASCIIDigits(s)
+  )
     return undefined;
   const n = Number(s);
   return Number.isSafeInteger(n) && n <= MAX_RESOLVED_ID ? n : undefined;
@@ -206,7 +220,8 @@ function parseId(s: string): number | undefined {
 
 /** A date label: YYYY-MM-DD naming a real proleptic Gregorian date in years 0001 to 9999. */
 function parseDate(s: string): string | undefined {
-  if (s.length !== 10 || s.charAt(4) !== "-" || s.charAt(7) !== "-") return undefined;
+  if (s.length !== 10 || s.charAt(4) !== "-" || s.charAt(7) !== "-")
+    return undefined;
   const ys = s.slice(0, 4);
   const ms = s.slice(5, 7);
   const ds = s.slice(8, 10);
@@ -216,7 +231,9 @@ function parseDate(s: string): string | undefined {
   const d = Number(ds);
   if (y < 1 || m < 1 || m > 12 || d < 1) return undefined;
   const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]!;
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][
+    m - 1
+  ]!;
   return d <= days ? s : undefined;
 }
 
@@ -242,7 +259,10 @@ function matchPath(
     if (value === undefined) return undefined;
     values.set(name, value);
   }
-  return route.labels.map((l) => ({ name: l.name, value: values.get(l.name)! }));
+  return route.labels.map((l) => ({
+    name: l.name,
+    value: values.get(l.name)!,
+  }));
 }
 
 /** Steps 1 to 7. */
@@ -336,9 +356,14 @@ export function resolveUrl(
 ): ResolvedUrl {
   // Only an omitted value defaults: a JavaScript caller's null is a malformed argument, and
   // a malformed origins argument is refused before the URL is read (step 0).
-  if (options !== undefined && (typeof options !== "object" || options === null))
+  if (
+    options !== undefined &&
+    (options === null ||
+      (typeof options !== "object" && typeof options !== "function"))
+  )
     throw new HeyError("usage", "resolver options must be an object");
-  const origins = options?.origins === undefined ? [] : options.origins;
+  const given = options?.origins; // read once: a getter answers one value
+  const origins = given === undefined ? [] : given;
   if (!Array.isArray(origins))
     throw new HeyError("usage", "resolver origins must be an array of strings");
   return resolve(url, acceptedOrigins(baseUrl, origins));

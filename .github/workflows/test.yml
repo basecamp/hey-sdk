@@ -45,8 +45,10 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      # -count=1: the URL resolver's vectors sit outside the module, and a cached pass
+      # would survive an edit to them.
       - name: Test
-        run: go test -v ./...
+        run: go test -count=1 -v ./...
 
       - name: Check service layer drift
         run: ../scripts/check-service-drift.sh
