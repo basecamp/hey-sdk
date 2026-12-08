@@ -94,7 +94,7 @@ private let formWrites: [FormWrite] = [
         successStatus: 303, success: "/world/lists/david@example.com/imports/12", elsewhere: ["/world/lists/david@example.com/imports/new"]),
     FormWrite(
         name: "World.publish", call: { _ = try await $0.world.publish(subject: "Hello", content: "World") }, successStatus: 303,
-        success: "/world/posts/a1b2c3d4", elsewhere: ["/messages/5/edit", "/topics/5?expanded_draft=6"]),
+        success: "/world/posts/a1b2c3d4", elsewhere: ["/messages/5/edit", "/topics/5?expanded_draft=6", "/world/posts/new", "/world/posts/A1B2C3D4"]),
     FormWrite(
         name: "CalendarEvents.create", call: { _ = try await $0.calendarEvents.create(params: createParams) }, successStatus: 201, success: nil,
         elsewhere: ["/calendar/events/99"]),
@@ -341,6 +341,25 @@ final class FormSuccessTests: XCTestCase {
         for (location, matches) in cases {
             XCTAssertEqual(imports.matches(status: 302, location: location), matches, location)
         }
+    }
+
+    func testAHexSegmentIsOneOrMoreLowercaseHexadecimalDigits() {
+        let posts = FormSuccess.redirectsTo("/world/posts/{hex}")
+        let cases: [(String, Bool)] = [
+            ("/world/posts/a1b2c3d4", true),
+            ("/world/posts/0", true),
+            ("/world/posts/deadbeef/", true),
+            ("/world/posts/new", false),
+            ("/world/posts/A1B2C3D4", false),
+            ("/world/posts/a1b2c3dg", false),
+            ("/world/posts/", false),
+            ("/world/posts/a1b2/edit", false),
+            ("/world/posts/%7Bhex%7D", false),
+        ]
+        for (location, matches) in cases {
+            XCTAssertEqual(posts.matches(status: 303, location: location), matches, location)
+        }
+        XCTAssertTrue(FormSuccess.redirectsToExactly("world", "posts", "{hex}").matches(status: 303, location: "/world/posts/%7Bhex%7D"), "a caller's value is never the wildcard")
     }
 
     func testACallersValueIsMatchedLiterally() {

@@ -32,7 +32,8 @@ class WorldService(client: HeyClient) : BaseService(client) {
     /**
      * Writes a HEY World post by sending a message to [WORLD_ADDRESS], and answers the post's
      * token — the handle [updatePost] and [deletePost] take. HEY answers a publish with a
-     * redirect to the post, `/world/posts/{token}`, which is the success and is not followed.
+     * redirect to the post, `/world/posts/{token}`, which is the success and is not followed;
+     * the token is HEY's lowercase hex (`SecureRandom.hex`), so `/world/posts/new` is no post.
      * Any other answer, including a redirect to a draft HEY kept unsent or to an account page
      * (HEY's account guards send a write to an account page before it runs), is a
      * [HeyException.Api] carrying the status and request id.
@@ -57,7 +58,7 @@ class WorldService(client: HeyClient) : BaseService(client) {
             operation.quiet()
             // The token is the post's own segment: the check has already read the Location as
             // `/world/posts/{token}`.
-            client.submitForm(operation, FormSuccess.redirectsTo("/world/posts/*")) { response ->
+            client.submitForm(operation, FormSuccess.redirectsTo("/world/posts/{hex}")) { response ->
                 redirectSegments(response.header("Location").orEmpty()).orEmpty().last()
             }
         }

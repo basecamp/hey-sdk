@@ -39,8 +39,9 @@ func answersDocument() formSuccess {
 }
 
 // redirectsTo is the formSuccess of a write HEY answers with a 302 or 303 to one of paths,
-// written as templates: a "*" segment stands for any one non-empty segment and a "#" segment
-// for a positive integer. Only the path is compared: the origin is not, and neither is the
+// written as templates: a "*" segment stands for any one non-empty segment, a "#" segment
+// for a positive integer, and a "{hex}" segment for lowercase hexadecimal digits (a World
+// post's token). Only the path is compared: the origin is not, and neither is the
 // query string, so a native app's notice parameters still match. A trailing slash is ignored.
 // A template holds only the SDK's own text and integer ids; a value the caller supplied goes
 // through redirectsToExactly, so it is never read as a wildcard.
@@ -48,7 +49,7 @@ func redirectsTo(paths ...string) formSuccess {
 	destinations := make([][]pathSegment, len(paths))
 	for i, path := range paths {
 		for _, text := range pathSegments(path) {
-			destinations[i] = append(destinations[i], pathSegment{text: text, literal: text != "*" && text != "#"})
+			destinations[i] = append(destinations[i], pathSegment{text: text, literal: text != "*" && text != "#" && text != "{hex}"})
 		}
 	}
 	return formSuccess{destinations: destinations}
@@ -116,6 +117,10 @@ func segmentsMatch(pattern []pathSegment, segments []string) bool {
 			if got == "" {
 				return false
 			}
+		case want.text == "{hex}":
+			if !isLowerHex(got) {
+				return false
+			}
 		default:
 			id, err := strconv.ParseInt(got, 10, 64)
 			if err != nil || id <= 0 {
@@ -179,4 +184,16 @@ func checkRedirectAnswer(resp *http.Response, want formSuccess) error {
 		RequestID:  resp.Header.Get("X-Request-Id"),
 	}, want)
 	return err
+}
+
+func isLowerHex(segment string) bool {
+	if segment == "" {
+		return false
+	}
+	for _, r := range segment {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+			return false
+		}
+	}
+	return true
 }

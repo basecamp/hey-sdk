@@ -18,8 +18,8 @@ public final class WorldService: BaseService, @unchecked Sendable {
 
     /// Writes a HEY World post by sending a message to ``worldAddress``, and answers the post's
     /// token — the handle ``updatePost(token:subject:content:)`` and ``deletePost(token:)`` take.
-    /// HEY answers a publish with a redirect to the post, `/world/posts/{token}`, which is the
-    /// success and is not followed. Any other answer, a redirect to a draft HEY kept unsent or to an
+    /// HEY answers a publish with a redirect to the post, `/world/posts/{token}`, where the token is
+    /// lowercase hexadecimal, which is the success and is not followed. Any other answer, a redirect to a draft HEY kept unsent or to an
     /// account page included (HEY's account guards send a write to one before it runs), is an API
     /// error carrying the status and request id.
     public func publish(subject: String, content: String) async throws -> String {
@@ -28,7 +28,7 @@ public final class WorldService: BaseService, @unchecked Sendable {
         // sender lookup that fails ends the publish the hooks heard start, with that failure.
         return try await client.asOperation(info) {
             let senderId = try await client.defaultSenderId(quiet: true)
-            var operation = client.form(.post, "/messages", success: .redirectsTo("/world/posts/*"))
+            var operation = client.form(.post, "/messages", success: .redirectsTo("/world/posts/{hex}"))
             operation.info = info
             operation.form([
                 ("acting_sender_id", String(senderId)),

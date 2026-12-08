@@ -61,7 +61,8 @@ impl<'a> World<'a> {
     /// post's token — the handle [`World::update_post`] and [`World::delete_post`] take.
     ///
     /// HEY answers a publish with a redirect to the post, `/world/posts/{token}`, which is the
-    /// success and is not followed; the token is that path's last segment. Any other answer,
+    /// success and is not followed; the token is that path's last segment, lowercase
+    /// hexadecimal as HEY makes it, so `/world/posts/new` is no publish. Any other answer,
     /// a redirect to a draft HEY kept unsent or to an account page included (HEY's account
     /// guards send a write to an account page before it runs), is an API error carrying the
     /// status and request id.
@@ -88,7 +89,7 @@ impl<'a> World<'a> {
                         .client
                         .submit_form_quietly(
                             operation,
-                            &FormSuccess::redirects_to(&[&format!("{POST_PATH}*")]),
+                            &FormSuccess::redirects_to(&[&format!("{POST_PATH}{{hex}}")]),
                         )
                         .await?;
                     // The success matched `/world/posts/*`, so its last segment is the token.

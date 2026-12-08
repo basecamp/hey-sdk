@@ -34,15 +34,16 @@ internal class FormSuccess private constructor(
 
         /**
          * The success of a write HEY answers with a 302 or 303 to one of [paths], written as
-         * templates: a `*` segment stands for any one non-empty segment and a `#` segment for a
-         * positive integer. Only the path is compared: the origin is not, and neither is the
+         * templates: a `*` segment stands for any one non-empty segment, a `#` segment for a
+         * positive integer, and a `{hex}` segment for one or more lowercase hexadecimal digits
+         * (a World post's token). Only the path is compared: the origin is not, and neither is the
          * query string, so a native app's notice parameters still match. A trailing slash is
          * ignored. A template holds only the SDK's own text and integer ids; a value the caller
          * supplied goes through [redirectsToExactly], so it is never read as a wildcard.
          */
         fun redirectsTo(vararg paths: String): FormSuccess = FormSuccess(
             document = false,
-            destinations = paths.map { path -> pathSegments(path).map { PathSegment(it, literal = it != "*" && it != "#") } },
+            destinations = paths.map { path -> pathSegments(path).map { PathSegment(it, literal = it !in WILDCARDS) } },
         )
 
         /** The success of a write HEY answers with a 302 or 303 to the one path whose segments are [segments], each matched literally. */
@@ -51,7 +52,16 @@ internal class FormSuccess private constructor(
     }
 }
 
-/** One segment of a destination: a wildcard (`*` for any one non-empty segment, `#` for a positive integer) or a literal that must match exactly. */
+/** The template segments [FormSuccess.redirectsTo] reads as wildcards rather than literals. */
+private val WILDCARDS = setOf("*", "#", "{hex}")
+
+/** Lowercase hexadecimal digits, one or more, as HEY's `SecureRandom.hex` writes them. */
+private val LOWER_HEX = Regex("[0-9a-f]+")
+
+/**
+ * One segment of a destination: a wildcard (`*` for any one non-empty segment, `#` for a
+ * positive integer, `{hex}` for lowercase hexadecimal digits) or a literal that must match exactly.
+ */
 private class PathSegment(val text: String, val literal: Boolean)
 
 private fun pathSegments(path: String): List<String> = path.trim('/').split('/')
@@ -62,6 +72,7 @@ private fun segmentsMatch(pattern: List<PathSegment>, segments: List<String>): B
         when {
             want.literal -> got == want.text
             want.text == "*" -> got.isNotEmpty()
+            want.text == "{hex}" -> LOWER_HEX.matches(got)
             else -> (got.toLongOrNull() ?: 0) > 0
         }
     }

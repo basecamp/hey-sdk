@@ -117,8 +117,14 @@ pub use world::WORLD_ADDRESS;
 /// operation.form(&[("workflow[name]", "Launch")]);
 /// let answered = client.send_form(operation).await?;
 /// let expected = format!("/workflows/{workflow_id}");
-/// let landed = answered.location.as_deref().unwrap_or_default();
-/// if landed.split('?').next() != Some(expected.as_str()) {
+/// // HEY's Location is often absolute (https://app.hey.com/workflows/8801), sometimes a bare
+/// // path: resolve it against the account's origin and compare only the path.
+/// let landed = answered
+///     .location
+///     .as_deref()
+///     .and_then(|location| url::Url::parse("https://app.hey.com/").ok()?.join(location).ok());
+/// let path = landed.as_ref().map(|url| url.path().trim_end_matches('/'));
+/// if path != Some(expected.as_str()) {
 ///     return Err(hey_sdk::Error::api(answered.status.as_u16(), "the rename was not confirmed"));
 /// }
 /// # Ok(())

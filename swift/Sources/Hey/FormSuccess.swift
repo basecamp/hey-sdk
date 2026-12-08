@@ -20,7 +20,8 @@ struct FormSuccess: Sendable, Equatable {
     let destinations: [[PathSegment]]
 
     /// One segment of a destination: a wildcard (`*` for any one non-empty segment, `#` for a
-    /// positive integer) or a literal that must match exactly.
+    /// positive integer, `{hex}` for one or more lowercase hexadecimal digits) or a literal that
+    /// must match exactly.
     struct PathSegment: Sendable, Equatable {
         let text: String
         let literal: Bool
@@ -32,7 +33,8 @@ struct FormSuccess: Sendable, Equatable {
     }
 
     /// The success of a write HEY answers with a 302 or 303 to one of `templates`: a `*` segment
-    /// stands for any one non-empty segment and a `#` segment for a positive integer. Only the
+    /// stands for any one non-empty segment, a `#` segment for a positive integer, and a `{hex}`
+    /// segment for one or more lowercase hexadecimal digits (`[0-9a-f]+`, a HEY World post token). Only the
     /// path is compared: the origin is not, and neither is the query string, so a native app's
     /// notice parameters still match. A trailing slash is ignored. A template holds only the SDK's
     /// own text and integer ids; a value the caller supplied goes through
@@ -41,7 +43,7 @@ struct FormSuccess: Sendable, Equatable {
         FormSuccess(
             document: false,
             destinations: templates.map { template in
-                formPathSegments(template).map { PathSegment(text: $0, literal: $0 != "*" && $0 != "#") }
+                formPathSegments(template).map { PathSegment(text: $0, literal: !wildcards.contains($0)) }
             })
     }
 
@@ -63,9 +65,18 @@ struct FormSuccess: Sendable, Equatable {
         return zip(pattern, segments).allSatisfy { want, got in
             if want.literal { return got == want.text }
             if want.text == "*" { return !got.isEmpty }
+            if want.text == "{hex}" { return isLowerHex(got) }
             return got.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) } && (Int64(got) ?? 0) > 0
         }
     }
+}
+
+/// The template segments that are not literals.
+private let wildcards: Set<String> = ["*", "#", "{hex}"]
+
+/// Whether `text` is one or more lowercase hexadecimal digits, `[0-9a-f]+`.
+func isLowerHex(_ text: String) -> Bool {
+    !text.isEmpty && text.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) || (UInt8(ascii: "a")...UInt8(ascii: "f")).contains($0) }
 }
 
 /// A path as segments: the slashes at either end trimmed, then split on `/`, keeping an empty

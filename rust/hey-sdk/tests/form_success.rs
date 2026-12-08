@@ -285,7 +285,12 @@ fn form_writes() -> Vec<FormWrite> {
             call: call!(|c| c.world().publish("Hello", "World").await),
             success_status: 303,
             success: Some("/world/posts/a1b2c3d4"),
-            elsewhere: &["/messages/5/edit", "/topics/5?expanded_draft=6"],
+            elsewhere: &[
+                "/messages/5/edit",
+                "/topics/5?expanded_draft=6",
+                "/world/posts/new",
+                "/world/posts/A1B2C3D4",
+            ],
             refusals_only: false,
         },
         FormWrite {

@@ -98,7 +98,7 @@ func formWrites() []formWrite {
 		{"World.Publish", func(c *Client) error {
 			_, err := c.World().Publish(ctx, "Hello", "World")
 			return err
-		}, 303, "/world/posts/a1b2c3d4", []string{"/messages/5/edit", "/topics/5?expanded_draft=6"}, false},
+		}, 303, "/world/posts/a1b2c3d4", []string{"/messages/5/edit", "/topics/5?expanded_draft=6", "/world/posts/new", "/world/posts/A1B2C3D4"}, false},
 		{"Publications.Create", func(c *Client) error {
 			_, err := c.Publications().Create(ctx, 41)
 			return err

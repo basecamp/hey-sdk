@@ -99,7 +99,7 @@ class FormWritesTest {
         ) { it.timeTracks.updateCategory(31, "Deep work") },
         FormWrite("TimeTracks.deleteCategory", "TimeTracks.DeleteTimeTrackCategory", see("/calendar/time_tracks/categories"), listOf("/calendar/time_tracks/categories/31")) { it.timeTracks.deleteCategory(31) },
         FormWrite(
-            "World.publish", "World.PublishWorldPost", see("/world/posts/a1b2c3d4"), listOf("/world/posts", "/messages/12/edit"),
+            "World.publish", "World.PublishWorldPost", see("/world/posts/a1b2c3d4"), listOf("/world/posts", "/messages/12/edit", "/world/posts/new", "/world/posts/A1B2C3D4"),
             before = listOf(ok(IDENTITY)),
         ) { it.world.publish("Hello", "World") },
         FormWrite("World.updatePost", "World.UpdateWorldPost", see("/world/posts/a1b2c3d4"), listOf("/world/posts/ffffffff")) { it.world.updatePost("a1b2c3d4", "Hello", "") },
@@ -280,8 +280,24 @@ class FormWritesTest {
     }
 
     @Test
+    fun aHexSegmentIsLowercaseHexadecimalDigits() {
+        val post = FormSuccess.redirectsTo("/world/posts/{hex}")
+        mapOf(
+            "/world/posts/a1b2c3d4" to true,
+            "/world/posts/0" to true,
+            "https://app.hey.com/world/posts/ffffffff/?welcome=1" to true,
+            "/world/posts/new" to false,
+            "/world/posts/A1B2C3D4" to false,
+            "/world/posts/a1b2-c3d4" to false,
+            "/world/posts/" to false,
+            "/world/posts/a1b2c3d4/edit" to false,
+        ).forEach { (location, ok) -> assertEquals(ok, post.matches(303, location), location) }
+        assertTrue(FormSuccess.redirectsTo("/world/posts/{hex}").matches(303, "/world/posts/%61%62"), "the path is decoded first: %61%62 is ab")
+    }
+
+    @Test
     fun aCallersValueIsMatchedLiterally() {
-        for (token in listOf("*", "#")) {
+        for (token in listOf("*", "#", "{hex}")) {
             val exact = FormSuccess.redirectsToExactly("world", "posts", token)
             assertFalse(exact.matches(303, "/world/posts/a1b2c3d4"), "a token of $token matches only itself")
             assertTrue(exact.matches(303, "/world/posts/" + encodePathSegment(token)), "a token of $token matches itself")

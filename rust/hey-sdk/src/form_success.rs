@@ -40,6 +40,8 @@ enum Segment {
     Any,
     /// `#`: a positive integer.
     Id,
+    /// `{hex}`: one or more lowercase hexadecimal digits, as a World post token.
+    Hex,
 }
 
 impl FormSuccess {
@@ -52,8 +54,8 @@ impl FormSuccess {
     }
 
     /// The success of a write HEY answers with a 302 or 303 to one of `paths`, written as
-    /// templates: a `*` segment stands for any one non-empty segment and a `#` segment for a
-    /// positive integer. Only the path is compared: the origin is not, and neither is the
+    /// templates: a `*` segment stands for any one non-empty segment, a `#` segment for a
+    /// positive integer, and a `{hex}` segment for one or more lowercase hexadecimal digits. Only the path is compared: the origin is not, and neither is the
     /// query string, so a native app's notice parameters still match. A trailing slash is
     /// ignored. A template holds only the SDK's own text and integer ids; a value the caller
     /// supplied goes through [`FormSuccess::redirects_to_exactly`], so it is never read as a
@@ -69,6 +71,7 @@ impl FormSuccess {
                         .map(|text| match text {
                             "*" => Segment::Any,
                             "#" => Segment::Id,
+                            "{hex}" => Segment::Hex,
                             literal => Segment::Literal(literal.to_string()),
                         })
                         .collect()
@@ -131,6 +134,12 @@ fn segments_match(pattern: &[Segment], segments: &[String]) -> bool {
             Segment::Literal(text) => got == text,
             Segment::Any => !got.is_empty(),
             Segment::Id => got.parse::<i64>().is_ok_and(|id| id > 0),
+            Segment::Hex => {
+                !got.is_empty()
+                    && got
+                        .bytes()
+                        .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+            }
         })
 }
 
@@ -297,6 +306,25 @@ mod tests {
         ] {
             assert_eq!(redirect(&imports, location), ok, "{location}");
         }
+    }
+
+    #[test]
+    fn a_hex_segment_takes_only_lowercase_hexadecimal_digits() {
+        let posts = FormSuccess::redirects_to(&["/world/posts/{hex}"]);
+        for (location, ok) in [
+            ("/world/posts/a1b2c3d4", true),
+            ("https://app.hey.com/world/posts/0f?notice=1", true),
+            ("/world/posts/new", false),
+            ("/world/posts/A1B2C3D4", false),
+            ("/world/posts/a1b2-c3d4", false),
+            ("/world/posts/", false),
+            ("/world/posts/a1b2c3d4/edit", false),
+        ] {
+            assert_eq!(redirect(&posts, location), ok, "{location}");
+        }
+        // `{hex}` from a caller's value is literal there.
+        let exact = FormSuccess::redirects_to_exactly(&["world", "posts", "{hex}"]);
+        assert!(!redirect(&exact, "/world/posts/a1b2c3d4"));
     }
 
     #[test]

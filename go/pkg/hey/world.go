@@ -48,7 +48,7 @@ func (s *WorldService) Publish(ctx context.Context, subject, content string) (to
 		values.Set("entry[addressed][directly]", WorldAddress)
 		values.Set("entry[status]", "active")
 
-		resp, perr := s.client.submitForm(ctx, "POST", "/messages", values, redirectsTo("/world/posts/*"))
+		resp, perr := s.client.submitForm(ctx, "POST", "/messages", values, redirectsTo("/world/posts/{hex}"))
 		if perr != nil {
 			return perr
 		}

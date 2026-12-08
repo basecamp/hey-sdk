@@ -187,8 +187,16 @@ val operation = client.form(Method.POST, "/workflows")
     .info(writeInfo("Workflows", "CreateWorkflow", "workflow"))
     .form(listOf("workflow[name]" to "Launch"))
 val answer = client.sendForm(operation)
-val workflowId = answer.extractId()      // the rightmost number in the redirect's Location
+// HEY answers a created workflow with a 303 to /workflows; anything else, an account guard's
+// /accounts/{id}/reactivation/new included, is not a created workflow.
+val path = answer.location?.let { Url(it).encodedPath.trimEnd('/') }
+check(answer.status in 302..303 && path == "/workflows") {
+    "HEY answered ${answer.status} to ${answer.location}: the workflow was not created"
+}
 ```
+
+(`client.workflows.create` does this for you; the raw form is for an endpoint the SDK does not
+cover.)
 
 The model describes none of those paths, so say what the call means with `writeInfo` before
 sending it, or the hooks only hear that something raw went out.
