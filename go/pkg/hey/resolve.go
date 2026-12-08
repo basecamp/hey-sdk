@@ -227,12 +227,16 @@ func validResolverHost(h string) bool {
 			return false
 		}
 		for i := 0; i < len(label); i++ {
-			if c := label[i]; !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') {
+			if !isResolverHostByte(label[i]) {
 				return false
 			}
 		}
 	}
 	return true
+}
+
+func isResolverHostByte(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-'
 }
 
 func allASCIIDigits(s string) bool {
