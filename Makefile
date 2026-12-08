@@ -91,6 +91,27 @@ url-routes-check:
 	rm -f "$$tmpfile"
 
 #------------------------------------------------------------------------------
+# Resource routes (docs/url-resolution.md)
+#------------------------------------------------------------------------------
+
+.PHONY: resource-routes resource-routes-check test-check-resource-routes
+
+# spec/resource-routes.json and every SDK's emitted copy, from openapi.json's
+# x-hey-resource-route extensions.
+resource-routes:
+	@echo "==> Generating resource routes..."
+	./scripts/generate-resource-routes
+
+# Freshness, the table's invariants, and evidence in spec/route-snapshot.json.
+resource-routes-check:
+	@echo "==> Checking resource routes..."
+	@./scripts/check-resource-routes
+
+test-check-resource-routes:
+	@echo "==> Testing the resource-route gate..."
+	@./scripts/test-check-resource-routes
+
+#------------------------------------------------------------------------------
 # Drift detection
 #------------------------------------------------------------------------------
 
@@ -449,7 +470,7 @@ audit-check:
 
 # Supported gate: Smithy + shipped Go, Rust, TypeScript, Kotlin and Swift SDKs
 check-mvp: smithy-check behavior-model-check behavior-traits-test account-scope-test open-enum-collapse-test drift-check-mvp \
-           url-routes-check go-check go-check-drift rs-check rs-check-drift \
+           url-routes-check resource-routes-check test-check-resource-routes go-check go-check-drift rs-check rs-check-drift \
            ts-check kt-check kt-check-drift swift-check swift-check-drift \
            sync-api-version-check provenance-check conformance-mvp
 	@echo "==> MVP gate passed"

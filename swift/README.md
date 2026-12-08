@@ -193,6 +193,23 @@ let sender = try await work.defaultSenderId()
 Calendar, journal, habits and time tracking belong to the identity, so they read the same
 through a scoped client.
 
+### Resolving a HEY URL
+
+`resolveURL` tells which modeled read a HEY URL addresses (a tapped link, a notification's
+target), offline: it sends nothing. See [docs/url-resolution.md](../docs/url-resolution.md).
+
+```swift
+switch try client.resolveURL(link, origins: ["https://app.hey-staging.example"]) {
+case let .resource(ref) where ref.kind == .topic:
+    let topic = try await client.topics.get(topicId: ref.id("topicId")!)
+    scroll(to: ref.anchor)  // the entry the page was opened at, if any
+case .resource, .unrecognized: openInBrowser(link)  // this HEY, no read here to show
+case .foreign, .invalid: break                      // not this client's HEY
+}
+```
+
+An origin that is not a bare `https://` origin (or `http://` for localhost) throws a usage error.
+
 ## Errors
 
 Every failure is a `HeyError`, an enum, so a `switch` over it is exhaustive: `usage`,

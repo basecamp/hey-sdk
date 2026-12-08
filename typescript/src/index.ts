@@ -2,6 +2,13 @@ export { HeyClient, NoCredentials } from "./client.js";
 export type { ClientOptions, TokenProvider } from "./client.js";
 export { HeyError } from "./errors.js";
 export type { ErrorCode, FieldError } from "./errors.js";
+export type {
+  ResolvedUrl,
+  ResolveUrlOptions,
+  ResourceKind,
+  ResourceParam,
+  ResourceRef,
+} from "./resolve-url.js";
 export { VERSION, API_VERSION, USER_AGENT } from "./version.js";
 export type { components, operations, paths } from "./generated/schema.js";
 export type {

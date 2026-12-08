@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Drive scripts/check-resource-routes from outside: each case breaks one
+# invariant on a copy of the inputs and asserts the gate fails naming it, and
+# the unbroken copy passes.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "${work:?}"' EXIT
+
+failures=0
+
+# setup DIR JQ: copy the inputs into DIR, apply JQ to openapi.json, and write
+# the table and every emitted copy from it.
+setup() {
+  local dir="$1" filter="$2"
+  mkdir -p "$dir/spec"
+  cp "$root/spec/route-snapshot.json" "$dir/spec/"
+  jq "$filter" "$root/openapi.json" > "$dir/openapi.json"
+  "$root/scripts/generate-resource-routes" --openapi "$dir/openapi.json" --out-dir "$dir" > /dev/null
+}
+
+route() { echo ".paths[\"$1\"].get[\"x-hey-resource-route\"]"; }
+
+# expect NAME PATTERN DIR: the gate fails on DIR and says PATTERN.
+expect() {
+  local name="$1" pattern="$2" dir="$3" out
+  if out="$("$root/scripts/check-resource-routes" --root "$dir" 2>&1)"; then
+    echo "FAIL $name: the gate passed"
+    failures=$((failures + 1))
+  elif ! grep -qF -- "$pattern" <<<"$out"; then
+    echo "FAIL $name: the gate failed without saying \"$pattern\":"
+    echo "$out" | sed 's/^/    /'
+    failures=$((failures + 1))
+  else
+    echo "ok   $name"
+  fi
+}
+
+setup "$work/clean" '.'
+if "$root/scripts/check-resource-routes" --root "$work/clean" > /dev/null 2>&1; then
+  echo "ok   unbroken copy passes"
+else
+  echo "FAIL unbroken copy: the gate failed"
+  failures=$((failures + 1))
+fi
+
+setup "$work/stale" '.'
+jq '.kinds[0].paths += ["/elsewhere"]' "$work/stale/spec/resource-routes.json" > "$work/stale/t" && mv "$work/stale/t" "$work/stale/spec/resource-routes.json"
+expect "hand-edited table is stale" "stale: out of date: spec/resource-routes.json" "$work/stale"
+
+setup "$work/stale-copy" '.'
+echo "// edited" >> "$work/stale-copy/swift/Sources/Hey/ResourceRoutes.swift"
+expect "hand-edited SDK copy is stale" "swift/Sources/Hey/ResourceRoutes.swift" "$work/stale-copy"
+
+# A broken input the generator itself refuses: expect_generate NAME PATTERN JQ.
+expect_generate() {
+  local name="$1" pattern="$2" filter="$3" dir out
+  dir="$work/gen-$(echo "$name" | tr -c 'a-z0-9' '-')"
+  mkdir -p "$dir"
+  jq "$filter" "$root/openapi.json" > "$dir/openapi.json"
+  if out="$("$root/scripts/generate-resource-routes" --openapi "$dir/openapi.json" --out-dir "$dir" 2>&1)"; then
+    echo "FAIL $name: the generator accepted it"
+    failures=$((failures + 1))
+  elif ! grep -qF -- "$pattern" <<<"$out"; then
+    echo "FAIL $name: the generator failed without saying \"$pattern\":"
+    echo "$out" | sed 's/^/    /'
+    failures=$((failures + 1))
+  else
+    echo "ok   $name"
+  fi
+}
+
+expect_generate "id label narrower than the resolver's ids" "integer label {topicId}" '(.paths["/topics/{topicId}"].get.parameters[] | select(.name == "topicId") | .schema.format) = "int32"'
+
+setup "$work/dup-kind" "$(route '/messages/{messageId}').kind = \"Topic\""
+expect "two operations, one kind" "kind Topic names two operations" "$work/dup-kind"
+
+setup "$work/bad-kind" "$(route '/messages/{messageId}').kind = \"message-thing\""
+expect "kind that is no identifier" "PascalCase identifier" "$work/bad-kind"
+
+setup "$work/required-query" ".paths[\"/boxes/{boxId}/postings/changes.json\"].get[\"x-hey-resource-route\"] = {kind: \"Changes\"}"
+expect "read that needs a query parameter" "requires query parameter since" "$work/required-query"
+
+setup "$work/label-order" "$(route '/boxes/{boxId}/groups/{groupId}').paths = [\"/boxes/{groupId}/groups/{boxId}\"]"
+expect "labels out of the operation's order" "not the operation's [boxId, groupId]" "$work/label-order"
+
+setup "$work/missing-label" "$(route '/topics/{topicId}').paths = [\"/topics\"]"
+expect "path missing a label" "has labels [], not the operation's [topicId]" "$work/missing-label"
+
+setup "$work/mixed-segment" "$(route '/topics/{topicId}').paths = [\"/topics/t{topicId}\"]"
+expect "label sharing a segment" "neither a lowercase literal nor a whole label" "$work/mixed-segment"
+
+setup "$work/ambiguous" "$(route '/messages/{messageId}').paths = [\"/topics/{messageId}\"]"
+expect "two kinds, one URL path" "ambiguous: Message /topics/{messageId} and Topic /topics/{topicId}" "$work/ambiguous"
+
+setup "$work/literal-id" "$(route '/imbox.json').paths = [\"/\", \"/topics/42\"]"
+expect "literal an integer label also matches" "ambiguous: Imbox /topics/42 and Topic /topics/{topicId}" "$work/literal-id"
+
+setup "$work/literal-date" "$(route '/imbox.json').paths = [\"/\", \"/calendar/days/2026-12-08\"]"
+expect "literal a date label also matches" "ambiguous: CalendarDay /calendar/days/{day} and Imbox /calendar/days/2026-12-08" "$work/literal-date"
+
+setup "$work/no-evidence" "$(route '/topics/{topicId}').paths = [\"/threads/{topicId}\"]"
+expect "path HEY does not serve" "Topic: path /threads/{topicId} is no GET route" "$work/no-evidence"
+
+setup "$work/catch-all" "$(route '/imbox.json').paths = [\"/\", \"/anything\"]"
+expect "catch-all is no evidence" "Imbox: path /anything is no GET route" "$work/catch-all"
+
+if [ "$failures" -gt 0 ]; then
+  echo "$failures case(s) failed"
+  exit 1
+fi
+echo "check-resource-routes rejects every broken copy"

@@ -246,6 +246,28 @@ plus a send: `get`, `get_html`, `get_csv`, `get_blob`, `download_blob`, `post`, 
 `get_all` to walk a paginated path to its end. `hey_sdk::url::router()` recognizes pasted HEY
 URLs and names the operation and ids they refer to.
 
+### Resolving a HEY URL
+
+`client.resolve_url(url, origins)` names the modeled read a HEY URL addresses (a tapped link, a
+notification's target), offline and without guessing, by
+[docs/url-resolution.md](../../docs/url-resolution.md):
+
+```rust
+use hey_sdk::{ResolvedUrl, ResourceKind};
+
+match client.resolve_url("https://app.hey.com/topics/42#__entry_7", &["https://hey.localhost:3000"])? {
+    ResolvedUrl::Resource(r) if r.kind == ResourceKind::Topic => {
+        if let Some(topic_id) = r.id("topicId") {
+            let topic = client.topics().get(topic_id).await?; // scroll to r.anchor, Some(7)
+        }
+    }
+    ResolvedUrl::Resource(_) | ResolvedUrl::Unrecognized => { /* this HEY, another page */ }
+    _ => { /* Foreign or Invalid: not this client's HEY */ }
+}
+```
+
+Only a malformed origin is an error (`ErrorCode::Usage`); every outcome for the URL is a value.
+
 An `Operation` marked `quiet` skips the operation hooks while still firing the request ones,
 for a read-back made inside another operation — which is how publishing a thread reports one
 operation rather than two, and how a changes feed whose 409 comes back as `full_sync_required`

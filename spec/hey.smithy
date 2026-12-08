@@ -63,6 +63,7 @@ use hey.traits#heyUnsigned
 use hey.traits#heyNoRedirect
 use hey.traits#heyAccountScope
 use hey.traits#heyWireFormat
+use hey.traits#heyResourceRoute
 
 /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 @timestampFormat("date-time")
@@ -1354,6 +1355,7 @@ structure AdvancedSearchFilters {
 @tags(["Identity"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyResourceRoute(kind: "Identity")
 operation GetIdentity {
     output: GetIdentityOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -1510,6 +1512,7 @@ structure ListBoxesOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Box")
 operation GetBox {
     input: GetBoxInput
     output: GetBoxOutput
@@ -1536,6 +1539,7 @@ structure GetBoxOutput {
 @tags(["Boxes"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Imbox", paths: ["/"])
 operation GetImbox {
     input: GetNamedBoxInput
     output: GetNamedBoxOutput
@@ -1558,6 +1562,7 @@ structure GetNamedBoxOutput {
 @tags(["Boxes"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "ImboxSeen")
 operation GetImboxSeen {
     input: GetNamedBoxInput
     output: GetImboxSeenOutput
@@ -1575,6 +1580,7 @@ structure GetImboxSeenOutput {
 @tags(["Boxes"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Feedbox")
 operation GetFeedbox {
     input: GetNamedBoxInput
     output: GetFeedboxOutput
@@ -1592,6 +1598,7 @@ structure GetFeedboxOutput {
 @tags(["Boxes"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Trailbox")
 operation GetTrailbox {
     input: GetNamedBoxInput
     output: GetTrailboxOutput
@@ -1609,6 +1616,7 @@ structure GetTrailboxOutput {
 @tags(["Boxes"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Asidebox")
 operation GetAsidebox {
     input: GetNamedBoxInput
     output: GetAsideboxOutput
@@ -1626,6 +1634,7 @@ structure GetAsideboxOutput {
 @tags(["Boxes"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Laterbox")
 operation GetLaterbox {
     input: GetNamedBoxInput
     output: GetLaterboxOutput
@@ -1643,6 +1652,7 @@ structure GetLaterboxOutput {
 @tags(["Boxes"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Bubblebox")
 operation GetBubblebox {
     input: GetNamedBoxInput
     output: GetBubbleboxOutput
@@ -1664,6 +1674,7 @@ structure GetBubbleboxOutput {
 @tags(["Topics"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Topic")
 operation GetTopic {
     input: GetTopicInput
     output: GetTopicOutput
@@ -1824,6 +1835,7 @@ structure CreateTopicCommentOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "SentTopics")
 operation GetSentTopics {
     input: PagedInput
     output: GetSentTopicsOutput
@@ -1847,6 +1859,7 @@ structure GetSentTopicsOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "SpamTopics")
 operation GetSpamTopics {
     input: PagedInput
     output: GetSpamTopicsOutput
@@ -1865,6 +1878,7 @@ structure GetSpamTopicsOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "TrashTopics")
 operation GetTrashTopics {
     input: PagedInput
     output: GetTrashTopicsOutput
@@ -1883,6 +1897,7 @@ structure GetTrashTopicsOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "EverythingTopics")
 operation GetEverythingTopics {
     input: PagedInput
     output: GetEverythingTopicsOutput
@@ -1904,6 +1919,7 @@ structure GetEverythingTopicsOutput {
 @tags(["Messages"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Message")
 operation GetMessage {
     input: GetMessageInput
     output: GetMessageOutput
@@ -2060,6 +2076,7 @@ structure UpdateMessageInput {
 @tags(["Messages"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Draft")
 operation GetMessageEdit {
     input: GetMessageEditInput
     output: GetMessageEditOutput
@@ -2214,6 +2231,7 @@ list EmailAddressList {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Drafts")
 operation ListDrafts {
     input: PagedInput
     output: ListDraftsOutput
@@ -2365,6 +2383,7 @@ structure ListContactsOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Contact")
 operation GetContact {
     input: GetContactInput
     output: GetContactOutput
@@ -2617,6 +2636,7 @@ operation DeleteContactAvatar {
 @tags(["Contacts"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyResourceRoute(kind: "ContactNote")
 operation GetContactNote {
     input: ContactActionInput
     output: GetContactNoteOutput
@@ -2863,6 +2883,7 @@ structure DeleteCalendarEventOccurrenceInput {
 @tags(["Calendar Periods"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "CalendarDay", dates: ["day"])
 operation GetCalendarDay {
     input: GetCalendarDayInput
     output: GetCalendarDayOutput
@@ -2910,6 +2931,7 @@ structure ListCalendarDaysOutput {
 @tags(["Calendar Periods"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "CalendarWeek", dates: ["week"])
 operation GetCalendarWeek {
     input: GetCalendarWeekInput
     output: GetCalendarWeekOutput
@@ -2961,6 +2983,7 @@ structure ListCalendarWeeksOutput {
 @tags(["Calendar Periods"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "CalendarYear", dates: ["year"])
 operation GetCalendarYear {
     input: GetCalendarYearInput
     output: GetCalendarYearOutput
@@ -3361,6 +3384,7 @@ structure ListJournalEntriesOutput {
 @tags(["Calendar Journal"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyResourceRoute(kind: "JournalEntry", dates: ["day"])
 operation GetJournalEntry {
     input: JournalEntryInput
     output: GetJournalEntryOutput
@@ -3750,6 +3774,7 @@ string PostingIdsParam
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "BundleUnseenPostings")
 operation GetBundleUnseenPostings {
     input: GetBundleUnseenPostingsInput
     output: GetBundleUnseenPostingsOutput
@@ -4381,6 +4406,7 @@ structure UpdateContactClearanceRequestContent {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Clearances")
 operation GetClearances {
     input: GetClearancesInput
     output: GetClearancesOutput
@@ -4688,6 +4714,7 @@ structure ListBoxGroupsOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "BoxGroup")
 operation GetBoxGroup {
     input: GetBoxGroupInput
     output: GetBoxGroupOutput
@@ -4799,6 +4826,7 @@ structure MarkBoxSeenInput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Folder")
 operation GetFolder {
     input: GetFolderInput
     output: GetFolderOutput
@@ -4846,6 +4874,7 @@ structure ListCollectionsOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "Collection")
 operation GetCollection {
     input: GetCollectionInput
     output: GetCollectionOutput
@@ -5319,6 +5348,7 @@ list SnippetList {
 @tags(["Workflows"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyResourceRoute(kind: "Workflow")
 operation GetWorkflow {
     input: GetWorkflowInput
     output: GetWorkflowOutput
@@ -5331,6 +5361,7 @@ operation GetWorkflow {
 @tags(["Workflows"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "WorkflowStage")
 operation GetWorkflowStage {
     input: GetWorkflowStageInput
     output: GetWorkflowStageOutput
@@ -5424,6 +5455,7 @@ structure WorkflowStagingPayload {
 @tags(["Publications"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyResourceRoute(kind: "TopicPublication")
 operation GetTopicPublication {
     input: GetTopicPublicationInput
     output: GetTopicPublicationOutput

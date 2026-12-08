@@ -232,6 +232,21 @@ val sender = work.defaultSenderId()
 Calendar, journal, habits and time tracking belong to the identity, so they read the same
 through a scoped client.
 
+### Resolving HEY URLs
+
+`resolveUrl` reads a HEY URL from outside the program (a tapped link, a notification's target)
+and names the modeled read it addresses, offline and without sending anything. URLs on the base
+URL's origin count; pass `origins` for a staging or local HEY. The algorithm is
+[docs/url-resolution.md](../docs/url-resolution.md).
+
+```kotlin
+when (val resolved = client.resolveUrl("https://app.hey.com/topics/1000008#__entry_1000011")) {
+    is ResolvedUrl.Resource -> println("${resolved.ref.operation} ${resolved.ref.id("topicId")} at ${resolved.ref.anchor}")
+    ResolvedUrl.Unrecognized -> println("HEY, but nothing the SDK reads")
+    ResolvedUrl.Foreign, ResolvedUrl.Invalid -> println("not this client's HEY")
+}
+```
+
 ## Errors
 
 Every failure is a `HeyException`, a sealed class, so a `when` over it is exhaustive:

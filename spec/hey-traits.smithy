@@ -327,3 +327,38 @@ structure heyAccountScope {
     @required
     query: String
 }
+
+/// Marks a read operation as the one a URL of the named kind addresses, for the offline URL
+/// resolver (docs/url-resolution.md). The operation's own @http uri, `.json` removed, always
+/// addresses it; `paths` lists further URL paths, in @http label syntax, that address the same
+/// read: a page of the web app at another path (`/` is the Imbox).
+///
+/// A path's labels are exactly the operation's path labels, in the operation's order. A label is
+/// an integer id unless `dates` names it, which makes it a calendar date written YYYY-MM-DD, the
+/// way HEY writes a day, week or year in a path.
+///
+/// scripts/check-resource-routes holds the table to GET reads, unique kinds, unambiguous paths,
+/// and a GET route in spec/route-snapshot.json for every path.
+/// Emits x-hey-resource-route extension to OpenAPI; scripts/generate-resource-routes derives
+/// spec/resource-routes.json and every SDK's copy of it from that.
+@trait(selector: "operation")
+@specificationExtension(as: "x-hey-resource-route")
+structure heyResourceRoute {
+    /// The resource kind, unique across operations: one kind, one read.
+    @required
+    kind: String
+
+    /// Further URL paths that address this read.
+    paths: ResourceRoutePaths
+
+    /// The path labels that are calendar dates rather than integer ids.
+    dates: ResourceRouteLabels
+}
+
+list ResourceRoutePaths {
+    member: String
+}
+
+list ResourceRouteLabels {
+    member: String
+}

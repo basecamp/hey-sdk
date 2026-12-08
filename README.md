@@ -175,6 +175,23 @@ its own: the `Message`, and the `Field` when HEY named one.
 
 Paged reads follow HEY's `Link` headers automatically, up to `WithMaxPages`.
 
+### Resolving a HEY URL
+
+`ResolveURL` says which read a HEY link addresses, offline and without guessing:
+
+```go
+res, _ := client.ResolveURL("https://app.hey.com/topics/123#__entry_456")
+if res.Outcome == hey.ResolvedResource && res.Resource.Kind == hey.ResourceKindTopic {
+	id, _ := res.Resource.ID("topicId") // 123; res.Resource.Operation is "GetTopic"
+	_ = id                              // res.Resource.Anchor points at entry 456
+}
+```
+
+Anything else is `ResolvedUnrecognized` (HEY, but no modeled read), `ResolvedForeign` (another
+origin; add a staging or local one with `hey.WithOrigins`) or `ResolvedInvalid`. Every SDK has
+the same resolver over the same generated route table:
+[docs/url-resolution.md](docs/url-resolution.md).
+
 ## Rust
 
 The crate is `hey-sdk`, at `rust/hey-sdk`, with the same generated surface as the Go module and
