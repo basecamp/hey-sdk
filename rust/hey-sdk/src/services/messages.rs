@@ -761,7 +761,11 @@ mod tests {
                 assert!(error.to_string().contains("did not send"), "{error}");
                 assert_eq!(error.request_id(), Some("req-send"), "{status} {location}");
             }
-            assert_eq!(server.received_requests().await.unwrap().len(), 1, "{status} {location}");
+            assert_eq!(
+                server.received_requests().await.unwrap().len(),
+                1,
+                "{status} {location}"
+            );
         }
     }
 
@@ -785,7 +789,11 @@ mod tests {
                 .unwrap();
 
             assert_eq!(sent, SentMessage::default(), "{status} {location}");
-            assert_eq!(server.received_requests().await.unwrap().len(), 1, "{status} {location}");
+            assert_eq!(
+                server.received_requests().await.unwrap().len(),
+                1,
+                "{status} {location}"
+            );
         }
     }
 
