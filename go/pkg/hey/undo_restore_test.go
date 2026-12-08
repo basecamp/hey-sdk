@@ -2,8 +2,10 @@ package hey
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -250,5 +252,70 @@ func TestRedirectAsAnswerTakesOnlyACompletedWritesRedirect(t *testing.T) {
 				t.Errorf("%s: expected the %d not to be followed or resent, got %d requests", name, status, got)
 			}
 		}
+	}
+}
+
+// brokenRedirect answers a 303 whose body is cut off: it promises more bytes than it sends
+// and drops the connection, so reading the body fails after the status has arrived.
+func brokenRedirect(location string) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", location)
+		w.Header().Set("Content-Length", "100")
+		w.WriteHeader(http.StatusSeeOther)
+		_, _ = w.Write([]byte("<html>"))
+		if conn, _, err := w.(http.Hijacker).Hijack(); err == nil {
+			_ = conn.Close()
+		}
+	}
+}
+
+// The redirect is the answer even when its body never arrives: the undo went through, and
+// reporting it as failed would invite a second undo that calls back the next held message.
+func TestTopicsService_UndoSendTakesTheRedirectBeforeItsBody(t *testing.T) {
+	client, requests := redirectingServer(t, brokenRedirect("/messages/77/edit"))
+
+	entryID, err := client.Topics().UndoSend(context.Background(), 9)
+	if err != nil {
+		t.Fatalf("expected the undo to stand, got %v", err)
+	}
+	if entryID != 77 {
+		t.Errorf("expected entry 77 called back, got %d", entryID)
+	}
+	if got := requests.Load(); got != 1 {
+		t.Errorf("expected one request, got %d", got)
+	}
+}
+
+func TestEntriesService_RestoreTakesTheRedirectBeforeItsBody(t *testing.T) {
+	client, _ := redirectingServer(t, brokenRedirect("/topics/9"))
+
+	if err := client.Entries().Restore(context.Background(), 77); err != nil {
+		t.Fatalf("expected the restore to stand, got %v", err)
+	}
+}
+
+// An error answer still goes through the generated parser, so a body past the cap keeps
+// ErrResponseTooLarge on the error beside its status.
+func TestUndoAndRestoreKeepARefusedErrorBodysCause(t *testing.T) {
+	oversized404 := func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"error":"` + strings.Repeat("x", 4096) + `"}`))
+	}
+	client, _ := newCappedTestClient(t, oversized404)
+
+	_, err := client.Topics().UndoSend(context.Background(), 9)
+	assertRefusedNotFound(t, "UndoSend", err)
+	assertRefusedNotFound(t, "Restore", client.Entries().Restore(context.Background(), 77))
+}
+
+func assertRefusedNotFound(t *testing.T, name string, err error) {
+	t.Helper()
+	if !errors.Is(err, ErrResponseTooLarge) {
+		t.Errorf("%s: err = %v, want one that wraps ErrResponseTooLarge", name, err)
+	}
+	var apiErr *Error
+	if !errors.As(err, &apiErr) || apiErr.HTTPStatus != http.StatusNotFound {
+		t.Errorf("%s: err = %v, want the 404 it answered", name, err)
 	}
 }

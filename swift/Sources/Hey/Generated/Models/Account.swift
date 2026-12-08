@@ -5,10 +5,13 @@ public struct Account: Codable, Sendable, Equatable {
     public var id: Int
     public var name: String?
     public var domain: String?
-    public var status: String?
-    public var purpose: String?
+    public var status: AccountStatus?
+    /// HEY writes "work" for an account on its own domain (the model's "domains"), until
+    /// the apps read "domains" (app/views/accounts/_account.json.jbuilder).
+    public var purpose: AccountPurpose?
     public var trial: Bool?
-    public var trialEndsOn: String?
+    /// The day a trial account's renewal falls on; null for an account not in trial.
+    public var trialEndsOn: CalendarDate?
     public var burner: Bool?
     public var readonly: Bool?
 
@@ -16,10 +19,10 @@ public struct Account: Codable, Sendable, Equatable {
         id: Int,
         name: String? = nil,
         domain: String? = nil,
-        status: String? = nil,
-        purpose: String? = nil,
+        status: AccountStatus? = nil,
+        purpose: AccountPurpose? = nil,
         trial: Bool? = nil,
-        trialEndsOn: String? = nil,
+        trialEndsOn: CalendarDate? = nil,
         burner: Bool? = nil,
         readonly: Bool? = nil
     ) {

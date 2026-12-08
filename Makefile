@@ -16,8 +16,8 @@ smithy-validate:
 
 smithy-mapper:
 	@echo "==> Building smithy-bare-arrays mapper..."
-	@test -f spec/lib/com/basecamp/smithy-bare-arrays/1.0.0/smithy-bare-arrays-1.0.0.jar || \
-		{ echo "ERROR: Vendored JAR not found. Build with: cd spec/smithy-bare-arrays && ./gradlew publishToMavenLocal"; exit 1; }
+	@test -f spec/lib/com/basecamp/smithy-bare-arrays/1.1.0/smithy-bare-arrays-1.1.0.jar || \
+		{ echo "ERROR: Vendored JAR not found. Build with: ./kotlin/gradlew -p spec/smithy-bare-arrays test publish"; exit 1; }
 
 smithy-build: smithy-mapper
 	@echo "==> Building OpenAPI from Smithy..."
@@ -44,7 +44,7 @@ smithy-clean:
 # Behavior model
 #------------------------------------------------------------------------------
 
-.PHONY: behavior-model behavior-model-check behavior-traits-test account-scope-test
+.PHONY: behavior-model behavior-model-check behavior-traits-test account-scope-test open-enum-collapse-test
 
 behavior-model:
 	@echo "==> Generating behavior model..."
@@ -65,6 +65,12 @@ behavior-traits-test:
 account-scope-test:
 	@echo "==> Testing the account-scope expansion..."
 	@./scripts/test-account-scope
+
+# The open-enum collapse every generator reads openapi.json through meets
+# spec/open-enum-collapse.json; this is Go's (scripts/collapse-open-enums).
+open-enum-collapse-test:
+	@echo "==> Testing the Go open-enum collapse..."
+	@./scripts/test-collapse-open-enums
 
 #------------------------------------------------------------------------------
 # URL routes
@@ -442,14 +448,14 @@ audit-check:
 #------------------------------------------------------------------------------
 
 # Supported gate: Smithy + shipped Go, Rust, TypeScript, Kotlin and Swift SDKs
-check-mvp: smithy-check behavior-model-check behavior-traits-test account-scope-test drift-check-mvp \
+check-mvp: smithy-check behavior-model-check behavior-traits-test account-scope-test open-enum-collapse-test drift-check-mvp \
            url-routes-check go-check go-check-drift rs-check rs-check-drift \
            ts-check kt-check kt-check-drift swift-check swift-check-drift \
            sync-api-version-check provenance-check conformance-mvp
 	@echo "==> MVP gate passed"
 
 # Phase 3: Full surface, all languages
-check-full: smithy-check behavior-model-check behavior-traits-test account-scope-test drift-check-full \
+check-full: smithy-check behavior-model-check behavior-traits-test account-scope-test open-enum-collapse-test drift-check-full \
             sync-api-version-check provenance-check \
             go-check-drift rs-check-drift kt-check-drift swift-check-drift \
             go-check rs-check ts-check rb-check swift-check kt-check \

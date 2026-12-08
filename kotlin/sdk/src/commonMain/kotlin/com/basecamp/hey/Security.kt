@@ -38,6 +38,10 @@ internal fun resolveReference(base: Url, reference: String): Url? {
     }.getOrNull()
 }
 
+/** Whether a hop from [from] to [to] leaves https for plain http, which a redirect never may. */
+internal fun isDowngrade(from: Url, to: Url): Boolean =
+    from.protocol.name.equals("https", ignoreCase = true) && to.protocol.name.equals("http", ignoreCase = true)
+
 /** Whether a host is this machine: `localhost`, a `.localhost` name, or a loopback address. */
 internal fun isLocalhostHost(host: String): Boolean {
     val lowered = host.lowercase().removePrefix("[").removeSuffix("]")

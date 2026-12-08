@@ -53,6 +53,25 @@ final class AssertionTests: XCTestCase {
         XCTAssertTrue(valuesMatch(.array([.number("1")]), .array([.number("1.0")])), "numbers inside arrays compare as numbers too")
     }
 
+    /// A responseBody string that is a time is the instant it names: the body is the SDK's decoded
+    /// result re-encoded, in the SDK's own spelling.
+    func testAResponseBodyTimeIsComparedAsAnInstant() throws {
+        let body = try json(#"{"at":"2026-01-01T21:34:05.678Z","day":"2024-02-29","kind":"maybe"}"#)
+        let same = run(
+            Recorded(), Assertion(type: "responseBody", expected: .string("2026-01-02T03:04:05.678+05:30"), path: "at"),
+            Assertion(type: "responseBody", expected: .string("2024-02-29"), path: "day"),
+            outcome: .success(.json(body)))
+        XCTAssertNoThrow(try checkAll(same))
+        let later = run(
+            Recorded(), Assertion(type: "responseBody", expected: .string("2026-01-02T03:04:05.679+05:30"), path: "at"),
+            outcome: .success(.json(body)))
+        XCTAssertTrue(failure(later).contains("responseBody.at"))
+        let otherDay = run(
+            Recorded(), Assertion(type: "responseBody", expected: .string("2024-02-28"), path: "day"),
+            outcome: .success(.json(body)))
+        XCTAssertTrue(failure(otherDay).contains("responseBody.day"), "a bare day is compared as a string")
+    }
+
     func testQueryPairsAreDecodedAsAFormIs() {
         XCTAssertTrue(queryPairs("posting_ids=1%2C2&page=older").elementsEqual([("posting_ids", "1,2"), ("page", "older")], by: ==))
         XCTAssertTrue(queryPairs("q=two+words&flag").elementsEqual([("q", "two words"), ("flag", "")], by: ==))

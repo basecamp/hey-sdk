@@ -2,6 +2,7 @@ package hey
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"slices"
 	"time"
@@ -133,7 +134,11 @@ func WithMaxPages(n int) ClientOption {
 
 // WithTransport sets a custom HTTP transport. The SDK still wraps it with its own
 // response body cap, logging and hooks; WithHTTPClient is the option that replaces all of
-// that.
+// that. It never carries a hop off the origin a request started on, since a transport that
+// adds credentials of its own would add them beneath the SDK's strip: such an API redirect
+// is refused, the 3xx the answer, and the storage hops of a blob download and an
+// attachment upload, and any hop off the origin of an absolute URL the caller names, go
+// out without credentials on a transport the SDK builds.
 func WithTransport(t http.RoundTripper) ClientOption {
 	return func(c *Client) {
 		c.httpOpts.Transport = t
@@ -164,8 +169,22 @@ func (r *retryableError) Unwrap() error {
 }
 
 // newDefaultTransport creates an HTTP transport with sensible defaults.
+// It clones http.DefaultTransport to keep its proxy, HTTP/2, dial and TLS settings; a
+// program that replaced http.DefaultTransport with a RoundTripper of its own gets
+// net/http's stock settings instead of a panic.
 func newDefaultTransport() http.RoundTripper {
-	t := http.DefaultTransport.(*http.Transport).Clone()
+	var t *http.Transport
+	if stock, ok := http.DefaultTransport.(*http.Transport); ok && stock != nil {
+		t = stock.Clone()
+	} else {
+		t = &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			DialContext:           (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			ForceAttemptHTTP2:     true,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ExpectContinueTimeout: 1 * time.Second,
+		}
+	}
 	t.MaxIdleConns = 100
 	t.MaxIdleConnsPerHost = 10
 	t.IdleConnTimeout = 90 * time.Second
@@ -294,8 +313,15 @@ func noteSigning(req *http.Request, signedUnder generation, signedWith string) {
 // of the same host — another origin — would carry them. Every client gets one, outermost,
 // on the request as net/http hands it over and before anything beneath can replace the
 // context the redirect state is read from.
+//
+// offOrigin, when set, is the transport such a chain goes on instead of inner: inner is
+// then a transport of the caller's, which may add a credential of its own to whatever it
+// sends (an oauth2.Transport sets Authorization on every request), beneath this strip and
+// out of its reach. The SDK builds offOrigin, so nothing it sends carries more than the
+// strip left.
 type credentialStrippingTransport struct {
-	inner http.RoundTripper
+	inner     http.RoundTripper
+	offOrigin http.RoundTripper
 }
 
 // RoundTrip sends the request as it is unless the chain it belongs to has left the origin,
@@ -309,10 +335,23 @@ func (t *credentialStrippingTransport) RoundTrip(req *http.Request) (*http.Respo
 	stripped := req.Clone(req.Context())
 	stripped.Header.Del("Cookie")
 	stripped.Header.Del("Authorization")
+	stripped.Header.Del("Referer")
 	for _, name := range state.credentialHeaders {
 		stripped.Header.Del(name)
 	}
-	return t.inner.RoundTrip(stripped)
+	next := t.inner
+	if t.offOrigin != nil {
+		next = t.offOrigin
+	}
+	resp, err := next.RoundTrip(stripped)
+	if resp != nil {
+		// net/http hands this answer's cookies to the client's Jar once the transport
+		// returns. The jar scopes a cookie by host, not port, so storage on another port
+		// of HEY's host could set one HEY's next request sends: a hop off the origin
+		// takes nothing from it, as it carries nothing to it.
+		resp.Header.Del("Set-Cookie")
+	}
+	return resp, err
 }
 
 // displayURL is url as the hooks and the SDK's own error text show it: whole on an
@@ -333,7 +372,12 @@ type loggingTransport struct {
 
 // RoundTrip implements http.RoundTripper with logging and hooks.
 func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	projected := isProjectedRequest(req.Context())
+	// A hop net/http followed — HEY handing a read to a storage host — is heard as its
+	// origin too, and its failure as its classification alone: a storage service signs
+	// the query or the path, on its own host or the API's, and a request's whole URL is
+	// only safe to show when it is one the SDK built for the API.
+	marked := isProjectedRequest(req.Context())
+	projected := marked || isHop(req) || !trustedURL(req.URL.String(), t.client.cfg.BaseURL)
 	displayURL := req.URL.String()
 	if projected {
 		displayURL = projectURL(displayURL, false)
@@ -344,7 +388,7 @@ func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		Attempt: attemptFromContext(req.Context()),
 	}
 	hookCtx := t.client.hooks.OnRequestStart(req.Context(), info)
-	if projected {
+	if marked {
 		// A hook may hand back a context of its own; the redirect net/http derives
 		// from this request must still carry the mark.
 		hookCtx = markProjectedRequest(hookCtx)

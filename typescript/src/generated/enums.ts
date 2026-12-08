@@ -1,0 +1,80 @@
+// Generated from openapi.json and behavior-model.json. Do not edit.
+//
+// Known values of each open enum. The matching type admits any string: a value
+// HEY added after this SDK was built reads and re-sends as the string HEY sent.
+
+import type { components } from './schema.js';
+
+/**
+ * What an account is for (haystack app/models/account.rb, `enum :purpose`). HEY
+ * writes "work" for a "domains" account until the apps read "domains"
+ * (app/views/accounts/_account.json.jbuilder), so all three can arrive.
+ */
+export const AccountPurpose = {
+  Home: "home",
+  Work: "work",
+  Domains: "domains",
+} as const;
+/** A known AccountPurpose value, or one HEY added since: any string. */
+export type AccountPurpose = components["schemas"]["AccountPurpose"];
+
+/**
+ * An account's state (haystack app/models/account.rb, `enum :status`).
+ */
+export const AccountStatus = {
+  Active: "active",
+  Inactive: "inactive",
+  Canceled: "canceled",
+  Purged: "purged",
+} as const;
+/** A known AccountStatus value, or one HEY added since: any string. */
+export type AccountStatus = components["schemas"]["AccountStatus"];
+
+/**
+ * An attendee's answer to an event invitation, RFC 5545 PARTSTAT in lower snake case
+ * (haystack app/models/calendar/event/attendance.rb, `enum :status`).
+ */
+export const AttendanceStatus = {
+  NeedsAction: "needs_action",
+  Accepted: "accepted",
+  Declined: "declined",
+  Tentative: "tentative",
+  Delegated: "delegated",
+} as const;
+/** A known AttendanceStatus value, or one HEY added since: any string. */
+export type AttendanceStatus = components["schemas"]["AttendanceStatus"];
+
+/**
+ * A calendar's kind (haystack app/models/calendar.rb, `enum :kind`).
+ */
+export const CalendarKind = {
+  Normal: "normal",
+  Maybe: "maybe",
+} as const;
+/** A known CalendarKind value, or one HEY added since: any string. */
+export type CalendarKind = components["schemas"]["CalendarKind"];
+
+/**
+ * Where a first-time sender stands in the Screener (haystack app/models/clearance.rb,
+ * `enum :status`).
+ */
+export const ClearanceStatus = {
+  Pending: "pending",
+  Approved: "approved",
+  Denied: "denied",
+  Unexamined: "unexamined",
+  Punting: "punting",
+} as const;
+/** A known ClearanceStatus value, or one HEY added since: any string. */
+export type ClearanceStatus = components["schemas"]["ClearanceStatus"];
+
+/**
+ * How an identity reads clock times (haystack
+ * app/models/identity/preference/time_formats.rb, `enum :time_format`).
+ */
+export const TimeFormat = {
+  TwelveHour: "twelve_hour",
+  TwentyFourHour: "twenty_four_hour",
+} as const;
+/** A known TimeFormat value, or one HEY added since: any string. */
+export type TimeFormat = components["schemas"]["TimeFormat"];

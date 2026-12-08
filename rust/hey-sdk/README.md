@@ -252,6 +252,14 @@ operation rather than two, and how a changes feed whose 409 comes back as `full_
 reports an operation that ended the way the caller sees it, with the request hooks still
 hearing the 409.
 
+### The contract
+
+`hey_sdk::OPENAPI_JSON` is the OpenAPI document the crate was generated from, byte for byte,
+and its `info.version` is `hey_sdk::API_VERSION`. A server or a tool that depends on the crate
+can check its own answers against exactly the contract this crate version was built from — the
+fields it marks required among them — without fetching anything. It costs a binary nothing
+unless it is used.
+
 ### Pages
 
 Reads HEY paginates answer a `Page<T>`. It derefs to the response, and carries the next
@@ -476,8 +484,9 @@ Every public type is on one of two sides, and the side decides what a change to 
   that is a break whatever the attribute says.
 - A type on both sides — sent in a body and read back, or handed to the client as well as
   read from it, like a `Route` a caller writes for a path the model lacks — is request-side.
-- Closed enums stay exhaustive. `ClearanceStatus`, `OccurrenceScope` and `RepeatUntil` name a
-  choice the SDK defines, not a set HEY grows, so a `match` over them may stay exhaustive.
+- Closed enums stay exhaustive. `services::ClearanceStatus`, `OccurrenceScope` and `RepeatUntil`
+  name a choice the SDK defines, not a set HEY grows, so a `match` over them may stay
+  exhaustive. (`models::ClearanceStatus`, the status HEY reports on a clearance, is open.)
 - An open enum is `#[non_exhaustive]` whichever side it sits on: its declared variants are
   still there to build a request with, and only a `match` over it has to leave room.
 
@@ -487,8 +496,15 @@ a patch, and one it adds to a request schema is a minor.
 
 When the model declares an enum, the generator emits a `#[non_exhaustive]` enum with one
 variant per declared value and `Unknown(String)` for any value HEY sends that the model did
-not declare, carried unchanged so a read-modify-write sends back what it read. Until the model
-declares one, the generator invents none: a `kind` is a `String`.
+not declare, carried unchanged so a read-modify-write sends back what it read. Each has
+`as_str()`, `is_known()`, `From<&str>` and `From<String>`, and its `Default` is the empty
+unknown value, `Unknown("")`, never a declared one. `openapi.json` writes an open enum as
+`anyOf` [known values, any string] beside `x-hey-open-enum`; the generator reads it back as
+one enum first (`rust/generator/src/open_enum.rs`, held to `spec/open-enum-collapse.json`).
+Until the model declares one, the generator invents none: a `kind` is a `String`.
+
+A string is a `Date` or a `DateTime` only when the model declares `format: date` or
+`format: date-time`; the generator never guesses one from an `_at` or `_on` name.
 
 ## Develop
 

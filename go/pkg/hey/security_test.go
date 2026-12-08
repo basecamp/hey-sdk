@@ -110,6 +110,61 @@ func TestRequireSecureEndpoint(t *testing.T) {
 	}
 }
 
+func TestPlainHTTPGoesOnlyToTheBaseURLThatAllowsIt(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.BaseURL = "http://hey2-staging-app-01"
+
+	if err := cfg.RequireSecureEndpoint("http://hey2-staging-app-01/oauth/tokens"); err == nil {
+		t.Fatal("expected plain HTTP to be refused until it is allowed")
+	}
+
+	cfg.AllowPlainHTTP = true
+	if err := cfg.RequireSecureEndpoint("http://hey2-staging-app-01/oauth/tokens"); err != nil {
+		t.Fatalf("expected the base URL to be allowed plain HTTP, got %v", err)
+	}
+	for _, refused := range []string{
+		"http://hey2-staging-app-01:8080/oauth/tokens",
+		"http://example.com/oauth/tokens",
+		"ftp://hey2-staging-app-01/oauth/tokens",
+		"http:hey2-staging-app-01",
+	} {
+		if err := cfg.RequireSecureEndpoint(refused); err == nil {
+			t.Errorf("expected %s to be refused", refused)
+		}
+	}
+
+	// An HTTPS base URL lets no plain HTTP through to its host.
+	cfg.BaseURL = "https://app.hey.com"
+	if err := cfg.RequireSecureEndpoint("http://app.hey.com/oauth/tokens"); err == nil {
+		t.Fatal("expected plain HTTP to an HTTPS base URL's host to be refused")
+	}
+	// An IPv6 base URL with a port is not a different host whose address ends in that port.
+	cfg.BaseURL = "http://[2001:db8::1]:8080"
+	if err := cfg.RequireSecureEndpoint("http://[2001:db8::1]:8080/oauth/tokens"); err != nil {
+		t.Fatalf("expected the IPv6 base URL to be allowed plain HTTP, got %v", err)
+	}
+	if err := cfg.RequireSecureEndpoint("http://[2001:db8::1:8080]/oauth/tokens"); err == nil {
+		t.Fatal("expected another IPv6 host to be refused")
+	}
+	// Nor is a base URL with no host the origin of another URL with none.
+	cfg.BaseURL = "http:hey2-staging-app-01"
+	if err := cfg.RequireSecureEndpoint("http:elsewhere"); err == nil {
+		t.Fatal("expected a hostless URL to be refused")
+	}
+	if err := (*Config)(nil).RequireSecureEndpoint("http://example.com"); err == nil {
+		t.Fatal("expected a nil Config to allow nothing more")
+	}
+}
+
+func TestAllowPlainHTTPFromTheEnvironment(t *testing.T) {
+	t.Setenv("HEY_ALLOW_PLAIN_HTTP", "1")
+	cfg := DefaultConfig()
+	cfg.LoadConfigFromEnv()
+	if !cfg.AllowPlainHTTP {
+		t.Fatal("expected HEY_ALLOW_PLAIN_HTTP=1 to allow plain HTTP")
+	}
+}
+
 func TestRedactHeaders(t *testing.T) {
 	h := http.Header{}
 	h.Set("Authorization", "Bearer secret")
@@ -248,6 +303,8 @@ func TestNormalizeHost(t *testing.T) {
 		{"https://example.com:443", "example.com"},
 		{"http://example.com:80", "example.com"},
 		{"https://example.com:8080", "example.com:8080"},
+		{"http://[2001:db8::1]:8080", "[2001:db8::1]:8080"},
+		{"http://[2001:db8::1]", "2001:db8::1"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.rawURL, func(t *testing.T) {

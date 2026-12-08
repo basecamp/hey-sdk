@@ -52,7 +52,7 @@ class ClearancesServiceTest {
         val hey = mockHey(ok("""{"id":11,"status":"approved"}"""), ok("""{"id":12,"status":"denied"}"""))
         val client = hey.client()
         val approved = client.clearances.screen(11, ClearanceStatus.APPROVED, ScreenOptions(designationBoxId = 3, markTopicsAsSeen = true))
-        assertEquals("approved", approved.status)
+        assertEquals("approved", approved.status?.value)
         assertEquals("PATCH", hey.requests[0].method)
         assertEquals("/clearances/11.json", hey.requests[0].path)
         val sent = body(hey.requests[0])
@@ -96,7 +96,7 @@ class ClearancesServiceTest {
         assertEquals("xyz", hey.requests[1].query("page"))
 
         val rescreened = client.clearances.rescreen(21, ClearanceStatus.DENIED)
-        assertEquals("denied", rescreened.status)
+        assertEquals("denied", rescreened.status?.value)
         assertEquals("/my/clearances/21.json", hey.requests[2].path)
         assertEquals("""{"status":"denied"}""", hey.requests[2].body)
     }

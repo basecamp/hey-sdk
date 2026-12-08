@@ -4,6 +4,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import openapiTS, { astToString, type OpenAPI3 } from "openapi-typescript";
 import ts from "typescript";
+import { OPEN_ENUM, collapseOpenEnums } from "./open-enum-collapse.js";
 
 type Schema = {
   $ref?: string;
@@ -199,13 +200,100 @@ function withoutAccountScope(spec: Spec): Spec {
   return copy;
 }
 
+/**
+ * The key a known value is spelled as in enums.ts: words split at any run of
+ * non-alphanumerics and at camel-case boundaries, each capitalized and joined
+ * ("twenty_four_hour" -> TwentyFourHour), as basecamp-sdk spells its constants.
+ */
+export function enumKey(value: string): string {
+  const words = value
+    .replace(/([a-z\d])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean);
+  const key = words.map((w) => w[0]!.toUpperCase() + w.slice(1).toLowerCase()).join("");
+  return /^[A-Z]/.test(key) ? key : `V${key}`;
+}
+
+type EnumSchema = Schema & { enum?: unknown[]; description?: string };
+
+/**
+ * Every enum the document declares, after the collapse. Each must be an open string
+ * enum: a value HEY adds after this SDK shipped reads and re-sends as the string HEY
+ * sent, so a closed one has nothing to generate it as.
+ */
+export function openEnums(spec: Spec): [string, string[], EnumSchema][] {
+  return Object.entries(spec.components.schemas)
+    .filter(([, s]) => Array.isArray((s as EnumSchema).enum))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([name, s]) => {
+      const schema = s as EnumSchema;
+      if (schema[OPEN_ENUM] !== true)
+        throw new Error(`Enum ${name} is not marked ${OPEN_ENUM}; every enum is open`);
+      const values = schema.enum!;
+      if (schema.type !== "string" || !values.every((v): v is string => typeof v === "string"))
+        throw new Error(`Enum ${name}: only string enums are supported`);
+      return [name, values, schema];
+    });
+}
+
+/** enums.ts: an `as const` object of each open enum's known values beside a type of the same name. */
+export function generateEnums(spec: Spec): string {
+  const out = [
+    banner.trimEnd(),
+    "//",
+    "// Known values of each open enum. The matching type admits any string: a value",
+    "// HEY added after this SDK was built reads and re-sends as the string HEY sent.",
+    "",
+    "import type { components } from './schema.js';",
+  ];
+  for (const [name, values, schema] of openEnums(spec)) {
+    const keys = values.map(enumKey);
+    const dupes = keys.filter((k, i) => keys.indexOf(k) !== i);
+    if (dupes.length > 0)
+      throw new Error(`Enum ${name}: values spell the same key: ${[...new Set(dupes)].join(", ")}`);
+    out.push("");
+    if (schema.description) {
+      out.push("/**");
+      for (const line of schema.description.split("\n"))
+        out.push(` * ${line.replaceAll("*/", "* /")}`.trimEnd());
+      out.push(" */");
+    }
+    out.push(`export const ${name} = {`);
+    values.forEach((v, i) => out.push(`  ${keys[i]}: ${JSON.stringify(v)},`));
+    out.push("} as const;");
+    out.push(`/** A known ${name} value, or one HEY added since: any string. */`);
+    out.push(`export type ${name} = components["schemas"][${JSON.stringify(name)}];`);
+  }
+  return out.join("\n") + "\n";
+}
+
 export async function render(
   original: Spec,
   behavior: Behavior,
 ): Promise<Record<string, string>> {
-  const spec = withoutAccountScope(original);
+  // Every reader below sees each open enum as one {type, enum, x-hey-open-enum}.
+  const spec = withoutAccountScope(collapseOpenEnums(original));
+  const open = openEnums(spec);
+  let widened = 0;
   const ast = await openapiTS(spec as unknown as OpenAPI3, {
     transform(s) {
+      // An open enum is its known values widened with (string & {}): any string is
+      // assignable and read back unchanged, and an editor still completes the known ones.
+      if ((s as Record<string, unknown>)[OPEN_ENUM] === true && Array.isArray(s.enum)) {
+        widened++;
+        return ts.factory.createUnionTypeNode([
+          ...(s.enum as string[]).map((v) =>
+            ts.factory.createLiteralTypeNode(ts.factory.createStringLiteral(v)),
+          ),
+          ts.factory.createParenthesizedType(
+            ts.factory.createIntersectionTypeNode([
+              ts.factory.createKeywordTypeNode(ts.SyntaxKind.StringKeyword),
+              ts.factory.createTypeLiteralNode([]),
+            ]),
+          ),
+        ]);
+      }
       if (s.type === "integer" && s.format === "int64") {
         const types = [
           ts.factory.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword),
@@ -219,8 +307,13 @@ export async function render(
       }
     },
   });
+  if (widened !== open.length)
+    throw new Error(
+      `Widened ${widened} open enums, but the document declares ${open.length}; each must be widened exactly once`,
+    );
   return {
     "schema.ts": banner + astToString(ast),
+    "enums.ts": generateEnums(spec),
     ...generateOperations(spec, behavior),
   };
 }
@@ -245,7 +338,7 @@ export async function generate(check = false) {
     } else await writeFile(target, normalized);
   }
   console.log(
-    `${check ? "Verified" : "Generated"} ${Object.keys(behavior.operations).length} HEY operations, types, guards and coverage`,
+    `${check ? "Verified" : "Generated"} ${Object.keys(behavior.operations).length} HEY operations, types, open enums, guards and coverage`,
   );
 }
 if (process.argv[1] === fileURLToPath(import.meta.url))

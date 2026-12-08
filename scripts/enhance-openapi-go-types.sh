@@ -3,8 +3,10 @@
 #
 # Adds source-derived OpenAPI/Go annotations for downstream generators:
 #   - x-hey-nullable member traits → nullable schemas
-#   - *_at fields → time.Time
-#   - *_on fields → types.Date
+#   - format: date-time → time.Time
+#   - format: date → types.Date
+#   The format is the spec's word (a Smithy timestamp, or @heyWireFormat("date")); a
+#   member's name says nothing, so a string is never typed from its suffix.
 #   - Optional booleans in request bodies → *bool (nil vs false distinction)
 #   - Optional timestamps → omitzero, so a time nobody set is not reported as one
 set -euo pipefail
@@ -28,11 +30,11 @@ jq '
             .value += {"nullable": true, "x-go-type-skip-optional-pointer": false}
           else .
           end
-          # Timestamp fields: *_at → time.Time
-          | if (.key | test("_at$")) and (.value.type == "string") then
+          # Instants: format date-time → time.Time
+          | if (.value.type == "string") and (.value.format == "date-time") then
             .value += {"x-go-type": "time.Time", "x-go-type-import": {"path": "time"}}
-          # Date fields: *_on → types.Date
-          elif (.key | test("_on$")) and (.value.type == "string") then
+          # Calendar days: format date → types.Date
+          elif (.value.type == "string") and (.value.format == "date") then
             .value += {"x-go-type": "types.Date", "x-go-type-import": {"path": "github.com/basecamp/hey-sdk/go/pkg/types"}}
           else .
           end
@@ -85,7 +87,7 @@ jq '
 #
 # Applies to every component schema reachable by $ref from a request body
 # (RequestContent, nested *Payload, and anything they reference), for every property
-# that pass 1 or the format turns into time.Time / types.Date, plus booleans.
+# with a date-time or date format, plus booleans.
 # Smithy always emits request bodies as $ref to a component schema, so inline
 # requestBody schemas do not occur here and are not walked.
 jq '
@@ -105,8 +107,6 @@ jq '
               if .value.type == "boolean" then
                 .value += {"x-go-type-skip-optional-pointer": false}
               elif (.value.type == "string" and (.value.format == "date-time" or .value.format == "date")) then
-                .value += {"x-go-type-skip-optional-pointer": false}
-              elif (.value.type == "string" and (.key | test("_at$|_on$"))) then
                 .value += {"x-go-type-skip-optional-pointer": false}
               else .
               end
