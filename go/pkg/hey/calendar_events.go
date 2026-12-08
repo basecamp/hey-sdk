@@ -347,8 +347,10 @@ func setTimeZones(values url.Values, start, end string) {
 
 // Create creates a new calendar event and returns it as a recording.
 //
-// A server carrying the JSON create branch answers 201 with the whole recording. An older
-// one redirects to the event instead, and the result then carries only the id.
+// HEY answers the .json create with a 201 and the whole recording. Any redirect is an API
+// error with its status and request id, not followed: an account guard (an inactive, closed
+// or family-suspended account) redirects a write before it runs, so a redirect never
+// confirms the event was made.
 func (s *CalendarEventsService) Create(ctx context.Context, params CreateCalendarEventParams) (recording *generated.Recording, err error) {
 	op := OperationInfo{
 		Service: "CalendarEvents", Operation: "CreateCalendarEvent",
@@ -391,35 +393,36 @@ func (s *CalendarEventsService) Create(ctx context.Context, params CreateCalenda
 		setReminders(values, timedRemindersKey, params.Reminders)
 	}
 
-	resp, err := s.client.PostForm(ctx, "/calendar/events.json", values)
+	resp, err := s.client.submitForm(ctx, "POST", "/calendar/events.json", values, answersDocument())
 	if err != nil {
 		return nil, err
 	}
 	return recordingFromFormResponse(resp)
 }
 
-// recordingFromFormResponse reads the recording a JSON write answers with, falling back to
-// the redirect an older server sends, whose URL still carries the recording's id.
+// recordingFromFormResponse reads the recording a JSON write answers with. The write is a
+// 2xx by then (submitForm refused anything else), so an answer with no recording in it is
+// one whose body did not arrive.
 func recordingFromFormResponse(resp *FormResponse) (*generated.Recording, error) {
-	if len(resp.Body) > 0 {
-		recording := &generated.Recording{}
-		if err := json.Unmarshal([]byte(resp.Body), recording); err != nil {
-			return nil, fmt.Errorf("failed to decode the recording: %w", err)
-		}
-		return recording, nil
+	if resp.BodyErr != nil {
+		return nil, resp.BodyErr
 	}
-
-	id, err := resp.ExtractID()
-	if err != nil {
-		return nil, err
+	if len(resp.Body) == 0 {
+		apiErr := ErrAPI(resp.StatusCode, fmt.Sprintf("HEY answered HTTP %d with no recording", resp.StatusCode))
+		apiErr.RequestID = resp.RequestID
+		return nil, apiErr
 	}
-	return &generated.Recording{Id: id}, nil
+	recording := &generated.Recording{}
+	if err := json.Unmarshal([]byte(resp.Body), recording); err != nil {
+		return nil, fmt.Errorf("failed to decode the recording: %w", err)
+	}
+	return recording, nil
 }
 
 // Update updates an existing calendar event and returns it as a recording.
 //
-// A server carrying the JSON update branch answers 200 with the whole recording. An older
-// one redirects to the event instead, and the result then carries only the id.
+// HEY answers the .json update with a 200 and the whole recording. Any redirect is an API
+// error with its status and request id, not followed, as it is for Create.
 func (s *CalendarEventsService) Update(ctx context.Context, eventID int64, params UpdateCalendarEventParams) (recording *generated.Recording, err error) {
 	op := OperationInfo{
 		Service: "CalendarEvents", Operation: "UpdateCalendarEvent",
@@ -434,7 +437,7 @@ func (s *CalendarEventsService) Update(ctx context.Context, eventID int64, param
 	ctx = s.client.hooks.OnOperationStart(ctx, op)
 	defer func() { s.client.hooks.OnOperationEnd(ctx, op, err, time.Since(start)) }()
 
-	resp, err := s.client.PatchForm(ctx, fmt.Sprintf("/calendar/events/%d.json", eventID), updateEventValues(params))
+	resp, err := s.client.submitForm(ctx, "PATCH", fmt.Sprintf("/calendar/events/%d.json", eventID), updateEventValues(params), answersDocument())
 	if err != nil {
 		return nil, err
 	}
@@ -639,7 +642,8 @@ type UpdateCalendarEventOccurrenceParams struct {
 // PATCH /calendar/events/{event id}/occurrences/{YYYY-MM-DD}.json. A date that is not an
 // occurrence of that series is a 404, as is an event the caller cannot edit — the occurrence
 // routes want edit rights on both the day and the series, which is stricter than the
-// whole-event update.
+// whole-event update. HEY answers with a 200 and the recording; any redirect is an API error
+// with its status and request id, not followed, as it is for Create.
 func (s *CalendarEventsService) UpdateOccurrence(ctx context.Context, occurrence EventOccurrence, scope OccurrenceScope, params UpdateCalendarEventOccurrenceParams) (recording *generated.Recording, err error) {
 	op := OperationInfo{
 		Service: "CalendarEvents", Operation: "UpdateCalendarEventOccurrence",
@@ -660,7 +664,7 @@ func (s *CalendarEventsService) UpdateOccurrence(ctx context.Context, occurrence
 		values.Set("repeat_frequency", string(RepeatCustom))
 	}
 
-	resp, err := s.client.PatchForm(ctx, occurrence.path(), values)
+	resp, err := s.client.submitForm(ctx, "PATCH", occurrence.path(), values, answersDocument())
 	if err != nil {
 		return nil, err
 	}

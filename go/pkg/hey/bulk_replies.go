@@ -83,11 +83,14 @@ func (s *BulkRepliesService) Send(ctx context.Context, entryIDs []int64, content
 	return delivery, err
 }
 
-// Undo calls back a delayed bulk reply before it goes out. It answers a usage error once
-// the replies have been sent.
+// Undo calls back a delayed bulk reply before it goes out.
 //
 // HEY answers this one with a redirect rather than JSON — the same response its own apps
-// read — so the SDK follows it instead of decoding a body.
+// read. The redirect to the bulk reply undone, /bulk_replies/{bulkReplyID} (a query string
+// is fine), is the success, and it is not followed. Once the replies have gone out HEY
+// redirects to / instead ("Replies already sent"), which is an API error carrying that
+// status and the request id; so is any other answer, including a redirect to an account
+// page, which HEY's account guards send a write to before it runs.
 func (s *BulkRepliesService) Undo(ctx context.Context, bulkReplyID int64) error {
 	op := OperationInfo{
 		Service: "BulkReplies", Operation: "UndoBulkReplySend",
@@ -95,7 +98,7 @@ func (s *BulkRepliesService) Undo(ctx context.Context, bulkReplyID int64) error 
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.PostForm(ctx, fmt.Sprintf("/bulk_replies/%d/undo_send", bulkReplyID), url.Values{})
+		_, err := s.client.submitForm(ctx, "POST", fmt.Sprintf("/bulk_replies/%d/undo_send", bulkReplyID), url.Values{}, redirectsTo(fmt.Sprintf("/bulk_replies/%d", bulkReplyID)))
 		return err
 	})
 }

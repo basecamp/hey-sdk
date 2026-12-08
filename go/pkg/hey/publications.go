@@ -49,7 +49,11 @@ func (s *PublicationsService) get(ctx context.Context, topicID int64) (*generate
 
 // Create publishes a thread and returns its public link.
 //
-// Answers a forbidden error on accounts that aren't eligible to publish.
+// Answers a forbidden error on accounts that aren't eligible to publish. HEY answers the
+// publish with a redirect to the sharing panel, /topics/{topicID}/publication/edit, which is
+// the success; the link is then read back. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// write to an account page before it runs), is an API error carrying the status and request
+// id, and is not followed.
 func (s *PublicationsService) Create(ctx context.Context, topicID int64) (result *generated.TopicPublication, err error) {
 	op := OperationInfo{
 		Service: "Publications", Operation: "CreateTopicPublication",
@@ -57,7 +61,7 @@ func (s *PublicationsService) Create(ctx context.Context, topicID int64) (result
 	}
 
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		if _, perr := s.client.PostForm(ctx, fmt.Sprintf("/topics/%d/publication", topicID), url.Values{}); perr != nil {
+		if _, perr := s.client.submitForm(ctx, "POST", fmt.Sprintf("/topics/%d/publication", topicID), url.Values{}, redirectsTo(fmt.Sprintf("/topics/%d/publication/edit", topicID))); perr != nil {
 			return perr
 		}
 
@@ -73,7 +77,10 @@ func (s *PublicationsService) Create(ctx context.Context, topicID int64) (result
 	return result, err
 }
 
-// Delete unpublishes a thread, breaking its public link.
+// Delete unpublishes a thread, breaking its public link. HEY answers it with a redirect to
+// the topic, /topics/{topicID}, which is the success. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// write to an account page before it runs), is an API error carrying the status and request
+// id, and is not followed.
 func (s *PublicationsService) Delete(ctx context.Context, topicID int64) error {
 	op := OperationInfo{
 		Service: "Publications", Operation: "DeleteTopicPublication",
@@ -81,7 +88,7 @@ func (s *PublicationsService) Delete(ctx context.Context, topicID int64) error {
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.DeleteForm(ctx, fmt.Sprintf("/topics/%d/publication", topicID))
+		_, err := s.client.submitForm(ctx, "DELETE", fmt.Sprintf("/topics/%d/publication", topicID), nil, redirectsTo(fmt.Sprintf("/topics/%d", topicID)))
 		return err
 	})
 }

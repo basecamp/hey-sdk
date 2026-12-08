@@ -286,7 +286,10 @@ func (s *TimeTracksService) Categories(ctx context.Context) (result []generated.
 	return result, err
 }
 
-// CreateCategory adds a time track category.
+// CreateCategory adds a time track category. HEY answers it with a redirect to
+// /calendar/time_tracks/categories, which is the success. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// write to an account page before it runs), is an API error carrying the status and request
+// id, and is not followed.
 func (s *TimeTracksService) CreateCategory(ctx context.Context, title string) error {
 	op := OperationInfo{
 		Service: "TimeTracks", Operation: "CreateTimeTrackCategory",
@@ -294,12 +297,15 @@ func (s *TimeTracksService) CreateCategory(ctx context.Context, title string) er
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.PostForm(ctx, "/calendar/time_tracks/categories", categoryForm(title))
+		_, err := s.client.submitForm(ctx, "POST", "/calendar/time_tracks/categories", categoryForm(title), redirectsTo("/calendar/time_tracks/categories"))
 		return err
 	})
 }
 
-// UpdateCategory renames a time track category.
+// UpdateCategory renames a time track category. HEY answers it with a redirect to the
+// category, /calendar/time_tracks/categories/{categoryID}, which is the success. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// write to an account page before it runs), is an API error carrying the status and request
+// id, and is not followed.
 func (s *TimeTracksService) UpdateCategory(ctx context.Context, categoryID int64, title string) error {
 	op := OperationInfo{
 		Service: "TimeTracks", Operation: "UpdateTimeTrackCategory",
@@ -307,12 +313,16 @@ func (s *TimeTracksService) UpdateCategory(ctx context.Context, categoryID int64
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.PatchForm(ctx, fmt.Sprintf("/calendar/time_tracks/categories/%d", categoryID), categoryForm(title))
+		_, err := s.client.submitForm(ctx, "PATCH", fmt.Sprintf("/calendar/time_tracks/categories/%d", categoryID), categoryForm(title), redirectsTo(fmt.Sprintf("/calendar/time_tracks/categories/%d", categoryID)))
 		return err
 	})
 }
 
 // DeleteCategory removes a time track category. The tracks filed under it stay, uncategorized.
+// HEY answers it with a redirect to /calendar/time_tracks/categories, which is the success.
+// Any other answer, including a redirect anywhere else (HEY's account guards send a
+// write to an account page before it runs), is an API error carrying the status and request
+// id, and is not followed.
 func (s *TimeTracksService) DeleteCategory(ctx context.Context, categoryID int64) error {
 	op := OperationInfo{
 		Service: "TimeTracks", Operation: "DeleteTimeTrackCategory",
@@ -320,7 +330,7 @@ func (s *TimeTracksService) DeleteCategory(ctx context.Context, categoryID int64
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.DeleteForm(ctx, fmt.Sprintf("/calendar/time_tracks/categories/%d", categoryID))
+		_, err := s.client.submitForm(ctx, "DELETE", fmt.Sprintf("/calendar/time_tracks/categories/%d", categoryID), nil, redirectsTo("/calendar/time_tracks/categories"))
 		return err
 	})
 }

@@ -45,6 +45,9 @@ func (s *ClipsService) List(ctx context.Context) (result []generated.Clip, err e
 	return result, err
 }
 
+// Create clips a piece of an entry. HEY answers it with a 2xx Turbo Stream, which is the
+// success; any redirect is an API error carrying the status and request id, and is not
+// followed (HEY's account guards send a write to an account page before it runs).
 func (s *ClipsService) Create(ctx context.Context, entryID int64, content string) error {
 	op := OperationInfo{
 		Service: "Clips", Operation: "CreateClip",
@@ -56,12 +59,13 @@ func (s *ClipsService) Create(ctx context.Context, entryID int64, content string
 		values.Set("clip[entry_id]", strconv.FormatInt(entryID, 10))
 		values.Set("clip[content]", content)
 
-		_, err := s.client.PostForm(ctx, "/clips", values)
+		_, err := s.client.submitForm(ctx, "POST", "/clips", values, answersDocument())
 		return err
 	})
 }
 
-// Delete throws a clip away.
+// Delete throws a clip away. HEY answers it with a 2xx Turbo Stream, which is the success;
+// any redirect is an API error carrying the status and request id, and is not followed.
 func (s *ClipsService) Delete(ctx context.Context, clipID int64) error {
 	op := OperationInfo{
 		Service: "Clips", Operation: "DeleteClip",
@@ -69,7 +73,7 @@ func (s *ClipsService) Delete(ctx context.Context, clipID int64) error {
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.DeleteForm(ctx, fmt.Sprintf("/clips/%d", clipID))
+		_, err := s.client.submitForm(ctx, "DELETE", fmt.Sprintf("/clips/%d", clipID), nil, answersDocument())
 		return err
 	})
 }

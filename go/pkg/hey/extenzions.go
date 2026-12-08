@@ -74,8 +74,11 @@ func (s *ExtenzionsService) List(ctx context.Context) (result []Extenzion, err e
 	return result, err
 }
 
-// Create creates a new extenzion and returns it. A server without the JSON create branch
-// hands nothing back, and the result is then nil.
+// Create creates a new extenzion and returns it. HEY answers the .json create with a 201 and
+// the extenzion. Any redirect is an API error with its status and request id, not followed:
+// an account guard (a suspended domain, an inactive or closed account) or the password check
+// for forwarding mail outward redirects a write before it runs, so a redirect never confirms
+// the extenzion was made.
 func (s *ExtenzionsService) Create(ctx context.Context, accountID int64, params CreateExtenzionParams) (extenzion *Extenzion, err error) {
 	op := OperationInfo{
 		Service: "Extenzions", Operation: "CreateExtenzion",
@@ -96,15 +99,16 @@ func (s *ExtenzionsService) Create(ctx context.Context, accountID int64, params 
 		values.Add("extenzion[members][]", m)
 	}
 
-	resp, err := s.client.PostForm(ctx, fmt.Sprintf("/accounts/%d/domains/extenzions.json", accountID), values)
+	resp, err := s.client.submitForm(ctx, "POST", fmt.Sprintf("/accounts/%d/domains/extenzions.json", accountID), values, answersDocument())
 	if err != nil {
 		return nil, err
 	}
 	return extenzionFromFormResponse(resp)
 }
 
-// Update updates an existing extenzion and returns it. A server without the JSON update
-// branch hands nothing back, and the result is then nil.
+// Update updates an existing extenzion and returns it. HEY answers the .json update with a
+// 200 and the extenzion; any redirect is an API error with its status and request id, as it
+// is for Create.
 func (s *ExtenzionsService) Update(ctx context.Context, accountID int64, extID int64, params UpdateExtenzionParams) (extenzion *Extenzion, err error) {
 	op := OperationInfo{
 		Service: "Extenzions", Operation: "UpdateExtenzion",
@@ -129,7 +133,7 @@ func (s *ExtenzionsService) Update(ctx context.Context, accountID int64, extID i
 		}
 	}
 
-	resp, err := s.client.PatchForm(ctx, fmt.Sprintf("/accounts/%d/domains/extenzions/%d.json", accountID, extID), values)
+	resp, err := s.client.submitForm(ctx, "PATCH", fmt.Sprintf("/accounts/%d/domains/extenzions/%d.json", accountID, extID), values, answersDocument())
 	if err != nil {
 		return nil, err
 	}
@@ -158,8 +162,9 @@ func (s *ExtenzionsService) Delete(ctx context.Context, accountID int64, extID i
 	return CheckResponse(resp.HTTPResponse)
 }
 
-// extenzionFromFormResponse reads the extenzion a JSON write answers with. A server without
-// the JSON branch redirects to the extenzions page instead, which leaves nothing to read.
+// extenzionFromFormResponse reads the extenzion a JSON write answers with. The write is a 2xx
+// by then (submitForm refused anything else); one whose body did not arrive answers nil, as
+// a write that took effect but cannot be read back.
 //
 // The payload's own id is the Extenzion record's, while every write endpoint takes the
 // contact's — so the id comes out of app_url, the way List reads it out of navigation.

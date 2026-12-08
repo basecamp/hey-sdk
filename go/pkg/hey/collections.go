@@ -122,7 +122,9 @@ func (s *CollectionsService) Update(ctx context.Context, collectionID int64, par
 //
 // HEY has no JSON endpoint for this — the form post answers with a redirect to the
 // collections index rather than the new collection, so the id is not returned. List
-// afterwards to find it.
+// afterwards to find it. That redirect to /collections is the success. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// write to an account page before it runs), is an API error carrying the status and request
+// id, and is not followed.
 func (s *CollectionsService) Create(ctx context.Context, params CreateCollectionParams) error {
 	op := OperationInfo{
 		Service: "Collections", Operation: "CreateCollection",
@@ -139,14 +141,17 @@ func (s *CollectionsService) Create(ctx context.Context, params CreateCollection
 			values.Set("account_id", fmt.Sprintf("%d", params.AccountID))
 		}
 
-		_, err := s.client.PostForm(ctx, "/collections", values)
+		_, err := s.client.submitForm(ctx, "POST", "/collections", values, redirectsTo("/collections"))
 		return err
 	})
 }
 
 // AddTopic files a topic into a collection.
 //
-// HEY has no JSON endpoint for this — the form post answers with a redirect to the topic.
+// HEY has no JSON endpoint for this — the form post answers with a redirect to the topic,
+// /topics/{topicID}, which is the success. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// write to an account page before it runs), is an API error carrying the status and request
+// id, and is not followed.
 func (s *CollectionsService) AddTopic(ctx context.Context, topicID int64, collectionID int64) error {
 	op := OperationInfo{
 		Service: "Collections", Operation: "CreateTopicCollecting",
@@ -154,15 +159,18 @@ func (s *CollectionsService) AddTopic(ctx context.Context, topicID int64, collec
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.PostForm(ctx, fmt.Sprintf("/topics/%d/collecting?collection_id=%d", topicID, collectionID), url.Values{})
+		_, err := s.client.submitForm(ctx, "POST", fmt.Sprintf("/topics/%d/collecting?collection_id=%d", topicID, collectionID), url.Values{}, redirectsTo(fmt.Sprintf("/topics/%d", topicID)))
 		return err
 	})
 }
 
 // RemoveTopic takes a topic back out of a collection.
 //
-// HEY has no JSON endpoint for this — the form post answers with a redirect to the topic.
-// Shadowed topics are silently left alone.
+// HEY has no JSON endpoint for this — the form post answers with a redirect to the topic,
+// /topics/{topicID}, which is the success. Shadowed topics are silently left alone, with the
+// same redirect. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// write to an account page before it runs), is an API error carrying the status and request
+// id, and is not followed.
 func (s *CollectionsService) RemoveTopic(ctx context.Context, topicID int64, collectionID int64) error {
 	op := OperationInfo{
 		Service: "Collections", Operation: "DeleteTopicCollecting",
@@ -170,7 +178,7 @@ func (s *CollectionsService) RemoveTopic(ctx context.Context, topicID int64, col
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.DeleteForm(ctx, fmt.Sprintf("/topics/%d/collecting?collection_id=%d", topicID, collectionID))
+		_, err := s.client.submitForm(ctx, "DELETE", fmt.Sprintf("/topics/%d/collecting?collection_id=%d", topicID, collectionID), nil, redirectsTo(fmt.Sprintf("/topics/%d", topicID)))
 		return err
 	})
 }

@@ -818,6 +818,12 @@ func (c *Client) Delete(ctx context.Context, path string) (*Response, error) {
 // PostForm performs a POST request with a form-encoded body.
 // The server is expected to respond with a redirect (302/303); the redirect
 // is captured rather than followed, and the Location header is returned.
+//
+// PostForm and its neighbours are the raw form transport: they hand back any 302 or 303
+// with its Location, and do not know where a given write's success points. HEY also
+// answers a write it turned away with a 302 or 303 (an account guard sends every write to an
+// account page before it runs), so a caller must check the Location against the write's own
+// destination before reading the answer as success. The SDK's own form conveniences do.
 func (c *Client) PostForm(ctx context.Context, path string, values url.Values) (*FormResponse, error) {
 	return c.doFormRequest(ctx, "POST", path, values)
 }
