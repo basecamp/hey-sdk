@@ -936,7 +936,7 @@ func (c *Client) sendBodyRequest(ctx context.Context, method, reqURL, contentTyp
 		if err != nil {
 			readErr := networkError(err, c.trustedOrigin(ctx))
 			if unread := c.unreadSuccess(ctx, method, resp.StatusCode, readErr); unread != nil {
-				return &FormResponse{StatusCode: resp.StatusCode, BodyErr: unread}, nil
+				return &FormResponse{StatusCode: resp.StatusCode, BodyErr: unread, RequestID: resp.Header.Get("X-Request-Id")}, nil
 			}
 			return nil, readErr
 		}

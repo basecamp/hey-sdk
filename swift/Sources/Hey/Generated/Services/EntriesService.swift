@@ -16,7 +16,9 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     /// header, which names /messages/{entry_id}. The Go, Rust, Kotlin and Swift reply-draft
     /// conveniences read it from there; a direct caller reads that header rather than a body.
     /// A success whose body is empty or does not decode is an empty result, not an error
-    /// (heyLenientSuccess). A scheduled reply is a draft with a schedule, answered as one.
+    /// (heyLenientSuccess). A scheduled reply is a draft with a schedule, so it takes
+    /// entry.status "drafted" beside the scheduling fields (without it HEY delivers the reply
+    /// now), and is answered as one.
     ///
     /// Every redirect sent nothing: HEY's answer to a reply never names a HEY World post. HEY enters the
     /// reply as a draft before it delivers it, and one it then keeps unsent (addressed to no one

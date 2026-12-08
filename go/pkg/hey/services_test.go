@@ -4452,7 +4452,7 @@ func TestWorldService_ImportSubscribers(t *testing.T) {
 // HEY sends a file it refuses back to the upload form, and an account it holds back to a page
 // of its own: neither is an import, and each is an error with its status and request id.
 func TestWorldService_ImportSubscribersRefusedIsAnError(t *testing.T) {
-	for _, status := range []int{http.StatusOK, http.StatusTemporaryRedirect, http.StatusUnprocessableEntity} {
+	for _, status := range []int{http.StatusOK, http.StatusCreated, http.StatusTemporaryRedirect, http.StatusUnprocessableEntity} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Location", "/world/lists/david@example.com/imports/1")
 			w.Header().Set("X-Request-Id", "req-import")

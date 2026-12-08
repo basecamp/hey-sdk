@@ -99,9 +99,9 @@ class WorldService(client: HeyClient) : BaseService(client) {
      * extension.
      *
      * HEY answers an import it made with a redirect to the import,
-     * `/world/lists/{list}/imports/{id}`. Any other answer imported nothing and is a
+     * `/world/lists/{list}/imports/{id}`. Any other redirect or success imported nothing and is a
      * [HeyException.Api] with its status and request id: HEY sends a file it refuses back to the
-     * upload form, `/world/lists/{list}/imports/new`.
+     * upload form, `/world/lists/{list}/imports/new`. An error status maps as any request's does.
      */
     suspend fun importSubscribers(listEmailAddress: String, filename: String, csv: ByteArray) {
         val (contentType, body) = subscriberImportBody(filename, csv)

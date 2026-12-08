@@ -11,7 +11,8 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     /// from there; a direct caller reads that header rather than a body. A success whose body
     /// is empty or does not decode — that 204, or a delivery whose answer is unreadable — is an
     /// empty result, not an error (heyLenientSuccess). A scheduled send is a draft with a
-    /// schedule, answered as one: 204 and its Location. A message addressed to HEY World alone,
+    /// schedule, so it takes entry.status "drafted" beside the scheduling fields (without it HEY
+    /// delivers the message now), and is answered as one: 204 and its Location. A message addressed to HEY World alone,
     /// by an author HEY lets publish, is published rather than mailed, and HEY answers with a
     /// 303 to the post (/world/posts/{token}): that redirect is the send. Addressing HEY World
     /// takes a session-equivalent token: under a scoped one HEY refuses the request with an

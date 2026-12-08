@@ -83,8 +83,9 @@ public final class WorldService: BaseService, @unchecked Sendable {
     ///
     /// - Throws: ``HeyError/usage(message:hint:)`` before anything is sent when `filename`
     ///   carries a line break; ``HeyError/api(message:httpStatus:retryable:detail:)``, with the
-    ///   status and request id, for any answer but the import, as HEY sends a file it refuses back
-    ///   to the upload form, `/world/lists/{list}/imports/new`.
+    ///   status and request id, for any redirect or success but the import, as HEY sends a file it
+    ///   refuses back to the upload form, `/world/lists/{list}/imports/new`. An error status maps
+    ///   as any request's does.
     public func importSubscribers(listEmailAddress: String, filename: String, csv: Data) async throws {
         let (contentType, body) = try subscriberImportBody(filename: filename, csv: csv)
         var operation = client.form(.post, "/world/lists/\(percentEncodeComponent(listEmailAddress))/imports")
