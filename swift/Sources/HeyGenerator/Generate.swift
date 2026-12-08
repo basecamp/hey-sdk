@@ -12,7 +12,8 @@ func generate(root: URL) throws -> [(String, String)] {
     guard let names = try? String(contentsOf: namesURL, encoding: .utf8) else {
         throw GeneratorError("\(namesURL.path) does not exist")
     }
-    let model = try Model.build(openapi: openapi, behavior: behavior, naming: try Naming.parse(names))
+    // Open enums are read back as one enum before anything else looks at the document.
+    let model = try Model.build(openapi: try collapseOpenEnums(openapi), behavior: behavior, naming: try Naming.parse(names))
     return render(model)
 }
 

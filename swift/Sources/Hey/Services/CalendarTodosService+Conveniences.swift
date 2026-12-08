@@ -25,7 +25,7 @@ public struct TodoChanges: Sendable, Equatable {
 extension CalendarTodosService {
     /// Creates a todo, filed on a day. No day files it on today where this machine is.
     public func createTodo(title: String, startsAt: String? = nil) async throws -> Recording {
-        let day = try startsAt.map(todoCalendarDate) ?? todayLocalDate()
+        let day = try todoCalendarDate(startsAt ?? todayLocalDate())
         return try await create(body: CreateCalendarTodoRequestContent(calendarTodo: CalendarTodoPayload(title: title, startsAt: day)))
     }
 
@@ -45,9 +45,9 @@ extension CalendarTodosService {
     }
 }
 
-/// A day as the calendar has it, or a refusal: Go and Rust hold the day in a date type that cannot
-/// name a day the calendar lacks.
-private func todoCalendarDate(_ day: String) throws -> String {
-    guard OccurrenceId.isCalendarDate(day) else { throw HeyError.usage(message: "\"\(day)\" is not a YYYY-MM-DD the calendar has") }
-    return day
+/// A day as the calendar has it, or a refusal: the model holds the day as a ``CalendarDate``,
+/// which cannot name a day the calendar lacks.
+private func todoCalendarDate(_ day: String) throws -> CalendarDate {
+    guard let date = CalendarDate(day) else { throw HeyError.usage(message: "\"\(day)\" is not a YYYY-MM-DD the calendar has") }
+    return date
 }

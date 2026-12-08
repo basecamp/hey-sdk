@@ -355,7 +355,15 @@ class HttpTransport implements Transport {
         Accept: meta.responseMediaType ?? "application/json",
         "User-Agent": this.options.userAgent ?? USER_AGENT,
       });
-      if (token) headers.set("Authorization", `Bearer ${token.value}`);
+      if (token) {
+        try {
+          headers.set("Authorization", `Bearer ${token.value}`);
+        } catch {
+          // Headers refuses a value carrying CR, LF or NUL with a TypeError that
+          // quotes the value, so the refusal is passed on without it.
+          throw new HeyError("auth_required", "access token is not a valid header value");
+        }
+      }
       if (encoded !== undefined)
         headers.set("Content-Type", "application/json");
       const cacheKey = `${token ? createHash("sha256").update(token.value).digest("hex") : "unsigned"} ${url.href}`;
@@ -394,6 +402,20 @@ class HttpTransport implements Transport {
         // responses can hold a cancel pending past anything the request's timeout bounds, and
         // the redirect is the answer whether releasing it succeeds or fails.
         response.body?.cancel().catch(() => {});
+        throw responseError(response, undefined);
+      }
+      // No redirect is followed, so a 3xx is the answer in its status and Location, and its
+      // body is no part of it. Reading it anyway turned one cut off into a network failure,
+      // hiding the 303 that says an undo or a restore went through: a caller who tried the
+      // undo again would call back the next held message.
+      if (response.status >= 300 && response.status < 400 && response.status !== 304) {
+        response.body?.cancel().catch(() => {});
+        if (meta.emptyOn?.includes(response.status))
+          return {
+            data: undefined,
+            status: response.status,
+            headers: response.headers,
+          };
         throw responseError(response, undefined);
       }
       let text: string;

@@ -3,6 +3,8 @@
 import { repetitionCount, validateFixture } from "./contract.js";
 import {
   assertBodyFields,
+  assertResponseValue,
+  reencode,
   serializeMockResponseBody,
 } from "./assertions.js";
 import { readFile, readdir } from "node:fs/promises";
@@ -329,7 +331,7 @@ async function run(tc: Fixture) {
         );
         break;
       case "responseBody":
-        assert.deepEqual(at(result?.data, a.path), a.expected);
+        assertResponseValue(at(reencode(result?.data), a.path), a.expected, a.path);
         break;
       default:
         throw new Error(`Unknown assertion ${a.type}`);

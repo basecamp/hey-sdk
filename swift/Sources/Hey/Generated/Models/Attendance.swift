@@ -4,13 +4,13 @@
 public struct Attendance: Codable, Sendable, Equatable {
     public var id: Int
     public var emailAddress: String?
-    public var status: String?
+    public var status: AttendanceStatus?
     public var name: String?
 
     public init(
         id: Int,
         emailAddress: String? = nil,
-        status: String? = nil,
+        status: AttendanceStatus? = nil,
         name: String? = nil
     ) {
         self.id = id

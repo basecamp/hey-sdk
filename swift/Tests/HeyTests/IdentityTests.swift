@@ -35,12 +35,20 @@ final class IdentityTests: XCTestCase {
         let twelve = try await client.identity.setTimeFormat(.twelveHour)
         XCTAssertEqual(twelve, .twelveHour)
         XCTAssertEqual(hey.requests[1].body, #"{"twenty_four_hour_time_format":false}"#)
-        let unread = await assertThrows(HeyError.codeAPI, try await client.identity.setTimeFormat(.twelveHour))
-        XCTAssertEqual(
-            unread?.message, #"time format "decimal" is neither "twelve_hour" nor "twenty_four_hour""#,
-            "a format HEY stored that the SDK cannot read is HEY's answer failing, not the caller's mistake")
-        XCTAssertEqual(log.ended.last, "Identity.UpdateTimeFormat:api_error")
+        // TimeFormat is an open enum: a format HEY stored that this SDK does not know yet is read as
+        // HEY wrote it, not refused, as Go's UpdateTimeFormat answers it.
+        let unknown = try await client.identity.setTimeFormat(.twelveHour)
+        XCTAssertEqual(unknown.rawValue, "decimal")
+        XCTAssertTrue(unknown.isUnknown)
+        XCTAssertEqual(log.ended.last, "Identity.UpdateTimeFormat:nil")
+        XCTAssertEqual(log.ended.count, 3, "each write is one operation")
+        // Only the two clocks can be set: sending an unknown format, even one HEY answered,
+        // would write the 12-hour clock in its place, so it is refused before any request.
+        await assertThrows(HeyError.codeUsage, try await client.identity.setTimeFormat(unknown))
+        XCTAssertEqual(hey.requests.count, 3, "nothing was sent")
+        // A caller's own input is still read strictly.
         assertThrowsSync(HeyError.codeUsage) { try TimeFormat.parse("decimal") }
+        XCTAssertEqual(try TimeFormat.parse("twelve_hour"), .twelveHour)
     }
 
     func testARefusedWriteEndsItsOneOperationWithTheRefusal() async throws {

@@ -2,6 +2,8 @@ package com.basecamp.hey
 
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.Account
+import com.basecamp.hey.generated.models.AccountPurpose
+import com.basecamp.hey.generated.models.AccountStatus
 import com.basecamp.hey.generated.models.Identity
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -939,10 +941,15 @@ class HeyClient internal constructor(
                 // (RFC 9449, 8.2), and the proofs for that origin name it from then on: the hop
                 // after it among them.
                 response.headers[DPOP_NONCE]?.let { shared.heardNonce(url, it) }
-                val next = if (operation.captureRedirects) null else redirectTarget(url, response)
+                // A hop from https down to plain http is never taken, on any hop of the chain:
+                // a 307 or 308 would resend the body in the clear. The 3xx is the answer, an
+                // error carrying its status, as for a route that follows no redirect.
+                val target = if (operation.captureRedirects) null else redirectTarget(url, response)
+                val downgrade = target != null && isDowngrade(url, target)
+                val next = target.takeUnless { downgrade }
                 // A request whose body is itself a credential takes no hop, since a redirect that
                 // kept the body would hand it to wherever the Location points: the 3xx is its answer.
-                if (next != null && operation.followsRedirects) Outcome.Redirect(next, response.status.value) else Outcome.Answer(receive(operation, url, response, hops > 0, authenticated, signedUnder, credentials.headers["authorization"]?.firstOrNull()))
+                if (next != null && operation.followsRedirects) Outcome.Redirect(next, response.status.value) else Outcome.Answer(receive(operation, url, response, hops > 0, authenticated, signedUnder, credentials.headers["authorization"]?.firstOrNull(), refusedHop = downgrade))
             }
             when (outcome) {
                 is Outcome.Answer -> return outcome.received
@@ -979,14 +986,15 @@ class HeyClient internal constructor(
     }
 
     /** Reads what the SDK keeps of a response while the connection is live: a 304 has no body to read, and a body past its bound is refused there and then. */
-    private suspend fun receive(operation: Operation, url: Url, response: HttpResponse, redirected: Boolean, authenticated: Boolean, signedUnder: Generation, bearer: String?): Received {
+    private suspend fun receive(operation: Operation, url: Url, response: HttpResponse, redirected: Boolean, authenticated: Boolean, signedUnder: Generation, bearer: String?, refusedHop: Boolean = false): Received {
         val status = response.status.value
         val headers = response.headers
         // A 304, a status the operation takes for "nothing there", the redirect a form takes
         // for its answer, and the redirect a request that follows none is refused by carry
         // nothing the SDK reads, so their bodies are not read at all — and so cannot be refused
-        // for their size, or lost mid-read into a failure the retry loop would answer.
-        val bodyless = status == 304 || status in operation.emptyOn ||
+        // for their size, or lost mid-read into a failure the retry loop would answer. A
+        // downgrade the SDK refused to follow is such a redirect too.
+        val bodyless = refusedHop || status == 304 || status in operation.emptyOn ||
             (operation.captureRedirects && status in FORM_ANSWER_STATUSES) ||
             (!operation.followsRedirects && status in 300..399)
         if (bodyless) return Received(url, status, headers, ByteArray(0), refusal = null, redirected, authenticated, signedUnder, bearer)
@@ -1116,7 +1124,10 @@ class HeyClient internal constructor(
                 requestId = headers["X-Request-Id"],
             )
         }
-        throw HeyException.fromResponse(status, operation.method, headers, body)
+        // A storage service's refusal, or a hop's, is a document of its own, and one that echoes
+        // the signature it refused would carry it into the error: its status says it all.
+        val answeredByHey = !operation.selfAuthenticating && !received.redirected
+        throw HeyException.fromResponse(status, operation.method, headers, if (answeredByHey) body else ByteArray(0))
     }
 
     /**
@@ -1219,9 +1230,9 @@ class HeyClient internal constructor(
 }
 
 private fun accountIsAccessible(account: Account): Boolean {
-    val status = account.status.orEmpty()
-    val purpose = account.purpose.orEmpty()
-    return status == "active" || (status == "inactive" && (purpose == "work" || purpose == "domains"))
+    val status = account.status
+    val purpose = account.purpose
+    return status == AccountStatus.ACTIVE || (status == AccountStatus.INACTIVE && (purpose == AccountPurpose.WORK || purpose == AccountPurpose.DOMAINS))
 }
 
 private fun defaultSenderFor(identity: Identity, accountId: Long?): Long? {

@@ -10,7 +10,7 @@ public struct Identity: Codable, Sendable, Equatable {
     public var timeZoneOffset: Int32?
     public var autoTimeZone: Bool?
     public var firstWeekDay: Int32?
-    public var timeFormat: String?
+    public var timeFormat: TimeFormat?
     public var primaryContact: Contact?
     public var allUsers: [User]?
     public var accounts: [Account]?
@@ -26,7 +26,7 @@ public struct Identity: Codable, Sendable, Equatable {
         timeZoneOffset: Int32? = nil,
         autoTimeZone: Bool? = nil,
         firstWeekDay: Int32? = nil,
-        timeFormat: String? = nil,
+        timeFormat: TimeFormat? = nil,
         primaryContact: Contact? = nil,
         allUsers: [User]? = nil,
         accounts: [Account]? = nil,

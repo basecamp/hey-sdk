@@ -1,22 +1,33 @@
-/// The two decisions the Screener takes.
-public enum ClearanceStatus: String, Sendable, Equatable, CaseIterable {
-    /// Screened in: the sender's mail arrives.
-    case approved = "approved"
-    /// Screened out: the sender's mail is kept away.
-    case denied = "denied"
+/// Where a sender stands in the Screener: the generated open enum ``ClearanceStatus``. Of its
+/// values the Screener takes two decisions, ``ClearanceStatus/approved`` (screened in: the
+/// sender's mail arrives) and ``ClearanceStatus/denied`` (screened out: it is kept away); the
+/// writes below refuse any other before sending it.
+extension ClearanceStatus {
+    /// The two decisions the Screener takes.
+    public static let decisions: [ClearanceStatus] = [.approved, .denied]
 
     /// The decision as HEY's `status` parameter names it.
     public var wire: String { rawValue }
 
-    /// Reads a decision as HEY writes it.
+    /// Reads a decision a caller wrote.
     ///
-    /// - Throws: ``HeyError/validation(message:httpStatus:detail:)`` for anything else.
+    /// - Throws: ``HeyError/validation(message:httpStatus:detail:)`` for anything but
+    ///   `approved` or `denied`.
     public static func parse(_ source: String) throws -> ClearanceStatus {
-        guard let status = ClearanceStatus(rawValue: source) else {
+        let status = ClearanceStatus(rawValue: source)
+        guard decisions.contains(status) else {
             throw HeyError.validation(
                 message: "clearance status must be \"approved\" or \"denied\", got \"\(source)\"", httpStatus: 422, detail: ErrorDetail())
         }
         return status
+    }
+
+    /// The decision as it goes on the wire, or a refusal for a status the Screener does not take.
+    func decision() throws -> String {
+        guard Self.decisions.contains(self) else {
+            throw HeyError.usage(message: "the Screener takes \"approved\" or \"denied\", not \"\(rawValue)\"")
+        }
+        return rawValue
     }
 }
 
@@ -75,7 +86,7 @@ extension ClearancesService {
         try await update(
             clearanceId: clearanceId,
             body: UpdateClearanceRequestContent(
-                status: status.wire,
+                status: try status.decision(),
                 designationBoxId: options.designationBoxId,
                 spam: truthy(options.spam),
                 markTopicsAsSeen: truthy(options.markTopicsAsSeen)))
@@ -89,7 +100,7 @@ extension ClearancesService {
     public func screenMany(clearanceIds: [Int], status: ClearanceStatus, spam: Bool = false) async throws -> [Clearance] {
         if clearanceIds.isEmpty { throw HeyError.usage(message: "at least one clearance is required") }
         let body = BulkUpdateClearancesRequestContent(
-            ids: clearanceIds.map(String.init).joined(separator: ","), status: status.wire, spam: truthy(spam))
+            ids: clearanceIds.map(String.init).joined(separator: ","), status: try status.decision(), spam: truthy(spam))
         return try await bulkUpdate(body: body).clearances ?? []
     }
 
@@ -106,7 +117,7 @@ extension ClearancesService {
     /// Changes its mind about a sender already screened in or out. This is the decided list, not
     /// the queue: ``screen(clearanceId:status:options:)`` is what answers a pending sender.
     public func rescreen(clearanceId: Int, status: ClearanceStatus) async throws -> Clearance {
-        try await updateMy(clearanceId: clearanceId, body: UpdateMyClearanceRequestContent(status: status.wire))
+        try await updateMy(clearanceId: clearanceId, body: UpdateMyClearanceRequestContent(status: try status.decision()))
     }
 
     /// A flag HEY reads for truthiness goes out only when it is on.

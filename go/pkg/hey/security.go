@@ -130,7 +130,8 @@ func resolveURL(base, target string) string {
 	return bu.ResolveReference(tu).String()
 }
 
-// normalizeHost returns the host with default ports stripped.
+// normalizeHost returns the host with default ports stripped. A port left on is joined as
+// net.JoinHostPort does, so an IPv6 host keeps its brackets: [::1]:8080 is not [::1:8080].
 func normalizeHost(u *url.URL) string {
 	host := u.Hostname()
 	port := u.Port()
@@ -141,7 +142,7 @@ func normalizeHost(u *url.URL) string {
 		(strings.EqualFold(u.Scheme, "http") && port == "80") {
 		return host
 	}
-	return host + ":" + port
+	return net.JoinHostPort(host, port)
 }
 
 // isLocalhost checks if a URL points to localhost (for test environments).
@@ -164,9 +165,19 @@ func isLocalhost(rawURL string) bool {
 }
 
 // RequireSecureEndpoint validates that an endpoint URL is secure: HTTPS, or plain HTTP on
-// localhost. Localhost lets no other scheme through.
+// localhost. Localhost lets no other scheme through. Config.RequireSecureEndpoint also lets
+// plain HTTP through to a base URL that allows it.
 func RequireSecureEndpoint(rawURL string) error {
-	if u, err := url.Parse(rawURL); err == nil && strings.EqualFold(u.Scheme, "http") && isLocalhost(rawURL) {
+	return requireSecureEndpointOr(rawURL, "")
+}
+
+// requireSecureEndpointOr is RequireSecureEndpoint letting plain HTTP through to the origin
+// of plainHTTPTo too, which Config.AllowPlainHTTP names. The origin is scheme, host and port,
+// so an HTTPS base URL lets no plain HTTP through, and another port on its host is refused.
+// A URL with no host, such as an opaque http:name, is never that origin.
+func requireSecureEndpointOr(rawURL, plainHTTPTo string) error {
+	if u, err := url.Parse(rawURL); err == nil && strings.EqualFold(u.Scheme, "http") && u.Host != "" &&
+		(isLocalhost(rawURL) || (plainHTTPTo != "" && isSameOrigin(rawURL, plainHTTPTo))) {
 		return nil
 	}
 	return requireHTTPS(rawURL)
@@ -236,6 +247,10 @@ func projectTransportError(err error, apiOrigin string) (projected bool, result 
 			return true, &url.Error{Op: transportOp(e.Op), URL: projectedURL, Err: stand}
 		}
 		innerProjected, inner := projectTransportError(e.Err, apiOrigin)
+		if !innerProjected && inner != nil && strings.HasPrefix(inner.Error(), unparsableLocation) {
+			// A trusted URL can wrap a signed one: see unparsableLocation.
+			inner, innerProjected = errUnparsableLocation, true
+		}
 		if projectedURL == e.URL && !innerProjected {
 			return false, err
 		}
@@ -281,6 +296,35 @@ func trustedURL(rawURL, apiOrigin string) bool {
 	}
 	u, err := url.Parse(rawURL)
 	return err == nil && u.User == nil
+}
+
+// unparsableLocation is the prefix net/http gives the error it returns when a redirect's
+// Location will not parse, which quotes the Location whole — signature and all — beneath
+// the *url.Error of the request that answered with it, a trusted URL. The stand-in keeps
+// what went wrong and drops the Location. Matched by its wording, since net/http builds it
+// with fmt.Errorf and %v; TestGeneratedOperationMalformedSignedLocationRendersNoSignature
+// fails if a Go release rewords it.
+const unparsableLocation = "failed to parse Location header"
+
+// errUnparsableLocation stands in for net/http's error about a Location it could not
+// parse.
+var errUnparsableLocation = errors.New(unparsableLocation)
+
+// isHop reports a request net/http built to follow a redirect. Its URL is the redirect
+// target, which a storage service signs on any host, the API's own included, so a hop is
+// shown by its origin alone wherever it lands.
+func isHop(req *http.Request) bool {
+	return req != nil && req.Response != nil
+}
+
+// hopOrigin is apiOrigin for a transport failure on req itself, and none for one net/http
+// met on a hop it followed: the *url.Error then names the hop's URL, not req's.
+func hopOrigin(apiOrigin string, req *http.Request, err error) string {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) && urlErr.URL != req.URL.String() {
+		return ""
+	}
+	return apiOrigin
 }
 
 // projectURL projects rawURL to its origin — scheme and host — or, for a trusted URL,

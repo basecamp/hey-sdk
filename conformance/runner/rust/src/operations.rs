@@ -11,7 +11,7 @@ use hey_sdk::services::{
     boxes, calendars, clearances, collections, contacts, entries, folders, journal, postings,
     search, stickies, time_tracks, topics,
 };
-use hey_sdk::{Client, Config, Error, Page, SensitiveString, TokenProvider, models};
+use hey_sdk::{Client, Config, Date, Error, Page, SensitiveString, TokenProvider, models};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -452,7 +452,11 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             let request = models::CreateCalendarTodoRequestContent {
                 calendar_todo: models::CalendarTodoPayload {
                     title: string_param(body, "title"),
-                    starts_at: None,
+                    // A bare day (format: date), which is what the typed-values case checks
+                    // goes on the wire.
+                    starts_at: non_empty_string_param(body, "starts_at")
+                        .map(|day| Date::parse(&day))
+                        .transpose()?,
                 },
             };
             json(client.calendar_todos().create(&request).await?)

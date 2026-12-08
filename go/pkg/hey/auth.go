@@ -302,7 +302,7 @@ func (m *AuthManager) refreshLocked(ctx context.Context, origin string, creds *C
 	if tokenEndpoint == "" {
 		return ErrAuth("No token endpoint stored")
 	}
-	if err := RequireSecureEndpoint(tokenEndpoint); err != nil {
+	if err := m.cfg.RequireSecureEndpoint(tokenEndpoint); err != nil {
 		return ErrAuth(fmt.Sprintf("Token endpoint must use HTTPS: %s", tokenEndpoint))
 	}
 	if creds.InstallID == "" {

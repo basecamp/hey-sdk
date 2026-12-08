@@ -2,6 +2,7 @@
 
 package com.basecamp.hey.generated.models
 
+import com.basecamp.hey.CalendarDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -13,11 +14,18 @@ data class Account(
     val id: Long,
     val name: String? = null,
     val domain: String? = null,
-    val status: String? = null,
-    val purpose: String? = null,
+    val status: AccountStatus? = null,
+    /**
+     * HEY writes "work" for an account on its own domain (the model's "domains"), until
+     * the apps read "domains" (app/views/accounts/_account.json.jbuilder).
+     */
+    val purpose: AccountPurpose? = null,
     val trial: Boolean? = null,
+    /**
+     * The day a trial account's renewal falls on; null for an account not in trial.
+     */
     @SerialName("trial_ends_on")
-    val trialEndsOn: String? = null,
+    val trialEndsOn: CalendarDate? = null,
     val burner: Boolean? = null,
     val readonly: Boolean? = null,
 )
