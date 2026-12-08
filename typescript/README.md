@@ -205,7 +205,7 @@ npm run smoke             # pack, isolated offline install, ESM + consumer typec
 The generator adapts Basecamp's openapi-typescript/metadata/service pipeline, not its
 account-prefix stripping, service definitions, traits or operation maps. Generated
 files are committed; never edit them directly. Conformance uses real HTTP loopback
-requests and fails closed on unknown fixtures/assertions. Nine named fixtures are
+requests and fails closed on unknown fixtures/assertions. Ten named fixtures are
 explicitly not applicable: the conveniences the other SDKs hand-write, and the cases
 where a redirect is followed or taken for an answer. See the runner manifest for the exact
 applicability boundary.
