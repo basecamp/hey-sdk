@@ -1031,6 +1031,10 @@
     {
       "name": "MarkEntrySpam is not sent again after a 503 under a client allowing retries",
       "operation": "MarkEntrySpam"
+    },
+    {
+      "name": "RestoreTopic is not sent again after a 503 under a client allowing retries",
+      "operation": "RestoreTopic"
     }
   ]
 }

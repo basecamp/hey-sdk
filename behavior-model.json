@@ -2065,9 +2065,9 @@
     },
     "RestoreTopic": {
       "destructive": false,
-      "idempotent": true,
+      "idempotent": false,
       "no_redirect": false,
-      "open_world": false,
+      "open_world": true,
       "readonly": false,
       "retry": {
         "backoff": "exponential",

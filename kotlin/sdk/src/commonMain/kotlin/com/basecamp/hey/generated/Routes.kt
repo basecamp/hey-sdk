@@ -2237,7 +2237,7 @@ object Routes {
         params = listOf(
             RouteParam("topicId", ParamRole.PARENT, ParamKind.INT64),
         ),
-        idempotent = true,
+        idempotent = false,
         readonly = false,
         html = false,
         emptyOn = emptyList(),

@@ -2929,7 +2929,7 @@ pub static RESTORE_TOPIC: Route = Route {
         role: ParamRole::Parent,
         kind: ParamKind::Int64,
     }],
-    idempotent: true,
+    idempotent: false,
     readonly: false,
     html: false,
     empty_on: &[],

@@ -5244,12 +5244,12 @@ func (c *Client) GetTopicPublication(ctx context.Context, topicId int64, reqEdit
 	}, true, "GetTopicPublication", reqEditors...)
 }
 
-// RestoreTopic is marked as idempotent and will be retried on transient failures.
+// RestoreTopic executes the RestoreTopic operation.
 
 func (c *Client) RestoreTopic(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewRestoreTopicRequest(c.Server, topicId)
-	}, true, "RestoreTopic", reqEditors...)
+	}, false, "RestoreTopic", reqEditors...)
 }
 
 // MarkTopicHam executes the MarkTopicHam operation.
@@ -11681,7 +11681,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"GetTopicEntries":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"MoveTopic":                     {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetTopicPublication":           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
-	"RestoreTopic":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"RestoreTopic":                  {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"MarkTopicHam":                  {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"TrashTopic":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UndoTopicSend":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -13117,9 +13117,11 @@ type ClientWithResponsesInterface interface {
 	// write is.
 	//
 	// HEY answers a restore with a redirect and no body, 302 or 303 to the entry's thread,
-	// /topics/{topicId}. It answers with other redirects when it restored nothing: to the
-	// draft's editor (/messages/{entryId}/edit) when it could not hand a message Undo Send
-	// holds to delivery, which it keeps holding, and to the family reactivation page when the
+	// /topics/{topicId}. A held message HEY may not send, or one addressed to nobody, goes back
+	// to Drafts unsent and the restore goes on. HEY answers with other redirects when it
+	// restored nothing: to the draft's editor (/messages/{entryId}/edit) when the send of a
+	// message Undo Send holds failed any other way, which it keeps holding, and to the family
+	// reactivation page when the
 	// account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
 	// is an error carrying its status; only a redirect to /topics/{topicId}, the thread alone,
 	// is the restore. The Go, Rust, Kotlin and Swift conveniences read the Location and answer
@@ -13143,8 +13145,9 @@ type ClientWithResponsesInterface interface {
 	// delivers it now rather than calling it back (UndoTopicSend calls a send back). Not resent
 	// after a failure, as no open-world write is.
 	//
-	// HEY acknowledges the mark with 204 and no body, and only that. When it cannot hand the
-	// held message to delivery, it marks nothing, keeps holding the message, and answers a
+	// HEY acknowledges the mark with 204 and no body, and only that. A held message HEY may not
+	// send, or one addressed to nobody, goes back to Drafts unsent and the mark goes on. When the
+	// send fails any other way, HEY marks nothing, keeps holding the message, and answers a
 	// redirect to the draft's editor (/messages/{entryId}/edit); an account whose family
 	// organizer has to reactivate it is answered with a redirect too. Neither is a mark, so this
 	// follows no redirect: a 3xx is an error carrying its status.
@@ -13829,7 +13832,12 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreTopicWithResponse performs a PUT /topics/{topicId}/status/active.json (the `RestoreTopic` operationId) request.
 	//
-	// Restore a topic from the trash or the catch-all.
+	// Restore a topic from the trash or the catch-all. The entries trashed with it come back
+	// too, a draft among them as a draft.
+	//
+	// Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
+	// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
+	// failure, as no open-world write is.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	RestoreTopicWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*RestoreTopicResponse, error)
@@ -24685,9 +24693,11 @@ func (c *ClientWithResponses) NewEntryReplyWithResponse(ctx context.Context, ent
 // write is.
 //
 // HEY answers a restore with a redirect and no body, 302 or 303 to the entry's thread,
-// /topics/{topicId}. It answers with other redirects when it restored nothing: to the
-// draft's editor (/messages/{entryId}/edit) when it could not hand a message Undo Send
-// holds to delivery, which it keeps holding, and to the family reactivation page when the
+// /topics/{topicId}. A held message HEY may not send, or one addressed to nobody, goes back
+// to Drafts unsent and the restore goes on. HEY answers with other redirects when it
+// restored nothing: to the draft's editor (/messages/{entryId}/edit) when the send of a
+// message Undo Send holds failed any other way, which it keeps holding, and to the family
+// reactivation page when the
 // account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
 // is an error carrying its status; only a redirect to /topics/{topicId}, the thread alone,
 // is the restore. The Go, Rust, Kotlin and Swift conveniences read the Location and answer
@@ -24717,8 +24727,9 @@ func (c *ClientWithResponses) RestoreEntryWithResponse(ctx context.Context, entr
 // delivers it now rather than calling it back (UndoTopicSend calls a send back). Not resent
 // after a failure, as no open-world write is.
 //
-// HEY acknowledges the mark with 204 and no body, and only that. When it cannot hand the
-// held message to delivery, it marks nothing, keeps holding the message, and answers a
+// HEY acknowledges the mark with 204 and no body, and only that. A held message HEY may not
+// send, or one addressed to nobody, goes back to Drafts unsent and the mark goes on. When the
+// send fails any other way, HEY marks nothing, keeps holding the message, and answers a
 // redirect to the draft's editor (/messages/{entryId}/edit); an account whose family
 // organizer has to reactivate it is answered with a redirect too. Neither is a mark, so this
 // follows no redirect: a 3xx is an error carrying its status.
@@ -25877,7 +25888,12 @@ func (c *ClientWithResponses) GetTopicPublicationWithResponse(ctx context.Contex
 
 // RestoreTopicWithResponse performs a PUT /topics/{topicId}/status/active.json (the `RestoreTopic` operationId) request.
 //
-// Restore a topic from the trash or the catch-all.
+// Restore a topic from the trash or the catch-all. The entries trashed with it come back
+// too, a draft among them as a draft.
+//
+// Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
+// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
+// failure, as no open-world write is.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) RestoreTopicWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*RestoreTopicResponse, error) {

@@ -40,7 +40,7 @@ func (c *Config) Validate() error {
 	if c.BaseURL == "" {
 		return nil
 	}
-	if u, err := url.Parse(c.BaseURL); err != nil || u.Host == "" ||
+	if u, err := url.Parse(c.BaseURL); err != nil || u.Hostname() == "" ||
 		(!strings.EqualFold(u.Scheme, "https") && !strings.EqualFold(u.Scheme, "http")) {
 		return ErrUsageHint("hey: base URL must be an https URL: "+describeOrigin(c.BaseURL),
 			"http is taken on this machine, or anywhere with AllowPlainHTTP")

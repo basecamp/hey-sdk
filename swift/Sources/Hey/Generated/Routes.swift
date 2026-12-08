@@ -2225,7 +2225,7 @@ public enum Routes {
         params: [
             RouteParam(name: "topicId", role: .parent, kind: .int64),
         ],
-        idempotent: true,
+        idempotent: false,
         readonly: false,
         html: false,
         emptyOn: [],

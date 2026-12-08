@@ -211,7 +211,12 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
-     * Restore a topic from the trash or the catch-all
+     * Restore a topic from the trash or the catch-all. The entries trashed with it come back
+     * too, a draft among them as a draft.
+     *
+     * Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
+     * when it comes due; a scoped token needs send for that, as well as write. Not resent after a
+     * failure, as no open-world write is.
      * @param topicId The topic ID
      */
     suspend fun restore(topicId: Long): Unit {

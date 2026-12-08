@@ -37,7 +37,7 @@ func TestNewClient_HTTPSEnforcement(t *testing.T) {
 // A base URL that is neither https nor http is a usage error from Validate, localhost's
 // included, and NewClient's panic carries the same *Error rather than a bare string.
 func TestConfigValidate_RefusesAnyOtherScheme(t *testing.T) {
-	for _, base := range []string{"ftp://localhost", "ftp://localhost:21", "file:///tmp", "localhost:3000", "http://example.com", "ws://localhost"} {
+	for _, base := range []string{"ftp://localhost", "ftp://localhost:21", "file:///tmp", "localhost:3000", "http://example.com", "ws://localhost", "https://:443"} {
 		err := (&Config{BaseURL: base}).Validate()
 		var apiErr *Error
 		if !errors.As(err, &apiErr) || apiErr.Code != CodeUsage {

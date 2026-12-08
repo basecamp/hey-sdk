@@ -209,7 +209,12 @@ impl<'a> Topics<'a> {
         self.client.send_unit(operation).await
     }
 
-    /// Restore a topic from the trash or the catch-all
+    /// Restore a topic from the trash or the catch-all. The entries trashed with it come back
+    /// too, a draft among them as a draft.
+    ///
+    /// Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
+    /// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
+    /// failure, as no open-world write is.
     pub async fn restore(&self, topic_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::RESTORE_TOPIC, &[&topic_id]);
         operation.resource_id(topic_id);

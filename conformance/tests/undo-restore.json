@@ -233,5 +233,23 @@
       { "type": "statusCode", "expected": 503 }
     ],
     "tags": ["entries", "spam", "retry", "max-attempts"]
+  },
+  {
+    "name": "RestoreTopic is not sent again after a 503 under a client allowing retries",
+    "description": "A thread restored from the trash brings its drafts back with their schedules, so a scheduled one goes when it comes due. A restore whose outcome is unknown is never repeated.",
+    "operation": "RestoreTopic",
+    "method": "PUT",
+    "path": "/topics/{topicId}/status/active.json",
+    "pathParams": { "topicId": 9 },
+    "configOverrides": { "maxRetries": 3 },
+    "mockResponses": [
+      { "status": 503 },
+      { "status": 204 }
+    ],
+    "assertions": [
+      { "type": "requestCount", "expected": 1 },
+      { "type": "statusCode", "expected": 503 }
+    ],
+    "tags": ["topics", "retry", "max-attempts"]
   }
 ]
