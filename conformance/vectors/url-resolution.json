@@ -2550,6 +2550,107 @@
       "expect": {
         "error": "usage"
       }
+    },
+    {
+      "name": "id with a plus sign",
+      "url": "https://app.hey.com/topics/+1",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "id in exponent form",
+      "url": "https://app.hey.com/topics/1e3",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "id in hex",
+      "url": "https://app.hey.com/topics/0x10",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "id with an underscore",
+      "url": "https://app.hey.com/topics/1_000",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "id with whitespace escaped",
+      "url": "https://app.hey.com/topics/%201",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "anchor with a plus sign ignored",
+      "url": "https://app.hey.com/topics/1000008#__entry_+1",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "anchor past 2^53 - 1 ignored",
+      "url": "https://app.hey.com/topics/1000008#__entry_9007199254740992",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "anchor zero ignored",
+      "url": "https://app.hey.com/topics/1000008#__entry_0",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Topic",
+        "operation": "GetTopic",
+        "params": [
+          {
+            "name": "topicId",
+            "value": 1000008
+          }
+        ]
+      }
+    },
+    {
+      "name": "port with a plus sign",
+      "url": "https://app.hey.com:+443/topics/1000008",
+      "expect": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "date with a plus-signed year",
+      "url": "https://app.hey.com/calendar/days/+026-12-08",
+      "expect": {
+        "outcome": "unrecognized"
+      }
+    },
+    {
+      "name": "date with spaces escaped",
+      "url": "https://app.hey.com/calendar/days/2026-12-%208",
+      "expect": {
+        "outcome": "unrecognized"
+      }
     }
   ]
 }
