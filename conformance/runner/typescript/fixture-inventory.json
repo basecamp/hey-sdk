@@ -101,6 +101,18 @@
     {
       "name": "SendDraft's 422 keeps the status and request id behind HEY's reasons",
       "operation": "SendDraft"
+    },
+    {
+      "name": "SendDraft on a message sent and since trashed is HEY's redirect to its thread, not a send",
+      "operation": "SendDraft"
+    },
+    {
+      "name": "SendDraft kept unsent as a draft is HEY's redirect to its editor, not a send",
+      "operation": "SendDraft"
+    },
+    {
+      "name": "SendDraft to HEY World is HEY's redirect to the post, a send",
+      "operation": "SendDraft"
     }
   ],
   "empty-on-404.json": [

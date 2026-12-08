@@ -150,10 +150,15 @@ extension MessagesService {
     ///
     /// It answers what HEY said about the delivery, as ``send(_:)`` does. The entry that went out
     /// is normally the draft itself; a draft that breaks out into a thread of its own on a Domains
-    /// account goes out as a new entry, and `id` names that one.
+    /// account goes out as a new entry, and `id` names that one. A draft addressed to HEY World alone
+    /// is published there rather than mailed: HEY answers with a redirect to the post, which is the
+    /// send, and the answer is an empty `SentMessage`.
     ///
     /// - Throws: ``HeyError/usage(message:hint:)`` for a draft addressed to nobody, before anything
-    ///   is sent.
+    ///   is sent. `HeyError.api` whose `httpStatus` is the redirect's for any other redirect, which
+    ///   sent nothing and is not followed: HEY answers so for an entry it will not revise (a message
+    ///   sent and since trashed) and for a draft it kept unsent (addressed to no one it could deliver
+    ///   to, the account at its sending limit, or a delivery it could not queue).
     @discardableResult
     public func sendDraft(entryId: Int, draft: DraftContent) async throws -> SentMessage {
         guard messageHasRecipients(draft.to, draft.cc, draft.bcc) else {
@@ -167,7 +172,21 @@ extension MessagesService {
         operation.resourceId(entryId)
         try operation.json(body)
         operation.idempotent = false
-        return try await client.execute(operation) { sentMessage(from: $0) }
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        return try await client.asOperation(operation.info) {
+            let response = try await client.execute(operation)
+            if redirectsToWorldPost(response) {
+                return SentMessage()
+            }
+            if (300...399).contains(response.status) {
+                throw entryWriteRedirected(
+                    response, entryId: entryId, flushes: false, done: "sent",
+                    otherwise: "HEY did not send entry \(entryId): it answered with a redirect, not the sent message (a message sent and since trashed, or a draft HEY kept unsent)")
+            }
+            return sentMessage(from: response)
+        }
     }
 
     private func senderId(_ chosen: Int?) async throws -> Int {

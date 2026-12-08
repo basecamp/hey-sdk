@@ -150,4 +150,18 @@ internal fun entryWriteRedirected(response: Response, entryId: Long, flushes: Bo
     return HeyException.Api(message, httpStatus = response.status, retryable = false, requestId = response.header("X-Request-Id"))
 }
 
+/**
+ * Whether [response] is the redirect HEY answers a message it has just published to HEY World
+ * with: a 302 or 303 to the post, `/world/posts/{token}`. A 307 or 308 asks for the write again
+ * somewhere else, so it is no answer.
+ */
+internal fun redirectsToWorldPost(response: Response): Boolean {
+    if (response.status != 302 && response.status != 303) return false
+    val segments = redirectLocation(response)
+        ?.let { resolveReference(ENTRY_LOCATION_BASE, it) }
+        ?.encodedPath?.trim('/')?.split('/')
+        ?: return false
+    return segments.size == 3 && segments[0] == "world" && segments[1] == "posts" && segments[2].isNotEmpty()
+}
+
 private val ENTRY_LOCATION_BASE = Url("https://hey.invalid/")

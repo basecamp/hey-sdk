@@ -62,7 +62,7 @@ Unqualified Rust names are conveniences; `gen` marks a generated method.
 | Clearances.Screened / ScreenedPage / Rescreen | GetMyClearances / UpdateMyClearance | `screened` / `screened_page` / `rescreen` | |
 | Messages.Get / GetEdit | GetMessage / GetMessageEdit | gen | |
 | Messages.Create | CreateMessage | `send(&MessageContent)` | Rust adds an optional `acting_sender_id`; both answer the `SentMessage`, and neither fails a delivery over an answer it cannot read |
-| Messages.CreateDraft / UpdateDraft / SendDraft | CreateMessage / UpdateMessage | `create_draft` / `update_draft` / `send_draft` | neither resends; Go parses 422 `errors[]` itself, Rust maps 422 to `Validation` with the server message. Both take an UpdateDraft redirect (a trashed sent entry) as no save, an API error carrying its status, and follow none |
+| Messages.CreateDraft / UpdateDraft / SendDraft | CreateMessage / UpdateMessage | `create_draft` / `update_draft` / `send_draft` | neither resends; Go parses 422 `errors[]` itself, Rust maps 422 to `Validation` with the server message. Both take an UpdateDraft redirect (a trashed sent entry) as no save, an API error carrying its status, and follow none. A SendDraft redirect is no send in both, but for the 302 or 303 to a post HEY World published, which is the send and answers an empty `SentMessage` |
 | Entries.ListDrafts / ListDraftsPage | ListDrafts | gen `list_drafts` → `Page` | |
 | Entries.CreateReply / CreateReplyDraft | CreateReply | `reply` / `reply_draft` | a reply refuses no recipients in both; a draft may have none |
 | Entries.MarkSpam / DeleteDraft / NewReply / NewForward | same ids | gen | MarkEntrySpam follows no redirect and is sent once: its 204 is the mark, a redirect an API error with its status |

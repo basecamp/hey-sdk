@@ -163,6 +163,11 @@ the entry it called back; its 400 is nothing left to call back. A restore's redi
 success only when `restoredTopicId(error.location)` names the thread: a redirect to the
 draft's editor (a held message HEY could not send) or to the family reactivation page
 restored nothing. `markEntrySpam` is acknowledged by its 204 alone; a redirect is no mark.
+A send (`updateMessage` or `createMessage` without `entry.status: 'drafted'`) answers 200 and
+the sent message, except a message addressed to HEY World alone, which HEY publishes and answers
+with a 303 to the post: `publishedToWorld(error.location)` is true for that redirect alone. Any
+other redirect from a send sent nothing (a message sent and since trashed, or a draft HEY kept
+unsent).
 An error whose body is cut off keeps its status.
 
 HTTPS is mandatory except localhost HTTP. Default timeout is 30 seconds per operation,

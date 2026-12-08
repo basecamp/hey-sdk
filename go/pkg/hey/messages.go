@@ -355,7 +355,15 @@ func (s *MessagesService) UpdateDraft(ctx context.Context, entryID int64, draft 
 //
 // It answers what HEY said about the delivery, as Send does. The entry that went out is
 // normally the draft itself; a draft that breaks out into a thread of its own on a
-// Domains account goes out as a new entry, and Id names that one.
+// Domains account goes out as a new entry, and Id names that one. A draft addressed to
+// HEY World alone is published there rather than mailed: HEY answers with a redirect to
+// the post, which is the send, and the answer is an empty SentMessage.
+//
+// Any other redirect sent nothing, and is an API error whose HTTPStatus is the
+// redirect's; the redirect is not followed. HEY answers so for an entry it will not
+// revise (a message sent and since trashed) and for a draft it kept unsent (addressed to
+// no one it could deliver to, the account at its sending limit, or a delivery it could
+// not queue).
 func (s *MessagesService) SendDraft(ctx context.Context, entryID int64, draft DraftContent) (sent *generated.SentMessage, err error) {
 	if len(draft.To)+len(draft.CC)+len(draft.BCC) == 0 {
 		return nil, ErrUsage("sending a draft needs at least one recipient (to, cc or bcc)")
@@ -377,11 +385,21 @@ func (s *MessagesService) SendDraft(ctx context.Context, entryID int64, draft Dr
 			Entry:          entryPayload(draft.To, draft.CC, draft.BCC),
 		}
 
-		resp, rerr := s.client.genClient().UpdateMessage(ctx, entryID, body)
+		// The raw request, so a redirect is the answer rather than a page read in its place:
+		// followed, one to the thread of a message sent and since trashed reads as a send.
+		resp, rerr := s.client.genClient().UpdateMessage(contextWithRedirectAsAnswer(ctx), entryID, body)
 		if rerr != nil {
 			return rerr
 		}
 		defer resp.Body.Close()
+		if location, redirected := redirectAnswer(resp); redirected && isWorldPost(location) {
+			sent = &generated.SentMessage{}
+			return nil
+		}
+		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			return entryWriteRedirected(resp, resp.Header.Get("Location"), entryID, false, "sent",
+				fmt.Sprintf("HEY did not send entry %d: it answered with a redirect, not the sent message (a message sent and since trashed, or a draft HEY kept unsent)", entryID))
+		}
 		// A 422 answers with HEY's reasons (CheckResponse).
 		if cerr := CheckResponse(resp); cerr != nil {
 			return cerr
@@ -390,6 +408,13 @@ func (s *MessagesService) SendDraft(ctx context.Context, entryID int64, draft Dr
 		return rerr
 	})
 	return sent, err
+}
+
+// isWorldPost reports a Location naming a HEY World post, /world/posts/{token}, where HEY
+// sends a message it has just published to HEY World rather than mailed.
+func isWorldPost(location string) bool {
+	parts := locationSegments(location)
+	return len(parts) == 3 && parts[0] == "world" && parts[1] == "posts" && parts[2] != ""
 }
 
 // GetEdit answers a draft's editable state — the subject, the Trix HTML body, the

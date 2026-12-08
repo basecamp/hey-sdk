@@ -183,6 +183,18 @@ export function undoneEntryId(location: string | undefined): number | bigint | u
     return positiveId(target.searchParams.get("expanded_draft") ?? "");
   return undefined;
 }
+/**
+ * Whether a send's redirect (`HeyError.location` on `updateMessage`'s or `createMessage`'s 302 or
+ * 303) is HEY publishing the message to HEY World: `/world/posts/{token}`, the post. That redirect
+ * is the send. Any other redirect from a send sent nothing: to wherever a message sent and since
+ * trashed was, or to a draft HEY kept unsent.
+ */
+export function publishedToWorld(location: string | undefined): boolean {
+  const target = locationURL(location);
+  if (!target) return false;
+  const segments = target.pathname.replace(/^\/+|\/+$/g, "").split("/");
+  return segments.length === 3 && segments[0] === "world" && segments[1] === "posts" && segments[2] !== "";
+}
 /** A `Location`, often a path, read against a base standing for wherever it came from. */
 function locationURL(location: string | undefined): URL | undefined {
   if (!location) return undefined;
