@@ -38,7 +38,7 @@ network. The SDK's transport honours `HTTPS_PROXY` and the system's roots. A red
 HEY to another origin under a caller's transport, which HEY does not send for API reads,
 now fails with its status.
 
-## Every SDK: typed dates and open enums, the first release after 0.35.1
+## Every SDK: typed dates and open enums, the first release after 0.37.0
 
 The spec now says which members are dates and which strings are drawn from a set HEY
 enumerates, and every SDK types them from that alone; none guesses a date from an `_at` or
