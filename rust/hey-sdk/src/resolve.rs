@@ -448,11 +448,20 @@ mod tests {
     // one fails here rather than ships untested.
     #[test]
     fn the_vectors_cover_every_kind() {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../conformance/vectors/url-resolution.json"
         );
-        let text = std::fs::read_to_string(path).unwrap();
+        // The published crate carries this test but not the repository's vectors; in the
+        // repository a missing file fails.
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(e) if std::path::Path::new(root).join("openapi.json").exists() => {
+                panic!("{path}: {e}")
+            }
+            Err(_) => return,
+        };
         let vectors: serde_json::Value = serde_json::from_str(&text).unwrap();
         let covered: HashSet<&str> = vectors["cases"]
             .as_array()

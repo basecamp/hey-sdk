@@ -32,11 +32,24 @@ type resolutionVectors struct {
 	} `json:"cases"`
 }
 
-func TestResolveURLConformance(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "conformance", "vectors", "url-resolution.json"))
+// readResolutionVectors reads the shared vectors. A downloaded module carries this test but
+// not the repository's conformance directory, so outside the repository (no openapi.json
+// three levels up) the test skips; inside it, a missing file fails.
+func readResolutionVectors(t *testing.T) []byte {
+	t.Helper()
+	root := filepath.Join("..", "..", "..")
+	data, err := os.ReadFile(filepath.Join(root, "conformance", "vectors", "url-resolution.json"))
 	if err != nil {
+		if _, statErr := os.Stat(filepath.Join(root, "openapi.json")); statErr != nil {
+			t.Skip("the conformance vectors are not in the module; they run in the repository")
+		}
 		t.Fatal(err)
 	}
+	return data
+}
+
+func TestResolveURLConformance(t *testing.T) {
+	data := readResolutionVectors(t)
 	var v resolutionVectors
 	if err := json.Unmarshal(data, &v); err != nil {
 		t.Fatal(err)
@@ -105,10 +118,7 @@ func optionalResolvedID(p *int64) any {
 // Every kind in the table is reachable by at least one vector, so a kind added
 // without one fails here rather than ships untested.
 func TestResolveURLVectorsCoverEveryKind(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "conformance", "vectors", "url-resolution.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := readResolutionVectors(t)
 	var v resolutionVectors
 	if err := json.Unmarshal(data, &v); err != nil {
 		t.Fatal(err)

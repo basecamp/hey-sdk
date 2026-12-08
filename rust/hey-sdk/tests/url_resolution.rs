@@ -20,11 +20,17 @@ fn client(base_url: &str) -> Client {
         .unwrap()
 }
 
-fn vectors() -> Value {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/vectors/url-resolution.json");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
+/// The shared vectors, or `None` from the published crate, which carries the tests but not the
+/// repository's conformance directory. In the repository (where `openapi.json` sits two levels
+/// up) a missing file is a failure, not a skip.
+fn vectors() -> Option<Value> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let path = root.join("conformance/vectors/url-resolution.json");
+    match std::fs::read_to_string(&path) {
+        Ok(text) => Some(serde_json::from_str(&text).unwrap()),
+        Err(e) if root.join("openapi.json").exists() => panic!("{}: {e}", path.display()),
+        Err(_) => None,
+    }
 }
 
 fn check(client: &Client, case: &Value) -> Result<(), String> {
@@ -86,7 +92,10 @@ fn check(client: &Client, case: &Value) -> Result<(), String> {
 
 #[test]
 fn every_conformance_vector_resolves_as_written() {
-    let v = vectors();
+    let Some(v) = vectors() else {
+        eprintln!("the conformance vectors are not in the package; they run in the repository");
+        return;
+    };
     let client = client(v["config"]["base_url"].as_str().unwrap());
     let cases = v["cases"].as_array().unwrap();
     assert!(cases.len() > 200, "only {} cases", cases.len());
