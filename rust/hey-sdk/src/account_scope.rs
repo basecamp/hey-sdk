@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::client::{Client, ScopeState};
 use crate::error::Error;
-use crate::generated::types::{Account, Identity};
+use crate::generated::types::{Account, AccountPurpose, AccountStatus, Identity};
 
 impl Client {
     /// Derives a client that presents mail from one linked account and acts as that
@@ -103,9 +103,14 @@ impl Client {
 }
 
 fn account_is_accessible(account: &Account) -> bool {
-    let status = account.status.as_deref().unwrap_or_default();
-    let purpose = account.purpose.as_deref().unwrap_or_default();
-    status == "active" || (status == "inactive" && (purpose == "work" || purpose == "domains"))
+    match account.status {
+        Some(AccountStatus::Active) => true,
+        Some(AccountStatus::Inactive) => matches!(
+            account.purpose,
+            Some(AccountPurpose::Work | AccountPurpose::Domains)
+        ),
+        _ => false,
+    }
 }
 
 fn default_sender_for(identity: &Identity, account_id: Option<i64>) -> Option<i64> {

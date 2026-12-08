@@ -44,8 +44,8 @@ func (s *CalendarTodosService) Create(ctx context.Context, title string, startsA
 
 	// starts_at goes on the wire as a bare date (YYYY-MM-DD): the server casts it
 	// in the user's time zone, whereas an RFC 3339 instant at UTC midnight could
-	// land on the previous day. The generated payload types it as time.Time, so
-	// send the exact body through the generated route instead.
+	// land on the previous day. The generated payload types it as types.Date; the
+	// caller's string goes through as it is, so HEY, not this wrapper, judges it.
 	body := map[string]any{
 		"calendar_todo": map[string]any{
 			"title":     title,
@@ -77,9 +77,8 @@ type TodoChanges struct {
 }
 
 // body renders the changes as HEY takes them, wrapped under calendar_todo. As in Create,
-// starts_at goes on the wire as a bare date rather than through the generated payload,
-// which types it as a time.Time: an RFC 3339 instant at UTC midnight can land on the
-// previous day once the server casts it in the user's time zone.
+// starts_at goes on the wire as the caller's bare date (YYYY-MM-DD), which the server
+// casts in the user's time zone; the generated payload's types.Date says the same.
 func (c TodoChanges) body() map[string]any {
 	changes := map[string]any{}
 	if c.Title != "" {

@@ -60,6 +60,23 @@ use smithy.openapi#specificationExtension
 // Bridge Traits — emit x-hey-* extensions to OpenAPI
 // ============================================================================
 
+/// The format a string carries on the wire, for the strings Smithy has no shape for.
+/// WireFormatSchemaMapper (spec/smithy-bare-arrays) projects it onto the OpenAPI
+/// schema of every member that targets the string:
+///
+/// "date" -> `format: date` (RFC 3339 full-date, `2026-12-03`).
+///
+/// Instants are Smithy `timestamp`s (`hey#DateTime`), which the OpenAPI converter
+/// already writes as `format: date-time`, so this trait has no "date-time" value.
+/// basecamp-sdk's twin also has "date-or-date-time", for a member that is a bare date
+/// for an all-day record and a timestamp otherwise; no member HEY renders is either
+/// (calendar recordings render their bounds as UTC timestamps,
+/// app/views/calendar/recordings/_recording.jbuilder), so it is left out until one is.
+@trait(selector: "string")
+enum heyWireFormat {
+    DATE = "date"
+}
+
 /// Retry semantics for HEY API operations.
 /// Emits x-hey-retry extension to OpenAPI for SDK code generators.
 @trait(selector: "operation")

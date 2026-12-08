@@ -25,18 +25,168 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for AccountPurpose.
+const (
+	AccountPurposeDomains AccountPurpose = "domains"
+	AccountPurposeHome    AccountPurpose = "home"
+	AccountPurposeWork    AccountPurpose = "work"
+)
+
+// Valid indicates whether the value is a known member of the AccountPurpose enum.
+func (e AccountPurpose) Valid() bool {
+	switch e {
+	case AccountPurposeDomains:
+		return true
+	case AccountPurposeHome:
+		return true
+	case AccountPurposeWork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccountStatus.
+const (
+	AccountStatusActive   AccountStatus = "active"
+	AccountStatusCanceled AccountStatus = "canceled"
+	AccountStatusInactive AccountStatus = "inactive"
+	AccountStatusPurged   AccountStatus = "purged"
+)
+
+// Valid indicates whether the value is a known member of the AccountStatus enum.
+func (e AccountStatus) Valid() bool {
+	switch e {
+	case AccountStatusActive:
+		return true
+	case AccountStatusCanceled:
+		return true
+	case AccountStatusInactive:
+		return true
+	case AccountStatusPurged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AttendanceStatus.
+const (
+	AttendanceStatusAccepted    AttendanceStatus = "accepted"
+	AttendanceStatusDeclined    AttendanceStatus = "declined"
+	AttendanceStatusDelegated   AttendanceStatus = "delegated"
+	AttendanceStatusNeedsAction AttendanceStatus = "needs_action"
+	AttendanceStatusTentative   AttendanceStatus = "tentative"
+)
+
+// Valid indicates whether the value is a known member of the AttendanceStatus enum.
+func (e AttendanceStatus) Valid() bool {
+	switch e {
+	case AttendanceStatusAccepted:
+		return true
+	case AttendanceStatusDeclined:
+		return true
+	case AttendanceStatusDelegated:
+		return true
+	case AttendanceStatusNeedsAction:
+		return true
+	case AttendanceStatusTentative:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarKind.
+const (
+	CalendarKindMaybe  CalendarKind = "maybe"
+	CalendarKindNormal CalendarKind = "normal"
+)
+
+// Valid indicates whether the value is a known member of the CalendarKind enum.
+func (e CalendarKind) Valid() bool {
+	switch e {
+	case CalendarKindMaybe:
+		return true
+	case CalendarKindNormal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ClearanceStatus.
+const (
+	ClearanceStatusApproved   ClearanceStatus = "approved"
+	ClearanceStatusDenied     ClearanceStatus = "denied"
+	ClearanceStatusPending    ClearanceStatus = "pending"
+	ClearanceStatusPunting    ClearanceStatus = "punting"
+	ClearanceStatusUnexamined ClearanceStatus = "unexamined"
+)
+
+// Valid indicates whether the value is a known member of the ClearanceStatus enum.
+func (e ClearanceStatus) Valid() bool {
+	switch e {
+	case ClearanceStatusApproved:
+		return true
+	case ClearanceStatusDenied:
+		return true
+	case ClearanceStatusPending:
+		return true
+	case ClearanceStatusPunting:
+		return true
+	case ClearanceStatusUnexamined:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeFormat.
+const (
+	TimeFormatTwelveHour     TimeFormat = "twelve_hour"
+	TimeFormatTwentyFourHour TimeFormat = "twenty_four_hour"
+)
+
+// Valid indicates whether the value is a known member of the TimeFormat enum.
+func (e TimeFormat) Valid() bool {
+	switch e {
+	case TimeFormatTwelveHour:
+		return true
+	case TimeFormatTwentyFourHour:
+		return true
+	default:
+		return false
+	}
+}
+
 // Account Account — a HEY account
 type Account struct {
-	Burner      bool       `json:"burner,omitempty"`
-	Domain      string     `json:"domain,omitempty"`
-	Id          int64      `json:"id"`
-	Name        string     `json:"name,omitempty"`
-	Purpose     string     `json:"purpose,omitempty"`
-	Readonly    bool       `json:"readonly,omitempty"`
-	Status      string     `json:"status,omitempty"`
-	Trial       bool       `json:"trial,omitempty"`
+	Burner bool   `json:"burner,omitempty"`
+	Domain string `json:"domain,omitempty"`
+	Id     int64  `json:"id"`
+	Name   string `json:"name,omitempty"`
+
+	// Purpose HEY writes "work" for an account on its own domain (the model's "domains"), until
+	// the apps read "domains" (app/views/accounts/_account.json.jbuilder).
+	Purpose  AccountPurpose `json:"purpose,omitempty"`
+	Readonly bool           `json:"readonly,omitempty"`
+
+	// Status An account's state (haystack app/models/account.rb, `enum :status`).
+	Status AccountStatus `json:"status,omitempty"`
+	Trial  bool          `json:"trial,omitempty"`
+
+	// TrialEndsOn The day a trial account's renewal falls on; null for an account not in trial.
 	TrialEndsOn types.Date `json:"trial_ends_on,omitempty,omitzero"`
 }
+
+// AccountPurpose What an account is for (haystack app/models/account.rb, `enum :purpose`). HEY
+// writes "work" for a "domains" account until the apps read "domains"
+// (app/views/accounts/_account.json.jbuilder), so all three can arrive.
+type AccountPurpose string
+
+// AccountStatus An account's state (haystack app/models/account.rb, `enum :status`).
+type AccountStatus string
 
 // AddPostingsToBoxGroupRequestContent defines model for AddPostingsToBoxGroupRequestContent.
 type AddPostingsToBoxGroupRequestContent struct {
@@ -86,8 +236,15 @@ type Attendance struct {
 	EmailAddress string `json:"email_address,omitempty"`
 	Id           int64  `json:"id"`
 	Name         string `json:"name,omitempty"`
-	Status       string `json:"status,omitempty"`
+
+	// Status An attendee's answer to an event invitation, RFC 5545 PARTSTAT in lower snake case
+	// (haystack app/models/calendar/event/attendance.rb, `enum :status`).
+	Status AttendanceStatus `json:"status,omitempty"`
 }
+
+// AttendanceStatus An attendee's answer to an event invitation, RFC 5545 PARTSTAT in lower snake case
+// (haystack app/models/calendar/event/attendance.rb, `enum :status`).
+type AttendanceStatus string
 
 // BadRequestErrorResponseContent defines model for BadRequestErrorResponseContent.
 type BadRequestErrorResponseContent struct {
@@ -200,16 +357,18 @@ type Calendar struct {
 	Color string `json:"color,omitempty"`
 
 	// CreatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
-	CreatedAt         time.Time `json:"created_at,omitempty,omitzero"`
-	External          bool      `json:"external,omitempty"`
-	Id                int64     `json:"id"`
-	Kind              string    `json:"kind,omitempty"`
-	Name              string    `json:"name,omitempty"`
-	OccurrencesUrl    string    `json:"occurrences_url,omitempty"`
-	Owned             bool      `json:"owned,omitempty"`
-	OwnerEmailAddress string    `json:"owner_email_address,omitempty"`
-	Personal          bool      `json:"personal,omitempty"`
-	RecordingsUrl     string    `json:"recordings_url,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty,omitzero"`
+	External  bool      `json:"external,omitempty"`
+	Id        int64     `json:"id"`
+
+	// Kind A calendar's kind (haystack app/models/calendar.rb, `enum :kind`).
+	Kind              CalendarKind `json:"kind,omitempty"`
+	Name              string       `json:"name,omitempty"`
+	OccurrencesUrl    string       `json:"occurrences_url,omitempty"`
+	Owned             bool         `json:"owned,omitempty"`
+	OwnerEmailAddress string       `json:"owner_email_address,omitempty"`
+	Personal          bool         `json:"personal,omitempty"`
+	RecordingsUrl     string       `json:"recordings_url,omitempty"`
 
 	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
@@ -220,6 +379,9 @@ type Calendar struct {
 type CalendarDayListPayload struct {
 	Days []CalendarPeriod `json:"days"`
 }
+
+// CalendarKind A calendar's kind (haystack app/models/calendar.rb, `enum :kind`).
+type CalendarKind string
 
 // CalendarListPayload CalendarListPayload
 type CalendarListPayload struct {
@@ -261,16 +423,16 @@ type CalendarSelection struct {
 type CalendarTodoChanges struct {
 	Focused *bool `json:"focused,omitempty"`
 
-	// StartsAt Date string (YYYY-MM-DD). The day the to-do is filed on.
-	StartsAt *time.Time `json:"starts_at,omitempty,omitzero"`
-	Title    string     `json:"title,omitempty"`
+	// StartsAt The day the to-do is filed on.
+	StartsAt *types.Date `json:"starts_at,omitempty,omitzero"`
+	Title    string      `json:"title,omitempty"`
 }
 
 // CalendarTodoPayload defines model for CalendarTodoPayload.
 type CalendarTodoPayload struct {
-	// StartsAt Date string (YYYY-MM-DD). Defaults to today if omitted.
-	StartsAt *time.Time `json:"starts_at,omitempty,omitzero"`
-	Title    string     `json:"title"`
+	// StartsAt The day the to-do is filed on. Defaults to today if omitted.
+	StartsAt *types.Date `json:"starts_at,omitempty,omitzero"`
+	Title    string      `json:"title"`
 }
 
 // CalendarWeekListPayload defines model for CalendarWeekListPayload.
@@ -329,7 +491,10 @@ type Clearance struct {
 
 	// Petitioner Contact — the identity of someone in HEY
 	Petitioner Contact `json:"petitioner,omitempty"`
-	Status     string  `json:"status,omitempty"`
+
+	// Status Where a first-time sender stands in the Screener (haystack app/models/clearance.rb,
+	// `enum :status`).
+	Status ClearanceStatus `json:"status,omitempty"`
 
 	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
@@ -339,6 +504,10 @@ type Clearance struct {
 type ClearanceListResponse struct {
 	Clearances []Clearance `json:"clearances,omitzero"`
 }
+
+// ClearanceStatus Where a first-time sender stands in the Screener (haystack app/models/clearance.rb,
+// `enum :status`).
+type ClearanceStatus string
 
 // ClearanceSummary ClearanceSummary — The Screener's pending count, and the queue itself when asked for
 //
@@ -987,10 +1156,13 @@ type Identity struct {
 	// PrimaryContact Contact — the identity of someone in HEY
 	PrimaryContact Contact  `json:"primary_contact,omitempty"`
 	Senders        []Sender `json:"senders,omitzero"`
-	TimeFormat     string   `json:"time_format,omitempty"`
-	TimeZone       string   `json:"time_zone,omitempty"`
-	TimeZoneName   string   `json:"time_zone_name,omitempty"`
-	TimeZoneOffset int32    `json:"time_zone_offset,omitempty"`
+
+	// TimeFormat How an identity reads clock times (haystack
+	// app/models/identity/preference/time_formats.rb, `enum :time_format`).
+	TimeFormat     TimeFormat `json:"time_format,omitempty"`
+	TimeZone       string     `json:"time_zone,omitempty"`
+	TimeZoneName   string     `json:"time_zone_name,omitempty"`
+	TimeZoneOffset int32      `json:"time_zone_offset,omitempty"`
 }
 
 // InternalServerErrorResponseContent defines model for InternalServerErrorResponseContent.
@@ -1393,10 +1565,12 @@ type Recording struct {
 	AllDay bool `json:"all_day,omitempty"`
 
 	// AttachedEntry AttachedEntry — entry reference on a calendar event
-	AttachedEntry      AttachedEntry `json:"attached_entry,omitempty"`
-	AttendanceStatus   string        `json:"attendance_status,omitempty"`
-	Attendances        []Attendance  `json:"attendances,omitzero"`
-	AttendancesSummary string        `json:"attendances_summary,omitempty"`
+	AttachedEntry AttachedEntry `json:"attached_entry,omitempty"`
+
+	// AttendanceStatus The signed-in identity's own answer to the invitation; absent when it is not invited.
+	AttendanceStatus   AttendanceStatus `json:"attendance_status,omitempty"`
+	Attendances        []Attendance     `json:"attendances,omitzero"`
+	AttendancesSummary string           `json:"attendances_summary,omitempty"`
 
 	// Calendar Calendar
 	Calendar Calendar `json:"calendar,omitempty"`
@@ -1675,10 +1849,14 @@ type StickyRequestContent struct {
 	Sticky StickyPayload `json:"sticky"`
 }
 
+// TimeFormat How an identity reads clock times (haystack
+// app/models/identity/preference/time_formats.rb, `enum :time_format`).
+type TimeFormat string
+
 // TimeFormatPreference defines model for TimeFormatPreference.
 type TimeFormatPreference struct {
-	// TimeFormat "twelve_hour" or "twenty_four_hour", as GetIdentity serves it.
-	TimeFormat string `json:"time_format"`
+	// TimeFormat As GetIdentity serves it.
+	TimeFormat TimeFormat `json:"time_format"`
 }
 
 // TimeTrackCategory defines model for TimeTrackCategory.
@@ -1694,10 +1872,14 @@ type TimeTrackCategory struct {
 
 // TimeTrackRequestContent defines model for TimeTrackRequestContent.
 type TimeTrackRequestContent struct {
-	CategoryTitle string    `json:"category_title,omitempty"`
-	EndsAt        time.Time `json:"ends_at"`
-	Notes         string    `json:"notes,omitempty"`
-	StartsAt      time.Time `json:"starts_at"`
+	CategoryTitle string `json:"category_title,omitempty"`
+
+	// EndsAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	EndsAt time.Time `json:"ends_at"`
+	Notes  string    `json:"notes,omitempty"`
+
+	// StartsAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	StartsAt time.Time `json:"starts_at"`
 }
 
 // ToggleCalendarResponseContent CalendarSelection — the calendars a toggle left switched on

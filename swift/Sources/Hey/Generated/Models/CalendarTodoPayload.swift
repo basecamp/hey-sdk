@@ -2,12 +2,12 @@
 
 public struct CalendarTodoPayload: Codable, Sendable, Equatable {
     public var title: String
-    /// Date string (YYYY-MM-DD). Defaults to today if omitted.
-    public var startsAt: String?
+    /// The day the to-do is filed on. Defaults to today if omitted.
+    public var startsAt: CalendarDate?
 
     public init(
         title: String,
-        startsAt: String? = nil
+        startsAt: CalendarDate? = nil
     ) {
         self.title = title
         self.startsAt = startsAt

@@ -37,6 +37,21 @@ oapi-codegen sees the OpenAPI document alone, so `go generate` first runs
 writes it onto the operation as `x-go-idempotent` in `go/openapi.behavior.json`, a
 build intermediate the template reads and git ignores.
 
+**Dates and open enums come from the spec, never from a name.** A member is a date only
+when the spec says so: a Smithy `timestamp` (`DateTime`) is `format: date-time`, and a
+string carrying `@heyWireFormat("date")` (`ISO8601Date`) is `format: date`
+(`spec/smithy-bare-arrays`'s `WireFormatSchemaMapper`). Every generator types dates from
+that format alone; a member ending `_at` or `_on` with no format stays a string. Every
+Smithy `enum` is open: the mapper writes it as `anyOf: [{type: string, enum: [...]},
+{type: string}]` beside `x-hey-open-enum: true`, so a generator outside this repo decodes
+a value HEY adds later, and each generator here reads it back as one enum through its own
+collapse, every one held to `spec/open-enum-collapse.json` (Go's is
+`scripts/collapse-open-enums`, run by `go generate` and tested by
+`make open-enum-collapse-test`). An open enum keeps an unknown value's string and writes it
+back unchanged. Declare an enum only for a set the server enumerates (cite the model's
+`enum`); a request-side filter or status a caller writes stays a string.
+`conformance/tests/typed-values.json` checks the decoded values in every runner.
+
 `go-check-drift` does not re-derive anything from the spec. It extracts the operations
 present in the checked-in `client.gen.go` and compares them with the `.gen.*WithResponse`
 calls in `go/pkg/hey`, failing when a wrapper calls an operation that no longer exists.
@@ -65,7 +80,10 @@ retry loop reads each route's policy — `max` is Smithy's `maxAttempts`, the se
 and the client's own settings only lower the count and, but for `max_delay`, lengthen the
 waits (`max_delay` caps the policy's wait like any other, which is how a test suite winds the
 backoff down), so changing a policy in the model and regenerating is what changes what goes
-over the wire. An `unsigned` route (`x-hey-unsigned`) goes out without asking the auth
+over the wire. The generator also copies `openapi.json` byte for byte into
+`src/generated/openapi.json`, which the crate compiles in as `OPENAPI_JSON` beside `API_VERSION`,
+so a server or tool can check its answers against the exact contract a crate version was built
+from; `rs-check-drift` fails on a stale copy like any stale generated file. An `unsigned` route (`x-hey-unsigned`) goes out without asking the auth
 strategy, takes its 401 as the answer and skips the account scope, and a `no_redirect` route
 (`x-hey-no-redirect`) takes a 3xx as an error, body unread; a client built with the
 `NoCredentials` strategy sends only unsigned routes, refusing the rest as `auth_required`
@@ -147,8 +165,10 @@ are request-side too: a caller may write a route for a path the model lacks and 
 When the model declares an enum, the generator emits a `#[non_exhaustive]` enum with one
 variant per declared value and `Unknown(String)` for any value HEY sends that the model did
 not declare, carried unchanged so a read-modify-write sends back what it read —
-`#[serde(other)]` drops the value and cannot. Until the model declares one, the generator
-invents none: a `kind` stays a `String`.
+`#[serde(other)]` drops the value and cannot. It has `as_str()`, `is_known()` and
+`From<&str>`/`From<String>`, and its `Default` is `Unknown("")`, which a required enum HEY
+sends as `null` reads as. Until the model declares one, the generator invents none: a
+`kind` stays a `String`.
 
 `rust/hey-sdk/src/services/*.rs` are hand-written, like `go/pkg/hey` — you update them
 yourself. Each one re-exports the generated service it extends and adds conveniences as
@@ -250,7 +270,10 @@ fabricated zero (Go and Rust read the zero); an optional member is nullable and 
 makes Kotlin the strictest reader of a conformance mock body, which is why several fixtures
 that Go and Rust accepted had to be brought to the model's shape. Request bodies are the
 model's own `@Serializable` types, since HEY's payloads are nested. `x-hey-sensitive` strings are
-`SensitiveString`s that print as `[REDACTED]`; dates and timestamps stay strings. An
+`SensitiveString`s that print as `[REDACTED]`. A `format: date-time` member is a
+`kotlin.time.Instant`, read through `WireInstantSerializer` so a malformed one is a
+non-retryable `api_error`, and a `format: date` member is a `CalendarDate`; an open enum is
+a final class with a constant per known value whose `value` keeps an unknown string. An
 operation whose 2xx body is `text/html` becomes a method that asks for the page as HEY
 serves it and answers a `String`; any other representation, two on one status, or a schema
 that is not a `$ref` fails generation naming the operation. A paginated read answers a `Page`

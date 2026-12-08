@@ -38,6 +38,9 @@ import (
 type bodyLimitTransport struct {
 	inner http.RoundTripper
 	limit int64
+	// apiOrigin is the origin whose requests a refusal names by their path; any other
+	// request, a hop or a projected one, it names by its origin (see namedRequest).
+	apiOrigin string
 }
 
 // RoundTrip implements http.RoundTripper.
@@ -57,7 +60,8 @@ func (t *bodyLimitTransport) RoundTrip(req *http.Request) (*http.Response, error
 		remaining:  remaining,
 		declared:   resp.ContentLength,
 		limit:      t.limit,
-		request:    req,
+		method:     req.Method,
+		named:      namedRequest(req, t.apiOrigin),
 	}
 	if resp.StatusCode >= 400 {
 		// The status is what matters about an error; the refusal carries it.
@@ -87,13 +91,26 @@ func isParsedRequest(req *http.Request) bool {
 	return false
 }
 
+// namedRequest is req as an error may name it: by its path when it is one the SDK built
+// for the API, and by its origin when it is a hop, a projected request or anywhere else,
+// since a storage service signs the path as readily as the query.
+func namedRequest(req *http.Request, apiOrigin string) string {
+	if !isHop(req) && !isProjectedRequest(req.Context()) && trustedURL(req.URL.String(), apiOrigin) {
+		return req.URL.Path
+	}
+	return projectURL(req.URL.String(), false)
+}
+
 // cappedBody is a body that delivers up to the limit and fails on the first byte past it.
 type cappedBody struct {
 	io.ReadCloser
 	remaining int64
 	declared  int64
 	limit     int64
-	request   *http.Request
+	method    string
+	// named is the request as the refusal names it: its path on the API, its origin
+	// anywhere else.
+	named string
 	// status is the *Error CheckResponse built for an error response, which the refusal
 	// then carries; nil for a success.
 	status *Error
@@ -109,7 +126,7 @@ func (b *cappedBody) Read(p []byte) (int, error) {
 	}
 	if b.remaining < 0 {
 		return 0, b.refuse(fmt.Errorf("%s %s: Content-Length %d: %w of %d bytes",
-			b.request.Method, b.request.URL.Path, b.declared, ErrResponseTooLarge, b.limit))
+			b.method, b.named, b.declared, ErrResponseTooLarge, b.limit))
 	}
 	// Ask for one byte past what remains, so a body exactly at the limit reads to its EOF
 	// and one byte longer is caught. Compare before adding: a limit of math.MaxInt64 has
@@ -121,7 +138,7 @@ func (b *cappedBody) Read(p []byte) (int, error) {
 	if int64(n) > b.remaining {
 		n = int(b.remaining)
 		b.remaining = 0
-		return n, b.refuse(fmt.Errorf("%s %s: %w of %d bytes", b.request.Method, b.request.URL.Path, ErrResponseTooLarge, b.limit))
+		return n, b.refuse(fmt.Errorf("%s %s: %w of %d bytes", b.method, b.named, ErrResponseTooLarge, b.limit))
 	}
 	b.remaining -= int64(n)
 	return n, err

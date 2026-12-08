@@ -22,11 +22,14 @@ pub struct Account {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub domain: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub status: Option<String>,
+    pub status: Option<AccountStatus>,
+    /// HEY writes "work" for an account on its own domain (the model's "domains"), until
+    /// the apps read "domains" (app/views/accounts/_account.json.jbuilder).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub purpose: Option<String>,
+    pub purpose: Option<AccountPurpose>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trial: Option<bool>,
+    /// The day a trial account's renewal falls on; null for an account not in trial.
     #[serde(
         default,
         with = "crate::types::optional_date",
@@ -37,6 +40,175 @@ pub struct Account {
     pub burner: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub readonly: Option<bool>,
+}
+
+/// What an account is for (haystack app/models/account.rb, `enum :purpose`). HEY
+/// writes "work" for a "domains" account until the apps read "domains"
+/// (app/views/accounts/_account.json.jbuilder), so all three can arrive.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AccountPurpose {
+    /// `home`.
+    Home,
+    /// `work`.
+    Work,
+    /// `domains`.
+    Domains,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl AccountPurpose {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            AccountPurpose::Home => "home",
+            AccountPurpose::Work => "work",
+            AccountPurpose::Domains => "domains",
+            AccountPurpose::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, AccountPurpose::Unknown(_))
+    }
+}
+
+impl From<&str> for AccountPurpose {
+    fn from(value: &str) -> Self {
+        match value {
+            "home" => AccountPurpose::Home,
+            "work" => AccountPurpose::Work,
+            "domains" => AccountPurpose::Domains,
+            other => AccountPurpose::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for AccountPurpose {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "home" => AccountPurpose::Home,
+            "work" => AccountPurpose::Work,
+            "domains" => AccountPurpose::Domains,
+            _ => AccountPurpose::Unknown(value),
+        }
+    }
+}
+
+impl Default for AccountPurpose {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for AccountPurpose {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for AccountPurpose {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for AccountPurpose {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
+}
+
+/// An account's state (haystack app/models/account.rb, `enum :status`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AccountStatus {
+    /// `active`.
+    Active,
+    /// `inactive`.
+    Inactive,
+    /// `canceled`.
+    Canceled,
+    /// `purged`.
+    Purged,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl AccountStatus {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            AccountStatus::Active => "active",
+            AccountStatus::Inactive => "inactive",
+            AccountStatus::Canceled => "canceled",
+            AccountStatus::Purged => "purged",
+            AccountStatus::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, AccountStatus::Unknown(_))
+    }
+}
+
+impl From<&str> for AccountStatus {
+    fn from(value: &str) -> Self {
+        match value {
+            "active" => AccountStatus::Active,
+            "inactive" => AccountStatus::Inactive,
+            "canceled" => AccountStatus::Canceled,
+            "purged" => AccountStatus::Purged,
+            other => AccountStatus::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for AccountStatus {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "active" => AccountStatus::Active,
+            "inactive" => AccountStatus::Inactive,
+            "canceled" => AccountStatus::Canceled,
+            "purged" => AccountStatus::Purged,
+            _ => AccountStatus::Unknown(value),
+        }
+    }
+}
+
+impl Default for AccountStatus {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for AccountStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for AccountStatus {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for AccountStatus {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -133,9 +305,101 @@ pub struct Attendance {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email_address: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub status: Option<String>,
+    pub status: Option<AttendanceStatus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+}
+
+/// An attendee's answer to an event invitation, RFC 5545 PARTSTAT in lower snake case
+/// (haystack app/models/calendar/event/attendance.rb, `enum :status`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AttendanceStatus {
+    /// `needs_action`.
+    NeedsAction,
+    /// `accepted`.
+    Accepted,
+    /// `declined`.
+    Declined,
+    /// `tentative`.
+    Tentative,
+    /// `delegated`.
+    Delegated,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl AttendanceStatus {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            AttendanceStatus::NeedsAction => "needs_action",
+            AttendanceStatus::Accepted => "accepted",
+            AttendanceStatus::Declined => "declined",
+            AttendanceStatus::Tentative => "tentative",
+            AttendanceStatus::Delegated => "delegated",
+            AttendanceStatus::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, AttendanceStatus::Unknown(_))
+    }
+}
+
+impl From<&str> for AttendanceStatus {
+    fn from(value: &str) -> Self {
+        match value {
+            "needs_action" => AttendanceStatus::NeedsAction,
+            "accepted" => AttendanceStatus::Accepted,
+            "declined" => AttendanceStatus::Declined,
+            "tentative" => AttendanceStatus::Tentative,
+            "delegated" => AttendanceStatus::Delegated,
+            other => AttendanceStatus::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for AttendanceStatus {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "needs_action" => AttendanceStatus::NeedsAction,
+            "accepted" => AttendanceStatus::Accepted,
+            "declined" => AttendanceStatus::Declined,
+            "tentative" => AttendanceStatus::Tentative,
+            "delegated" => AttendanceStatus::Delegated,
+            _ => AttendanceStatus::Unknown(value),
+        }
+    }
+}
+
+impl Default for AttendanceStatus {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for AttendanceStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for AttendanceStatus {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for AttendanceStatus {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -378,7 +642,7 @@ pub struct Calendar {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub kind: Option<String>,
+    pub kind: Option<CalendarKind>,
     /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_at: Option<DateTime>,
@@ -411,6 +675,82 @@ pub struct CalendarDayListPayload {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub days: Vec<CalendarPeriod>,
+}
+
+/// A calendar's kind (haystack app/models/calendar.rb, `enum :kind`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum CalendarKind {
+    /// `normal`.
+    Normal,
+    /// `maybe`.
+    Maybe,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl CalendarKind {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            CalendarKind::Normal => "normal",
+            CalendarKind::Maybe => "maybe",
+            CalendarKind::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, CalendarKind::Unknown(_))
+    }
+}
+
+impl From<&str> for CalendarKind {
+    fn from(value: &str) -> Self {
+        match value {
+            "normal" => CalendarKind::Normal,
+            "maybe" => CalendarKind::Maybe,
+            other => CalendarKind::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for CalendarKind {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "normal" => CalendarKind::Normal,
+            "maybe" => CalendarKind::Maybe,
+            _ => CalendarKind::Unknown(value),
+        }
+    }
+}
+
+impl Default for CalendarKind {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for CalendarKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for CalendarKind {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for CalendarKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
 }
 
 /// CalendarListPayload
@@ -467,9 +807,13 @@ pub struct CalendarSelection {
 pub struct CalendarTodoChanges {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    /// Date string (YYYY-MM-DD). The day the to-do is filed on.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub starts_at: Option<DateTime>,
+    /// The day the to-do is filed on.
+    #[serde(
+        default,
+        with = "crate::types::optional_date",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub starts_at: Option<Date>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub focused: Option<bool>,
 }
@@ -481,9 +825,13 @@ pub struct CalendarTodoPayload {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub title: String,
-    /// Date string (YYYY-MM-DD). Defaults to today if omitted.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub starts_at: Option<DateTime>,
+    /// The day the to-do is filed on. Defaults to today if omitted.
+    #[serde(
+        default,
+        with = "crate::types::optional_date",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub starts_at: Option<Date>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -566,7 +914,7 @@ pub struct Clearance {
     )]
     pub id: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub status: Option<String>,
+    pub status: Option<ClearanceStatus>,
     /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_at: Option<DateTime>,
@@ -585,6 +933,98 @@ pub struct Clearance {
 pub struct ClearanceListResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clearances: Option<Vec<Clearance>>,
+}
+
+/// Where a first-time sender stands in the Screener (haystack app/models/clearance.rb,
+/// `enum :status`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ClearanceStatus {
+    /// `pending`.
+    Pending,
+    /// `approved`.
+    Approved,
+    /// `denied`.
+    Denied,
+    /// `unexamined`.
+    Unexamined,
+    /// `punting`.
+    Punting,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl ClearanceStatus {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            ClearanceStatus::Pending => "pending",
+            ClearanceStatus::Approved => "approved",
+            ClearanceStatus::Denied => "denied",
+            ClearanceStatus::Unexamined => "unexamined",
+            ClearanceStatus::Punting => "punting",
+            ClearanceStatus::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, ClearanceStatus::Unknown(_))
+    }
+}
+
+impl From<&str> for ClearanceStatus {
+    fn from(value: &str) -> Self {
+        match value {
+            "pending" => ClearanceStatus::Pending,
+            "approved" => ClearanceStatus::Approved,
+            "denied" => ClearanceStatus::Denied,
+            "unexamined" => ClearanceStatus::Unexamined,
+            "punting" => ClearanceStatus::Punting,
+            other => ClearanceStatus::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for ClearanceStatus {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "pending" => ClearanceStatus::Pending,
+            "approved" => ClearanceStatus::Approved,
+            "denied" => ClearanceStatus::Denied,
+            "unexamined" => ClearanceStatus::Unexamined,
+            "punting" => ClearanceStatus::Punting,
+            _ => ClearanceStatus::Unknown(value),
+        }
+    }
+}
+
+impl Default for ClearanceStatus {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for ClearanceStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for ClearanceStatus {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for ClearanceStatus {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
 }
 
 /// ClearanceSummary — The Screener's pending count, and the queue itself when asked for
@@ -1448,7 +1888,7 @@ pub struct Identity {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub first_week_day: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub time_format: Option<String>,
+    pub time_format: Option<TimeFormat>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub primary_contact: Option<Contact>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2092,8 +2532,9 @@ pub struct Recording {
     pub location: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub manage_attendance: Option<bool>,
+    /// The signed-in identity's own answer to the invitation; absent when it is not invited.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub attendance_status: Option<String>,
+    pub attendance_status: Option<AttendanceStatus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub organizer: Option<Organizer>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2489,15 +2930,92 @@ pub struct StickyRequestContent {
     pub sticky: StickyPayload,
 }
 
+/// How an identity reads clock times (haystack
+/// app/models/identity/preference/time_formats.rb, `enum :time_format`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum TimeFormat {
+    /// `twelve_hour`.
+    TwelveHour,
+    /// `twenty_four_hour`.
+    TwentyFourHour,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl TimeFormat {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            TimeFormat::TwelveHour => "twelve_hour",
+            TimeFormat::TwentyFourHour => "twenty_four_hour",
+            TimeFormat::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, TimeFormat::Unknown(_))
+    }
+}
+
+impl From<&str> for TimeFormat {
+    fn from(value: &str) -> Self {
+        match value {
+            "twelve_hour" => TimeFormat::TwelveHour,
+            "twenty_four_hour" => TimeFormat::TwentyFourHour,
+            other => TimeFormat::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for TimeFormat {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "twelve_hour" => TimeFormat::TwelveHour,
+            "twenty_four_hour" => TimeFormat::TwentyFourHour,
+            _ => TimeFormat::Unknown(value),
+        }
+    }
+}
+
+impl Default for TimeFormat {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for TimeFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for TimeFormat {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for TimeFormat {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct TimeFormatPreference {
-    /// "twelve_hour" or "twenty_four_hour", as GetIdentity serves it.
+    /// As GetIdentity serves it.
     #[serde(
         default,
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
-    pub time_format: String,
+    pub time_format: TimeFormat,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2520,7 +3038,9 @@ pub struct TimeTrackCategory {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct TimeTrackRequestContent {
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
     pub starts_at: DateTime,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
     pub ends_at: DateTime,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category_title: Option<String>,

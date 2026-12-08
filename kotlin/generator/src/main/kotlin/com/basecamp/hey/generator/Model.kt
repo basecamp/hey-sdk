@@ -18,7 +18,12 @@ class Model(
     val naming: Naming,
 ) {
     companion object {
-        fun build(openapi: JsonObject, behavior: JsonObject, naming: Naming): Model {
+        /**
+         * Reads [document] through [collapseOpenEnums] first, so an open enum is one schema
+         * with an `enum` list whichever of the two forms the document writes it in.
+         */
+        fun build(document: JsonObject, behavior: JsonObject, naming: Naming): Model {
+            val openapi = collapseOpenEnums(document)
             val apiVersion = openapi.obj("info")?.string("version")
                 ?: throw GeneratorException("openapi.json has no info.version")
             val schemas = buildSchemas(openapi, naming)
@@ -39,6 +44,12 @@ class Schema(
 sealed class Shape {
     class Struct(val fields: List<Field>, val polymorphic: Polymorphic?) : Shape()
     class Alias(val kind: FieldType) : Shape()
+
+    /**
+     * An open enum (`x-hey-open-enum`): the values this model knows, in the model's order. HEY
+     * may send any other string, which the emitted type keeps rather than refuses.
+     */
+    class OpenEnum(val values: List<String>) : Shape()
 }
 
 /** A schema with a discriminator: each variant is named by the model, and matched by every value the model says HEY may send for it. */
@@ -148,7 +159,9 @@ private fun buildSchemas(openapi: JsonObject, naming: Naming): List<Schema> {
         val schema = components.getValue(schemaName).jsonObject
         val name = naming.typeFor(schemaName)
         val properties = schema["properties"]
-        val shape = if (properties != null) {
+        val shape = if (schema.containsKey("enum")) {
+            Shape.OpenEnum(openEnumValues(schemaName, schema))
+        } else if (properties != null) {
             val required = schema["required"]?.let { it as? JsonArray }
                 ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet().orEmpty()
             val members = properties as? JsonObject
@@ -191,11 +204,38 @@ private fun polymorphicOf(name: String, schema: JsonObject): Polymorphic? {
     )
 }
 
+/**
+ * The known values of an enum schema. Every enum HEY sends is open — a value haystack adds
+ * later must still read — so an enum without the marker is a model the generator refuses
+ * rather than one it would make closed.
+ */
+private fun openEnumValues(name: String, schema: JsonObject): List<String> {
+    val marker = schema["x-hey-open-enum"] as? JsonPrimitive
+    if (marker == null || marker.isString || marker.booleanOrNull != true) {
+        throw GeneratorException("$name: an enum without x-hey-open-enum: true; every enum HEY sends is open")
+    }
+    if (schema.string("type") != "string") {
+        throw GeneratorException("$name: an open enum of type ${schema.string("type")}; the generator emits string enums only")
+    }
+    val values = (schema["enum"] as? JsonArray)?.map { value ->
+        (value as? JsonPrimitive)?.takeIf { it.isString }?.content
+            ?: throw GeneratorException("$name: enum value $value is not a string")
+    } ?: throw GeneratorException("$name: enum is not a list")
+    if (values.isEmpty()) throw GeneratorException("$name: an open enum with no known values")
+    if (values.toSet().size != values.size) throw GeneratorException("$name: an enum value is listed twice")
+    return values
+}
+
 private fun fieldType(name: String, property: JsonObject, naming: Naming): FieldType {
     property.string("\$ref")?.let { return FieldType.Named(naming.typeFor(referenceName(it))) }
+    // An enum is a component schema the members name by $ref, so it has a type of its own;
+    // one written inline would be a plain string here, its values unread.
+    if (property.containsKey("enum") || property.containsKey("anyOf")) {
+        throw GeneratorException("$name: an inline enum or anyOf; declare it as a component schema and \$ref it")
+    }
     val format = property.string("format")
     return when (val type = property.string("type")) {
-        "string" -> stringType(name, property, format)
+        "string" -> stringType(property, format)
         "boolean" -> FieldType.Bool
         "integer" -> if (format == "int32") FieldType.Int32 else FieldType.Int64
         "array" -> FieldType.ListOf(fieldType(name, property.obj("items") ?: JsonObject(emptyMap()), naming))
@@ -206,10 +246,15 @@ private fun fieldType(name: String, property: JsonObject, naming: Naming): Field
     }
 }
 
-private fun stringType(name: String, property: JsonObject, format: String?): FieldType = when {
+/**
+ * A string's type, from what the model declares: `format: date-time` is an instant and
+ * `format: date` a calendar day. A member's name says nothing: an `_at` or `_on` without a
+ * format is a string, as a `_date` with one is a day.
+ */
+private fun stringType(property: JsonObject, format: String?): FieldType = when {
     property.containsKey("x-hey-sensitive") -> FieldType.SensitiveStr
-    format == "date-time" || name.endsWith("_at") -> FieldType.DateTime
-    format == "date" || name.endsWith("_on") -> FieldType.Date
+    format == "date-time" -> FieldType.DateTime
+    format == "date" -> FieldType.Date
     else -> FieldType.Str
 }
 
@@ -431,6 +476,7 @@ private fun checkReferences(schemas: List<Schema>, services: List<Service>) {
         val mentioned = when (val shape = schema.shape) {
             is Shape.Struct -> shape.fields.map { it.kind }
             is Shape.Alias -> listOf(shape.kind)
+            is Shape.OpenEnum -> emptyList()
         }
         for (kind in mentioned) {
             val name = kind.named() ?: continue

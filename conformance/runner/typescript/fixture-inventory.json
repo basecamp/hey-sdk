@@ -965,6 +965,24 @@
       "operation": "RenameTopic"
     }
   ],
+  "typed-values.json": [
+    {
+      "name": "typed values: open enums and dates on the identity decode, and re-encode as HEY sent them",
+      "operation": "GetIdentity"
+    },
+    {
+      "name": "typed values: a calendar's kind and its timestamps decode, known or not, with or without a fraction or a Z",
+      "operation": "ListCalendars"
+    },
+    {
+      "name": "typed values: an event's attendance statuses decode, known or not",
+      "operation": "GetCalendarRecordings"
+    },
+    {
+      "name": "typed values: a calendar to-do's day goes on the wire as a bare date",
+      "operation": "CreateCalendarTodo"
+    }
+  ],
   "undo-restore.json": [
     {
       "name": "Undo Send answers the reply HEY called back and does not follow the redirect",

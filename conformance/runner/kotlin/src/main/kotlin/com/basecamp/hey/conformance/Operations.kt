@@ -1,5 +1,6 @@
 package com.basecamp.hey.conformance
 
+import com.basecamp.hey.CalendarDate
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.HeyException
 import com.basecamp.hey.Page
@@ -82,6 +83,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 private const val CONFORMANCE_TOKEN = "conformance-test-token"
 private const val REFRESHED_TOKEN = "conformance-refreshed-token"
@@ -286,7 +288,13 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             follow,
         )
 
-        "CreateCalendarTodo" -> asJson(client.calendarTodos.create(CreateCalendarTodoRequestContent(calendarTodo = CalendarTodoPayload(title = body.string("title")))))
+        "CreateCalendarTodo" -> asJson(
+            client.calendarTodos.create(
+                CreateCalendarTodoRequestContent(
+                    calendarTodo = CalendarTodoPayload(title = body.string("title"), startsAt = body.stringOrNull("starts_at")?.let(CalendarDate::parse)),
+                ),
+            ),
+        )
         "CompleteCalendarTodo" -> asJson(client.calendarTodos.complete(path.int64("todoId")))
         "UncompleteCalendarTodo" -> asJson(client.calendarTodos.uncomplete(path.int64("todoId")))
         "DeleteCalendarTodo" -> {
@@ -529,8 +537,8 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "CreateTimeTrack" -> asJson(
             client.timeTracks.create(
                 TimeTrackRequestContent(
-                    startsAt = body.string("starts_at"),
-                    endsAt = body.string("ends_at"),
+                    startsAt = Instant.parse(body.string("starts_at")),
+                    endsAt = Instant.parse(body.string("ends_at")),
                     categoryTitle = body.nonEmptyString("category_title"),
                     notes = body.nonEmptyString("notes"),
                 ),

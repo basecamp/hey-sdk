@@ -8,8 +8,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class TimeFormatPreference(
     /**
-     * "twelve_hour" or "twenty_four_hour", as GetIdentity serves it.
+     * As GetIdentity serves it.
      */
     @SerialName("time_format")
-    val timeFormat: String,
+    val timeFormat: TimeFormat,
 )

@@ -63,3 +63,7 @@ jobs:
       - name: Verify the account-scope expansion
         working-directory: .
         run: make account-scope-test
+
+      - name: Verify the Go open-enum collapse meets its contract
+        working-directory: .
+        run: make open-enum-collapse-test

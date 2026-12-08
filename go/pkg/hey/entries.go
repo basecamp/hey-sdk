@@ -141,14 +141,21 @@ func (s *EntriesService) Restore(ctx context.Context, entryID int64) error {
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, err := s.client.genClient().RestoreEntryWithResponse(contextWithRedirectAsAnswer(ctx), entryID)
+		// The raw request, so the redirect is read before its body, which may fail to arrive.
+		resp, err := s.client.genClient().RestoreEntry(contextWithRedirectAsAnswer(ctx), entryID)
 		if err != nil {
 			return err
 		}
-		if _, redirected := redirectAnswer(resp.HTTPResponse); redirected {
+		if _, redirected := redirectAnswer(resp); redirected {
+			_ = resp.Body.Close()
 			return nil
 		}
-		return CheckResponse(resp.HTTPResponse)
+		// Anything else is read by the generated parser, as UndoSend's is.
+		parsed, perr := generated.ParseRestoreEntryResponse(resp)
+		if perr != nil {
+			return perr
+		}
+		return CheckResponse(parsed.HTTPResponse)
 	})
 }
 

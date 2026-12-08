@@ -7,7 +7,9 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.encodedPath
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Duration
@@ -191,6 +193,49 @@ class RedirectTest {
             assertEquals(302, error.httpStatus)
             assertEquals(1, hey.requests.size, "a redirect that names nowhere is not followed anywhere")
         }
+    }
+
+    @Test
+    fun aHopFromHttpsDownToHttpIsTheAnswerAndNothingIsResentInTheClear() = runTest {
+        for (status in listOf(301, 302, 303, 307, 308)) {
+            for (location in listOf("http://files.example.com/thing.json", "http://localhost:3000/thing.json", "HTTP://files.example.com/thing.json")) {
+                val hey = mockHey(status(status, headers = mapOf("Location" to location)), ok("{}"))
+                val client = hey.client()
+                val error = assertFailsWith<HeyException.Api>("$status to $location") {
+                    client.execute(client.request(Method.PUT, "/thing").jsonBody("""{"secret":"BODY"}"""))
+                }
+                assertEquals(status, error.httpStatus)
+                assertEquals(false, error.retryable)
+                assertEquals(1, hey.requests.size, "a $status to $location is never followed")
+                assertFalse(error.message!!.contains("thing.json"), "the error names nothing of the Location")
+            }
+        }
+    }
+
+    @Test
+    fun fromAPlainHttpBaseOnThisMachineAHopStaysHttpOnlyOnThisMachine() = runTest {
+        val local = mockHey(status(302, headers = mapOf("Location" to "http://localhost:3000/moved.json")), ok("{}"))
+        val localClient = local.client { baseUrl = "http://localhost:3000" }
+        localClient.execute(localClient.request(Method.GET, "/thing"))
+        assertEquals(2, local.requests.size, "http to http on this machine is no downgrade")
+
+        val away = mockHey(status(302, headers = mapOf("Location" to "http://files.example.com/moved.json")), ok("{}"))
+        val awayClient = away.client { baseUrl = "http://localhost:3000" }
+        val error = assertFailsWith<HeyException.Usage> { awayClient.execute(awayClient.request(Method.GET, "/thing")) }
+        assertContains(error.message!!, "must use HTTPS")
+        assertEquals(1, away.requests.size)
+    }
+
+    @Test
+    fun aDowngradeOnALaterHopIsRefusedToo() = runTest {
+        val hey = mockHey(
+            status(302, headers = mapOf("Location" to "https://files.example.com/a.json")),
+            status(307, headers = mapOf("Location" to "http://files.example.com/b.json")),
+            ok("{}"),
+        )
+        val error = assertFailsWith<HeyException.Api> { hey.client().boxes.get(7) }
+        assertEquals(307, error.httpStatus)
+        assertEquals(2, hey.requests.size, "the first hop stays on https and is followed; the second is not")
     }
 
     @Test

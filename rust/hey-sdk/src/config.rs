@@ -2,6 +2,7 @@ use std::env;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use url::Url;
 
 use crate::error::Error;
 
@@ -22,6 +23,10 @@ pub struct Config {
     pub cache_dir: PathBuf,
     /// Whether JSON reads are cached on disk between runs.
     pub cache_enabled: bool,
+    /// Whether a base URL off this machine may be plain HTTP, for a HEY with no certificate
+    /// to get, such as one reached over a private network. Credentials then go to it
+    /// unencrypted, and only to it: any other endpoint must still be HTTPS.
+    pub allow_plain_http: bool,
 }
 
 impl Default for Config {
@@ -31,6 +36,7 @@ impl Default for Config {
             oauth_client_id: DEFAULT_OAUTH_CLIENT_ID.to_string(),
             cache_dir: default_cache_dir(),
             cache_enabled: false,
+            allow_plain_http: false,
         }
     }
 }
@@ -46,8 +52,8 @@ impl Config {
         }
     }
 
-    /// Lets `HEY_BASE_URL`, `HEY_OAUTH_CLIENT_ID`, `HEY_CACHE_DIR` and `HEY_CACHE_ENABLED`
-    /// override whatever is set. An empty variable counts as unset.
+    /// Lets `HEY_BASE_URL`, `HEY_OAUTH_CLIENT_ID`, `HEY_CACHE_DIR`, `HEY_CACHE_ENABLED` and
+    /// `HEY_ALLOW_PLAIN_HTTP` override whatever is set. An empty variable counts as unset.
     #[must_use]
     pub fn with_env(mut self) -> Config {
         if let Some(value) = env_value("HEY_BASE_URL") {
@@ -61,6 +67,9 @@ impl Config {
         }
         if let Some(value) = env_value("HEY_CACHE_ENABLED") {
             self.cache_enabled = value.eq_ignore_ascii_case("true") || value == "1";
+        }
+        if let Some(value) = env_value("HEY_ALLOW_PLAIN_HTTP") {
+            self.allow_plain_http = value.eq_ignore_ascii_case("true") || value == "1";
         }
         self
     }
@@ -79,9 +88,27 @@ impl Config {
         self
     }
 
+    /// Lets the base URL be plain HTTP off this machine; see
+    /// [`allow_plain_http`](Config::allow_plain_http).
+    #[must_use]
+    pub fn with_plain_http_allowed(mut self, allowed: bool) -> Config {
+        self.allow_plain_http = allowed;
+        self
+    }
+
     /// The base URL without a trailing slash: the key credentials are stored under.
     pub fn origin(&self) -> &str {
         self.base_url.trim_end_matches('/')
+    }
+
+    /// Where credentials may go over plain HTTP besides this machine: the base URL, when
+    /// [`allow_plain_http`](Config::allow_plain_http) is set and it parses.
+    pub fn plain_http_to(&self) -> Option<Url> {
+        if self.allow_plain_http {
+            Url::parse(&self.base_url).ok()
+        } else {
+            None
+        }
     }
 }
 

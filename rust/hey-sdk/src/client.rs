@@ -27,7 +27,7 @@ use crate::observability::{
 use crate::operation::Operation;
 use crate::pagination::Page;
 use crate::route::Route;
-use crate::security::{is_same_origin, require_secure_endpoint};
+use crate::security::{is_same_origin, require_secure_endpoint_or};
 use crate::services::boxes::BoxKinds;
 #[cfg(feature = "tracing")]
 use crate::trace::label;
@@ -190,7 +190,8 @@ pub struct Response {
     pub status: StatusCode,
     /// The headers that came with it.
     pub headers: HeaderMap,
-    /// The body, read whole.
+    /// The body, read whole; empty, and never read, for a redirect the route takes as its
+    /// answer (`empty` is set), whose status and `Location` are the whole of it.
     pub body: Bytes,
     /// Where the answer came from, once any redirects were followed.
     pub url: Url,
@@ -221,6 +222,19 @@ impl std::panic::UnwindSafe for UnreadBody {}
 impl std::panic::RefUnwindSafe for UnreadBody {}
 
 impl Response {
+    /// A redirect the route takes for its answer, its body left unread.
+    fn unread_redirect(status: StatusCode, headers: HeaderMap, url: Url) -> Response {
+        Response {
+            status,
+            headers,
+            body: Bytes::new(),
+            url,
+            from_cache: false,
+            empty: true,
+            body_error: None,
+        }
+    }
+
     /// Why the body is empty, when HEY answered a write to a path the model does not cover
     /// with a success and its body could not then be read in full (lost mid-read, or past
     /// the size limit). The request took effect; see the field's notes on [`Response`].
@@ -423,7 +437,7 @@ impl ClientBuilder {
     /// The client, or a usage error for a builder without credentials, with no timeout, or
     /// with no pages to read.
     pub fn build(self) -> Result<Client, Error> {
-        let base_url = parse_base_url(&self.config.base_url)?;
+        let base_url = parse_base_url(&self.config)?;
         let auth = self.auth.ok_or_else(|| {
             Error::usage_with_hint(
                 "a token provider or auth strategy is required",
@@ -514,6 +528,15 @@ impl Client {
     /// Where HEY is, with the trailing slash every path is joined to.
     pub fn base_url(&self) -> &Url {
         &self.shared.base_url
+    }
+
+    /// The base URL when the config lets credentials go to it over plain HTTP.
+    pub(crate) fn plain_http_to(&self) -> Option<&Url> {
+        if self.config().allow_plain_http {
+            Some(self.base_url())
+        } else {
+            None
+        }
     }
 
     /// The linked account this client presents, or `None` for All Accounts.
@@ -831,6 +854,7 @@ impl Client {
                 operation,
                 &url,
                 answered.url,
+                answered.redirected,
                 answered.response,
                 answered.cached,
             )
@@ -1048,6 +1072,7 @@ impl Client {
                         return Ok(Answered {
                             url: received.url,
                             response: received.response,
+                            redirected: received.redirected,
                             cached,
                             sending,
                             duration,
@@ -1342,12 +1367,21 @@ impl Client {
                 request.headers().clone(),
                 request.body().clone(),
             );
-            let response = self.shared.http.send(request).await?;
-            let next = if operation.capture_redirects || !follows_redirects(operation) {
+            let mut response = self.shared.http.send(request).await?;
+            // A hop from https down to plain http is never taken, on any hop of the chain: a
+            // 307 or 308 would resend the body in the clear. The 3xx is the answer, an error
+            // carrying its status, as for a route that follows no redirect, and its body goes
+            // unread, so a stalled or cut-off one cannot stand in for that answer.
+            let target = if operation.capture_redirects || !follows_redirects(operation) {
                 None
             } else {
                 redirect_target(&url, &response)
             };
+            let downgrade = target.as_ref().is_some_and(|next| is_downgrade(&url, next));
+            if downgrade {
+                *response.body_mut() = Body::empty();
+            }
+            let next = target.filter(|_| !downgrade);
             match next {
                 None => {
                     return Ok(Received {
@@ -1368,7 +1402,7 @@ impl Client {
                     .retryable());
                 }
                 Some(next) => {
-                    require_secure_endpoint(&next)?;
+                    require_secure_endpoint_or(&next, self.plain_http_to())?;
                     // The credentials come off on the way to another origin and do not go
                     // back on for a hop that returns: from here on nothing is signed.
                     if !is_same_origin(&next, &url) {
@@ -1440,6 +1474,7 @@ impl Client {
         operation: &Operation,
         url: &Url,
         final_url: Url,
+        redirected: bool,
         response: HttpResponse<Body>,
         cached: Option<(String, CachedResponse)>,
     ) -> Result<Response, Error> {
@@ -1461,6 +1496,13 @@ impl Client {
                 &headers,
                 &[],
             ));
+        }
+
+        // A redirect the route takes for its answer is answered by its status and Location,
+        // so its body goes unread: one cut off or past the cap would otherwise report a write
+        // that went through as failed, and an undo sent again calls back the next held message.
+        if status.is_redirection() && operation.empty_on.contains(&status.as_u16()) {
+            return Ok(Response::unread_redirect(status, headers, final_url));
         }
 
         let bound = self.buffer_bound(operation);
@@ -1539,11 +1581,14 @@ impl Client {
                 body_error: None,
             })
         } else {
+            // A hop's refusal is a document from wherever the redirect pointed — a storage
+            // service, which can echo the signature it refused — so it carries its status alone,
+            // even when the redirect led back to the URL asked for.
             Err(Error::from_response(
                 status,
                 &operation.method,
                 &headers,
-                &body,
+                if redirected { &[] } else { &body },
             ))
         }
     }
@@ -1712,6 +1757,8 @@ struct Received {
 struct Answered {
     url: Url,
     response: HttpResponse<Body>,
+    /// Whether a redirect was followed to reach the answer, even back to the URL asked for.
+    redirected: bool,
     cached: Option<(String, CachedResponse)>,
     sending: Sending,
     duration: Duration,
@@ -1768,6 +1815,12 @@ fn shipped_http_client(_timeout: Duration) -> Result<Arc<dyn HttpClient>, Error>
     Err(Error::usage(
         "no HTTP client: supply one with ClientBuilder::http_client, or enable the reqwest feature",
     ))
+}
+
+/// Whether a hop from `from` to `next` leaves https for plain http, which a redirect never
+/// may.
+fn is_downgrade(from: &Url, next: &Url) -> bool {
+    from.scheme() == "https" && next.scheme() == "http"
 }
 
 /// Where a redirect points, when the answer is one and says where. A 3xx without a
@@ -1830,10 +1883,13 @@ fn keeps_method(method: &Method, status: StatusCode) -> bool {
     }
 }
 
-fn parse_base_url(base_url: &str) -> Result<Url, Error> {
+fn parse_base_url(config: &Config) -> Result<Url, Error> {
+    let base_url = &config.base_url;
     let mut url = Url::parse(base_url)
         .map_err(|error| Error::usage(format!("base URL {base_url}: {error}")))?;
-    require_secure_endpoint(&url)?;
+    require_secure_endpoint_or(&url, config.plain_http_to().as_ref()).map_err(|error| {
+        error.with_hint("allow_plain_http, or HEY_ALLOW_PLAIN_HTTP, lets a base URL be plain HTTP")
+    })?;
     if !url.path().ends_with('/') {
         url.set_path(&format!("{}/", url.path()));
     }
@@ -2277,15 +2333,107 @@ mod tests {
         assert!(sent[1].2.get(AUTHORIZATION).is_none());
     }
 
+    /// A hop from https down to plain http is never taken, to this machine or off it: the 3xx
+    /// is the answer, so a 307 or 308 never resends the body in the clear.
     #[tokio::test]
-    async fn a_redirect_to_plain_http_elsewhere_is_refused() {
+    async fn a_redirect_from_https_down_to_plain_http_is_the_answer() {
+        for status in [301, 302, 303, 307, 308] {
+            for location in [
+                "http://evil.test/",
+                "http://localhost:3000/thing.json",
+                "HTTP://evil.test/",
+            ] {
+                let http = Canned::new(move |_| redirect_with(status, location));
+                let client = client_over(http.clone());
+
+                let error = client.get("/anything").await.unwrap_err();
+
+                assert_eq!(error.code(), ErrorCode::Api, "{status} to {location}");
+                assert_eq!(error.http_status(), Some(status));
+                assert!(!error.is_retryable());
+                assert!(
+                    !error.to_string().contains("thing.json")
+                        && !error.to_string().contains("evil"),
+                    "the error names nothing of the Location: {error}"
+                );
+                assert_eq!(
+                    http.sent().len(),
+                    1,
+                    "{status} to {location} is never followed"
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn from_a_plain_http_base_on_this_machine_a_hop_stays_http_only_on_this_machine() {
+        let local_base = |http: Arc<Canned>| {
+            Client::builder(Config::default().with_base_url("http://localhost:3000"))
+                .token_provider(StaticTokenProvider::new("secret"))
+                .http_client(http)
+                .max_retries(0)
+                .build()
+                .unwrap()
+        };
+        let http = Canned::new(|request| {
+            if request.uri().path() == "/moved" {
+                answer(200, "{}")
+            } else {
+                redirect("http://localhost:3000/moved")
+            }
+        });
+        local_base(http.clone()).get("/anything").await.unwrap();
+        assert_eq!(
+            http.sent().len(),
+            2,
+            "http to http on this machine is no downgrade"
+        );
+
         let http = Canned::new(|_| redirect("http://evil.test/"));
+        let error = local_base(http.clone()).get("/anything").await.unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Usage);
+        assert_eq!(http.sent().len(), 1);
+    }
+
+    /// The refused downgrade's body is never read, so one that stalls cannot hold the 3xx
+    /// answer back until a timeout stands in for it.
+    #[tokio::test]
+    async fn a_refused_downgrade_reads_nothing_of_its_body() {
+        let http = Canned::new(|_| {
+            let mut response = redirect_with(307, "http://evil.test/");
+            *response.body_mut() = Body::from_stream(
+                futures_util::stream::pending::<Result<Bytes, Error>>(),
+                Some(1000),
+            );
+            response
+        });
+        let client = client_over(http.clone());
+
+        let error = tokio::time::timeout(Duration::from_secs(5), client.get("/anything"))
+            .await
+            .expect("a stalled body is never waited on")
+            .unwrap_err();
+
+        assert_eq!(error.code(), ErrorCode::Api);
+        assert_eq!(error.http_status(), Some(307));
+        assert_eq!(http.sent().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_downgrade_on_a_later_hop_is_refused_too() {
+        let http = Canned::new(|request| {
+            if request.uri().host() == Some("hey.test") {
+                redirect("https://storage.test/a")
+            } else {
+                redirect_with(307, "http://storage.test/b")
+            }
+        });
         let client = client_over(http.clone());
 
         let error = client.get("/anything").await.unwrap_err();
 
-        assert_eq!(error.code(), ErrorCode::Usage);
-        assert_eq!(http.sent().len(), 1);
+        assert_eq!(error.http_status(), Some(307));
+        assert_eq!(http.sent().len(), 2);
     }
 
     #[tokio::test]
@@ -2532,13 +2680,29 @@ mod tests {
 
     #[test]
     fn base_url_must_be_https_or_local() {
-        assert!(parse_base_url("https://app.hey.com").is_ok());
-        assert!(parse_base_url("http://127.0.0.1:3000").is_ok());
+        let parsed = |base_url: &str| parse_base_url(&Config::default().with_base_url(base_url));
+
+        assert!(parsed("https://app.hey.com").is_ok());
+        assert!(parsed("http://127.0.0.1:3000").is_ok());
         assert_eq!(
-            parse_base_url("http://evil.example.com")
-                .unwrap_err()
-                .code(),
+            parsed("http://evil.example.com").unwrap_err().code(),
             crate::ErrorCode::Usage
+        );
+    }
+
+    #[test]
+    fn a_base_url_off_this_machine_may_be_plain_http_only_when_allowed() {
+        let config = Config::default().with_base_url("http://hey2-staging-app-01");
+
+        assert_eq!(
+            crate::ErrorCode::Usage,
+            parse_base_url(&config).unwrap_err().code()
+        );
+        assert_eq!(
+            "http://hey2-staging-app-01/",
+            parse_base_url(&config.with_plain_http_allowed(true))
+                .unwrap()
+                .as_str()
         );
     }
 }

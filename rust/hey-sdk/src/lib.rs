@@ -60,8 +60,8 @@ mod trace;
 pub mod types;
 /// Recognizing HEY paths and URLs as pasted from the web app, offline.
 pub mod url;
-/// The SDK's version, the API contract it was built against, and the `User-Agent` naming
-/// both.
+/// The SDK's version, the API contract it was built against (its version and the document
+/// itself), and the `User-Agent` naming both.
 pub mod version;
 
 pub use auth::{AuthStrategy, BearerAuth, NoCredentials, StaticTokenProvider, TokenProvider};
@@ -73,7 +73,7 @@ pub use http::HttpClient;
 pub use operation::Operation;
 pub use pagination::Page;
 pub use types::{Date, DateTime, SensitiveString};
-pub use version::{API_VERSION, VERSION};
+pub use version::{API_VERSION, OPENAPI_JSON, VERSION};
 
 /// The date and time crate the model's [`Date`] and [`DateTime`] are built on, at the version
 /// this crate was built against, so `hey_sdk::jiff::tz::TimeZone` names the type
