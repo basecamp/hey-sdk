@@ -148,8 +148,8 @@ async fn a_form_refused_for_stale_credentials_is_sent_again_with_the_same_body()
 }
 
 /// A form request that fails reads as the failure it was — Go flattens every status but 401
-/// into "Form request failed (HTTP 503)" and loses the request id with it — and is never
-/// resent whatever its method: the first attempt may have gone through.
+/// into "Form request failed (HTTP 503)", keeping only the status and request id — and is
+/// never resent whatever its method: the first attempt may have gone through.
 #[tokio::test]
 async fn a_form_request_that_fails_keeps_what_hey_answered_and_is_not_resent() {
     let server = MockServer::start().await;

@@ -39,6 +39,12 @@ class EntriesService(client: HeyClient) : GeneratedEntriesService(client) {
      * It answers what HEY said about the delivery, as `MessagesService.send` does. `topicId` is
      * the thread the reply landed on: the one replied to, or — for a reply that breaks out into
      * a thread of its own on a Domains account — the new one.
+     *
+     * Any redirect sent nothing, and is a [HeyException.Api] whose `httpStatus` is the redirect's;
+     * the redirect is not followed. HEY enters a reply as a draft before it delivers it, and answers
+     * so for one it then keeps unsent (addressed to no one it could deliver to, the account at its
+     * sending limit, or a delivery it could not queue): that draft stays in Drafts, so replying
+     * again makes a second one.
      */
     suspend fun reply(entryId: Long, reply: ReplyContent): SentMessage {
         if (!hasRecipients(reply.to, reply.cc, reply.bcc)) {
@@ -52,10 +58,25 @@ class EntriesService(client: HeyClient) : GeneratedEntriesService(client) {
         val operation = client.operation(Routes.CREATE_REPLY, listOf(entryId))
         operation.resourceId(entryId)
         operation.json(body)
-        return client.execute(operation) { sentMessageFrom(it) }
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        return client.asOperation(operation.info) {
+            val response = client.execute(operation)
+            if (response.status in 300..399) {
+                throw entryWriteRedirected(response, entryId, flushes = false, done = "sent", otherwise = sendRedirected("the reply"))
+            }
+            sentMessageFrom(response)
+        }
     }
 
-    /** Saves a reply as a draft instead of delivering it, and answers the draft's entry id. It needs no recipients. */
+    /**
+     * Saves a reply as a draft instead of delivering it, and answers the draft's entry id. It needs no
+     * recipients.
+     *
+     * HEY answers a saved draft with a 204 and its `Location`. A redirect is no save it can name, and
+     * is a [HeyException.Api] whose `httpStatus` is the redirect's; it is not followed.
+     */
     suspend fun replyDraft(entryId: Long, reply: ReplyContent): Long {
         val body = CreateReplyRequestContent(
             actingSenderId = senderFor(reply),
@@ -65,7 +86,7 @@ class EntriesService(client: HeyClient) : GeneratedEntriesService(client) {
         val operation = client.operation(Routes.CREATE_REPLY, listOf(entryId))
         operation.resourceId(entryId)
         operation.json(body)
-        return client.execute(operation) { entryIdFromLocation(it) }
+        return client.savedDraft(operation, entryId, "HEY did not save the reply draft: it answered with a redirect, not the draft's Location")
     }
 
     /**

@@ -86,10 +86,19 @@ extension MessagesService {
     /// Delivers a new message through HEY's undo-delay window, and answers what HEY said about it:
     /// the entry that went out, the thread it started, its subject and whether Undo Send is holding
     /// it back. An answer that cannot be read costs the ids rather than the send. Delivery needs
-    /// somebody to deliver to, so at least one recipient is required.
+    /// somebody to deliver to, so at least one recipient is required. A message addressed to HEY
+    /// World alone is published there rather than mailed: HEY answers with a redirect to the post,
+    /// which is the send, and the answer is an empty `SentMessage`.
+    /// Publishing takes a session-equivalent token: under a scoped one HEY refuses the message
+    /// with an `insufficient_scope` error and writes nothing. An author HEY does not let publish
+    /// gets an ordinary delivery.
     ///
     /// - Throws: ``HeyError/usage(message:hint:)`` for a message addressed to nobody, before
-    ///   anything is sent.
+    ///   anything is sent. `HeyError.api` whose `httpStatus` is the redirect's for any other
+    ///   redirect, which sent nothing and is not followed: HEY enters a new message as a draft before
+    ///   it delivers it, and answers so for one it then keeps unsent (addressed to no one it could
+    ///   deliver to, the account at its sending limit, or a delivery it could not queue). That draft
+    ///   stays in Drafts, so sending the message again makes a second one.
     @discardableResult
     public func send(_ message: MessageContent) async throws -> SentMessage {
         guard messageHasRecipients(message.to, message.cc, message.bcc) else {
@@ -101,7 +110,19 @@ extension MessagesService {
             entry: deliveredMessageEntry(message.to, message.cc, message.bcc))
         var operation = try client.operation(Routes.createMessage, [])
         try operation.json(body)
-        return try await client.execute(operation) { sentMessage(from: $0) }
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        return try await client.asOperation(operation.info) {
+            let response = try await client.execute(operation)
+            if redirectsToWorldPost(response) {
+                return SentMessage()
+            }
+            if (300...399).contains(response.status) {
+                throw entryWriteRedirected(response, entryId: 0, flushes: false, done: "sent", otherwise: sendRedirected("the message"))
+            }
+            return sentMessage(from: response)
+        }
     }
 
     /// Saves a new message as a draft instead of delivering it, and answers the draft's entry id —
@@ -110,11 +131,14 @@ extension MessagesService {
     /// needs no recipients.
     ///
     /// - Throws: ``HeyError/api(message:httpStatus:retryable:detail:)`` when the save names no
-    ///   entry id in its `Location`, which the hooks hear as the operation's end.
+    ///   entry id in its `Location`, which the hooks hear as the operation's end, or when HEY
+    ///   answers with a redirect, which is no save it can name and is not followed; its
+    ///   `httpStatus` is the redirect's.
     public func createDraft(_ draft: DraftContent) async throws -> Int {
         var operation = try client.operation(Routes.createMessage, [])
         try operation.json(try await draftedRequest(draft))
-        return try await client.execute(operation) { try draftEntryIdFromLocation($0) }
+        return try await client.savedDraft(
+            operation, entryId: 0, otherwise: "HEY did not save the draft: it answered with a redirect, not the draft's Location")
     }
 
     /// Revises a draft in place from the whole of `draft`. A trashed draft that was never sent is
@@ -153,6 +177,9 @@ extension MessagesService {
     /// account goes out as a new entry, and `id` names that one. A draft addressed to HEY World alone
     /// is published there rather than mailed: HEY answers with a redirect to the post, which is the
     /// send, and the answer is an empty `SentMessage`.
+    /// Publishing takes a session-equivalent token: under a scoped one HEY refuses the message
+    /// with an `insufficient_scope` error and writes nothing. An author HEY does not let publish
+    /// gets an ordinary delivery.
     ///
     /// - Throws: ``HeyError/usage(message:hint:)`` for a draft addressed to nobody, before anything
     ///   is sent. `HeyError.api` whose `httpStatus` is the redirect's for any other redirect, which
@@ -211,6 +238,31 @@ extension MessagesService {
 /// What `entry.status` carries to keep an entry a draft. Any other value, or omitting it, has HEY
 /// deliver it.
 private let draftedStatus = "drafted"
+
+/// The error message for a redirect HEY answered a new message or a reply with in place of the sent
+/// message.
+func sendRedirected(_ what: String) -> String {
+    "HEY did not send \(what): it answered with a redirect, not the sent message, as it does when it keeps it as an unsent draft "
+        + "(addressed to no one it could deliver to, the account at its sending limit, or a delivery it could not queue)"
+}
+
+extension HeyClient {
+    /// Sends a draft save and answers the draft's entry id out of its `Location`. The route follows
+    /// no redirect, and one is the error, made inside the operation so the hooks hear the error the
+    /// caller gets.
+    func savedDraft(_ operation: HeyOperation, entryId: Int, otherwise: String) async throws -> Int {
+        var operation = operation
+        operation.captureRedirects()
+        operation.quiet()
+        return try await asOperation(operation.info) {
+            let response = try await execute(operation)
+            if (300...399).contains(response.status) {
+                throw entryWriteRedirected(response, entryId: entryId, flushes: false, done: "saved", otherwise: otherwise)
+            }
+            return try draftEntryIdFromLocation(response)
+        }
+    }
+}
 
 func messageHasRecipients(_ to: [String], _ cc: [String], _ bcc: [String]) -> Bool {
     !to.isEmpty || !cc.isEmpty || !bcc.isEmpty

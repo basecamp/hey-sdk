@@ -78,6 +78,17 @@ func (s *MessagesService) Create(ctx context.Context, subject, content string, t
 // Wire format (MessagesController#create): {acting_sender_id, message: {subject, content},
 // entry: {addressed: {directly: [...], copied: [...], blindcopied: [...]}}}.
 // Recipient lists are JSON arrays; haystack applies Array() to each kind.
+//
+// A message addressed to HEY World alone is published there rather than mailed: HEY answers
+// with a redirect to the post, which is the send, and the answer is an empty SentMessage.
+// Publishing takes a session-equivalent token: under a scoped one HEY refuses the message
+// with an `insufficient_scope` error and writes nothing. An author HEY does not let publish
+// gets an ordinary delivery.
+// Any other redirect sent nothing, and is an API error whose HTTPStatus is the redirect's;
+// the redirect is not followed. HEY enters a new message as a draft before it delivers it,
+// and answers so for one it then keeps unsent (addressed to no one it could deliver to, the
+// account at its sending limit, or a delivery it could not queue): that draft stays in
+// Drafts, so sending the message again makes a second one.
 func (s *MessagesService) Send(ctx context.Context, message MessageContent) (sent *generated.SentMessage, err error) {
 	if len(message.To)+len(message.CC)+len(message.BCC) == 0 {
 		return nil, ErrUsage("a message needs at least one recipient (to, cc or bcc)")
@@ -106,15 +117,35 @@ func (s *MessagesService) Send(ctx context.Context, message MessageContent) (sen
 		Entry:          entryPayload(message.To, message.CC, message.BCC),
 	}
 
+	// CreateMessage follows no redirect, so a redirect is HEY's answer rather than a page read
+	// in its place: followed, one to the editor of a draft HEY kept unsent reads as a send.
 	resp, err := s.client.genClient().CreateMessage(ctx, body)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if location, redirected := redirectAnswer(resp); redirected && isWorldPost(location) {
+		return &generated.SentMessage{}, nil
+	}
+	if isRedirectStatus(resp) {
+		return nil, entryWriteRedirected(resp, resp.Header.Get("Location"), 0, false, "sent", sendRedirectedMessage("the message"))
+	}
 	if err := CheckResponse(resp); err != nil {
 		return nil, err
 	}
 	return readSentMessage(resp)
+}
+
+// sendRedirectedMessage is the error message for a redirect HEY answered a new message or a
+// reply with in place of the sent message.
+func sendRedirectedMessage(what string) string {
+	return "HEY did not send " + what + ": it answered with a redirect, not the sent message, as it does when it keeps it as an unsent draft (addressed to no one it could deliver to, the account at its sending limit, or a delivery it could not queue)"
+}
+
+// isRedirectStatus reports a 3xx, which an operation that follows no redirect hands back as
+// its answer.
+func isRedirectStatus(resp *http.Response) bool {
+	return resp.StatusCode >= 300 && resp.StatusCode < 400
 }
 
 // readSentMessage reads what HEY answered for a message it has just delivered — a new
@@ -255,6 +286,10 @@ func draftEntryIDFromLocation(resp *http.Response) (int64, error) {
 // CreateDraft saves a new message as a draft instead of delivering it, and answers the
 // draft's entry id — the id GetEdit, UpdateDraft, SendDraft and DeleteDraft take. A
 // draft needs no recipients; whatever it carries is kept for the send.
+//
+// HEY answers a saved draft, scheduled or not, with a 204 and its Location. A redirect is
+// no save it can name, and is an API error whose HTTPStatus is the redirect's; it is not
+// followed.
 func (s *MessagesService) CreateDraft(ctx context.Context, draft DraftContent) (entryID int64, err error) {
 	op := OperationInfo{
 		Service: "Messages", Operation: "CreateMessage",
@@ -276,6 +311,10 @@ func (s *MessagesService) CreateDraft(ctx context.Context, draft DraftContent) (
 		resp, rerr := s.client.genClient().CreateMessageWithResponse(ctx, body)
 		if rerr != nil {
 			return rerr
+		}
+		if isRedirectStatus(resp.HTTPResponse) {
+			return entryWriteRedirected(resp.HTTPResponse, resp.HTTPResponse.Header.Get("Location"), 0, false, "saved",
+				"HEY did not save the draft: it answered with a redirect, not the draft's Location")
 		}
 		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
 			return cerr
@@ -358,6 +397,9 @@ func (s *MessagesService) UpdateDraft(ctx context.Context, entryID int64, draft 
 // Domains account goes out as a new entry, and Id names that one. A draft addressed to
 // HEY World alone is published there rather than mailed: HEY answers with a redirect to
 // the post, which is the send, and the answer is an empty SentMessage.
+// Publishing takes a session-equivalent token: under a scoped one HEY refuses the message
+// with an `insufficient_scope` error and writes nothing. An author HEY does not let publish
+// gets an ordinary delivery.
 //
 // Any other redirect sent nothing, and is an API error whose HTTPStatus is the
 // redirect's; the redirect is not followed. HEY answers so for an entry it will not
@@ -396,7 +438,7 @@ func (s *MessagesService) SendDraft(ctx context.Context, entryID int64, draft Dr
 			sent = &generated.SentMessage{}
 			return nil
 		}
-		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		if isRedirectStatus(resp) {
 			return entryWriteRedirected(resp, resp.Header.Get("Location"), entryID, false, "sent",
 				fmt.Sprintf("HEY did not send entry %d: it answered with a redirect, not the sent message (a message sent and since trashed, or a draft HEY kept unsent)", entryID))
 		}

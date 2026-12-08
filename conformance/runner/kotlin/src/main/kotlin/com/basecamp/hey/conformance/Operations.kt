@@ -63,6 +63,7 @@ import com.basecamp.hey.nextPage
 import com.basecamp.hey.generated.services.AdvancedSearchOptions
 import com.basecamp.hey.services.CalendarEventUpdate
 import com.basecamp.hey.services.DraftContent
+import com.basecamp.hey.services.MessageContent
 import com.basecamp.hey.generated.services.GetBoxPostingChangesOptions
 import com.basecamp.hey.generated.services.GetBundleUnseenPostingsOptions
 import com.basecamp.hey.generated.services.GetCalendarRecordingsOptions
@@ -73,6 +74,7 @@ import com.basecamp.hey.generated.services.ListStickiesOptions
 import com.basecamp.hey.services.OccurrenceId
 import com.basecamp.hey.services.OccurrenceScope
 import com.basecamp.hey.services.ReplyContent
+import com.basecamp.hey.services.world
 import com.basecamp.hey.generated.services.TrashTopicOptions
 import com.basecamp.hey.generated.services.UnfilePostingsOptions
 import kotlinx.serialization.json.Json
@@ -574,7 +576,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
     val body = case.requestBody
     return when (case.operation) {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "RenameTopic", "GetCollection" -> executeOperation(client, case)
+        "RenameTopic", "GetCollection", "CreateCalendarTodo" -> executeOperation(client, case)
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" -> {
@@ -614,6 +616,21 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
             Outcome.Unit
         }
         "SendDraft" -> asJson(client.messages.sendDraft(path.int64("entryId"), draftContent(body)))
+        "SendMessage" -> {
+            val draft = draftContent(body)
+            asJson(
+                client.messages.send(
+                    MessageContent(
+                        subject = draft.subject, content = draft.content, to = draft.to, cc = draft.cc, bcc = draft.bcc,
+                        actingSenderId = draft.actingSenderId,
+                    ),
+                ),
+            )
+        }
+        "ImportWorldSubscribers" -> {
+            client.world.importSubscribers(body.string("list_email_address"), body.string("filename"), body.string("csv").encodeToByteArray())
+            Outcome.Unit
+        }
         else -> unknown(case.operation)
     }
 }

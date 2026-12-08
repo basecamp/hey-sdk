@@ -499,5 +499,66 @@
       "drafts",
       "redirect"
     ]
+  },
+  {
+    "name": "CreateDraft redirected away is no save",
+    "description": "HEY answers a saved draft, scheduled or not, with a 204 and its Location. A redirect is no save the convenience can name, even one whose Location ends in a number: it is an error with its status, not followed.",
+    "operation": "CreateDraft",
+    "method": "POST",
+    "path": "/messages.json",
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "From the support address",
+      "content": "Draft body"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/messages/777",
+          "X-Request-Id": "req-save-redirect"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 777,
+          "topic_id": 9
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-save-redirect"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "drafts",
+      "redirect",
+      "sdk-layer"
+    ]
   }
 ]

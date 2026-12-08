@@ -69,6 +69,18 @@ impl Messages<'_> {
     /// about it: the entry that went out, the thread it started, its subject and whether
     /// Undo Send is holding it back. An answer that cannot be read costs the ids rather than
     /// the send. Delivery needs somebody to deliver to, so at least one recipient is required.
+    ///
+    /// A message addressed to HEY World alone is published there rather than mailed: HEY
+    /// answers with a redirect to the post, which is the send, and the answer is an empty
+    /// [`SentMessage`]. Publishing takes a session-equivalent token: under a scoped one HEY
+    /// refuses the message with an `insufficient_scope` error and writes nothing. An author HEY
+    /// does not let publish gets an ordinary delivery. Any other redirect sent nothing, and is
+    /// an [`crate::ErrorCode::Api`] error whose `http_status` is the redirect's; the redirect
+    /// is not followed. HEY enters a
+    /// new message as a draft before it delivers it, and answers so for one it then keeps unsent
+    /// (addressed to no one it could deliver to, the account at its sending limit, or a delivery
+    /// it could not queue): that draft stays in Drafts, so sending the message again makes a
+    /// second one.
     pub async fn send(&self, message: &MessageContent) -> Result<SentMessage, Error> {
         if !has_recipients(&message.to, &message.cc, &message.bcc) {
             return Err(Error::usage(
@@ -86,20 +98,53 @@ impl Messages<'_> {
         };
         let mut operation = self.client().operation(&routes::CREATE_MESSAGE, &[]);
         operation.json(&body)?;
-        let response = self.client().execute(operation).await?;
-        Ok(sent_message(&response))
+        operation.take_refused_redirect();
+        // The redirect is made the error inside the operation, so the hooks hear the error the
+        // caller gets.
+        operation.quiet();
+        let info = operation.info.clone();
+        self.client()
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    let response = self.client().execute(operation).await?;
+                    if crate::services::entries::redirects_to_world_post(&response) {
+                        Ok(SentMessage::default())
+                    } else if response.status.is_redirection() {
+                        Err(crate::services::entries::entry_write_redirected(
+                            &response,
+                            0,
+                            false,
+                            "sent",
+                            &send_redirected("the message"),
+                        ))
+                    } else {
+                        Ok(sent_message(&response))
+                    }
+                }),
+            )
+            .await
     }
 
     /// Saves a new message as a draft instead of delivering it, and answers the draft's
     /// entry id — the id [`Messages::get_edit`], [`Messages::update_draft`],
     /// [`Messages::send_draft`] and `Entries::delete_draft` take. A draft needs no
     /// recipients; whatever it carries is kept for the send.
+    ///
+    /// HEY answers a saved draft, scheduled or not, with a 204 and its `Location`. A redirect is
+    /// no save it can name, and is an [`crate::ErrorCode::Api`] error whose `http_status` is the
+    /// redirect's; it is not followed.
     pub async fn create_draft(&self, draft: &DraftContent) -> Result<i64, Error> {
         let body = self.drafted_request(draft).await?;
         let mut operation = self.client().operation(&routes::CREATE_MESSAGE, &[]);
         operation.json(&body)?;
-        let response = self.client().execute(operation).await?;
-        entry_id_from_location(&response)
+        saved_draft(
+            self.client(),
+            operation,
+            0,
+            "HEY did not save the draft: it answered with a redirect, not the draft's Location",
+        )
+        .await
     }
 
     /// Revises a draft in place from the whole of `draft`. A trashed draft that was never
@@ -157,6 +202,9 @@ impl Messages<'_> {
     /// its own on a Domains account goes out as a new entry, and `id` names that one. A draft
     /// addressed to HEY World alone is published there rather than mailed: HEY answers with a
     /// redirect to the post, which is the send, and the answer is an empty [`SentMessage`].
+    /// Publishing takes a session-equivalent token: under a scoped one HEY refuses the message
+    /// with an `insufficient_scope` error and writes nothing. An author HEY does not let publish
+    /// gets an ordinary delivery.
     ///
     /// Any other redirect sent nothing, and is an [`crate::ErrorCode::Api`] error whose
     /// `http_status` is the redirect's; the redirect is not followed. HEY answers so for an
@@ -243,6 +291,43 @@ impl Messages<'_> {
             entry: Some(entry),
         })
     }
+}
+
+/// The error message for a redirect HEY answered a new message or a reply with in place of the
+/// sent message.
+pub(crate) fn send_redirected(what: &str) -> String {
+    format!(
+        "HEY did not send {what}: it answered with a redirect, not the sent message, as it does when it keeps it as an unsent draft (addressed to no one it could deliver to, the account at its sending limit, or a delivery it could not queue)"
+    )
+}
+
+/// Sends a draft save and answers the draft's entry id out of its `Location`. The route
+/// follows no redirect, and one is the error, made inside the operation so the hooks hear the
+/// error the caller gets.
+pub(crate) async fn saved_draft(
+    client: &crate::Client,
+    mut operation: crate::operation::Operation,
+    entry_id: i64,
+    otherwise: &str,
+) -> Result<i64, Error> {
+    operation.take_refused_redirect();
+    operation.quiet();
+    let info = operation.info.clone();
+    client
+        .as_operation(
+            &info,
+            Box::pin(async {
+                let response = client.execute(operation).await?;
+                if response.status.is_redirection() {
+                    Err(crate::services::entries::entry_write_redirected(
+                        &response, entry_id, false, "saved", otherwise,
+                    ))
+                } else {
+                    entry_id_from_location(&response)
+                }
+            }),
+        )
+        .await
 }
 
 pub(crate) fn has_recipients(to: &[String], cc: &[String], bcc: &[String]) -> bool {
@@ -795,6 +880,171 @@ mod tests {
                 1,
                 "{status} {location}"
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn send_and_reply_take_a_redirect_as_no_send() {
+        // HEY enters a new message or a reply as a draft before it delivers it, and answers one
+        // it keeps unsent with a redirect to the draft's editor or to the thread with the draft
+        // expanded. 307 and 308 ask for the write again, even to a post.
+        for (status, location) in [
+            (303, "/messages/77/edit"),
+            (303, "/topics/9?expanded_draft=77"),
+            (302, "https://app.hey.com/messages/77/edit"),
+            (303, "/world/posts/new"),
+            (307, "/world/posts/1a2b3c4d"),
+            (308, "/world/posts/1a2b3c4d"),
+        ] {
+            for reply in [false, true] {
+                let server = MockServer::start().await;
+                Mock::given(method("POST"))
+                    .respond_with(
+                        ResponseTemplate::new(status)
+                            .insert_header("Location", location)
+                            .insert_header("X-Request-Id", "req-send"),
+                    )
+                    .mount(&server)
+                    .await;
+                Mock::given(method("GET"))
+                    .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": 77 })))
+                    .mount(&server)
+                    .await;
+
+                let client = client(&server);
+                let error = if reply {
+                    client
+                        .entries()
+                        .reply(
+                            70,
+                            &crate::services::entries::ReplyContent {
+                                acting_sender_id: 314,
+                                content: "Thanks".to_string(),
+                                to: vec!["someone@example.com".to_string()],
+                                ..Default::default()
+                            },
+                        )
+                        .await
+                        .unwrap_err()
+                } else {
+                    client
+                        .messages()
+                        .send(&MessageContent {
+                            subject: "Hello".to_string(),
+                            content: "Body".to_string(),
+                            to: vec!["someone@example.com".to_string()],
+                            acting_sender_id: Some(314),
+                            ..MessageContent::default()
+                        })
+                        .await
+                        .unwrap_err()
+                };
+
+                let case = format!("reply={reply} {status} {location}");
+                assert_eq!(error.code(), ErrorCode::Api, "{case}");
+                assert_eq!(error.http_status(), Some(status), "{case}");
+                assert!(!error.is_retryable(), "{case}");
+                assert_eq!(error.request_id(), Some("req-send"), "{case}");
+                // A 307 or 308 is refused before it reaches the send, as for SendDraft.
+                if matches!(status, 302 | 303) {
+                    assert!(error.to_string().contains("did not send"), "{error}");
+                }
+                assert_eq!(server.received_requests().await.unwrap().len(), 1, "{case}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn send_takes_hey_worlds_redirect_as_the_send_and_a_reply_does_not() {
+        for (status, location) in [
+            (303, "/world/posts/1a2b3c4d?bypass_backlink=true"),
+            (302, "https://app.hey.com/world/posts/1a2b3c4d"),
+        ] {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .respond_with(ResponseTemplate::new(status).insert_header("Location", location))
+                .mount(&server)
+                .await;
+
+            let sent = client(&server)
+                .messages()
+                .send(&MessageContent {
+                    subject: "Hello".to_string(),
+                    content: "Body".to_string(),
+                    to: vec!["world@hey.com".to_string()],
+                    acting_sender_id: Some(314),
+                    ..MessageContent::default()
+                })
+                .await
+                .unwrap();
+            assert_eq!(sent, SentMessage::default(), "{status} {location}");
+
+            // HEY's answer to a reply never names a HEY World post, so the same redirect is no send of it.
+            let error = client(&server)
+                .entries()
+                .reply(
+                    70,
+                    &crate::services::entries::ReplyContent {
+                        acting_sender_id: 314,
+                        content: "Thanks".to_string(),
+                        to: vec!["world@hey.com".to_string()],
+                        ..Default::default()
+                    },
+                )
+                .await
+                .unwrap_err();
+            assert_eq!(error.http_status(), Some(status), "{status} {location}");
+            assert_eq!(
+                server.received_requests().await.unwrap().len(),
+                2,
+                "{status} {location}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn draft_saves_take_a_redirect_as_no_save() {
+        // A save is a 204 and its Location; a redirect is none, even one whose Location ends in
+        // a number the id reader would take.
+        for location in [
+            "/topics/9",
+            "/messages/77",
+            "/accounts/5/family_reactivations/new",
+        ] {
+            for reply in [false, true] {
+                let server = MockServer::start().await;
+                Mock::given(method("POST"))
+                    .respond_with(
+                        ResponseTemplate::new(303)
+                            .insert_header("Location", location)
+                            .insert_header("X-Request-Id", "req-save"),
+                    )
+                    .mount(&server)
+                    .await;
+
+                let client = client(&server);
+                let result = if reply {
+                    client
+                        .entries()
+                        .reply_draft(
+                            70,
+                            &crate::services::entries::ReplyContent {
+                                acting_sender_id: 314,
+                                ..Default::default()
+                            },
+                        )
+                        .await
+                } else {
+                    client.messages().create_draft(&deliverable_draft()).await
+                };
+
+                let case = format!("reply={reply} {location}");
+                let error = result.unwrap_err();
+                assert_eq!(error.http_status(), Some(303), "{case}");
+                assert_eq!(error.request_id(), Some("req-save"), "{case}");
+                assert!(error.to_string().contains("save"), "{error}");
+                assert_eq!(server.received_requests().await.unwrap().len(), 1, "{case}");
+            }
         }
     }
 

@@ -40,7 +40,11 @@ extension EntriesService {
     /// a thread of its own on a Domains account — the new one.
     ///
     /// - Throws: ``HeyError/usage(message:hint:)`` for a reply addressed to nobody, before anything
-    ///   is sent.
+    ///   is sent. `HeyError.api` whose `httpStatus` is the redirect's for any redirect, which sent
+    ///   nothing and is not followed: HEY enters a reply as a draft before it delivers it, and answers
+    ///   so for one it then keeps unsent (addressed to no one it could deliver to, the account at its
+    ///   sending limit, or a delivery it could not queue). That draft stays in Drafts, so replying
+    ///   again makes a second one.
     @discardableResult
     public func reply(entryId: Int, reply: ReplyContent) async throws -> SentMessage {
         guard messageHasRecipients(reply.to, reply.cc, reply.bcc) else {
@@ -53,11 +57,23 @@ extension EntriesService {
         var operation = try client.operation(Routes.createReply, [entryId])
         operation.resourceId(entryId)
         try operation.json(body)
-        return try await client.execute(operation) { sentMessage(from: $0) }
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        return try await client.asOperation(operation.info) {
+            let response = try await client.execute(operation)
+            if (300...399).contains(response.status) {
+                throw entryWriteRedirected(response, entryId: entryId, flushes: false, done: "sent", otherwise: sendRedirected("the reply"))
+            }
+            return sentMessage(from: response)
+        }
     }
 
     /// Saves a reply as a draft instead of delivering it, and answers the draft's entry id. It
-    /// needs no recipients.
+    /// needs no recipients. HEY answers a saved draft with a 204 and its `Location`.
+    ///
+    /// - Throws: `HeyError.api` whose `httpStatus` is the redirect's when HEY answers with a
+    ///   redirect, which is no save it can name and is not followed.
     public func replyDraft(entryId: Int, reply: ReplyContent) async throws -> Int {
         let body = CreateReplyRequestContent(
             actingSenderId: try await senderFor(reply),
@@ -66,7 +82,8 @@ extension EntriesService {
         var operation = try client.operation(Routes.createReply, [entryId])
         operation.resourceId(entryId)
         try operation.json(body)
-        return try await client.execute(operation) { try draftEntryIdFromLocation($0) }
+        return try await client.savedDraft(
+            operation, entryId: entryId, otherwise: "HEY did not save the reply draft: it answered with a redirect, not the draft's Location")
     }
 
     private func senderFor(_ reply: ReplyContent) async throws -> Int {

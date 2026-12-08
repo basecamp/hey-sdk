@@ -5,7 +5,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use hey_sdk::cache::InMemoryCache;
 use hey_sdk::services::{
-    CalendarEventUpdate, DraftContent, OccurrenceId, OccurrenceScope, ReplyContent,
+    CalendarEventUpdate, DraftContent, MessageContent, OccurrenceId, OccurrenceScope, ReplyContent,
 };
 use hey_sdk::services::{
     boxes, calendars, clearances, collections, contacts, entries, folders, journal, postings,
@@ -1187,7 +1187,9 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
 
     match case.operation.as_str() {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "RenameTopic" | "GetCollection" => execute_operation(client, case).await,
+        "RenameTopic" | "GetCollection" | "CreateCalendarTodo" => {
+            execute_operation(client, case).await
+        }
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" => {
@@ -1283,6 +1285,33 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
                 .send_draft(int64_param(path, "entryId"), &draft_content(body))
                 .await?,
         ),
+        "SendMessage" => {
+            let draft = draft_content(body);
+            json(
+                client
+                    .messages()
+                    .send(&MessageContent {
+                        subject: draft.subject,
+                        content: draft.content,
+                        to: draft.to,
+                        cc: draft.cc,
+                        bcc: draft.bcc,
+                        acting_sender_id: draft.acting_sender_id,
+                    })
+                    .await?,
+            )
+        }
+        "ImportWorldSubscribers" => {
+            client
+                .world()
+                .import_subscribers(
+                    &string_param(body, "list_email_address"),
+                    &string_param(body, "filename"),
+                    string_param(body, "csv").as_bytes(),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
         operation => Err(Error::usage(format!("unknown operation: {operation}"))),
     }
 }

@@ -7370,7 +7370,7 @@
     },
     "/entries/{entryId}/replies.json": {
       "post": {
-        "description": "Reply to an entry. A delivered reply answers the sent message; one saved as a draft\n(entry.status \"drafted\") answers 204 with no body: the draft's id is in the Location\nheader, which names /messages/{entry_id}. The Go, Rust, Kotlin and Swift reply-draft\nconveniences read it from there; a direct caller reads that header rather than a body.\nA success whose body is empty or does not decode is an empty result, not an error\n(heyLenientSuccess).",
+        "description": "Reply to an entry. A delivered reply answers the sent message; one saved as a draft\n(entry.status \"drafted\") answers 204 with no body: the draft's id is in the Location\nheader, which names /messages/{entry_id}. The Go, Rust, Kotlin and Swift reply-draft\nconveniences read it from there; a direct caller reads that header rather than a body.\nA success whose body is empty or does not decode is an empty result, not an error\n(heyLenientSuccess). A scheduled reply is a draft with a schedule, so it takes\nentry.status \"drafted\" beside the scheduling fields (without it HEY delivers the reply\nnow), and is answered as one.\n\nEvery redirect sent nothing: HEY's answer to a reply never names a HEY World post. HEY enters the\nreply as a draft before it delivers it, and one it then keeps unsent (addressed to no one\nit could deliver to, the account at its sending limit, or a delivery it could not queue)\nis answered with a 303 to the thread with the draft expanded, or to the draft's editor:\nthe draft stays in Drafts. Reading the page it points to would report that as a success,\nso this follows no redirect: a 3xx is an error carrying its status.",
         "operationId": "CreateReply",
         "requestBody": {
           "content": {
@@ -7481,6 +7481,7 @@
           }
         ],
         "x-hey-lenient-success": {},
+        "x-hey-no-redirect": {},
         "x-hey-open-world": true,
         "x-hey-retry": {
           "maxAttempts": 2,
@@ -8312,7 +8313,7 @@
     },
     "/messages.json": {
       "post": {
-        "description": "Create a new message (start a new topic).\nThe acting sender ID must be included; the Go SDK resolves this automatically.\nEvery message is created drafted on HEY's side; without entry.status the server\ndelivers it and answers the sent message, while entry.status \"drafted\" leaves it as a\ndraft and answers 204 with no body: the draft's id is in the Location header, which\nnames /messages/{entry_id}. The Go, Rust, Kotlin and Swift draft conveniences read it\nfrom there; a direct caller reads that header rather than a body. A success whose body\nis empty or does not decode — that 204, or a delivery whose answer is unreadable — is an\nempty result, not an error (heyLenientSuccess).",
+        "description": "Create a new message (start a new topic).\nThe acting sender ID must be included; the Go SDK resolves this automatically.\nEvery message is created drafted on HEY's side; without entry.status the server\ndelivers it and answers the sent message, while entry.status \"drafted\" leaves it as a\ndraft and answers 204 with no body: the draft's id is in the Location header, which\nnames /messages/{entry_id}. The Go, Rust, Kotlin and Swift draft conveniences read it\nfrom there; a direct caller reads that header rather than a body. A success whose body\nis empty or does not decode — that 204, or a delivery whose answer is unreadable — is an\nempty result, not an error (heyLenientSuccess). A scheduled send is a draft with a\nschedule, so it takes entry.status \"drafted\" beside the scheduling fields (without it HEY\ndelivers the message now), and is answered as one: 204 and its Location. A message addressed to HEY World alone,\nby an author HEY lets publish, is published rather than mailed, and HEY answers with a\n303 to the post (/world/posts/{token}): that redirect is the send. Addressing HEY World\ntakes a session-equivalent token: under a scoped one HEY refuses the request with an\ninsufficient_scope error before it writes anything. An author HEY does not let publish\ngets an ordinary delivery.\n\nAny other redirect sent nothing. HEY enters every new message as a draft before it\ndelivers it, and one it then keeps unsent (addressed to no one it could deliver to, the\naccount at its sending limit, or a delivery it could not queue) is answered with a 303 to\nthe draft's editor: the draft stays in Drafts. Reading the page it points to would report\nthat as a success, so this follows no redirect: a 3xx is an error carrying its status,\nWorld's 303 included. The hand-written send conveniences tell the World post from the\nrest. A forward is a new message too: HEY's forward form posts to the same action, so a\nforward sent here is answered as any other new message is.",
         "operationId": "CreateMessage",
         "requestBody": {
           "content": {
@@ -8391,6 +8392,7 @@
           }
         ],
         "x-hey-lenient-success": {},
+        "x-hey-no-redirect": {},
         "x-hey-open-world": true,
         "x-hey-retry": {
           "maxAttempts": 2,
@@ -12101,7 +12103,7 @@
         "x-hey-untrusted-content": true
       },
       "patch": {
-        "description": "Rename a topic. HEY normalizes a blank name to \"No subject\" and truncates\nnames to 1024 characters. Returns no content; read the topic to see the saved name.",
+        "description": "Rename a topic. HEY normalizes a blank name to \"No subject\" and truncates\nnames to 1024 characters. Returns no content; read the topic to see the saved name.\n\nA topic merged into another is not renamed: HEY answers with a 303 to the topic it was\nmerged into, whose page would read as a success, so this follows no redirect and the 3xx\nis an error carrying its status.",
         "operationId": "RenameTopic",
         "requestBody": {
           "content": {
@@ -12194,6 +12196,7 @@
           "Topics"
         ],
         "x-hey-destructive": false,
+        "x-hey-no-redirect": {},
         "x-hey-open-world": false,
         "x-hey-retry": {
           "maxAttempts": 2,

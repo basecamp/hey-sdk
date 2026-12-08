@@ -47,7 +47,7 @@ const inventory: Record<string, { name: string; operation: string }[]> =
   );
 assert.equal(
   exclusions.length,
-  10,
+  13,
   "Applicability boundary changed; review required",
 );
 const schemas = spec.components.schemas;
@@ -62,6 +62,7 @@ const aliases: Record<string, OperationName> = {
   CreateDraft: "CreateMessage",
   UpdateDraft: "UpdateMessage",
   SendDraft: "UpdateMessage",
+  SendMessage: "CreateMessage",
   CreateReplyDraft: "CreateReply",
   UndoSend: "UndoTopicSend",
 };

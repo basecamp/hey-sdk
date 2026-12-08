@@ -127,6 +127,8 @@ type FormResponse struct {
 	// .json path answer the created resource here instead of redirecting. It is a string
 	// rather than a byte slice so a FormResponse stays comparable.
 	Body string
+	// RequestID is the X-Request-Id HEY sent with the answer, for an error that refuses it.
+	RequestID string
 	// BodyErr is set, as on Response, when a 2xx answer's body could not be read in full.
 	// The request took effect and Body is empty. It is always a *BodyReadError, a pointer,
 	// so a FormResponse stays comparable.
@@ -924,6 +926,7 @@ func (c *Client) sendBodyRequest(ctx context.Context, method, reqURL, contentTyp
 		return &FormResponse{
 			Location:   location,
 			StatusCode: resp.StatusCode,
+			RequestID:  resp.Header.Get("X-Request-Id"),
 		}, nil
 
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
@@ -933,11 +936,11 @@ func (c *Client) sendBodyRequest(ctx context.Context, method, reqURL, contentTyp
 		if err != nil {
 			readErr := networkError(err, c.trustedOrigin(ctx))
 			if unread := c.unreadSuccess(ctx, method, resp.StatusCode, readErr); unread != nil {
-				return &FormResponse{StatusCode: resp.StatusCode, BodyErr: unread}, nil
+				return &FormResponse{StatusCode: resp.StatusCode, BodyErr: unread, RequestID: resp.Header.Get("X-Request-Id")}, nil
 			}
 			return nil, readErr
 		}
-		return &FormResponse{StatusCode: resp.StatusCode, Body: string(responseBody)}, nil
+		return &FormResponse{StatusCode: resp.StatusCode, Body: string(responseBody), RequestID: resp.Header.Get("X-Request-Id")}, nil
 
 	case resp.StatusCode == http.StatusUnauthorized:
 		if attempt == 1 {
@@ -956,7 +959,9 @@ func (c *Client) sendBodyRequest(ctx context.Context, method, reqURL, contentTyp
 		return nil, ErrAuth("Authentication failed")
 
 	default:
-		return nil, ErrAPI(resp.StatusCode, fmt.Sprintf("Form request failed (HTTP %d)", resp.StatusCode))
+		apiErr := ErrAPI(resp.StatusCode, fmt.Sprintf("Form request failed (HTTP %d)", resp.StatusCode))
+		apiErr.RequestID = resp.Header.Get("X-Request-Id")
+		return nil, apiErr
 	}
 }
 

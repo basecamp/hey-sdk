@@ -7,7 +7,9 @@ import com.basecamp.hey.Method
 import com.basecamp.hey.OperationInfo
 import com.basecamp.hey.encodePathSegment
 import com.basecamp.hey.redactLocation
+import com.basecamp.hey.resolveReference
 import com.basecamp.hey.writeInfo
+import io.ktor.http.Url
 import kotlin.random.Random
 
 /** The recipient that turns a message into a HEY World post. */
@@ -95,14 +97,46 @@ class WorldService(client: HeyClient) : BaseService(client) {
      * Uploads a CSV of subscribers to a list. A blank [filename] becomes `subscribers.csv`,
      * and one that does not already end in `.csv` gets it added: HEY reads the import by its
      * extension.
+     *
+     * HEY answers an upload it accepted with a redirect to the import,
+     * `/world/lists/{list}/imports/{id}`, and processes the file in the background: a return
+     * means HEY accepted the import, not that it added the subscribers, and the processing can
+     * still fail. Any other redirect or success is not a confirmed import and is a
+     * [HeyException.Api] with its status and request id: HEY sends a file it refuses back to the
+     * upload form, `/world/lists/{list}/imports/new`. An error status maps as any request's does,
+     * so a 422 is a [HeyException.Validation].
      */
     suspend fun importSubscribers(listEmailAddress: String, filename: String, csv: ByteArray) {
         val (contentType, body) = subscriberImportBody(filename, csv)
         val operation = client.form(Method.POST, "/world/lists/${encodePathSegment(listEmailAddress)}/imports")
         operation.info(writeInfo("World", "ImportWorldSubscribers", "world_list"))
         operation.bodyBytes(contentType, body)
-        client.sendUnit(operation)
+        // The answer is read inside the operation, so the hooks hear the error the caller gets.
+        client.execute(operation) { response ->
+            val location = FormResponse.of(response).location.orEmpty()
+            if ((response.status != 302 && response.status != 303) || !isSubscriberImport(location)) {
+                throw HeyException.Api(
+                    "HEY did not import the subscribers: it answered with something other than the import, as it does for a file it refuses",
+                    httpStatus = response.status,
+                    retryable = false,
+                    requestId = response.header("X-Request-Id"),
+                )
+            }
+        }
     }
+}
+
+/**
+ * Whether [location] is the import HEY made of a list's subscribers,
+ * `/world/lists/{list}/imports/{id}`. The upload form, `/imports/new`, is where it sends a file
+ * it refuses.
+ */
+internal fun isSubscriberImport(location: String): Boolean {
+    val segments = resolveReference(Url("https://hey.invalid/"), location)
+        ?.encodedPath?.trim('/')?.split('/')
+        ?: return false
+    return segments.size == 5 && segments[0] == "world" && segments[1] == "lists" && segments[2].isNotEmpty() &&
+        segments[3] == "imports" && (segments[4].toLongOrNull() ?: 0) > 0
 }
 
 /** The HEY World service: publishing posts and keeping a list's subscribers. */

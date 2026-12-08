@@ -7,7 +7,7 @@ use crate::error::Error;
 use crate::generated::routes;
 use crate::generated::types::{CreateReplyRequestContent, ReplyMessagePayload, SentMessage};
 use crate::services::messages::{
-    delivered_entry, drafted_entry, entry_id_from_location, has_recipients, sent_message,
+    delivered_entry, drafted_entry, has_recipients, saved_draft, send_redirected, sent_message,
 };
 
 pub use crate::generated::services::entries::*;
@@ -42,6 +42,12 @@ impl Entries<'_> {
     /// It answers what HEY said about the delivery, as `Messages::send` does. `topic_id`
     /// is the thread the reply landed on: the one replied to, or — for a reply that breaks
     /// out into a thread of its own on a Domains account — the new one.
+    ///
+    /// Any redirect sent nothing, and is an [`crate::ErrorCode::Api`] error whose
+    /// `http_status` is the redirect's; the redirect is not followed. HEY enters a reply as a
+    /// draft before it delivers it, and answers so for one it then keeps unsent (addressed to no
+    /// one it could deliver to, the account at its sending limit, or a delivery it could not
+    /// queue): that draft stays in Drafts, so replying again makes a second one.
     pub async fn reply(&self, entry_id: i64, reply: &ReplyContent) -> Result<SentMessage, Error> {
         if !has_recipients(&reply.to, &reply.cc, &reply.bcc) {
             return Err(Error::usage(
@@ -56,13 +62,39 @@ impl Entries<'_> {
         };
         let mut operation = self.client().operation(&routes::CREATE_REPLY, &[&entry_id]);
         operation.json(&body)?;
-        let response = self.client().execute(operation).await?;
-        Ok(sent_message(&response))
+        operation.take_refused_redirect();
+        // The redirect is made the error inside the operation, so the hooks hear the error the
+        // caller gets.
+        operation.quiet();
+        let info = operation.info.clone();
+        self.client()
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    let response = self.client().execute(operation).await?;
+                    if response.status.is_redirection() {
+                        Err(entry_write_redirected(
+                            &response,
+                            entry_id,
+                            false,
+                            "sent",
+                            &send_redirected("the reply"),
+                        ))
+                    } else {
+                        Ok(sent_message(&response))
+                    }
+                }),
+            )
+            .await
     }
 
     /// Saves a reply as a draft instead of delivering it, and answers the draft's entry
     /// id. Unlike [`Entries::reply`] it needs no recipients; whatever it carries is kept
     /// for the send.
+    ///
+    /// HEY answers a saved draft with a 204 and its `Location`. A redirect is no save it can
+    /// name, and is an [`crate::ErrorCode::Api`] error whose `http_status` is the redirect's;
+    /// it is not followed.
     pub async fn reply_draft(&self, entry_id: i64, reply: &ReplyContent) -> Result<i64, Error> {
         let body = CreateReplyRequestContent {
             acting_sender_id: self.sender_for(reply).await?,
@@ -71,8 +103,13 @@ impl Entries<'_> {
         };
         let mut operation = self.client().operation(&routes::CREATE_REPLY, &[&entry_id]);
         operation.json(&body)?;
-        let response = self.client().execute(operation).await?;
-        entry_id_from_location(&response)
+        saved_draft(
+            self.client(),
+            operation,
+            entry_id,
+            "HEY did not save the reply draft: it answered with a redirect, not the draft's Location",
+        )
+        .await
     }
 
     /// Restores an entry: active again if it was ever sent or received, a draft otherwise,

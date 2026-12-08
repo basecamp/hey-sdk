@@ -78,7 +78,7 @@
     },
     {
       "name": "A write answered through a redirect whose hop is refused is refreshed but not sent again",
-      "operation": "CreateDraft"
+      "operation": "CreateCalendarTodo"
     }
   ],
   "draft-lifecycle.json": [
@@ -117,6 +117,10 @@
     {
       "name": "UpdateMessage follows no redirect in the generated operation",
       "operation": "UpdateMessage"
+    },
+    {
+      "name": "CreateDraft redirected away is no save",
+      "operation": "CreateDraft"
     }
   ],
   "empty-on-404.json": [
@@ -799,6 +803,10 @@
     {
       "name": "CreateReplyDraft wrapper sends the chosen acting sender untouched",
       "operation": "CreateReplyDraft"
+    },
+    {
+      "name": "CreateReplyDraft redirected away is no save",
+      "operation": "CreateReplyDraft"
     }
   ],
   "retry-policy.json": [
@@ -895,6 +903,30 @@
     {
       "name": "CreateMessage refused with an answer that is not JSON is still an error",
       "operation": "CreateMessage"
+    },
+    {
+      "name": "SendMessage kept unsent as a draft is HEY's redirect to its editor, not a send",
+      "operation": "SendMessage"
+    },
+    {
+      "name": "SendMessage to HEY World is HEY's redirect to the post, a send",
+      "operation": "SendMessage"
+    },
+    {
+      "name": "CreateReply kept unsent as a draft is HEY's redirect to the thread, not a send",
+      "operation": "CreateReply"
+    },
+    {
+      "name": "CreateReply redirected to a HEY World post is no send",
+      "operation": "CreateReply"
+    },
+    {
+      "name": "CreateMessage follows no redirect in the generated operation",
+      "operation": "CreateMessage"
+    },
+    {
+      "name": "CreateReply follows no redirect in the generated operation",
+      "operation": "CreateReply"
     }
   ],
   "status-codes.json": [
@@ -979,6 +1011,10 @@
     {
       "name": "Topic rename stops at its two-attempt retry limit",
       "operation": "RenameTopic"
+    },
+    {
+      "name": "Rename of a topic merged into another is HEY's redirect to that topic, not a rename",
+      "operation": "RenameTopic"
     }
   ],
   "typed-values.json": [
@@ -1051,6 +1087,16 @@
     {
       "name": "RestoreTopic is not sent again after a 503 under a client allowing retries",
       "operation": "RestoreTopic"
+    }
+  ],
+  "world-imports.json": [
+    {
+      "name": "ImportWorldSubscribers answered with the import it accepted is the import",
+      "operation": "ImportWorldSubscribers"
+    },
+    {
+      "name": "ImportWorldSubscribers sent back to the upload form imported nothing",
+      "operation": "ImportWorldSubscribers"
     }
   ]
 }

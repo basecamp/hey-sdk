@@ -1822,6 +1822,15 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 	case "SendDraft":
 		entryID := getInt64Param(tc.PathParams, "entryId")
 		return client.Messages().SendDraft(ctx, entryID, draftContentParam(tc.RequestBody))
+	case "SendMessage":
+		draft := draftContentParam(tc.RequestBody)
+		return client.Messages().Send(ctx, hey.MessageContent{
+			Subject: draft.Subject, Content: draft.Content, To: draft.To, CC: draft.CC, BCC: draft.BCC,
+			ActingSenderID: draft.ActingSenderID,
+		})
+	case "ImportWorldSubscribers":
+		return nil, client.World().ImportSubscribers(ctx, getStringParam(tc.RequestBody, "list_email_address"),
+			getStringParam(tc.RequestBody, "filename"), []byte(getStringParam(tc.RequestBody, "csv")))
 	case "CreateToken":
 		return client.OAuth().CreateToken(ctx, generated.CreateTokenRequestContent{
 			GrantType:    getStringParam(tc.RequestBody, "grant_type"),

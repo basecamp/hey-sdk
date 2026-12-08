@@ -27,7 +27,23 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
      * names /messages/{entry_id}. The Go, Rust, Kotlin and Swift draft conveniences read it
      * from there; a direct caller reads that header rather than a body. A success whose body
      * is empty or does not decode — that 204, or a delivery whose answer is unreadable — is an
-     * empty result, not an error (heyLenientSuccess).
+     * empty result, not an error (heyLenientSuccess). A scheduled send is a draft with a
+     * schedule, so it takes entry.status "drafted" beside the scheduling fields (without it HEY
+     * delivers the message now), and is answered as one: 204 and its Location. A message addressed to HEY World alone,
+     * by an author HEY lets publish, is published rather than mailed, and HEY answers with a
+     * 303 to the post (/world/posts/{token}): that redirect is the send. Addressing HEY World
+     * takes a session-equivalent token: under a scoped one HEY refuses the request with an
+     * insufficient_scope error before it writes anything. An author HEY does not let publish
+     * gets an ordinary delivery.
+     *
+     * Any other redirect sent nothing. HEY enters every new message as a draft before it
+     * delivers it, and one it then keeps unsent (addressed to no one it could deliver to, the
+     * account at its sending limit, or a delivery it could not queue) is answered with a 303 to
+     * the draft's editor: the draft stays in Drafts. Reading the page it points to would report
+     * that as a success, so this follows no redirect: a 3xx is an error carrying its status,
+     * World's 303 included. The hand-written send conveniences tell the World post from the
+     * rest. A forward is a new message too: HEY's forward form posts to the same action, so a
+     * forward sent here is answered as any other new message is.
      * @param body Request body
      */
     suspend fun create(body: CreateMessageRequestContent): CreateMessageResponseContent {

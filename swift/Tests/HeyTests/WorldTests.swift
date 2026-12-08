@@ -89,6 +89,35 @@ final class WorldTests: XCTestCase {
         XCTAssertEqual(log.started, ["World.ImportWorldSubscribers:world_list:true:nil"])
     }
 
+    /// HEY sends a file it refuses back to the upload form, and an account it holds back to a page of
+    /// its own: neither is an import, and each is an error with its status and request id.
+    func testAnImportRedirectedAnywhereButTheImportIsAnError() async throws {
+        for location in [
+            "/world/lists/david@example.com/imports/new",
+            "/accounts/5/family_reactivations/new",
+            "/world/lists/david@example.com/imports",
+        ] {
+            let hey = mockHey(status(303, nil, [("Location", location), ("X-Request-Id", "req-import")]))
+            do {
+                try await hey.client().world.importSubscribers(listEmailAddress: "david@example.com", filename: "", csv: Data("email_address\n".utf8))
+                XCTFail("\(location): expected an error")
+            } catch let error as HeyError {
+                XCTAssertEqual(error.code, HeyError.codeAPI, location)
+                XCTAssertEqual(error.httpStatus, 303, location)
+                XCTAssertEqual(error.requestId, "req-import", location)
+            }
+            XCTAssertEqual(hey.requests.count, 1, location)
+        }
+    }
+
+    func testOnlyTheImportsOwnPathIsAnImport() {
+        XCTAssertTrue(isSubscriberImport("/world/lists/david@example.com/imports/1"))
+        XCTAssertTrue(isSubscriberImport("https://app.hey.com/world/lists/david%40example.com/imports/42?x=1"))
+        XCTAssertFalse(isSubscriberImport("/world/lists/david@example.com/imports/new"))
+        XCTAssertFalse(isSubscriberImport("/world/lists/david@example.com/imports/0"))
+        XCTAssertFalse(isSubscriberImport("/world/lists//imports/1"))
+    }
+
     func testAnImportWithoutACsvNameGetsOne() throws {
         XCTAssertEqual(importFilename(""), "subscribers.csv")
         XCTAssertEqual(importFilename("people"), "people.csv")

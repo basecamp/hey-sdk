@@ -79,5 +79,61 @@
     ],
     "configOverrides": { "clientLayer": "hey", "maxRetries": 3 },
     "tags": ["topics", "retry", "max-attempts"]
+  },
+  {
+    "name": "Rename of a topic merged into another is HEY's redirect to that topic, not a rename",
+    "description": "HEY redirects any request for a topic merged into another to the topic it was merged into, a rename included, and renames nothing. Followed, that read as a rename. The 303 is an error carrying its status, the only request sent.",
+    "operation": "RenameTopic",
+    "method": "PATCH",
+    "path": "/topics/{topicId}",
+    "pathParams": {
+      "topicId": 42
+    },
+    "requestBody": {
+      "name": "New name"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/topics/43",
+          "X-Request-Id": "req-rename-redirect"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 43
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-rename-redirect"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "topics",
+      "redirect",
+      "mutation"
+    ]
   }
 ]

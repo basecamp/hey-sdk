@@ -508,7 +508,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     let body = testCase.requestBody
     switch testCase.operation {
     // Generated operations, sent through the client a HEY-layer case configures.
-    case "RenameTopic", "GetCollection": return try await executeOperation(client, testCase)
+    case "RenameTopic", "GetCollection", "CreateCalendarTodo": return try await executeOperation(client, testCase)
     // The restore convenience answers the thread; Go's answers nothing, so the cases read only
     // whether it went through.
     case "RestoreEntry":
@@ -545,6 +545,18 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
         return .unit
     case "SendDraft":
         return try asJSON(try await client.messages.sendDraft(entryId: path.int("entryId"), draft: draftContent(body)))
+    case "SendMessage":
+        let draft = draftContent(body)
+        return try asJSON(
+            try await client.messages.send(
+                MessageContent(
+                    subject: draft.subject, content: draft.content, to: draft.to, cc: draft.cc, bcc: draft.bcc,
+                    actingSenderId: draft.actingSenderId)))
+    case "ImportWorldSubscribers":
+        try await client.world.importSubscribers(
+            listEmailAddress: body.string("list_email_address"), filename: body.string("filename"),
+            csv: Data(body.string("csv").utf8))
+        return .unit
     default:
         throw unknown(testCase.operation)
     }

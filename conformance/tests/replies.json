@@ -97,5 +97,69 @@
       "replies",
       "acting-sender"
     ]
+  },
+  {
+    "name": "CreateReplyDraft redirected away is no save",
+    "description": "HEY answers a saved reply draft with a 204 and its Location. A redirect is no save the convenience can name: it is an error with its status, not followed.",
+    "operation": "CreateReplyDraft",
+    "method": "POST",
+    "path": "/entries/{entryId}/replies.json",
+    "pathParams": {
+      "entryId": 456
+    },
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Re: From the support address",
+      "content": "Draft text"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/topics/9",
+          "X-Request-Id": "req-save-redirect"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 9
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-save-redirect"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "replies",
+      "drafts",
+      "redirect",
+      "sdk-layer"
+    ]
   }
 ]

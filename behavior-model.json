@@ -294,7 +294,7 @@
         }
       ],
       "idempotent": false,
-      "no_redirect": false,
+      "no_redirect": true,
       "open_world": true,
       "readonly": false,
       "retry": {
@@ -322,7 +322,7 @@
         }
       ],
       "idempotent": false,
-      "no_redirect": false,
+      "no_redirect": true,
       "open_world": true,
       "readonly": false,
       "retry": {
@@ -2030,7 +2030,7 @@
     "RenameTopic": {
       "destructive": false,
       "idempotent": true,
-      "no_redirect": false,
+      "no_redirect": true,
       "open_world": false,
       "readonly": false,
       "retry": {

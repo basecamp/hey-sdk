@@ -4424,9 +4424,10 @@ func TestWorldService_ExportSubscribers(t *testing.T) {
 }
 
 func TestWorldService_ImportSubscribers(t *testing.T) {
-	var contentType string
+	var method, path, contentType string
 	var body []byte
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, path = r.Method, r.URL.Path
 		contentType = r.Header.Get("Content-Type")
 		body, _ = io.ReadAll(r.Body)
 		w.Header().Set("Location", "/world/lists/david@example.com/imports/1")
@@ -4441,11 +4442,51 @@ func TestWorldService_ImportSubscribers(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
+	if method != "POST" || path != "/world/lists/david@example.com/imports" {
+		t.Errorf("expected POST /world/lists/david@example.com/imports, got %s %s", method, path)
+	}
 	if !strings.HasPrefix(contentType, "multipart/form-data") {
 		t.Errorf("expected a multipart upload, got %q", contentType)
 	}
 	if !strings.Contains(string(body), `name="world_list_import[source]"; filename="subscribers.csv"`) {
 		t.Errorf("expected the CSV part, got %q", string(body))
+	}
+}
+
+// HEY sends a file it refuses back to the upload form, and an account it holds back to a page
+// of its own: neither is an import, and each is an error with its status and request id.
+func TestWorldService_ImportSubscribersRefusedIsAnError(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusCreated, http.StatusTemporaryRedirect, http.StatusUnprocessableEntity} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Location", "/world/lists/david@example.com/imports/1")
+			w.Header().Set("X-Request-Id", "req-import")
+			w.WriteHeader(status)
+		}))
+		client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"}, WithMaxRetries(0))
+		err := client.World().ImportSubscribers(context.Background(), "david@example.com", "subscribers", []byte("email_address\n"))
+		server.Close()
+		apiErr := AsError(err)
+		if err == nil || apiErr.HTTPStatus != status || apiErr.RequestID != "req-import" {
+			t.Errorf("%d: expected an error with its status and request id, got %v", status, err)
+		}
+	}
+	for _, location := range []string{
+		"/world/lists/david@example.com/imports/new",
+		"/accounts/5/family_reactivations/new",
+		"/world/lists/david@example.com/imports",
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Location", location)
+			w.Header().Set("X-Request-Id", "req-import")
+			w.WriteHeader(http.StatusSeeOther)
+		}))
+		client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"}, WithMaxRetries(0))
+		err := client.World().ImportSubscribers(context.Background(), "david@example.com", "subscribers", []byte("email_address\n"))
+		server.Close()
+		apiErr := AsError(err)
+		if err == nil || apiErr.Code != CodeAPI || apiErr.HTTPStatus != http.StatusSeeOther || apiErr.RequestID != "req-import" {
+			t.Errorf("%s: expected an API error with status 303 and its request id, got %v", location, err)
+		}
 	}
 }
 

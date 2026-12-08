@@ -5,8 +5,10 @@ import (
 	"context"
 	"fmt"
 	"mime/multipart"
+	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -118,7 +120,13 @@ func (s *WorldService) ExportSubscribers(ctx context.Context, listEmailAddress s
 	return result, err
 }
 
-// ImportSubscribers uploads a CSV of subscribers to a HEY World list.
+// ImportSubscribers uploads a CSV of subscribers to a HEY World list. HEY answers an upload it
+// accepted with a redirect to the import, /world/lists/{list}/imports/{id}, and processes the file
+// in the background: a nil error means HEY accepted the import, not that it added the subscribers,
+// and the processing can still fail. Any other redirect or success is not a confirmed import and
+// is an API error with its status and request id: HEY sends a file it refuses back to the upload
+// form, /world/lists/{list}/imports/new. An error status maps as any form request's does: a 422
+// is an API error carrying that status.
 func (s *WorldService) ImportSubscribers(ctx context.Context, listEmailAddress, filename string, csv []byte) error {
 	op := OperationInfo{
 		Service: "World", Operation: "ImportWorldSubscribers",
@@ -132,9 +140,32 @@ func (s *WorldService) ImportSubscribers(ctx context.Context, listEmailAddress, 
 		}
 
 		path := fmt.Sprintf("/world/lists/%s/imports", url.PathEscape(listEmailAddress))
-		_, err := s.client.PostMultipart(ctx, path, contentType, body)
-		return err
+		resp, err := s.client.PostMultipart(ctx, path, contentType, body)
+		if err != nil {
+			return err
+		}
+		if (resp.StatusCode != http.StatusFound && resp.StatusCode != http.StatusSeeOther) || !isSubscriberImport(resp.Location) {
+			apiErr := ErrAPI(resp.StatusCode, "HEY did not import the subscribers: it answered with something other than the import, as it does for a file it refuses")
+			apiErr.RequestID = resp.RequestID
+			return apiErr
+		}
+		return nil
 	})
+}
+
+// isSubscriberImport reports whether location is the import HEY made of a list's subscribers,
+// /world/lists/{list}/imports/{id}. The upload form, /imports/new, is where it sends a file it refuses.
+func isSubscriberImport(location string) bool {
+	target, err := url.Parse(location)
+	if err != nil {
+		return false
+	}
+	segments := strings.Split(strings.Trim(target.Path, "/"), "/")
+	if len(segments) != 5 || segments[0] != "world" || segments[1] != "lists" || segments[2] == "" || segments[3] != "imports" {
+		return false
+	}
+	id, err := strconv.ParseInt(segments[4], 10, 64)
+	return err == nil && id > 0
 }
 
 // subscriberImportBody wraps the CSV in the multipart form the import endpoint expects.

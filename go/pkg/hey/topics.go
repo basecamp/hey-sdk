@@ -63,11 +63,17 @@ func (s *TopicsService) Rename(ctx context.Context, topicID int64, name string) 
 		if err != nil {
 			return err
 		}
+		// RenameTopic follows no redirect: HEY answers a topic merged into another with a
+		// redirect to the one it was merged into, and renames nothing.
+		if isRedirectStatus(resp.HTTPResponse) {
+			err := ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY did not rename topic %d: it answered with a redirect, as it does for a topic merged into another", topicID))
+			err.RequestID = resp.HTTPResponse.Header.Get("X-Request-Id")
+			return err
+		}
 		if err := CheckResponse(resp.HTTPResponse); err != nil {
 			return err
 		}
-		// A merged topic redirects. net/http may follow that as a GET, so a
-		// successful read is not acknowledgement that the name was changed.
+		// Anything but the 204 is no acknowledgement that the name was changed.
 		if resp.StatusCode() != http.StatusNoContent {
 			err := ErrAPI(resp.StatusCode(), "topic rename was not acknowledged (expected HTTP 204)")
 			err.RequestID = resp.HTTPResponse.Header.Get("X-Request-Id")

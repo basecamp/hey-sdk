@@ -260,5 +260,340 @@
       {"type": "errorField", "path": "httpStatus", "expected": 422}
     ],
     "tags": ["messages", "sent-message", "lenient-success"]
+  },
+  {
+    "name": "SendMessage kept unsent as a draft is HEY's redirect to its editor, not a send",
+    "description": "HEY enters a new message as a draft before it delivers it. One it then keeps unsent (addressed to no one it could deliver to, the account at its sending limit, or a delivery it could not queue) is answered with a 303 to the draft's editor, and the draft stays in Drafts. Followed, that read as a send. The send convenience takes the redirect as an error with its status and does not follow it.",
+    "operation": "SendMessage",
+    "method": "POST",
+    "path": "/messages.json",
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Quarterly planning",
+      "content": "<div>Agenda.</div>",
+      "to": [
+        "someone@example.com"
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/messages/777/edit",
+          "X-Request-Id": "req-send-redirect"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 777,
+          "topic_id": 9
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-send-redirect"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "messages",
+      "send",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "SendMessage to HEY World is HEY's redirect to the post, a send",
+    "description": "A message addressed to HEY World alone is published, and HEY answers with a 303 to the post, /world/posts/{token}. That redirect is the send: the send convenience answers an empty sent message and does not follow it.",
+    "operation": "SendMessage",
+    "method": "POST",
+    "path": "/messages.json",
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Quarterly planning",
+      "content": "<div>Agenda.</div>",
+      "to": [
+        "world@hey.com"
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/world/posts/1a2b3c4d?bypass_backlink=true"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 777,
+          "topic_id": 9
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "messages",
+      "send",
+      "redirect",
+      "world",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "CreateReply kept unsent as a draft is HEY's redirect to the thread, not a send",
+    "description": "HEY enters a reply as a draft before it delivers it, and answers one it then keeps unsent with a 303 to the thread with the draft expanded. The reply convenience takes the redirect as an error with its status and does not follow it.",
+    "operation": "CreateReply",
+    "method": "POST",
+    "path": "/entries/{entryId}/replies.json",
+    "pathParams": {
+      "entryId": 1990
+    },
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Re: Lunch on Friday",
+      "content": "Noon works.",
+      "to": [
+        "maria@example.com"
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/topics/881?expanded_draft=2202",
+          "X-Request-Id": "req-reply-redirect"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 2202,
+          "topic_id": 881
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-reply-redirect"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "replies",
+      "send",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "CreateReply redirected to a HEY World post is no send",
+    "description": "HEY's answer to a reply never names a HEY World post, so a redirect to one is no answer a reply gets: the reply convenience takes it as an error with its status, as it takes every redirect.",
+    "operation": "CreateReply",
+    "method": "POST",
+    "path": "/entries/{entryId}/replies.json",
+    "pathParams": {
+      "entryId": 1990
+    },
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Re: Lunch on Friday",
+      "content": "Noon works.",
+      "to": [
+        "maria@example.com"
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/world/posts/1a2b3c4d",
+          "X-Request-Id": "req-reply-redirect"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 2202,
+          "topic_id": 881
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-reply-redirect"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "replies",
+      "send",
+      "redirect",
+      "world",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "CreateMessage follows no redirect in the generated operation",
+    "description": "A new message's redirect says whether HEY sent anything, and the page it points to says nothing more, so the generated operation follows none: the 303 is an error carrying its status, the only request sent. HEY World's redirect to the post is that 303 too; the send convenience tells it apart.",
+    "operation": "CreateMessage",
+    "method": "POST",
+    "path": "/messages.json",
+    "requestBody": {
+      "subject": "Quarterly planning",
+      "content": "<div>Agenda.</div>"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/messages/777/edit"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 777,
+          "topic_id": 9
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 303
+      }
+    ],
+    "tags": [
+      "messages",
+      "redirect"
+    ]
+  },
+  {
+    "name": "CreateReply follows no redirect in the generated operation",
+    "description": "A reply's redirect says HEY kept it unsent, and the page it points to says nothing more, so the generated operation follows none: the 303 is an error carrying its status, the only request sent.",
+    "operation": "CreateReply",
+    "method": "POST",
+    "path": "/entries/{entryId}/replies.json",
+    "pathParams": {
+      "entryId": 1990
+    },
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Re: Lunch on Friday",
+      "content": "Noon works."
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/topics/881?expanded_draft=2202"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 2202,
+          "topic_id": 881
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 303
+      }
+    ],
+    "tags": [
+      "replies",
+      "redirect"
+    ]
   }
 ]

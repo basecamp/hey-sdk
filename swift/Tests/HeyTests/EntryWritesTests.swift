@@ -126,6 +126,74 @@ final class EntryWritesTests: XCTestCase {
         }
     }
 
+    func testANewMessageOrReplyRedirectedAwaySentNothing() async throws {
+        for (code, location) in [(303, "/messages/77/edit"), (303, "/topics/9?expanded_draft=77"), (302, "https://app.hey.com/messages/77/edit"),
+                                (303, "/world/posts/new"), (307, "/world/posts/1a2b3c4d"), (308, "/world/posts/1a2b3c4d")] {
+            for reply in [false, true] {
+                let hey = mockHey(status(code, nil, [("Location", location), ("X-Request-Id", "req-send")]), ok(#"{"id":77}"#))
+                let log = OperationLog()
+                let client = try hey.client(hooks: log)
+                let error = await assertThrowsHeyError(
+                    reply
+                        ? try await client.entries.reply(entryId: 70, reply: ReplyContent(actingSenderId: 5, content: "c", to: ["a@example.com"]))
+                        : try await client.messages.send(MessageContent(subject: "s", content: "c", to: ["a@example.com"], actingSenderId: 5)))
+                XCTAssertEqual(error?.httpStatus, code, location)
+                XCTAssertEqual(error?.isRetryable, false, location)
+                XCTAssertEqual(error?.requestId, "req-send", location)
+                // A 307 or 308 is refused before it reaches the send, as for sendDraft.
+                if code == 302 || code == 303 {
+                    XCTAssertTrue(error?.message.contains("did not send") == true, "\(location): \(String(describing: error?.message))")
+                }
+                XCTAssertEqual(hey.requests.count, 1, "\(location): the redirect is not followed")
+                XCTAssertEqual(log.ended, [reply ? "Entries.CreateReply:api_error" : "Messages.CreateMessage:api_error"], "the hooks hear the error the caller gets")
+            }
+        }
+    }
+
+    func testANewMessageToHeyWorldIsItsRedirectToThePostButAReplyIsNot() async throws {
+        for (code, location) in [(303, "/world/posts/1a2b3c4d?bypass_backlink=true"), (302, "https://app.hey.com/world/posts/1a2b3c4d")] {
+            let hey = mockHey(status(code, nil, [("Location", location)]), ok(#"{"id":77}"#))
+            let log = OperationLog()
+            let sent = try await hey.client(hooks: log).messages.send(
+                MessageContent(subject: "s", content: "c", to: ["world@hey.com"], actingSenderId: 5))
+            XCTAssertEqual(sent, SentMessage(), location)
+            XCTAssertEqual(hey.requests.count, 1, "\(location): the redirect is the answer, not followed")
+            XCTAssertEqual(log.ended, ["Messages.CreateMessage:nil"])
+
+            let replied = mockHey(status(code, nil, [("Location", location)]), ok(#"{"id":77}"#))
+            let error = await assertThrowsHeyError(
+                try await replied.client().entries.reply(entryId: 70, reply: ReplyContent(actingSenderId: 5, content: "c", to: ["world@hey.com"])))
+            XCTAssertEqual(error?.httpStatus, code, "\(location): HEY's answer to a reply never names a HEY World post")
+            XCTAssertEqual(replied.requests.count, 1)
+        }
+    }
+
+    func testADraftSaveRedirectedAwaySavedNothing() async throws {
+        for location in ["/topics/9", "/messages/77", "/accounts/5/family_reactivations/new"] {
+            for reply in [false, true] {
+                let hey = mockHey(status(303, nil, [("Location", location), ("X-Request-Id", "req-save")]), ok(#"{"id":77}"#))
+                let client = try hey.client()
+                let error = await assertThrowsHeyError(
+                    reply
+                        ? try await client.entries.replyDraft(entryId: 70, reply: ReplyContent(actingSenderId: 5))
+                        : try await client.messages.createDraft(DraftContent(subject: "s", content: "c", actingSenderId: 5)))
+                XCTAssertEqual(error?.httpStatus, 303, location)
+                XCTAssertEqual(error?.requestId, "req-save", location)
+                XCTAssertTrue(error?.message.contains("save") == true, "\(location): \(String(describing: error?.message))")
+                XCTAssertEqual(hey.requests.count, 1, "\(location): the redirect is not followed")
+            }
+        }
+    }
+
+    func testARenameRedirectedToTheTopicItWasMergedIntoRenamedNothing() async throws {
+        let hey = mockHey(status(303, nil, [("Location", "/topics/10"), ("X-Request-Id", "req-rename")]), ok(#"{"id":10}"#))
+        let error = await assertThrowsHeyError(
+            try await hey.client().topics.rename(topicId: 9, body: RenameTopicRequestContent(topic: TopicNamePayload(name: "New name"))))
+        XCTAssertEqual(error?.httpStatus, 303)
+        XCTAssertEqual(error?.requestId, "req-rename")
+        XCTAssertEqual(hey.requests.count, 1, "the redirect is not followed")
+    }
+
     func testAnErrorWhoseBodyBreaksKeepsItsStatus() async throws {
         for code in [404, 422, 500] {
             let hey = mockHey(interrupted(code, #"{"error":"#, URLError(.networkConnectionLost)))
