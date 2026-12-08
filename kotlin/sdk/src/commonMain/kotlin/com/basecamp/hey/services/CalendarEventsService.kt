@@ -329,13 +329,19 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
      * so every one of those the event had is cleared by this call. A revision that keeps any
      * of them goes through [updateEvent], which takes them all; read the event first and
      * send back what it should keep.
+     *
+     * HEY answers the `.json` update with a 2xx, which is the success. Any redirect is a
+     * [HeyException.Api] carrying its status and request id, and is not followed: the
+     * family-reactivation and suspension account guards redirect a write before it runs, so a
+     * redirect never confirms the update. An inactive, closed or not-yet-set-up account's
+     * guard answers a `.json` write with a 404 instead.
      */
     suspend fun update(eventId: Long, update: CalendarEventUpdate) {
         val operation = client.request(Method.PATCH, "/calendar/events/$eventId")
         operation.info(writeInfo("CalendarEvents", "UpdateCalendarEvent", "calendar_event", eventId))
         operation.form(updateFields(update))
         operation.accept("application/json")
-        client.sendUnit(operation)
+        client.submitForm(operation, FormSuccess.answersDocument())
     }
 
     /**

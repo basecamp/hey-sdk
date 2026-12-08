@@ -65,12 +65,13 @@ public final class WorldService: BaseService, @unchecked Sendable {
 
     /// Takes a post off HEY World. HEY answers it with a redirect to the post's list,
     /// `/world/lists/{list}`; any list counts, since the token alone does not say which one the
-    /// post was on.
+    /// post was on. A request whose User-Agent is a HEY native app's (HEY's own apps embed the SDK)
+    /// is answered with a 303 to `/recede_historical_location` instead, which is the success too.
     /// Any other answer, a redirect anywhere else included (HEY's account guards send a write to an
     /// account page before it runs), is an API error carrying the status and request id, and is not
     /// followed.
     public func deletePost(token: String) async throws {
-        var operation = client.form(.delete, worldPostPath(token), success: .redirectsTo("/world/lists/*"))
+        var operation = client.form(.delete, worldPostPath(token), success: .redirectsTo("/world/lists/*", "/recede_historical_location"))
         operation.info = writeInfo(service: "World", operation: "DeleteWorldPost", resourceType: "world_post")
         try await client.sendVoid(operation)
     }

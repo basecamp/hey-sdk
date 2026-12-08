@@ -86,7 +86,8 @@ func (s *WorldService) Update(ctx context.Context, token, subject, content strin
 
 // Delete takes a post off HEY World. HEY answers it with a redirect to the post's list,
 // /world/lists/{list}; any list counts, since the token alone does not say which one the post
-// was on. Any other answer, including a redirect anywhere else (HEY's account guards send a
+// was on. A client whose User-Agent is one of HEY's native apps is sent to
+// /recede_historical_location instead, which counts too. Any other answer, including a redirect anywhere else (HEY's account guards send a
 // write to an account page before it runs), is an API error carrying the status and request
 // id, and is not followed.
 func (s *WorldService) Delete(ctx context.Context, token string) error {
@@ -96,7 +97,7 @@ func (s *WorldService) Delete(ctx context.Context, token string) error {
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.submitForm(ctx, "DELETE", "/world/posts/"+url.PathEscape(token), nil, redirectsTo("/world/lists/*"))
+		_, err := s.client.submitForm(ctx, "DELETE", "/world/posts/"+url.PathEscape(token), nil, redirectsTo("/world/lists/*", "/recede_historical_location"))
 		return err
 	})
 }

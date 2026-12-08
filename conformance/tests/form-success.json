@@ -1314,5 +1314,44 @@
       "redirect",
       "sdk-layer"
     ]
+  },
+  {
+    "name": "DeleteWorldPost succeeds on a native app's recede redirect",
+    "description": "World::PostsController#destroy answers with recede_or_redirect_to the post's list (haystack 733975a5). For a client whose User-Agent is one of HEY's native apps, turbo-rails answers a 303 to /recede_historical_location instead. The convenience takes either as success, and does not follow the redirect.",
+    "operation": "DeleteWorldPost",
+    "method": "DELETE",
+    "path": "/world/posts/a1b2c3d4",
+    "requestBody": {
+      "token": "a1b2c3d4"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/recede_historical_location"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
   }
 ]

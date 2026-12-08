@@ -9,6 +9,7 @@ import com.basecamp.hey.generated.publications
 import com.basecamp.hey.generated.snippets
 import com.basecamp.hey.generated.timeTracks
 import com.basecamp.hey.generated.workflows
+import com.basecamp.hey.services.CalendarEventUpdate
 import com.basecamp.hey.services.CreateCalendarEventParams
 import com.basecamp.hey.services.CreateCollectionParams
 import com.basecamp.hey.services.CreateExtenzionParams
@@ -103,12 +104,18 @@ class FormWritesTest {
         ) { it.world.publish("Hello", "World") },
         FormWrite("World.updatePost", "World.UpdateWorldPost", see("/world/posts/a1b2c3d4"), listOf("/world/posts/ffffffff")) { it.world.updatePost("a1b2c3d4", "Hello", "") },
         FormWrite("World.deletePost", "World.DeleteWorldPost", see("/world/lists/david"), listOf("/world/lists", "/world/posts/a1b2c3d4")) { it.world.deletePost("a1b2c3d4") },
+        FormWrite("World.deletePost on a native app", "World.DeleteWorldPost", see("/recede_historical_location"), listOf("/recede_historical_location/1", "/resume_historical_location")) {
+            it.world.deletePost("a1b2c3d4")
+        },
         FormWrite(
             "World.importSubscribers", "World.ImportWorldSubscribers", see("/world/lists/david@example.com/imports/12"),
             listOf("/world/lists/david@example.com/imports/new", "/world/lists/david@example.com/imports"),
         ) { it.world.importSubscribers("david@example.com", "subscribers.csv", "email_address\n".encodeToByteArray()) },
         FormWrite("CalendarEvents.create", "CalendarEvents.CreateCalendarEvent", Answer(201, recording), listOf("/calendar/events/99")) {
             it.calendarEvents.create(CreateCalendarEventParams(calendarId = 1, title = "Standup", startsAt = "2026-04-06", allDay = true))
+        },
+        FormWrite("CalendarEvents.update", "CalendarEvents.UpdateCalendarEvent", ok(""), listOf("/calendar/events/99")) {
+            it.calendarEvents.update(99, CalendarEventUpdate(title = "Standup"))
         },
         FormWrite("CalendarEvents.updateEvent", "CalendarEvents.UpdateCalendarEvent", ok(recording), listOf("/calendar/events/99")) {
             it.calendarEvents.updateEvent(99, UpdateCalendarEventParams(title = "Standup"))
@@ -221,6 +228,23 @@ class FormWritesTest {
         assertEquals("req-select", error.requestId)
         assertEquals(listOf("Workflows.CreateWorkflowStaging:api_error"), log.ended, "one operation, ending with the refused stage selection")
         assertEquals(2, hey.requests.size)
+    }
+
+    @Test
+    fun theNarrowEventUpdateTakesAGuardRedirectForAnErrorAndDoesNotFollowItToAPage() = runTest {
+        val hey = mockHey(
+            status(303, headers = mapOf("Location" to "/accounts/1/family_reactivations/new", "X-Request-Id" to "req-guarded")),
+            Answer(200, "<html>reactivate</html>", headers = mapOf("Content-Type" to "text/html")),
+        )
+        val error = assertFailsWith<HeyException.Api> { hey.client().calendarEvents.update(99, CalendarEventUpdate(title = "Standup")) }
+        assertEquals(303, error.httpStatus)
+        assertEquals("req-guarded", error.requestId)
+        assertFalse(error.retryable)
+        assertEquals(1, hey.requests.size, "the guard's page is not fetched, so it cannot read as success")
+        val request = hey.requests.single()
+        assertEquals("/calendar/events/99.json", request.path, "the request is as it was on the wire")
+        assertEquals("application/json", request.header("Accept"))
+        assertEquals("application/x-www-form-urlencoded", request.header("Content-Type"))
     }
 
     @Test

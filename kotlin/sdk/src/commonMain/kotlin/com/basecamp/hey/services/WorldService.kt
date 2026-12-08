@@ -84,14 +84,15 @@ class WorldService(client: HeyClient) : BaseService(client) {
     /**
      * Takes a post off HEY World. HEY answers it with a redirect to the post's list,
      * `/world/lists/{list}`; any list counts, since the token alone does not say which one the
-     * post was on. Any other answer, including a redirect anywhere else (HEY's account guards
+     * post was on. A client whose User-Agent is a HEY native app's is answered instead with
+     * turbo-rails' 303 to `/recede_historical_location`, which is the success too. Any other answer, including a redirect anywhere else (HEY's account guards
      * send a write to an account page before it runs), is a [HeyException.Api] carrying the
      * status and request id, and is not followed.
      */
     suspend fun deletePost(token: String) {
         val operation = client.form(Method.DELETE, postPath(token))
         operation.info(writeInfo("World", "DeleteWorldPost", "world_post"))
-        client.submitForm(operation, FormSuccess.redirectsTo("/world/lists/*"))
+        client.submitForm(operation, FormSuccess.redirectsTo("/world/lists/*", "/recede_historical_location"))
     }
 
     /**

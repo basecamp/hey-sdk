@@ -237,8 +237,10 @@ is; without it they only hear that something raw went out.
 inactive, closed or suspended account, a family reactivation, a pending setup) answer a form
 write with a 303 to an account page before it runs, so check the `Location` against the
 write's own destination before reading the answer as success. The SDK's own form
-conveniences each declare their success answer, and take anything else as an API error
-carrying HEY's status and request id, not followed.
+conveniences each declare their success answer: a redirect anywhere else, a 2xx where a
+redirect was expected, or a 3xx where a 2xx was, is an API error carrying HEY's status and
+request id, not followed. An error status maps as any request's does (a 422 is
+`validation`).
 
 `post_form`, `patch_form`, `delete_form` and `post_multipart` are those two together for the
 common shapes. Unlike Go, a form failure keeps the code and hint HEY answered with rather than

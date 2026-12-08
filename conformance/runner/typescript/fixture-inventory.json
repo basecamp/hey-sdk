@@ -305,6 +305,10 @@
     {
       "name": "DeleteWorkflowStaging succeeds on its mobile-app redirect to the topic",
       "operation": "DeleteWorkflowStaging"
+    },
+    {
+      "name": "DeleteWorldPost succeeds on a native app's recede redirect",
+      "operation": "DeleteWorldPost"
     }
   ],
   "idempotency.json": [

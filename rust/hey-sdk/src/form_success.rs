@@ -136,7 +136,8 @@ fn segments_match(pattern: &[Segment], segments: &[String]) -> bool {
 
 /// `Ok` when `response` is the success `want` declared, and otherwise the API error the
 /// caller gets: HEY's status and request id, not retryable, with the redirect's `Location`
-/// (less any query) named so a caller can tell an account guard from a refusal.
+/// named by its path alone — no origin, userinfo, query or fragment — so a caller can tell
+/// an account guard from a refusal.
 pub(crate) fn check_form_answer(response: &Response, want: &FormSuccess) -> Result<(), Error> {
     let location = response.header("location");
     if want.matches(response.status, location, &response.url) {
@@ -144,8 +145,9 @@ pub(crate) fn check_form_answer(response: &Response, want: &FormSuccess) -> Resu
     }
     let status = response.status.as_u16();
     let message = match location
-        .map(|location| location.split(['?', '#']).next().unwrap_or_default())
         .filter(|location| !location.is_empty())
+        .and_then(|location| response.url.join(location).ok())
+        .map(|resolved| resolved.path().to_string())
     {
         Some(location) => format!(
             "HEY answered HTTP {status} to {location}, not this write's success answer, so the write is not confirmed"

@@ -71,6 +71,7 @@ func formWrites() []formWrite {
 		{"TimeTracks.DeleteCategory", func(c *Client) error { return c.TimeTracks().DeleteCategory(ctx, 31) }, 303, "/calendar/time_tracks/categories", nil, false},
 		{"World.Update", func(c *Client) error { return c.World().Update(ctx, "a1b2c3d4", "Hello", "") }, 303, "/world/posts/a1b2c3d4", []string{"/world/posts/ffffffff"}, false},
 		{"World.Delete", func(c *Client) error { return c.World().Delete(ctx, "a1b2c3d4") }, 303, "/world/lists/david", []string{"/world/lists", "/world/posts/a1b2c3d4"}, false},
+		{"World.Delete from a native app", func(c *Client) error { return c.World().Delete(ctx, "a1b2c3d4") }, 303, "/recede_historical_location", []string{"/recede_historical_location/1"}, false},
 		{"World.ImportSubscribers", func(c *Client) error {
 			return c.World().ImportSubscribers(ctx, "david@example.com", "subscribers.csv", []byte("email_address\n"))
 		}, 303, "/world/lists/david@example.com/imports/12", []string{"/world/lists/david@example.com/imports/new"}, false},

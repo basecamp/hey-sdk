@@ -25,6 +25,20 @@ final class CalendarEventsTests: XCTestCase {
         XCTAssertEqual(formValue(timed, "calendar_event[all_day]"), "0")
     }
 
+    func testAPartialUpdateRedirectedToAnAccountPageIsAnErrorAndNotFollowed() async throws {
+        let hey = mockHey(
+            status(303, nil, [("Location", "/accounts/1/family_reactivations/new"), ("X-Request-Id", "req-guarded")]),
+            ok("<html>reactivate</html>"))
+        let refused = await assertThrows(
+            HeyError.codeAPI, try await hey.client().calendarEvents.update(eventId: 99, update: CalendarEventUpdate(title: "Standup")))
+        XCTAssertEqual(refused?.httpStatus, 303)
+        XCTAssertEqual(refused?.requestId, "req-guarded")
+        XCTAssertEqual(refused?.isRetryable, false)
+        XCTAssertEqual(hey.requests.count, 1, "the redirect is not followed to the page it names")
+        XCTAssertEqual(hey.requests[0].path, "/calendar/events/99.json")
+        XCTAssertEqual(hey.requests[0].header("Accept"), "application/json")
+    }
+
     func testAPartialUpdateSendsOnlyWhatItNamesInOrder() async throws {
         let hey = mockHey(ok(""))
         try await hey.client().calendarEvents.update(

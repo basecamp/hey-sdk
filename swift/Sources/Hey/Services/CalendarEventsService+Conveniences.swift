@@ -404,8 +404,13 @@ extension CalendarEventsService {
     /// of those the event had is cleared by this call. A revision that keeps any of them goes
     /// through ``updateEvent(eventId:params:)``, which takes them all; read the event first and
     /// send back what it should keep.
+    ///
+    /// HEY answers the `.json` update with a 2xx, which is the success. Any redirect is an API
+    /// error with its status and request id, not followed. HEY's account guards answer a `.json`
+    /// write with a 404 (an inactive, closed or pending-setup account) or a redirect (family
+    /// reactivation, suspension), so a redirect never confirms the event was revised.
     public func update(eventId: Int, update: CalendarEventUpdate) async throws {
-        var operation = client.request(.patch, "/calendar/events/\(eventId)")
+        var operation = client.form(.patch, "/calendar/events/\(eventId).json", success: .answersDocument())
         operation.info = writeInfo(service: "CalendarEvents", operation: "UpdateCalendarEvent", resourceType: "calendar_event", resourceId: eventId)
         operation.form(eventUpdateFields(update))
         operation.accept = "application/json"

@@ -7,8 +7,9 @@ import kotlin.test.assertTrue
 /**
  * Every form convenience declares its success answer. A form write's redirect proves nothing
  * on its own — HEY's account guards answer every write with a 303 to an account page before
- * the action runs — so a convenience that builds a form request ([HeyClient.form], or a
- * generated operation sent with [Operation.formRepresentation]) sends it through
+ * the action runs — so a convenience that builds a form request ([HeyClient.form], a form
+ * body on a [HeyClient.request], or a generated operation sent with
+ * [Operation.formRepresentation]) sends it through
  * `submitForm`, which makes it name the one answer it takes for success. [HeyClient.sendForm]
  * hands back any 302 or 303, and [HeyClient.execute] any answer at all, so neither is how a
  * convenience sends a form.
@@ -18,7 +19,8 @@ class FormConveniencesTest {
 
     /** Where each function starts, so a form request and the send it goes out through are read as one body. */
     private val function = Regex("""(?m)^\s*(?:(?:private|internal|public|override|protected)\s+)*(?:suspend\s+)?fun\s""")
-    private val buildsForm = Regex("""client\.form\(|\.formRepresentation\(\)""")
+    /** A form request: [HeyClient.form], a form body on any request (`operation.form(...)`), or a generated operation sent as a form. */
+    private val buildsForm = Regex("""\.form\(|\.formRepresentation\(\)""")
     private val rawSend = Regex("""\bsendForm\(""")
 
     @Test

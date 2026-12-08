@@ -259,6 +259,17 @@ fn form_writes() -> Vec<FormWrite> {
             refusals_only: false,
         },
         FormWrite {
+            name: "World.delete_post from a native app",
+            call: call!(|c| c.world().delete_post("a1b2c3d4").await),
+            success_status: 303,
+            success: Some("/recede_historical_location"),
+            elsewhere: &[
+                "/recede_historical_location/1",
+                "/resume_historical_location",
+            ],
+            refusals_only: false,
+        },
+        FormWrite {
             name: "World.import_subscribers",
             call: call!(|c| c
                 .world()
@@ -597,6 +608,26 @@ async fn a_publish_answers_the_token_of_the_post_it_landed_on() {
         .await
         .unwrap();
     assert_eq!(token, "a1b2c3d4");
+}
+
+/// The refusal names where HEY sent the write by its path alone: an absolute `Location`'s
+/// userinfo, host, query and fragment stay out of the message.
+#[tokio::test]
+async fn a_refusal_names_only_the_path_it_was_sent_to() {
+    let server = form_write_server(
+        303,
+        Some("https://user:secret@app.hey.com/accounts/1/reactivation/new?token=abc#top"),
+    )
+    .await;
+    let error = client(&server).snippets().delete(7).await.unwrap_err();
+    let message = error.message();
+    assert!(
+        message.contains(" to /accounts/1/reactivation/new,"),
+        "{message}"
+    );
+    for leaked in ["user", "secret", "app.hey.com", "token", "abc", "#top"] {
+        assert!(!message.contains(leaked), "{leaked} in {message}");
+    }
 }
 
 /// A staging HEY turned away makes no second request, and a staging that went through but

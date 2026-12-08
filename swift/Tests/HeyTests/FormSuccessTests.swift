@@ -86,6 +86,9 @@ private let formWrites: [FormWrite] = [
         name: "World.deletePost", call: { try await $0.world.deletePost(token: "a1b2c3d4") }, successStatus: 303, success: "/world/lists/david",
         elsewhere: ["/world/lists", "/world/posts/a1b2c3d4"]),
     FormWrite(
+        name: "World.deletePost from a native app", call: { try await $0.world.deletePost(token: "a1b2c3d4") }, successStatus: 303,
+        success: "/recede_historical_location", elsewhere: ["/recede_historical_location/x", "/resume_historical_location"]),
+    FormWrite(
         name: "World.importSubscribers",
         call: { try await $0.world.importSubscribers(listEmailAddress: "david@example.com", filename: "subscribers.csv", csv: Data("email_address\n".utf8)) },
         successStatus: 303, success: "/world/lists/david@example.com/imports/12", elsewhere: ["/world/lists/david@example.com/imports/new"]),
@@ -97,6 +100,9 @@ private let formWrites: [FormWrite] = [
         elsewhere: ["/calendar/events/99"]),
     FormWrite(
         name: "CalendarEvents.updateEvent", call: { _ = try await $0.calendarEvents.updateEvent(eventId: 99, params: UpdateCalendarEventParams()) },
+        successStatus: 200, success: nil, elsewhere: ["/calendar/events/99"]),
+    FormWrite(
+        name: "CalendarEvents.update", call: { try await $0.calendarEvents.update(eventId: 99, update: CalendarEventUpdate(title: "Standup")) },
         successStatus: 200, success: nil, elsewhere: ["/calendar/events/99"]),
     FormWrite(
         name: "CalendarEvents.updateOccurrence",
@@ -361,6 +367,9 @@ final class FormSuccessTests: XCTestCase {
             for call in calls(of: "client.form(", in: source) {
                 forms += 1
                 XCTAssertTrue(call.contains("success:"), "\(file.lastPathComponent) builds a form without declaring its success: \(call)")
+            }
+            for call in calls(of: "client.request(", in: source) where !call.hasPrefix("client.request(.get") {
+                XCTFail("\(file.lastPathComponent) sends a write through client.request, which follows redirects and declares no success; use client.form(_:_:success:): \(call)")
             }
             for raw in ["formRepresentation()", "sendForm("] where source.contains(raw) {
                 XCTFail("\(file.lastPathComponent) sends a form through \(raw), which declares no success; use submitsForm or client.form(_:_:success:)")

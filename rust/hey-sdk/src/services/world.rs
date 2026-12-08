@@ -137,14 +137,18 @@ impl<'a> World<'a> {
 
     /// Takes a post off HEY World. HEY answers with a redirect to the post's list,
     /// `/world/lists/{list}`; any list counts, since the token alone does not say which one
-    /// the post was on. Any other answer, a redirect anywhere else included (HEY's account guards send a
+    /// the post was on. A client whose User-Agent is a HEY native app's is answered with a
+    /// 303 to `/recede_historical_location` instead, which is the success too. Any other answer, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
     /// request id, and is not followed.
     pub async fn delete_post(&self, token: &str) -> Result<(), Error> {
         let mut operation = self.client.form(Method::DELETE, &post_path(token))?;
         operation.info(write_info("World", "DeleteWorldPost", "world_post", None));
         self.client
-            .submit_form(operation, &FormSuccess::redirects_to(&["/world/lists/*"]))
+            .submit_form(
+                operation,
+                &FormSuccess::redirects_to(&["/world/lists/*", "/recede_historical_location"]),
+            )
             .await
             .map(|_| ())
     }
