@@ -22,13 +22,17 @@ class RouteTest {
         assertEquals("Contacts", Routes.GET_CLEARANCES.resource)
     }
 
-    // The token endpoint is the only part of HEY the model sends unsigned and unredirected: a
-    // flag that spread to another route would send it without the caller's credentials.
+    // The token endpoint is the only part of HEY the model sends unsigned: a flag that spread to
+    // another route would send it without the caller's credentials. It follows no redirect, nor
+    // do the two entry writes whose redirect says what they did or did not do.
     @Test
     fun onlyTheTokenEndpointIsUnsignedAndFollowsNoRedirect() {
         val tokenEndpoint = setOf("CreateToken", "RevokeToken")
         assertEquals(tokenEndpoint, Routes.ALL.filter { it.unsigned }.map { it.id }.toSet())
-        assertEquals(tokenEndpoint, Routes.ALL.filter { it.noRedirect }.map { it.id }.toSet())
+        assertEquals(
+            tokenEndpoint + setOf("MarkEntrySpam", "RestoreEntry"),
+            Routes.ALL.filter { it.noRedirect }.map { it.id }.toSet(),
+        )
         assertEquals("OAuth", Routes.CREATE_TOKEN.service)
         assertEquals("/oauth/tokens.json", Routes.REVOKE_TOKEN.path)
     }

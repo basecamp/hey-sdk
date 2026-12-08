@@ -219,8 +219,10 @@ final class AttachmentsTests: XCTestCase {
                     XCTAssertEqual(urlError.userInfo["NSErrorFailingURLStringKey"] as? String, "https://storage.example.com")
                     XCTAssertNil(urlError.userInfo[NSLocalizedDescriptionKey], "\(name): the transport's description goes")
                 } else {
-                    let failure = try XCTUnwrap(error as? HeyError, "\(name): the SDK's network error")
-                    XCTAssertEqual(failure.code, HeyError.codeNetwork)
+                    let failure = try XCTUnwrap(error as? HeyError, "\(name): the SDK's error")
+                    // A body cut off is still the status's error, told why its body is missing.
+                    XCTAssertEqual(failure.code, name == "a body cut off" ? HeyError.codeAPI : HeyError.codeNetwork, name)
+                    if name == "a body cut off" { XCTAssertEqual(failure.httpStatus, 500) }
                     let hint = try XCTUnwrap(failure.hint)
                     XCTAssertTrue(hint.contains("https://storage.example.com"), "\(name): the hint names the origin: \(hint)")
                     texts.append(hint)

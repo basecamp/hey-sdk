@@ -247,7 +247,8 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
         let kept = body.count > maxErrorBodyBytes ? body.prefix(maxErrorBodyBytes) : body
         // A 422's hint is its field errors joined, so the two never disagree.
         let said = status == 422 ? Self.reasonsText(body) : Self.serverMessage(body)
-        let serverMessage = said ?? refusal?.message
+        // A refusal's hint says what broke, naming no more of the URL than its origin.
+        let serverMessage = said ?? refusal.map { refused in refused.hint.map { "\(refused.message): \($0)" } ?? refused.message }
         let detail = ErrorDetail(
             hint: serverMessage, requestId: headers["X-Request-Id"],
             body: kept.isEmpty ? nil : Data(kept), responseTooLarge: refusal?.responseTooLarge == true)
