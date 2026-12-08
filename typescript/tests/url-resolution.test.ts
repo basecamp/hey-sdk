@@ -105,6 +105,14 @@ describe("resolveUrl", () => {
     expect(day("0004-02-29")).toBe("resource");
   });
 
+  it("refuses null options or origins with the usage error, before reading the URL", () => {
+    usageError(() => client.resolveUrl("broken", null as never));
+    usageError(() => client.resolveUrl("broken", { origins: null as never }));
+    usageError(() => client.resolveUrl("broken", "x" as never));
+    expect(client.resolveUrl("broken", {}).outcome).toBe("invalid");
+    expect(client.resolveUrl("broken").outcome).toBe("invalid");
+  });
+
   it("refuses a non-string origin with the usage error", () => {
     usageError(() => client.resolveUrl("https://app.hey.com/", { origins: [42 as never] }));
   });

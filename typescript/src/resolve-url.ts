@@ -332,9 +332,13 @@ function resolve(raw: string, accepted: Set<string>): ResolvedUrl {
 export function resolveUrl(
   baseUrl: string,
   url: string,
-  options: ResolveUrlOptions = {},
+  options?: ResolveUrlOptions,
 ): ResolvedUrl {
-  const origins = options.origins ?? [];
+  // Only an omitted value defaults: a JavaScript caller's null is a malformed argument, and
+  // a malformed origins argument is refused before the URL is read (step 0).
+  if (options !== undefined && (typeof options !== "object" || options === null))
+    throw new HeyError("usage", "resolver options must be an object");
+  const origins = options?.origins === undefined ? [] : options.origins;
   if (!Array.isArray(origins))
     throw new HeyError("usage", "resolver origins must be an array of strings");
   return resolve(url, acceptedOrigins(baseUrl, origins));

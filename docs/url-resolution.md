@@ -63,6 +63,11 @@ resource-routes-check`, in `make check` and the Smithy workflow) holds the invar
   a literal that could be would fail), so match order never matters;
 - every path is a GET route in `spec/route-snapshot.json`, HEY's routes at the revision
   `spec/api-provenance.json` pins, labels matched by position. A catch-all is not evidence.
+  The snapshot records method and path, not the controller action, so this proves HEY serves
+  a page there, not that it is the same page: a further path in `paths` is a claim the spec
+  review makes, and the only one today is `/`;
+- every integer label is an `int64`, so the read takes every id the resolver returns
+  (`scripts/generate-resource-routes` refuses a narrower one).
 
 `make test-check-resource-routes` breaks a copy of the inputs once per invariant and asserts the
 gate names each break.
@@ -176,7 +181,10 @@ a client configured on one resolves nothing.
 configuration, and a plain-HTTP base URL a client was allowed to use is accepted as configured.
 Nothing derives another host from it. A staging or local HEY reached at another origin than the
 base URL is passed as `origins` by the caller testing against it. HEY World
-(`world.hey.com`) and published pages are other hosts serving no modeled read, so their URLs are `Foreign` unless a caller passes them, and then `Unrecognized`.
+(`world.hey.com`) and published pages are other hosts serving no modeled read, so their URLs are
+`Foreign`. An origin in `origins` is taken to serve HEY's app routes, as the base URL does, and
+is matched against the same table; do not pass a host that serves other pages (World's `/` is
+not the Imbox).
 
 **Why results, not errors.** A URL handed to the resolver is data from outside the program, and
 "not ours" is an ordinary answer, so every outcome is a value; only a malformed `origins` argument

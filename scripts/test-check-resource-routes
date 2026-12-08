@@ -53,6 +53,26 @@ setup "$work/stale-copy" '.'
 echo "// edited" >> "$work/stale-copy/swift/Sources/Hey/ResourceRoutes.swift"
 expect "hand-edited SDK copy is stale" "swift/Sources/Hey/ResourceRoutes.swift" "$work/stale-copy"
 
+# A broken input the generator itself refuses: expect_generate NAME PATTERN JQ.
+expect_generate() {
+  local name="$1" pattern="$2" filter="$3" dir out
+  dir="$work/gen-$(echo "$name" | tr -c 'a-z0-9' '-')"
+  mkdir -p "$dir"
+  jq "$filter" "$root/openapi.json" > "$dir/openapi.json"
+  if out="$("$root/scripts/generate-resource-routes" --openapi "$dir/openapi.json" --out-dir "$dir" 2>&1)"; then
+    echo "FAIL $name: the generator accepted it"
+    failures=$((failures + 1))
+  elif ! grep -qF -- "$pattern" <<<"$out"; then
+    echo "FAIL $name: the generator failed without saying \"$pattern\":"
+    echo "$out" | sed 's/^/    /'
+    failures=$((failures + 1))
+  else
+    echo "ok   $name"
+  fi
+}
+
+expect_generate "id label narrower than the resolver's ids" "integer label {topicId}" '(.paths["/topics/{topicId}"].get.parameters[] | select(.name == "topicId") | .schema.format) = "int32"'
+
 setup "$work/dup-kind" "$(route '/messages/{messageId}').kind = \"Topic\""
 expect "two operations, one kind" "kind Topic names two operations" "$work/dup-kind"
 
