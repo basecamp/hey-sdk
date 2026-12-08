@@ -15,15 +15,19 @@ func TestSendAndReplyRedirectIsNotASend(t *testing.T) {
 	locations := []struct {
 		status   int
 		location string
+		kept     int64 // the draft the redirect names as kept; 0 for none
 	}{
-		{http.StatusSeeOther, "/messages/77/edit"},
-		{http.StatusSeeOther, "/topics/9?expanded_draft=77"},
-		{http.StatusFound, "https://app.hey.com/messages/77/edit"},
+		{http.StatusSeeOther, "/messages/77/edit", 77},
+		{http.StatusSeeOther, "/topics/9?expanded_draft=77", 77},
+		{http.StatusFound, "https://app.hey.com/messages/77/edit", 77},
+		{http.StatusSeeOther, "/topics/9", 0},
+		{http.StatusSeeOther, "/topics/9?expanded_draft=draft", 0},
+		{http.StatusSeeOther, "/messages/0/edit", 0},
 		// The composer is no post: its segment is not a token.
-		{http.StatusSeeOther, "/world/posts/new"},
+		{http.StatusSeeOther, "/world/posts/new", 0},
 		// A 307 or 308 to a post asks for the write again; it is not HEY's answer.
-		{http.StatusTemporaryRedirect, "/world/posts/1a2b3c4d"},
-		{http.StatusPermanentRedirect, "/world/posts/1a2b3c4d"},
+		{http.StatusTemporaryRedirect, "/world/posts/1a2b3c4d", 0},
+		{http.StatusPermanentRedirect, "/world/posts/1a2b3c4d", 0},
 	}
 	sends := map[string]func(*Client) (any, error){
 		"Send": func(c *Client) (any, error) {
@@ -52,6 +56,9 @@ func TestSendAndReplyRedirectIsNotASend(t *testing.T) {
 			apiErr := AsError(err)
 			if apiErr.HTTPStatus != c.status || apiErr.Retryable || apiErr.RequestID != "req-send" || !strings.Contains(apiErr.Message, "did not send") {
 				t.Errorf("%s %d %s: expected status %d saying it did not send, got %+v", name, c.status, c.location, c.status, apiErr)
+			}
+			if apiErr.KeptDraftID != c.kept {
+				t.Errorf("%s %d %s: KeptDraftID = %d, want %d", name, c.status, c.location, apiErr.KeptDraftID, c.kept)
 			}
 			if got := requests.Load(); got != 1 {
 				t.Errorf("%s %d %s: expected the redirect not followed, got %d requests", name, c.status, c.location, got)
