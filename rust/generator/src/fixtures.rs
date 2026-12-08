@@ -684,3 +684,144 @@ fn the_marked_account_filter_is_left_to_the_transport_but_an_unmarked_one_is_not
     assert!(!file(&files, "services/boxes.rs").contains("filtered_account_id"));
     assert!(file(&files, "services/stages.rs").contains("filtered_account_id"));
 }
+
+/// The contract goes into the generated directory as written, whitespace and all, and a copy
+/// that no longer matches it fails `--check` by name.
+#[test]
+fn the_contract_is_copied_as_written_and_a_stale_copy_fails_the_check() {
+    let model = build(
+        json!({ "/boxes": read("ListBoxes", "Boxes", &[], &json_body("Box")) }),
+        box_schema(),
+        &["ListBoxes"],
+    )
+    .unwrap();
+    // Spacing serde_json would never write, so a parse and re-serialize would show.
+    let contract = "{ \"info\":{\"version\" : \"2026-01-01\"} }\n".to_string();
+    let files = crate::render_with_contract(&model, contract.clone());
+    assert!(
+        file(&files, "mod.rs")
+            .contains("pub const OPENAPI_JSON: &str = include_str!(\"openapi.json\");")
+    );
+
+    let target =
+        std::env::temp_dir().join(format!("hey-sdk-generator-fixture-{}", std::process::id()));
+    crate::write(&target, &files).unwrap();
+    let written = std::fs::read_to_string(target.join("openapi.json")).unwrap();
+    assert_eq!(written, contract, "the copy is the contract byte for byte");
+    crate::verify(&target, &files).unwrap();
+
+    std::fs::write(
+        target.join("openapi.json"),
+        contract.replace("2026-01-01", "2026-01-02"),
+    )
+    .unwrap();
+    let stale = crate::verify(&target, &files).unwrap_err();
+    let _ = std::fs::remove_dir_all(&target);
+    assert!(stale.contains("openapi.json"), "{stale}");
+}
+
+/// A member is a date or an instant because the model declares its `format`, never because
+/// of its name: a format-less `starts_at` or `due_on` is a string, and a declared
+/// `format: date` on a `*_at` member is a bare day.
+#[test]
+fn dates_and_instants_are_typed_from_the_declared_format_alone() {
+    let files = generate(
+        json!({}),
+        json!({ "Todo": {
+            "type": "object",
+            "properties": {
+                "starts_at": { "type": "string", "format": "date" },
+                "ends_at": { "type": "string" },
+                "due_on": { "type": "string" },
+                "seen": { "type": "string", "format": "date-time" },
+            },
+        } }),
+        &[],
+    );
+
+    let types = file(&files, "types.rs");
+    assert!(types.contains("    #[serde(default, with = \"crate::types::optional_date\", skip_serializing_if = \"Option::is_none\")]\n    pub starts_at: Option<Date>,\n"), "{types}");
+    assert!(
+        types.contains("    pub ends_at: Option<String>,\n"),
+        "{types}"
+    );
+    assert!(
+        types.contains("    pub due_on: Option<String>,\n"),
+        "{types}"
+    );
+    assert!(
+        types.contains("    pub seen: Option<DateTime>,\n"),
+        "{types}"
+    );
+}
+
+fn open_enum(values: &[&str]) -> Value {
+    json!({
+        "description": "Where an account stands.",
+        "anyOf": [{ "type": "string", "enum": values }, { "type": "string" }],
+        "x-hey-open-enum": true,
+    })
+}
+
+/// The document's open enum, written as `anyOf` [known values, any string], reads back as
+/// one Rust enum: a variant per declared value and `Unknown(String)` for the rest, with
+/// serde through the string so an unknown value is kept as sent. A required member naming
+/// one reads a `null` as the empty unknown value, as the string it replaces did.
+#[test]
+fn an_open_enum_becomes_an_enum_that_keeps_an_unknown_value() {
+    let files = generate(
+        json!({}),
+        json!({
+            "AccountStatus": open_enum(&["active", "twenty_four_hour", "2fa"]),
+            "Account": {
+                "type": "object",
+                "properties": {
+                    "status": { "$ref": "#/components/schemas/AccountStatus" },
+                    "was": { "$ref": "#/components/schemas/AccountStatus", "description": "Before." },
+                },
+                "required": ["status"],
+            },
+        }),
+        &[],
+    );
+
+    let types = file(&files, "types.rs");
+    assert!(types.contains("/// Where an account stands.\n#[derive(Debug, Clone, PartialEq, Eq, Hash)]\n#[non_exhaustive]\npub enum AccountStatus {\n    /// `active`.\n    Active,\n    /// `twenty_four_hour`.\n    TwentyFourHour,\n    /// `2fa`.\n    V2fa,\n"), "{types}");
+    assert!(types.contains("    Unknown(String),\n}"), "{types}");
+    assert!(types.contains("            \"twenty_four_hour\" => AccountStatus::TwentyFourHour,\n"));
+    assert!(types.contains("            other => AccountStatus::Unknown(other.to_string()),\n"));
+    assert!(types.contains("            AccountStatus::Unknown(value) => value,\n"));
+    assert!(types.contains("        Self::Unknown(String::new())\n"));
+    assert!(types.contains("        Ok(Self::from(String::deserialize(deserializer)?))\n"));
+    assert!(types.contains("    #[serde(default, deserialize_with = \"crate::types::null_as_default::deserialize\")]\n    pub status: AccountStatus,\n"), "{types}");
+    assert!(types.contains("    /// Before.\n    #[serde(default, skip_serializing_if = \"Option::is_none\")]\n    pub was: Option<AccountStatus>,\n"), "{types}");
+}
+
+/// The collapse runs inside `Model::build`, so a wrapper it refuses fails generation by
+/// name, and two values that would become one variant do too.
+#[test]
+fn a_malformed_open_enum_fails_generation_by_name() {
+    let mut unmarked = open_enum(&["a"]);
+    unmarked.as_object_mut().unwrap().remove("x-hey-open-enum");
+    let error = build(json!({}), json!({ "Kind": unmarked }), &[])
+        .err()
+        .unwrap();
+    assert!(
+        error.contains("Kind") && error.contains("without x-hey-open-enum"),
+        "{error}"
+    );
+
+    let error = build(
+        json!({}),
+        json!({ "Kind": open_enum(&["day_one", "DayOne"]) }),
+        &[],
+    )
+    .err()
+    .unwrap();
+    assert!(error.contains("both become DayOne"), "{error}");
+
+    let error = build(json!({}), json!({ "Kind": open_enum(&["unknown"]) }), &[])
+        .err()
+        .unwrap();
+    assert!(error.contains("catch-all"), "{error}");
+}

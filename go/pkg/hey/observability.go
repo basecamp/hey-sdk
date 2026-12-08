@@ -22,9 +22,10 @@ type GatingHooks interface {
 
 // RequestInfo contains information about an HTTP request. URL is the request URL
 // whole, except on the requests whose URL can be signed — the attachment upload's
-// storage request, every hop of a blob download, which HEY answers with a redirect to
-// a signed storage URL, and a request built from a caller's absolute URL: those reach
-// the hooks as their origin alone. A relative path is an API path and reaches the
+// storage request, every hop net/http follows — a blob download's or a generated read's,
+// which HEY answers with a redirect to a signed storage URL, on its own origin or another
+// — and a request built from a caller's absolute URL: those reach the hooks as their
+// origin alone. A relative path is an API path and reaches the
 // hooks whole, a signed storage path handed to a raw helper in relative form included.
 type RequestInfo struct {
 	Method  string

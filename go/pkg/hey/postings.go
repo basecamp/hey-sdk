@@ -486,7 +486,7 @@ func nextPostingChangesCursor(resp *http.Response) (*PostingChangesCursor, error
 	requested := resp.Request.URL.String()
 	next := resolveURL(requested, link)
 	if !isSameOrigin(next, requested) {
-		return nil, fmt.Errorf("changes Link header points to a different origin: %s", next)
+		return nil, fmt.Errorf("changes Link header points to a different origin: %s", projectURL(next, false))
 	}
 
 	cursor, err := PostingChangesCursorFrom(next)

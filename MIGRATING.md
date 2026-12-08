@@ -3,6 +3,129 @@
 Breaking changes to the SDKs' public surface, by release, with what to change. Wire behavior
 is not versioned here; the conformance fixtures under `conformance/tests/` hold that.
 
+## Go, Kotlin, Swift and Rust: the first release after 0.37.0
+
+### No redirect from https down to http
+
+No SDK follows a redirect from an `https` URL to an `http` one any longer, on any hop of the
+chain and to any host, this machine's included: it would have resent the request, and a 307 or
+308's body, in the clear. The 3xx is the answer, an API error carrying its status that is not
+retried. Before, Go followed one anywhere, and Kotlin, Swift and Rust followed one to
+`localhost` (Rust also to a plain-HTTP base URL's own origin) and refused any other with a
+usage error. TypeScript follows no redirect.
+
+**What breaks:** nothing HEY sends. A proxy or test server in front of an `https` base URL
+that redirects to `http` now fails with the redirect's status; point the client at the final
+URL instead.
+
+### Go: a caller's transport stays on HEY
+
+A transport set with `WithTransport`, or carried by a `WithHTTPClient` client, no longer
+carries a hop off the origin a request started on, since a transport that adds credentials
+of its own (an oauth2 transport, say) would add them beneath the SDK's strip. An API
+redirect to another origin is refused, the 3xx the answer. The storage hops of
+`DownloadBlob` and `GetBlob`, an attachment upload's PUT, and a hop off the origin of an
+absolute URL passed to a raw method go out on a transport the SDK builds, with no
+credentials, no `Referer` and no cookie from a Jar, and their answers set no cookie in it.
+A redirect whose `Location` carries a userinfo (`https://user:pass@…`) is refused for
+every client.
+
+**What breaks:** storage traffic no longer goes through the caller's transport. A transport
+that set custom root certificates, a client certificate or a proxy of its own no longer
+applies to it, so storage behind a private CA fails its TLS handshake, and a test double
+handed in with `WithTransport` no longer answers the storage hop, which goes to the real
+network. The SDK's transport honours `HTTPS_PROXY` and the system's roots. A redirect from
+HEY to another origin under a caller's transport, which HEY does not send for API reads,
+now fails with its status.
+
+## Every SDK: typed dates and open enums, the first release after 0.35.1
+
+The spec now says which members are dates and which strings are drawn from a set HEY
+enumerates, and every SDK types them from that alone; none guesses a date from an `_at` or
+`_on` name any more. Six sets are declared, each from the haystack model that enumerates it:
+
+| Enum | Members | Known values |
+|---|---|---|
+| `AccountStatus` | `Account.status` | active, inactive, canceled, purged |
+| `AccountPurpose` | `Account.purpose` | home, work, domains |
+| `ClearanceStatus` | `Clearance.status` | pending, approved, denied, unexamined, punting |
+| `CalendarKind` | `Calendar.kind` | normal, maybe |
+| `AttendanceStatus` | `Attendance.status`, `Recording.attendance_status` | needs_action, accepted, declined, tentative, delegated |
+| `TimeFormat` | `Identity.time_format`, `TimeFormatPreference.time_format` | twelve_hour, twenty_four_hour |
+
+Every one is open: a value HEY adds later decodes, keeps the string HEY sent, and is sent
+back unchanged. Match with a default arm. `Account.trial_ends_on` and the calendar to-do's
+`starts_at` (`CalendarTodoPayload`, `CalendarTodoChanges`) are dates (`YYYY-MM-DD`); the
+to-do's `starts_at` was typed as an instant, by its name, in Go's and Rust's models.
+
+### Go
+
+- The members above are named string types (`generated.AccountStatus`, …) with
+  `<Type><Value>` constants (`generated.AccountStatusActive`) and `Valid()`, which is false
+  for a value this SDK does not know. Assigning a string literal still compiles; a `string`
+  variable needs a conversion (`generated.AccountStatus(s)`), and reading one as a string
+  needs `string(v)`.
+- `CalendarTodoPayload.StartsAt` and `CalendarTodoChanges.StartsAt` are `*types.Date`, not
+  `*time.Time`. `hey.CalendarTodosService` still takes the day as a `YYYY-MM-DD` string.
+
+### Rust
+
+- The members above are `#[non_exhaustive]` enums with `Unknown(String)`:
+  `Option<AccountStatus>`, `Option<AccountPurpose>`, `Option<CalendarKind>`,
+  `Option<models::ClearanceStatus>`, `Option<AttendanceStatus>`, `Option<models::TimeFormat>`
+  (`TimeFormatPreference.time_format` is `models::TimeFormat`). They were `String`s.
+- Compare against a variant: `clearance.status == Some(models::ClearanceStatus::Approved)`
+  replaces `status.as_deref() == Some("approved")`. `.as_str()` is the wire spelling,
+  `.is_known()` tells a declared value from `Unknown`, `X::from("value")` builds one. A
+  required enum HEY sends as `null` reads as `Unknown("")`.
+- `services::TimeFormat` and `services::ClearanceStatus`, the closed enums
+  `set_time_format` and `screen` take, are unchanged and distinct from the `models` ones.
+- `CalendarTodoPayload.starts_at` and `CalendarTodoChanges.starts_at` are `Option<Date>`,
+  not `Option<DateTime>`.
+
+### TypeScript
+
+- The members above are the new types `AccountStatus`, `AccountPurpose`,
+  `AttendanceStatus`, `CalendarKind`, `ClearanceStatus` and `TimeFormat`: the known values'
+  union widened with `(string & {})`, so existing code compiles. Each name is also exported
+  from the package root as an `as const` object of the known values
+  (`TimeFormat.TwentyFourHour`); a type of your own by one of these names may now clash with
+  a `*` import.
+- An unknown value is the string HEY sent. Dates and timestamps stay strings; their JSDoc
+  names the declared format.
+
+### Kotlin
+
+- The members above are final classes, not `String`s: compare with the constants
+  (`AccountStatus.ACTIVE`) or `when` with an `else`; `.value` is the raw string and
+  `.isKnown` is false for a value this SDK does not know; `AccountStatus("x")` builds one.
+- Every `format: date-time` member (`createdAt`, `updatedAt`, `startsAt`, …) is a
+  `kotlin.time.Instant`, not a `String`, written back in UTC. `TimeTrackRequestContent`
+  takes `Instant`s.
+- `Account.trialEndsOn` and the to-do's `startsAt` are `com.basecamp.hey.CalendarDate`
+  (`CalendarDate.parse("2024-02-29")`, `toJavaLocalDate()` on the JVM).
+  `CalendarTodosService` still takes the day as a string and refuses a malformed one as a
+  usage error before sending.
+- A malformed date or instant in a response is a non-retryable `HeyException.Api`.
+- The hand-written `services.TimeFormat` and `services.ClearanceStatus` stay; a file that
+  imports both packages aliases one.
+
+### Swift
+
+- Every `format: date-time` member is a Foundation `Date`, not a `String`, and every
+  `format: date` member a `CalendarDate` (`CalendarDate("2024-02-29")`, `.description`).
+  Models code their own instants, so a decoder's `dateDecodingStrategy` has no effect on
+  them; they are written `…T…:…:….sssZ`.
+- The members above are `RawRepresentable` structs with `static let` constants
+  (`.active`, `.twentyFourHour`), `allKnown`, `isKnown` and `isUnknown`; `rawValue` is the
+  string HEY sent. Give every `switch` a `default`.
+- `TimeFormat` and `ClearanceStatus` are no longer Swift `enum`s: they are the generated
+  structs, extended with what the hand-written enums had. `CaseIterable` and exhaustive
+  switches stop compiling; use `allKnown`, and `ClearanceStatus.decisions` for the two
+  screening choices. Screening with a status other than `.approved` or `.denied` throws a
+  usage error before sending, and `identity.setTimeFormat` answers an unknown stored format
+  instead of throwing.
+
 ## Rust: the first release after 0.35.1
 
 ### Dates and times are jiff's, not chrono's

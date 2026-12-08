@@ -6,9 +6,20 @@ use crate::http::{HeaderMap, HeaderValue};
 const SENSITIVE_HEADERS: &[&str] = &["authorization", "cookie", "set-cookie", "x-csrf-token"];
 
 /// Refuses an endpoint that would carry credentials over plain HTTP, unless it is on this
-/// machine.
+/// machine. [`require_secure_endpoint_or`] also lets through a base URL that allows it.
 pub fn require_secure_endpoint(url: &Url) -> Result<(), Error> {
-    if url.scheme() == "https" || (url.scheme() == "http" && is_localhost(url)) {
+    require_secure_endpoint_or(url, None)
+}
+
+/// [`require_secure_endpoint`], letting plain HTTP through to the origin in `plain_http_to`
+/// too: [`Config::plain_http_to`](crate::Config::plain_http_to), which
+/// [`Config::allow_plain_http`](crate::Config::allow_plain_http) sets. The origin is scheme,
+/// host and port, so an HTTPS base URL lets no plain HTTP through, and another port on its
+/// host is refused.
+pub fn require_secure_endpoint_or(url: &Url, plain_http_to: Option<&Url>) -> Result<(), Error> {
+    let plain_http_allowed =
+        is_localhost(url) || plain_http_to.is_some_and(|origin| is_same_origin(url, origin));
+    if url.scheme() == "https" || (url.scheme() == "http" && plain_http_allowed) {
         Ok(())
     } else {
         Err(Error::usage(format!("{url} must use HTTPS")))
@@ -57,6 +68,26 @@ pub fn redact_headers(headers: &HeaderMap) -> HeaderMap {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_origin_allowed_plain_http_may_use_it_and_no_other() {
+        let staging = Url::parse("http://hey2-staging-app-01/").unwrap();
+        let secure =
+            |url: &str| require_secure_endpoint_or(&Url::parse(url).unwrap(), Some(&staging));
+
+        assert!(secure("http://hey2-staging-app-01/oauth/tokens").is_ok());
+        assert!(secure("http://hey2-staging-app-01:8080/oauth/tokens").is_err());
+        assert!(secure("http://evil.example.com/oauth/tokens").is_err());
+        assert!(secure("ftp://hey2-staging-app-01/oauth/tokens").is_err());
+        assert!(secure("https://app.hey.com").is_ok());
+
+        let https = Url::parse("https://app.hey.com/").unwrap();
+        assert!(
+            require_secure_endpoint_or(&Url::parse("http://app.hey.com/x").unwrap(), Some(&https))
+                .is_err(),
+            "an HTTPS base URL lets no plain HTTP through to its host"
+        );
+    }
 
     #[test]
     fn localhost_may_use_plain_http() {

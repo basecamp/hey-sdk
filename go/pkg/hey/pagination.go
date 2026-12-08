@@ -99,11 +99,12 @@ func (c *Client) FollowPagination(ctx context.Context, httpResp *http.Response, 
 
 	parsedURL, err := url.Parse(nextURL)
 	if err != nil || !parsedURL.IsAbs() {
-		return nil, fmt.Errorf("failed to resolve Link header URL %q against %q", nextLink, baseURL)
+		// Neither the Link nor a hop's URL is rendered whole: either can be signed.
+		return nil, fmt.Errorf("failed to resolve Link header URL against %s", projectURL(baseURL, false))
 	}
 
 	if !isSameOrigin(baseURL, nextURL) {
-		return nil, fmt.Errorf("pagination Link header points to different origin: %s", nextURL)
+		return nil, fmt.Errorf("pagination Link header points to different origin: %s", projectURL(nextURL, false))
 	}
 
 	budget := c.clientBudget()
@@ -145,7 +146,7 @@ func (c *Client) FollowPagination(ctx context.Context, httpResp *http.Response, 
 		nextURL = resolveURL(currentPageURL, nextLink)
 
 		if !isSameOrigin(baseURL, nextURL) {
-			return nil, fmt.Errorf("pagination Link header points to different origin: %s", nextURL)
+			return nil, fmt.Errorf("pagination Link header points to different origin: %s", projectURL(nextURL, false))
 		}
 	}
 
@@ -195,7 +196,7 @@ func (c *Client) GetAllWithLimit(ctx context.Context, path string, limit int) ([
 		}
 		nextURL = resolveURL(url, nextURL)
 		if !isSameOrigin(nextURL, baseURL) {
-			return nil, fmt.Errorf("pagination Link header points to different origin: %s", nextURL)
+			return nil, fmt.Errorf("pagination Link header points to different origin: %s", projectURL(nextURL, false))
 		}
 		url = nextURL
 	}

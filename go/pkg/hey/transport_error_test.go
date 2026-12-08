@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -104,12 +105,14 @@ func TestAttachmentsUploadTransportErrorRendersNoSignedURL(t *testing.T) {
 // failure the way a transport built on another http.Client would: as a *url.Error of
 // its own, rendering the whole URL.
 type leakyStorageTransport struct {
-	inner http.RoundTripper
-	plain bool // report a plain error interpolating the URL rather than a *url.Error
+	inner  http.RoundTripper
+	plain  bool // report a plain error interpolating the URL rather than a *url.Error
+	sawPut atomic.Bool
 }
 
 func (t *leakyStorageTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Method == http.MethodPut {
+		t.sawPut.Store(true)
 		if t.plain {
 			return nil, fmt.Errorf("PUT %s failed", req.URL)
 		}
@@ -139,10 +142,17 @@ func testAttachmentsUploadCustomTransportError(t *testing.T, plain bool) {
 	}))
 	t.Cleanup(server.Close)
 	hooks := &requestRecordingHooks{}
+	leaky := &leakyStorageTransport{inner: http.DefaultTransport, plain: plain}
 	client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"},
-		WithMaxRetries(0), WithHooks(hooks), WithTransport(&leakyStorageTransport{inner: http.DefaultTransport, plain: plain}))
+		WithMaxRetries(0), WithHooks(hooks), WithTransport(leaky))
 
 	_, err := client.Attachments().Upload(context.Background(), "note.txt", "text/plain", strings.NewReader("contents"))
+	// The storage PUT goes out on the SDK's own transport, never the caller's, so the
+	// caller's transport has no chance to render the signed URL: the failure checked
+	// below is the SDK transport's own refused connection.
+	if leaky.sawPut.Load() {
+		t.Error("the storage PUT went through the caller's transport")
+	}
 	if err == nil {
 		t.Fatal("expected a network error")
 	}
@@ -736,5 +746,69 @@ func TestAttachmentsUploadMalformedTargetRendersNoSignedValue(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "invalid URL") {
 		t.Errorf("the rejection should render the fixed token, got %q", err)
+	}
+}
+
+// TestGeneratedOperationCrossOriginRedirectRendersNoSignedQuery follows a generated
+// operation's redirect to another origin — the shape of HEY handing a read off to a signed
+// storage URL — and fails the hop. net/http reports that failure as a *url.Error carrying
+// the hop's whole URL, and the generated client handed it back as it was: the signed query
+// reached the caller's error, its every rendering, and the request hooks. The hop's URL is
+// projected to its origin wherever the SDK passes it on.
+func TestGeneratedOperationCrossOriginRedirectRendersNoSignedQuery(t *testing.T) {
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Errorf("hijack: %v", err)
+			return
+		}
+		_ = conn.Close()
+	}))
+	t.Cleanup(storage.Close)
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, storage.URL+"/blob/1?sig=SECRETVALUE", http.StatusFound)
+	}))
+	t.Cleanup(api.Close)
+
+	for name, supplied := range map[string]bool{"default client": false, "WithHTTPClient": true} {
+		t.Run(name, func(t *testing.T) {
+			hooks := &requestRecordingHooks{}
+			opts := []ClientOption{WithMaxRetries(0), WithHooks(hooks)}
+			if supplied {
+				opts = append(opts, WithHTTPClient(&http.Client{}))
+			}
+			client := NewClient(&Config{BaseURL: api.URL}, &StaticTokenProvider{Token: "test-token"}, opts...)
+
+			_, err := client.Boxes().List(context.Background())
+			if err == nil {
+				t.Fatal("expected the storage hop's failure")
+			}
+			texts := renderings(err)
+			if sdkErr := AsError(err); sdkErr != nil {
+				texts = append(texts, sdkErr.Hint, sdkErr.Message)
+			}
+			for _, info := range hooks.infos {
+				texts = append(texts, info.URL)
+			}
+			for _, result := range hooks.results {
+				if result.Error != nil {
+					texts = append(texts, renderings(result.Error)...)
+				}
+			}
+			for _, text := range texts {
+				if strings.Contains(text, "SECRETVALUE") || strings.Contains(text, "/blob/1") {
+					t.Errorf("the storage hop's URL leaked past its origin into %q", text)
+				}
+			}
+			var urlErr *url.Error
+			if !errors.As(err, &urlErr) || urlErr.URL != storage.URL {
+				t.Errorf("the failure should still be the hop's *url.Error, named by its origin, got %v", err)
+			}
+			if !supplied {
+				if len(hooks.infos) != 2 || hooks.infos[0].URL != api.URL+"/boxes.json" || hooks.infos[1].URL != storage.URL {
+					t.Errorf("the hooks should hear the API request whole and the hop as its origin, got %+v", hooks.infos)
+				}
+			}
+		})
 	}
 }

@@ -13,6 +13,6 @@ data class Attendance(
     val id: Long,
     @SerialName("email_address")
     val emailAddress: String? = null,
-    val status: String? = null,
+    val status: AttendanceStatus? = null,
     val name: String? = null,
 )

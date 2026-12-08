@@ -9,8 +9,8 @@ import com.basecamp.hey.generated.models.Recording
 import com.basecamp.hey.generated.models.UpdateTimeTrackPayload
 import com.basecamp.hey.generated.models.UpdateTimeTrackRequestContent
 import com.basecamp.hey.json
-import com.basecamp.hey.nowIso8601
 import com.basecamp.hey.writeInfo
+import kotlin.time.Clock
 import com.basecamp.hey.generated.services.TimeTracksService as GeneratedTimeTracksService
 
 /**
@@ -54,7 +54,7 @@ class TimeTracksService(client: HeyClient) : GeneratedTimeTracksService(client) 
     suspend fun stopAndFile(timeTrackId: Long, categoryTitle: String?) {
         val body = UpdateTimeTrackRequestContent(
             calendarTimeTrack = UpdateTimeTrackPayload(
-                endsAt = nowIso8601(),
+                endsAt = Clock.System.now(),
                 categoryTitle = categoryTitle?.takeIf { it.isNotEmpty() },
             ),
         )

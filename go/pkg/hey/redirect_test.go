@@ -765,8 +765,10 @@ func TestStatelessSendCarriesNoCookieFromAJarAcrossConsecutiveCrossOriginHops(t 
 	}
 }
 
-// The attachment upload's PUT to storage is such a send: a redirect off the storage
-// origin, and any after it, carries none of a supplied jar's cookies.
+// The attachment upload's PUT to storage is such a send, and off the HEY origin from its
+// first byte: the PUT itself, a redirect off the storage origin, and any after it, carry
+// none of a supplied jar's cookies, though the jar scopes them by host alone and the
+// storage here shares HEY's.
 func TestAttachmentUploadHopsCarryNoCookieFromAJar(t *testing.T) {
 	var mu sync.Mutex
 	cookies := map[string]string{}
@@ -812,10 +814,10 @@ func TestAttachmentUploadHopsCarryNoCookieFromAJar(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
-	if cookies["storage"] != "remembered=jarred" {
-		t.Errorf("the storage request itself should carry the jar's cookie for the host, got %q", cookies["storage"])
+	if cookies["hey"] != "remembered=jarred" {
+		t.Errorf("the request to HEY should carry the jar's cookie, got %q", cookies["hey"])
 	}
-	for _, hop := range []string{"middle", "last"} {
+	for _, hop := range []string{"storage", "middle", "last"} {
 		if cookies[hop] != "" {
 			t.Errorf("the %s hop received Cookie: %q", hop, cookies[hop])
 		}
