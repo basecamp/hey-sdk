@@ -455,7 +455,8 @@ func TestEntriesService_SpamAndRestoreAreNotResentAfterAFailure(t *testing.T) {
 // HEY saves a draft with a 204. An entry sent and since trashed is redirected to where it
 // was, saving nothing; followed, the redirect read as a 200 and the save as done.
 func TestMessagesService_UpdateDraftRedirectIsNotASave(t *testing.T) {
-	for _, status := range []int{http.StatusFound, http.StatusSeeOther} {
+	// A 307 or 308 HEY never sends here is no save either, and its body is not read.
+	for _, status := range []int{http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
 		client, requests := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodGet {
 				w.Header().Set("Content-Type", "text/html")
@@ -463,7 +464,10 @@ func TestMessagesService_UpdateDraftRedirectIsNotASave(t *testing.T) {
 				return
 			}
 			w.Header().Set("Location", "/topics/9")
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Content-Length", "100")
 			w.WriteHeader(status)
+			_, _ = w.Write([]byte("{"))
 		})
 		err := client.Messages().UpdateDraft(context.Background(), 77, DraftContent{Subject: "s", Content: "c", ActingSenderID: 5})
 		if err == nil {

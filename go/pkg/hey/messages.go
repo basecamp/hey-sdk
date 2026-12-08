@@ -327,6 +327,13 @@ func (s *MessagesService) UpdateDraft(ctx context.Context, entryID int64, draft 
 			return entryWriteRedirected(resp, location, entryID, false, "saved",
 				fmt.Sprintf("HEY did not save the draft: entry %d is not a draft it can revise (a message sent and since trashed)", entryID))
 		}
+		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			// Any other redirect saved nothing either, and its body, which could break off
+			// mid-read and take the status with it, is no part of the answer.
+			_ = resp.Body.Close()
+			return entryWriteRedirected(resp, resp.Header.Get("Location"), entryID, false, "saved",
+				fmt.Sprintf("HEY did not save the draft: it answered with a redirect (%d)", resp.StatusCode))
+		}
 		parsed, perr := generated.ParseUpdateMessageResponse(resp)
 		if perr != nil {
 			return perr

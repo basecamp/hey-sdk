@@ -78,6 +78,12 @@ final class EntryWritesTests: XCTestCase {
             XCTAssertTrue(error?.message.contains("did not save") == true, String(describing: error?.message))
             XCTAssertEqual(hey.requests.count, 1, "the redirect is not followed")
         }
+        // A redirect HEY never sends here, whose body breaks off, still saved nothing and keeps its status.
+        let cut = mockHey(Answer(status: 307, body: "<html>", headers: [("Location", "/topics/9")], failure: URLError(.networkConnectionLost)), ok())
+        let error = await assertThrowsHeyError(
+            try await cut.client().messages.updateDraft(entryId: 77, draft: DraftContent(subject: "s", content: "c", actingSenderId: 5)))
+        XCTAssertEqual(error?.httpStatus, 307)
+        XCTAssertEqual(cut.requests.count, 1)
         let saved = mockHey(status(204, nil, [("Location", "/messages/77/edit")]))
         try await saved.client().messages.updateDraft(entryId: 77, draft: DraftContent(subject: "s", content: "c", actingSenderId: 5))
         XCTAssertEqual(saved.requests.count, 1)

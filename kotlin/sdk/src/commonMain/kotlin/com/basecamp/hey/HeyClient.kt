@@ -1030,11 +1030,11 @@ class HeyClient internal constructor(
                 // as the answer's refusal, which finish attaches to the success, rather than
                 // thrown into the retry loop, which would send a PUT or DELETE again.
                 Received(url, status, headers, ByteArray(0), networkFailure(error, retryable = false), redirected, authenticated, signedUnder, bearer)
-            } else if (status >= 400) {
-                // An error body cut short is still the status's error: thrown bare, the read's
-                // failure would reach the caller as a network error with no status, and a 404
-                // or a 401 would read as the connection dropping. finish maps the status, with
-                // the loss as its hint.
+            } else if (status >= 300 && status != 304) {
+                // An error body, or the body of a redirect followed no further, cut short is
+                // still the status's answer: thrown bare, the read's failure would reach the
+                // caller as a network error with no status, and a 404 or a 401 would read as the
+                // connection dropping. finish maps the status, with the loss as its hint.
                 Received(url, status, headers, ByteArray(0), networkFailure(error, retryable = false), redirected, authenticated, signedUnder, bearer)
             } else {
                 throw error

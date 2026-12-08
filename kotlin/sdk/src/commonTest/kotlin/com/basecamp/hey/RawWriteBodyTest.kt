@@ -1,5 +1,7 @@
 package com.basecamp.hey
 
+import com.basecamp.hey.generated.messages
+import com.basecamp.hey.services.DraftContent
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
@@ -129,6 +131,22 @@ class RawWriteBodyTest {
             } finally {
                 client.close()
             }
+        }
+    }
+
+    @Test
+    fun aDraftRevisionRedirectWhoseBodyBreaksKeepsItsStatus() = runTest {
+        val hey = BrokenAnswer(307)
+        val client = hey.client()
+        try {
+            val error = assertFailsWith<HeyException> {
+                client.messages.updateDraft(77, DraftContent(subject = "s", content = "c", actingSenderId = 5))
+            }
+            assertEquals(307, error.httpStatus, "$error")
+            assertFalse(error is HeyException.Network, "$error")
+            assertEquals(1, hey.requests.load())
+        } finally {
+            client.close()
         }
     }
 
