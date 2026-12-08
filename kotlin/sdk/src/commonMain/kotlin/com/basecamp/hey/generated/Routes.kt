@@ -349,6 +349,7 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         lenientSuccess = true,
+        noRedirect = true,
     )
 
     /** `POST /entries/{entryId}/replies.json` */
@@ -371,6 +372,7 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         lenientSuccess = true,
+        noRedirect = true,
     )
 
     /** `POST /stickies.json` */
@@ -2201,6 +2203,7 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
     )
 
     /** `PUT /entries/{entryId}/status/active.json` */

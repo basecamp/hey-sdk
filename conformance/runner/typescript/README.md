@@ -5,16 +5,16 @@ server through generated `HeyClient` methods. Install once with `make ts-install
 The private runner manifest delegates to the SDK's single frozen toolchain; it has
 no separate runtime dependencies. `make conformance-mvp` aggregates Go, Rust and TypeScript.
 
-Current coverage is **241 applicable, 10 explicitly not applicable, 251 total**. The exact
+Current coverage is **250 applicable, 11 explicitly not applicable, 261 total**. The exact
 file/name/operation/reason exclusions are in `not-applicable.json`: three cover Go's
 unmodeled `UpdateCalendarEvent` form convenience, one covers the handwritten view that
-Go, Rust, Kotlin and Swift reduce the modeled `GetWorkflowStage` JSON to, and six cover
+Go, Rust, Kotlin and Swift reduce the modeled `GetWorkflowStage` JSON to, and seven cover
 redirects, since the TypeScript client follows none: a write's redirect hop refused 401, the
 path case for `UndoTopicSend`, which HEY answers with a 303 the other generated clients
 follow, the two cases for the hand-written Undo Send that reads the entry out of that 303, and
 the one for the hand-written restore that takes its redirect to the entry's thread as the
-restore, and the one for the hand-written SendDraft that takes HEY's redirect to a post it
-published on HEY World as the send (`publishedToWorld` reads it out of the error's `location`). The TypeScript client reports such a redirect as an error with its status and its
+restore, and the two for the hand-written SendDraft and send that take HEY's redirect to a post
+it published on HEY World as the send (`publishedToWorld` reads it out of the error's `location`). The TypeScript client reports such a redirect as an error with its status and its
 `location`; `typescript/tests/client.test.ts` holds that. The TypeScript
 operation returns the stage as HEY answers it, typed by the model.
 New unknown operations/assertions/config keys, missing or duplicate fixtures, and

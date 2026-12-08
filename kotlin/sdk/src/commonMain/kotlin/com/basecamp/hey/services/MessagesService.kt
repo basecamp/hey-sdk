@@ -71,6 +71,14 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
      * it: the entry that went out, the thread it started, its subject and whether Undo Send is
      * holding it back. An answer that cannot be read costs the ids rather than the send.
      * Delivery needs somebody to deliver to, so at least one recipient is required.
+     *
+     * A message addressed to HEY World alone is published there rather than mailed: HEY answers
+     * with a redirect to the post, which is the send, and the answer is an empty [SentMessage].
+     * Any other redirect sent nothing, and is a [HeyException.Api] whose `httpStatus` is the
+     * redirect's; the redirect is not followed. HEY enters a new message as a draft before it
+     * delivers it, and answers so for one it then keeps unsent (addressed to no one it could
+     * deliver to, the account at its sending limit, or a delivery it could not queue): that draft
+     * stays in Drafts, so sending the message again makes a second one.
      */
     suspend fun send(message: MessageContent): SentMessage {
         if (!hasRecipients(message.to, message.cc, message.bcc)) {
@@ -83,18 +91,34 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
         )
         val operation = client.operation(Routes.CREATE_MESSAGE, emptyList())
         operation.json(body)
-        return client.execute(operation) { sentMessageFrom(it) }
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        return client.asOperation(operation.info) {
+            val response = client.execute(operation)
+            when {
+                redirectsToWorldPost(response) -> SentMessage()
+                response.status in 300..399 -> throw entryWriteRedirected(
+                    response, 0, flushes = false, done = "sent", otherwise = sendRedirected("the message"),
+                )
+                else -> sentMessageFrom(response)
+            }
+        }
     }
 
     /**
      * Saves a new message as a draft instead of delivering it, and answers the draft's entry
      * id — the id [getEdit], [updateDraft], [sendDraft] and `EntriesService.deleteDraft`
      * take. A draft needs no recipients.
+     *
+     * HEY answers a saved draft, scheduled or not, with a 204 and its `Location`. A redirect is no
+     * save it can name, and is a [HeyException.Api] whose `httpStatus` is the redirect's; it is not
+     * followed.
      */
     suspend fun createDraft(draft: DraftContent): Long {
         val operation = client.operation(Routes.CREATE_MESSAGE, emptyList())
         operation.json(draftedRequest(draft))
-        return client.execute(operation) { entryIdFromLocation(it) }
+        return client.savedDraft(operation, 0, "HEY did not save the draft: it answered with a redirect, not the draft's Location")
     }
 
     /**
@@ -184,6 +208,27 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
             message = MessagePayload(subject = draft.subject, content = draft.content),
             entry = entry,
         )
+    }
+}
+
+/** The error message for a redirect HEY answered a new message or a reply with in place of the sent message. */
+internal fun sendRedirected(what: String): String =
+    "HEY did not send $what: it answered with a redirect, not the sent message, as it does when it keeps it as an unsent draft " +
+        "(addressed to no one it could deliver to, the account at its sending limit, or a delivery it could not queue)"
+
+/**
+ * Sends a draft save and answers the draft's entry id out of its `Location`. The route follows no
+ * redirect, and one is the error, made inside the operation so the hooks hear the error the caller gets.
+ */
+internal suspend fun HeyClient.savedDraft(operation: com.basecamp.hey.Operation, entryId: Long, otherwise: String): Long {
+    operation.captureRedirects()
+    operation.quiet()
+    return asOperation(operation.info) {
+        val response = execute(operation)
+        if (response.status in 300..399) {
+            throw entryWriteRedirected(response, entryId, flushes = false, done = "saved", otherwise = otherwise)
+        }
+        entryIdFromLocation(response)
     }
 }
 

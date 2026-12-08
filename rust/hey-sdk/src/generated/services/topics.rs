@@ -198,6 +198,10 @@ impl<'a> Topics<'a> {
 
     /// Rename a topic. HEY normalizes a blank name to "No subject" and truncates
     /// names to 1024 characters. Returns no content; read the topic to see the saved name.
+    ///
+    /// A topic merged into another is not renamed: HEY answers with a 303 to the topic it was
+    /// merged into, whose page would read as a success, so this follows no redirect and the 3xx
+    /// is an error carrying its status.
     pub async fn rename(
         &self,
         topic_id: i64,

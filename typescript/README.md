@@ -170,7 +170,9 @@ A send (`updateMessage` or `createMessage` without `entry.status: 'drafted'`) an
 the sent message, except a message addressed to HEY World alone, which HEY publishes and answers
 with a 303 to the post: `publishedToWorld(error.location)` is true for that redirect alone. Any
 other redirect from a send sent nothing (a message sent and since trashed, or a draft HEY kept
-unsent).
+unsent). A reply (`createReply`) is never published to HEY World, so every redirect from one
+sent nothing. A draft save answers 204 and its `Location`; a redirect saved nothing.
+`renameTopic` on a topic merged into another is a 303 to that topic, and renamed nothing.
 An error whose body is cut off keeps its status.
 
 HTTPS is mandatory except localhost HTTP. Default timeout is 30 seconds per operation,

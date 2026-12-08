@@ -26,7 +26,7 @@
   {
     "file": "credential-refresh.json",
     "name": "A write answered through a redirect whose hop is refused is refreshed but not sent again",
-    "operation": "CreateDraft",
+    "operation": "CreateCalendarTodo",
     "reason": "The TypeScript client sends every request with redirect: \"manual\" and follows no hop, so a write's 302 is its answer and there is no hop to be refused."
   },
   {
@@ -58,5 +58,11 @@
     "name": "SendDraft to HEY World is HEY's redirect to the post, a send",
     "operation": "SendDraft",
     "reason": "Go, Rust, Kotlin and Swift hand-write a SendDraft convenience that takes the 303 to the published post as the send. The TypeScript surface is generated only: its updateMessage surfaces every redirect as a HeyError whose httpStatus is the redirect's, and publishedToWorld(error.location) tells this one from a refusal."
+  },
+  {
+    "file": "sent-messages.json",
+    "name": "SendMessage to HEY World is HEY's redirect to the post, a send",
+    "operation": "SendMessage",
+    "reason": "Go, Rust, Kotlin and Swift hand-write a send convenience that takes the 303 to the published post as the send. The TypeScript surface is generated only: its createMessage surfaces every redirect as a HeyError whose httpStatus is the redirect's, and publishedToWorld(error.location) tells this one from a draft HEY kept unsent."
   }
 ]

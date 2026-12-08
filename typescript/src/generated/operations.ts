@@ -2058,6 +2058,7 @@ export const operationMetadata = {
       ]
     },
     "lenientSuccess": true,
+    "noRedirect": true,
     "actingSender": true,
     "actingUser": false
   },
@@ -2300,6 +2301,7 @@ export const operationMetadata = {
       ]
     },
     "lenientSuccess": true,
+    "noRedirect": true,
     "actingSender": true,
     "actingUser": false
   },
@@ -3242,6 +3244,7 @@ export const operationMetadata = {
         503
       ]
     },
+    "noRedirect": true,
     "actingSender": false,
     "actingUser": false
   },
@@ -4044,7 +4047,14 @@ export class GeneratedOperations {
    * header, which names /messages/{entry_id}. The Go, Rust, Kotlin and Swift reply-draft
    * conveniences read it from there; a direct caller reads that header rather than a body.
    * A success whose body is empty or does not decode is an empty result, not an error
-   * (heyLenientSuccess). */
+   * (heyLenientSuccess). A scheduled reply is a draft with a schedule, answered as one.
+   *
+   * Every redirect sent nothing: a reply is never published to HEY World. HEY enters the
+   * reply as a draft before it delivers it, and one it then keeps unsent (addressed to no one
+   * it could deliver to, the account at its sending limit, or a delivery it could not queue)
+   * is answered with a 303 to the thread with the draft expanded, or to the draft's editor:
+   * the draft stays in Drafts. Reading the page it points to would report that as a success,
+   * so this follows no redirect: a 3xx is an error carrying its status. */
   createReply(input: OperationInput<"CreateReply">, options?: RequestOptions): Promise<OperationResponse<"CreateReply">> {
     return this.transport.execute("CreateReply", input, options);
   }
@@ -4154,7 +4164,18 @@ export class GeneratedOperations {
    * names /messages/{entry_id}. The Go, Rust, Kotlin and Swift draft conveniences read it
    * from there; a direct caller reads that header rather than a body. A success whose body
    * is empty or does not decode — that 204, or a delivery whose answer is unreadable — is an
-   * empty result, not an error (heyLenientSuccess). */
+   * empty result, not an error (heyLenientSuccess). A scheduled send is a draft with a
+   * schedule, answered as one: 204 and its Location. A message addressed to HEY World alone
+   * is published rather than mailed, and HEY answers with a 303 to the post
+   * (/world/posts/{token}): that redirect is the send.
+   *
+   * Any other redirect sent nothing. HEY enters every new message as a draft before it
+   * delivers it, and one it then keeps unsent (addressed to no one it could deliver to, the
+   * account at its sending limit, or a delivery it could not queue) is answered with a 303 to
+   * the draft's editor: the draft stays in Drafts. Reading the page it points to would report
+   * that as a success, so this follows no redirect: a 3xx is an error carrying its status,
+   * World's 303 included. The hand-written send conveniences tell the World post from the
+   * rest. A forward is a new message too (its form posts here), and answers the same. */
   createMessage(input: OperationInput<"CreateMessage">, options?: RequestOptions): Promise<OperationResponse<"CreateMessage">> {
     return this.transport.execute("CreateMessage", input, options);
   }
@@ -4421,7 +4442,11 @@ export class GeneratedOperations {
   }
 
   /** Rename a topic. HEY normalizes a blank name to "No subject" and truncates
-   * names to 1024 characters. Returns no content; read the topic to see the saved name. */
+   * names to 1024 characters. Returns no content; read the topic to see the saved name.
+   *
+   * A topic merged into another is not renamed: HEY answers with a 303 to the topic it was
+   * merged into, whose page would read as a success, so this follows no redirect and the 3xx
+   * is an error carrying its status. */
   renameTopic(input: OperationInput<"RenameTopic">, options?: RequestOptions): Promise<OperationResponse<"RenameTopic">> {
     return this.transport.execute("RenameTopic", input, options);
   }

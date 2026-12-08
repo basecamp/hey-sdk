@@ -66,6 +66,12 @@ func (s *EntriesService) ListDrafts(ctx context.Context, params *generated.ListD
 // redirect to the thread with the draft expanded) rather than delivered. Callers
 // resolve the thread's recipients first — hey-cli reads them from the topic page.
 //
+// Any redirect sent nothing, and is an API error whose HTTPStatus is the redirect's; the
+// redirect is not followed. HEY enters a reply as a draft before it delivers it, and answers
+// so for one it then keeps unsent (addressed to no one it could deliver to, the account at
+// its sending limit, or a delivery it could not queue): that draft stays in Drafts, so
+// replying again makes a second one.
+//
 // It answers what HEY said about the delivery, as MessagesService.Send does. TopicId is
 // the thread the reply landed on: the one replied to, or — for a reply that breaks out
 // into a thread of its own on a Domains account — the new one.
@@ -97,11 +103,16 @@ func (s *EntriesService) CreateReply(ctx context.Context, entryID, actingSenderI
 		Entry:          entryPayload(to, cc, bcc),
 	}
 
+	// CreateReply follows no redirect, so a redirect is HEY's answer rather than a page read in
+	// its place: followed, one to the thread of a reply HEY kept unsent reads as a send.
 	resp, err := s.client.genClient().CreateReply(ctx, entryID, body)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if isRedirectStatus(resp) {
+		return nil, entryWriteRedirected(resp, resp.Header.Get("Location"), entryID, false, "sent", sendRedirectedMessage("the reply"))
+	}
 	if err := CheckResponse(resp); err != nil {
 		return nil, err
 	}
@@ -328,6 +339,9 @@ func (s *EntriesService) DeleteDraft(ctx context.Context, entryID int64) error {
 // Subject matters here: HEY does not derive one, and a reply draft saved without it
 // shows as "No subject" in Drafts. Pass the prefilled "Re: …" from NewReply. Empty
 // leaves it off the wire.
+//
+// HEY answers a saved draft with a 204 and its Location. A redirect is no save it can
+// name, and is an API error whose HTTPStatus is the redirect's; it is not followed.
 func (s *EntriesService) CreateReplyDraft(ctx context.Context, entryID, actingSenderID int64, subject, content string, to, cc, bcc []string) (draftEntryID int64, err error) {
 	op := OperationInfo{
 		Service: "Entries", Operation: "CreateReply",
@@ -353,6 +367,10 @@ func (s *EntriesService) CreateReplyDraft(ctx context.Context, entryID, actingSe
 		resp, rerr := s.client.genClient().CreateReplyWithResponse(ctx, entryID, body)
 		if rerr != nil {
 			return rerr
+		}
+		if isRedirectStatus(resp.HTTPResponse) {
+			return entryWriteRedirected(resp.HTTPResponse, resp.HTTPResponse.Header.Get("Location"), entryID, false, "saved",
+				"HEY did not save the reply draft: it answered with a redirect, not the draft's Location")
 		}
 		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
 			return cerr

@@ -331,9 +331,9 @@ final class OAuthTests: XCTestCase {
 
     func testOnlyTheTokenEndpointIsUnsignedOrFollowsNoRedirect() {
         XCTAssertEqual(Routes.all.filter(\.unsigned).map(\.id), ["CreateToken", "RevokeToken"])
-        // The two entry writes whose redirect says what they did or did not do follow none either.
+        // The writes whose redirect says what they did or did not do follow none either.
         XCTAssertEqual(
-            Set(Routes.all.filter(\.noRedirect).map(\.id)), ["CreateToken", "RevokeToken", "MarkEntrySpam", "RestoreEntry", "UpdateMessage"])
+            Set(Routes.all.filter(\.noRedirect).map(\.id)), ["CreateToken", "RevokeToken", "CreateMessage", "CreateReply", "MarkEntrySpam", "RenameTopic", "RestoreEntry", "UpdateMessage"])
         XCTAssertEqual(Routes.createToken.service, "OAuth")
         XCTAssertEqual(Routes.revokeToken.resourceType, "token")
     }

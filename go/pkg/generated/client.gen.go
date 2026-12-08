@@ -11623,7 +11623,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"ListDrafts":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteDraft":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"NewEntryForward":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
-	"CreateReply":                   {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"CreateReply":                   {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"NewEntryReply":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"RestoreEntry":                  {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"MarkEntrySpam":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
@@ -11633,7 +11633,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"UpdateTimeFormat":              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetImbox":                      {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetImboxSeen":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
-	"CreateMessage":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"CreateMessage":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"GetMessage":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateMessage":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"GetMessageEdit":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -11675,7 +11675,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"GetTrashTopics":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"EmptyTrash":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetTopic":                      {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
-	"RenameTopic":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"RenameTopic":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"CreateTopicComment":            {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetTopicCommentAudience":       {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetTopicEntries":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -13068,7 +13068,14 @@ type ClientWithResponsesInterface interface {
 	// header, which names /messages/{entry_id}. The Go, Rust, Kotlin and Swift reply-draft
 	// conveniences read it from there; a direct caller reads that header rather than a body.
 	// A success whose body is empty or does not decode is an empty result, not an error
-	// (heyLenientSuccess).
+	// (heyLenientSuccess). A scheduled reply is a draft with a schedule, answered as one.
+	//
+	// Every redirect sent nothing: a reply is never published to HEY World. HEY enters the
+	// reply as a draft before it delivers it, and one it then keeps unsent (addressed to no one
+	// it could deliver to, the account at its sending limit, or a delivery it could not queue)
+	// is answered with a 303 to the thread with the draft expanded, or to the draft's editor:
+	// the draft stays in Drafts. Reading the page it points to would report that as a success,
+	// so this follows no redirect: a 3xx is an error carrying its status.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CreateReplyWithBodyWithResponse(ctx context.Context, entryId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateReplyResponse, error)
@@ -13081,7 +13088,14 @@ type ClientWithResponsesInterface interface {
 	// header, which names /messages/{entry_id}. The Go, Rust, Kotlin and Swift reply-draft
 	// conveniences read it from there; a direct caller reads that header rather than a body.
 	// A success whose body is empty or does not decode is an empty result, not an error
-	// (heyLenientSuccess).
+	// (heyLenientSuccess). A scheduled reply is a draft with a schedule, answered as one.
+	//
+	// Every redirect sent nothing: a reply is never published to HEY World. HEY enters the
+	// reply as a draft before it delivers it, and one it then keeps unsent (addressed to no one
+	// it could deliver to, the account at its sending limit, or a delivery it could not queue)
+	// is answered with a 303 to the thread with the draft expanded, or to the draft's editor:
+	// the draft stays in Drafts. Reading the page it points to would report that as a success,
+	// so this follows no redirect: a 3xx is an error carrying its status.
 	CreateReplyWithResponse(ctx context.Context, entryId int64, body CreateReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateReplyResponse, error)
 
 	// NewEntryReplyWithResponse performs a GET /entries/{entryId}/replies/new.json (the `NewEntryReply` operationId) request.
@@ -13219,7 +13233,18 @@ type ClientWithResponsesInterface interface {
 	// names /messages/{entry_id}. The Go, Rust, Kotlin and Swift draft conveniences read it
 	// from there; a direct caller reads that header rather than a body. A success whose body
 	// is empty or does not decode — that 204, or a delivery whose answer is unreadable — is an
-	// empty result, not an error (heyLenientSuccess).
+	// empty result, not an error (heyLenientSuccess). A scheduled send is a draft with a
+	// schedule, answered as one: 204 and its Location. A message addressed to HEY World alone
+	// is published rather than mailed, and HEY answers with a 303 to the post
+	// (/world/posts/{token}): that redirect is the send.
+	//
+	// Any other redirect sent nothing. HEY enters every new message as a draft before it
+	// delivers it, and one it then keeps unsent (addressed to no one it could deliver to, the
+	// account at its sending limit, or a delivery it could not queue) is answered with a 303 to
+	// the draft's editor: the draft stays in Drafts. Reading the page it points to would report
+	// that as a success, so this follows no redirect: a 3xx is an error carrying its status,
+	// World's 303 included. The hand-written send conveniences tell the World post from the
+	// rest. A forward is a new message too (its form posts here), and answers the same.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CreateMessageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error)
@@ -13235,7 +13260,18 @@ type ClientWithResponsesInterface interface {
 	// names /messages/{entry_id}. The Go, Rust, Kotlin and Swift draft conveniences read it
 	// from there; a direct caller reads that header rather than a body. A success whose body
 	// is empty or does not decode — that 204, or a delivery whose answer is unreadable — is an
-	// empty result, not an error (heyLenientSuccess).
+	// empty result, not an error (heyLenientSuccess). A scheduled send is a draft with a
+	// schedule, answered as one: 204 and its Location. A message addressed to HEY World alone
+	// is published rather than mailed, and HEY answers with a 303 to the post
+	// (/world/posts/{token}): that redirect is the send.
+	//
+	// Any other redirect sent nothing. HEY enters every new message as a draft before it
+	// delivers it, and one it then keeps unsent (addressed to no one it could deliver to, the
+	// account at its sending limit, or a delivery it could not queue) is answered with a 303 to
+	// the draft's editor: the draft stays in Drafts. Reading the page it points to would report
+	// that as a success, so this follows no redirect: a 3xx is an error carrying its status,
+	// World's 303 included. The hand-written send conveniences tell the World post from the
+	// rest. A forward is a new message too (its form posts here), and answers the same.
 	CreateMessageWithResponse(ctx context.Context, body CreateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error)
 
 	// GetMessageWithResponse performs a GET /messages/{messageId} (the `GetMessage` operationId) request.
@@ -13770,6 +13806,10 @@ type ClientWithResponsesInterface interface {
 	// Rename a topic. HEY normalizes a blank name to "No subject" and truncates
 	// names to 1024 characters. Returns no content; read the topic to see the saved name.
 	//
+	// A topic merged into another is not renamed: HEY answers with a 303 to the topic it was
+	// merged into, whose page would read as a success, so this follows no redirect and the 3xx
+	// is an error carrying its status.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	RenameTopicWithBodyWithResponse(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameTopicResponse, error)
 
@@ -13778,6 +13818,10 @@ type ClientWithResponsesInterface interface {
 	//
 	// Rename a topic. HEY normalizes a blank name to "No subject" and truncates
 	// names to 1024 characters. Returns no content; read the topic to see the saved name.
+	//
+	// A topic merged into another is not renamed: HEY answers with a 303 to the topic it was
+	// merged into, whose page would read as a success, so this follows no redirect and the 3xx
+	// is an error carrying its status.
 	RenameTopicWithResponse(ctx context.Context, topicId int64, body RenameTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameTopicResponse, error)
 
 	// CreateTopicCommentWithBodyWithResponse performs a POST /topics/{topicId}/comments.json (the `CreateTopicComment` operationId) request,
@@ -24651,7 +24695,14 @@ func (c *ClientWithResponses) NewEntryForwardWithResponse(ctx context.Context, e
 // header, which names /messages/{entry_id}. The Go, Rust, Kotlin and Swift reply-draft
 // conveniences read it from there; a direct caller reads that header rather than a body.
 // A success whose body is empty or does not decode is an empty result, not an error
-// (heyLenientSuccess).
+// (heyLenientSuccess). A scheduled reply is a draft with a schedule, answered as one.
+//
+// Every redirect sent nothing: a reply is never published to HEY World. HEY enters the
+// reply as a draft before it delivers it, and one it then keeps unsent (addressed to no one
+// it could deliver to, the account at its sending limit, or a delivery it could not queue)
+// is answered with a 303 to the thread with the draft expanded, or to the draft's editor:
+// the draft stays in Drafts. Reading the page it points to would report that as a success,
+// so this follows no redirect: a 3xx is an error carrying its status.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) CreateReplyWithBodyWithResponse(ctx context.Context, entryId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateReplyResponse, error) {
@@ -24670,7 +24721,14 @@ func (c *ClientWithResponses) CreateReplyWithBodyWithResponse(ctx context.Contex
 // header, which names /messages/{entry_id}. The Go, Rust, Kotlin and Swift reply-draft
 // conveniences read it from there; a direct caller reads that header rather than a body.
 // A success whose body is empty or does not decode is an empty result, not an error
-// (heyLenientSuccess).
+// (heyLenientSuccess). A scheduled reply is a draft with a schedule, answered as one.
+//
+// Every redirect sent nothing: a reply is never published to HEY World. HEY enters the
+// reply as a draft before it delivers it, and one it then keeps unsent (addressed to no one
+// it could deliver to, the account at its sending limit, or a delivery it could not queue)
+// is answered with a 303 to the thread with the draft expanded, or to the draft's editor:
+// the draft stays in Drafts. Reading the page it points to would report that as a success,
+// so this follows no redirect: a 3xx is an error carrying its status.
 func (c *ClientWithResponses) CreateReplyWithResponse(ctx context.Context, entryId int64, body CreateReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateReplyResponse, error) {
 	rsp, err := c.CreateReply(ctx, entryId, body, reqEditors...)
 	if err != nil {
@@ -24874,7 +24932,18 @@ func (c *ClientWithResponses) GetImboxSeenWithResponse(ctx context.Context, para
 // names /messages/{entry_id}. The Go, Rust, Kotlin and Swift draft conveniences read it
 // from there; a direct caller reads that header rather than a body. A success whose body
 // is empty or does not decode — that 204, or a delivery whose answer is unreadable — is an
-// empty result, not an error (heyLenientSuccess).
+// empty result, not an error (heyLenientSuccess). A scheduled send is a draft with a
+// schedule, answered as one: 204 and its Location. A message addressed to HEY World alone
+// is published rather than mailed, and HEY answers with a 303 to the post
+// (/world/posts/{token}): that redirect is the send.
+//
+// Any other redirect sent nothing. HEY enters every new message as a draft before it
+// delivers it, and one it then keeps unsent (addressed to no one it could deliver to, the
+// account at its sending limit, or a delivery it could not queue) is answered with a 303 to
+// the draft's editor: the draft stays in Drafts. Reading the page it points to would report
+// that as a success, so this follows no redirect: a 3xx is an error carrying its status,
+// World's 303 included. The hand-written send conveniences tell the World post from the
+// rest. A forward is a new message too (its form posts here), and answers the same.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) CreateMessageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error) {
@@ -24896,7 +24965,18 @@ func (c *ClientWithResponses) CreateMessageWithBodyWithResponse(ctx context.Cont
 // names /messages/{entry_id}. The Go, Rust, Kotlin and Swift draft conveniences read it
 // from there; a direct caller reads that header rather than a body. A success whose body
 // is empty or does not decode — that 204, or a delivery whose answer is unreadable — is an
-// empty result, not an error (heyLenientSuccess).
+// empty result, not an error (heyLenientSuccess). A scheduled send is a draft with a
+// schedule, answered as one: 204 and its Location. A message addressed to HEY World alone
+// is published rather than mailed, and HEY answers with a 303 to the post
+// (/world/posts/{token}): that redirect is the send.
+//
+// Any other redirect sent nothing. HEY enters every new message as a draft before it
+// delivers it, and one it then keeps unsent (addressed to no one it could deliver to, the
+// account at its sending limit, or a delivery it could not queue) is answered with a 303 to
+// the draft's editor: the draft stays in Drafts. Reading the page it points to would report
+// that as a success, so this follows no redirect: a 3xx is an error carrying its status,
+// World's 303 included. The hand-written send conveniences tell the World post from the
+// rest. A forward is a new message too (its form posts here), and answers the same.
 func (c *ClientWithResponses) CreateMessageWithResponse(ctx context.Context, body CreateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error) {
 	rsp, err := c.CreateMessage(ctx, body, reqEditors...)
 	if err != nil {
@@ -25797,6 +25877,10 @@ func (c *ClientWithResponses) GetTopicWithResponse(ctx context.Context, topicId 
 // Rename a topic. HEY normalizes a blank name to "No subject" and truncates
 // names to 1024 characters. Returns no content; read the topic to see the saved name.
 //
+// A topic merged into another is not renamed: HEY answers with a 303 to the topic it was
+// merged into, whose page would read as a success, so this follows no redirect and the 3xx
+// is an error carrying its status.
+//
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) RenameTopicWithBodyWithResponse(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameTopicResponse, error) {
 	rsp, err := c.RenameTopicWithBody(ctx, topicId, contentType, body, reqEditors...)
@@ -25811,6 +25895,10 @@ func (c *ClientWithResponses) RenameTopicWithBodyWithResponse(ctx context.Contex
 //
 // Rename a topic. HEY normalizes a blank name to "No subject" and truncates
 // names to 1024 characters. Returns no content; read the topic to see the saved name.
+//
+// A topic merged into another is not renamed: HEY answers with a 303 to the topic it was
+// merged into, whose page would read as a success, so this follows no redirect and the 3xx
+// is an error carrying its status.
 func (c *ClientWithResponses) RenameTopicWithResponse(ctx context.Context, topicId int64, body RenameTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameTopicResponse, error) {
 	rsp, err := c.RenameTopic(ctx, topicId, body, reqEditors...)
 	if err != nil {
@@ -30890,6 +30978,12 @@ func ParseNewEntryForwardResponse(rsp *http.Response) (*NewEntryForwardResponse,
 
 // ParseCreateReplyResponse parses an HTTP response from a CreateReplyWithResponse call
 func ParseCreateReplyResponse(rsp *http.Response) (*CreateReplyResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &CreateReplyResponse{HTTPResponse: rsp}, nil
+	}
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	received := rsp.Body
 	defer func() { _ = received.Close() }()
@@ -31527,6 +31621,12 @@ func ParseGetImboxSeenResponse(rsp *http.Response) (*GetImboxSeenResponse, error
 
 // ParseCreateMessageResponse parses an HTTP response from a CreateMessageWithResponse call
 func ParseCreateMessageResponse(rsp *http.Response) (*CreateMessageResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &CreateMessageResponse{HTTPResponse: rsp}, nil
+	}
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	received := rsp.Body
 	defer func() { _ = received.Close() }()
@@ -34140,6 +34240,12 @@ func ParseGetTopicResponse(rsp *http.Response) (*GetTopicResponse, error) {
 
 // ParseRenameTopicResponse parses an HTTP response from a RenameTopicWithResponse call
 func ParseRenameTopicResponse(rsp *http.Response) (*RenameTopicResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &RenameTopicResponse{HTTPResponse: rsp}, nil
+	}
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	received := rsp.Body
 	defer func() { _ = received.Close() }()

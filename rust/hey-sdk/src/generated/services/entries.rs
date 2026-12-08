@@ -33,7 +33,14 @@ impl<'a> Entries<'a> {
     /// header, which names /messages/{entry_id}. The Go, Rust, Kotlin and Swift reply-draft
     /// conveniences read it from there; a direct caller reads that header rather than a body.
     /// A success whose body is empty or does not decode is an empty result, not an error
-    /// (heyLenientSuccess).
+    /// (heyLenientSuccess). A scheduled reply is a draft with a schedule, answered as one.
+    ///
+    /// Every redirect sent nothing: a reply is never published to HEY World. HEY enters the
+    /// reply as a draft before it delivers it, and one it then keeps unsent (addressed to no one
+    /// it could deliver to, the account at its sending limit, or a delivery it could not queue)
+    /// is answered with a 303 to the thread with the draft expanded, or to the draft's editor:
+    /// the draft stays in Drafts. Reading the page it points to would report that as a success,
+    /// so this follows no redirect: a 3xx is an error carrying its status.
     pub async fn create_reply(
         &self,
         entry_id: i64,

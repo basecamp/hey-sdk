@@ -431,7 +431,7 @@ pub static CREATE_MESSAGE: Route = Route {
     empty_on: &[],
     lenient_success: true,
     unsigned: false,
-    no_redirect: false,
+    no_redirect: true,
     pagination: Pagination::None,
     retry: Retry {
         max: 2,
@@ -459,7 +459,7 @@ pub static CREATE_REPLY: Route = Route {
     empty_on: &[],
     lenient_success: true,
     unsigned: false,
-    no_redirect: false,
+    no_redirect: true,
     pagination: Pagination::None,
     retry: Retry {
         max: 2,
@@ -2879,7 +2879,7 @@ pub static RENAME_TOPIC: Route = Route {
     empty_on: &[],
     lenient_success: false,
     unsigned: false,
-    no_redirect: false,
+    no_redirect: true,
     pagination: Pagination::None,
     retry: Retry {
         max: 2,

@@ -91,12 +91,13 @@ func TestTopicsService_RenameMergedTopicDoesNotReportAReadAsAWrite(t *testing.T)
 
 	err := client.Topics().Rename(context.Background(), 42, "Kitchen renovation")
 	var sdkError *Error
-	if !errors.As(err, &sdkError) || sdkError.Code != CodeAPI || sdkError.HTTPStatus != http.StatusOK || sdkError.Retryable {
-		t.Fatalf("error = %v, want a non-retryable API error for the redirected read", err)
+	if !errors.As(err, &sdkError) || sdkError.Code != CodeAPI || sdkError.HTTPStatus != http.StatusFound || sdkError.Retryable {
+		t.Fatalf("error = %v, want a non-retryable API error carrying the redirect's status", err)
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if want := []string{"PATCH /topics/42.json", "GET /topics/43"}; !reflect.DeepEqual(requests, want) {
+	// RenameTopic follows no redirect: the topic it points to is not read.
+	if want := []string{"PATCH /topics/42.json"}; !reflect.DeepEqual(requests, want) {
 		t.Errorf("requests = %v, want %v", requests, want)
 	}
 }

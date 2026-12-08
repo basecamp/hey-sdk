@@ -251,14 +251,22 @@ it("reads x-hey-unsigned and x-hey-no-redirect into route metadata, not the oper
     expect(generated[id]!.noRedirect).toBe(true);
   }
   // Writes whose redirect says what they did or did not do follow none either, signed.
-  for (const id of ["RestoreEntry", "MarkEntrySpam", "UpdateMessage"]) {
+  const writesReadByTheirRedirect = [
+    "CreateMessage",
+    "CreateReply",
+    "MarkEntrySpam",
+    "RenameTopic",
+    "RestoreEntry",
+    "UpdateMessage",
+  ];
+  for (const id of writesReadByTheirRedirect) {
     expect(generated[id]!.unsigned, id).toBeUndefined();
     expect(generated[id]!.noRedirect, id).toBe(true);
   }
   for (const [id, m] of Object.entries(generated))
     if (!["CreateToken", "RevokeToken"].includes(id)) expect(m.unsigned, id).toBeUndefined();
   for (const [id, m] of Object.entries(generated))
-    if (!["CreateToken", "RevokeToken", "RestoreEntry", "MarkEntrySpam", "UpdateMessage"].includes(id))
+    if (!["CreateToken", "RevokeToken", ...writesReadByTheirRedirect].includes(id))
       expect(m.noRedirect, id).toBeUndefined();
   const s = structuredClone(spec);
   s.paths["/boxes.json"]!.get!["x-hey-unsigned"] = {};
