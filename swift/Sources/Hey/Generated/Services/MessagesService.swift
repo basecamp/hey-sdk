@@ -25,7 +25,8 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     /// the draft's editor: the draft stays in Drafts. Reading the page it points to would report
     /// that as a success, so this follows no redirect: a 3xx is an error carrying its status,
     /// World's 303 included. The hand-written send conveniences tell the World post from the
-    /// rest. A forward is a new message too (its form posts here), and answers the same.
+    /// rest. A forward is a new message too: HEY's forward form posts to the same action, so a
+    /// forward sent here is answered as any other new message is.
     ///
     /// - Parameters:
     ///   - body: Request body

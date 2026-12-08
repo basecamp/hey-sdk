@@ -13252,7 +13252,8 @@ type ClientWithResponsesInterface interface {
 	// the draft's editor: the draft stays in Drafts. Reading the page it points to would report
 	// that as a success, so this follows no redirect: a 3xx is an error carrying its status,
 	// World's 303 included. The hand-written send conveniences tell the World post from the
-	// rest. A forward is a new message too (its form posts here), and answers the same.
+	// rest. A forward is a new message too: HEY's forward form posts to the same action, so a
+	// forward sent here is answered as any other new message is.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CreateMessageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error)
@@ -13283,7 +13284,8 @@ type ClientWithResponsesInterface interface {
 	// the draft's editor: the draft stays in Drafts. Reading the page it points to would report
 	// that as a success, so this follows no redirect: a 3xx is an error carrying its status,
 	// World's 303 included. The hand-written send conveniences tell the World post from the
-	// rest. A forward is a new message too (its form posts here), and answers the same.
+	// rest. A forward is a new message too: HEY's forward form posts to the same action, so a
+	// forward sent here is answered as any other new message is.
 	CreateMessageWithResponse(ctx context.Context, body CreateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error)
 
 	// GetMessageWithResponse performs a GET /messages/{messageId} (the `GetMessage` operationId) request.
@@ -24963,7 +24965,8 @@ func (c *ClientWithResponses) GetImboxSeenWithResponse(ctx context.Context, para
 // the draft's editor: the draft stays in Drafts. Reading the page it points to would report
 // that as a success, so this follows no redirect: a 3xx is an error carrying its status,
 // World's 303 included. The hand-written send conveniences tell the World post from the
-// rest. A forward is a new message too (its form posts here), and answers the same.
+// rest. A forward is a new message too: HEY's forward form posts to the same action, so a
+// forward sent here is answered as any other new message is.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) CreateMessageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error) {
@@ -25000,7 +25003,8 @@ func (c *ClientWithResponses) CreateMessageWithBodyWithResponse(ctx context.Cont
 // the draft's editor: the draft stays in Drafts. Reading the page it points to would report
 // that as a success, so this follows no redirect: a 3xx is an error carrying its status,
 // World's 303 included. The hand-written send conveniences tell the World post from the
-// rest. A forward is a new message too (its form posts here), and answers the same.
+// rest. A forward is a new message too: HEY's forward form posts to the same action, so a
+// forward sent here is answered as any other new message is.
 func (c *ClientWithResponses) CreateMessageWithResponse(ctx context.Context, body CreateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error) {
 	rsp, err := c.CreateMessage(ctx, body, reqEditors...)
 	if err != nil {
