@@ -4532,20 +4532,20 @@ func (c *Client) NewEntryReply(ctx context.Context, entryId int64, reqEditors ..
 	}, true, "NewEntryReply", reqEditors...)
 }
 
-// RestoreEntry is marked as idempotent and will be retried on transient failures.
+// RestoreEntry executes the RestoreEntry operation.
 
 func (c *Client) RestoreEntry(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewRestoreEntryRequest(c.Server, entryId)
-	}, true, "RestoreEntry", reqEditors...)
+	}, false, "RestoreEntry", reqEditors...)
 }
 
-// MarkEntrySpam is marked as idempotent and will be retried on transient failures.
+// MarkEntrySpam executes the MarkEntrySpam operation.
 
 func (c *Client) MarkEntrySpam(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMarkEntrySpamRequest(c.Server, entryId)
-	}, true, "MarkEntrySpam", reqEditors...)
+	}, false, "MarkEntrySpam", reqEditors...)
 }
 
 // GetFeedbox is marked as idempotent and will be retried on transient failures.
@@ -5244,20 +5244,20 @@ func (c *Client) GetTopicPublication(ctx context.Context, topicId int64, reqEdit
 	}, true, "GetTopicPublication", reqEditors...)
 }
 
-// RestoreTopic is marked as idempotent and will be retried on transient failures.
+// RestoreTopic executes the RestoreTopic operation.
 
 func (c *Client) RestoreTopic(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewRestoreTopicRequest(c.Server, topicId)
-	}, true, "RestoreTopic", reqEditors...)
+	}, false, "RestoreTopic", reqEditors...)
 }
 
-// MarkTopicHam is marked as idempotent and will be retried on transient failures.
+// MarkTopicHam executes the MarkTopicHam operation.
 
 func (c *Client) MarkTopicHam(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMarkTopicHamRequest(c.Server, topicId)
-	}, true, "MarkTopicHam", reqEditors...)
+	}, false, "MarkTopicHam", reqEditors...)
 }
 
 // TrashTopic is marked as idempotent and will be retried on transient failures.
@@ -11625,8 +11625,8 @@ var operationMetadata = map[string]OperationMetadata{
 	"NewEntryForward":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateReply":                   {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"NewEntryReply":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
-	"RestoreEntry":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
-	"MarkEntrySpam":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"RestoreEntry":                  {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"MarkEntrySpam":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"GetFeedbox":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetFolder":                     {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetIdentity":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -11681,8 +11681,8 @@ var operationMetadata = map[string]OperationMetadata{
 	"GetTopicEntries":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"MoveTopic":                     {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetTopicPublication":           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
-	"RestoreTopic":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
-	"MarkTopicHam":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"RestoreTopic":                  {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"MarkTopicHam":                  {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"TrashTopic":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UndoTopicSend":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"MoveWorkflowStaging":           {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -13095,11 +13095,12 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreEntryWithResponse performs a PUT /entries/{entryId}/status/active.json (the `RestoreEntry` operationId) request.
 	//
-	// Restore an entry from the trash (Entries::StatusController#active): a trashed draft
-	// becomes a draft again, and a trashed message that had been sent or received returns to
-	// its thread. An entry that is not in the trash is left as it is, so asking twice is
-	// harmless. HEY first delivers an entry Undo Send still holds, as its other status changes
-	// do, so this is not a way to call a send back (UndoTopicSend is).
+	// Restore an entry: HEY makes it active again if it was ever sent or received, and a draft
+	// otherwise, whatever status it is in. A trashed message returns to its thread and a
+	// trashed draft is a draft again; an entry in spam comes back the same way, and a message
+	// coming back active is entered into its thread again as when it first arrived, which can
+	// approve the people it was addressed to. HEY changes the entry's status, not its
+	// thread's.
 	//
 	// The entry alone is restored, never its topic. A draft that was the only entry of its
 	// topic took the topic to the trash with it (DeleteDraft), and restoring just the entry
@@ -13108,19 +13109,48 @@ type ClientWithResponsesInterface interface {
 	// This operation is for a draft trashed out of a thread that stayed, which RestoreTopic
 	// leaves in the trash.
 	//
-	// HEY answers with a redirect and no body, 303 to the entry's topic. A generated client
-	// follows it and reads the thread; Go's wrapper takes the redirect as the answer.
-	// TypeScript's client follows no redirect: there the 303 arrives as an error whose status
-	// is 303, and that status is the restore having gone through. A scoped token needs write,
-	// and send as well when the draft is scheduled to send, since a draft keeps its schedule
-	// in the trash.
+	// Open-world, on two counts. Before it changes anything HEY sends on an entry Undo Send
+	// still holds, as it does before every entry status change, so this is not a way to call a
+	// send back (UndoTopicSend is); the delivery makes the thread active. And a draft keeps its
+	// schedule in the trash, so a restored scheduled draft goes when it comes due; a scoped
+	// token needs send for that, as well as write. Not resent after a failure, as no open-world
+	// write is.
+	//
+	// HEY answers a restore with a redirect and no body, 302 or 303 to the entry's thread,
+	// /topics/{topicId}. A held message HEY may not send, or one addressed to nobody, goes back
+	// to Drafts unsent and the restore goes on. HEY answers with other redirects when it
+	// restored nothing: to the draft's editor (/messages/{entryId}/edit) when the send of a
+	// message Undo Send holds failed any other way, which it keeps holding, and to the family
+	// reactivation page when the
+	// account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+	// is an error carrying its status; only a redirect to /topics/{topicId}, the thread alone,
+	// is the restore. The Go, Rust, Kotlin and Swift conveniences read the Location and answer
+	// a restore or an error that says which; TypeScript's error carries the Location for a
+	// redirect on the API's origin.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	RestoreEntryWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*RestoreEntryResponse, error)
 
 	// MarkEntrySpamWithResponse performs a PUT /entries/{entryId}/status/spam.json (the `MarkEntrySpam` operationId) request.
 	//
-	// Mark an entry as spam. Denies the sender when every thread from them is already spam.
+	// Mark an entry as spam. The whole thread goes to spam with it. When the thread was
+	// active, HEY also drops every mail-analysis exception its sender had earned, so their mail
+	// is flagged again as it was before anyone vouched for it; marking the thread not spam
+	// (MarkTopicHam) stores at most this thread's exception again, never the others, so this is
+	// destructive. The sender is screened out for the acting user when every thread from them
+	// that the user can see is spam.
+	//
+	// Open-world: before it changes anything HEY sends on an entry Undo Send still holds, as it
+	// does before every entry status change, so marking a message the caller has just sent
+	// delivers it now rather than calling it back (UndoTopicSend calls a send back). Not resent
+	// after a failure, as no open-world write is.
+	//
+	// HEY acknowledges the mark with 204 and no body, and only that. A held message HEY may not
+	// send, or one addressed to nobody, goes back to Drafts unsent and the mark goes on. When the
+	// send fails any other way, HEY marks nothing, keeps holding the message, and answers a
+	// redirect to the draft's editor (/messages/{entryId}/edit); an account whose family
+	// organizer has to reactivate it is answered with a redirect too. Neither is a mark, so this
+	// follows no redirect: a 3xx is an error carrying its status.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	MarkEntrySpamWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*MarkEntrySpamResponse, error)
@@ -13802,14 +13832,29 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreTopicWithResponse performs a PUT /topics/{topicId}/status/active.json (the `RestoreTopic` operationId) request.
 	//
-	// Restore a topic from the trash or the catch-all.
+	// Restore a topic from the trash or the catch-all. The entries trashed with it come back
+	// too, a draft among them as a draft.
+	//
+	// Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
+	// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
+	// failure, as no open-world write is.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	RestoreTopicWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*RestoreTopicResponse, error)
 
 	// MarkTopicHamWithResponse performs a PUT /topics/{topicId}/status/ham.json (the `MarkTopicHam` operationId) request.
 	//
-	// Mark a spam topic as ham. Every other spam topic from the same sender is hammed too.
+	// Mark a topic as not spam. HEY makes the thread active from whatever status it is in, the
+	// trash included, approves its sender for everyone who can see it, and releases every other
+	// spam thread from that sender that the caller can see. A thread already active is left as
+	// it is. Marking a thread that was spam can also excuse its sender from the mail-analysis
+	// warnings this message raised, so later mail from them is not flagged the same way.
+	//
+	// Open-world: a thread brought out of the trash can hold a draft scheduled to send, which
+	// HEY holds back only while its thread is in the trash, so the draft goes when it comes
+	// due. Not resent after a failure, as no open-world write is. Not destructive: marking the
+	// thread spam again (MarkEntrySpam) puts it back, and screening the sender out reverses the
+	// approval.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	MarkTopicHamWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*MarkTopicHamResponse, error)
@@ -13831,7 +13876,9 @@ type ClientWithResponsesInterface interface {
 	// the message: the caller's last delayed entry on the topic, which need not be the one a
 	// caller has in mind when two were sent to one thread within the delay. A reply that broke
 	// out into a thread of its own is called back on that thread, the one SentMessage's
-	// topic_id names, and returns to the thread it answered.
+	// topic_id names. It goes back to the thread it answered while the caller can still see that
+	// thread, and the breakout thread is deleted once that leaves it empty; otherwise it stays a
+	// draft on the breakout thread.
 	//
 	// HEY answers a success with a redirect and no body, 303 to the draft: /messages/{entryId}/edit
 	// for a new message, /topics/{topicId}?expanded_draft={entryId} for a reply. That Location
@@ -22702,6 +22749,8 @@ type RestoreTopicResponse struct {
 	HTTPResponse *http.Response
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenErrorResponseContent
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundErrorResponseContent
 	// JSON500 the response for an HTTP 500 `application/json` response
@@ -22713,6 +22762,11 @@ type RestoreTopicResponse struct {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r RestoreTopicResponse) GetJSON401() *UnauthorizedErrorResponseContent {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RestoreTopicResponse) GetJSON403() *ForbiddenErrorResponseContent {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -24624,11 +24678,12 @@ func (c *ClientWithResponses) NewEntryReplyWithResponse(ctx context.Context, ent
 
 // RestoreEntryWithResponse performs a PUT /entries/{entryId}/status/active.json (the `RestoreEntry` operationId) request.
 //
-// Restore an entry from the trash (Entries::StatusController#active): a trashed draft
-// becomes a draft again, and a trashed message that had been sent or received returns to
-// its thread. An entry that is not in the trash is left as it is, so asking twice is
-// harmless. HEY first delivers an entry Undo Send still holds, as its other status changes
-// do, so this is not a way to call a send back (UndoTopicSend is).
+// Restore an entry: HEY makes it active again if it was ever sent or received, and a draft
+// otherwise, whatever status it is in. A trashed message returns to its thread and a
+// trashed draft is a draft again; an entry in spam comes back the same way, and a message
+// coming back active is entered into its thread again as when it first arrived, which can
+// approve the people it was addressed to. HEY changes the entry's status, not its
+// thread's.
 //
 // The entry alone is restored, never its topic. A draft that was the only entry of its
 // topic took the topic to the trash with it (DeleteDraft), and restoring just the entry
@@ -24637,12 +24692,24 @@ func (c *ClientWithResponses) NewEntryReplyWithResponse(ctx context.Context, ent
 // This operation is for a draft trashed out of a thread that stayed, which RestoreTopic
 // leaves in the trash.
 //
-// HEY answers with a redirect and no body, 303 to the entry's topic. A generated client
-// follows it and reads the thread; Go's wrapper takes the redirect as the answer.
-// TypeScript's client follows no redirect: there the 303 arrives as an error whose status
-// is 303, and that status is the restore having gone through. A scoped token needs write,
-// and send as well when the draft is scheduled to send, since a draft keeps its schedule
-// in the trash.
+// Open-world, on two counts. Before it changes anything HEY sends on an entry Undo Send
+// still holds, as it does before every entry status change, so this is not a way to call a
+// send back (UndoTopicSend is); the delivery makes the thread active. And a draft keeps its
+// schedule in the trash, so a restored scheduled draft goes when it comes due; a scoped
+// token needs send for that, as well as write. Not resent after a failure, as no open-world
+// write is.
+//
+// HEY answers a restore with a redirect and no body, 302 or 303 to the entry's thread,
+// /topics/{topicId}. A held message HEY may not send, or one addressed to nobody, goes back
+// to Drafts unsent and the restore goes on. HEY answers with other redirects when it
+// restored nothing: to the draft's editor (/messages/{entryId}/edit) when the send of a
+// message Undo Send holds failed any other way, which it keeps holding, and to the family
+// reactivation page when the
+// account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+// is an error carrying its status; only a redirect to /topics/{topicId}, the thread alone,
+// is the restore. The Go, Rust, Kotlin and Swift conveniences read the Location and answer
+// a restore or an error that says which; TypeScript's error carries the Location for a
+// redirect on the API's origin.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) RestoreEntryWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*RestoreEntryResponse, error) {
@@ -24655,7 +24722,24 @@ func (c *ClientWithResponses) RestoreEntryWithResponse(ctx context.Context, entr
 
 // MarkEntrySpamWithResponse performs a PUT /entries/{entryId}/status/spam.json (the `MarkEntrySpam` operationId) request.
 //
-// Mark an entry as spam. Denies the sender when every thread from them is already spam.
+// Mark an entry as spam. The whole thread goes to spam with it. When the thread was
+// active, HEY also drops every mail-analysis exception its sender had earned, so their mail
+// is flagged again as it was before anyone vouched for it; marking the thread not spam
+// (MarkTopicHam) stores at most this thread's exception again, never the others, so this is
+// destructive. The sender is screened out for the acting user when every thread from them
+// that the user can see is spam.
+//
+// Open-world: before it changes anything HEY sends on an entry Undo Send still holds, as it
+// does before every entry status change, so marking a message the caller has just sent
+// delivers it now rather than calling it back (UndoTopicSend calls a send back). Not resent
+// after a failure, as no open-world write is.
+//
+// HEY acknowledges the mark with 204 and no body, and only that. A held message HEY may not
+// send, or one addressed to nobody, goes back to Drafts unsent and the mark goes on. When the
+// send fails any other way, HEY marks nothing, keeps holding the message, and answers a
+// redirect to the draft's editor (/messages/{entryId}/edit); an account whose family
+// organizer has to reactivate it is answered with a redirect too. Neither is a mark, so this
+// follows no redirect: a 3xx is an error carrying its status.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) MarkEntrySpamWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*MarkEntrySpamResponse, error) {
@@ -25811,7 +25895,12 @@ func (c *ClientWithResponses) GetTopicPublicationWithResponse(ctx context.Contex
 
 // RestoreTopicWithResponse performs a PUT /topics/{topicId}/status/active.json (the `RestoreTopic` operationId) request.
 //
-// Restore a topic from the trash or the catch-all.
+// Restore a topic from the trash or the catch-all. The entries trashed with it come back
+// too, a draft among them as a draft.
+//
+// Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
+// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
+// failure, as no open-world write is.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) RestoreTopicWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*RestoreTopicResponse, error) {
@@ -25824,7 +25913,17 @@ func (c *ClientWithResponses) RestoreTopicWithResponse(ctx context.Context, topi
 
 // MarkTopicHamWithResponse performs a PUT /topics/{topicId}/status/ham.json (the `MarkTopicHam` operationId) request.
 //
-// Mark a spam topic as ham. Every other spam topic from the same sender is hammed too.
+// Mark a topic as not spam. HEY makes the thread active from whatever status it is in, the
+// trash included, approves its sender for everyone who can see it, and releases every other
+// spam thread from that sender that the caller can see. A thread already active is left as
+// it is. Marking a thread that was spam can also excuse its sender from the mail-analysis
+// warnings this message raised, so later mail from them is not flagged the same way.
+//
+// Open-world: a thread brought out of the trash can hold a draft scheduled to send, which
+// HEY holds back only while its thread is in the trash, so the draft goes when it comes
+// due. Not resent after a failure, as no open-world write is. Not destructive: marking the
+// thread spam again (MarkEntrySpam) puts it back, and screening the sender out reverses the
+// approval.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) MarkTopicHamWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*MarkTopicHamResponse, error) {
@@ -25858,7 +25957,9 @@ func (c *ClientWithResponses) TrashTopicWithResponse(ctx context.Context, topicI
 // the message: the caller's last delayed entry on the topic, which need not be the one a
 // caller has in mind when two were sent to one thread within the delay. A reply that broke
 // out into a thread of its own is called back on that thread, the one SentMessage's
-// topic_id names, and returns to the thread it answered.
+// topic_id names. It goes back to the thread it answered while the caller can still see that
+// thread, and the breakout thread is deleted once that leaves it empty; otherwise it stays a
+// draft on the breakout thread.
 //
 // HEY answers a success with a redirect and no body, 303 to the draft: /messages/{entryId}/edit
 // for a new message, /topics/{topicId}?expanded_draft={entryId} for a reply. That Location
@@ -30894,6 +30995,12 @@ func ParseNewEntryReplyResponse(rsp *http.Response) (*NewEntryReplyResponse, err
 
 // ParseRestoreEntryResponse parses an HTTP response from a RestoreEntryWithResponse call
 func ParseRestoreEntryResponse(rsp *http.Response) (*RestoreEntryResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &RestoreEntryResponse{HTTPResponse: rsp}, nil
+	}
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	received := rsp.Body
 	defer func() { _ = received.Close() }()
@@ -30962,6 +31069,12 @@ func ParseRestoreEntryResponse(rsp *http.Response) (*RestoreEntryResponse, error
 
 // ParseMarkEntrySpamResponse parses an HTTP response from a MarkEntrySpamWithResponse call
 func ParseMarkEntrySpamResponse(rsp *http.Response) (*MarkEntrySpamResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &MarkEntrySpamResponse{HTTPResponse: rsp}, nil
+	}
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	received := rsp.Body
 	defer func() { _ = received.Close() }()
@@ -34415,6 +34528,13 @@ func ParseRestoreTopicResponse(rsp *http.Response) (*RestoreTopicResponse, error
 				return nil, err
 			}
 			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest ForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 			var dest NotFoundErrorResponseContent

@@ -102,15 +102,46 @@ impl Messages<'_> {
         entry_id_from_location(&response)
     }
 
-    /// Revises a draft in place from the whole of `draft`. A trashed draft is silently
-    /// restored by the revision.
+    /// Revises a draft in place from the whole of `draft`. A trashed draft that was never
+    /// sent is restored by the revision.
+    ///
+    /// HEY answers a saved draft with a 204 alone. An entry that is no longer a draft it
+    /// can revise is answered otherwise, and nothing is saved: one sent and since trashed is
+    /// redirected to where it was, which this takes as the answer rather than follow, an
+    /// [`crate::ErrorCode::Api`] error whose `http_status` is the redirect's; one sent
+    /// and still active, or held by Undo Send, is a 422 saying it was already sent.
     pub async fn update_draft(&self, entry_id: i64, draft: &DraftContent) -> Result<(), Error> {
         let body = self.drafted_request(draft).await?;
         let mut operation = self
             .client()
             .operation(&routes::UPDATE_MESSAGE, &[&entry_id]);
         operation.json(&body)?;
-        self.client().send_unit(operation).await
+        operation.capture_redirects();
+        // The redirect is made the error inside the operation, so the hooks hear the error
+        // the caller gets.
+        operation.quiet();
+        let info = operation.info.clone();
+        self.client()
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    let response = self.client().execute(operation).await?;
+                    if response.status.is_redirection() {
+                        Err(crate::services::entries::entry_write_redirected(
+                            &response,
+                            entry_id,
+                            false,
+                            "saved",
+                            &format!(
+                                "HEY did not save the draft: entry {entry_id} is not a draft it can revise (a message sent and since trashed)"
+                            ),
+                        ))
+                    } else {
+                        Ok(())
+                    }
+                }),
+            )
+            .await
     }
 
     /// Delivers a draft through HEY's undo-delay window. The revision and the delivery are
@@ -624,6 +655,35 @@ mod tests {
             to: vec!["someone@example.com".to_string()],
             acting_sender_id: Some(314),
             ..MessageContent::default()
+        }
+    }
+
+    // A message sent and since trashed is redirected to where it was, and nothing is saved;
+    // followed, the redirect read as a 200 and the save as done.
+    #[tokio::test]
+    async fn update_draft_takes_a_redirect_as_no_save() {
+        for status in [302, 303] {
+            let server = MockServer::start().await;
+            Mock::given(method("PUT"))
+                .and(path("/messages/777.json"))
+                .respond_with(ResponseTemplate::new(status).insert_header("Location", "/topics/9"))
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+                .mount(&server)
+                .await;
+
+            let error = client(&server)
+                .messages()
+                .update_draft(777, &deliverable_draft())
+                .await
+                .unwrap_err();
+
+            assert_eq!(error.code(), ErrorCode::Api);
+            assert_eq!(error.http_status(), Some(status));
+            assert!(error.to_string().contains("did not save"), "{error}");
+            assert_eq!(server.received_requests().await.unwrap().len(), 1);
         }
     }
 

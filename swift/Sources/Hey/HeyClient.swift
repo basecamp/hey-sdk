@@ -775,7 +775,19 @@ public final class HeyClient: Sendable {
                 let success = (200...299).contains(response.status)
                 let lenient = operation.route?.lenientSuccess == true && success
                 let kept = operation.keepsUnreadSuccess && success
-                if !(lenient || kept) || Task.isCancelled || isCancellation(interruption) { throw interruption }
+                if Task.isCancelled || isCancellation(interruption) { throw interruption }
+                if response.status >= 300, response.status != 304 {
+                    // An error body, or the body of a redirect followed no further, cut short is
+                    // still the status's answer: thrown bare, the read's failure would reach the
+                    // caller as a network error with no status, and a 404 or a 401 would read as
+                    // the connection dropping. finish maps the status, with the loss as its hint.
+                    return Received(
+                        url: url, status: response.status, headers: response.headers, body: Data(),
+                        refusal: networkFailure(interruption, requested: hops > 0 ? nil : requestedURL(operation, url), retryable: false),
+                        redirected: hops > 0, authenticated: authenticated, signedUnder: signedUnder,
+                        bearer: credentials.headers["authorization"]?.first)
+                }
+                if !(lenient || kept) { throw interruption }
                 return Received(
                     url: url, status: response.status, headers: response.headers, body: Data(), refusal: nil,
                     redirected: hops > 0, authenticated: authenticated, signedUnder: signedUnder,

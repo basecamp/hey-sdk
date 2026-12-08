@@ -34,6 +34,37 @@ func TestNewClient_HTTPSEnforcement(t *testing.T) {
 	NewClient(cfg, &StaticTokenProvider{Token: "test"})
 }
 
+// A base URL that is neither https nor http is a usage error from Validate, localhost's
+// included, and NewClient's panic carries the same *Error rather than a bare string.
+func TestConfigValidate_RefusesAnyOtherScheme(t *testing.T) {
+	for _, base := range []string{"ftp://localhost", "ftp://localhost:21", "file:///tmp", "localhost:3000", "http://example.com", "ws://localhost", "https://:443"} {
+		err := (&Config{BaseURL: base}).Validate()
+		var apiErr *Error
+		if !errors.As(err, &apiErr) || apiErr.Code != CodeUsage {
+			t.Errorf("%s: expected a usage error, got %v", base, err)
+			continue
+		}
+		func() {
+			defer func() {
+				r := recover()
+				panicked, ok := r.(*Error)
+				if !ok || panicked.Code != CodeUsage || panicked.Message != apiErr.Message {
+					t.Errorf("%s: expected NewClient to panic with Validate's usage error, got %#v", base, r)
+				}
+			}()
+			NewClient(&Config{BaseURL: base}, &StaticTokenProvider{Token: "test"})
+		}()
+	}
+	for _, base := range []string{"", "https://app.hey.com", "http://localhost:3000", "http://127.0.0.1", "http://app.localhost"} {
+		if err := (&Config{BaseURL: base}).Validate(); err != nil {
+			t.Errorf("%s: expected no error, got %v", base, err)
+		}
+	}
+	if err := (&Config{BaseURL: "http://hey2-staging-app-01", AllowPlainHTTP: true}).Validate(); err != nil {
+		t.Errorf("expected AllowPlainHTTP to let plain http through, got %v", err)
+	}
+}
+
 func TestNewClient_LocalhostHTTP(t *testing.T) {
 	// Should not panic for localhost HTTP
 	cfg := &Config{BaseURL: "http://localhost:3000"}

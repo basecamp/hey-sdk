@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/basecamp/hey-sdk/go/pkg/generated"
 )
 
 // The apps sync this endpoint for the Screener badge, so the count must not drag the queue
@@ -245,7 +247,7 @@ func TestClearancesService_ScreenEmptyForbiddenIsForbidden(t *testing.T) {
 func TestClearancesService_ScreenRejectsOtherStatuses(t *testing.T) {
 	client := NewClient(&Config{BaseURL: "https://example.invalid"}, &StaticTokenProvider{Token: "t"}, WithMaxRetries(0))
 
-	for _, status := range []string{"pending", "unexamined", "punting", ""} {
+	for _, status := range []generated.ClearanceStatus{"pending", "unexamined", "punting", ""} {
 		_, err := client.Clearances().Screen(context.Background(), 91, status, ScreenOptions{})
 
 		var heyErr *Error

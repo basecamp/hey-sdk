@@ -117,13 +117,31 @@ extension MessagesService {
         return try await client.execute(operation) { try draftEntryIdFromLocation($0) }
     }
 
-    /// Revises a draft in place from the whole of `draft`. A trashed draft is silently restored by
-    /// the revision.
+    /// Revises a draft in place from the whole of `draft`. A trashed draft that was never sent is
+    /// restored by the revision.
+    ///
+    /// HEY answers a saved draft with a 204 alone. An entry that is no longer a draft it can revise
+    /// is answered otherwise, and nothing is saved: one sent and since trashed is redirected to where
+    /// it was, which this takes as the answer rather than follow; one sent and still active, or held
+    /// by Undo Send, is a 422 saying it was already sent.
+    ///
+    /// - Throws: `HeyError.api` whose `httpStatus` is the redirect's when HEY redirects rather than
+    ///   saving the draft.
     public func updateDraft(entryId: Int, draft: DraftContent) async throws {
         var operation = try client.operation(Routes.updateMessage, [entryId])
         operation.resourceId(entryId)
         try operation.json(try await draftedRequest(draft))
-        try await client.sendVoid(operation)
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        try await client.asOperation(operation.info) {
+            let response = try await client.execute(operation)
+            if (300...399).contains(response.status) {
+                throw entryWriteRedirected(
+                    response, entryId: entryId, flushes: false, done: "saved",
+                    otherwise: "HEY did not save the draft: entry \(entryId) is not a draft it can revise (a message sent and since trashed)")
+            }
+        }
     }
 
     /// Delivers a draft through HEY's undo-delay window. The revision and the delivery are one

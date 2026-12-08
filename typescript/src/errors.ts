@@ -45,6 +45,15 @@ export class HeyError extends Error {
      * a misconfigured client. Absent for any other error.
      */
     readonly oauthError?: string,
+    /**
+     * Where a redirect HEY answered with points, for a 302 or 303 on the API's own origin:
+     * the `Location` as HEY sent it. A write HEY answers with a redirect says what it did
+     * there (`restoredTopicId`, `undoneEntryId`). Absent for any other error, for any other
+     * 3xx (HEY answers a write with neither, and a 307 or 308 asks for the request again
+     * rather than saying what it did), and for a redirect anywhere else, which is not HEY's
+     * to describe.
+     */
+    readonly location?: string,
   ) {
     super(message, options);
   }
@@ -94,6 +103,7 @@ export function responseError(
   response: Response,
   body: unknown,
   oauth = false,
+  requested?: string,
 ): HeyError {
   const status = response.status;
   const codes: Record<number, ErrorCode> = {
@@ -124,5 +134,68 @@ export function responseError(
     oauth && body && typeof body === "object"
       ? [(body as Record<string, unknown>).error].find(text)
       : undefined,
+    status === 302 || status === 303 ? sameOriginLocation(response, requested) : undefined,
   );
+}
+/**
+ * A redirect's `Location` when it points at the origin the request went to: the response's
+ * own URL, or the one requested when a fetch leaves that empty.
+ */
+function sameOriginLocation(response: Response, requested?: string): string | undefined {
+  const location = response.headers.get("Location");
+  const origin = response.url || requested;
+  if (!location || !origin) return undefined;
+  try {
+    const from = new URL(origin);
+    return new URL(location, from).origin === from.origin ? location : undefined;
+  } catch {
+    return undefined;
+  }
+}
+/**
+ * The thread a restore's redirect names (`HeyError.location` on `restoreEntry`'s 302 or
+ * 303): `/topics/{id}`, the thread alone, is the restore. Anything else is HEY restoring
+ * nothing and answers undefined: a redirect to the draft's editor when it could not send a
+ * message Undo Send holds (still held), to the family reactivation page when the account's
+ * family organizer has to reactivate it, or to a thread with a draft expanded in it.
+ */
+export function restoredTopicId(location: string | undefined): number | bigint | undefined {
+  const target = locationURL(location);
+  if (!target || target.searchParams.has("expanded_draft")) return undefined;
+  const segments = target.pathname.replace(/^\/+|\/+$/g, "").split("/");
+  return segments.length === 2 && segments[0] === "topics"
+    ? positiveId(segments[1] ?? "")
+    : undefined;
+}
+/**
+ * The entry an undo called back, read out of the redirect `undoTopicSend` answers with
+ * (`HeyError.location` on its 302 or 303): `/messages/{id}/edit` for a message on a thread
+ * of its own, `/topics/{topicId}?expanded_draft={id}` for a reply. Anything else names no
+ * entry and answers undefined.
+ */
+export function undoneEntryId(location: string | undefined): number | bigint | undefined {
+  const target = locationURL(location);
+  if (!target) return undefined;
+  const segments = target.pathname.replace(/^\/+|\/+$/g, "").split("/");
+  if (segments.length === 3 && segments[0] === "messages" && segments[2] === "edit")
+    return positiveId(segments[1] ?? "");
+  if (segments.length === 2 && segments[0] === "topics")
+    return positiveId(target.searchParams.get("expanded_draft") ?? "");
+  return undefined;
+}
+/** A `Location`, often a path, read against a base standing for wherever it came from. */
+function locationURL(location: string | undefined): URL | undefined {
+  if (!location) return undefined;
+  try {
+    return new URL(location, "https://hey.invalid/");
+  } catch {
+    return undefined;
+  }
+}
+/** A positive 64-bit id, a number while it is safe and a bigint past that, as the SDK reads ids from JSON. */
+function positiveId(text: string): number | bigint | undefined {
+  if (!/^\d+$/.test(text)) return undefined;
+  const id = BigInt(text);
+  if (id <= 0n || id > 9223372036854775807n) return undefined;
+  return id <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(id) : id;
 }

@@ -407,7 +407,7 @@ class HttpTransport implements Transport {
         // responses can hold a cancel pending past anything the request's timeout bounds, and
         // the redirect is the answer whether releasing it succeeds or fails.
         response.body?.cancel().catch(() => {});
-        throw responseError(response, undefined);
+        throw responseError(response, undefined, false, String(url));
       }
       // No redirect is followed, so a 3xx is the answer in its status and Location, and its
       // body is no part of it. Reading it anyway turned one cut off into a network failure,
@@ -421,7 +421,7 @@ class HttpTransport implements Transport {
             status: response.status,
             headers: response.headers,
           };
-        throw responseError(response, undefined);
+        throw responseError(response, undefined, false, String(url));
       }
       let text: string;
       try {
@@ -430,12 +430,14 @@ class HttpTransport implements Transport {
         signal.throwIfAborted();
         // An operation whose work is done once HEY answers a success reads a 2xx body it
         // could not hold, or lost mid-read, as no body: the write went through either way.
-        if (
-          !meta.lenientSuccess ||
-          response.status < 200 ||
-          response.status >= 300
-        )
-          throw error;
+        // An error's body lost the same way is still the status's error: thrown bare, the
+        // read's failure reached the caller with no status, and a 404 or a 401 read as the
+        // connection dropping.
+        // A body refused for its size already carries the status, and says why it is missing.
+        const lenient =
+          meta.lenientSuccess && response.status >= 200 && response.status < 300;
+        const tooLarge = error instanceof HeyError && error.code === "response_too_large";
+        if (!lenient && (response.status < 400 || tooLarge)) throw error;
         text = "";
       }
       if (

@@ -230,7 +230,8 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
     /// Maps a non-2xx answer onto the SDK's errors. The hint carries whatever message HEY put
     /// in the body when it sent one as JSON — an HTML error page is never echoed — and the body
     /// itself is kept on the error for a caller that needs more of it than a hint. A body the
-    /// client refused to hold leaves the error the status maps to, told why its body is missing.
+    /// client refused to hold, or lost mid-read, leaves the error the status maps to, told why its
+    /// body is missing; `responseTooLarge` says when that was a refusal for its size.
     ///
     /// The token endpoint refuses with RFC 6749's `{"error", "error_description"}`: the `error`
     /// is a code an app acts on (`invalid_grant` is a dead refresh token, `invalid_client` a
@@ -246,10 +247,11 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
         let kept = body.count > maxErrorBodyBytes ? body.prefix(maxErrorBodyBytes) : body
         // A 422's hint is its field errors joined, so the two never disagree.
         let said = status == 422 ? Self.reasonsText(body) : Self.serverMessage(body)
-        let serverMessage = said ?? refusal?.message
+        // A refusal's hint says what broke, naming no more of the URL than its origin.
+        let serverMessage = said ?? refusal.map { refused in refused.hint.map { "\(refused.message): \($0)" } ?? refused.message }
         let detail = ErrorDetail(
             hint: serverMessage, requestId: headers["X-Request-Id"],
-            body: kept.isEmpty ? nil : Data(kept), responseTooLarge: refusal != nil)
+            body: kept.isEmpty ? nil : Data(kept), responseTooLarge: refusal?.responseTooLarge == true)
         switch status {
         case 401:
             return .auth(message: "authentication required", detail: detail)

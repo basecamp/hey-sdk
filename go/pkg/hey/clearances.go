@@ -125,7 +125,7 @@ func (s *ClearancesService) PendingPage(ctx context.Context, page string) (resul
 //
 // The options are all optional: file everything they send into a box instead of the Imbox,
 // mark what is already waiting as spam, or mark it seen so it does not arrive unread.
-func (s *ClearancesService) Screen(ctx context.Context, clearanceID int64, status string, opts ScreenOptions) (clearance *generated.Clearance, err error) {
+func (s *ClearancesService) Screen(ctx context.Context, clearanceID int64, status generated.ClearanceStatus, opts ScreenOptions) (clearance *generated.Clearance, err error) {
 	op := OperationInfo{
 		Service: "Clearances", Operation: "UpdateClearance",
 		ResourceType: "clearance", IsMutation: true, ResourceID: clearanceID,
@@ -136,7 +136,7 @@ func (s *ClearancesService) Screen(ctx context.Context, clearanceID int64, statu
 	}
 
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		body := generated.UpdateClearanceJSONRequestBody{Status: status}
+		body := generated.UpdateClearanceJSONRequestBody{Status: string(status)}
 		if opts.DesignationBoxID != 0 {
 			body.DesignationBoxId = opts.DesignationBoxID
 		}
@@ -176,7 +176,7 @@ type ScreenOptions struct {
 //
 // HEY answers 404 when none of the ids belong to the caller. A partial match succeeds and
 // answers only what it touched, so compare the answer against what you sent.
-func (s *ClearancesService) ScreenMany(ctx context.Context, clearanceIDs []int64, status string, spam bool) (clearances []generated.Clearance, err error) {
+func (s *ClearancesService) ScreenMany(ctx context.Context, clearanceIDs []int64, status generated.ClearanceStatus, spam bool) (clearances []generated.Clearance, err error) {
 	op := OperationInfo{
 		Service: "Clearances", Operation: "BulkUpdateClearances",
 		ResourceType: "clearance", IsMutation: true,
@@ -192,7 +192,7 @@ func (s *ClearancesService) ScreenMany(ctx context.Context, clearanceIDs []int64
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
 		body := generated.BulkUpdateClearancesJSONRequestBody{
 			Ids:    joinIDs(clearanceIDs),
-			Status: status,
+			Status: string(status),
 		}
 		if spam {
 			body.Spam = &spam
@@ -278,7 +278,7 @@ func (s *ClearancesService) ScreenedPage(ctx context.Context, page string) (resu
 // Rescreen changes its mind about a sender already screened in or out.
 //
 // This is the decided list, not the queue: Screen is what answers a pending sender.
-func (s *ClearancesService) Rescreen(ctx context.Context, clearanceID int64, status string) (clearance *generated.Clearance, err error) {
+func (s *ClearancesService) Rescreen(ctx context.Context, clearanceID int64, status generated.ClearanceStatus) (clearance *generated.Clearance, err error) {
 	op := OperationInfo{
 		Service: "Clearances", Operation: "UpdateMyClearance",
 		ResourceType: "clearance", IsMutation: true, ResourceID: clearanceID,
@@ -289,7 +289,7 @@ func (s *ClearancesService) Rescreen(ctx context.Context, clearanceID int64, sta
 	}
 
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		body := generated.UpdateMyClearanceJSONRequestBody{Status: status}
+		body := generated.UpdateMyClearanceJSONRequestBody{Status: string(status)}
 
 		resp, rerr := s.client.genClient().UpdateMyClearanceWithResponse(ctx, clearanceID, body)
 		if rerr != nil {
@@ -313,7 +313,7 @@ func pendingClearancesParams(page string) *generated.GetClearancesParams {
 	return params
 }
 
-func validateClearanceStatus(status string) error {
+func validateClearanceStatus(status generated.ClearanceStatus) error {
 	if status != ClearanceApproved && status != ClearanceDenied {
 		return &Error{Code: CodeValidation, Message: fmt.Sprintf("clearance status must be %q or %q, got %q", ClearanceApproved, ClearanceDenied, status)}
 	}

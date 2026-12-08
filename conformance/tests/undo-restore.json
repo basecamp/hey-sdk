@@ -97,8 +97,8 @@
     "tags": ["topics", "undo-send", "retry", "max-attempts"]
   },
   {
-    "name": "RestoreEntry is sent again after a 503 and stops at its two attempts",
-    "description": "Restoring an entry that is not in the trash leaves it as it is, so the restore is safe to repeat: a 503 is answered with one resend, the operation's two attempts in all, under a client that would allow more.",
+    "name": "RestoreEntry is not sent again after a 503 under a client allowing retries",
+    "description": "HEY first sends a message Undo Send still holds for the entry, and a restored draft keeps its schedule, so a restore can put mail on its way. One whose outcome is unknown is never repeated: the operation's policy is one attempt, and a client's retry ceiling cannot raise it.",
     "operation": "RestoreEntry",
     "method": "PUT",
     "path": "/entries/{entryId}/status/active.json",
@@ -107,14 +107,149 @@
     "mockResponses": [
       { "status": 503 },
       { "status": 503 },
-      { "status": 303, "headers": { "Location": "/topics/9" } }
+      { "status": 302, "headers": { "Location": "/topics/9" } }
     ],
     "assertions": [
       { "type": "requestMethod", "expected": "PUT" },
       { "type": "requestPath", "expected": "/entries/77/status/active.json" },
-      { "type": "requestCount", "expected": 2 },
+      { "type": "requestCount", "expected": 1 },
       { "type": "statusCode", "expected": 503 }
     ],
-    "tags": ["entries", "retry", "idempotency", "max-attempts"]
+    "tags": ["entries", "retry", "max-attempts", "sdk-layer"]
+  },
+  {
+    "name": "Restoring an entry is HEY's redirect to its thread, not followed",
+    "description": "HEY answers a restore with a 302 to the entry's thread, /topics/{id}. The convenience takes that redirect as the restore and does not follow it.",
+    "operation": "RestoreEntry",
+    "method": "PUT",
+    "path": "/entries/{entryId}/status/active.json",
+    "pathParams": { "entryId": 77 },
+    "configOverrides": { "clientLayer": "hey" },
+    "mockResponses": [
+      { "status": 302, "headers": { "Location": "/topics/9", "X-Request-Id": "req-restore" } },
+      { "status": 200, "body": {} }
+    ],
+    "assertions": [
+      { "type": "requestCount", "expected": 1 },
+      { "type": "noError" }
+    ],
+    "tags": ["entries", "restore", "redirect", "sdk-layer"]
+  },
+  {
+    "name": "A restore redirected to the draft's editor restored nothing",
+    "description": "HEY sends a message Undo Send still holds before it changes the entry's status. When it cannot, it redirects to the draft's editor, /messages/{entryId}/edit, and restores nothing: an error with the redirect's status, not a restore.",
+    "operation": "RestoreEntry",
+    "method": "PUT",
+    "path": "/entries/{entryId}/status/active.json",
+    "pathParams": { "entryId": 77 },
+    "configOverrides": { "clientLayer": "hey" },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": { "Location": "/messages/77/edit", "X-Request-Id": "req-restore" }
+      },
+      { "status": 200, "body": {} }
+    ],
+    "assertions": [
+      { "type": "requestCount", "expected": 1 },
+      { "type": "statusCode", "expected": 302 },
+      { "type": "errorField", "path": "httpStatus", "expected": 302 },
+      { "type": "errorField", "path": "retryable", "expected": false },
+      { "type": "errorField", "path": "requestId", "expected": "req-restore" }
+    ],
+    "tags": ["entries", "restore", "redirect", "sdk-layer"]
+  },
+  {
+    "name": "A restore redirected to family reactivation restored nothing",
+    "description": "An account its family organizer has to reactivate is redirected to the family reactivation page whatever it asked, so nothing was restored: an error with the redirect's status.",
+    "operation": "RestoreEntry",
+    "method": "PUT",
+    "path": "/entries/{entryId}/status/active.json",
+    "pathParams": { "entryId": 77 },
+    "configOverrides": { "clientLayer": "hey" },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": { "Location": "/accounts/5/family_reactivations/new", "X-Request-Id": "req-restore" }
+      },
+      { "status": 200, "body": {} }
+    ],
+    "assertions": [
+      { "type": "requestCount", "expected": 1 },
+      { "type": "statusCode", "expected": 302 },
+      { "type": "errorField", "path": "httpStatus", "expected": 302 }
+    ],
+    "tags": ["entries", "restore", "redirect", "sdk-layer"]
+  },
+  {
+    "name": "RestoreEntry follows no redirect in the generated operation",
+    "description": "A restore's redirect says whether it went through, so the generated operation follows none: the 302 is an error carrying its status, the only request sent.",
+    "operation": "RestoreEntry",
+    "method": "PUT",
+    "path": "/entries/{entryId}/status/active.json",
+    "pathParams": { "entryId": 77 },
+    "mockResponses": [
+      { "status": 302, "headers": { "Location": "/topics/9" } },
+      { "status": 200, "body": {} }
+    ],
+    "assertions": [
+      { "type": "requestCount", "expected": 1 },
+      { "type": "statusCode", "expected": 302 }
+    ],
+    "tags": ["entries", "restore", "redirect"]
+  },
+  {
+    "name": "MarkEntrySpam is acknowledged by its 204 alone and follows no redirect",
+    "description": "HEY acknowledges a spam mark with a 204. A redirect, such as to the draft's editor when it could not send a message Undo Send holds, is no mark: an error carrying the redirect's status, not followed and not sent again.",
+    "operation": "MarkEntrySpam",
+    "method": "PUT",
+    "path": "/entries/{entryId}/status/spam.json",
+    "pathParams": { "entryId": 77 },
+    "configOverrides": { "maxRetries": 3 },
+    "mockResponses": [
+      { "status": 302, "headers": { "Location": "/messages/77/edit" } },
+      { "status": 204 }
+    ],
+    "assertions": [
+      { "type": "requestCount", "expected": 1 },
+      { "type": "statusCode", "expected": 302 }
+    ],
+    "tags": ["entries", "spam", "redirect"]
+  },
+  {
+    "name": "MarkEntrySpam is not sent again after a 503 under a client allowing retries",
+    "description": "A spam mark first sends a message Undo Send holds, so one whose outcome is unknown is never repeated.",
+    "operation": "MarkEntrySpam",
+    "method": "PUT",
+    "path": "/entries/{entryId}/status/spam.json",
+    "pathParams": { "entryId": 77 },
+    "configOverrides": { "maxRetries": 3 },
+    "mockResponses": [
+      { "status": 503 },
+      { "status": 204 }
+    ],
+    "assertions": [
+      { "type": "requestCount", "expected": 1 },
+      { "type": "statusCode", "expected": 503 }
+    ],
+    "tags": ["entries", "spam", "retry", "max-attempts"]
+  },
+  {
+    "name": "RestoreTopic is not sent again after a 503 under a client allowing retries",
+    "description": "A thread restored from the trash brings its drafts back with their schedules, so a scheduled one goes when it comes due. A restore whose outcome is unknown is never repeated.",
+    "operation": "RestoreTopic",
+    "method": "PUT",
+    "path": "/topics/{topicId}/status/active.json",
+    "pathParams": { "topicId": 9 },
+    "configOverrides": { "maxRetries": 3 },
+    "mockResponses": [
+      { "status": 503 },
+      { "status": 204 }
+    ],
+    "assertions": [
+      { "type": "requestCount", "expected": 1 },
+      { "type": "statusCode", "expected": 503 }
+    ],
+    "tags": ["topics", "retry", "max-attempts"]
   }
 ]

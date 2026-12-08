@@ -1883,13 +1883,14 @@ public enum Routes {
         params: [
             RouteParam(name: "entryId", role: .parent, kind: .int64),
         ],
-        idempotent: true,
+        idempotent: false,
         readonly: false,
         html: false,
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
     )
 
     /// `POST /postings/seen.json`
@@ -1961,7 +1962,7 @@ public enum Routes {
         params: [
             RouteParam(name: "topicId", role: .parent, kind: .int64),
         ],
-        idempotent: true,
+        idempotent: false,
         readonly: false,
         html: false,
         emptyOn: [],
@@ -2202,13 +2203,14 @@ public enum Routes {
         params: [
             RouteParam(name: "entryId", role: .parent, kind: .int64),
         ],
-        idempotent: true,
+        idempotent: false,
         readonly: false,
         html: false,
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
     )
 
     /// `PUT /topics/{topicId}/status/active.json`
@@ -2223,7 +2225,7 @@ public enum Routes {
         params: [
             RouteParam(name: "topicId", role: .parent, kind: .int64),
         ],
-        idempotent: true,
+        idempotent: false,
         readonly: false,
         html: false,
         emptyOn: [],

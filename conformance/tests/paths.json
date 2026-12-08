@@ -2355,7 +2355,7 @@
   },
   {
     "name": "RestoreEntry uses /entries/{entryId}/status/active.json path",
-    "description": "Verifies that RestoreEntry constructs the URL path /entries/{entryId}/status/active.json. HEY answers a restore with a 303 to the entry's topic and no body, and a generated operation follows it: the read of the thread is the second request.",
+    "description": "Verifies that RestoreEntry constructs the URL path /entries/{entryId}/status/active.json. HEY answers a restore with a 302 to the entry's thread and no body, which the generated operation follows no further: the 302 is an error carrying its status, and the only request sent.",
     "operation": "RestoreEntry",
     "method": "PUT",
     "path": "/entries/{entryId}/status/active.json",
@@ -2364,7 +2364,7 @@
     },
     "mockResponses": [
       {
-        "status": 303,
+        "status": 302,
         "headers": {
           "Location": "/topics/456"
         }
@@ -2385,10 +2385,11 @@
       },
       {
         "type": "requestCount",
-        "expected": 2
+        "expected": 1
       },
       {
-        "type": "noError"
+        "type": "statusCode",
+        "expected": 302
       }
     ],
     "tags": [

@@ -1,5 +1,8 @@
-//! Replying to an entry, delivered or kept as a draft.
+//! Replying to an entry, delivered or kept as a draft, and restoring one.
 
+use url::Url;
+
+use crate::client::Response;
 use crate::error::Error;
 use crate::generated::routes;
 use crate::generated::types::{CreateReplyRequestContent, ReplyMessagePayload, SentMessage};
@@ -72,6 +75,55 @@ impl Entries<'_> {
         entry_id_from_location(&response)
     }
 
+    /// Restores an entry: active again if it was ever sent or received, a draft otherwise,
+    /// whatever status it is in. Only the entry's status changes, never its topic's: a
+    /// draft that was its topic's only entry is restored with `Topics::restore`, which
+    /// brings back the topic and the draft together.
+    ///
+    /// HEY first sends on an entry Undo Send still holds, as before every entry status
+    /// change, so this calls no send back ([`crate::services::topics::Topics::undo_topic_send`]
+    /// does), and a restored draft keeps its schedule. It is never sent twice.
+    ///
+    /// HEY answers a restore with a redirect to the entry's thread, `/topics/{id}`, which
+    /// this takes as the answer rather than follow, and answers the thread
+    /// ([`restored_topic_id`]). Any other redirect is HEY restoring nothing, an
+    /// [`crate::ErrorCode::Api`] error whose `http_status` is the redirect's: one to the
+    /// draft's editor when it could not hand a held message to delivery (the message is
+    /// still held), one to the family reactivation page when the account's family organizer
+    /// has to reactivate it.
+    ///
+    /// The generated [`Entries::restore`] follows no redirect, so every answer HEY gives it
+    /// is an error carrying the 3xx, a restore's included.
+    pub async fn restore_entry(&self, entry_id: i64) -> Result<i64, Error> {
+        let mut operation = self
+            .client()
+            .operation(&routes::RESTORE_ENTRY, &[&entry_id]);
+        operation.resource_id(entry_id);
+        operation.take_refused_redirect();
+        // The redirect is made the error inside the operation, so the hooks hear the error
+        // the caller gets.
+        operation.quiet();
+        let info = operation.info.clone();
+        self.client()
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    let response = self.client().execute(operation).await?;
+                    match location(&response).and_then(restored_topic_id) {
+                        Some(topic_id) => Ok(topic_id),
+                        None => Err(entry_write_redirected(
+                            &response,
+                            entry_id,
+                            true,
+                            "restored",
+                            "HEY answered with a redirect that is not the entry's thread, so nothing is known to be restored",
+                        )),
+                    }
+                }),
+            )
+            .await
+    }
+
     async fn sender_for(&self, reply: &ReplyContent) -> Result<i64, Error> {
         if reply.acting_sender_id == 0 {
             self.client().default_sender_id().await
@@ -79,6 +131,73 @@ impl Entries<'_> {
             Ok(reply.acting_sender_id)
         }
     }
+}
+
+/// The thread a restore's redirect names, for a caller holding that `Location`:
+/// `/topics/{id}`, the thread alone, is a restore, and anything else is not. A thread with a
+/// draft expanded in it (`?expanded_draft=`) is where HEY sends a draft it could not send.
+pub fn restored_topic_id(location: &str) -> Option<i64> {
+    let target = against_any_origin(location)?;
+    if target
+        .query_pairs()
+        .any(|(name, _)| name == "expanded_draft")
+    {
+        return None;
+    }
+    match segments(&target).as_slice() {
+        ["topics", id] => id.parse().ok().filter(|id| *id > 0),
+        _ => None,
+    }
+}
+
+/// The `Location` of a redirect HEY answered with; none for any other answer.
+fn location(response: &Response) -> Option<&str> {
+    if response.status.is_redirection() {
+        response.header("location")
+    } else {
+        None
+    }
+}
+
+/// The error for a redirect HEY answered an entry write with in place of making it.
+/// `flushes` says the write first sends what Undo Send holds, so a redirect to the draft's
+/// editor is that send failing; `done` says in the past tense what the write would have
+/// done, and `otherwise` is the message for a redirect with no reading. The redirect's own
+/// status is the error's, and the `Location` is not quoted.
+pub(crate) fn entry_write_redirected(
+    response: &Response,
+    entry_id: i64,
+    flushes: bool,
+    done: &str,
+    otherwise: &str,
+) -> Error {
+    let target = location(response).and_then(against_any_origin);
+    let parts = target.as_ref().map(segments).unwrap_or_default();
+    let entry = entry_id.to_string();
+    let message = match parts.as_slice() {
+        ["messages", id, "edit"] if flushes && *id == entry => format!(
+            "HEY could not send the message Undo Send holds for entry {entry_id}, so nothing was {done}; the message is still held"
+        ),
+        ["accounts", _, "family_reactivations", "new"] => format!(
+            "the account is inactive until its family organizer reactivates it, so nothing was {done}"
+        ),
+        _ => otherwise.to_string(),
+    };
+    let error = Error::api(response.status.as_u16(), message);
+    match response.header("x-request-id") {
+        Some(request_id) => error.with_request_id(request_id),
+        None => error,
+    }
+}
+
+/// A `Location`, often a path rather than a whole URL, read against a base that stands for
+/// wherever it came from: only its path and query are looked at.
+fn against_any_origin(location: &str) -> Option<Url> {
+    Url::parse("https://hey.invalid/").ok()?.join(location).ok()
+}
+
+fn segments(target: &Url) -> Vec<&str> {
+    target.path().trim_matches('/').split('/').collect()
 }
 
 fn reply_payload(reply: &ReplyContent) -> ReplyMessagePayload {
@@ -248,6 +367,179 @@ mod tests {
             .unwrap();
 
         assert_eq!(sent, SentMessage::default());
+    }
+
+    async fn redirecting(server: &MockServer, verb: &str, at: &str, status: u16, location: &str) {
+        Mock::given(method(verb))
+            .and(path(at.to_string()))
+            .respond_with(ResponseTemplate::new(status).insert_header("Location", location))
+            .mount(server)
+            .await;
+        // A followed redirect would land here and read as a success.
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+            .mount(server)
+            .await;
+    }
+
+    // Capturing redirects is not taking the redirect of a route that follows none: a token
+    // route's 302 stays its error however the caller asked.
+    #[tokio::test]
+    async fn a_captured_redirect_on_a_token_route_is_still_its_error() {
+        let server = MockServer::start().await;
+        redirecting(&server, "DELETE", "/oauth/tokens.json", 302, "/topics/9").await;
+        let client = client(&server);
+        let mut operation = client.operation(&crate::routes::REVOKE_TOKEN, &[]);
+        operation.capture_redirects();
+
+        let error = client.execute(operation).await.unwrap_err();
+
+        assert_eq!(error.http_status(), Some(302));
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn restore_entry_answers_the_thread_it_redirects_to() {
+        for status in [302, 303] {
+            let server = MockServer::start().await;
+            redirecting(
+                &server,
+                "PUT",
+                "/entries/77/status/active.json",
+                status,
+                "/topics/9",
+            )
+            .await;
+
+            let topic_id = client(&server).entries().restore_entry(77).await.unwrap();
+
+            assert_eq!(topic_id, 9);
+            assert_eq!(server.received_requests().await.unwrap().len(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn restore_entry_tells_a_redirect_that_restored_nothing() {
+        for (location, says) in [
+            (
+                "/messages/77/edit",
+                "could not send the message Undo Send holds",
+            ),
+            ("/topics/9?expanded_draft=77", "not the entry's thread"),
+            ("/accounts/5/family_reactivations/new", "family organizer"),
+            ("/somewhere/else", "not the entry's thread"),
+        ] {
+            let server = MockServer::start().await;
+            redirecting(
+                &server,
+                "PUT",
+                "/entries/77/status/active.json",
+                302,
+                location,
+            )
+            .await;
+
+            let error = client(&server)
+                .entries()
+                .restore_entry(77)
+                .await
+                .unwrap_err();
+
+            assert_eq!(error.code(), ErrorCode::Api, "{location}");
+            assert_eq!(error.http_status(), Some(302), "{location}");
+            assert!(error.to_string().contains(says), "{location}: {error}");
+            assert!(!error.to_string().contains(location), "{location}: {error}");
+            assert_eq!(
+                server.received_requests().await.unwrap().len(),
+                1,
+                "{location}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn restore_entry_neither_follows_nor_resends_a_307() {
+        let server = MockServer::start().await;
+        redirecting(
+            &server,
+            "PUT",
+            "/entries/77/status/active.json",
+            307,
+            "/topics/9",
+        )
+        .await;
+
+        let error = client(&server)
+            .entries()
+            .restore_entry(77)
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.http_status(), Some(307));
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn mark_spam_takes_a_redirect_as_no_mark() {
+        let server = MockServer::start().await;
+        redirecting(
+            &server,
+            "PUT",
+            "/entries/77/status/spam.json",
+            302,
+            "/messages/77/edit",
+        )
+        .await;
+
+        let error = client(&server).entries().mark_spam(77).await.unwrap_err();
+
+        assert_eq!(error.http_status(), Some(302));
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn spam_restore_and_ham_are_not_resent_after_a_failure() {
+        let server = MockServer::start().await;
+        Mock::given(method("PUT"))
+            .respond_with(ResponseTemplate::new(503))
+            .mount(&server)
+            .await;
+        let client = Client::builder(Config::default().with_base_url(server.uri()))
+            .token_provider(StaticTokenProvider::new("t"))
+            .max_retries(3)
+            .build()
+            .unwrap();
+
+        client.entries().mark_spam(77).await.unwrap_err();
+        client.entries().restore_entry(77).await.unwrap_err();
+        client.topics().mark_ham(9).await.unwrap_err();
+
+        assert_eq!(server.received_requests().await.unwrap().len(), 3);
+    }
+
+    #[test]
+    fn restored_topic_id_reads_the_thread_alone() {
+        for (location, want) in [
+            ("/topics/9", 9),
+            ("https://app.hey.com/topics/9", 9),
+            ("/topics/9/", 9),
+            ("/topics/9?notice=Restored", 9),
+        ] {
+            assert_eq!(restored_topic_id(location), Some(want), "{location}");
+        }
+        for location in [
+            "",
+            "/topics",
+            "/topics/0",
+            "/topics/-1",
+            "/topics/abc",
+            "/topics/9/entries",
+            "/topics/9?expanded_draft=77",
+            "/messages/77/edit",
+            "/accounts/5/family_reactivations/new",
+        ] {
+            assert_eq!(restored_topic_id(location), None, "{location}");
+        }
     }
 
     fn prefilled_reply() -> ReplyContent {

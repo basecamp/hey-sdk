@@ -2,6 +2,7 @@ package hey
 
 import (
 	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,6 +26,30 @@ type Config struct {
 	// certificate to get, such as one reached over a private network. Credentials then go
 	// to it unencrypted, and only to it: any other endpoint must still be HTTPS.
 	AllowPlainHTTP bool `json:"allow_plain_http"`
+}
+
+// Validate reports a Config NewClient would refuse, as a usage error, so a caller holding a
+// base URL from a flag or a file can refuse it before building the client rather than
+// recover NewClient's panic. A base URL is https, or http on this machine or with
+// AllowPlainHTTP; any other scheme, localhost's included, is refused. An empty base URL is
+// left to NewClient, which builds a client with none.
+func (c *Config) Validate() error {
+	if c == nil {
+		return ErrUsage("hey: a client needs a Config")
+	}
+	if c.BaseURL == "" {
+		return nil
+	}
+	if u, err := url.Parse(c.BaseURL); err != nil || u.Hostname() == "" ||
+		(!strings.EqualFold(u.Scheme, "https") && !strings.EqualFold(u.Scheme, "http")) {
+		return ErrUsageHint("hey: base URL must be an https URL: "+describeOrigin(c.BaseURL),
+			"http is taken on this machine, or anywhere with AllowPlainHTTP")
+	}
+	if err := c.RequireSecureEndpoint(c.BaseURL); err != nil {
+		return ErrUsageHint("hey: base URL must use HTTPS: "+describeOrigin(c.BaseURL),
+			"plain http is taken on this machine, or anywhere with AllowPlainHTTP")
+	}
+	return nil
 }
 
 // RequireSecureEndpoint is the package's RequireSecureEndpoint letting plain HTTP through to

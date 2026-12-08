@@ -33,6 +33,11 @@ pub struct Operation {
     pub(crate) json_suffix: bool,
     pub(crate) no_cache: bool,
     pub(crate) capture_redirects: bool,
+    /// Captures a redirect even on a route that follows none, whose 3xx is otherwise its
+    /// error: only a convenience that reads where the route's redirect points sets it
+    /// ([`Operation::take_refused_redirect`]). [`Operation::capture_redirects`] alone leaves
+    /// that refusal standing.
+    pub(crate) takes_refused_redirect: bool,
     /// One request inside another operation rather than an operation of its own. See
     /// [`Operation::quiet`].
     pub(crate) quiet: bool,
@@ -107,6 +112,7 @@ impl Operation {
             json_suffix: !route.html,
             no_cache: false,
             capture_redirects: false,
+            takes_refused_redirect: false,
             quiet: false,
         }
     }
@@ -139,6 +145,7 @@ impl Operation {
             json_suffix: true,
             no_cache: false,
             capture_redirects: false,
+            takes_refused_redirect: false,
             quiet: false,
         }
     }
@@ -277,6 +284,14 @@ impl Operation {
     pub fn capture_redirects(&mut self) -> &mut Operation {
         self.capture_redirects = true;
         self.empty_on = REDIRECTS;
+        self
+    }
+
+    /// Captures the 302 or 303 of a route that follows no redirect, for a convenience that
+    /// answers by where it points (`RestoreEntry`'s thread).
+    pub(crate) fn take_refused_redirect(&mut self) -> &mut Operation {
+        self.capture_redirects();
+        self.takes_refused_redirect = true;
         self
     }
 

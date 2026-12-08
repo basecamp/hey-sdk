@@ -289,9 +289,15 @@ func (s *MessagesService) CreateDraft(ctx context.Context, draft DraftContent) (
 // UpdateDraft revises a draft in place from the whole of draft: the subject, the body
 // and the recipients are replaced with what is sent (empty recipients remove them),
 // and the scheduled delivery is rewritten too — a nil Schedule clears one already set.
-// A trashed draft is silently restored by the revision. Start draft from
+// A trashed draft that was never sent is restored by the revision. Start draft from
 // DraftContentFromEdit(GetEdit(…)) so what isn't being changed, the sending identity
 // included, is sent back as it was.
+//
+// HEY answers a saved draft with a 204 alone. An entry that is no longer a draft it can
+// revise is answered otherwise, and nothing is saved: one sent and since trashed is
+// redirected to where it was, which is an API error whose HTTPStatus is the redirect's,
+// and the redirect is not followed; one sent and still active, or held by Undo Send, is a
+// 422 saying it was already sent.
 func (s *MessagesService) UpdateDraft(ctx context.Context, entryID int64, draft DraftContent) error {
 	op := OperationInfo{
 		Service: "Messages", Operation: "UpdateMessage",
@@ -310,12 +316,30 @@ func (s *MessagesService) UpdateDraft(ctx context.Context, entryID int64, draft 
 			Entry:          draftEntryPayload(draft),
 		}
 
-		resp, rerr := s.client.genClient().UpdateMessageWithResponse(ctx, entryID, body)
+		// The raw request, so a redirect is the answer rather than a page read in its place:
+		// followed, one to the thread of a message sent and since trashed reads as a 200.
+		resp, rerr := s.client.genClient().UpdateMessage(contextWithRedirectAsAnswer(ctx), entryID, body)
 		if rerr != nil {
 			return rerr
 		}
+		if location, redirected := redirectAnswer(resp); redirected {
+			_ = resp.Body.Close()
+			return entryWriteRedirected(resp, location, entryID, false, "saved",
+				fmt.Sprintf("HEY did not save the draft: entry %d is not a draft it can revise (a message sent and since trashed)", entryID))
+		}
+		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			// Any other redirect saved nothing either, and its body, which could break off
+			// mid-read and take the status with it, is no part of the answer.
+			_ = resp.Body.Close()
+			return entryWriteRedirected(resp, resp.Header.Get("Location"), entryID, false, "saved",
+				fmt.Sprintf("HEY did not save the draft: it answered with a redirect (%d)", resp.StatusCode))
+		}
+		parsed, perr := generated.ParseUpdateMessageResponse(resp)
+		if perr != nil {
+			return perr
+		}
 		// A 422 answers with HEY's reasons (CheckResponse).
-		return CheckResponse(resp.HTTPResponse)
+		return CheckResponse(parsed.HTTPResponse)
 	})
 }
 

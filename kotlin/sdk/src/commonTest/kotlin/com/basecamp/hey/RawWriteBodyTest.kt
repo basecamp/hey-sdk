@@ -1,5 +1,7 @@
 package com.basecamp.hey
 
+import com.basecamp.hey.generated.messages
+import com.basecamp.hey.services.DraftContent
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
@@ -108,6 +110,40 @@ class RawWriteBodyTest {
             assertEquals(200, answer.status)
             assertEquals("", answer.body)
             assertNotNull(answer.bodyError)
+            assertEquals(1, hey.requests.load())
+        } finally {
+            client.close()
+        }
+    }
+
+    // An error body cut short is still its status's error: a 404 or a 422 must not read as
+    // the connection dropping.
+    @Test
+    fun anErrorWhoseBodyBreaksKeepsItsStatus() = runTest {
+        for (status in listOf(404, 422, 500)) {
+            val hey = BrokenAnswer(status)
+            val client = hey.client()
+            try {
+                val error = assertFailsWith<HeyException> { client.execute(client.request(Method.GET, "/topics/1")) }
+                assertEquals(status, error.httpStatus, "$status: $error")
+                assertFalse(error is HeyException.Network, "$status: $error")
+                assertFalse(error.responseTooLarge, "$status: a lost body is not one refused for its size")
+            } finally {
+                client.close()
+            }
+        }
+    }
+
+    @Test
+    fun aDraftRevisionRedirectWhoseBodyBreaksKeepsItsStatus() = runTest {
+        val hey = BrokenAnswer(307)
+        val client = hey.client()
+        try {
+            val error = assertFailsWith<HeyException> {
+                client.messages.updateDraft(77, DraftContent(subject = "s", content = "c", actingSenderId = 5))
+            }
+            assertEquals(307, error.httpStatus, "$error")
+            assertFalse(error is HeyException.Network, "$error")
             assertEquals(1, hey.requests.load())
         } finally {
             client.close()

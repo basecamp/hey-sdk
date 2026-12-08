@@ -8,12 +8,13 @@ import (
 	"github.com/basecamp/hey-sdk/go/pkg/generated"
 )
 
-// TimeFormat is the clock HEY renders times in.
-type TimeFormat string
+// TimeFormat is the clock HEY renders times in: the generated type itself, so a value read
+// off a generated model (TimeFormatPreference.TimeFormat) is one, with no conversion.
+type TimeFormat = generated.TimeFormat
 
 const (
-	TimeFormatTwelveHour     TimeFormat = "twelve_hour"
-	TimeFormatTwentyFourHour TimeFormat = "twenty_four_hour"
+	TimeFormatTwelveHour     = generated.TimeFormatTwelveHour
+	TimeFormatTwentyFourHour = generated.TimeFormatTwentyFourHour
 )
 
 // IdentityService handles identity and navigation operations.
@@ -94,7 +95,7 @@ func (s *IdentityService) UpdateTimeFormat(ctx context.Context, format TimeForma
 		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
 			return cerr
 		}
-		result = TimeFormat(resp.JSON200.TimeFormat)
+		result = resp.JSON200.TimeFormat
 		return nil
 	})
 	return result, err

@@ -1895,13 +1895,14 @@ object Routes {
         params = listOf(
             RouteParam("entryId", ParamRole.PARENT, ParamKind.INT64),
         ),
-        idempotent = true,
+        idempotent = false,
         readonly = false,
         html = false,
         emptyOn = emptyList(),
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
     )
 
     /** `POST /postings/seen.json` */
@@ -1973,7 +1974,7 @@ object Routes {
         params = listOf(
             RouteParam("topicId", ParamRole.PARENT, ParamKind.INT64),
         ),
-        idempotent = true,
+        idempotent = false,
         readonly = false,
         html = false,
         emptyOn = emptyList(),
@@ -2214,13 +2215,14 @@ object Routes {
         params = listOf(
             RouteParam("entryId", ParamRole.PARENT, ParamKind.INT64),
         ),
-        idempotent = true,
+        idempotent = false,
         readonly = false,
         html = false,
         emptyOn = emptyList(),
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
     )
 
     /** `PUT /topics/{topicId}/status/active.json` */
@@ -2235,7 +2237,7 @@ object Routes {
         params = listOf(
             RouteParam("topicId", ParamRole.PARENT, ParamKind.INT64),
         ),
-        idempotent = true,
+        idempotent = false,
         readonly = false,
         html = false,
         emptyOn = emptyList(),

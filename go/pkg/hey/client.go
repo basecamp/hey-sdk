@@ -323,10 +323,11 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 		}
 	}
 
-	if c.cfg.BaseURL != "" {
-		if err := c.cfg.RequireSecureEndpoint(c.cfg.BaseURL); err != nil {
-			panic("hey: base URL must use HTTPS: " + c.cfg.BaseURL)
-		}
+	// A base URL NewClient cannot use is a programming error here, as an option out of
+	// range is; the panic's value is the *Error Config.Validate returns, a usage error, so
+	// a caller taking the URL from a user checks it with Validate first.
+	if err := c.cfg.Validate(); err != nil {
+		panic(err)
 	}
 	if c.httpOpts.Timeout <= 0 {
 		panic("hey: timeout must be positive")

@@ -160,7 +160,17 @@ public final class TopicsService: BaseService, @unchecked Sendable {
         return try await client.sendPage(operation)
     }
 
-    /// Mark a spam topic as ham. Every other spam topic from the same sender is hammed too.
+    /// Mark a topic as not spam. HEY makes the thread active from whatever status it is in, the
+    /// trash included, approves its sender for everyone who can see it, and releases every other
+    /// spam thread from that sender that the caller can see. A thread already active is left as
+    /// it is. Marking a thread that was spam can also excuse its sender from the mail-analysis
+    /// warnings this message raised, so later mail from them is not flagged the same way.
+    ///
+    /// Open-world: a thread brought out of the trash can hold a draft scheduled to send, which
+    /// HEY holds back only while its thread is in the trash, so the draft goes when it comes
+    /// due. Not resent after a failure, as no open-world write is. Not destructive: marking the
+    /// thread spam again (MarkEntrySpam) puts it back, and screening the sender out reverses the
+    /// approval.
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
@@ -197,7 +207,12 @@ public final class TopicsService: BaseService, @unchecked Sendable {
         return try await client.sendVoid(operation)
     }
 
-    /// Restore a topic from the trash or the catch-all
+    /// Restore a topic from the trash or the catch-all. The entries trashed with it come back
+    /// too, a draft among them as a draft.
+    ///
+    /// Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
+    /// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
+    /// failure, as no open-world write is.
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
@@ -227,7 +242,9 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// the message: the caller's last delayed entry on the topic, which need not be the one a
     /// caller has in mind when two were sent to one thread within the delay. A reply that broke
     /// out into a thread of its own is called back on that thread, the one SentMessage's
-    /// topic_id names, and returns to the thread it answered.
+    /// topic_id names. It goes back to the thread it answered while the caller can still see that
+    /// thread, and the breakout thread is deleted once that leaves it empty; otherwise it stays a
+    /// draft on the breakout thread.
     ///
     /// HEY answers a success with a redirect and no body, 303 to the draft: /messages/{entryId}/edit
     /// for a new message, /topics/{topicId}?expanded_draft={entryId} for a reply. That Location

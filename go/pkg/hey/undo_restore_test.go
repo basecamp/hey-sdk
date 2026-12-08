@@ -214,16 +214,21 @@ func TestPutFormCapturesTheRedirect(t *testing.T) {
 // sent again somewhere else: the hop is not taken, and it is an error with that status,
 // never an undo or a restore reported as done that reached nowhere.
 func TestRedirectAsAnswerTakesOnlyACompletedWritesRedirect(t *testing.T) {
-	writes := map[string]func(*Client) (int64, error){
-		"undo": func(c *Client) (int64, error) { return c.Topics().UndoSend(context.Background(), 9) },
-		"restore": func(c *Client) (int64, error) {
-			return 0, c.Entries().Restore(context.Background(), 77)
-		},
+	type write struct {
+		send     func(*Client) (int64, error)
+		location string // where HEY sends the write it made
 	}
-	for name, write := range writes {
+	writes := map[string]write{
+		"undo": {func(c *Client) (int64, error) { return c.Topics().UndoSend(context.Background(), 9) }, "/messages/77/edit"},
+		"restore": {func(c *Client) (int64, error) {
+			return 0, c.Entries().Restore(context.Background(), 77)
+		}, "/topics/9"},
+	}
+	for name, w := range writes {
+		write, location := w.send, w.location
 		for _, status := range []int{http.StatusFound, http.StatusSeeOther} {
 			client, requests := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Location", "/messages/77/edit")
+				w.Header().Set("Location", location)
 				w.WriteHeader(status)
 			})
 			if _, err := write(client); err != nil {
@@ -235,7 +240,7 @@ func TestRedirectAsAnswerTakesOnlyACompletedWritesRedirect(t *testing.T) {
 		}
 		for _, status := range []int{http.StatusMovedPermanently, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
 			client, requests := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Location", "/messages/77/edit")
+				w.Header().Set("Location", location)
 				w.WriteHeader(status)
 			})
 			entryID, err := write(client)
@@ -317,5 +322,219 @@ func assertRefusedNotFound(t *testing.T, name string, err error) {
 	var apiErr *Error
 	if !errors.As(err, &apiErr) || apiErr.HTTPStatus != http.StatusNotFound {
 		t.Errorf("%s: err = %v, want the 404 it answered", name, err)
+	}
+}
+
+// HEY restores an entry and redirects to its thread, and only that redirect is the
+// restore: it answers others when it restored nothing, and none is followed.
+func TestEntriesService_RestoreTellsARestoreFromARedirectThatIsNot(t *testing.T) {
+	for _, tc := range []struct {
+		name, location, says string
+	}{
+		{"a held message HEY could not send", "/messages/77/edit", "could not send the message Undo Send holds"},
+		{"a held reply HEY could not send", "/topics/9?expanded_draft=77", "not the entry's thread"},
+		{"an account waiting on its family organizer", "/accounts/5/family_reactivations/new", "family organizer"},
+		{"anywhere else", "/somewhere/else", "not the entry's thread"},
+		{"another entry's thread entry", "/topics/9/entries/77", "not the entry's thread"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, requests := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Location", tc.location)
+				w.WriteHeader(http.StatusFound)
+			})
+			err := client.Entries().Restore(context.Background(), 77)
+			if err == nil {
+				t.Fatal("expected an error: nothing was restored")
+			}
+			apiErr := AsError(err)
+			if apiErr.Code != CodeAPI || apiErr.HTTPStatus != http.StatusFound {
+				t.Errorf("expected an API error with the 302's status, got %+v", apiErr)
+			}
+			if !strings.Contains(apiErr.Message, tc.says) {
+				t.Errorf("expected the message to say %q, got %q", tc.says, apiErr.Message)
+			}
+			if strings.Contains(apiErr.Message, tc.location) {
+				t.Errorf("expected the message not to quote the Location, got %q", apiErr.Message)
+			}
+			if got := requests.Load(); got != 1 {
+				t.Errorf("expected the redirect not to be followed or resent, got %d requests", got)
+			}
+		})
+	}
+}
+
+func TestRestoredTopicID(t *testing.T) {
+	for location, want := range map[string]int64{
+		"/topics/9":                      9,
+		"https://app.hey.com/topics/9":   9,
+		"https://app.hey.com/topics/9/":  9,
+		"/topics/9?notice=Restored":      9,
+		"https://app.hey.com/topics/9#x": 9,
+	} {
+		if got, ok := RestoredTopicID(location); !ok || got != want {
+			t.Errorf("RestoredTopicID(%q) = %d, %v; want %d", location, got, ok, want)
+		}
+	}
+	for _, location := range []string{
+		"", "/topics", "/topics/0", "/topics/-1", "/topics/abc", "/topics/9/entries",
+		"/topics/9?expanded_draft=77", "/messages/77/edit", "/accounts/5/family_reactivations/new",
+		"not a url at all: %",
+	} {
+		if got, ok := RestoredTopicID(location); ok {
+			t.Errorf("RestoredTopicID(%q) = %d, want no thread", location, got)
+		}
+	}
+}
+
+// HEY acknowledges a spam mark with a 204 alone. A redirect is HEY marking nothing: one to
+// the draft's editor when it could not send a held message, one to the family reactivation
+// page. Neither is followed, and both are errors carrying the redirect's status.
+func TestEntriesService_MarkSpamTakesOnlyTheAcknowledgement(t *testing.T) {
+	var method, path string
+	client, requests := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
+		method, path = r.Method, r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	})
+	if err := client.Entries().MarkSpam(context.Background(), 77); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if method != http.MethodPut || path != "/entries/77/status/spam.json" {
+		t.Errorf("expected PUT /entries/77/status/spam.json, got %s %s", method, path)
+	}
+	if got := requests.Load(); got != 1 {
+		t.Errorf("expected one request, got %d", got)
+	}
+
+	for location, says := range map[string]string{
+		"/messages/77/edit":                    "could not send the message Undo Send holds",
+		"/accounts/5/family_reactivations/new": "family organizer",
+		"/":                                    "rather than marking",
+	} {
+		for _, status := range []int{http.StatusFound, http.StatusSeeOther} {
+			client, requests := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet {
+					w.WriteHeader(http.StatusOK)
+					return
+				}
+				w.Header().Set("Location", location)
+				w.WriteHeader(status)
+			})
+			err := client.Entries().MarkSpam(context.Background(), 77)
+			if err == nil {
+				t.Fatalf("%s %d: expected an error, not a mark", location, status)
+			}
+			if apiErr := AsError(err); apiErr.HTTPStatus != status || !strings.Contains(apiErr.Message, says) {
+				t.Errorf("%s %d: expected status %d saying %q, got %+v", location, status, status, says, apiErr)
+			}
+			if got := requests.Load(); got != 1 {
+				t.Errorf("%s %d: expected the redirect not followed or resent, got %d requests", location, status, got)
+			}
+		}
+	}
+}
+
+// Marking spam or restoring can send what Undo Send holds, so a failure is not sent again.
+func TestEntriesService_SpamAndRestoreAreNotResentAfterAFailure(t *testing.T) {
+	for name, send := range map[string]func(*Client) error{
+		"spam":    func(c *Client) error { return c.Entries().MarkSpam(context.Background(), 77) },
+		"restore": func(c *Client) error { return c.Entries().Restore(context.Background(), 77) },
+		"ham":     func(c *Client) error { return c.Topics().MarkHam(context.Background(), 9) },
+	} {
+		client, requests := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		})
+		if err := send(client); err == nil {
+			t.Fatalf("%s: expected the 503 to surface", name)
+		}
+		if got := requests.Load(); got != 1 {
+			t.Errorf("%s: expected one request, got %d", name, got)
+		}
+	}
+}
+
+// HEY saves a draft with a 204. An entry sent and since trashed is redirected to where it
+// was, saving nothing; followed, the redirect read as a 200 and the save as done.
+func TestMessagesService_UpdateDraftRedirectIsNotASave(t *testing.T) {
+	// A 307 or 308 HEY never sends here is no save either, and its body is not read.
+	for _, status := range []int{http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		client, requests := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet {
+				w.Header().Set("Content-Type", "text/html")
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			w.Header().Set("Location", "/topics/9")
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Content-Length", "100")
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte("{"))
+		})
+		err := client.Messages().UpdateDraft(context.Background(), 77, DraftContent{Subject: "s", Content: "c", ActingSenderID: 5})
+		if err == nil {
+			t.Fatalf("%d: expected an error, not a save", status)
+		}
+		if apiErr := AsError(err); apiErr.HTTPStatus != status || !strings.Contains(apiErr.Message, "did not save") {
+			t.Errorf("%d: expected status %d saying it did not save, got %+v", status, status, apiErr)
+		}
+		if got := requests.Load(); got != 1 {
+			t.Errorf("%d: expected the redirect not followed, got %d requests", status, got)
+		}
+	}
+
+	client, _ := redirectingServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", "/messages/77/edit")
+		w.WriteHeader(http.StatusNoContent)
+	})
+	if err := client.Messages().UpdateDraft(context.Background(), 77, DraftContent{Subject: "s", Content: "c", ActingSenderID: 5}); err != nil {
+		t.Errorf("expected the 204 to be the save, got %v", err)
+	}
+}
+
+// brokenError answers status with a JSON body cut off: it promises more bytes than it
+// sends and drops the connection.
+func brokenError(t *testing.T, status int) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Length", "100")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"error":`))
+		// Flushed first, so the client reads the start of the body before the connection
+		// drops: a hijack discards what is still buffered.
+		flusher, ok := w.(http.Flusher)
+		if !ok {
+			t.Error("the fixture cannot flush the partial body")
+			return
+		}
+		flusher.Flush()
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Errorf("the fixture cannot drop the connection: %v", err)
+			return
+		}
+		_ = conn.Close()
+	}
+}
+
+// An error body cut short is still its status's error: a 404 or a 401 must not read as a
+// network failure.
+func TestACutShortErrorBodyKeepsItsStatus(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		code   string
+	}{
+		{http.StatusNotFound, CodeNotFound},
+		{http.StatusUnauthorized, CodeAuth},
+		{http.StatusUnprocessableEntity, CodeValidation},
+	} {
+		client, _ := redirectingServer(t, brokenError(t, tc.status))
+		err := client.Entries().Restore(context.Background(), 77)
+		var apiErr *Error
+		if !errors.As(err, &apiErr) || apiErr.HTTPStatus != tc.status || apiErr.Code != tc.code {
+			t.Errorf("%d: expected a %s error with its status, got %v", tc.status, tc.code, err)
+		}
+		_, err = client.Topics().Get(context.Background(), 9)
+		if !errors.As(err, &apiErr) || apiErr.HTTPStatus != tc.status {
+			t.Errorf("%d: expected a read to keep its status too, got %v", tc.status, err)
+		}
 	}
 }

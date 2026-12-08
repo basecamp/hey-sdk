@@ -62,11 +62,11 @@ Unqualified Rust names are conveniences; `gen` marks a generated method.
 | Clearances.Screened / ScreenedPage / Rescreen | GetMyClearances / UpdateMyClearance | `screened` / `screened_page` / `rescreen` | |
 | Messages.Get / GetEdit | GetMessage / GetMessageEdit | gen | |
 | Messages.Create | CreateMessage | `send(&MessageContent)` | Rust adds an optional `acting_sender_id`; both answer the `SentMessage`, and neither fails a delivery over an answer it cannot read |
-| Messages.CreateDraft / UpdateDraft / SendDraft | CreateMessage / UpdateMessage | `create_draft` / `update_draft` / `send_draft` | neither resends; Go parses 422 `errors[]` itself, Rust maps 422 to `Validation` with the server message |
+| Messages.CreateDraft / UpdateDraft / SendDraft | CreateMessage / UpdateMessage | `create_draft` / `update_draft` / `send_draft` | neither resends; Go parses 422 `errors[]` itself, Rust maps 422 to `Validation` with the server message. Both take an UpdateDraft redirect (a trashed sent entry) as no save, an API error carrying its status, and follow none |
 | Entries.ListDrafts / ListDraftsPage | ListDrafts | gen `list_drafts` → `Page` | |
 | Entries.CreateReply / CreateReplyDraft | CreateReply | `reply` / `reply_draft` | a reply refuses no recipients in both; a draft may have none |
-| Entries.MarkSpam / DeleteDraft / NewReply / NewForward | same ids | gen | |
-| Entries.Restore | RestoreEntry | gen `restore` | Go takes HEY's 303 as the answer; Rust follows it and reads the thread |
+| Entries.MarkSpam / DeleteDraft / NewReply / NewForward | same ids | gen | MarkEntrySpam follows no redirect and is sent once: its 204 is the mark, a redirect an API error with its status |
+| Entries.Restore | RestoreEntry | `restore_entry` → `i64` | both take a redirect to the entry's thread as the restore without following it, and any other redirect (the draft's editor, family reactivation) as an API error with its status; Rust answers the thread (`restored_topic_id`, Go `hey.RestoredTopicID`), Go nil. Neither resends. gen `restore` errors on every redirect |
 | Calendars.List / GetRecordings / GetRecordingsPage | ListCalendars / GetCalendarRecordings | gen | |
 | Calendars.Toggle | ToggleCalendar | `toggle_selection` | |
 | Calendars.ListWithChanges | GET `/calendars.json` | `list_with_changes` | |

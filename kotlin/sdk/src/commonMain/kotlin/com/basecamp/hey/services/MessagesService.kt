@@ -97,12 +97,32 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
         return client.execute(operation) { entryIdFromLocation(it) }
     }
 
-    /** Revises a draft in place from the whole of [draft]. A trashed draft is silently restored by the revision. */
+    /**
+     * Revises a draft in place from the whole of [draft]. A trashed draft that was never sent
+     * is restored by the revision.
+     *
+     * HEY answers a saved draft with a 204 alone. An entry that is no longer a draft it can
+     * revise is answered otherwise, and nothing is saved: one sent and since trashed is
+     * redirected to where it was, which this takes as the answer rather than follow, a
+     * [HeyException.Api] whose `httpStatus` is the redirect's; one sent and still active, or
+     * held by Undo Send, is a 422 saying it was already sent.
+     */
     suspend fun updateDraft(entryId: Long, draft: DraftContent) {
         val operation = client.operation(Routes.UPDATE_MESSAGE, listOf(entryId))
         operation.resourceId(entryId)
         operation.json(draftedRequest(draft))
-        client.sendUnit(operation)
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        client.asOperation(operation.info) {
+            val response = client.execute(operation)
+            if (response.status in 300..399) {
+                throw entryWriteRedirected(
+                    response, entryId, flushes = false, done = "saved",
+                    otherwise = "HEY did not save the draft: entry $entryId is not a draft it can revise (a message sent and since trashed)",
+                )
+            }
+        }
     }
 
     /**
