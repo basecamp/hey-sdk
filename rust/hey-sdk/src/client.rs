@@ -1490,10 +1490,7 @@ impl Client {
         // A redirect the route takes for its answer is answered by its status and Location,
         // so its body goes unread: one cut off or past the cap would otherwise report a write
         // that went through as failed, and an undo sent again calls back the next held message.
-        // It comes before the refusal below: a convenience over a route that follows no
-        // redirect (RestoreEntry) captures the 302 or 303 to read where it points, and
-        // capturing follows nothing either.
-        if status.is_redirection() && operation.empty_on.contains(&status.as_u16()) {
+        if answered_redirect(operation, status) {
             return Ok(Response::unread_redirect(status, headers, final_url));
         }
 
@@ -1979,6 +1976,15 @@ fn follows_redirects(operation: &Operation) -> bool {
 
 /// Whether the answer is a redirect the operation's route does not follow, which is an
 /// error. A 304 is the cache's business, not a redirect.
+/// Whether a redirect is the operation's answer: one it captures, unless its route follows
+/// no redirect, whose 3xx stays its error however the caller asked. Only a convenience that
+/// reads where such a route's redirect points (`RestoreEntry`'s thread) takes it.
+fn answered_redirect(operation: &Operation, status: StatusCode) -> bool {
+    status.is_redirection()
+        && operation.empty_on.contains(&status.as_u16())
+        && (operation.takes_refused_redirect || !refused_redirect(operation, status))
+}
+
 fn refused_redirect(operation: &Operation, status: StatusCode) -> bool {
     !follows_redirects(operation) && status.is_redirection() && status != StatusCode::NOT_MODIFIED
 }

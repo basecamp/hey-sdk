@@ -46,10 +46,12 @@ export class HeyError extends Error {
      */
     readonly oauthError?: string,
     /**
-     * Where a redirect HEY answered with points, for a 3xx on the API's own origin: the
-     * `Location` as HEY sent it. A write HEY answers with a redirect says what it did there
-     * (`restoredTopicId`, `undoneEntryId`). Absent for any other error, and for a redirect
-     * anywhere else, which is not HEY's to describe.
+     * Where a redirect HEY answered with points, for a 302 or 303 on the API's own origin:
+     * the `Location` as HEY sent it. A write HEY answers with a redirect says what it did
+     * there (`restoredTopicId`, `undoneEntryId`). Absent for any other error, for any other
+     * 3xx (HEY answers a write with neither, and a 307 or 308 asks for the request again
+     * rather than saying what it did), and for a redirect anywhere else, which is not HEY's
+     * to describe.
      */
     readonly location?: string,
   ) {
@@ -132,7 +134,7 @@ export function responseError(
     oauth && body && typeof body === "object"
       ? [(body as Record<string, unknown>).error].find(text)
       : undefined,
-    status >= 300 && status < 400 ? sameOriginLocation(response, requested) : undefined,
+    status === 302 || status === 303 ? sameOriginLocation(response, requested) : undefined,
   );
 }
 /**

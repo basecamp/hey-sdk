@@ -492,15 +492,26 @@ func TestMessagesService_UpdateDraftRedirectIsNotASave(t *testing.T) {
 
 // brokenError answers status with a JSON body cut off: it promises more bytes than it
 // sends and drops the connection.
-func brokenError(status int) func(w http.ResponseWriter, r *http.Request) {
+func brokenError(t *testing.T, status int) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Content-Length", "100")
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(`{"error":`))
-		if conn, _, err := w.(http.Hijacker).Hijack(); err == nil {
-			_ = conn.Close()
+		// Flushed first, so the client reads the start of the body before the connection
+		// drops: a hijack discards what is still buffered.
+		flusher, ok := w.(http.Flusher)
+		if !ok {
+			t.Error("the fixture cannot flush the partial body")
+			return
 		}
+		flusher.Flush()
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Errorf("the fixture cannot drop the connection: %v", err)
+			return
+		}
+		_ = conn.Close()
 	}
 }
 
@@ -515,7 +526,7 @@ func TestACutShortErrorBodyKeepsItsStatus(t *testing.T) {
 		{http.StatusUnauthorized, CodeAuth},
 		{http.StatusUnprocessableEntity, CodeValidation},
 	} {
-		client, _ := redirectingServer(t, brokenError(tc.status))
+		client, _ := redirectingServer(t, brokenError(t, tc.status))
 		err := client.Entries().Restore(context.Background(), 77)
 		var apiErr *Error
 		if !errors.As(err, &apiErr) || apiErr.HTTPStatus != tc.status || apiErr.Code != tc.code {

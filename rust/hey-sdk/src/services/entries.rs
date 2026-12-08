@@ -99,7 +99,7 @@ impl Entries<'_> {
             .client()
             .operation(&routes::RESTORE_ENTRY, &[&entry_id]);
         operation.resource_id(entry_id);
-        operation.capture_redirects();
+        operation.take_refused_redirect();
         // The redirect is made the error inside the operation, so the hooks hear the error
         // the caller gets.
         operation.quiet();
@@ -380,6 +380,22 @@ mod tests {
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
             .mount(server)
             .await;
+    }
+
+    // Capturing redirects is not taking the redirect of a route that follows none: a token
+    // route's 302 stays its error however the caller asked.
+    #[tokio::test]
+    async fn a_captured_redirect_on_a_token_route_is_still_its_error() {
+        let server = MockServer::start().await;
+        redirecting(&server, "DELETE", "/oauth/tokens.json", 302, "/topics/9").await;
+        let client = client(&server);
+        let mut operation = client.operation(&crate::routes::REVOKE_TOKEN, &[]);
+        operation.capture_redirects();
+
+        let error = client.execute(operation).await.unwrap_err();
+
+        assert_eq!(error.http_status(), Some(302));
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
     }
 
     #[tokio::test]

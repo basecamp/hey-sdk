@@ -436,6 +436,16 @@ describe("HEY transport", () => {
       .restoreEntry({ path: { entryId: 77 } })
       .catch((e: HeyError) => e);
     expect((error as HeyError).location).toBeUndefined();
+    // A 307 or 308 says nothing of what HEY did, so no thread is read out of it.
+    for (const status of [301, 307, 308]) {
+      const again = mock([new Response(null, { status, headers: { Location: "/topics/9" } })]);
+      const redirected = await new HeyClient({ token: "secret", fetch: again.fetch })
+        .restoreEntry({ path: { entryId: 77 } })
+        .catch((e: HeyError) => e);
+      expect((redirected as HeyError).httpStatus).toBe(status);
+      expect((redirected as HeyError).location).toBeUndefined();
+      expect(restoredTopicId((redirected as HeyError).location)).toBeUndefined();
+    }
   });
   it("takes a spam mark's 204 as the mark and a redirect as none", async () => {
     const m = mock([
