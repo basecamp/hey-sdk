@@ -1,5 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import http from "node:http";
+import https from "node:https";
 import { describe, expect, it, vi } from "vitest";
 import { HeyClient } from "../src/index.js";
 import { envProxyBeyondAgent } from "../src/storage-hop.js";
@@ -12,7 +14,7 @@ vi.mock("../src/storage-hop.js", async (original) => ({
   ...(await original<typeof import("../src/storage-hop.js")>()),
   envProxyBeyondAgent: () => routing.fetchPath,
 }));
-const { envProxyBeyondAgent: decide } = await vi.importActual<
+const { envProxyBeyondAgent: decide, globalProxyEnv } = await vi.importActual<
   typeof import("../src/storage-hop.js")
 >("../src/storage-hop.js");
 
@@ -65,6 +67,35 @@ describe("envProxyBeyondAgent", () => {
       ).toBe(expected);
     },
   );
+
+  it("takes the fetch path for a proxy scheme Node's agent will not read: uppercase", () => {
+    expect(
+      decide({}, "26.14.0", true, { HTTPS_PROXY: "HTTP://proxy.test:3128" }),
+    ).toBe(true);
+  });
+
+  // http.setGlobalProxyFromEnv({ HTTP_PROXY }) sets only the http agent's proxyEnv, and
+  // fetch still sends an https request through that proxy.
+  it("reads an https PUT's proxy from the http agent when the https agent has none", () => {
+    type Options = { options: { proxyEnv?: Record<string, string> } };
+    const plain = http.globalAgent as unknown as Options;
+    const secure = https.globalAgent as unknown as Options;
+    const saved = [plain.options.proxyEnv, secure.options.proxyEnv];
+    try {
+      plain.options.proxyEnv = { HTTP_PROXY: "http://proxy.test:3128" };
+      delete secure.options.proxyEnv;
+      expect(globalProxyEnv(true)).toEqual({
+        HTTP_PROXY: "http://proxy.test:3128",
+      });
+      secure.options.proxyEnv = { HTTPS_PROXY: "http://secure.test:3128" };
+      expect(globalProxyEnv(true)).toEqual({
+        HTTPS_PROXY: "http://secure.test:3128",
+      });
+    } finally {
+      plain.options.proxyEnv = saved[0];
+      secure.options.proxyEnv = saved[1];
+    }
+  });
 
   it("keeps the agent when Node proxies nothing", () => {
     expect(decide({}, "26.14.0", true, undefined)).toBe(false);

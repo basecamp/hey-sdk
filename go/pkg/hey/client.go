@@ -764,9 +764,10 @@ func (c *Client) GetBlob(ctx context.Context, path string) (*Response, error) {
 //
 // A blob read is bounded wherever no bytes move, never as a whole, so a large file on a
 // slow link still downloads. The request to HEY keeps the client's timeout until HEY
-// answers; the hop to the storage service HEY redirects to gets 30 seconds to connect, 10
-// for the TLS handshake, net/http's minute for a proxy's CONNECT, and two minutes to
-// answer once asked; and the file, from either, two minutes between bytes. Time the
+// answers; the hop to the storage service HEY redirects to gets 40 seconds to get a
+// connection (the dial, a proxy's CONNECT and the TLS handshake together; the process's own
+// transport bounds, such as http.DefaultTransport's 30 s dial and 10 s handshake, can end
+// it sooner), and two minutes to answer once asked; and the file, from either, two minutes between bytes. Time the
 // destination spends taking bytes is not counted. A bound lapsing fails the read as a
 // CodeNetwork error naming the phase, whose cause is a net.Error with Timeout true. Before
 // any byte reaches destination it is retryable and resent like any network failure; once

@@ -122,11 +122,9 @@ export function envProxyBeyondAgent(
   env: Record<string, string | undefined> = process.env,
   version: string = process.versions.node,
   secure = true,
-  proxyEnv: Record<string, string | undefined> | undefined = (
-    (secure ? https.globalAgent : http.globalAgent) as {
-      options?: http.AgentOptions;
-    }
-  ).options?.proxyEnv,
+  proxyEnv: Record<string, string | undefined> | undefined = globalProxyEnv(
+    secure,
+  ),
 ): boolean {
   const [major, minor] = version.split(".").map(Number);
   if (major === 24 && minor! < 5 && env.NODE_USE_ENV_PROXY)
@@ -139,7 +137,25 @@ export function envProxyBeyondAgent(
     ? chosen.https_proxy || chosen.HTTPS_PROXY
     : chosen.http_proxy || chosen.HTTP_PROXY;
   const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(proxy ?? "")?.[1];
-  return scheme !== undefined && !/^https?$/i.test(scheme);
+  // Node's agent takes only a lowercase http:// or https:// proxy; fetch parses any case.
+  return scheme !== undefined && !/^https?$/.test(scheme);
+}
+
+/**
+ * The proxy environment Node's global agents carry for a request of this scheme. Node sets
+ * it under NODE_USE_ENV_PROXY or --use-env-proxy, and http.setGlobalProxyFromEnv()
+ * replaces it, on the https agent only when the environment it is given names an https
+ * proxy; fetch then still sends an https request through the HTTP proxy, so an https PUT
+ * falls back to the http agent's.
+ */
+export function globalProxyEnv(
+  secure: boolean,
+): Record<string, string | undefined> | undefined {
+  const options = (agent: unknown) =>
+    (agent as { options?: http.AgentOptions }).options?.proxyEnv;
+  return secure
+    ? (options(https.globalAgent) ?? options(http.globalAgent))
+    : options(http.globalAgent);
 }
 
 /**
@@ -183,12 +199,8 @@ export function putToStorage(
     outgoing[name] = value;
   });
   outgoing["content-length"] = String(bytes.byteLength);
-  // Node sets the global agents' proxyEnv under NODE_USE_ENV_PROXY or --use-env-proxy, and
-  // http.setGlobalProxyFromEnv() replaces it; Node's fetch proxies in the same cases.
-  const global = (secure ? https.globalAgent : http.globalAgent) as {
-    options?: http.AgentOptions;
-  };
-  const proxyEnv = httpsFallsBackToHttpProxy(global.options?.proxyEnv, secure);
+  // Node's fetch proxies in the same cases as the global agents (globalProxyEnv).
+  const proxyEnv = httpsFallsBackToHttpProxy(globalProxyEnv(secure), secure);
   const agent = secure
     ? new https.Agent({ proxyEnv })
     : new http.Agent({ proxyEnv });

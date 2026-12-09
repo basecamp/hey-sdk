@@ -54,8 +54,10 @@ func (s *AttachmentsService) CreateDirectUpload(ctx context.Context, body genera
 // rich text with its AttachableSgid.
 //
 // The PUT to storage is bounded wherever no bytes move, never as a whole, so a
-// large file on a slow link still goes: 30 seconds to connect, 10 for the TLS
-// handshake, net/http's minute for a proxy's CONNECT, and two minutes in which
+// large file on a slow link still goes: 40 seconds to get a connection (the dial,
+// a proxy's CONNECT and the TLS handshake together; the process's own transport
+// bounds, such as http.DefaultTransport's 30 s dial and 10 s handshake, can end
+// it sooner), and two minutes in which
 // the transport takes no byte of the file, the storage service doesn't answer
 // once the file is sent, or its answer delivers no byte. A stall, or any of
 // those bounds lapsing, fails the upload as a retryable CodeNetwork error
