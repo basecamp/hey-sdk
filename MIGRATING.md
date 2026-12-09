@@ -183,7 +183,7 @@ API's own origin, and `restoredTopicId`, `publishedToWorld` and `keptDraftId` re
 treat the write as not made; read what HEY holds before sending it again. Code that called one
 of the generated operations above and read the page its redirect led to gets the redirect
 instead: call the conveniences, which tell HEY World's post and a restore's thread from a
-refusal; in Go, read the 3xx response's `Location`, and in TypeScript, `error.location`.
+refusal, or read the `Location` of Go's 3xx response or of TypeScript's `error.location`.
 
 ## Every SDK: typed dates and open enums, the first release after 0.37.0
 
