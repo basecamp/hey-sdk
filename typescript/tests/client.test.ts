@@ -1308,7 +1308,8 @@ it("accepts the reliable timer maximum and rejects larger timeouts before creden
   expect(token).not.toHaveBeenCalled();
 });
 it("normalizes storage connection and answer failures without leaking details, on the SDK's own transport", async () => {
-  // The upload's PUT goes on node:http, not the client's fetch (src/storage-hop.ts).
+  // With no proxy in play the upload's PUT goes on node:http, not the client's fetch
+  // (src/storage-hop.ts).
   const refused = createNetServer();
   await new Promise<void>((resolve) => refused.listen(0, "127.0.0.1", resolve));
   const refusedPort = (refused.address() as { port: number }).port;

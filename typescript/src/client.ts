@@ -25,7 +25,11 @@ import {
   stringifyJSON,
 } from "./security.js";
 import { USER_AGENT } from "./version.js";
-import { envProxyBeyondAgent, putToStorage } from "./storage-hop.js";
+import {
+  drainStorageAnswer,
+  proxyInPlay,
+  putToStorage,
+} from "./storage-hop.js";
 import {
   resolveUrl,
   type ResolvedUrl,
@@ -726,9 +730,12 @@ export class HeyClient extends GeneratedOperations {
    * HeyError naming the phase ("stalled: no bytes moved for 2m while sending the file"),
    * never as an AbortError. The PUT is sent once, as any failure of it is. Once the status
    * has come it is the answer: a 2xx is stored even if the answer's body then stalls.
-   * `signal` cancels it. One exception: on Node 24.0–24.4 under an env proxy
-   * (NODE_USE_ENV_PROXY with HTTP(S)_PROXY), which node:http(s) there cannot use, the PUT
-   * goes through the client's `fetch` under `timeoutMs` as before, not around the proxy.
+   * `signal` cancels it. One exception: whenever a proxy is in play (any of HTTP(S)_PROXY,
+   * http(s)_proxy or NODE_USE_ENV_PROXY in the environment, or a `proxyEnv` on Node's global
+   * agents), the PUT goes through the client's `fetch`, which chooses the proxy, without
+   * `timeoutMs`: fetch's own connect bounds apply, and the answer's body is read under the
+   * two-minute stall bound. Fetch reports no send progress, so the sending itself has no SDK
+   * bound there.
    */
   async uploadBytes(
     upload: components["schemas"]["DirectUpload"],
@@ -746,34 +753,26 @@ export class HeyClient extends GeneratedOperations {
     // them, and the upload was reserved against their checksum, so a caller changing its
     // array while the PUT is in flight must not change what is sent.
     const body = new Uint8Array(bytes);
-    // Departure: where fetch goes through an env proxy node:http(s) cannot (Node 24.0–24.4,
-    // or a proxy scheme other than http: and https:), the PUT keeps the fetch path it had,
-    // timeoutMs and all, rather than go around the proxy.
-    if (
-      envProxyBeyondAgent(
-        process.env,
-        process.versions.node,
-        url.protocol === "https:",
-      )
-    )
+    // Departure: with any proxy in play the PUT stays on fetch, which picks the proxy,
+    // rather than the SDK's agent emulating that choice.
+    if (proxyInPlay())
       return this.putThroughFetch(url, headers, body, options.signal);
     // Sent once, as ever: a stall is a network error like any other failure of the PUT,
     // and, like one, it is not resent.
     await putToStorage(url, headers, body, this.http.maxBytes, options.signal);
   }
 
-  /** The storage PUT as it was before its bounds by phase: the client's fetch, timeoutMs as a whole. */
+  /**
+   * The storage PUT on the client's fetch, used when a proxy is in play: no whole-request
+   * cap, fetch's own connect bounds, and the answer's body read under the stall bound.
+   */
   private async putThroughFetch(
     url: URL,
     headers: Headers,
     body: Uint8Array<ArrayBuffer>,
     callerSignal?: AbortSignal,
   ): Promise<void> {
-    const signal = AbortSignal.any([
-      AbortSignal.timeout(this.http.timeout),
-      ...(callerSignal ? [callerSignal] : []),
-    ]);
-    signal.throwIfAborted();
+    callerSignal?.throwIfAborted();
     let response: Response;
     try {
       response = await this.http.fetch(url, {
@@ -781,12 +780,16 @@ export class HeyClient extends GeneratedOperations {
         headers,
         body,
         redirect: "manual",
-        signal,
+        signal: callerSignal,
       });
     } catch (cause) {
-      networkFailure(cause, signal);
+      networkFailure(cause, callerSignal);
     }
-    await readBounded(response, this.http.maxBytes, signal);
+    try {
+      await drainStorageAnswer(response, this.http.maxBytes);
+    } catch (cause) {
+      networkFailure(cause, callerSignal);
+    }
     if (!response.ok) throw responseError(response, undefined);
   }
 }

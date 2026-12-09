@@ -4,24 +4,13 @@ import {
   type IncomingMessage,
 } from "node:http";
 import { createServer, type Server, type Socket } from "node:net";
-import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { HeyClient, HeyError } from "../src/index.js";
-import {
-  httpsFallsBackToHttpProxy,
-  storageBounds,
-} from "../src/storage-hop.js";
+import { storageBounds } from "../src/storage-hop.js";
 
 // The upload's PUT to storage (src/storage-hop.ts), through the transport uploadBytes really
 // builds: only the stall bound is shortened, through storageBounds.stallMs.
 
 const SECRET = "STORAGESIGNATURE";
-const agentProxies = (version: string) => {
-  const [major, minor] = version.split(".").map(Number) as [number, number];
-  return (
-    major > 24 || (major === 24 && minor >= 5) || (major === 22 && minor >= 21)
-  );
-};
 const defaultStall = storageBounds.stallMs;
 const servers: Server[] = [];
 afterEach(() => {
@@ -268,68 +257,6 @@ describe("upload to storage", () => {
     setTimeout(() => controller.abort(), 100);
     await expect(upload).rejects.toMatchObject({ name: "AbortError" });
   });
-
-  // Node's own proxy support (NODE_USE_ENV_PROXY) reads the environment once per process
-  // and skips loopback targets, so a child with HTTPS_PROXY set uploads to a storage host
-  // that is not loopback, and the proxy here takes the CONNECT and never answers. node:http
-  // has proxy support from Node 22.21 and 24.5 (on 24.0–24.4 the PUT stays on fetch: see
-  // storage-hop-fallback.test.ts); older Node 22 has it in neither node:http nor fetch.
-  // Node's fetch sends https through HTTP_PROXY when HTTPS_PROXY is unset; the PUT must too.
-  it
-    .skipIf(!agentProxies(process.versions.node))
-    .each(["HTTPS_PROXY", "HTTP_PROXY"])(
-    "bounds a CONNECT to a proxy that never answers, set as %s",
-    async (variable) => {
-      const connects: string[] = [];
-      const proxy = await blackHole((socket) =>
-        socket.once("data", (chunk: Buffer) =>
-          connects.push(chunk.toString().split("\r\n")[0]!),
-        ),
-      );
-      const env: Record<string, string> = {};
-      for (const [name, value] of Object.entries(process.env))
-        if (
-          value !== undefined &&
-          !/^(https?_proxy|no_proxy|all_proxy)$/i.test(name)
-        )
-          env[name] = value;
-      env.NODE_USE_ENV_PROXY = "1";
-      env[variable] = new URL(proxy.url()).origin;
-      const child = spawn(
-        process.execPath,
-        [
-          "--import",
-          "tsx",
-          fileURLToPath(
-            new URL("./fixtures/storage-proxy-child.ts", import.meta.url),
-          ),
-        ],
-        { env, cwd: fileURLToPath(new URL("..", import.meta.url)) },
-      );
-      let out = "";
-      child.stdout.on("data", (chunk: Buffer) => (out += chunk));
-      child.stderr.on("data", (chunk: Buffer) => (out += chunk));
-      const code = await new Promise<number | null>((resolve) =>
-        child.on("exit", resolve),
-      );
-      expect(code, out).toBe(0);
-      const result = JSON.parse(out.trim().split("\n").at(-1)!) as {
-        code: string;
-        retryable: boolean;
-        message: string;
-        elapsed: number;
-      };
-      expect(result.code).toBe("network");
-      expect(result.retryable).toBe(true);
-      expect(result.message).toContain(
-        "while connecting to the storage service",
-      );
-      expect(result.message).not.toContain(SECRET);
-      expect(result.elapsed).toBeLessThan(5000);
-      expect(connects).toEqual(["CONNECT storage.hey-sdk.test:443 HTTP/1.1"]);
-    },
-    20_000,
-  );
 });
 
 describe("upload body", () => {
@@ -376,53 +303,4 @@ it("keeps the client's timeout on API requests", async () => {
     }).listBoxes(),
   ).rejects.toMatchObject({ name: "TimeoutError" });
   expect(performance.now() - start).toBeLessThan(2000);
-});
-
-// The storage agent's proxy for an https PUT is the one Node's fetch (undici's
-// EnvHttpProxyAgent) would choose: a lowercase variable set at all, even empty, before the
-// uppercase one, then the HTTP proxy.
-describe("storage proxy choice", () => {
-  const effective = (env: Record<string, string | undefined>) => {
-    const chosen = httpsFallsBackToHttpProxy(env, true)!;
-    return chosen.https_proxy || chosen.HTTPS_PROXY || undefined;
-  };
-
-  it("takes https_proxy before HTTPS_PROXY", () => {
-    expect(
-      effective({ https_proxy: "http://lower", HTTPS_PROXY: "http://upper" }),
-    ).toBe("http://lower");
-  });
-
-  it("takes HTTPS_PROXY when https_proxy is unset", () => {
-    expect(
-      effective({ HTTPS_PROXY: "http://upper", HTTP_PROXY: "http://plain" }),
-    ).toBe("http://upper");
-  });
-
-  it("falls back to the HTTP proxy when https_proxy is set empty, as fetch does", () => {
-    expect(
-      effective({
-        https_proxy: "",
-        HTTPS_PROXY: "http://upper",
-        HTTP_PROXY: "http://plain",
-      }),
-    ).toBe("http://plain");
-  });
-
-  it("goes direct when https_proxy is set empty and no HTTP proxy is set", () => {
-    expect(
-      effective({ https_proxy: "", HTTPS_PROXY: "http://upper" }),
-    ).toBeUndefined();
-  });
-
-  it("falls back to http_proxy before HTTP_PROXY", () => {
-    expect(
-      effective({ http_proxy: "http://lower", HTTP_PROXY: "http://upper" }),
-    ).toBe("http://lower");
-  });
-
-  it("leaves a plain http PUT's environment alone", () => {
-    const env = { https_proxy: "", HTTPS_PROXY: "http://upper" };
-    expect(httpsFallsBackToHttpProxy(env, false)).toBe(env);
-  });
 });
