@@ -31,6 +31,11 @@
 # and alias lists that are empty-but-non-nil and rely on the key being left out. No schema
 # is on both sides today; one that became so would keep omitempty.
 #
+# A member enhance-openapi-go-types.sh marks nullable: true gets the 3.1 spelling too,
+# type: [T, "null"]. The document says openapi 3.1.0, and oapi-codegen reads nullability
+# in 3.1 from the type array alone, so a required nullable member (a request's explicit
+# null) would otherwise be a plain value that can't say null.
+#
 # An operation with no behavior-model.json entry fails the build, as it does in the
 # TypeScript generator.
 #
@@ -102,4 +107,9 @@ jq --slurpfile model "$MODEL_FILE" '
         )
       end
     ) end
+  | (.components.schemas // {}) |= walk(
+      if type == "object" and .nullable == true and (.type | type) == "string" then
+        .type = [.type, "null"]
+      else . end
+    )
 ' "$OPENAPI_FILE" > "$OUTPUT_FILE"

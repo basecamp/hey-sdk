@@ -1956,6 +1956,56 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "UpdateContactUser": {
+    "method": "PUT",
+    "path": "/contacts/{contactId}/user",
+    "parameters": [
+      {
+        "name": "contactId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "GetContactUser": {
+    "method": "GET",
+    "path": "/contacts/{contactId}/user.json",
+    "parameters": [
+      {
+        "name": "contactId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "ListDrafts": {
     "method": "GET",
     "path": "/entries/drafts.json",
@@ -2217,9 +2267,63 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "UpdateAutoTimeZone": {
+    "method": "PUT",
+    "path": "/identity/auto_time_zone",
+    "parameters": [],
+    "bodyRequired": true,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "UpdateDefaultSender": {
+    "method": "PUT",
+    "path": "/identity/default_sender",
+    "parameters": [],
+    "bodyRequired": true,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "UpdateTimeFormat": {
     "method": "PUT",
     "path": "/identity/time_format",
+    "parameters": [],
+    "bodyRequired": true,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "UpdateUndoSend": {
+    "method": "PUT",
+    "path": "/identity/undo_send",
     "parameters": [],
     "bodyRequired": true,
     "safe": true,
@@ -2382,6 +2486,288 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "ListContactGroups": {
+    "method": "GET",
+    "path": "/my/accounts/{accountId}/contact_groups.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "CreateContactGroup": {
+    "method": "POST",
+    "path": "/my/accounts/{accountId}/contact_groups.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": false,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DeleteContactGroup": {
+    "method": "DELETE",
+    "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "contactGroupId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "UpdateContactGroup": {
+    "method": "PUT",
+    "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "contactGroupId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ListPublications": {
+    "method": "GET",
+    "path": "/my/accounts/{accountId}/publications.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "pagination": {
+      "style": "link"
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DeletePublication": {
+    "method": "DELETE",
+    "path": "/my/accounts/{accountId}/publications/{publicationId}",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "publicationId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ListRecyclables": {
+    "method": "GET",
+    "path": "/my/accounts/{accountId}/recyclables.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DeleteRecycler": {
+    "method": "DELETE",
+    "path": "/my/accounts/{accountId}/recyclables/{recyclableSgid}",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "recyclableSgid",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "UpdateRecycler": {
+    "method": "PUT",
+    "path": "/my/accounts/{accountId}/recyclables/{recyclableSgid}",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "recyclableSgid",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ListAutoResponders": {
+    "method": "GET",
+    "path": "/my/auto_responders.json",
+    "parameters": [],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetMyClearances": {
     "method": "GET",
     "path": "/my/clearances.json",
@@ -2436,10 +2822,206 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "ListInboundRedeliveries": {
+    "method": "GET",
+    "path": "/my/inbound_redeliveries.json",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "pagination": {
+      "style": "link"
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DeleteInboundRedelivery": {
+    "method": "DELETE",
+    "path": "/my/inbound_redeliveries/{inboundRedeliveryId}",
+    "parameters": [
+      {
+        "name": "inboundRedeliveryId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetNavigation": {
     "method": "GET",
     "path": "/my/navigation.json",
     "parameters": [],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ListNotificationBells": {
+    "method": "GET",
+    "path": "/my/notification_bells.json",
+    "parameters": [],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DisableNotificationBell": {
+    "method": "DELETE",
+    "path": "/my/notification_bells/{notifiableSgid}",
+    "parameters": [
+      {
+        "name": "notifiableSgid",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "EnableNotificationBell": {
+    "method": "PUT",
+    "path": "/my/notification_bells/{notifiableSgid}",
+    "parameters": [
+      {
+        "name": "notifiableSgid",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ToggleNotificationBell": {
+    "method": "POST",
+    "path": "/my/notification_bells/{notifiableSgid}/toggle",
+    "parameters": [
+      {
+        "name": "notifiableSgid",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": false,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "UpdateAutoResponder": {
+    "method": "PUT",
+    "path": "/my/users/{userId}/auto_responder",
+    "parameters": [
+      {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": false,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "GetAutoResponder": {
+    "method": "GET",
+    "path": "/my/users/{userId}/auto_responder.json",
+    "parameters": [
+      {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
     "bodyRequired": false,
     "safe": true,
     "retry": {
@@ -4025,6 +4607,17 @@ export class GeneratedOperations {
     return this.transport.execute("UpdateContactAvatar", input, options);
   }
 
+  /** Change the name or name tag of a user in the caller's account. Returns no content.
+   * HEY answers 422 when it blocks the name change, and then changes nothing. */
+  updateContactUser(input: OperationInput<"UpdateContactUser">, options?: RequestOptions): Promise<OperationResponse<"UpdateContactUser">> {
+    return this.transport.execute("UpdateContactUser", input, options);
+  }
+
+  /** Get the name and name tag of a user in the caller's account, by the user's contact. */
+  getContactUser(input: OperationInput<"GetContactUser">, options?: RequestOptions): Promise<OperationResponse<"GetContactUser">> {
+    return this.transport.execute("GetContactUser", input, options);
+  }
+
   /** List draft messages */
   listDrafts(input: OperationInput<"ListDrafts"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListDrafts">> {
     return this.transport.execute("ListDrafts", input, options);
@@ -4141,11 +4734,33 @@ export class GeneratedOperations {
     return this.transport.execute("GetIdentity", input, options);
   }
 
+  /** Turn automatic time zone on or off. With a time_zone, HEY stores that zone
+   * too; without one it keeps the current zone. Returns no content; GetIdentity
+   * serves the stored settings as `auto_time_zone` and `time_zone`. */
+  updateAutoTimeZone(input: OperationInput<"UpdateAutoTimeZone">, options?: RequestOptions): Promise<OperationResponse<"UpdateAutoTimeZone">> {
+    return this.transport.execute("UpdateAutoTimeZone", input, options);
+  }
+
+  /** Choose the address new mail is sent from. A contact_id names one of the
+   * identity's senders (GetIdentity's `senders`); null sends from the address
+   * last used. Returns no content; GetIdentity marks the stored choice as the
+   * sender with `default: true`. */
+  updateDefaultSender(input: OperationInput<"UpdateDefaultSender">, options?: RequestOptions): Promise<OperationResponse<"UpdateDefaultSender">> {
+    return this.transport.execute("UpdateDefaultSender", input, options);
+  }
+
   /** Set whether HEY renders times on a 12-hour or a 24-hour clock. Answers the
    * stored preference. The parameter is the web toggle's, said honestly: true
    * for the 24-hour clock, false for the 12-hour one. */
   updateTimeFormat(input: OperationInput<"UpdateTimeFormat">, options?: RequestOptions): Promise<OperationResponse<"UpdateTimeFormat">> {
     return this.transport.execute("UpdateTimeFormat", input, options);
+  }
+
+  /** Turn undo send on or off: with it on, HEY holds outgoing mail briefly so it
+   * can be taken back. Returns no content; GetIdentity serves the stored setting
+   * as `undo_send`. */
+  updateUndoSend(input: OperationInput<"UpdateUndoSend">, options?: RequestOptions): Promise<OperationResponse<"UpdateUndoSend">> {
+    return this.transport.execute("UpdateUndoSend", input, options);
   }
 
   /** Get the Imbox */
@@ -4223,6 +4838,58 @@ export class GeneratedOperations {
     return this.transport.execute("GetMessageEdit", input, options);
   }
 
+  /** List the caller's contact groups in an account, by name. */
+  listContactGroups(input: OperationInput<"ListContactGroups">, options?: RequestOptions): Promise<OperationResponse<"ListContactGroups">> {
+    return this.transport.execute("ListContactGroups", input, options);
+  }
+
+  /** Add a contact group. Answers the group that was created. */
+  createContactGroup(input: OperationInput<"CreateContactGroup">, options?: RequestOptions): Promise<OperationResponse<"CreateContactGroup">> {
+    return this.transport.execute("CreateContactGroup", input, options);
+  }
+
+  /** Delete a contact group. The group is gone for good; its contacts stay. Returns no content. */
+  deleteContactGroup(input: OperationInput<"DeleteContactGroup">, options?: RequestOptions): Promise<OperationResponse<"DeleteContactGroup">> {
+    return this.transport.execute("DeleteContactGroup", input, options);
+  }
+
+  /** Change a contact group. Only the fields sent change. Returns no content. */
+  updateContactGroup(input: OperationInput<"UpdateContactGroup">, options?: RequestOptions): Promise<OperationResponse<"UpdateContactGroup">> {
+    return this.transport.execute("UpdateContactGroup", input, options);
+  }
+
+  /** List the caller's threads shared with a public link in an account, newest first. */
+  listPublications(input: OperationInput<"ListPublications">, options?: RequestOptions): Promise<OperationResponse<"ListPublications">> {
+    return this.transport.execute("ListPublications", input, options);
+  }
+
+  /** Turn off a thread's public link. Publishing the thread again makes a new link, so
+   * the old one is gone for good. Returns no content. */
+  deletePublication(input: OperationInput<"DeletePublication">, options?: RequestOptions): Promise<OperationResponse<"DeletePublication">> {
+    return this.transport.execute("DeletePublication", input, options);
+  }
+
+  /** List what an account recycles: the Feed, the contacts and boxes with a recycler, and
+   * heavy senders HEY suggests recycling. */
+  listRecyclables(input: OperationInput<"ListRecyclables">, options?: RequestOptions): Promise<OperationResponse<"ListRecyclables">> {
+    return this.transport.execute("ListRecyclables", input, options);
+  }
+
+  /** Stop recycling a contact's or box's mail. Returns no content. */
+  deleteRecycler(input: OperationInput<"DeleteRecycler">, options?: RequestOptions): Promise<OperationResponse<"DeleteRecycler">> {
+    return this.transport.execute("DeleteRecycler", input, options);
+  }
+
+  /** Recycle a contact's or box's mail after a period. Returns no content. */
+  updateRecycler(input: OperationInput<"UpdateRecycler">, options?: RequestOptions): Promise<OperationResponse<"UpdateRecycler">> {
+    return this.transport.execute("UpdateRecycler", input, options);
+  }
+
+  /** List the auto responder of every account the identity can reach. */
+  listAutoResponders(input: OperationInput<"ListAutoResponders"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListAutoResponders">> {
+    return this.transport.execute("ListAutoResponders", input, options);
+  }
+
   /** The senders already screened in or out */
   getMyClearances(input: OperationInput<"GetMyClearances"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetMyClearances">> {
     return this.transport.execute("GetMyClearances", input, options);
@@ -4233,9 +4900,52 @@ export class GeneratedOperations {
     return this.transport.execute("UpdateMyClearance", input, options);
   }
 
+  /** List the senders whose mail HEY redelivers, newest first. */
+  listInboundRedeliveries(input: OperationInput<"ListInboundRedeliveries"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListInboundRedeliveries">> {
+    return this.transport.execute("ListInboundRedeliveries", input, options);
+  }
+
+  /** Stop redelivering a sender's mail. Returns no content. */
+  deleteInboundRedelivery(input: OperationInput<"DeleteInboundRedelivery">, options?: RequestOptions): Promise<OperationResponse<"DeleteInboundRedelivery">> {
+    return this.transport.execute("DeleteInboundRedelivery", input, options);
+  }
+
   /** Get navigation items */
   getNavigation(input: OperationInput<"GetNavigation"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetNavigation">> {
     return this.transport.execute("GetNavigation", input, options);
+  }
+
+  /** List the threads, contacts and boxes that notify the identity, and whether the
+   * Imbox does. */
+  listNotificationBells(input: OperationInput<"ListNotificationBells"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListNotificationBells">> {
+    return this.transport.execute("ListNotificationBells", input, options);
+  }
+
+  /** Stop push notifications for a thread, contact or box. Returns no content. */
+  disableNotificationBell(input: OperationInput<"DisableNotificationBell">, options?: RequestOptions): Promise<OperationResponse<"DisableNotificationBell">> {
+    return this.transport.execute("DisableNotificationBell", input, options);
+  }
+
+  /** Get push notifications for a thread, contact or box. Returns no content. */
+  enableNotificationBell(input: OperationInput<"EnableNotificationBell">, options?: RequestOptions): Promise<OperationResponse<"EnableNotificationBell">> {
+    return this.transport.execute("EnableNotificationBell", input, options);
+  }
+
+  /** Flip push notifications for a thread, contact or box. Returns no content. */
+  toggleNotificationBell(input: OperationInput<"ToggleNotificationBell">, options?: RequestOptions): Promise<OperationResponse<"ToggleNotificationBell">> {
+    return this.transport.execute("ToggleNotificationBell", input, options);
+  }
+
+  /** Change a user's auto responder. Only the fields sent change. Returns no content.
+   * While it is active HEY answers mail with it, which reaches people outside the
+   * mailbox, so the write is not sent again. */
+  updateAutoResponder(input: OperationInput<"UpdateAutoResponder">, options?: RequestOptions): Promise<OperationResponse<"UpdateAutoResponder">> {
+    return this.transport.execute("UpdateAutoResponder", input, options);
+  }
+
+  /** Get one user's auto responder. */
+  getAutoResponder(input: OperationInput<"GetAutoResponder">, options?: RequestOptions): Promise<OperationResponse<"GetAutoResponder">> {
+    return this.transport.execute("GetAutoResponder", input, options);
   }
 
   /** Revoke an access or a refresh token the client was handed: what a sign-out asks. A token

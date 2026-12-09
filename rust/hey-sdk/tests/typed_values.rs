@@ -10,9 +10,9 @@
 use std::collections::BTreeSet;
 
 use hey_sdk::models::{
-    Account, AccountPurpose, AccountStatus, Attendance, AttendanceStatus, CalendarKind,
-    CalendarTodoPayload, ClearanceStatus, CreateCalendarTodoRequestContent, TimeFormat,
-    TimeFormatPreference,
+    Account, AccountPurpose, AccountStatus, Attendance, AttendanceStatus, AutoResponderAudience,
+    CalendarKind, CalendarTodoPayload, ClearanceStatus, CreateCalendarTodoRequestContent,
+    RecyclerPeriod, TimeFormat, TimeFormatPreference,
 };
 use hey_sdk::{Date, DateTime, OPENAPI_JSON};
 use serde_json::{Value, json};
@@ -77,8 +77,10 @@ fn every_declared_enum_value_decodes_as_its_own_known_variant() {
         AccountPurpose,
         AccountStatus,
         AttendanceStatus,
+        AutoResponderAudience,
         CalendarKind,
         ClearanceStatus,
+        RecyclerPeriod,
         TimeFormat,
     );
     // Every open enum in the contract is covered: one added to the spec without a line here

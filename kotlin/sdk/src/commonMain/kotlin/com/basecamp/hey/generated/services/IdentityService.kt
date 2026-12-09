@@ -3,15 +3,31 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.Page
 import com.basecamp.hey.generated.Routes
+import com.basecamp.hey.generated.models.GetAutoResponderResponseContent
 import com.basecamp.hey.generated.models.GetIdentityResponseContent
 import com.basecamp.hey.generated.models.GetNavigationResponseContent
+import com.basecamp.hey.generated.models.ListAutoRespondersResponseContent
+import com.basecamp.hey.generated.models.ListInboundRedeliveriesResponseContent
+import com.basecamp.hey.generated.models.ListNotificationBellsResponseContent
+import com.basecamp.hey.generated.models.ListRecyclablesResponseContent
+import com.basecamp.hey.generated.models.UpdateAutoResponderRequestContent
+import com.basecamp.hey.generated.models.UpdateAutoTimeZoneRequestContent
+import com.basecamp.hey.generated.models.UpdateDefaultSenderRequestContent
 import com.basecamp.hey.generated.models.UpdateFirstWeekDayRequestContent
 import com.basecamp.hey.generated.models.UpdateFirstWeekDayResponseContent
+import com.basecamp.hey.generated.models.UpdateRecyclerRequestContent
 import com.basecamp.hey.generated.models.UpdateTimeFormatRequestContent
 import com.basecamp.hey.generated.models.UpdateTimeFormatResponseContent
+import com.basecamp.hey.generated.models.UpdateUndoSendRequestContent
 import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
+
+/** Options for ListInboundRedeliveries. */
+data class ListInboundRedeliveriesOptions(
+    val page: String? = null,
+)
 
 /**
  * Service for Identity operations.
@@ -19,6 +35,45 @@ import com.basecamp.hey.services.BaseService
  * @generated from OpenAPI spec — do not edit directly
  */
 open class IdentityService(client: HeyClient) : BaseService(client) {
+    /**
+     * Stop redelivering a sender's mail. Returns no content.
+     * @param inboundRedeliveryId The inbound redelivery ID
+     */
+    suspend fun deleteInboundRedelivery(inboundRedeliveryId: Long): Unit {
+        val operation = client.operation(Routes.DELETE_INBOUND_REDELIVERY, listOf(inboundRedeliveryId))
+        operation.resourceId(inboundRedeliveryId)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Stop recycling a contact's or box's mail. Returns no content.
+     * @param accountId The account ID
+     * @param recyclableSgid The recyclable sgid
+     */
+    suspend fun deleteRecycler(accountId: Long, recyclableSgid: String): Unit {
+        val operation = client.operation(Routes.DELETE_RECYCLER, listOf(accountId, recyclableSgid))
+        operation.resourceId(accountId)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Stop push notifications for a thread, contact or box. Returns no content.
+     * @param notifiableSgid The notifiable sgid
+     */
+    suspend fun disableNotificationBell(notifiableSgid: String): Unit {
+        val operation = client.operation(Routes.DISABLE_NOTIFICATION_BELL, listOf(notifiableSgid))
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Get push notifications for a thread, contact or box. Returns no content.
+     * @param notifiableSgid The notifiable sgid
+     */
+    suspend fun enableNotificationBell(notifiableSgid: String): Unit {
+        val operation = client.operation(Routes.ENABLE_NOTIFICATION_BELL, listOf(notifiableSgid))
+        return client.sendUnit(operation)
+    }
+
     /**
      * Get the current identity (authenticated user profile)
      */
@@ -28,11 +83,107 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Get one user's auto responder.
+     * @param userId The user ID
+     */
+    suspend fun getAutoResponder(userId: Long): GetAutoResponderResponseContent {
+        val operation = client.operation(Routes.GET_AUTO_RESPONDER, listOf(userId))
+        operation.resourceId(userId)
+        return client.send(operation)
+    }
+
+    /**
      * Get navigation items
      */
     suspend fun getNavigation(): GetNavigationResponseContent {
         val operation = client.operation(Routes.GET_NAVIGATION, listOf())
         return client.send(operation)
+    }
+
+    /**
+     * List the auto responder of every account the identity can reach.
+     */
+    suspend fun listAutoResponders(): ListAutoRespondersResponseContent {
+        val operation = client.operation(Routes.LIST_AUTO_RESPONDERS, listOf())
+        return client.send(operation)
+    }
+
+    /**
+     * List the senders whose mail HEY redelivers, newest first.
+     * @param options Optional query parameters
+     */
+    suspend fun listInboundRedeliveries(options: ListInboundRedeliveriesOptions? = null): Page<ListInboundRedeliveriesResponseContent> {
+        val operation = client.operation(Routes.LIST_INBOUND_REDELIVERIES, listOf())
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
+    }
+
+    /**
+     * List the threads, contacts and boxes that notify the identity, and whether the
+     * Imbox does.
+     */
+    suspend fun listNotificationBells(): ListNotificationBellsResponseContent {
+        val operation = client.operation(Routes.LIST_NOTIFICATION_BELLS, listOf())
+        return client.send(operation)
+    }
+
+    /**
+     * List what an account recycles: the Feed, the contacts and boxes with a recycler, and
+     * heavy senders HEY suggests recycling.
+     * @param accountId The account ID
+     */
+    suspend fun listRecyclables(accountId: Long): ListRecyclablesResponseContent {
+        val operation = client.operation(Routes.LIST_RECYCLABLES, listOf(accountId))
+        operation.resourceId(accountId)
+        return client.send(operation)
+    }
+
+    /**
+     * Flip push notifications for a thread, contact or box. Returns no content.
+     * @param notifiableSgid The notifiable sgid
+     */
+    suspend fun toggleNotificationBell(notifiableSgid: String): Unit {
+        val operation = client.operation(Routes.TOGGLE_NOTIFICATION_BELL, listOf(notifiableSgid))
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Change a user's auto responder. Only the fields sent change. Returns no content.
+     * While it is active HEY answers mail with it, which reaches people outside the
+     * mailbox, so the write is not sent again.
+     * @param userId The user ID
+     * @param body Request body
+     */
+    suspend fun updateAutoResponder(userId: Long, body: UpdateAutoResponderRequestContent): Unit {
+        val operation = client.operation(Routes.UPDATE_AUTO_RESPONDER, listOf(userId))
+        operation.resourceId(userId)
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Turn automatic time zone on or off. With a time_zone, HEY stores that zone
+     * too; without one it keeps the current zone. Returns no content; GetIdentity
+     * serves the stored settings as `auto_time_zone` and `time_zone`.
+     * @param body Request body
+     */
+    suspend fun updateAutoTimeZone(body: UpdateAutoTimeZoneRequestContent): Unit {
+        val operation = client.operation(Routes.UPDATE_AUTO_TIME_ZONE, listOf())
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Choose the address new mail is sent from. A contact_id names one of the
+     * identity's senders (GetIdentity's `senders`); null sends from the address
+     * last used. Returns no content; GetIdentity marks the stored choice as the
+     * sender with `default: true`.
+     * @param body Request body
+     */
+    suspend fun updateDefaultSender(body: UpdateDefaultSenderRequestContent): Unit {
+        val operation = client.operation(Routes.UPDATE_DEFAULT_SENDER, listOf())
+        operation.json(body)
+        return client.sendUnit(operation)
     }
 
     /**
@@ -48,6 +199,19 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Recycle a contact's or box's mail after a period. Returns no content.
+     * @param accountId The account ID
+     * @param recyclableSgid The recyclable sgid
+     * @param body Request body
+     */
+    suspend fun updateRecycler(accountId: Long, recyclableSgid: String, body: UpdateRecyclerRequestContent): Unit {
+        val operation = client.operation(Routes.UPDATE_RECYCLER, listOf(accountId, recyclableSgid))
+        operation.resourceId(accountId)
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
+    /**
      * Set whether HEY renders times on a 12-hour or a 24-hour clock. Answers the
      * stored preference. The parameter is the web toggle's, said honestly: true
      * for the 24-hour clock, false for the 12-hour one.
@@ -57,5 +221,17 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
         val operation = client.operation(Routes.UPDATE_TIME_FORMAT, listOf())
         operation.json(body)
         return client.send(operation)
+    }
+
+    /**
+     * Turn undo send on or off: with it on, HEY holds outgoing mail briefly so it
+     * can be taken back. Returns no content; GetIdentity serves the stored setting
+     * as `undo_send`.
+     * @param body Request body
+     */
+    suspend fun updateUndoSend(body: UpdateUndoSendRequestContent): Unit {
+        val operation = client.operation(Routes.UPDATE_UNDO_SEND, listOf())
+        operation.json(body)
+        return client.sendUnit(operation)
     }
 }

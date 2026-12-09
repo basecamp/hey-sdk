@@ -61,6 +61,22 @@ jq '
     end
 ' "$OPENAPI_FILE" > "${OPENAPI_FILE}.tmp" && mv "${OPENAPI_FILE}.tmp" "$OPENAPI_FILE"
 
+# ContactGroupParams.contacts goes to an update that changes only the keys sent, where [] empties
+# the group and an absent key leaves its contacts alone. A request slice otherwise keeps
+# omitempty, which drops [] too, so this one is a pointer: nil leaves the key out and a pointer
+# to an empty slice sends [].
+jq '
+  (.components.schemas.ContactGroupParams // error("ContactGroupParams schema is missing")) as $params
+  | if ($params.properties.contacts.type // null) != "array" then
+      error("ContactGroupParams.contacts must be an array")
+    elif (($params.required // []) | index("contacts")) != null then
+      error("ContactGroupParams.contacts must remain optional")
+    else
+      .components.schemas.ContactGroupParams.properties.contacts +=
+        {"x-go-type-skip-optional-pointer": false}
+    end
+' "$OPENAPI_FILE" > "${OPENAPI_FILE}.tmp" && mv "${OPENAPI_FILE}.tmp" "$OPENAPI_FILE"
+
 # A schema that holds itself (Recording.parent) must reach itself through a pointer, or Go
 # rejects it as an invalid recursive type. oapi-codegen made that pointer on its own while
 # kin-openapi reported the cycle, which v0.149 no longer does under prefer-skip-optional-pointer,

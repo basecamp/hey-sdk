@@ -45,6 +45,17 @@ export const AttendanceStatus = {
 export type AttendanceStatus = components["schemas"]["AttendanceStatus"];
 
 /**
+ * Who an auto responder answers (haystack app/models/auto_responder/audience.rb,
+ * `enum :audience`).
+ */
+export const AutoResponderAudience = {
+  ScreenedOnly: "screened_only",
+  ScreenedAndNewContacts: "screened_and_new_contacts",
+} as const;
+/** A known AutoResponderAudience value, or one HEY added since: any string. */
+export type AutoResponderAudience = components["schemas"]["AutoResponderAudience"];
+
+/**
  * A calendar's kind (haystack app/models/calendar.rb, `enum :kind`).
  */
 export const CalendarKind = {
@@ -67,6 +78,20 @@ export const ClearanceStatus = {
 } as const;
 /** A known ClearanceStatus value, or one HEY added since: any string. */
 export type ClearanceStatus = components["schemas"]["ClearanceStatus"];
+
+/**
+ * How long recycled mail is kept (haystack app/models/recycler/period.rb, `enum :period`).
+ */
+export const RecyclerPeriod = {
+  V1Hour: "1_hour",
+  V1Day: "1_day",
+  V30Days: "30_days",
+  V60Days: "60_days",
+  V90Days: "90_days",
+  V2Years: "2_years",
+} as const;
+/** A known RecyclerPeriod value, or one HEY added since: any string. */
+export type RecyclerPeriod = components["schemas"]["RecyclerPeriod"];
 
 /**
  * How an identity reads clock times (haystack

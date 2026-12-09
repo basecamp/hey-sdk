@@ -274,6 +274,27 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `POST /my/accounts/{accountId}/contact_groups.json` */
+    val CREATE_CONTACT_GROUP: Route = Route(
+        id = "CreateContactGroup",
+        service = "Contacts",
+        method = Method.POST,
+        path = "/my/accounts/{accountId}/contact_groups.json",
+        pattern = "/my/accounts/{accountId}/contact_groups",
+        resource = "Contacts",
+        resourceType = "contact_group",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `POST /rails/active_storage/direct_uploads.json` */
     val CREATE_DIRECT_UPLOAD: Route = Route(
         id = "CreateDirectUpload",
@@ -606,6 +627,28 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `DELETE /my/accounts/{accountId}/contact_groups/{contactGroupId}` */
+    val DELETE_CONTACT_GROUP: Route = Route(
+        id = "DeleteContactGroup",
+        service = "Contacts",
+        method = Method.DELETE,
+        path = "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+        pattern = "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+        resource = "Contacts",
+        resourceType = "contact_group",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("contactGroupId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `DELETE /contacts/{contactId}/note.json` */
     val DELETE_CONTACT_NOTE: Route = Route(
         id = "DeleteContactNote",
@@ -691,6 +734,71 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `DELETE /my/inbound_redeliveries/{inboundRedeliveryId}` */
+    val DELETE_INBOUND_REDELIVERY: Route = Route(
+        id = "DeleteInboundRedelivery",
+        service = "Identity",
+        method = Method.DELETE,
+        path = "/my/inbound_redeliveries/{inboundRedeliveryId}",
+        pattern = "/my/inbound_redeliveries/{inboundRedeliveryId}",
+        resource = "Identity",
+        resourceType = "inbound_redelivery",
+        params = listOf(
+            RouteParam("inboundRedeliveryId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `DELETE /my/accounts/{accountId}/publications/{publicationId}` */
+    val DELETE_PUBLICATION: Route = Route(
+        id = "DeletePublication",
+        service = "Publications",
+        method = Method.DELETE,
+        path = "/my/accounts/{accountId}/publications/{publicationId}",
+        pattern = "/my/accounts/{accountId}/publications/{publicationId}",
+        resource = "Publications",
+        resourceType = "publication",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("publicationId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `DELETE /my/accounts/{accountId}/recyclables/{recyclableSgid}` */
+    val DELETE_RECYCLER: Route = Route(
+        id = "DeleteRecycler",
+        service = "Identity",
+        method = Method.DELETE,
+        path = "/my/accounts/{accountId}/recyclables/{recyclableSgid}",
+        pattern = "/my/accounts/{accountId}/recyclables/{recyclableSgid}",
+        resource = "Identity",
+        resourceType = "recycler",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("recyclableSgid", ParamRole.RECORDING, ParamKind.STRING),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `DELETE /stickies/{stickyId}` */
     val DELETE_STICKY: Route = Route(
         id = "DeleteSticky",
@@ -733,6 +841,27 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `DELETE /my/notification_bells/{notifiableSgid}` */
+    val DISABLE_NOTIFICATION_BELL: Route = Route(
+        id = "DisableNotificationBell",
+        service = "Identity",
+        method = Method.DELETE,
+        path = "/my/notification_bells/{notifiableSgid}",
+        pattern = "/my/notification_bells/{notifiableSgid}",
+        resource = "Identity",
+        resourceType = "notification_bell",
+        params = listOf(
+            RouteParam("notifiableSgid", ParamRole.RECORDING, ParamKind.STRING),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `DELETE /topics/spam/all.json` */
     val EMPTY_SPAM: Route = Route(
         id = "EmptySpam",
@@ -769,6 +898,27 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `PUT /my/notification_bells/{notifiableSgid}` */
+    val ENABLE_NOTIFICATION_BELL: Route = Route(
+        id = "EnableNotificationBell",
+        service = "Identity",
+        method = Method.PUT,
+        path = "/my/notification_bells/{notifiableSgid}",
+        pattern = "/my/notification_bells/{notifiableSgid}",
+        resource = "Identity",
+        resourceType = "notification_bell",
+        params = listOf(
+            RouteParam("notifiableSgid", ParamRole.RECORDING, ParamKind.STRING),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
     /** `POST /postings/filings.json` */
@@ -819,6 +969,27 @@ object Routes {
         resource = "Boxes",
         resourceType = "box",
         params = emptyList(),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /my/users/{userId}/auto_responder.json` */
+    val GET_AUTO_RESPONDER: Route = Route(
+        id = "GetAutoResponder",
+        service = "Identity",
+        method = Method.GET,
+        path = "/my/users/{userId}/auto_responder.json",
+        pattern = "/my/users/{userId}/auto_responder",
+        resource = "Identity",
+        resourceType = "auto_responder",
+        params = listOf(
+            RouteParam("userId", ParamRole.PARENT, ParamKind.INT64),
+        ),
         idempotent = true,
         readonly = true,
         html = false,
@@ -1086,6 +1257,27 @@ object Routes {
         pattern = "/contacts/{contactId}/note",
         resource = "Contacts",
         resourceType = "note",
+        params = listOf(
+            RouteParam("contactId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /contacts/{contactId}/user.json` */
+    val GET_CONTACT_USER: Route = Route(
+        id = "GetContactUser",
+        service = "Contacts",
+        method = Method.GET,
+        path = "/contacts/{contactId}/user.json",
+        pattern = "/contacts/{contactId}/user",
+        resource = "Contacts",
+        resourceType = "contact",
         params = listOf(
             RouteParam("contactId", ParamRole.PARENT, ParamKind.INT64),
         ),
@@ -1596,6 +1788,25 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /my/auto_responders.json` */
+    val LIST_AUTO_RESPONDERS: Route = Route(
+        id = "ListAutoResponders",
+        service = "Identity",
+        method = Method.GET,
+        path = "/my/auto_responders.json",
+        pattern = "/my/auto_responders",
+        resource = "Identity",
+        resourceType = "auto_responder",
+        params = emptyList(),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /boxes/{boxId}/groups.json` */
     val LIST_BOX_GROUPS: Route = Route(
         id = "ListBoxGroups",
@@ -1731,6 +1942,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /my/accounts/{accountId}/contact_groups.json` */
+    val LIST_CONTACT_GROUPS: Route = Route(
+        id = "ListContactGroups",
+        service = "Contacts",
+        method = Method.GET,
+        path = "/my/accounts/{accountId}/contact_groups.json",
+        pattern = "/my/accounts/{accountId}/contact_groups",
+        resource = "Contacts",
+        resourceType = "contact_group",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /contacts.json` */
     val LIST_CONTACTS: Route = Route(
         id = "ListContacts",
@@ -1769,6 +2001,25 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /my/inbound_redeliveries.json` */
+    val LIST_INBOUND_REDELIVERIES: Route = Route(
+        id = "ListInboundRedeliveries",
+        service = "Identity",
+        method = Method.GET,
+        path = "/my/inbound_redeliveries.json",
+        pattern = "/my/inbound_redeliveries",
+        resource = "Identity",
+        resourceType = "inbound_redelivery",
+        params = emptyList(),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /calendar/journal_entries` */
     val LIST_JOURNAL_ENTRIES: Route = Route(
         id = "ListJournalEntries",
@@ -1784,6 +2035,67 @@ object Routes {
         html = false,
         emptyOn = emptyList(),
         pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /my/notification_bells.json` */
+    val LIST_NOTIFICATION_BELLS: Route = Route(
+        id = "ListNotificationBells",
+        service = "Identity",
+        method = Method.GET,
+        path = "/my/notification_bells.json",
+        pattern = "/my/notification_bells",
+        resource = "Identity",
+        resourceType = "notification_bell",
+        params = emptyList(),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /my/accounts/{accountId}/publications.json` */
+    val LIST_PUBLICATIONS: Route = Route(
+        id = "ListPublications",
+        service = "Publications",
+        method = Method.GET,
+        path = "/my/accounts/{accountId}/publications.json",
+        pattern = "/my/accounts/{accountId}/publications",
+        resource = "Publications",
+        resourceType = "publication",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /my/accounts/{accountId}/recyclables.json` */
+    val LIST_RECYCLABLES: Route = Route(
+        id = "ListRecyclables",
+        service = "Identity",
+        method = Method.GET,
+        path = "/my/accounts/{accountId}/recyclables.json",
+        pattern = "/my/accounts/{accountId}/recyclables",
+        resource = "Identity",
+        resourceType = "recycler",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
@@ -2392,6 +2704,27 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `POST /my/notification_bells/{notifiableSgid}/toggle` */
+    val TOGGLE_NOTIFICATION_BELL: Route = Route(
+        id = "ToggleNotificationBell",
+        service = "Identity",
+        method = Method.POST,
+        path = "/my/notification_bells/{notifiableSgid}/toggle",
+        pattern = "/my/notification_bells/{notifiableSgid}/toggle",
+        resource = "Identity",
+        resourceType = "notification_bell",
+        params = listOf(
+            RouteParam("notifiableSgid", ParamRole.PARENT, ParamKind.STRING),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `POST /postings/trash.json` */
     val TRASH_POSTINGS: Route = Route(
         id = "TrashPostings",
@@ -2555,6 +2888,46 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `PUT /my/users/{userId}/auto_responder` */
+    val UPDATE_AUTO_RESPONDER: Route = Route(
+        id = "UpdateAutoResponder",
+        service = "Identity",
+        method = Method.PUT,
+        path = "/my/users/{userId}/auto_responder",
+        pattern = "/my/users/{userId}/auto_responder",
+        resource = "Identity",
+        resourceType = "auto_responder",
+        params = listOf(
+            RouteParam("userId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `PUT /identity/auto_time_zone` */
+    val UPDATE_AUTO_TIME_ZONE: Route = Route(
+        id = "UpdateAutoTimeZone",
+        service = "Identity",
+        method = Method.PUT,
+        path = "/identity/auto_time_zone",
+        pattern = "/identity/auto_time_zone",
+        resource = "Identity",
+        resourceType = "identity",
+        params = emptyList(),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `PATCH /calendar/todos/{todoId}` */
     val UPDATE_CALENDAR_TODO: Route = Route(
         id = "UpdateCalendarTodo",
@@ -2681,6 +3054,28 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `PUT /my/accounts/{accountId}/contact_groups/{contactGroupId}` */
+    val UPDATE_CONTACT_GROUP: Route = Route(
+        id = "UpdateContactGroup",
+        service = "Contacts",
+        method = Method.PUT,
+        path = "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+        pattern = "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+        resource = "Contacts",
+        resourceType = "contact_group",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("contactGroupId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `PATCH /contacts/{contactId}/note.json` */
     val UPDATE_CONTACT_NOTE: Route = Route(
         id = "UpdateContactNote",
@@ -2700,6 +3095,46 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `PUT /contacts/{contactId}/user` */
+    val UPDATE_CONTACT_USER: Route = Route(
+        id = "UpdateContactUser",
+        service = "Contacts",
+        method = Method.PUT,
+        path = "/contacts/{contactId}/user",
+        pattern = "/contacts/{contactId}/user",
+        resource = "Contacts",
+        resourceType = "contact",
+        params = listOf(
+            RouteParam("contactId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `PUT /identity/default_sender` */
+    val UPDATE_DEFAULT_SENDER: Route = Route(
+        id = "UpdateDefaultSender",
+        service = "Identity",
+        method = Method.PUT,
+        path = "/identity/default_sender",
+        pattern = "/identity/default_sender",
+        resource = "Identity",
+        resourceType = "identity",
+        params = emptyList(),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
     /** `PUT /calendar/identity/first_week_day` */
@@ -2807,6 +3242,28 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `PUT /my/accounts/{accountId}/recyclables/{recyclableSgid}` */
+    val UPDATE_RECYCLER: Route = Route(
+        id = "UpdateRecycler",
+        service = "Identity",
+        method = Method.PUT,
+        path = "/my/accounts/{accountId}/recyclables/{recyclableSgid}",
+        pattern = "/my/accounts/{accountId}/recyclables/{recyclableSgid}",
+        resource = "Identity",
+        resourceType = "recycler",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("recyclableSgid", ParamRole.RECORDING, ParamKind.STRING),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `PATCH /stickies/{stickyId}` */
     val UPDATE_STICKY: Route = Route(
         id = "UpdateSticky",
@@ -2868,6 +3325,25 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `PUT /identity/undo_send` */
+    val UPDATE_UNDO_SEND: Route = Route(
+        id = "UpdateUndoSend",
+        service = "Identity",
+        method = Method.PUT,
+        path = "/identity/undo_send",
+        pattern = "/identity/undo_send",
+        resource = "Identity",
+        resourceType = "identity",
+        params = emptyList(),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** Every route, in operation id order. */
     val ALL: List<Route> = listOf(
         ADD_POSTINGS_TO_BOX_GROUP,
@@ -2883,6 +3359,7 @@ object Routes {
         CREATE_BULK_REPLY,
         CREATE_CALENDAR_TODO,
         CREATE_CONTACT,
+        CREATE_CONTACT_GROUP,
         CREATE_DIRECT_UPLOAD,
         CREATE_FOLDER_FOR_POSTINGS,
         CREATE_HABIT,
@@ -2899,17 +3376,24 @@ object Routes {
         DELETE_CALENDAR_EVENT_OCCURRENCE,
         DELETE_CALENDAR_TODO,
         DELETE_CONTACT_AVATAR,
+        DELETE_CONTACT_GROUP,
         DELETE_CONTACT_NOTE,
         DELETE_DRAFT,
         DELETE_EXTENZION,
         DELETE_HABIT,
+        DELETE_INBOUND_REDELIVERY,
+        DELETE_PUBLICATION,
+        DELETE_RECYCLER,
         DELETE_STICKY,
         DELETE_TIME_TRACK,
+        DISABLE_NOTIFICATION_BELL,
         EMPTY_SPAM,
         EMPTY_TRASH,
+        ENABLE_NOTIFICATION_BELL,
         FILE_POSTINGS,
         GET_ADVANCED_SEARCH_FILTERS,
         GET_ASIDEBOX,
+        GET_AUTO_RESPONDER,
         GET_BOX,
         GET_BOX_GROUP,
         GET_BOX_POSTING_CHANGES,
@@ -2923,6 +3407,7 @@ object Routes {
         GET_COLLECTION,
         GET_CONTACT,
         GET_CONTACT_NOTE,
+        GET_CONTACT_USER,
         GET_EVERYTHING_TOPICS,
         GET_FEEDBOX,
         GET_FOLDER,
@@ -2948,6 +3433,7 @@ object Routes {
         GET_WORKFLOW_STAGE,
         HIDE_CONTACT,
         LIST_ADDRESSABLE_CONTACTS,
+        LIST_AUTO_RESPONDERS,
         LIST_BOX_GROUPS,
         LIST_BOXES,
         LIST_CALENDAR_DAYS,
@@ -2955,9 +3441,14 @@ object Routes {
         LIST_CALENDARS,
         LIST_CLIPS,
         LIST_COLLECTIONS,
+        LIST_CONTACT_GROUPS,
         LIST_CONTACTS,
         LIST_DRAFTS,
+        LIST_INBOUND_REDELIVERIES,
         LIST_JOURNAL_ENTRIES,
+        LIST_NOTIFICATION_BELLS,
+        LIST_PUBLICATIONS,
+        LIST_RECYCLABLES,
         LIST_SNIPPETS,
         LIST_STICKIES,
         LIST_TIME_TRACK_CATEGORIES,
@@ -2988,6 +3479,7 @@ object Routes {
         START_TIME_TRACK,
         STOP_HABIT,
         TOGGLE_CALENDAR,
+        TOGGLE_NOTIFICATION_BELL,
         TRASH_POSTINGS,
         TRASH_TOPIC,
         UNBUNDLE_CONTACT,
@@ -2996,20 +3488,27 @@ object Routes {
         UNDO_TOPIC_SEND,
         UNFILE_POSTINGS,
         UNMUTE_POSTINGS,
+        UPDATE_AUTO_RESPONDER,
+        UPDATE_AUTO_TIME_ZONE,
         UPDATE_CALENDAR_TODO,
         UPDATE_CLEARANCE,
         UPDATE_COLLECTION,
         UPDATE_CONTACT,
         UPDATE_CONTACT_AVATAR,
         UPDATE_CONTACT_CLEARANCE,
+        UPDATE_CONTACT_GROUP,
         UPDATE_CONTACT_NOTE,
+        UPDATE_CONTACT_USER,
+        UPDATE_DEFAULT_SENDER,
         UPDATE_FIRST_WEEK_DAY,
         UPDATE_HABIT,
         UPDATE_JOURNAL_ENTRY,
         UPDATE_MESSAGE,
         UPDATE_MY_CLEARANCE,
+        UPDATE_RECYCLER,
         UPDATE_STICKY,
         UPDATE_TIME_FORMAT,
         UPDATE_TIME_TRACK,
+        UPDATE_UNDO_SEND,
     )
 }

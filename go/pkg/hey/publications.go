@@ -95,3 +95,54 @@ func (s *PublicationsService) Delete(ctx context.Context, topicID int64) error {
 
 // parsePublicationURLHTML reads the public link off the sharing panel. The panel only renders
 // the copyable link once the thread is published, so an empty answer means unpublished.
+
+// PublicationsPage is one page of an account's public links, newest first, and the opaque
+// cursor for the next page (empty on the last page).
+type PublicationsPage struct {
+	Publications []generated.Publication `json:"publications"`
+	NextPage     string                  `json:"next_page"`
+}
+
+// List returns one page of the caller's public links in an account. An empty page argument
+// reads the first page.
+func (s *PublicationsService) List(ctx context.Context, accountID int64, page string) (result *PublicationsPage, err error) {
+	op := OperationInfo{
+		Service: "Publications", Operation: "ListPublications",
+		ResourceType: "publication", IsMutation: false,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		params := &generated.ListPublicationsParams{}
+		if page != "" {
+			params.Page = &page
+		}
+		resp, rerr := s.client.genClient().ListPublicationsWithResponse(ctx, accountID, params)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = &PublicationsPage{
+			Publications: resp.JSON200.Publications,
+			NextPage:     gearedPageFromLink(resp.HTTPResponse.Header.Get("Link")),
+		}
+		return nil
+	})
+	return result, err
+}
+
+// DeleteByID turns off a public link by its publication id, as List reports it. Publishing
+// the thread again makes a new link; the old one is gone for good.
+func (s *PublicationsService) DeleteByID(ctx context.Context, accountID, publicationID int64) error {
+	op := OperationInfo{
+		Service: "Publications", Operation: "DeletePublication",
+		ResourceType: "publication", IsMutation: true, ResourceID: publicationID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().DeletePublicationWithResponse(ctx, accountID, publicationID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}

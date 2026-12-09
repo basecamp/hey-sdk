@@ -25,6 +25,8 @@ data class Identity(
     val firstWeekDay: Int? = null,
     @SerialName("time_format")
     val timeFormat: TimeFormat? = null,
+    @SerialName("undo_send")
+    val undoSend: Boolean? = null,
     @SerialName("primary_contact")
     val primaryContact: Contact? = null,
     @SerialName("all_users")

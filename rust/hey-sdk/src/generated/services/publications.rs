@@ -6,6 +6,13 @@ use crate::client::Client;
 use crate::error::Error;
 use crate::generated::routes;
 use crate::generated::types::*;
+use crate::pagination::Page;
+
+/// Optional query parameters for `ListPublications`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListPublicationsParams {
+    pub page: Option<String>,
+}
 
 pub struct Publications<'a> {
     client: &'a Client,
@@ -21,6 +28,16 @@ impl<'a> Publications<'a> {
         self.client
     }
 
+    /// Turn off a thread's public link. Publishing the thread again makes a new link, so
+    /// the old one is gone for good. Returns no content.
+    pub async fn delete(&self, account_id: i64, publication_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::DELETE_PUBLICATION, &[&account_id, &publication_id]);
+        operation.resource_id(publication_id);
+        self.client.send_unit(operation).await
+    }
+
     /// Whether a thread is shared with a public link, and the link
     pub async fn get(&self, topic_id: i64) -> Result<GetTopicPublicationResponseContent, Error> {
         let mut operation = self
@@ -28,5 +45,19 @@ impl<'a> Publications<'a> {
             .operation(&routes::GET_TOPIC_PUBLICATION, &[&topic_id]);
         operation.resource_id(topic_id);
         self.client.send(operation).await
+    }
+
+    /// List the caller's threads shared with a public link in an account, newest first.
+    pub async fn list(
+        &self,
+        account_id: i64,
+        params: &ListPublicationsParams,
+    ) -> Result<Page<ListPublicationsResponseContent>, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::LIST_PUBLICATIONS, &[&account_id]);
+        operation.resource_id(account_id);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
     }
 }

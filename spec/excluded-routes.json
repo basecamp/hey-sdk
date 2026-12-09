@@ -1440,22 +1440,12 @@
     "reason": "phase-2: contact user link"
   },
   {
-    "method": "GET",
-    "path": "/contacts/{contact_id}/user",
-    "reason": "phase-2: contact user link"
-  },
-  {
     "method": "PATCH",
     "path": "/contacts/{contact_id}/user",
-    "reason": "phase-2: contact user link"
+    "reason": "modelled as PUT UpdateContactUser; PATCH is the same Rails route"
   },
   {
     "method": "POST",
-    "path": "/contacts/{contact_id}/user",
-    "reason": "phase-2: contact user link"
-  },
-  {
-    "method": "PUT",
     "path": "/contacts/{contact_id}/user",
     "reason": "phase-2: contact user link"
   },
@@ -1543,6 +1533,11 @@
     "method": "POST",
     "path": "/entries/{entry_id}/redeliveries",
     "reason": "phase-2: entry CRUD"
+  },
+  {
+    "method": "POST",
+    "path": "/entries/{entry_id}/redelivery",
+    "reason": "phase-2: entry redelivery (send again after a delivery error)"
   },
   {
     "method": "PUT",
@@ -1922,22 +1917,12 @@
   {
     "method": "PATCH",
     "path": "/identity/auto_time_zone",
-    "reason": "phase-2: mobile triage surface"
-  },
-  {
-    "method": "PUT",
-    "path": "/identity/auto_time_zone",
-    "reason": "phase-2: mobile triage surface"
+    "reason": "modelled as PUT UpdateAutoTimeZone; PATCH is the same Rails route"
   },
   {
     "method": "PATCH",
     "path": "/identity/default_sender",
-    "reason": "phase-2: mobile triage surface"
-  },
-  {
-    "method": "PUT",
-    "path": "/identity/default_sender",
-    "reason": "phase-2: mobile triage surface"
+    "reason": "modelled as PUT UpdateDefaultSender; PATCH is the same Rails route"
   },
   {
     "method": "DELETE",
@@ -1982,12 +1967,7 @@
   {
     "method": "PATCH",
     "path": "/identity/undo_send",
-    "reason": "phase-2: mobile triage surface"
-  },
-  {
-    "method": "PUT",
-    "path": "/identity/undo_send",
-    "reason": "phase-2: mobile triage surface"
+    "reason": "modelled as PUT UpdateUndoSend; PATCH is the same Rails route"
   },
   {
     "method": "DELETE",
@@ -1995,28 +1975,18 @@
     "reason": "phase-2: outbound forwarding"
   },
   {
-    "method": "DELETE",
-    "path": "/my/account_filter",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "POST",
-    "path": "/my/account_filter",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
     "method": "GET",
-    "path": "/my/accounts/{account_id}/contact_groups",
+    "path": "/my/account_setup",
+    "reason": "phase-2: native app account setup routing"
+  },
+  {
+    "method": "DELETE",
+    "path": "/my/account_filter",
     "reason": "phase-2: personal settings and preferences"
   },
   {
     "method": "POST",
-    "path": "/my/accounts/{account_id}/contact_groups",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "DELETE",
-    "path": "/my/accounts/{account_id}/contact_groups/{id}",
+    "path": "/my/account_filter",
     "reason": "phase-2: personal settings and preferences"
   },
   {
@@ -2027,12 +1997,7 @@
   {
     "method": "PATCH",
     "path": "/my/accounts/{account_id}/contact_groups/{id}",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "PUT",
-    "path": "/my/accounts/{account_id}/contact_groups/{id}",
-    "reason": "phase-2: personal settings and preferences"
+    "reason": "modelled as PUT UpdateContactGroup; PATCH is the same Rails route"
   },
   {
     "method": "GET",
@@ -2346,38 +2311,13 @@
   },
   {
     "method": "GET",
-    "path": "/my/accounts/{account_id}/publications",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "DELETE",
-    "path": "/my/accounts/{account_id}/publications/{id}",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "GET",
-    "path": "/my/accounts/{account_id}/recyclables",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "DELETE",
-    "path": "/my/accounts/{account_id}/recyclables/{recyclable_id}",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "GET",
     "path": "/my/accounts/{account_id}/recyclables/{recyclable_id}",
     "reason": "phase-2: personal settings and preferences"
   },
   {
     "method": "PATCH",
     "path": "/my/accounts/{account_id}/recyclables/{recyclable_id}",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "PUT",
-    "path": "/my/accounts/{account_id}/recyclables/{recyclable_id}",
-    "reason": "phase-2: personal settings and preferences"
+    "reason": "modelled as PUT UpdateRecycler; PATCH is the same Rails route"
   },
   {
     "method": "GET",
@@ -2402,11 +2342,6 @@
   {
     "method": "GET",
     "path": "/my/authentications/events",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "GET",
-    "path": "/my/auto_responders",
     "reason": "phase-2: personal settings and preferences"
   },
   {
@@ -2496,16 +2431,6 @@
   },
   {
     "method": "GET",
-    "path": "/my/inbound_redeliveries",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "DELETE",
-    "path": "/my/inbound_redeliveries/{id}",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "GET",
     "path": "/my/navigation/calendar",
     "reason": "phase-2: personal settings and preferences"
   },
@@ -2515,18 +2440,8 @@
     "reason": "phase-2: personal settings and preferences"
   },
   {
-    "method": "GET",
-    "path": "/my/notification_bells",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
     "method": "POST",
     "path": "/my/notification_bells",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "DELETE",
-    "path": "/my/notification_bells/{id}",
     "reason": "phase-2: personal settings and preferences"
   },
   {
@@ -2537,17 +2452,7 @@
   {
     "method": "PATCH",
     "path": "/my/notification_bells/{id}",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "PUT",
-    "path": "/my/notification_bells/{id}",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "POST",
-    "path": "/my/notification_bells/{id}/toggle",
-    "reason": "phase-2: personal settings and preferences"
+    "reason": "modelled as PUT EnableNotificationBell; PATCH is the same Rails route"
   },
   {
     "method": "GET",
@@ -2605,19 +2510,9 @@
     "reason": "phase-2: personal settings and preferences"
   },
   {
-    "method": "GET",
-    "path": "/my/users/{user_id}/auto_responder",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
     "method": "PATCH",
     "path": "/my/users/{user_id}/auto_responder",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "PUT",
-    "path": "/my/users/{user_id}/auto_responder",
-    "reason": "phase-2: personal settings and preferences"
+    "reason": "modelled as PUT UpdateAutoResponder; PATCH is the same Rails route"
   },
   {
     "method": "GET",

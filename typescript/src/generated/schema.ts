@@ -1038,6 +1038,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/{contactId}/user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Change the name or name tag of a user in the caller's account. Returns no content.
+         *     HEY answers 422 when it blocks the name change, and then changes nothing.
+         */
+        put: operations["UpdateContactUser"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{contactId}/user.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Get the name and name tag of a user in the caller's account, by the user's contact. */
+        get: operations["GetContactUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entries/drafts.json": {
         parameters: {
             query?: never;
@@ -1286,6 +1323,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/identity/auto_time_zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Turn automatic time zone on or off. With a time_zone, HEY stores that zone
+         *     too; without one it keeps the current zone. Returns no content; GetIdentity
+         *     serves the stored settings as `auto_time_zone` and `time_zone`.
+         */
+        put: operations["UpdateAutoTimeZone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/default_sender": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Choose the address new mail is sent from. A contact_id names one of the
+         *     identity's senders (GetIdentity's `senders`); null sends from the address
+         *     last used. Returns no content; GetIdentity marks the stored choice as the
+         *     sender with `default: true`.
+         */
+        put: operations["UpdateDefaultSender"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/identity/time_format": {
         parameters: {
             query?: never;
@@ -1300,6 +1380,27 @@ export interface paths {
          *     for the 24-hour clock, false for the 12-hour one.
          */
         put: operations["UpdateTimeFormat"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/undo_send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Turn undo send on or off: with it on, HEY holds outgoing mail briefly so it
+         *     can be taken back. Returns no content; GetIdentity serves the stored setting
+         *     as `undo_send`.
+         */
+        put: operations["UpdateUndoSend"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1444,6 +1545,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/my/accounts/{accountId}/contact_groups.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List the caller's contact groups in an account, by name. */
+        get: operations["ListContactGroups"];
+        put?: never;
+        /** @description Add a contact group. Answers the group that was created. */
+        post: operations["CreateContactGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/accounts/{accountId}/contact_groups/{contactGroupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Change a contact group. Only the fields sent change. Returns no content. */
+        put: operations["UpdateContactGroup"];
+        post?: never;
+        /** @description Delete a contact group. The group is gone for good; its contacts stay. Returns no content. */
+        delete: operations["DeleteContactGroup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/accounts/{accountId}/publications.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List the caller's threads shared with a public link in an account, newest first. */
+        get: operations["ListPublications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/accounts/{accountId}/publications/{publicationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * @description Turn off a thread's public link. Publishing the thread again makes a new link, so
+         *     the old one is gone for good. Returns no content.
+         */
+        delete: operations["DeletePublication"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/accounts/{accountId}/recyclables.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description List what an account recycles: the Feed, the contacts and boxes with a recycler, and
+         *     heavy senders HEY suggests recycling.
+         */
+        get: operations["ListRecyclables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/accounts/{accountId}/recyclables/{recyclableSgid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Recycle a contact's or box's mail after a period. Returns no content. */
+        put: operations["UpdateRecycler"];
+        post?: never;
+        /** @description Stop recycling a contact's or box's mail. Returns no content. */
+        delete: operations["DeleteRecycler"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/auto_responders.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List the auto responder of every account the identity can reach. */
+        get: operations["ListAutoResponders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/my/clearances.json": {
         parameters: {
             query?: never;
@@ -1478,6 +1707,40 @@ export interface paths {
         patch: operations["UpdateMyClearance"];
         trace?: never;
     };
+    "/my/inbound_redeliveries.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List the senders whose mail HEY redelivers, newest first. */
+        get: operations["ListInboundRedeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/inbound_redeliveries/{inboundRedeliveryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Stop redelivering a sender's mail. Returns no content. */
+        delete: operations["DeleteInboundRedelivery"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/my/navigation.json": {
         parameters: {
             query?: never;
@@ -1487,6 +1750,99 @@ export interface paths {
         };
         /** @description Get navigation items */
         get: operations["GetNavigation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/notification_bells.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description List the threads, contacts and boxes that notify the identity, and whether the
+         *     Imbox does.
+         */
+        get: operations["ListNotificationBells"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/notification_bells/{notifiableSgid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Get push notifications for a thread, contact or box. Returns no content. */
+        put: operations["EnableNotificationBell"];
+        post?: never;
+        /** @description Stop push notifications for a thread, contact or box. Returns no content. */
+        delete: operations["DisableNotificationBell"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/notification_bells/{notifiableSgid}/toggle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Flip push notifications for a thread, contact or box. Returns no content. */
+        post: operations["ToggleNotificationBell"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/users/{userId}/auto_responder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Change a user's auto responder. Only the fields sent change. Returns no content.
+         *     While it is active HEY answers mail with it, which reaches people outside the
+         *     mailbox, so the write is not sent again.
+         */
+        put: operations["UpdateAutoResponder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/users/{userId}/auto_responder.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Get one user's auto responder. */
+        get: operations["GetAutoResponder"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2394,6 +2750,35 @@ export interface components {
          * @enum {string}
          */
         AttendanceStatus: "needs_action" | "accepted" | "declined" | "tentative" | "delegated" | (string & {});
+        /** @description One user's auto responder: the user's own words, sent back to whoever writes in. */
+        AutoResponder: {
+            /** Format: int64 */
+            user_id: number | bigint;
+            /** Format: int64 */
+            account_id: number | bigint;
+            /** @description The address the auto responder answers for. */
+            email_address?: string;
+            active: boolean;
+            audience: components["schemas"]["AutoResponderAudience"];
+            /** @description The reply, as editor HTML. */
+            content?: string;
+        };
+        /**
+         * @description Who an auto responder answers (haystack app/models/auto_responder/audience.rb,
+         *     `enum :audience`).
+         * @enum {string}
+         */
+        AutoResponderAudience: "screened_only" | "screened_and_new_contacts" | (string & {});
+        AutoResponderParams: {
+            active?: boolean;
+            /** @description "screened_only" or "screened_and_new_contacts". */
+            audience?: string;
+            /** @description The reply, as HTML. */
+            content?: string;
+        };
+        AutoRespondersResponse: {
+            auto_responders: components["schemas"]["AutoResponder"][];
+        };
         BadRequestErrorResponseContent: {
             message: string;
         };
@@ -2808,6 +3193,25 @@ export interface components {
             /** @description One page of the threads this contact is on, newest first */
             postings?: components["schemas"]["Posting"][];
         };
+        ContactGroup: {
+            /** Format: int64 */
+            id: number | bigint;
+            name: string;
+            contacts: components["schemas"]["Contact"][];
+        };
+        ContactGroupParams: {
+            /** @description "New group" when a new group has none. */
+            name?: string;
+            /** @description Email addresses. An update replaces the group's contacts with these. */
+            contacts?: string[];
+        };
+        /** @description Wire format: {contact_group: {name, contacts}}, contacts being email addresses. */
+        ContactGroupRequestContent: {
+            contact_group: components["schemas"]["ContactGroupParams"];
+        };
+        ContactGroupsResponse: {
+            contact_groups: components["schemas"]["ContactGroup"][];
+        };
         /** @description A contact's private note. Empty strings when there is no note. */
         ContactNote: {
             /** Format: int64 */
@@ -2833,6 +3237,17 @@ export interface components {
         ContactRequestContent: {
             contact: components["schemas"]["ContactPayload"];
         };
+        ContactUserNameParams: {
+            name?: string;
+        };
+        ContactUserParams: {
+            contact_attributes?: components["schemas"]["ContactUserNameParams"];
+            name_tag_attributes?: components["schemas"]["NameTagParams"];
+        };
+        ContactUserResponse: {
+            contact: components["schemas"]["Contact"];
+            name_tag: components["schemas"]["NameTag"];
+        };
         CreateBoxDesignationRequestContent: {
             /** Format: int64 */
             contact_id: number | bigint;
@@ -2847,6 +3262,7 @@ export interface components {
             calendar_todo: components["schemas"]["CalendarTodoPayload"];
         };
         CreateCalendarTodoResponseContent: components["schemas"]["Recording"];
+        CreateContactGroupResponseContent: components["schemas"]["CreatedContactGroup"];
         /**
          * @description Wire format: {acting_user_id, contact: {...}} — creating also has to say which account
          *     the contact belongs to, since one identity can hold several.
@@ -2917,6 +3333,16 @@ export interface components {
             comment: components["schemas"]["TopicCommentPayload"];
         };
         CreateTopicCommentResponseContent: components["schemas"]["Entry"];
+        CreatedContactGroup: {
+            contact_group: components["schemas"]["ContactGroup"];
+        };
+        DefaultSenderParams: {
+            /**
+             * Format: int64
+             * @description One of the identity's sender contacts, or null for the last used address.
+             */
+            contact_id: number | bigint | null;
+        };
         /** @description DeletedPosting — the stub the changes feed answers with for a posting that is gone */
         DeletedPosting: {
             /** Format: int64 */
@@ -3096,6 +3522,7 @@ export interface components {
         };
         GetAdvancedSearchFiltersResponseContent: components["schemas"]["AdvancedSearchFilters"];
         GetAsideboxResponseContent: components["schemas"]["BoxShowResponse"];
+        GetAutoResponderResponseContent: components["schemas"]["AutoResponder"];
         GetBoxGroupResponseContent: components["schemas"]["BoxGroupWithPostings"];
         GetBoxPostingChangesResponseContent: {
             added?: components["schemas"]["Posting"][];
@@ -3116,6 +3543,7 @@ export interface components {
         GetCollectionResponseContent: components["schemas"]["CollectionWithPostings"];
         GetContactNoteResponseContent: components["schemas"]["ContactNote"];
         GetContactResponseContent: components["schemas"]["ContactDetail"];
+        GetContactUserResponseContent: components["schemas"]["ContactUserResponse"];
         GetEverythingTopicsResponseContent: components["schemas"]["TopicListResponse"];
         GetFeedboxResponseContent: components["schemas"]["BoxShowResponse"];
         GetFolderResponseContent: components["schemas"]["FolderWithPostings"];
@@ -3164,10 +3592,38 @@ export interface components {
             /** Format: int32 */
             first_week_day?: number;
             time_format?: components["schemas"]["TimeFormat"];
+            undo_send?: boolean;
             primary_contact?: components["schemas"]["Contact"];
             all_users?: components["schemas"]["User"][];
             accounts?: components["schemas"]["Account"][];
             senders?: components["schemas"]["Sender"][];
+        };
+        ImboxNotificationBell: {
+            /** @description Pass to EnableNotificationBell, DisableNotificationBell or ToggleNotificationBell. */
+            notifiable_sgid: string;
+            notifying: boolean;
+        };
+        InboundRedeliveriesResponse: {
+            inbound_redeliveries: components["schemas"]["InboundRedelivery"][];
+        };
+        InboundRedelivery: {
+            /**
+             * Format: int64
+             * @description Pass to DeleteInboundRedelivery.
+             */
+            id: number | bigint;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            created_at?: string;
+            /** Format: int64 */
+            user_id?: number | bigint;
+            /** Format: int64 */
+            recipient_id?: number | bigint;
+            sender?: components["schemas"]["Contact"];
+            user?: components["schemas"]["Contact"];
+            recipient?: components["schemas"]["Contact"];
         };
         InternalServerErrorResponseContent: {
             message: string;
@@ -3181,6 +3637,7 @@ export interface components {
             content: string;
         };
         ListAddressableContactsResponseContent: string[][];
+        ListAutoRespondersResponseContent: components["schemas"]["AutoRespondersResponse"];
         ListBoxGroupsResponseContent: components["schemas"]["BoxGroupsResponse"];
         ListBoxesResponseContent: components["schemas"]["Box"][];
         ListCalendarDaysResponseContent: components["schemas"]["CalendarDayListPayload"];
@@ -3188,9 +3645,14 @@ export interface components {
         ListCalendarsResponseContent: components["schemas"]["CalendarListPayload"];
         ListClipsResponseContent: components["schemas"]["Clip"][];
         ListCollectionsResponseContent: components["schemas"]["Collection"][];
+        ListContactGroupsResponseContent: components["schemas"]["ContactGroupsResponse"];
         ListContactsResponseContent: components["schemas"]["Contact"][];
         ListDraftsResponseContent: components["schemas"]["DraftMessage"][];
+        ListInboundRedeliveriesResponseContent: components["schemas"]["InboundRedeliveriesResponse"];
         ListJournalEntriesResponseContent: components["schemas"]["Recording"][];
+        ListNotificationBellsResponseContent: components["schemas"]["NotificationBellsResponse"];
+        ListPublicationsResponseContent: components["schemas"]["PublicationsResponse"];
+        ListRecyclablesResponseContent: components["schemas"]["RecyclablesResponse"];
         ListSnippetsResponseContent: components["schemas"]["Snippet"][];
         ListStickiesResponseContent: components["schemas"]["Sticky"][];
         ListTimeTrackCategoriesResponseContent: components["schemas"]["TimeTrackCategory"][];
@@ -3352,6 +3814,21 @@ export interface components {
         MoveWorkflowStagingRequestContent: {
             workflow_staging: components["schemas"]["WorkflowStagingPayload"];
         };
+        NameTag: {
+            enabled: boolean;
+            /** @description Editor HTML. */
+            content?: string;
+            /**
+             * Format: int32
+             * @description The most characters the content may have.
+             */
+            limit?: number;
+        };
+        NameTagParams: {
+            enabled?: boolean;
+            /** @description HTML. */
+            content?: string;
+        };
         /** @description NavigationIcon */
         NavigationIcon: {
             name?: string;
@@ -3378,6 +3855,24 @@ export interface components {
         NewEntryReplyResponseContent: components["schemas"]["MessageDraft"];
         NotFoundErrorResponseContent: {
             message: string;
+        };
+        NotificationBell: {
+            /** Format: int64 */
+            id: number | bigint;
+            /** Format: int64 */
+            account_id: number | bigint;
+            notifiable_type: string;
+            /** Format: int64 */
+            notifiable_id: number | bigint;
+            /** @description Pass to EnableNotificationBell, DisableNotificationBell or ToggleNotificationBell. */
+            notifiable_sgid: string;
+            kind?: string;
+            /** @description The thread's subject, the contact's or the box's name. */
+            name?: string;
+        };
+        NotificationBellsResponse: {
+            imbox: components["schemas"]["ImboxNotificationBell"];
+            notification_bells: components["schemas"]["NotificationBell"][];
         };
         /**
          * @description A refusal from the token endpoint (RFC 6749 §5.2): invalid_request, invalid_grant,
@@ -3499,6 +3994,23 @@ export interface components {
             id: number | bigint;
             content?: string;
         };
+        Publication: {
+            /** Format: int64 */
+            id: number | bigint;
+            /** Format: int64 */
+            topic_id: number | bigint;
+            subject?: string;
+            /** @description The public link. */
+            url: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            created_at?: string;
+        };
+        PublicationsResponse: {
+            publications: components["schemas"]["Publication"][];
+        };
         /** @description Recording — polymorphic by `type`, with direct and namespaced calendar wire values */
         Recording: {
             /** Format: int64 */
@@ -3587,6 +4099,29 @@ export interface components {
             description?: string;
             preset?: boolean;
         };
+        Recyclable: {
+            /** @description Pass to UpdateRecycler or DeleteRecycler. */
+            recyclable_sgid: string;
+            /** @description "Box" or "Contact". */
+            recyclable_type: string;
+            /** Format: int64 */
+            recyclable_id: number | bigint;
+            name?: string;
+            /** @description Contacts only. */
+            email_address?: string;
+            /** @description Null when the recyclable is not recycled. */
+            period?: components["schemas"]["RecyclerPeriod"];
+        };
+        RecyclablesResponse: {
+            feedbox: components["schemas"]["Recyclable"];
+            recyclers: components["schemas"]["Recyclable"][];
+            suggested_contacts: components["schemas"]["Recyclable"][];
+        };
+        /**
+         * @description How long recycled mail is kept (haystack app/models/recycler/period.rb, `enum :period`).
+         * @enum {string}
+         */
+        RecyclerPeriod: "1_hour" | "1_day" | "30_days" | "60_days" | "90_days" | "2_years" | (string & {});
         /** @description Reminder */
         Reminder: {
             /** Format: int64 */
@@ -3942,6 +4477,23 @@ export interface components {
             errors?: string[];
             message?: string;
         };
+        /**
+         * @description Wire format: {auto_responder: {active, audience, content}}. HEY answers 422 for an
+         *     audience it does not know.
+         */
+        UpdateAutoResponderRequestContent: {
+            auto_responder: components["schemas"]["AutoResponderParams"];
+        };
+        /**
+         * @description Wire format: {auto_time_zone_enabled: true, time_zone: "Europe/Zagreb"}.
+         *     HEY answers 400 when auto_time_zone_enabled is missing and 422 when it does
+         *     not know the time_zone.
+         */
+        UpdateAutoTimeZoneRequestContent: {
+            auto_time_zone_enabled: boolean;
+            /** @description An IANA or Rails time zone name. Leave it out to keep the current zone. */
+            time_zone?: string;
+        };
         /** @description Wire format: {calendar_todo: {title, starts_at, focused}} */
         UpdateCalendarTodoRequestContent: {
             calendar_todo: components["schemas"]["CalendarTodoChanges"];
@@ -3967,6 +4519,18 @@ export interface components {
         };
         UpdateContactNoteResponseContent: components["schemas"]["ContactNote"];
         UpdateContactResponseContent: components["schemas"]["Contact"];
+        /** @description Wire format: {user: {contact_attributes: {name}, name_tag_attributes: {enabled, content}}}. */
+        UpdateContactUserRequestContent: {
+            user: components["schemas"]["ContactUserParams"];
+        };
+        /**
+         * @description Wire format: {identity_default_sender: {contact_id: 123}} or
+         *     {identity_default_sender: {contact_id: null}}. HEY answers 400 when
+         *     contact_id is missing, so null is sent rather than left out.
+         */
+        UpdateDefaultSenderRequestContent: {
+            identity_default_sender: components["schemas"]["DefaultSenderParams"];
+        };
         /** @description Wire format: {identity_preference: {first_week_day: "monday"}} */
         UpdateFirstWeekDayRequestContent: {
             identity_preference: components["schemas"]["FirstWeekDayParams"];
@@ -3983,6 +4547,11 @@ export interface components {
             status: string;
         };
         UpdateMyClearanceResponseContent: components["schemas"]["Clearance"];
+        /** @description Wire format: {period: "30_days"}. HEY answers 422 for a period it does not know. */
+        UpdateRecyclerRequestContent: {
+            /** @description 1_hour, 1_day, 30_days, 60_days, 90_days or 2_years. */
+            period: string;
+        };
         UpdateStickyResponseContent: components["schemas"]["Sticky"];
         UpdateTimeFormatRequestContent: {
             twenty_four_hour_time_format: boolean;
@@ -4023,6 +4592,10 @@ export interface components {
             calendar_time_track: components["schemas"]["UpdateTimeTrackPayload"];
         };
         UpdateTimeTrackResponseContent: components["schemas"]["Recording"];
+        /** @description Wire format: {undo_send_enabled: true}. HEY answers 400 when the key is missing. */
+        UpdateUndoSendRequestContent: {
+            undo_send_enabled: boolean;
+        };
         /** @description UpdatesChannel — streaming channel for a box */
         UpdatesChannel: {
             signed_stream_name?: string;
@@ -8367,6 +8940,142 @@ export interface operations {
             };
         };
     };
+    UpdateContactUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contactId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateContactUserRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateContactUser 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetContactUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contactId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetContactUser 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetContactUserResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     ListDrafts: {
         parameters: {
             query?: {
@@ -8936,6 +9645,140 @@ export interface operations {
             };
         };
     };
+    UpdateAutoTimeZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAutoTimeZoneRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateAutoTimeZone 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    UpdateDefaultSender: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDefaultSenderRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateDefaultSender 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     UpdateTimeFormat: {
         parameters: {
             query?: never;
@@ -8956,6 +9799,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdateTimeFormatResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    UpdateUndoSend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUndoSendRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateUndoSend 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
                 };
             };
             /** @description UnauthorizedError 401 response */
@@ -9332,6 +10233,638 @@ export interface operations {
             };
         };
     };
+    ListContactGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListContactGroups 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListContactGroupsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateContactGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactGroupRequestContent"];
+            };
+        };
+        responses: {
+            /** @description CreateContactGroup 201 response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateContactGroupResponseContent"];
+                };
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    UpdateContactGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+                contactGroupId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactGroupRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateContactGroup 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeleteContactGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+                contactGroupId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteContactGroup 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    ListPublications: {
+        parameters: {
+            query?: {
+                page?: string;
+            };
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListPublications 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPublicationsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeletePublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+                publicationId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeletePublication 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    ListRecyclables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListRecyclables 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListRecyclablesResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    UpdateRecycler: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+                recyclableSgid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRecyclerRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateRecycler 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeleteRecycler: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+                recyclableSgid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteRecycler 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    ListAutoResponders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListAutoResponders 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAutoRespondersResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     GetMyClearances: {
         parameters: {
             query?: {
@@ -9452,6 +10985,111 @@ export interface operations {
             };
         };
     };
+    ListInboundRedeliveries: {
+        parameters: {
+            query?: {
+                page?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListInboundRedeliveries 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListInboundRedeliveriesResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeleteInboundRedelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inboundRedeliveryId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteInboundRedelivery 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     GetNavigation: {
         parameters: {
             query?: never;
@@ -9477,6 +11115,360 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    ListNotificationBells: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListNotificationBells 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListNotificationBellsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    EnableNotificationBell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A notifiable_sgid from ListNotificationBells. */
+                notifiableSgid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description EnableNotificationBell 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DisableNotificationBell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A notifiable_sgid from ListNotificationBells. */
+                notifiableSgid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DisableNotificationBell 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    ToggleNotificationBell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A notifiable_sgid from ListNotificationBells. */
+                notifiableSgid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ToggleNotificationBell 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    UpdateAutoResponder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAutoResponderRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateAutoResponder 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetAutoResponder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetAutoResponder 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetAutoResponderResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */

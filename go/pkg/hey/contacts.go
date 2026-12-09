@@ -567,3 +567,115 @@ func contactWriteError(conflict *generated.ConflictErrorResponseContent, resp *h
 	}
 	return CheckResponse(resp)
 }
+
+// ListGroups returns the caller's contact groups in an account, by name.
+func (s *ContactsService) ListGroups(ctx context.Context, accountID int64) (result []generated.ContactGroup, err error) {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "ListContactGroups",
+		ResourceType: "contact_group", IsMutation: false,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().ListContactGroupsWithResponse(ctx, accountID)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = resp.JSON200.ContactGroups
+		return nil
+	})
+	return result, err
+}
+
+// CreateGroup adds a contact group and returns it. Contacts are email addresses; a group
+// without a name is called "New group".
+func (s *ContactsService) CreateGroup(ctx context.Context, accountID int64, params generated.ContactGroupParams) (result *generated.ContactGroup, err error) {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "CreateContactGroup",
+		ResourceType: "contact_group", IsMutation: true,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.CreateContactGroupJSONRequestBody{ContactGroup: params}
+		resp, rerr := s.client.genClient().CreateContactGroupWithResponse(ctx, accountID, body)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = &resp.JSON201.ContactGroup
+		return nil
+	})
+	return result, err
+}
+
+// UpdateGroup changes the fields of a contact group that changes sets. Contacts, when not nil,
+// replace the group's contacts: a pointer to an empty slice empties the group.
+func (s *ContactsService) UpdateGroup(ctx context.Context, accountID, contactGroupID int64, changes generated.ContactGroupParams) error {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "UpdateContactGroup",
+		ResourceType: "contact_group", IsMutation: true, ResourceID: contactGroupID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.UpdateContactGroupJSONRequestBody{ContactGroup: changes}
+		resp, err := s.client.genClient().UpdateContactGroupWithResponse(ctx, accountID, contactGroupID, body)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
+// DeleteGroup deletes a contact group for good. Its contacts stay.
+func (s *ContactsService) DeleteGroup(ctx context.Context, accountID, contactGroupID int64) error {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "DeleteContactGroup",
+		ResourceType: "contact_group", IsMutation: true, ResourceID: contactGroupID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().DeleteContactGroupWithResponse(ctx, accountID, contactGroupID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
+// GetUser returns the name and name tag of the user in the caller's account a contact
+// belongs to.
+func (s *ContactsService) GetUser(ctx context.Context, contactID int64) (result *generated.ContactUserResponse, err error) {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "GetContactUser",
+		ResourceType: "contact", IsMutation: false, ResourceID: contactID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().GetContactUserWithResponse(ctx, contactID)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
+// UpdateUser changes the name or name tag of the user a contact belongs to. HEY refuses a
+// name change it blocks with a validation error, and then changes nothing.
+func (s *ContactsService) UpdateUser(ctx context.Context, contactID int64, changes generated.ContactUserParams) error {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "UpdateContactUser",
+		ResourceType: "contact", IsMutation: true, ResourceID: contactID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.UpdateContactUserJSONRequestBody{User: changes}
+		resp, err := s.client.genClient().UpdateContactUserWithResponse(ctx, contactID, body)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}

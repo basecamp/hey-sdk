@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -272,6 +273,94 @@ func TestIdentityService_UpdateTimeFormat(t *testing.T) {
 	}
 	if stored != TimeFormatTwelveHour {
 		t.Errorf("stored format = %v, want twelve_hour", stored)
+	}
+}
+
+func TestIdentityService_UpdateUndoSend(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		client := newMutationTestClientWithValidation(t, "PUT", "/identity/undo_send.json",
+			func(t *testing.T, body map[string]any) {
+				t.Helper()
+				if !reflect.DeepEqual(body, map[string]any{"undo_send_enabled": enabled}) {
+					t.Errorf("body = %#v, want undo_send_enabled %v", body, enabled)
+				}
+			}, "")
+
+		if err := client.Identity().UpdateUndoSend(context.Background(), enabled); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
+}
+
+func TestIdentityService_UpdateDefaultSender(t *testing.T) {
+	contactID := int64(42)
+	chosen := newMutationTestClientWithValidation(t, "PUT", "/identity/default_sender.json",
+		func(t *testing.T, body map[string]any) {
+			t.Helper()
+			want := map[string]any{"identity_default_sender": map[string]any{"contact_id": float64(42)}}
+			if !reflect.DeepEqual(body, want) {
+				t.Errorf("body = %#v, want %#v", body, want)
+			}
+		}, "")
+
+	if err := chosen.Identity().UpdateDefaultSender(context.Background(), &contactID); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	lastUsed := newMutationTestClientWithValidation(t, "PUT", "/identity/default_sender.json",
+		func(t *testing.T, body map[string]any) {
+			t.Helper()
+			want := map[string]any{"identity_default_sender": map[string]any{"contact_id": nil}}
+			if !reflect.DeepEqual(body, want) {
+				t.Errorf("body = %#v, want an explicit null contact_id", body)
+			}
+		}, "")
+
+	if err := lastUsed.Identity().UpdateDefaultSender(context.Background(), nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestIdentityService_UpdateAutoTimeZone(t *testing.T) {
+	withZone := newMutationTestClientWithValidation(t, "PUT", "/identity/auto_time_zone.json",
+		func(t *testing.T, body map[string]any) {
+			t.Helper()
+			want := map[string]any{"auto_time_zone_enabled": false, "time_zone": "Europe/Zagreb"}
+			if !reflect.DeepEqual(body, want) {
+				t.Errorf("body = %#v, want %#v", body, want)
+			}
+		}, "")
+
+	if err := withZone.Identity().UpdateAutoTimeZone(context.Background(), false, "Europe/Zagreb"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	keepZone := newMutationTestClientWithValidation(t, "PUT", "/identity/auto_time_zone.json",
+		func(t *testing.T, body map[string]any) {
+			t.Helper()
+			if !reflect.DeepEqual(body, map[string]any{"auto_time_zone_enabled": true}) {
+				t.Errorf("body = %#v, want auto_time_zone_enabled alone", body)
+			}
+		}, "")
+
+	if err := keepZone.Identity().UpdateAutoTimeZone(context.Background(), true, ""); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestIdentityService_UpdateAutoTimeZone_UnknownZone(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		w.Write([]byte(`{"error":"unknown time_zone"}`))
+	}))
+	t.Cleanup(srv.Close)
+	client := NewClient(&Config{BaseURL: srv.URL}, &StaticTokenProvider{Token: "t"}, WithMaxRetries(0))
+
+	err := client.Identity().UpdateAutoTimeZone(context.Background(), true, "Mars/Olympus_Mons")
+	var apiErr *Error
+	if !errors.As(err, &apiErr) || apiErr.HTTPStatus != http.StatusUnprocessableEntity {
+		t.Fatalf("err = %v, want a 422", err)
 	}
 }
 
