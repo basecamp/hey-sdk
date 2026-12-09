@@ -10,8 +10,9 @@ is not versioned here; the conformance fixtures under `conformance/tests/` hold 
 `uploadBytes` no longer sends its PUT to the signed storage URL through the `fetch` the
 client was given (or `globalThis.fetch`). It goes on the SDK's own `node:http`/`node:https`
 transport, which sees the send progress its stall bounds need, and the client's `timeoutMs`
-no longer bounds it: a transfer that stops moving fails as a retryable `network` `HeyError`
-naming the phase, not as a `TimeoutError`. When a proxy is in play (any of `HTTP_PROXY`,
+no longer bounds it: a transfer that stops moving before storage answers fails as a retryable
+`network` `HeyError` naming the phase, not as a `TimeoutError`, and once the status has come
+it is the answer. Pass a `signal` for a deadline on the whole upload. When a proxy is in play (any of `HTTP_PROXY`,
 `HTTPS_PROXY`, `http_proxy`, `https_proxy` or `NODE_USE_ENV_PROXY` present in the
 environment, even empty, or a `proxyEnv` on Node's global agents), the PUT still goes on the
 client's `fetch`, without `timeoutMs`. API requests are unchanged.
@@ -130,16 +131,17 @@ a browser would show next. Go followed those redirects, and Rust, Kotlin and Swi
 captured them, so a write that never happened answered as done. Each write below now takes
 only its own success answer as success. Any other redirect (a 301, 307 or 308 included), or an
 answer of the wrong kind, is an API error carrying HEY's status and request id, not retried and
-not followed. The sends are in the section above; a send addressed to HEY World alone is a
-publish, and answers an empty `SentMessage`, with no ids.
+not followed. The sends are in the section above; a new message or a sent draft that HEY
+answers with its redirect to a published HEY World post (`/world/posts/{token}`) is a publish,
+and answers an empty `SentMessage`, with no ids.
 
-- **Restore and spam.** Restoring an entry succeeds only on HEY's redirect to the entry's
-  thread: Go `Entries().Restore` returns nil for that alone, and the new Rust
+- **Restore and spam.** Of the redirects HEY answers a restore with, only the one to the
+  entry's thread is a restore: Go `Entries().Restore` returns nil for it, and the new Rust
   `entries().restore_entry`, Kotlin `entries.restoreEntry` and Swift
   `entries.restoreEntry(entryId:)` answer the thread's id. A redirect to the draft's editor
   (HEY could not send a message Undo Send held, and restored nothing) or to the account's
-  family-reactivation page is the error. A spam mark (Go `Entries().MarkSpam`) is HEY's 204
-  alone.
+  family-reactivation page is the error. A spam mark (Go `Entries().MarkSpam`) takes HEY's
+  2xx and refuses any redirect.
 - **Draft saves.** `UpdateDraft` (Go `Messages().UpdateDraft`, Rust `update_draft`, Kotlin
   and Swift `updateDraft`) and the draft creates (Go `Messages().CreateDraft` and
   `Entries().CreateReplyDraft`, Rust `create_draft` and `reply_draft`, Kotlin and Swift
@@ -155,10 +157,10 @@ publish, and answers an empty `SentMessage`, with no ids.
   collections and collecting, snippets, HEY World posts, publications, workflows with their
   stages and stagings, and time-track categories. Each declares its success, a 2xx document
   or a 302 or 303 to its own destination (with the request's own ids where the destination
-  carries them), and its doc names it. HEY's account guards answer every write from an
+  carries them), and its doc names it. HEY's account guards answer a write from an
   inactive, closed, suspended or pending-setup account, or one awaiting family reactivation,
-  with a redirect to an account page before the action runs; that read as success and is now
-  the error. So is bulk-reply undo send's redirect to `/`, after the replies went out.
+  before the action runs, with a redirect to an account page (or, for some guards, a 404 to a
+  `.json` write); the redirect read as success and is now the error. So is bulk-reply undo send's redirect to `/`, after the replies went out.
 - **Calendar events and extenzions** no longer fall back on an older HEY's redirect, from which
   the calendar event read its id and the extenzion answered none. A calendar event create or
   update answered with a 2xx that holds no recording (an empty body, a JSON `null`, or one
@@ -179,8 +181,10 @@ instead. TypeScript already followed no redirect, so a restore or a HEY World pu
 already arrived as a `HeyError`; that error gains `location`, set for a 302 or 303 on the
 API's own origin, and `restoredTopicId`, `publishedToWorld` and `keptDraftId` read it.
 
-**What breaks:** a write HEY turned away no longer answers as done. Catch the API error and
-treat the write as not made; read what HEY holds before sending it again. Code that called one
+**What breaks:** a write HEY turned away no longer answers as done. Catch the API error: a
+redirect HEY answered instead of the write's own means the write was not made, but a 2xx the
+SDK could not read (a calendar event with no recording) may have been, so read what HEY holds
+before sending either again. Code that called one
 of the generated operations above and read the page its redirect led to gets the redirect
 instead: call the conveniences, which tell HEY World's post and a restore's thread from a
 refusal, or read the `Location` of Go's 3xx response or of TypeScript's `error.location`.
