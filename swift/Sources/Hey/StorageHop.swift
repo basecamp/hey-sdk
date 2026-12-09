@@ -43,6 +43,9 @@ enum StoragePhase: Int, Comparable, Sendable {
 final class StorageWatchdog: @unchecked Sendable {
     let bounds: StorageHopBounds
     let bodySize: Int
+    /// What the failure names the storage service by: the hop's scheme, host and port, never its
+    /// userinfo, path or query, which can carry the signature.
+    let origin: String
     private(set) var phase: StoragePhase
     private var last: ContinuousClock.Instant
     /// The failure the watchdog ended the hop with, once it has.
@@ -53,9 +56,10 @@ final class StorageWatchdog: @unchecked Sendable {
     /// A hop with a body is connecting until the transport takes its first bytes. One without is
     /// waiting for its answer from the start: nothing tells its connection apart from that wait,
     /// so it has the stall bound throughout.
-    init(bounds: StorageHopBounds, bodySize: Int, now: ContinuousClock.Instant) {
+    init(bounds: StorageHopBounds, bodySize: Int, url: URL, now: ContinuousClock.Instant) {
         self.bounds = bounds
         self.bodySize = bodySize
+        self.origin = projectedURL(url, keepPath: false)?.absoluteString ?? originDescription(url)
         self.phase = bodySize > 0 ? .connecting : .awaiting
         self.last = now
     }
@@ -75,12 +79,13 @@ final class StorageWatchdog: @unchecked Sendable {
     }
 
     /// The hop's failure as the SDK reports it: a network error, resent no more than any other
-    /// network failure of the upload, naming the phase and nothing of the URL.
+    /// network failure of the upload, naming the phase and the storage service's origin, and
+    /// nothing more of the URL.
     var timeout: HeyError {
-        let message = phase == .connecting
+        let lapsed = phase == .connecting
             ? "timed out while \(phase.activity): no connection within \(spoken(bounds.connect))"
             : "stalled: no bytes moved for \(spoken(bounds.stall)) while \(phase.activity)"
-        return .network(message: message, retryable: true, detail: ErrorDetail())
+        return .network(message: "Network timeout", retryable: true, detail: ErrorDetail(hint: "The upload to \(origin) \(lapsed)"))
     }
 }
 

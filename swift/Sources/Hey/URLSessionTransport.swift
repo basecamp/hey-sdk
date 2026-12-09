@@ -91,7 +91,7 @@ public final class URLSessionTransport: Transport, @unchecked Sendable {
                 if request.storageHop {
                     // A storage hop is never bounded as a whole, whatever the timeout: the
                     // watchdog bounds each phase where no bytes move.
-                    delegate.startWatchdog(for: task, state, storageBounds, bodySize: request.body?.count ?? 0)
+                    delegate.startWatchdog(for: task, state, storageBounds, bodySize: request.body?.count ?? 0, url: request.url)
                 } else if let timeout {
                     delegate.startDeadline(for: task, state, after: timeout)
                 }
@@ -156,9 +156,9 @@ public final class URLSessionTransport: Transport, @unchecked Sendable {
         /// the phase's bound. A hop with a body is connecting until the transport takes its first
         /// bytes; one without is waiting for its answer from the start, since nothing tells its
         /// connection apart from that wait.
-        func startWatchdog(for task: URLSessionTask, _ state: TaskState, _ bounds: StorageHopBounds, bodySize: Int) {
+        func startWatchdog(for task: URLSessionTask, _ state: TaskState, _ bounds: StorageHopBounds, bodySize: Int, url: URL) {
             lock.lock()
-            state.watchdog = StorageWatchdog(bounds: bounds, bodySize: bodySize, now: .now)
+            state.watchdog = StorageWatchdog(bounds: bounds, bodySize: bodySize, url: url, now: .now)
             lock.unlock()
             scheduleCheck(for: task, state, after: bodySize > 0 ? bounds.connect : bounds.stall)
         }

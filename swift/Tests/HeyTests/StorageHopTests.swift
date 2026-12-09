@@ -251,7 +251,10 @@ final class StorageHopTests: XCTestCase {
         let client = try client(server)
         let started = ContinuousClock.now
         let error = await assertThrows(HeyError.codeNetwork, try await upload(client, 1024))
-        XCTAssertEqual(error?.message, "stalled: no bytes moved for 400ms while waiting for the storage service to answer")
+        XCTAssertEqual(error?.message, "Network timeout")
+        XCTAssertEqual(
+            error?.hint,
+            "The upload to http://127.0.0.1:\(server.port) stalled: no bytes moved for 400ms while waiting for the storage service to answer")
         XCTAssertEqual(error?.isRetryable, true, "a network error, as any other failure of the upload")
         XCTAssertLessThan(ContinuousClock.now - started, .seconds(5), "the stall bound, not the connect bound")
         XCTAssertEqual(storage.count, 1, "the upload is sent once")
@@ -265,7 +268,8 @@ final class StorageHopTests: XCTestCase {
         }
         let client = try client(server)
         let error = await assertThrows(HeyError.codeNetwork, try await upload(client, 16 << 20))
-        XCTAssertEqual(error?.message, "stalled: no bytes moved for 400ms while sending the file")
+        XCTAssertEqual(error?.message, "Network timeout")
+        XCTAssertEqual(error?.hint, "The upload to http://127.0.0.1:\(server.port) stalled: no bytes moved for 400ms while sending the file")
         XCTAssertEqual(storage.count, 1, "the upload is sent once")
     }
 
@@ -311,8 +315,53 @@ final class StorageHopTests: XCTestCase {
             } else {
                 let error = await assertThrows(HeyError.codeAPI, try await upload(client, 1024))
                 XCTAssertEqual(error?.httpStatus, 503)
+                // The stall is the status's hint, naming the storage service by its origin alone.
+                let hint = error?.hint ?? ""
+                XCTAssertTrue(hint.contains("The upload to http://127.0.0.1:\(server.port) stalled"), hint)
+                XCTAssertFalse(hint.contains("/storage") || hint.contains("sig="), hint)
             }
             XCTAssertEqual(storage.count, 1, "\(code): the upload is sent once")
+        }
+    }
+
+    /// A stall names the storage service by its origin — scheme, host and port — so the caller
+    /// knows which far end went quiet, and nothing more of the signed URL: not its path, not its
+    /// query, in any rendering of the error.
+    func testAStallNamesTheStorageOriginAndNothingMoreOfItsURL() async throws {
+        let server = try server { connection, length in
+            guard connection.discard(length) else { return }
+            connection.hold()
+        }
+        let client = try client(server)
+        let thrown = await assertThrows(HeyError.codeNetwork, try await upload(client, 1024))
+        let error = try XCTUnwrap(thrown)
+        let origin = "http://127.0.0.1:\(server.port)"
+        XCTAssertEqual(error.hint, "The upload to \(origin) stalled: no bytes moved for 400ms while waiting for the storage service to answer")
+        let texts = [
+            error.message, error.hint ?? "", String(describing: error), String(reflecting: error),
+            error.localizedDescription, "\((error as NSError).userInfo)",
+        ]
+        for text in texts {
+            XCTAssertFalse(text.contains("/storage") || text.contains("blob") || text.contains("sig="), "names only the origin: \(text)")
+        }
+    }
+
+    /// The origin a stall names is the URL's scheme, host and port alone: never a userinfo, path,
+    /// query or fragment, and a port only where the URL wrote one.
+    func testAStallsOriginKeepsSchemeHostAndPortAlone() throws {
+        let cases = [
+            ("https://user:pw@storage.example.com/blobs/abc?signature=secret#frag", "https://storage.example.com"),
+            ("https://storage.example.com:8443/blobs/abc?signature=secret", "https://storage.example.com:8443"),
+        ]
+        for (signed, origin) in cases {
+            let watchdog = StorageWatchdog(bounds: .shipped, bodySize: 1, url: try XCTUnwrap(URL(string: signed)), now: .now)
+            XCTAssertEqual(watchdog.origin, origin, signed)
+            XCTAssertEqual(
+                watchdog.timeout.hint,
+                "The upload to \(origin) timed out while connecting to the storage service: no connection within 30s")
+            _ = watchdog.progress(to: .sending, at: .now)
+            XCTAssertEqual(watchdog.timeout.hint, "The upload to \(origin) stalled: no bytes moved for 2m while sending the file")
+            XCTAssertEqual(watchdog.timeout.message, "Network timeout")
         }
     }
 
@@ -351,7 +400,9 @@ final class StorageHopTests: XCTestCase {
             proxy: ["HTTPSEnable": 1, "HTTPSProxy": "127.0.0.1", "HTTPSPort": proxy.port])
         let started = ContinuousClock.now
         let error = await assertThrows(HeyError.codeNetwork, try await upload(client, 1024))
-        XCTAssertEqual(error?.message, "timed out while connecting to the storage service: no connection within 400ms")
+        XCTAssertEqual(error?.message, "Network timeout")
+        XCTAssertEqual(
+            error?.hint, "The upload to https://storage.example.com timed out while connecting to the storage service: no connection within 400ms")
         XCTAssertLessThan(ContinuousClock.now - started, .seconds(10), "the connect bound, not the stall bound")
         XCTAssertTrue(seen.value?.hasPrefix("CONNECT storage.example.com:443") == true, seen.value ?? "the proxy saw nothing")
     }
