@@ -24,8 +24,23 @@ import com.basecamp.hey.generated.models.UpdateUndoSendRequestContent
 import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
 
+/** Options for ListAutoResponders. */
+data class ListAutoRespondersOptions(
+    val page: String? = null,
+)
+
 /** Options for ListInboundRedeliveries. */
 data class ListInboundRedeliveriesOptions(
+    val page: String? = null,
+)
+
+/** Options for ListNotificationBells. */
+data class ListNotificationBellsOptions(
+    val page: String? = null,
+)
+
+/** Options for ListRecyclables. */
+data class ListRecyclablesOptions(
     val page: String? = null,
 )
 
@@ -101,11 +116,13 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
     }
 
     /**
-     * List the auto responder of every account the identity can reach.
+     * List the auto responder of every account the identity can reach, newest account first.
+     * @param options Optional query parameters
      */
-    suspend fun listAutoResponders(): ListAutoRespondersResponseContent {
+    suspend fun listAutoResponders(options: ListAutoRespondersOptions? = null): Page<ListAutoRespondersResponseContent> {
         val operation = client.operation(Routes.LIST_AUTO_RESPONDERS, listOf())
-        return client.send(operation)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
     }
 
     /**
@@ -119,23 +136,27 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
     }
 
     /**
-     * List the threads, contacts and boxes that notify the identity, and whether the
-     * Imbox does.
+     * List the threads, contacts, domains and collections that notify the identity, by kind and
+     * then newest first, and whether the Imbox does. Every page carries the Imbox.
+     * @param options Optional query parameters
      */
-    suspend fun listNotificationBells(): ListNotificationBellsResponseContent {
+    suspend fun listNotificationBells(options: ListNotificationBellsOptions? = null): Page<ListNotificationBellsResponseContent> {
         val operation = client.operation(Routes.LIST_NOTIFICATION_BELLS, listOf())
-        return client.send(operation)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
     }
 
     /**
-     * List what an account recycles: the Feed, the contacts and boxes with a recycler, and
-     * heavy senders HEY suggests recycling.
+     * List what an account recycles: the Feed, on every page; the contacts and domains with a
+     * recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
      * @param accountId The account ID
+     * @param options Optional query parameters
      */
-    suspend fun listRecyclables(accountId: Long): ListRecyclablesResponseContent {
+    suspend fun listRecyclables(accountId: Long, options: ListRecyclablesOptions? = null): Page<ListRecyclablesResponseContent> {
         val operation = client.operation(Routes.LIST_RECYCLABLES, listOf(accountId))
         operation.resourceId(accountId)
-        return client.send(operation)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
     }
 
     /**

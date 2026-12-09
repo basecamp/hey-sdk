@@ -7,7 +7,7 @@ public struct HeyConfig: Sendable, Equatable {
     public static let version = "0.38.0"
 
     /// The HEY API version this SDK targets; `scripts/sync-api-version.sh` moves it with the spec.
-    public static let apiVersion = "2026-12-08"
+    public static let apiVersion = "2026-12-09"
 
     public static let defaultBaseURL = "https://app.hey.com"
 

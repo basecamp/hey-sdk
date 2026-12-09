@@ -1393,6 +1393,16 @@ pub struct ContactGroup {
         default,
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
+    pub contacts_count: i32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ContactGroupContactsResponse {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
     pub contacts: Vec<Contact>,
 }
 
@@ -1411,6 +1421,13 @@ pub struct ContactGroupParams {
 pub struct ContactGroupRequestContent {
     #[serde(default)]
     pub contact_group: ContactGroupParams,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ContactGroupResponse {
+    #[serde(default)]
+    pub contact_group: ContactGroup,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -1536,7 +1553,7 @@ pub struct CreateCalendarTodoRequestContent {
 
 pub type CreateCalendarTodoResponseContent = Recording;
 
-pub type CreateContactGroupResponseContent = CreatedContactGroup;
+pub type CreateContactGroupResponseContent = ContactGroupResponse;
 
 /// Wire format: {acting_user_id, contact: {...}} — creating also has to say which account
 /// the contact belongs to, since one identity can hold several.
@@ -1654,13 +1671,6 @@ pub struct CreateTopicCommentRequestContent {
 }
 
 pub type CreateTopicCommentResponseContent = Entry;
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct CreatedContactGroup {
-    #[serde(default)]
-    pub contact_group: ContactGroup,
-}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DefaultSenderParams {
@@ -2015,6 +2025,8 @@ pub type GetClearancesResponseContent = ClearanceSummary;
 
 pub type GetCollectionResponseContent = CollectionWithPostings;
 
+pub type GetContactGroupResponseContent = ContactGroupResponse;
+
 pub type GetContactNoteResponseContent = ContactNote;
 
 pub type GetContactResponseContent = ContactDetail;
@@ -2221,6 +2233,8 @@ pub type ListCalendarsResponseContent = CalendarListPayload;
 pub type ListClipsResponseContent = Vec<Clip>;
 
 pub type ListCollectionsResponseContent = Vec<Collection>;
+
+pub type ListContactGroupContactsResponseContent = ContactGroupContactsResponse;
 
 pub type ListContactGroupsResponseContent = ContactGroupsResponse;
 
@@ -3037,7 +3051,7 @@ pub struct Recyclable {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub recyclable_sgid: String,
-    /// "Box" or "Contact".
+    /// "Box", "Contact" or "Domain".
     #[serde(
         default,
         deserialize_with = "crate::types::null_as_default::deserialize"
@@ -3068,11 +3082,9 @@ pub struct RecyclablesResponse {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub recyclers: Vec<Recyclable>,
-    #[serde(
-        default,
-        deserialize_with = "crate::types::null_as_default::deserialize"
-    )]
-    pub suggested_contacts: Vec<Recyclable>,
+    /// First page only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggested_contacts: Option<Vec<Recyclable>>,
 }
 
 /// How long recycled mail is kept (haystack app/models/recycler/period.rb, `enum :period`).

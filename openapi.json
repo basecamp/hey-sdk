@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "HEY",
-    "version": "2026-12-08",
+    "version": "2026-12-09",
     "description": "HEY API",
     "contact": {
       "name": "Basecamp",
@@ -9239,7 +9239,7 @@
     },
     "/my/accounts/{accountId}/contact_groups.json": {
       "get": {
-        "description": "List the caller's contact groups in an account, by name.",
+        "description": "List the caller's contact groups in an account, by name. Each group carries the number of\nits contacts; ListContactGroupContacts lists them.",
         "operationId": "ListContactGroups",
         "parameters": [
           {
@@ -9250,6 +9250,14 @@
               "format": "int64"
             },
             "required": true
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "x-go-type-skip-optional-pointer": false
+            }
           },
           {
             "name": "filtered_account_id",
@@ -9318,6 +9326,9 @@
         "tags": [
           "Contacts"
         ],
+        "x-hey-pagination": {
+          "style": "link"
+        },
         "x-hey-retry": {
           "maxAttempts": 3,
           "baseDelayMs": 1000,
@@ -9330,7 +9341,7 @@
         "x-hey-untrusted-content": true
       },
       "post": {
-        "description": "Add a contact group. Answers the group that was created.",
+        "description": "Add a contact group. Answers the group that was created. A group holds at most 1,000\ncontacts; HEY refuses more with a 422 and looks up none of them.",
         "operationId": "CreateContactGroup",
         "requestBody": {
           "content": {
@@ -9549,8 +9560,108 @@
         },
         "x-hey-untrusted-content": false
       },
+      "get": {
+        "description": "Get one of the caller's contact groups.",
+        "operationId": "GetContactGroup",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "contactGroupId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GetContactGroup 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetContactGroupResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contacts"
+        ],
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
+      },
       "put": {
-        "description": "Change a contact group. Only the fields sent change. Returns no content.",
+        "description": "Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;\nHEY refuses more with a 422 and changes nothing. Returns no content.",
         "operationId": "UpdateContactGroup",
         "requestBody": {
           "content": {
@@ -9673,6 +9784,119 @@
           ]
         },
         "x-hey-untrusted-content": false
+      }
+    },
+    "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json": {
+      "get": {
+        "description": "List a contact group's contacts, in the order they were added.",
+        "operationId": "ListContactGroupContacts",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "contactGroupId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "x-go-type-skip-optional-pointer": false
+            }
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ListContactGroupContacts 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListContactGroupContactsResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contacts"
+        ],
+        "x-hey-pagination": {
+          "style": "link"
+        },
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
       }
     },
     "/my/accounts/{accountId}/publications.json": {
@@ -9878,7 +10102,7 @@
     },
     "/my/accounts/{accountId}/recyclables.json": {
       "get": {
-        "description": "List what an account recycles: the Feed, the contacts and boxes with a recycler, and\nheavy senders HEY suggests recycling.",
+        "description": "List what an account recycles: the Feed, on every page; the contacts and domains with a\nrecycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.",
         "operationId": "ListRecyclables",
         "parameters": [
           {
@@ -9889,6 +10113,14 @@
               "format": "int64"
             },
             "required": true
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "x-go-type-skip-optional-pointer": false
+            }
           },
           {
             "name": "filtered_account_id",
@@ -9957,6 +10189,9 @@
         "tags": [
           "Identity"
         ],
+        "x-hey-pagination": {
+          "style": "link"
+        },
         "x-hey-retry": {
           "maxAttempts": 3,
           "baseDelayMs": 1000,
@@ -10191,8 +10426,29 @@
     },
     "/my/auto_responders.json": {
       "get": {
-        "description": "List the auto responder of every account the identity can reach.",
+        "description": "List the auto responder of every account the identity can reach, newest account first.",
         "operationId": "ListAutoResponders",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "x-go-type-skip-optional-pointer": false
+            }
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
         "responses": {
           "200": {
             "description": "ListAutoResponders 200 response",
@@ -10238,6 +10494,9 @@
         "tags": [
           "Identity"
         ],
+        "x-hey-pagination": {
+          "style": "link"
+        },
         "x-hey-retry": {
           "maxAttempts": 3,
           "baseDelayMs": 1000,
@@ -10247,20 +10506,7 @@
             503
           ]
         },
-        "x-hey-untrusted-content": false,
-        "parameters": [
-          {
-            "name": "filtered_account_id",
-            "in": "query",
-            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            },
-            "x-hey-account-scope": true
-          }
-        ]
+        "x-hey-untrusted-content": false
       }
     },
     "/my/clearances.json": {
@@ -10713,8 +10959,29 @@
     },
     "/my/notification_bells.json": {
       "get": {
-        "description": "List the threads, contacts and boxes that notify the identity, and whether the\nImbox does.",
+        "description": "List the threads, contacts, domains and collections that notify the identity, by kind and\nthen newest first, and whether the Imbox does. Every page carries the Imbox.",
         "operationId": "ListNotificationBells",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "x-go-type-skip-optional-pointer": false
+            }
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
         "responses": {
           "200": {
             "description": "ListNotificationBells 200 response",
@@ -10760,6 +11027,9 @@
         "tags": [
           "Identity"
         ],
+        "x-hey-pagination": {
+          "style": "link"
+        },
         "x-hey-retry": {
           "maxAttempts": 3,
           "baseDelayMs": 1000,
@@ -10769,20 +11039,7 @@
             503
           ]
         },
-        "x-hey-untrusted-content": true,
-        "parameters": [
-          {
-            "name": "filtered_account_id",
-            "in": "query",
-            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            },
-            "x-hey-account-scope": true
-          }
-        ]
+        "x-hey-untrusted-content": true
       }
     },
     "/my/notification_bells/{notifiableSgid}": {
@@ -17196,6 +17453,20 @@
           "name": {
             "type": "string"
           },
+          "contacts_count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "contacts_count",
+          "id",
+          "name"
+        ]
+      },
+      "ContactGroupContactsResponse": {
+        "type": "object",
+        "properties": {
           "contacts": {
             "type": "array",
             "items": {
@@ -17204,9 +17475,7 @@
           }
         },
         "required": [
-          "contacts",
-          "id",
-          "name"
+          "contacts"
         ]
       },
       "ContactGroupParams": {
@@ -17232,6 +17501,17 @@
         "properties": {
           "contact_group": {
             "$ref": "#/components/schemas/ContactGroupParams"
+          }
+        },
+        "required": [
+          "contact_group"
+        ]
+      },
+      "ContactGroupResponse": {
+        "type": "object",
+        "properties": {
+          "contact_group": {
+            "$ref": "#/components/schemas/ContactGroup"
           }
         },
         "required": [
@@ -17418,7 +17698,7 @@
         "$ref": "#/components/schemas/Recording"
       },
       "CreateContactGroupResponseContent": {
-        "$ref": "#/components/schemas/CreatedContactGroup"
+        "$ref": "#/components/schemas/ContactGroupResponse"
       },
       "CreateContactRequestContent": {
         "type": "object",
@@ -17589,17 +17869,6 @@
       },
       "CreateTopicCommentResponseContent": {
         "$ref": "#/components/schemas/Entry"
-      },
-      "CreatedContactGroup": {
-        "type": "object",
-        "properties": {
-          "contact_group": {
-            "$ref": "#/components/schemas/ContactGroup"
-          }
-        },
-        "required": [
-          "contact_group"
-        ]
       },
       "DefaultSenderParams": {
         "type": "object",
@@ -18141,6 +18410,9 @@
       "GetCollectionResponseContent": {
         "$ref": "#/components/schemas/CollectionWithPostings"
       },
+      "GetContactGroupResponseContent": {
+        "$ref": "#/components/schemas/ContactGroupResponse"
+      },
       "GetContactNoteResponseContent": {
         "$ref": "#/components/schemas/ContactNote"
       },
@@ -18467,6 +18739,9 @@
         "items": {
           "$ref": "#/components/schemas/Collection"
         }
+      },
+      "ListContactGroupContactsResponseContent": {
+        "$ref": "#/components/schemas/ContactGroupContactsResponse"
       },
       "ListContactGroupsResponseContent": {
         "$ref": "#/components/schemas/ContactGroupsResponse"
@@ -19726,7 +20001,7 @@
           },
           "recyclable_type": {
             "type": "string",
-            "description": "\"Box\" or \"Contact\"."
+            "description": "\"Box\", \"Contact\" or \"Domain\"."
           },
           "recyclable_id": {
             "type": "integer",
@@ -19766,13 +20041,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Recyclable"
-            }
+            },
+            "description": "First page only."
           }
         },
         "required": [
           "feedbox",
-          "recyclers",
-          "suggested_contacts"
+          "recyclers"
         ]
       },
       "RecyclerPeriod": {

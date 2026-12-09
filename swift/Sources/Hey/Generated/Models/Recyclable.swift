@@ -3,7 +3,7 @@
 public struct Recyclable: Codable, Sendable, Equatable {
     /// Pass to UpdateRecycler or DeleteRecycler.
     public var recyclableSgid: String
-    /// "Box" or "Contact".
+    /// "Box", "Contact" or "Domain".
     public var recyclableType: String
     public var recyclableId: Int
     public var name: String?

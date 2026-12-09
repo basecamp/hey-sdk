@@ -6,7 +6,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class CreatedContactGroup(
+data class ContactGroupResponse(
     @SerialName("contact_group")
     val contactGroup: ContactGroup,
 )

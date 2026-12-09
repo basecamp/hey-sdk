@@ -743,9 +743,14 @@ type ContactDetail struct {
 
 // ContactGroup defines model for ContactGroup.
 type ContactGroup struct {
+	ContactsCount int32  `json:"contacts_count"`
+	Id            int64  `json:"id"`
+	Name          string `json:"name"`
+}
+
+// ContactGroupContactsResponse defines model for ContactGroupContactsResponse.
+type ContactGroupContactsResponse struct {
 	Contacts []Contact `json:"contacts"`
-	Id       int64     `json:"id"`
-	Name     string    `json:"name"`
 }
 
 // ContactGroupParams defines model for ContactGroupParams.
@@ -760,6 +765,11 @@ type ContactGroupParams struct {
 // ContactGroupRequestContent Wire format: {contact_group: {name, contacts}}, contacts being email addresses.
 type ContactGroupRequestContent struct {
 	ContactGroup ContactGroupParams `json:"contact_group"`
+}
+
+// ContactGroupResponse defines model for ContactGroupResponse.
+type ContactGroupResponse struct {
+	ContactGroup ContactGroup `json:"contact_group"`
 }
 
 // ContactGroupsResponse defines model for ContactGroupsResponse.
@@ -842,7 +852,7 @@ type CreateCalendarTodoRequestContent struct {
 type CreateCalendarTodoResponseContent = Recording
 
 // CreateContactGroupResponseContent defines model for CreateContactGroupResponseContent.
-type CreateContactGroupResponseContent = CreatedContactGroup
+type CreateContactGroupResponseContent = ContactGroupResponse
 
 // CreateContactRequestContent Wire format: {acting_user_id, contact: {...}} — creating also has to say which account
 // the contact belongs to, since one identity can hold several.
@@ -941,11 +951,6 @@ type CreateTopicCommentRequestContent struct {
 
 // CreateTopicCommentResponseContent Entry — a message entry within a topic
 type CreateTopicCommentResponseContent = Entry
-
-// CreatedContactGroup defines model for CreatedContactGroup.
-type CreatedContactGroup struct {
-	ContactGroup ContactGroup `json:"contact_group"`
-}
 
 // DefaultSenderParams defines model for DefaultSenderParams.
 type DefaultSenderParams struct {
@@ -1187,6 +1192,9 @@ type GetClearancesResponseContent = ClearanceSummary
 // GetCollectionResponseContent CollectionWithPostings — collection detail with its threads as posting objects
 type GetCollectionResponseContent = CollectionWithPostings
 
+// GetContactGroupResponseContent defines model for GetContactGroupResponseContent.
+type GetContactGroupResponseContent = ContactGroupResponse
+
 // GetContactNoteResponseContent A contact's private note. Empty strings when there is no note.
 type GetContactNoteResponseContent = ContactNote
 
@@ -1389,6 +1397,9 @@ type ListClipsResponseContent = []Clip
 
 // ListCollectionsResponseContent defines model for ListCollectionsResponseContent.
 type ListCollectionsResponseContent = []Collection
+
+// ListContactGroupContactsResponseContent defines model for ListContactGroupContactsResponseContent.
+type ListContactGroupContactsResponseContent = ContactGroupContactsResponse
 
 // ListContactGroupsResponseContent defines model for ListContactGroupsResponseContent.
 type ListContactGroupsResponseContent = ContactGroupsResponse
@@ -1917,15 +1928,17 @@ type Recyclable struct {
 	// RecyclableSgid Pass to UpdateRecycler or DeleteRecycler.
 	RecyclableSgid string `json:"recyclable_sgid"`
 
-	// RecyclableType "Box" or "Contact".
+	// RecyclableType "Box", "Contact" or "Domain".
 	RecyclableType string `json:"recyclable_type"`
 }
 
 // RecyclablesResponse defines model for RecyclablesResponse.
 type RecyclablesResponse struct {
-	Feedbox           Recyclable   `json:"feedbox"`
-	Recyclers         []Recyclable `json:"recyclers"`
-	SuggestedContacts []Recyclable `json:"suggested_contacts"`
+	Feedbox   Recyclable   `json:"feedbox"`
+	Recyclers []Recyclable `json:"recyclers"`
+
+	// SuggestedContacts First page only.
+	SuggestedContacts []Recyclable `json:"suggested_contacts,omitzero"`
 }
 
 // RecyclerPeriod How long recycled mail is kept (haystack app/models/recycler/period.rb, `enum :period`).
@@ -2666,8 +2679,28 @@ type GetImboxSeenParams struct {
 	Page *string `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// ListContactGroupsParams defines parameters for ListContactGroups.
+type ListContactGroupsParams struct {
+	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListContactGroupContactsParams defines parameters for ListContactGroupContacts.
+type ListContactGroupContactsParams struct {
+	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // ListPublicationsParams defines parameters for ListPublications.
 type ListPublicationsParams struct {
+	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListRecyclablesParams defines parameters for ListRecyclables.
+type ListRecyclablesParams struct {
+	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListAutoRespondersParams defines parameters for ListAutoResponders.
+type ListAutoRespondersParams struct {
 	Page *string `form:"page,omitempty" json:"page,omitempty"`
 }
 
@@ -2678,6 +2711,11 @@ type GetMyClearancesParams struct {
 
 // ListInboundRedeliveriesParams defines parameters for ListInboundRedeliveries.
 type ListInboundRedeliveriesParams struct {
+	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListNotificationBellsParams defines parameters for ListNotificationBells.
+type ListNotificationBellsParams struct {
 	Page *string `form:"page,omitempty" json:"page,omitempty"`
 }
 
@@ -3074,7 +3112,9 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"ListContactGroups":             {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"CreateContactGroup":            {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteContactGroup":            {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"GetContactGroup":               {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateContactGroup":            {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"ListContactGroupContacts":      {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListPublications":              {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeletePublication":             {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListRecyclables":               {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -3897,7 +3937,7 @@ type ClientInterface interface {
 	GetMessageEdit(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListContactGroups request
-	ListContactGroups(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListContactGroups(ctx context.Context, accountId int64, params *ListContactGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateContactGroupWithBody request with any body
 	CreateContactGroupWithBody(ctx context.Context, accountId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3907,10 +3947,16 @@ type ClientInterface interface {
 	// DeleteContactGroup request
 	DeleteContactGroup(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetContactGroup request
+	GetContactGroup(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UpdateContactGroupWithBody request with any body
 	UpdateContactGroupWithBody(ctx context.Context, accountId int64, contactGroupId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	UpdateContactGroup(ctx context.Context, accountId int64, contactGroupId int64, body UpdateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListContactGroupContacts request
+	ListContactGroupContacts(ctx context.Context, accountId int64, contactGroupId int64, params *ListContactGroupContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPublications request
 	ListPublications(ctx context.Context, accountId int64, params *ListPublicationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3919,7 +3965,7 @@ type ClientInterface interface {
 	DeletePublication(ctx context.Context, accountId int64, publicationId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRecyclables request
-	ListRecyclables(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListRecyclables(ctx context.Context, accountId int64, params *ListRecyclablesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteRecycler request
 	DeleteRecycler(ctx context.Context, accountId int64, recyclableSgid string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3930,7 +3976,7 @@ type ClientInterface interface {
 	UpdateRecycler(ctx context.Context, accountId int64, recyclableSgid string, body UpdateRecyclerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAutoResponders request
-	ListAutoResponders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListAutoResponders(ctx context.Context, params *ListAutoRespondersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMyClearances request
 	GetMyClearances(ctx context.Context, params *GetMyClearancesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3950,7 +3996,7 @@ type ClientInterface interface {
 	GetNavigation(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListNotificationBells request
-	ListNotificationBells(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListNotificationBells(ctx context.Context, params *ListNotificationBellsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DisableNotificationBell request
 	DisableNotificationBell(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5210,9 +5256,9 @@ func (c *Client) GetMessageEdit(ctx context.Context, messageId int64, reqEditors
 
 // ListContactGroups is marked as idempotent and will be retried on transient failures.
 
-func (c *Client) ListContactGroups(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) ListContactGroups(ctx context.Context, accountId int64, params *ListContactGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
-		return NewListContactGroupsRequest(c.Server, accountId)
+		return NewListContactGroupsRequest(c.Server, accountId, params)
 	}, true, "ListContactGroups", reqEditors...)
 }
 
@@ -5243,6 +5289,14 @@ func (c *Client) DeleteContactGroup(ctx context.Context, accountId int64, contac
 	}, true, "DeleteContactGroup", reqEditors...)
 }
 
+// GetContactGroup is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetContactGroup(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetContactGroupRequest(c.Server, accountId, contactGroupId)
+	}, true, "GetContactGroup", reqEditors...)
+}
+
 // UpdateContactGroupWithBody is marked as idempotent and will be retried on transient failures.
 
 func (c *Client) UpdateContactGroupWithBody(ctx context.Context, accountId int64, contactGroupId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5260,6 +5314,14 @@ func (c *Client) UpdateContactGroup(ctx context.Context, accountId int64, contac
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateContactGroupRequest(c.Server, accountId, contactGroupId, body)
 	}, true, "UpdateContactGroup", reqEditors...)
+}
+
+// ListContactGroupContacts is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) ListContactGroupContacts(ctx context.Context, accountId int64, contactGroupId int64, params *ListContactGroupContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewListContactGroupContactsRequest(c.Server, accountId, contactGroupId, params)
+	}, true, "ListContactGroupContacts", reqEditors...)
 }
 
 // ListPublications is marked as idempotent and will be retried on transient failures.
@@ -5280,9 +5342,9 @@ func (c *Client) DeletePublication(ctx context.Context, accountId int64, publica
 
 // ListRecyclables is marked as idempotent and will be retried on transient failures.
 
-func (c *Client) ListRecyclables(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) ListRecyclables(ctx context.Context, accountId int64, params *ListRecyclablesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
-		return NewListRecyclablesRequest(c.Server, accountId)
+		return NewListRecyclablesRequest(c.Server, accountId, params)
 	}, true, "ListRecyclables", reqEditors...)
 }
 
@@ -5315,9 +5377,9 @@ func (c *Client) UpdateRecycler(ctx context.Context, accountId int64, recyclable
 
 // ListAutoResponders is marked as idempotent and will be retried on transient failures.
 
-func (c *Client) ListAutoResponders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) ListAutoResponders(ctx context.Context, params *ListAutoRespondersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
-		return NewListAutoRespondersRequest(c.Server)
+		return NewListAutoRespondersRequest(c.Server, params)
 	}, true, "ListAutoResponders", reqEditors...)
 }
 
@@ -5374,9 +5436,9 @@ func (c *Client) GetNavigation(ctx context.Context, reqEditors ...RequestEditorF
 
 // ListNotificationBells is marked as idempotent and will be retried on transient failures.
 
-func (c *Client) ListNotificationBells(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) ListNotificationBells(ctx context.Context, params *ListNotificationBellsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
-		return NewListNotificationBellsRequest(c.Server)
+		return NewListNotificationBellsRequest(c.Server, params)
 	}, true, "ListNotificationBells", reqEditors...)
 }
 
@@ -10249,7 +10311,7 @@ func NewGetMessageEditRequest(server string, messageId int64) (*http.Request, er
 }
 
 // NewListContactGroupsRequest generates requests for ListContactGroups
-func NewListContactGroupsRequest(server string, accountId int64) (*http.Request, error) {
+func NewListContactGroupsRequest(server string, accountId int64, params *ListContactGroupsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -10272,6 +10334,28 @@ func NewListContactGroupsRequest(server string, accountId int64) (*http.Request,
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "page", runtime.ParamLocationQuery, *params.Page); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -10370,6 +10454,47 @@ func NewDeleteContactGroupRequest(server string, accountId int64, contactGroupId
 	return req, nil
 }
 
+// NewGetContactGroupRequest generates requests for GetContactGroup
+func NewGetContactGroupRequest(server string, accountId int64, contactGroupId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "accountId", runtime.ParamLocationPath, accountId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "contactGroupId", runtime.ParamLocationPath, contactGroupId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/my/accounts/%s/contact_groups/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewUpdateContactGroupRequest calls the generic UpdateContactGroup builder with application/json body
 func NewUpdateContactGroupRequest(server string, accountId int64, contactGroupId int64, body UpdateContactGroupJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -10420,6 +10545,69 @@ func NewUpdateContactGroupRequestWithBody(server string, accountId int64, contac
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListContactGroupContactsRequest generates requests for ListContactGroupContacts
+func NewListContactGroupContactsRequest(server string, accountId int64, contactGroupId int64, params *ListContactGroupContactsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "accountId", runtime.ParamLocationPath, accountId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "contactGroupId", runtime.ParamLocationPath, contactGroupId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/my/accounts/%s/contact_groups/%s/contacts.json", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "page", runtime.ParamLocationQuery, *params.Page); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -10522,7 +10710,7 @@ func NewDeletePublicationRequest(server string, accountId int64, publicationId i
 }
 
 // NewListRecyclablesRequest generates requests for ListRecyclables
-func NewListRecyclablesRequest(server string, accountId int64) (*http.Request, error) {
+func NewListRecyclablesRequest(server string, accountId int64, params *ListRecyclablesParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -10545,6 +10733,28 @@ func NewListRecyclablesRequest(server string, accountId int64) (*http.Request, e
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "page", runtime.ParamLocationQuery, *params.Page); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -10651,7 +10861,7 @@ func NewUpdateRecyclerRequestWithBody(server string, accountId int64, recyclable
 }
 
 // NewListAutoRespondersRequest generates requests for ListAutoResponders
-func NewListAutoRespondersRequest(server string) (*http.Request, error) {
+func NewListAutoRespondersRequest(server string, params *ListAutoRespondersParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -10667,6 +10877,28 @@ func NewListAutoRespondersRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "page", runtime.ParamLocationQuery, *params.Page); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -10884,7 +11116,7 @@ func NewGetNavigationRequest(server string) (*http.Request, error) {
 }
 
 // NewListNotificationBellsRequest generates requests for ListNotificationBells
-func NewListNotificationBellsRequest(server string) (*http.Request, error) {
+func NewListNotificationBellsRequest(server string, params *ListNotificationBellsParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -10900,6 +11132,28 @@ func NewListNotificationBellsRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "page", runtime.ParamLocationQuery, *params.Page); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -13303,7 +13557,9 @@ var operationMetadata = map[string]OperationMetadata{
 	"ListContactGroups":             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateContactGroup":            {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteContactGroup":            {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"GetContactGroup":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateContactGroup":            {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"ListContactGroupContacts":      {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListPublications":              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeletePublication":             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListRecyclables":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -15119,15 +15375,17 @@ type ClientWithResponsesInterface interface {
 
 	// ListContactGroupsWithResponse performs a GET /my/accounts/{accountId}/contact_groups.json (the `ListContactGroups` operationId) request.
 	//
-	// List the caller's contact groups in an account, by name.
+	// List the caller's contact groups in an account, by name. Each group carries the number of
+	// its contacts; ListContactGroupContacts lists them.
 	//
 	// Returns a wrapper object for the known response body format(s).
-	ListContactGroupsWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*ListContactGroupsResponse, error)
+	ListContactGroupsWithResponse(ctx context.Context, accountId int64, params *ListContactGroupsParams, reqEditors ...RequestEditorFn) (*ListContactGroupsResponse, error)
 
 	// CreateContactGroupWithBodyWithResponse performs a POST /my/accounts/{accountId}/contact_groups.json (the `CreateContactGroup` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Add a contact group. Answers the group that was created.
+	// Add a contact group. Answers the group that was created. A group holds at most 1,000
+	// contacts; HEY refuses more with a 422 and looks up none of them.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CreateContactGroupWithBodyWithResponse(ctx context.Context, accountId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateContactGroupResponse, error)
@@ -15135,7 +15393,8 @@ type ClientWithResponsesInterface interface {
 	// CreateContactGroupWithResponse performs a POST /my/accounts/{accountId}/contact_groups.json (the `CreateContactGroup` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Add a contact group. Answers the group that was created.
+	// Add a contact group. Answers the group that was created. A group holds at most 1,000
+	// contacts; HEY refuses more with a 422 and looks up none of them.
 	CreateContactGroupWithResponse(ctx context.Context, accountId int64, body CreateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateContactGroupResponse, error)
 
 	// DeleteContactGroupWithResponse performs a DELETE /my/accounts/{accountId}/contact_groups/{contactGroupId} (the `DeleteContactGroup` operationId) request.
@@ -15145,10 +15404,18 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	DeleteContactGroupWithResponse(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*DeleteContactGroupResponse, error)
 
+	// GetContactGroupWithResponse performs a GET /my/accounts/{accountId}/contact_groups/{contactGroupId} (the `GetContactGroup` operationId) request.
+	//
+	// Get one of the caller's contact groups.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetContactGroupWithResponse(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*GetContactGroupResponse, error)
+
 	// UpdateContactGroupWithBodyWithResponse performs a PUT /my/accounts/{accountId}/contact_groups/{contactGroupId} (the `UpdateContactGroup` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Change a contact group. Only the fields sent change. Returns no content.
+	// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+	// HEY refuses more with a 422 and changes nothing. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	UpdateContactGroupWithBodyWithResponse(ctx context.Context, accountId int64, contactGroupId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactGroupResponse, error)
@@ -15156,8 +15423,16 @@ type ClientWithResponsesInterface interface {
 	// UpdateContactGroupWithResponse performs a PUT /my/accounts/{accountId}/contact_groups/{contactGroupId} (the `UpdateContactGroup` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Change a contact group. Only the fields sent change. Returns no content.
+	// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+	// HEY refuses more with a 422 and changes nothing. Returns no content.
 	UpdateContactGroupWithResponse(ctx context.Context, accountId int64, contactGroupId int64, body UpdateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactGroupResponse, error)
+
+	// ListContactGroupContactsWithResponse performs a GET /my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json (the `ListContactGroupContacts` operationId) request.
+	//
+	// List a contact group's contacts, in the order they were added.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListContactGroupContactsWithResponse(ctx context.Context, accountId int64, contactGroupId int64, params *ListContactGroupContactsParams, reqEditors ...RequestEditorFn) (*ListContactGroupContactsResponse, error)
 
 	// ListPublicationsWithResponse performs a GET /my/accounts/{accountId}/publications.json (the `ListPublications` operationId) request.
 	//
@@ -15176,11 +15451,11 @@ type ClientWithResponsesInterface interface {
 
 	// ListRecyclablesWithResponse performs a GET /my/accounts/{accountId}/recyclables.json (the `ListRecyclables` operationId) request.
 	//
-	// List what an account recycles: the Feed, the contacts and boxes with a recycler, and
-	// heavy senders HEY suggests recycling.
+	// List what an account recycles: the Feed, on every page; the contacts and domains with a
+	// recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
 	//
 	// Returns a wrapper object for the known response body format(s).
-	ListRecyclablesWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*ListRecyclablesResponse, error)
+	ListRecyclablesWithResponse(ctx context.Context, accountId int64, params *ListRecyclablesParams, reqEditors ...RequestEditorFn) (*ListRecyclablesResponse, error)
 
 	// DeleteRecyclerWithResponse performs a DELETE /my/accounts/{accountId}/recyclables/{recyclableSgid} (the `DeleteRecycler` operationId) request.
 	//
@@ -15205,10 +15480,10 @@ type ClientWithResponsesInterface interface {
 
 	// ListAutoRespondersWithResponse performs a GET /my/auto_responders.json (the `ListAutoResponders` operationId) request.
 	//
-	// List the auto responder of every account the identity can reach.
+	// List the auto responder of every account the identity can reach, newest account first.
 	//
 	// Returns a wrapper object for the known response body format(s).
-	ListAutoRespondersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAutoRespondersResponse, error)
+	ListAutoRespondersWithResponse(ctx context.Context, params *ListAutoRespondersParams, reqEditors ...RequestEditorFn) (*ListAutoRespondersResponse, error)
 
 	// GetMyClearancesWithResponse performs a GET /my/clearances.json (the `GetMyClearances` operationId) request.
 	//
@@ -15254,11 +15529,11 @@ type ClientWithResponsesInterface interface {
 
 	// ListNotificationBellsWithResponse performs a GET /my/notification_bells.json (the `ListNotificationBells` operationId) request.
 	//
-	// List the threads, contacts and boxes that notify the identity, and whether the
-	// Imbox does.
+	// List the threads, contacts, domains and collections that notify the identity, by kind and
+	// then newest first, and whether the Imbox does. Every page carries the Imbox.
 	//
 	// Returns a wrapper object for the known response body format(s).
-	ListNotificationBellsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListNotificationBellsResponse, error)
+	ListNotificationBellsWithResponse(ctx context.Context, params *ListNotificationBellsParams, reqEditors ...RequestEditorFn) (*ListNotificationBellsResponse, error)
 
 	// DisableNotificationBellWithResponse performs a DELETE /my/notification_bells/{notifiableSgid} (the `DisableNotificationBell` operationId) request.
 	//
@@ -22467,6 +22742,75 @@ func (r DeleteContactGroupResponse) ContentType() string {
 	return ""
 }
 
+type GetContactGroupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetContactGroupResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetContactGroupResponse) GetJSON200() *GetContactGroupResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetContactGroupResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetContactGroupResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetContactGroupResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetContactGroupResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetContactGroupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetContactGroupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetContactGroupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetContactGroupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type UpdateContactGroupResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -22537,6 +22881,75 @@ func (r UpdateContactGroupResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateContactGroupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListContactGroupContactsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListContactGroupContactsResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListContactGroupContactsResponse) GetJSON200() *ListContactGroupContactsResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListContactGroupContactsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListContactGroupContactsResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListContactGroupContactsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListContactGroupContactsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListContactGroupContactsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListContactGroupContactsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListContactGroupContactsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListContactGroupContactsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28714,11 +29127,12 @@ func (c *ClientWithResponses) GetMessageEditWithResponse(ctx context.Context, me
 
 // ListContactGroupsWithResponse performs a GET /my/accounts/{accountId}/contact_groups.json (the `ListContactGroups` operationId) request.
 //
-// List the caller's contact groups in an account, by name.
+// List the caller's contact groups in an account, by name. Each group carries the number of
+// its contacts; ListContactGroupContacts lists them.
 //
 // Returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) ListContactGroupsWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*ListContactGroupsResponse, error) {
-	rsp, err := c.ListContactGroups(ctx, accountId, reqEditors...)
+func (c *ClientWithResponses) ListContactGroupsWithResponse(ctx context.Context, accountId int64, params *ListContactGroupsParams, reqEditors ...RequestEditorFn) (*ListContactGroupsResponse, error) {
+	rsp, err := c.ListContactGroups(ctx, accountId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -28728,7 +29142,8 @@ func (c *ClientWithResponses) ListContactGroupsWithResponse(ctx context.Context,
 // CreateContactGroupWithBodyWithResponse performs a POST /my/accounts/{accountId}/contact_groups.json (the `CreateContactGroup` operationId) request,
 // with any type of body and a specified content type.
 //
-// Add a contact group. Answers the group that was created.
+// Add a contact group. Answers the group that was created. A group holds at most 1,000
+// contacts; HEY refuses more with a 422 and looks up none of them.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) CreateContactGroupWithBodyWithResponse(ctx context.Context, accountId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateContactGroupResponse, error) {
@@ -28742,7 +29157,8 @@ func (c *ClientWithResponses) CreateContactGroupWithBodyWithResponse(ctx context
 // CreateContactGroupWithResponse performs a POST /my/accounts/{accountId}/contact_groups.json (the `CreateContactGroup` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Add a contact group. Answers the group that was created.
+// Add a contact group. Answers the group that was created. A group holds at most 1,000
+// contacts; HEY refuses more with a 422 and looks up none of them.
 func (c *ClientWithResponses) CreateContactGroupWithResponse(ctx context.Context, accountId int64, body CreateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateContactGroupResponse, error) {
 	rsp, err := c.CreateContactGroup(ctx, accountId, body, reqEditors...)
 	if err != nil {
@@ -28764,10 +29180,24 @@ func (c *ClientWithResponses) DeleteContactGroupWithResponse(ctx context.Context
 	return ParseDeleteContactGroupResponse(rsp)
 }
 
+// GetContactGroupWithResponse performs a GET /my/accounts/{accountId}/contact_groups/{contactGroupId} (the `GetContactGroup` operationId) request.
+//
+// Get one of the caller's contact groups.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetContactGroupWithResponse(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*GetContactGroupResponse, error) {
+	rsp, err := c.GetContactGroup(ctx, accountId, contactGroupId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetContactGroupResponse(rsp)
+}
+
 // UpdateContactGroupWithBodyWithResponse performs a PUT /my/accounts/{accountId}/contact_groups/{contactGroupId} (the `UpdateContactGroup` operationId) request,
 // with any type of body and a specified content type.
 //
-// Change a contact group. Only the fields sent change. Returns no content.
+// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+// HEY refuses more with a 422 and changes nothing. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) UpdateContactGroupWithBodyWithResponse(ctx context.Context, accountId int64, contactGroupId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactGroupResponse, error) {
@@ -28781,13 +29211,27 @@ func (c *ClientWithResponses) UpdateContactGroupWithBodyWithResponse(ctx context
 // UpdateContactGroupWithResponse performs a PUT /my/accounts/{accountId}/contact_groups/{contactGroupId} (the `UpdateContactGroup` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Change a contact group. Only the fields sent change. Returns no content.
+// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+// HEY refuses more with a 422 and changes nothing. Returns no content.
 func (c *ClientWithResponses) UpdateContactGroupWithResponse(ctx context.Context, accountId int64, contactGroupId int64, body UpdateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactGroupResponse, error) {
 	rsp, err := c.UpdateContactGroup(ctx, accountId, contactGroupId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseUpdateContactGroupResponse(rsp)
+}
+
+// ListContactGroupContactsWithResponse performs a GET /my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json (the `ListContactGroupContacts` operationId) request.
+//
+// List a contact group's contacts, in the order they were added.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListContactGroupContactsWithResponse(ctx context.Context, accountId int64, contactGroupId int64, params *ListContactGroupContactsParams, reqEditors ...RequestEditorFn) (*ListContactGroupContactsResponse, error) {
+	rsp, err := c.ListContactGroupContacts(ctx, accountId, contactGroupId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListContactGroupContactsResponse(rsp)
 }
 
 // ListPublicationsWithResponse performs a GET /my/accounts/{accountId}/publications.json (the `ListPublications` operationId) request.
@@ -28819,12 +29263,12 @@ func (c *ClientWithResponses) DeletePublicationWithResponse(ctx context.Context,
 
 // ListRecyclablesWithResponse performs a GET /my/accounts/{accountId}/recyclables.json (the `ListRecyclables` operationId) request.
 //
-// List what an account recycles: the Feed, the contacts and boxes with a recycler, and
-// heavy senders HEY suggests recycling.
+// List what an account recycles: the Feed, on every page; the contacts and domains with a
+// recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
 //
 // Returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) ListRecyclablesWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*ListRecyclablesResponse, error) {
-	rsp, err := c.ListRecyclables(ctx, accountId, reqEditors...)
+func (c *ClientWithResponses) ListRecyclablesWithResponse(ctx context.Context, accountId int64, params *ListRecyclablesParams, reqEditors ...RequestEditorFn) (*ListRecyclablesResponse, error) {
+	rsp, err := c.ListRecyclables(ctx, accountId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -28872,11 +29316,11 @@ func (c *ClientWithResponses) UpdateRecyclerWithResponse(ctx context.Context, ac
 
 // ListAutoRespondersWithResponse performs a GET /my/auto_responders.json (the `ListAutoResponders` operationId) request.
 //
-// List the auto responder of every account the identity can reach.
+// List the auto responder of every account the identity can reach, newest account first.
 //
 // Returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) ListAutoRespondersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAutoRespondersResponse, error) {
-	rsp, err := c.ListAutoResponders(ctx, reqEditors...)
+func (c *ClientWithResponses) ListAutoRespondersWithResponse(ctx context.Context, params *ListAutoRespondersParams, reqEditors ...RequestEditorFn) (*ListAutoRespondersResponse, error) {
+	rsp, err := c.ListAutoResponders(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -28963,12 +29407,12 @@ func (c *ClientWithResponses) GetNavigationWithResponse(ctx context.Context, req
 
 // ListNotificationBellsWithResponse performs a GET /my/notification_bells.json (the `ListNotificationBells` operationId) request.
 //
-// List the threads, contacts and boxes that notify the identity, and whether the
-// Imbox does.
+// List the threads, contacts, domains and collections that notify the identity, by kind and
+// then newest first, and whether the Imbox does. Every page carries the Imbox.
 //
 // Returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) ListNotificationBellsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListNotificationBellsResponse, error) {
-	rsp, err := c.ListNotificationBells(ctx, reqEditors...)
+func (c *ClientWithResponses) ListNotificationBellsWithResponse(ctx context.Context, params *ListNotificationBellsParams, reqEditors ...RequestEditorFn) (*ListNotificationBellsResponse, error) {
+	rsp, err := c.ListNotificationBells(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -36375,6 +36819,71 @@ func ParseDeleteContactGroupResponse(rsp *http.Response) (*DeleteContactGroupRes
 	return response, nil
 }
 
+// ParseGetContactGroupResponse parses an HTTP response from a GetContactGroupWithResponse call
+func ParseGetContactGroupResponse(rsp *http.Response) (*GetContactGroupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetContactGroupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetContactGroupResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest GetContactGroupResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
 // ParseUpdateContactGroupResponse parses an HTTP response from a UpdateContactGroupWithResponse call
 func ParseUpdateContactGroupResponse(rsp *http.Response) (*UpdateContactGroupResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -36425,6 +36934,71 @@ func ParseUpdateContactGroupResponse(rsp *http.Response) (*UpdateContactGroupRes
 				return nil, err
 			}
 			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseListContactGroupContactsResponse parses an HTTP response from a ListContactGroupContactsWithResponse call
+func ParseListContactGroupContactsResponse(rsp *http.Response) (*ListContactGroupContactsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListContactGroupContactsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ListContactGroupContactsResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest ListContactGroupContactsResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent

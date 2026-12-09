@@ -3,15 +3,21 @@
 public struct ContactGroup: Codable, Sendable, Equatable {
     public var id: Int
     public var name: String
-    public var contacts: [Contact]
+    public var contactsCount: Int32
 
     public init(
         id: Int,
         name: String,
-        contacts: [Contact]
+        contactsCount: Int32
     ) {
         self.id = id
         self.name = name
-        self.contacts = contacts
+        self.contactsCount = contactsCount
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case contactsCount = "contacts_count"
     }
 }

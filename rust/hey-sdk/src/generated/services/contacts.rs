@@ -27,6 +27,18 @@ pub struct ListAddressableContactsParams {
     pub include_self: Option<bool>,
 }
 
+/// Optional query parameters for `ListContactGroupContacts`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListContactGroupContactsParams {
+    pub page: Option<String>,
+}
+
+/// Optional query parameters for `ListContactGroups`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListContactGroupsParams {
+    pub page: Option<String>,
+}
+
 pub struct Contacts<'a> {
     client: &'a Client,
 }
@@ -60,7 +72,8 @@ impl<'a> Contacts<'a> {
         self.client.send(operation).await
     }
 
-    /// Add a contact group. Answers the group that was created.
+    /// Add a contact group. Answers the group that was created. A group holds at most 1,000
+    /// contacts; HEY refuses more with a 422 and looks up none of them.
     pub async fn create_group(
         &self,
         account_id: i64,
@@ -112,6 +125,20 @@ impl<'a> Contacts<'a> {
         operation.resource_id(contact_id);
         operation.query_optional("page", params.page.as_ref());
         self.client.send_page(operation).await
+    }
+
+    /// Get one of the caller's contact groups.
+    pub async fn get_group(
+        &self,
+        account_id: i64,
+        contact_group_id: i64,
+    ) -> Result<GetContactGroupResponseContent, Error> {
+        let mut operation = self.client.operation(
+            &routes::GET_CONTACT_GROUP,
+            &[&account_id, &contact_group_id],
+        );
+        operation.resource_id(contact_group_id);
+        self.client.send(operation).await
     }
 
     /// Read the private note kept on a contact
@@ -173,16 +200,35 @@ impl<'a> Contacts<'a> {
         self.client.send(operation).await
     }
 
-    /// List the caller's contact groups in an account, by name.
+    /// List a contact group's contacts, in the order they were added.
+    pub async fn list_group(
+        &self,
+        account_id: i64,
+        contact_group_id: i64,
+        params: &ListContactGroupContactsParams,
+    ) -> Result<Page<ListContactGroupContactsResponseContent>, Error> {
+        let mut operation = self.client.operation(
+            &routes::LIST_CONTACT_GROUP_CONTACTS,
+            &[&account_id, &contact_group_id],
+        );
+        operation.resource_id(account_id);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
+    }
+
+    /// List the caller's contact groups in an account, by name. Each group carries the number of
+    /// its contacts; ListContactGroupContacts lists them.
     pub async fn list_groups(
         &self,
         account_id: i64,
-    ) -> Result<ListContactGroupsResponseContent, Error> {
+        params: &ListContactGroupsParams,
+    ) -> Result<Page<ListContactGroupsResponseContent>, Error> {
         let mut operation = self
             .client
             .operation(&routes::LIST_CONTACT_GROUPS, &[&account_id]);
         operation.resource_id(account_id);
-        self.client.send(operation).await
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
     }
 
     /// Put a hidden contact back in the contact list
@@ -248,7 +294,8 @@ impl<'a> Contacts<'a> {
         self.client.send_unit(operation).await
     }
 
-    /// Change a contact group. Only the fields sent change. Returns no content.
+    /// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+    /// HEY refuses more with a 422 and changes nothing. Returns no content.
     pub async fn update_group(
         &self,
         account_id: i64,

@@ -1248,6 +1248,28 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /my/accounts/{accountId}/contact_groups/{contactGroupId}` */
+    val GET_CONTACT_GROUP: Route = Route(
+        id = "GetContactGroup",
+        service = "Contacts",
+        method = Method.GET,
+        path = "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+        pattern = "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+        resource = "Contacts",
+        resourceType = "contact_group",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("contactGroupId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /contacts/{contactId}/note.json` */
     val GET_CONTACT_NOTE: Route = Route(
         id = "GetContactNote",
@@ -1802,7 +1824,7 @@ object Routes {
         readonly = true,
         html = false,
         emptyOn = emptyList(),
-        pagination = Pagination.NONE,
+        pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
@@ -1942,6 +1964,28 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json` */
+    val LIST_CONTACT_GROUP_CONTACTS: Route = Route(
+        id = "ListContactGroupContacts",
+        service = "Contacts",
+        method = Method.GET,
+        path = "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json",
+        pattern = "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts",
+        resource = "Contacts",
+        resourceType = "contact_group",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("contactGroupId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /my/accounts/{accountId}/contact_groups.json` */
     val LIST_CONTACT_GROUPS: Route = Route(
         id = "ListContactGroups",
@@ -1958,7 +2002,7 @@ object Routes {
         readonly = true,
         html = false,
         emptyOn = emptyList(),
-        pagination = Pagination.NONE,
+        pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
@@ -2053,7 +2097,7 @@ object Routes {
         readonly = true,
         html = false,
         emptyOn = emptyList(),
-        pagination = Pagination.NONE,
+        pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
@@ -2095,7 +2139,7 @@ object Routes {
         readonly = true,
         html = false,
         emptyOn = emptyList(),
-        pagination = Pagination.NONE,
+        pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
@@ -3406,6 +3450,7 @@ object Routes {
         GET_CLEARANCES,
         GET_COLLECTION,
         GET_CONTACT,
+        GET_CONTACT_GROUP,
         GET_CONTACT_NOTE,
         GET_CONTACT_USER,
         GET_EVERYTHING_TOPICS,
@@ -3441,6 +3486,7 @@ object Routes {
         LIST_CALENDARS,
         LIST_CLIPS,
         LIST_COLLECTIONS,
+        LIST_CONTACT_GROUP_CONTACTS,
         LIST_CONTACT_GROUPS,
         LIST_CONTACTS,
         LIST_DRAFTS,

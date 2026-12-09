@@ -847,6 +847,7 @@
       "resource": "Contacts",
       "operations": {
         "DELETE": "DeleteContactGroup",
+        "GET": "GetContactGroup",
         "PUT": "UpdateContactGroup"
       },
       "params": {
@@ -856,6 +857,23 @@
         },
         "contactGroupId": {
           "role": "recording",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts",
+      "resource": "Contacts",
+      "operations": {
+        "GET": "ListContactGroupContacts"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        },
+        "contactGroupId": {
+          "role": "parent",
           "type": "int64"
         }
       }

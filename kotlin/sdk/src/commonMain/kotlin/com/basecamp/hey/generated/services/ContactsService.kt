@@ -12,10 +12,12 @@ import com.basecamp.hey.generated.models.ContactRequestContent
 import com.basecamp.hey.generated.models.CreateContactGroupResponseContent
 import com.basecamp.hey.generated.models.CreateContactRequestContent
 import com.basecamp.hey.generated.models.CreateContactResponseContent
+import com.basecamp.hey.generated.models.GetContactGroupResponseContent
 import com.basecamp.hey.generated.models.GetContactNoteResponseContent
 import com.basecamp.hey.generated.models.GetContactResponseContent
 import com.basecamp.hey.generated.models.GetContactUserResponseContent
 import com.basecamp.hey.generated.models.ListAddressableContactsResponseContent
+import com.basecamp.hey.generated.models.ListContactGroupContactsResponseContent
 import com.basecamp.hey.generated.models.ListContactGroupsResponseContent
 import com.basecamp.hey.generated.models.ListContactsResponseContent
 import com.basecamp.hey.generated.models.RevealContactResponseContent
@@ -41,6 +43,16 @@ data class ListContactsOptions(
 /** Options for ListAddressableContacts. */
 data class ListAddressableContactsOptions(
     val includeSelf: Boolean? = null,
+)
+
+/** Options for ListContactGroupContacts. */
+data class ListContactGroupContactsOptions(
+    val page: String? = null,
+)
+
+/** Options for ListContactGroups. */
+data class ListContactGroupsOptions(
+    val page: String? = null,
 )
 
 /**
@@ -70,7 +82,8 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
-     * Add a contact group. Answers the group that was created.
+     * Add a contact group. Answers the group that was created. A group holds at most 1,000
+     * contacts; HEY refuses more with a 422 and looks up none of them.
      * @param accountId The account ID
      * @param body Request body
      */
@@ -122,6 +135,17 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
         operation.resourceId(contactId)
         operation.queryOptional("page", options?.page)
         return client.sendPage(operation)
+    }
+
+    /**
+     * Get one of the caller's contact groups.
+     * @param accountId The account ID
+     * @param contactGroupId The contact group ID
+     */
+    suspend fun getGroup(accountId: Long, contactGroupId: Long): GetContactGroupResponseContent {
+        val operation = client.operation(Routes.GET_CONTACT_GROUP, listOf(accountId, contactGroupId))
+        operation.resourceId(contactGroupId)
+        return client.send(operation)
     }
 
     /**
@@ -187,13 +211,29 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
-     * List the caller's contact groups in an account, by name.
+     * List a contact group's contacts, in the order they were added.
      * @param accountId The account ID
+     * @param contactGroupId The contact group ID
+     * @param options Optional query parameters
      */
-    suspend fun listGroups(accountId: Long): ListContactGroupsResponseContent {
+    suspend fun listGroup(accountId: Long, contactGroupId: Long, options: ListContactGroupContactsOptions? = null): Page<ListContactGroupContactsResponseContent> {
+        val operation = client.operation(Routes.LIST_CONTACT_GROUP_CONTACTS, listOf(accountId, contactGroupId))
+        operation.resourceId(accountId)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
+    }
+
+    /**
+     * List the caller's contact groups in an account, by name. Each group carries the number of
+     * its contacts; ListContactGroupContacts lists them.
+     * @param accountId The account ID
+     * @param options Optional query parameters
+     */
+    suspend fun listGroups(accountId: Long, options: ListContactGroupsOptions? = null): Page<ListContactGroupsResponseContent> {
         val operation = client.operation(Routes.LIST_CONTACT_GROUPS, listOf(accountId))
         operation.resourceId(accountId)
-        return client.send(operation)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
     }
 
     /**
@@ -256,7 +296,8 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
-     * Change a contact group. Only the fields sent change. Returns no content.
+     * Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+     * HEY refuses more with a 422 and changes nothing. Returns no content.
      * @param accountId The account ID
      * @param contactGroupId The contact group ID
      * @param body Request body

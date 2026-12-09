@@ -29,6 +29,24 @@ public struct ListAddressableContactsOptions: Sendable, Equatable {
     }
 }
 
+/// Options for ListContactGroupContacts.
+public struct ListContactGroupContactsOptions: Sendable, Equatable {
+    public var page: String?
+
+    public init(page: String? = nil) {
+        self.page = page
+    }
+}
+
+/// Options for ListContactGroups.
+public struct ListContactGroupsOptions: Sendable, Equatable {
+    public var page: String?
+
+    public init(page: String? = nil) {
+        self.page = page
+    }
+}
+
 /// Service for Contacts operations.
 public final class ContactsService: BaseService, @unchecked Sendable {
     /// Bundle a contact so their mail arrives grouped
@@ -51,7 +69,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
-    /// Add a contact group. Answers the group that was created.
+    /// Add a contact group. Answers the group that was created. A group holds at most 1,000
+    /// contacts; HEY refuses more with a 422 and looks up none of them.
     ///
     /// - Parameters:
     ///   - accountId: The account ID
@@ -104,6 +123,17 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         operation.resourceId(contactId)
         operation.queryOptional("page", options?.page)
         return try await client.sendPage(operation)
+    }
+
+    /// Get one of the caller's contact groups.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - contactGroupId: The contact group ID
+    public func getGroup(accountId: Int, contactGroupId: Int) async throws -> GetContactGroupResponseContent {
+        var operation = try client.operation(Routes.getContactGroup, [accountId, contactGroupId])
+        operation.resourceId(contactGroupId)
+        return try await client.send(operation)
     }
 
     /// Read the private note kept on a contact
@@ -168,14 +198,30 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
-    /// List the caller's contact groups in an account, by name.
+    /// List a contact group's contacts, in the order they were added.
     ///
     /// - Parameters:
     ///   - accountId: The account ID
-    public func listGroups(accountId: Int) async throws -> ListContactGroupsResponseContent {
+    ///   - contactGroupId: The contact group ID
+    ///   - options: Optional query parameters
+    public func listGroup(accountId: Int, contactGroupId: Int, options: ListContactGroupContactsOptions? = nil) async throws -> Page<ListContactGroupContactsResponseContent> {
+        var operation = try client.operation(Routes.listContactGroupContacts, [accountId, contactGroupId])
+        operation.resourceId(accountId)
+        operation.queryOptional("page", options?.page)
+        return try await client.sendPage(operation)
+    }
+
+    /// List the caller's contact groups in an account, by name. Each group carries the number of
+    /// its contacts; ListContactGroupContacts lists them.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - options: Optional query parameters
+    public func listGroups(accountId: Int, options: ListContactGroupsOptions? = nil) async throws -> Page<ListContactGroupsResponseContent> {
         var operation = try client.operation(Routes.listContactGroups, [accountId])
         operation.resourceId(accountId)
-        return try await client.send(operation)
+        operation.queryOptional("page", options?.page)
+        return try await client.sendPage(operation)
     }
 
     /// Put a hidden contact back in the contact list
@@ -237,7 +283,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         return try await client.sendVoid(operation)
     }
 
-    /// Change a contact group. Only the fields sent change. Returns no content.
+    /// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+    /// HEY refuses more with a 422 and changes nothing. Returns no content.
     ///
     /// - Parameters:
     ///   - accountId: The account ID

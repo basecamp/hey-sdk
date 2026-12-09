@@ -107,7 +107,7 @@ describe("HEY transport", () => {
     expect(parseJSON(await m.requests[7]!.text())).toEqual({ contact_group: { name: "Close family" } });
   });
   it("reads recyclables with a null period and creates a contact group", async () => {
-    const group = { id: 4, name: "Family", contacts: [{ id: 42, name: "Jason", email_address: "jason@example.com" }] };
+    const group = { id: 4, name: "Family", contacts_count: 1 };
     const m = mock([
       json({
         feedbox: { recyclable_sgid: "feed-sgid", recyclable_type: "Box", recyclable_id: 2, name: "The Feed", period: "30_days" },
@@ -120,7 +120,7 @@ describe("HEY transport", () => {
 
     const recyclables = await client.listRecyclables({ path: { accountId: 5 } });
     expect(recyclables.data?.feedbox.period).toBe("30_days");
-    expect(recyclables.data?.suggested_contacts[0]!.period).toBeNull();
+    expect(recyclables.data?.suggested_contacts?.[0]!.period).toBeNull();
 
     const created = await client.createContactGroup({
       path: { accountId: 5 }, body: { contact_group: { name: "Family", contacts: ["jason@example.com"] } },
@@ -137,6 +137,23 @@ describe("HEY transport", () => {
     const result = await new HeyClient({ token: "secret", fetch: m.fetch }).listInboundRedeliveries({ query: { page: "2" } });
     expect(m.requests[0]!.url).toBe("https://app.hey.com/my/inbound_redeliveries.json?page=2");
     expect(result.data?.inbound_redeliveries[0]!.sender?.email_address).toBe("news@example.com");
+  });
+  it("reads a contact group and its contacts by page", async () => {
+    const m = mock([
+      json({ contact_group: { id: 4, name: "Family", contacts_count: 51 } }),
+      json({ contacts: [{ id: 42, name: "Jason", email_address: "jason@example.com" }] }),
+    ]);
+    const client = new HeyClient({ token: "secret", fetch: m.fetch });
+
+    const group = await client.getContactGroup({ path: { accountId: 5, contactGroupId: 4 } });
+    const contacts = await client.listContactGroupContacts({ path: { accountId: 5, contactGroupId: 4 }, query: { page: "2" } });
+
+    expect(group.data?.contact_group).toEqual({ id: 4, name: "Family", contacts_count: 51 });
+    expect(contacts.data?.contacts[0]!.email_address).toBe("jason@example.com");
+    expect(m.requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      "GET https://app.hey.com/my/accounts/5/contact_groups/4",
+      "GET https://app.hey.com/my/accounts/5/contact_groups/4/contacts.json?page=2",
+    ]);
   });
   it("reports an unknown time zone as a validation error", async () => {
     const m = mock([json({ error: "unknown time_zone" }, 422)]);

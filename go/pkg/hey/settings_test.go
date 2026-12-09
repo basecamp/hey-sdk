@@ -11,35 +11,67 @@ import (
 	"github.com/basecamp/hey-sdk/go/pkg/generated"
 )
 
+// newTwoPageTestClient serves path as two pages: the first links to page 2, the second links
+// nowhere. It records the page parameter of every request.
+func newTwoPageTestClient(t *testing.T, path, first, last string) (*Client, *[]string) {
+	t.Helper()
+	var pages []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != path {
+			t.Errorf("request = %s %s, want GET %s", r.Method, r.URL.Path, path)
+		}
+		page := r.URL.Query().Get("page")
+		pages = append(pages, page)
+		w.Header().Set("Content-Type", "application/json")
+		if page == "" {
+			w.Header().Set("Link", `<https://app.hey.com`+path+`?page=2>; rel="next"`)
+			w.Write([]byte(first))
+		} else {
+			w.Write([]byte(last))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return NewClient(&Config{BaseURL: srv.URL}, &StaticTokenProvider{Token: "t"}, WithMaxRetries(0)), &pages
+}
+
 const autoResponderJSON = `{"user_id":3,"account_id":5,"email_address":"jason@example.com","active":true,"audience":"screened_only","content":"<div>Away until Monday</div>"}`
 
 func TestIdentityService_AutoResponders(t *testing.T) {
-	client := newServiceTestClient(t, map[string]string{
-		"/my/auto_responders.json":        `{"auto_responders":[` + autoResponderJSON + `]}`,
-		"/my/users/3/auto_responder.json": autoResponderJSON,
-	})
+	client, pages := newTwoPageTestClient(t, "/my/auto_responders.json",
+		`{"auto_responders":[`+autoResponderJSON+`]}`, `{"auto_responders":[]}`)
 
-	list, err := client.Identity().ListAutoResponders(context.Background())
+	first, err := client.Identity().ListAutoResponders(context.Background(), "")
 	if err != nil {
-		t.Fatalf("list: %v", err)
+		t.Fatalf("first page: %v", err)
 	}
-	responder, err := client.Identity().GetAutoResponder(context.Background(), 3)
+	last, err := client.Identity().ListAutoResponders(context.Background(), first.NextPage)
 	if err != nil {
-		t.Fatalf("get: %v", err)
+		t.Fatalf("last page: %v", err)
 	}
 
 	want := generated.AutoResponder{
 		UserId: 3, AccountId: 5, EmailAddress: "jason@example.com", Active: true,
 		Audience: generated.AutoResponderAudienceScreenedOnly, Content: "<div>Away until Monday</div>",
 	}
-	if !reflect.DeepEqual(list, []generated.AutoResponder{want}) {
-		t.Errorf("list = %#v, want %#v", list, want)
+	if !reflect.DeepEqual(*first, AutoRespondersPage{AutoResponders: []generated.AutoResponder{want}, NextPage: "2"}) {
+		t.Errorf("first page = %#v", *first)
+	}
+	if len(last.AutoResponders) != 0 || last.NextPage != "" {
+		t.Errorf("last page = %#v", *last)
+	}
+	if !reflect.DeepEqual(*pages, []string{"", "2"}) {
+		t.Errorf("pages requested = %q", *pages)
+	}
+
+	client = newServiceTestClient(t, map[string]string{"/my/users/3/auto_responder.json": autoResponderJSON})
+	responder, err := client.Identity().GetAutoResponder(context.Background(), 3)
+	if err != nil {
+		t.Fatalf("get: %v", err)
 	}
 	if !reflect.DeepEqual(*responder, want) {
 		t.Errorf("get = %#v, want %#v", *responder, want)
 	}
 }
-
 func TestIdentityService_UpdateAutoResponder(t *testing.T) {
 	active := false
 	client := newMutationTestClientWithValidation(t, "PUT", "/my/users/3/auto_responder.json",
@@ -76,27 +108,39 @@ func TestIdentityService_UpdateAutoResponderClearsContent(t *testing.T) {
 }
 
 func TestIdentityService_ListNotificationBells(t *testing.T) {
-	client := newServiceTestClient(t, map[string]string{
-		"/my/notification_bells.json": `{"imbox":{"notifiable_sgid":"imbox-sgid","notifying":true},` +
-			`"notification_bells":[{"id":8,"account_id":5,"notifiable_type":"Topic","notifiable_id":13,"notifiable_sgid":"topic-sgid","kind":"topic","name":"Kitchen renovation"}]}`,
-	})
+	imbox := `"imbox":{"notifiable_sgid":"imbox-sgid","notifying":true}`
+	client, pages := newTwoPageTestClient(t, "/my/notification_bells.json",
+		`{`+imbox+`,"notification_bells":[{"id":8,"account_id":5,"notifiable_type":"Topic","notifiable_id":13,"notifiable_sgid":"topic-sgid","kind":"topic","name":"Kitchen renovation"}]}`,
+		`{`+imbox+`,"notification_bells":[]}`)
 
-	bells, err := client.Identity().ListNotificationBells(context.Background())
+	first, err := client.Identity().ListNotificationBells(context.Background(), "")
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf("first page: %v", err)
 	}
-	if bells.Imbox != (generated.ImboxNotificationBell{NotifiableSgid: "imbox-sgid", Notifying: true}) {
-		t.Errorf("imbox = %#v", bells.Imbox)
+	last, err := client.Identity().ListNotificationBells(context.Background(), first.NextPage)
+	if err != nil {
+		t.Fatalf("last page: %v", err)
 	}
-	want := []generated.NotificationBell{{
-		Id: 8, AccountId: 5, NotifiableType: "Topic", NotifiableId: 13, NotifiableSgid: "topic-sgid",
-		Kind: "topic", Name: "Kitchen renovation",
-	}}
-	if !reflect.DeepEqual(bells.NotificationBells, want) {
-		t.Errorf("bells = %#v, want %#v", bells.NotificationBells, want)
+
+	wantImbox := generated.ImboxNotificationBell{NotifiableSgid: "imbox-sgid", Notifying: true}
+	want := NotificationBellsPage{
+		Imbox: wantImbox,
+		NotificationBells: []generated.NotificationBell{{
+			Id: 8, AccountId: 5, NotifiableType: "Topic", NotifiableId: 13, NotifiableSgid: "topic-sgid",
+			Kind: "topic", Name: "Kitchen renovation",
+		}},
+		NextPage: "2",
+	}
+	if !reflect.DeepEqual(*first, want) {
+		t.Errorf("first page = %#v, want %#v", *first, want)
+	}
+	if last.Imbox != wantImbox || len(last.NotificationBells) != 0 || last.NextPage != "" {
+		t.Errorf("last page = %#v, want the Imbox again and no bells", *last)
+	}
+	if !reflect.DeepEqual(*pages, []string{"", "2"}) {
+		t.Errorf("pages requested = %q", *pages)
 	}
 }
-
 func TestIdentityService_NotificationBellWrites(t *testing.T) {
 	sgid := "BAh7CEkiCGdpZAY6BkVU-Ii_==--0123abcd"
 	var requests []string
@@ -180,29 +224,39 @@ func TestIdentityService_ListInboundRedeliveries(t *testing.T) {
 }
 
 func TestIdentityService_ListRecyclables(t *testing.T) {
-	client := newServiceTestClient(t, map[string]string{
-		"/my/accounts/5/recyclables.json": `{` +
-			`"feedbox":{"recyclable_sgid":"feed-sgid","recyclable_type":"Box","recyclable_id":2,"name":"The Feed","period":"30_days"},` +
-			`"recyclers":[{"recyclable_sgid":"contact-sgid","recyclable_type":"Contact","recyclable_id":9,"name":"Newsletter","email_address":"news@example.com","period":"1_day"}],` +
+	feedbox := `"feedbox":{"recyclable_sgid":"feed-sgid","recyclable_type":"Box","recyclable_id":2,"name":"The Feed","period":"30_days"}`
+	client, pages := newTwoPageTestClient(t, "/my/accounts/5/recyclables.json",
+		`{`+feedbox+`,`+
+			`"recyclers":[{"recyclable_sgid":"contact-sgid","recyclable_type":"Contact","recyclable_id":9,"name":"Newsletter","email_address":"news@example.com","period":"1_day"}],`+
 			`"suggested_contacts":[{"recyclable_sgid":"heavy-sgid","recyclable_type":"Contact","recyclable_id":10,"name":"Deals","email_address":"deals@example.com","period":null}]}`,
-	})
+		`{`+feedbox+`,"recyclers":[{"recyclable_sgid":"domain-sgid","recyclable_type":"Domain","recyclable_id":11,"name":"example.org","period":"2_years"}]}`)
 
-	recyclables, err := client.Identity().ListRecyclables(context.Background(), 5)
+	first, err := client.Identity().ListRecyclables(context.Background(), 5, "")
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf("first page: %v", err)
 	}
-	if recyclables.Feedbox.Period != generated.RecyclerPeriodN30Days || recyclables.Feedbox.RecyclableType != "Box" {
-		t.Errorf("feedbox = %#v", recyclables.Feedbox)
+	last, err := client.Identity().ListRecyclables(context.Background(), 5, first.NextPage)
+	if err != nil {
+		t.Fatalf("last page: %v", err)
 	}
-	if len(recyclables.Recyclers) != 1 || recyclables.Recyclers[0].EmailAddress != "news@example.com" ||
-		recyclables.Recyclers[0].Period != generated.RecyclerPeriodN1Day {
-		t.Errorf("recyclers = %#v", recyclables.Recyclers)
+
+	if first.Feedbox.Period != generated.RecyclerPeriodN30Days || first.Feedbox.RecyclableType != "Box" || last.Feedbox != first.Feedbox {
+		t.Errorf("feedbox = %#v then %#v, want the Feed on both pages", first.Feedbox, last.Feedbox)
 	}
-	if len(recyclables.SuggestedContacts) != 1 || recyclables.SuggestedContacts[0].Period != "" {
-		t.Errorf("suggested contacts = %#v, want one without a period", recyclables.SuggestedContacts)
+	if len(first.Recyclers) != 1 || first.Recyclers[0].EmailAddress != "news@example.com" ||
+		first.Recyclers[0].Period != generated.RecyclerPeriodN1Day || first.NextPage != "2" {
+		t.Errorf("first page = %#v", *first)
+	}
+	if len(first.SuggestedContacts) != 1 || first.SuggestedContacts[0].Period != "" {
+		t.Errorf("suggested contacts = %#v, want one without a period", first.SuggestedContacts)
+	}
+	if len(last.Recyclers) != 1 || last.Recyclers[0].RecyclableType != "Domain" || last.SuggestedContacts != nil || last.NextPage != "" {
+		t.Errorf("last page = %#v, want the domain and no suggestions", *last)
+	}
+	if !reflect.DeepEqual(*pages, []string{"", "2"}) {
+		t.Errorf("pages requested = %q", *pages)
 	}
 }
-
 func TestIdentityService_RecyclerWrites(t *testing.T) {
 	updating := newMutationTestClientWithValidation(t, "PUT", "/my/accounts/5/recyclables/contact-sgid.json",
 		func(t *testing.T, body map[string]any) {
@@ -237,23 +291,71 @@ func TestIdentityService_UpdateRecycler_UnknownPeriod(t *testing.T) {
 	}
 }
 
-const contactGroupJSON = `{"id":4,"name":"Family","contacts":[{"id":42,"name":"Jason","email_address":"jason@example.com"}]}`
+const contactGroupJSON = `{"id":4,"name":"Family","contacts_count":1}`
 
 func TestContactsService_ListGroups(t *testing.T) {
-	client := newServiceTestClient(t, map[string]string{
-		"/my/accounts/5/contact_groups.json": `{"contact_groups":[` + contactGroupJSON + `]}`,
-	})
+	client, pages := newTwoPageTestClient(t, "/my/accounts/5/contact_groups.json",
+		`{"contact_groups":[`+contactGroupJSON+`]}`, `{"contact_groups":[{"id":7,"name":"Work","contacts_count":0}]}`)
 
-	groups, err := client.Contacts().ListGroups(context.Background(), 5)
+	first, err := client.Contacts().ListGroups(context.Background(), 5, "")
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf("first page: %v", err)
 	}
-	if len(groups) != 1 || groups[0].Id != 4 || groups[0].Name != "Family" ||
-		len(groups[0].Contacts) != 1 || groups[0].Contacts[0].EmailAddress != "jason@example.com" {
-		t.Errorf("groups = %#v", groups)
+	last, err := client.Contacts().ListGroups(context.Background(), 5, first.NextPage)
+	if err != nil {
+		t.Fatalf("last page: %v", err)
+	}
+
+	want := ContactGroupsPage{ContactGroups: []generated.ContactGroup{{Id: 4, Name: "Family", ContactsCount: 1}}, NextPage: "2"}
+	if !reflect.DeepEqual(*first, want) {
+		t.Errorf("first page = %#v, want %#v", *first, want)
+	}
+	if !reflect.DeepEqual(*last, ContactGroupsPage{ContactGroups: []generated.ContactGroup{{Id: 7, Name: "Work"}}}) {
+		t.Errorf("last page = %#v", *last)
+	}
+	if !reflect.DeepEqual(*pages, []string{"", "2"}) {
+		t.Errorf("pages requested = %q", *pages)
 	}
 }
 
+func TestContactsService_GetGroup(t *testing.T) {
+	client := newServiceTestClient(t, map[string]string{
+		"/my/accounts/5/contact_groups/4.json": `{"contact_group":` + contactGroupJSON + `}`,
+	})
+
+	group, err := client.Contacts().GetGroup(context.Background(), 5, 4)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if *group != (generated.ContactGroup{Id: 4, Name: "Family", ContactsCount: 1}) {
+		t.Errorf("group = %#v", *group)
+	}
+}
+
+func TestContactsService_ListGroupContacts(t *testing.T) {
+	client, pages := newTwoPageTestClient(t, "/my/accounts/5/contact_groups/4/contacts.json",
+		`{"contacts":[{"id":42,"name":"Jason","email_address":"jason@example.com"}]}`,
+		`{"contacts":[{"id":43,"name":"David","email_address":"david@example.com"}]}`)
+
+	first, err := client.Contacts().ListGroupContacts(context.Background(), 5, 4, "")
+	if err != nil {
+		t.Fatalf("first page: %v", err)
+	}
+	last, err := client.Contacts().ListGroupContacts(context.Background(), 5, 4, first.NextPage)
+	if err != nil {
+		t.Fatalf("last page: %v", err)
+	}
+
+	if len(first.Contacts) != 1 || first.Contacts[0].EmailAddress != "jason@example.com" || first.NextPage != "2" {
+		t.Errorf("first page = %#v", *first)
+	}
+	if len(last.Contacts) != 1 || last.Contacts[0].EmailAddress != "david@example.com" || last.NextPage != "" {
+		t.Errorf("last page = %#v", *last)
+	}
+	if !reflect.DeepEqual(*pages, []string{"", "2"}) {
+		t.Errorf("pages requested = %q", *pages)
+	}
+}
 func TestContactsService_CreateGroup(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/my/accounts/5/contact_groups.json" {
@@ -272,8 +374,8 @@ func TestContactsService_CreateGroup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if group.Id != 4 || group.Name != "Family" || len(group.Contacts) != 1 {
-		t.Errorf("group = %#v", group)
+	if *group != (generated.ContactGroup{Id: 4, Name: "Family", ContactsCount: 1}) {
+		t.Errorf("group = %#v", *group)
 	}
 }
 

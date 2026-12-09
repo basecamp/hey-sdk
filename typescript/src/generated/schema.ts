@@ -1552,10 +1552,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List the caller's contact groups in an account, by name. */
+        /**
+         * @description List the caller's contact groups in an account, by name. Each group carries the number of
+         *     its contacts; ListContactGroupContacts lists them.
+         */
         get: operations["ListContactGroups"];
         put?: never;
-        /** @description Add a contact group. Answers the group that was created. */
+        /**
+         * @description Add a contact group. Answers the group that was created. A group holds at most 1,000
+         *     contacts; HEY refuses more with a 422 and looks up none of them.
+         */
         post: operations["CreateContactGroup"];
         delete?: never;
         options?: never;
@@ -1570,12 +1576,33 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        /** @description Change a contact group. Only the fields sent change. Returns no content. */
+        /** @description Get one of the caller's contact groups. */
+        get: operations["GetContactGroup"];
+        /**
+         * @description Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+         *     HEY refuses more with a 422 and changes nothing. Returns no content.
+         */
         put: operations["UpdateContactGroup"];
         post?: never;
         /** @description Delete a contact group. The group is gone for good; its contacts stay. Returns no content. */
         delete: operations["DeleteContactGroup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List a contact group's contacts, in the order they were added. */
+        get: operations["ListContactGroupContacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1626,8 +1653,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description List what an account recycles: the Feed, the contacts and boxes with a recycler, and
-         *     heavy senders HEY suggests recycling.
+         * @description List what an account recycles: the Feed, on every page; the contacts and domains with a
+         *     recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
          */
         get: operations["ListRecyclables"];
         put?: never;
@@ -1663,7 +1690,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List the auto responder of every account the identity can reach. */
+        /** @description List the auto responder of every account the identity can reach, newest account first. */
         get: operations["ListAutoResponders"];
         put?: never;
         post?: never;
@@ -1766,8 +1793,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description List the threads, contacts and boxes that notify the identity, and whether the
-         *     Imbox does.
+         * @description List the threads, contacts, domains and collections that notify the identity, by kind and
+         *     then newest first, and whether the Imbox does. Every page carries the Imbox.
          */
         get: operations["ListNotificationBells"];
         put?: never;
@@ -3197,6 +3224,10 @@ export interface components {
             /** Format: int64 */
             id: number | bigint;
             name: string;
+            /** Format: int32 */
+            contacts_count: number;
+        };
+        ContactGroupContactsResponse: {
             contacts: components["schemas"]["Contact"][];
         };
         ContactGroupParams: {
@@ -3208,6 +3239,9 @@ export interface components {
         /** @description Wire format: {contact_group: {name, contacts}}, contacts being email addresses. */
         ContactGroupRequestContent: {
             contact_group: components["schemas"]["ContactGroupParams"];
+        };
+        ContactGroupResponse: {
+            contact_group: components["schemas"]["ContactGroup"];
         };
         ContactGroupsResponse: {
             contact_groups: components["schemas"]["ContactGroup"][];
@@ -3262,7 +3296,7 @@ export interface components {
             calendar_todo: components["schemas"]["CalendarTodoPayload"];
         };
         CreateCalendarTodoResponseContent: components["schemas"]["Recording"];
-        CreateContactGroupResponseContent: components["schemas"]["CreatedContactGroup"];
+        CreateContactGroupResponseContent: components["schemas"]["ContactGroupResponse"];
         /**
          * @description Wire format: {acting_user_id, contact: {...}} — creating also has to say which account
          *     the contact belongs to, since one identity can hold several.
@@ -3333,9 +3367,6 @@ export interface components {
             comment: components["schemas"]["TopicCommentPayload"];
         };
         CreateTopicCommentResponseContent: components["schemas"]["Entry"];
-        CreatedContactGroup: {
-            contact_group: components["schemas"]["ContactGroup"];
-        };
         DefaultSenderParams: {
             /**
              * Format: int64
@@ -3541,6 +3572,7 @@ export interface components {
         GetCalendarYearResponseContent: components["schemas"]["CalendarYear"];
         GetClearancesResponseContent: components["schemas"]["ClearanceSummary"];
         GetCollectionResponseContent: components["schemas"]["CollectionWithPostings"];
+        GetContactGroupResponseContent: components["schemas"]["ContactGroupResponse"];
         GetContactNoteResponseContent: components["schemas"]["ContactNote"];
         GetContactResponseContent: components["schemas"]["ContactDetail"];
         GetContactUserResponseContent: components["schemas"]["ContactUserResponse"];
@@ -3645,6 +3677,7 @@ export interface components {
         ListCalendarsResponseContent: components["schemas"]["CalendarListPayload"];
         ListClipsResponseContent: components["schemas"]["Clip"][];
         ListCollectionsResponseContent: components["schemas"]["Collection"][];
+        ListContactGroupContactsResponseContent: components["schemas"]["ContactGroupContactsResponse"];
         ListContactGroupsResponseContent: components["schemas"]["ContactGroupsResponse"];
         ListContactsResponseContent: components["schemas"]["Contact"][];
         ListDraftsResponseContent: components["schemas"]["DraftMessage"][];
@@ -4102,7 +4135,7 @@ export interface components {
         Recyclable: {
             /** @description Pass to UpdateRecycler or DeleteRecycler. */
             recyclable_sgid: string;
-            /** @description "Box" or "Contact". */
+            /** @description "Box", "Contact" or "Domain". */
             recyclable_type: string;
             /** Format: int64 */
             recyclable_id: number | bigint;
@@ -4115,7 +4148,8 @@ export interface components {
         RecyclablesResponse: {
             feedbox: components["schemas"]["Recyclable"];
             recyclers: components["schemas"]["Recyclable"][];
-            suggested_contacts: components["schemas"]["Recyclable"][];
+            /** @description First page only. */
+            suggested_contacts?: components["schemas"]["Recyclable"][];
         };
         /**
          * @description How long recycled mail is kept (haystack app/models/recycler/period.rb, `enum :period`).
@@ -10235,7 +10269,9 @@ export interface operations {
     };
     ListContactGroups: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+            };
             header?: never;
             path: {
                 accountId: number | bigint;
@@ -10349,6 +10385,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetContactGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+                contactGroupId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetContactGroup 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetContactGroupResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */
@@ -10507,6 +10602,67 @@ export interface operations {
             };
         };
     };
+    ListContactGroupContacts: {
+        parameters: {
+            query?: {
+                page?: string;
+            };
+            header?: never;
+            path: {
+                accountId: number | bigint;
+                contactGroupId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListContactGroupContacts 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListContactGroupContactsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     ListPublications: {
         parameters: {
             query?: {
@@ -10626,7 +10782,9 @@ export interface operations {
     };
     ListRecyclables: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+            };
             header?: never;
             path: {
                 accountId: number | bigint;
@@ -10820,7 +10978,9 @@ export interface operations {
     };
     ListAutoResponders: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -11139,7 +11299,9 @@ export interface operations {
     };
     ListNotificationBells: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

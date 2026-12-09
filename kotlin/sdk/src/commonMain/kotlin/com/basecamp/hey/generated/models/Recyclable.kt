@@ -13,7 +13,7 @@ data class Recyclable(
     @SerialName("recyclable_sgid")
     val recyclableSgid: String,
     /**
-     * "Box" or "Contact".
+     * "Box", "Contact" or "Domain".
      */
     @SerialName("recyclable_type")
     val recyclableType: String,

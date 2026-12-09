@@ -8,9 +8,27 @@ use crate::generated::routes;
 use crate::generated::types::*;
 use crate::pagination::Page;
 
+/// Optional query parameters for `ListAutoResponders`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListAutoRespondersParams {
+    pub page: Option<String>,
+}
+
 /// Optional query parameters for `ListInboundRedeliveries`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ListInboundRedeliveriesParams {
+    pub page: Option<String>,
+}
+
+/// Optional query parameters for `ListNotificationBells`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListNotificationBellsParams {
+    pub page: Option<String>,
+}
+
+/// Optional query parameters for `ListRecyclables`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListRecyclablesParams {
     pub page: Option<String>,
 }
 
@@ -91,10 +109,14 @@ impl<'a> Identity<'a> {
         self.client.send(operation).await
     }
 
-    /// List the auto responder of every account the identity can reach.
-    pub async fn list_auto_responders(&self) -> Result<ListAutoRespondersResponseContent, Error> {
-        let operation = self.client.operation(&routes::LIST_AUTO_RESPONDERS, &[]);
-        self.client.send(operation).await
+    /// List the auto responder of every account the identity can reach, newest account first.
+    pub async fn list_auto_responders(
+        &self,
+        params: &ListAutoRespondersParams,
+    ) -> Result<Page<ListAutoRespondersResponseContent>, Error> {
+        let mut operation = self.client.operation(&routes::LIST_AUTO_RESPONDERS, &[]);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
     }
 
     /// List the senders whose mail HEY redelivers, newest first.
@@ -109,26 +131,30 @@ impl<'a> Identity<'a> {
         self.client.send_page(operation).await
     }
 
-    /// List the threads, contacts and boxes that notify the identity, and whether the
-    /// Imbox does.
+    /// List the threads, contacts, domains and collections that notify the identity, by kind and
+    /// then newest first, and whether the Imbox does. Every page carries the Imbox.
     pub async fn list_notification_bells(
         &self,
-    ) -> Result<ListNotificationBellsResponseContent, Error> {
-        let operation = self.client.operation(&routes::LIST_NOTIFICATION_BELLS, &[]);
-        self.client.send(operation).await
+        params: &ListNotificationBellsParams,
+    ) -> Result<Page<ListNotificationBellsResponseContent>, Error> {
+        let mut operation = self.client.operation(&routes::LIST_NOTIFICATION_BELLS, &[]);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
     }
 
-    /// List what an account recycles: the Feed, the contacts and boxes with a recycler, and
-    /// heavy senders HEY suggests recycling.
+    /// List what an account recycles: the Feed, on every page; the contacts and domains with a
+    /// recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
     pub async fn list_recyclables(
         &self,
         account_id: i64,
-    ) -> Result<ListRecyclablesResponseContent, Error> {
+        params: &ListRecyclablesParams,
+    ) -> Result<Page<ListRecyclablesResponseContent>, Error> {
         let mut operation = self
             .client
             .operation(&routes::LIST_RECYCLABLES, &[&account_id]);
         operation.resource_id(account_id);
-        self.client.send(operation).await
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
     }
 
     /// Flip push notifications for a thread, contact or box. Returns no content.

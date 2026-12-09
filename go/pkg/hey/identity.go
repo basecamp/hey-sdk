@@ -182,21 +182,36 @@ func (s *IdentityService) GetNavigation(ctx context.Context) (result *generated.
 	return resp.JSON200, nil
 }
 
-// ListAutoResponders returns the auto responder of every account the identity can reach.
-func (s *IdentityService) ListAutoResponders(ctx context.Context) (result []generated.AutoResponder, err error) {
+// AutoRespondersPage is one page of the identity's auto responders, newest account first, and
+// the opaque cursor for the next page (empty on the last page).
+type AutoRespondersPage struct {
+	AutoResponders []generated.AutoResponder `json:"auto_responders"`
+	NextPage       string                    `json:"next_page"`
+}
+
+// ListAutoResponders returns one page of the auto responders of every account the identity can
+// reach. An empty page argument reads the first page.
+func (s *IdentityService) ListAutoResponders(ctx context.Context, page string) (result *AutoRespondersPage, err error) {
 	op := OperationInfo{
 		Service: "Identity", Operation: "ListAutoResponders",
 		ResourceType: "auto_responder", IsMutation: false,
 	}
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, rerr := s.client.genClient().ListAutoRespondersWithResponse(ctx)
+		params := &generated.ListAutoRespondersParams{}
+		if page != "" {
+			params.Page = &page
+		}
+		resp, rerr := s.client.genClient().ListAutoRespondersWithResponse(ctx, params)
 		if rerr != nil {
 			return rerr
 		}
 		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
 			return cerr
 		}
-		result = resp.JSON200.AutoResponders
+		result = &AutoRespondersPage{
+			AutoResponders: resp.JSON200.AutoResponders,
+			NextPage:       gearedPageFromLink(resp.HTTPResponse.Header.Get("Link")),
+		}
 		return nil
 	})
 	return result, err
@@ -239,22 +254,39 @@ func (s *IdentityService) UpdateAutoResponder(ctx context.Context, userID int64,
 	})
 }
 
-// ListNotificationBells returns what notifies the identity: the Imbox, and every thread,
-// contact and box with its bell on.
-func (s *IdentityService) ListNotificationBells(ctx context.Context) (result *generated.NotificationBellsResponse, err error) {
+// NotificationBellsPage is whether the Imbox notifies the identity, one page of the threads,
+// contacts, domains and collections with their bell on (by kind, then newest first), and the
+// opaque cursor for the next page (empty on the last page).
+type NotificationBellsPage struct {
+	Imbox             generated.ImboxNotificationBell `json:"imbox"`
+	NotificationBells []generated.NotificationBell    `json:"notification_bells"`
+	NextPage          string                          `json:"next_page"`
+}
+
+// ListNotificationBells returns one page of what notifies the identity. Every page carries the
+// Imbox. An empty page argument reads the first page.
+func (s *IdentityService) ListNotificationBells(ctx context.Context, page string) (result *NotificationBellsPage, err error) {
 	op := OperationInfo{
 		Service: "Identity", Operation: "ListNotificationBells",
 		ResourceType: "notification_bell", IsMutation: false,
 	}
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, rerr := s.client.genClient().ListNotificationBellsWithResponse(ctx)
+		params := &generated.ListNotificationBellsParams{}
+		if page != "" {
+			params.Page = &page
+		}
+		resp, rerr := s.client.genClient().ListNotificationBellsWithResponse(ctx, params)
 		if rerr != nil {
 			return rerr
 		}
 		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
 			return cerr
 		}
-		result = resp.JSON200
+		result = &NotificationBellsPage{
+			Imbox:             resp.JSON200.Imbox,
+			NotificationBells: resp.JSON200.NotificationBells,
+			NextPage:          gearedPageFromLink(resp.HTTPResponse.Header.Get("Link")),
+		}
 		return nil
 	})
 	return result, err
@@ -358,22 +390,42 @@ func (s *IdentityService) DeleteInboundRedelivery(ctx context.Context, inboundRe
 	})
 }
 
-// ListRecyclables returns what an account recycles: the Feed, the contacts and boxes with a
-// recycler, and the heavy senders HEY suggests recycling.
-func (s *IdentityService) ListRecyclables(ctx context.Context, accountID int64) (result *generated.RecyclablesResponse, err error) {
+// RecyclablesPage is one page of what an account recycles: the Feed, on every page; the
+// contacts and domains with a recycler, newest first; the heavy senders HEY suggests
+// recycling, on the first page only; and the opaque cursor for the next page (empty on the
+// last page).
+type RecyclablesPage struct {
+	Feedbox           generated.Recyclable   `json:"feedbox"`
+	Recyclers         []generated.Recyclable `json:"recyclers"`
+	SuggestedContacts []generated.Recyclable `json:"suggested_contacts,omitempty"`
+	NextPage          string                 `json:"next_page"`
+}
+
+// ListRecyclables returns one page of what an account recycles. An empty page argument reads
+// the first page.
+func (s *IdentityService) ListRecyclables(ctx context.Context, accountID int64, page string) (result *RecyclablesPage, err error) {
 	op := OperationInfo{
 		Service: "Identity", Operation: "ListRecyclables",
 		ResourceType: "recycler", IsMutation: false,
 	}
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, rerr := s.client.genClient().ListRecyclablesWithResponse(ctx, accountID)
+		params := &generated.ListRecyclablesParams{}
+		if page != "" {
+			params.Page = &page
+		}
+		resp, rerr := s.client.genClient().ListRecyclablesWithResponse(ctx, accountID, params)
 		if rerr != nil {
 			return rerr
 		}
 		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
 			return cerr
 		}
-		result = resp.JSON200
+		result = &RecyclablesPage{
+			Feedbox:           resp.JSON200.Feedbox,
+			Recyclers:         resp.JSON200.Recyclers,
+			SuggestedContacts: resp.JSON200.SuggestedContacts,
+			NextPage:          gearedPageFromLink(resp.HTTPResponse.Header.Get("Link")),
+		}
 		return nil
 	})
 	return result, err

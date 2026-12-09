@@ -1116,6 +1116,24 @@
       "unsigned": false,
       "untrusted_content": true
     },
+    "GetContactGroup": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
     "GetContactNote": {
       "destructive": false,
       "idempotent": false,
@@ -1638,6 +1656,9 @@
       "idempotent": false,
       "no_redirect": false,
       "open_world": false,
+      "pagination": {
+        "style": "link"
+      },
       "readonly": true,
       "retry": {
         "backoff": "exponential",
@@ -1785,11 +1806,35 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "ListContactGroupContacts": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "pagination": {
+        "style": "link"
+      },
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
     "ListContactGroups": {
       "destructive": false,
       "idempotent": false,
       "no_redirect": false,
       "open_world": false,
+      "pagination": {
+        "style": "link"
+      },
       "readonly": true,
       "retry": {
         "backoff": "exponential",
@@ -1894,6 +1939,9 @@
       "idempotent": false,
       "no_redirect": false,
       "open_world": false,
+      "pagination": {
+        "style": "link"
+      },
       "readonly": true,
       "retry": {
         "backoff": "exponential",
@@ -1933,6 +1981,9 @@
       "idempotent": false,
       "no_redirect": false,
       "open_world": false,
+      "pagination": {
+        "style": "link"
+      },
       "readonly": true,
       "retry": {
         "backoff": "exponential",

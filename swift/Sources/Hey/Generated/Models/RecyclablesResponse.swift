@@ -3,12 +3,13 @@
 public struct RecyclablesResponse: Codable, Sendable, Equatable {
     public var feedbox: Recyclable
     public var recyclers: [Recyclable]
-    public var suggestedContacts: [Recyclable]
+    /// First page only.
+    public var suggestedContacts: [Recyclable]?
 
     public init(
         feedbox: Recyclable,
         recyclers: [Recyclable],
-        suggestedContacts: [Recyclable]
+        suggestedContacts: [Recyclable]? = nil
     ) {
         self.feedbox = feedbox
         self.recyclers = recyclers

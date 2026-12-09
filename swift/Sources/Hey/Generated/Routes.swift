@@ -1236,6 +1236,28 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /my/accounts/{accountId}/contact_groups/{contactGroupId}`
+    public static let getContactGroup = Route(
+        id: "GetContactGroup",
+        service: "Contacts",
+        method: .get,
+        path: "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+        pattern: "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+        resource: "Contacts",
+        resourceType: "contact_group",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+            RouteParam(name: "contactGroupId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `GET /contacts/{contactId}/note.json`
     public static let getContactNote = Route(
         id: "GetContactNote",
@@ -1790,7 +1812,7 @@ public enum Routes {
         readonly: true,
         html: false,
         emptyOn: [],
-        pagination: .unpaged,
+        pagination: .link,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
@@ -1930,6 +1952,28 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json`
+    public static let listContactGroupContacts = Route(
+        id: "ListContactGroupContacts",
+        service: "Contacts",
+        method: .get,
+        path: "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json",
+        pattern: "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts",
+        resource: "Contacts",
+        resourceType: "contact_group",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+            RouteParam(name: "contactGroupId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .link,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `GET /my/accounts/{accountId}/contact_groups.json`
     public static let listContactGroups = Route(
         id: "ListContactGroups",
@@ -1946,7 +1990,7 @@ public enum Routes {
         readonly: true,
         html: false,
         emptyOn: [],
-        pagination: .unpaged,
+        pagination: .link,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
@@ -2041,7 +2085,7 @@ public enum Routes {
         readonly: true,
         html: false,
         emptyOn: [],
-        pagination: .unpaged,
+        pagination: .link,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
@@ -2083,7 +2127,7 @@ public enum Routes {
         readonly: true,
         html: false,
         emptyOn: [],
-        pagination: .unpaged,
+        pagination: .link,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
@@ -3394,6 +3438,7 @@ public enum Routes {
         getClearances,
         getCollection,
         getContact,
+        getContactGroup,
         getContactNote,
         getContactUser,
         getEverythingTopics,
@@ -3429,6 +3474,7 @@ public enum Routes {
         listCalendars,
         listClips,
         listCollections,
+        listContactGroupContacts,
         listContactGroups,
         listContacts,
         listDrafts,

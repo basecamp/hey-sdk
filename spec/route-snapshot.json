@@ -4060,6 +4060,10 @@
     "path": "/my/accounts/{account_id}/contact_groups/new"
   },
   {
+    "method": "GET",
+    "path": "/my/accounts/{account_id}/contact_groups/{contact_group_id}/contacts"
+  },
+  {
     "method": "DELETE",
     "path": "/my/accounts/{account_id}/contact_groups/{id}"
   },

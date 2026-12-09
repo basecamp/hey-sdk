@@ -1667,6 +1667,41 @@ pub static GET_CONTACT: Route = Route {
     },
 };
 
+pub static GET_CONTACT_GROUP: Route = Route {
+    id: "GetContactGroup",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+    pattern: "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+    resource: "Contacts",
+    resource_type: "contact_group",
+    params: &[
+        RouteParam {
+            name: "accountId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "contactGroupId",
+            role: ParamRole::Recording,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static GET_CONTACT_NOTE: Route = Route {
     id: "GetContactNote",
     service: "Contacts",
@@ -2390,7 +2425,7 @@ pub static LIST_AUTO_RESPONDERS: Route = Route {
     lenient_success: false,
     unsigned: false,
     no_redirect: false,
-    pagination: Pagination::None,
+    pagination: Pagination::Link,
     retry: Retry {
         max: 3,
         base_delay_ms: 1000,
@@ -2570,6 +2605,41 @@ pub static LIST_COLLECTIONS: Route = Route {
     },
 };
 
+pub static LIST_CONTACT_GROUP_CONTACTS: Route = Route {
+    id: "ListContactGroupContacts",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json",
+    pattern: "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts",
+    resource: "Contacts",
+    resource_type: "contact_group",
+    params: &[
+        RouteParam {
+            name: "accountId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "contactGroupId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static LIST_CONTACT_GROUPS: Route = Route {
     id: "ListContactGroups",
     service: "Contacts",
@@ -2590,7 +2660,7 @@ pub static LIST_CONTACT_GROUPS: Route = Route {
     lenient_success: false,
     unsigned: false,
     no_redirect: false,
-    pagination: Pagination::None,
+    pagination: Pagination::Link,
     retry: Retry {
         max: 3,
         base_delay_ms: 1000,
@@ -2710,7 +2780,7 @@ pub static LIST_NOTIFICATION_BELLS: Route = Route {
     lenient_success: false,
     unsigned: false,
     no_redirect: false,
-    pagination: Pagination::None,
+    pagination: Pagination::Link,
     retry: Retry {
         max: 3,
         base_delay_ms: 1000,
@@ -2766,7 +2836,7 @@ pub static LIST_RECYCLABLES: Route = Route {
     lenient_success: false,
     unsigned: false,
     no_redirect: false,
-    pagination: Pagination::None,
+    pagination: Pagination::Link,
     retry: Retry {
         max: 3,
         base_delay_ms: 1000,
@@ -4476,6 +4546,7 @@ pub static ROUTES: &[&Route] = &[
     &GET_CLEARANCES,
     &GET_COLLECTION,
     &GET_CONTACT,
+    &GET_CONTACT_GROUP,
     &GET_CONTACT_NOTE,
     &GET_CONTACT_USER,
     &GET_EVERYTHING_TOPICS,
@@ -4511,6 +4582,7 @@ pub static ROUTES: &[&Route] = &[
     &LIST_CALENDARS,
     &LIST_CLIPS,
     &LIST_COLLECTIONS,
+    &LIST_CONTACT_GROUP_CONTACTS,
     &LIST_CONTACT_GROUPS,
     &LIST_CONTACTS,
     &LIST_DRAFTS,

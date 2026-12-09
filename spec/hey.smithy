@@ -138,7 +138,7 @@ enum TimeFormat {
 @httpBearerAuth
 @heyAccountScope(query: "filtered_account_id")
 service HEY {
-    version: "2026-12-08"
+    version: "2026-12-09"
     operations: [
         // Identity (4 MVP)
         GetIdentity
@@ -163,6 +163,8 @@ service HEY {
         UpdateRecycler
         DeleteRecycler
         ListContactGroups
+        GetContactGroup
+        ListContactGroupContacts
         CreateContactGroup
         UpdateContactGroup
         DeleteContactGroup
@@ -1627,13 +1629,15 @@ enum RecyclerPeriod {
     TWO_YEARS = "2_years"
 }
 
-/// List the auto responder of every account the identity can reach.
+/// List the auto responder of every account the identity can reach, newest account first.
 @readonly
 @http(method: "GET", uri: "/my/auto_responders.json")
 @tags(["Identity"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
 @heyUntrustedContent(false)
 operation ListAutoResponders {
+    input: PagedInput
     output: ListAutoRespondersOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
 }
@@ -1738,14 +1742,16 @@ structure AutoResponderParams {
     content: String
 }
 
-/// List the threads, contacts and boxes that notify the identity, and whether the
-/// Imbox does.
+/// List the threads, contacts, domains and collections that notify the identity, by kind and
+/// then newest first, and whether the Imbox does. Every page carries the Imbox.
 @readonly
 @http(method: "GET", uri: "/my/notification_bells.json")
 @tags(["Identity"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
 @heyUntrustedContent(true)
 operation ListNotificationBells {
+    input: PagedInput
     output: ListNotificationBellsOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
 }
@@ -1911,12 +1917,13 @@ structure DeleteInboundRedeliveryInput {
     inboundRedeliveryId: Long
 }
 
-/// List what an account recycles: the Feed, the contacts and boxes with a recycler, and
-/// heavy senders HEY suggests recycling.
+/// List what an account recycles: the Feed, on every page; the contacts and domains with a
+/// recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
 @readonly
 @http(method: "GET", uri: "/my/accounts/{accountId}/recyclables.json")
 @tags(["Identity"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
 @heyUntrustedContent(true)
 operation ListRecyclables {
     input: ListRecyclablesInput
@@ -1928,6 +1935,9 @@ structure ListRecyclablesInput {
     @httpLabel
     @required
     accountId: Long
+
+    @httpQuery("page")
+    page: String
 }
 
 structure ListRecyclablesOutput {
@@ -1942,7 +1952,7 @@ structure RecyclablesResponse {
     @required
     recyclers: RecyclableList
 
-    @required
+    /// First page only.
     suggested_contacts: RecyclableList
 }
 
@@ -1955,7 +1965,7 @@ structure Recyclable {
     @required
     recyclable_sgid: String
 
-    /// "Box" or "Contact".
+    /// "Box", "Contact" or "Domain".
     @required
     recyclable_type: String
 
@@ -2029,11 +2039,13 @@ structure DeleteRecyclerInput {
     recyclableSgid: String
 }
 
-/// List the caller's contact groups in an account, by name.
+/// List the caller's contact groups in an account, by name. Each group carries the number of
+/// its contacts; ListContactGroupContacts lists them.
 @readonly
 @http(method: "GET", uri: "/my/accounts/{accountId}/contact_groups.json")
 @tags(["Contacts"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
 @heyUntrustedContent(true)
 operation ListContactGroups {
     input: ListContactGroupsInput
@@ -2045,6 +2057,9 @@ structure ListContactGroupsInput {
     @httpLabel
     @required
     accountId: Long
+
+    @httpQuery("page")
+    page: String
 }
 
 structure ListContactGroupsOutput {
@@ -2069,10 +2084,74 @@ structure ContactGroup {
     name: String
 
     @required
+    contacts_count: Integer
+}
+
+/// Get one of the caller's contact groups.
+@readonly
+@http(method: "GET", uri: "/my/accounts/{accountId}/contact_groups/{contactGroupId}")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation GetContactGroup {
+    input: ContactGroupInput
+    output: GetContactGroupOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ContactGroupInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpLabel
+    @required
+    contactGroupId: Long
+}
+
+structure GetContactGroupOutput {
+    @required
+    response: ContactGroupResponse
+}
+
+/// List a contact group's contacts, in the order they were added.
+@readonly
+@http(method: "GET", uri: "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListContactGroupContacts {
+    input: ListContactGroupContactsInput
+    output: ListContactGroupContactsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListContactGroupContactsInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpLabel
+    @required
+    contactGroupId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListContactGroupContactsOutput {
+    @required
+    response: ContactGroupContactsResponse
+}
+
+structure ContactGroupContactsResponse {
+    @required
     contacts: ContactList
 }
 
-/// Add a contact group. Answers the group that was created.
+/// Add a contact group. Answers the group that was created. A group holds at most 1,000
+/// contacts; HEY refuses more with a 422 and looks up none of them.
 @http(method: "POST", uri: "/my/accounts/{accountId}/contact_groups.json", code: 201)
 @tags(["Contacts"])
 @heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
@@ -2115,15 +2194,16 @@ list EmailAddressList {
 
 structure CreateContactGroupOutput {
     @required
-    response: CreatedContactGroup
+    response: ContactGroupResponse
 }
 
-structure CreatedContactGroup {
+structure ContactGroupResponse {
     @required
     contact_group: ContactGroup
 }
 
-/// Change a contact group. Only the fields sent change. Returns no content.
+/// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+/// HEY refuses more with a 422 and changes nothing. Returns no content.
 @idempotent
 @http(method: "PUT", uri: "/my/accounts/{accountId}/contact_groups/{contactGroupId}", code: 204)
 @tags(["Contacts"])

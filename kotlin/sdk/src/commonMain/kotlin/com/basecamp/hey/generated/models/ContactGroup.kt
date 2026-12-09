@@ -2,11 +2,13 @@
 
 package com.basecamp.hey.generated.models
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class ContactGroup(
     val id: Long,
     val name: String,
-    val contacts: List<Contact>,
+    @SerialName("contacts_count")
+    val contactsCount: Int,
 )

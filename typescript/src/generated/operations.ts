@@ -2495,6 +2495,12 @@ export const operationMetadata = {
         "in": "path",
         "required": true,
         "type": "integer"
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
       }
     ],
     "bodyRequired": false,
@@ -2507,6 +2513,9 @@ export const operationMetadata = {
         429,
         503
       ]
+    },
+    "pagination": {
+      "style": "link"
     },
     "actingSender": false,
     "actingUser": false
@@ -2567,6 +2576,37 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "GetContactGroup": {
+    "method": "GET",
+    "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "contactGroupId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "UpdateContactGroup": {
     "method": "PUT",
     "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
@@ -2594,6 +2634,46 @@ export const operationMetadata = {
         429,
         503
       ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ListContactGroupContacts": {
+    "method": "GET",
+    "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "contactGroupId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "pagination": {
+      "style": "link"
     },
     "actingSender": false,
     "actingUser": false
@@ -2672,6 +2752,12 @@ export const operationMetadata = {
         "in": "path",
         "required": true,
         "type": "integer"
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
       }
     ],
     "bodyRequired": false,
@@ -2684,6 +2770,9 @@ export const operationMetadata = {
         429,
         503
       ]
+    },
+    "pagination": {
+      "style": "link"
     },
     "actingSender": false,
     "actingUser": false
@@ -2753,7 +2842,14 @@ export const operationMetadata = {
   "ListAutoResponders": {
     "method": "GET",
     "path": "/my/auto_responders.json",
-    "parameters": [],
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ],
     "bodyRequired": false,
     "safe": true,
     "retry": {
@@ -2764,6 +2860,9 @@ export const operationMetadata = {
         429,
         503
       ]
+    },
+    "pagination": {
+      "style": "link"
     },
     "actingSender": false,
     "actingUser": false
@@ -2896,7 +2995,14 @@ export const operationMetadata = {
   "ListNotificationBells": {
     "method": "GET",
     "path": "/my/notification_bells.json",
-    "parameters": [],
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ],
     "bodyRequired": false,
     "safe": true,
     "retry": {
@@ -2907,6 +3013,9 @@ export const operationMetadata = {
         429,
         503
       ]
+    },
+    "pagination": {
+      "style": "link"
     },
     "actingSender": false,
     "actingUser": false
@@ -4838,12 +4947,14 @@ export class GeneratedOperations {
     return this.transport.execute("GetMessageEdit", input, options);
   }
 
-  /** List the caller's contact groups in an account, by name. */
+  /** List the caller's contact groups in an account, by name. Each group carries the number of
+   * its contacts; ListContactGroupContacts lists them. */
   listContactGroups(input: OperationInput<"ListContactGroups">, options?: RequestOptions): Promise<OperationResponse<"ListContactGroups">> {
     return this.transport.execute("ListContactGroups", input, options);
   }
 
-  /** Add a contact group. Answers the group that was created. */
+  /** Add a contact group. Answers the group that was created. A group holds at most 1,000
+   * contacts; HEY refuses more with a 422 and looks up none of them. */
   createContactGroup(input: OperationInput<"CreateContactGroup">, options?: RequestOptions): Promise<OperationResponse<"CreateContactGroup">> {
     return this.transport.execute("CreateContactGroup", input, options);
   }
@@ -4853,9 +4964,20 @@ export class GeneratedOperations {
     return this.transport.execute("DeleteContactGroup", input, options);
   }
 
-  /** Change a contact group. Only the fields sent change. Returns no content. */
+  /** Get one of the caller's contact groups. */
+  getContactGroup(input: OperationInput<"GetContactGroup">, options?: RequestOptions): Promise<OperationResponse<"GetContactGroup">> {
+    return this.transport.execute("GetContactGroup", input, options);
+  }
+
+  /** Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+   * HEY refuses more with a 422 and changes nothing. Returns no content. */
   updateContactGroup(input: OperationInput<"UpdateContactGroup">, options?: RequestOptions): Promise<OperationResponse<"UpdateContactGroup">> {
     return this.transport.execute("UpdateContactGroup", input, options);
+  }
+
+  /** List a contact group's contacts, in the order they were added. */
+  listContactGroupContacts(input: OperationInput<"ListContactGroupContacts">, options?: RequestOptions): Promise<OperationResponse<"ListContactGroupContacts">> {
+    return this.transport.execute("ListContactGroupContacts", input, options);
   }
 
   /** List the caller's threads shared with a public link in an account, newest first. */
@@ -4869,8 +4991,8 @@ export class GeneratedOperations {
     return this.transport.execute("DeletePublication", input, options);
   }
 
-  /** List what an account recycles: the Feed, the contacts and boxes with a recycler, and
-   * heavy senders HEY suggests recycling. */
+  /** List what an account recycles: the Feed, on every page; the contacts and domains with a
+   * recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling. */
   listRecyclables(input: OperationInput<"ListRecyclables">, options?: RequestOptions): Promise<OperationResponse<"ListRecyclables">> {
     return this.transport.execute("ListRecyclables", input, options);
   }
@@ -4885,7 +5007,7 @@ export class GeneratedOperations {
     return this.transport.execute("UpdateRecycler", input, options);
   }
 
-  /** List the auto responder of every account the identity can reach. */
+  /** List the auto responder of every account the identity can reach, newest account first. */
   listAutoResponders(input: OperationInput<"ListAutoResponders"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListAutoResponders">> {
     return this.transport.execute("ListAutoResponders", input, options);
   }
@@ -4915,8 +5037,8 @@ export class GeneratedOperations {
     return this.transport.execute("GetNavigation", input, options);
   }
 
-  /** List the threads, contacts and boxes that notify the identity, and whether the
-   * Imbox does. */
+  /** List the threads, contacts, domains and collections that notify the identity, by kind and
+   * then newest first, and whether the Imbox does. Every page carries the Imbox. */
   listNotificationBells(input: OperationInput<"ListNotificationBells"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListNotificationBells">> {
     return this.transport.execute("ListNotificationBells", input, options);
   }

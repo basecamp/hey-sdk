@@ -9,6 +9,9 @@ import kotlinx.serialization.Serializable
 data class RecyclablesResponse(
     val feedbox: Recyclable,
     val recyclers: List<Recyclable>,
+    /**
+     * First page only.
+     */
     @SerialName("suggested_contacts")
-    val suggestedContacts: List<Recyclable>,
+    val suggestedContacts: List<Recyclable>? = null,
 )
