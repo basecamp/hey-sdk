@@ -107,9 +107,11 @@ jq --slurpfile model "$MODEL_FILE" '
         )
       end
     ) end
-  | (.components.schemas // {}) |= walk(
-      if type == "object" and .nullable == true and (.type | type) == "string" then
-        .type = [.type, "null"]
-      else . end
-    )
+  | if .components.schemas then
+      .components.schemas |= walk(
+        if type == "object" and .nullable == true and (.type | type) == "string" then
+          .type = [.type, "null"]
+        else . end
+      )
+    else . end
 ' "$OPENAPI_FILE" > "$OUTPUT_FILE"
