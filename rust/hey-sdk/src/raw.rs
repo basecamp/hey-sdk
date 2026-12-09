@@ -58,9 +58,10 @@ impl Client {
     /// the file, from either, two minutes between bytes. On an [`crate::http::HttpClient`] of
     /// the caller's own, its timeouts bound the sends and the SDK bounds the file between
     /// bytes, and a storage hop's wait for its answer. A bound lapsing is a retryable
-    /// [`crate::ErrorCode::Network`] error naming the phase; one before the answer is resent
-    /// like any network failure. [`crate::ClientBuilder::operation_timeout`] still bounds the
-    /// whole read.
+    /// [`crate::ErrorCode::Network`] error naming the phase; one before the file's first byte —
+    /// before the answer, or after a success answer with nothing of its body yet — is resent
+    /// like any network failure, and one after it is not.
+    /// [`crate::ClientBuilder::operation_timeout`] still bounds the whole read.
     pub async fn get_blob(&self, path: &str) -> Result<Response, Error> {
         self.execute(self.blob(path)?).await
     }
@@ -72,7 +73,10 @@ impl Client {
     /// It is bounded as [`Client::get_blob`] is: by phase, never as a whole, so a large file
     /// on a slow link still arrives. Time the destination spends taking bytes is not counted.
     /// A stall in the file fails the download as a [`crate::ErrorCode::Network`] error naming
-    /// the phase, retryable only while no byte has reached the destination.
+    /// the phase, resent while no byte has arrived and retryable only while no byte has
+    /// reached the destination. [`crate::ClientBuilder::operation_timeout`], when the caller
+    /// sets one, still bounds the whole download, the destination's writes included, and its
+    /// lapse too is retryable only while no byte has reached the destination.
     pub async fn download_blob(
         &self,
         path: &str,
@@ -83,18 +87,17 @@ impl Client {
         let headers = response.headers().clone();
         let mut body = response.into_body();
         // The hooks heard the operation end when the answer arrived; the operation's one
-        // deadline still holds over the bytes that follow it.
+        // deadline still holds over the bytes that follow it. Once the destination has been
+        // handed a byte — even part of a piece it never finished taking — no failure is one
+        // to send again, the deadline's included: a second attempt would double them.
+        let mut reached = false;
         let written = self
             .within_deadline(deadline, async {
                 let mut written = 0;
-                // Once bytes are at the destination, the failure is not one to send again.
-                while let Some(chunk) = body.chunk().await.map_err(|error| {
-                    if written > 0 {
-                        error.not_retryable()
-                    } else {
-                        error
+                while let Some(chunk) = body.chunk().await? {
+                    if !chunk.is_empty() {
+                        reached = true;
                     }
-                })? {
                     destination
                         .write_all(&chunk)
                         .await
@@ -103,7 +106,14 @@ impl Client {
                 }
                 Ok(written)
             })
-            .await?;
+            .await
+            .map_err(|error| {
+                if reached {
+                    error.not_retryable()
+                } else {
+                    error
+                }
+            })?;
         Ok((written, headers))
     }
 

@@ -781,3 +781,205 @@ async fn on_the_callers_client_an_upload_whose_answer_body_stalls_keeps_the_stat
         .expect("a 2xx whose body stalls is still stored");
     assert!(started.elapsed() < stall * 10);
 }
+
+/// Reads each request; the first connection gets a success head promising three bytes and
+/// then nothing, every later one the whole answer.
+fn stalls_before_the_body_once()
+-> impl Fn(TcpStream) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync {
+    let served = Arc::new(AtomicUsize::new(0));
+    move |mut stream| {
+        let first = served.fetch_add(1, Ordering::SeqCst) == 0;
+        Box::pin(async move {
+            if read_request(&mut stream).await.is_none() {
+                return;
+            }
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: 3\r\n\r\n";
+            if first {
+                let _ = stream.write_all(head.as_bytes()).await;
+                std::future::pending::<()>().await;
+            } else {
+                let _ = stream.write_all(format!("{head}abc").as_bytes()).await;
+                std::future::pending::<()>().await;
+            }
+        })
+    }
+}
+
+/// Storage answers a success and stalls before the file's first byte: nothing reached the
+/// destination, so the read is resent within its retry budget, as a stall before the answer
+/// is.
+#[tokio::test]
+async fn a_blob_download_whose_storage_body_stalls_before_a_byte_is_resent() {
+    let stall = Duration::from_millis(300);
+    let storage = raw(stalls_before_the_body_once()).await;
+    let hey = redirecting(&storage.url()).await;
+
+    let mut destination = Vec::new();
+    let (written, _) = stalling(&hey.uri(), stall)
+        .max_retries(1)
+        .build()
+        .unwrap()
+        .download_blob(BLOB, &mut destination)
+        .await
+        .expect("a stall before the first byte is resent");
+
+    assert_eq!((written, destination.as_slice()), (3, &b"abc"[..]));
+    assert_eq!((storage.accepted(), reads(&hey).await), (2, 2));
+}
+
+/// The same for a blob read whole: the stall before the first byte is resent.
+#[tokio::test]
+async fn a_blob_read_whole_whose_storage_body_stalls_before_a_byte_is_resent() {
+    let stall = Duration::from_millis(300);
+    let storage = raw(stalls_before_the_body_once()).await;
+    let hey = redirecting(&storage.url()).await;
+
+    let response = stalling(&hey.uri(), stall)
+        .max_retries(1)
+        .build()
+        .unwrap()
+        .get_blob(BLOB)
+        .await
+        .expect("a stall before the first byte is resent");
+
+    assert_eq!(response.body, &b"abc"[..]);
+    assert_eq!((storage.accepted(), reads(&hey).await), (2, 2));
+}
+
+/// Out of retries, the stall before the first byte is still the retryable network timeout.
+#[tokio::test]
+async fn a_blob_whose_storage_body_stalls_before_a_byte_fails_once_out_of_retries() {
+    let stall = Duration::from_millis(300);
+    let storage = raw(stalls_before_the_body_once()).await;
+    let hey = redirecting(&storage.url()).await;
+
+    let mut destination = Vec::new();
+    let error = stalling(&hey.uri(), stall)
+        .build()
+        .unwrap()
+        .download_blob(BLOB, &mut destination)
+        .await
+        .unwrap_err();
+
+    assert_timeout(&error, true, "while receiving the file");
+    assert!(destination.is_empty());
+    assert_eq!(reads(&hey).await, 1);
+}
+
+/// A blob read whole that got a byte before the stall is not resent: only a stall before
+/// the first byte is.
+#[tokio::test]
+async fn a_blob_read_whole_whose_storage_body_stalls_after_a_byte_is_not_resent() {
+    let stall = Duration::from_millis(300);
+    let storage = raw(answers_then_stalls("200 OK")).await;
+    let hey = redirecting(&storage.url()).await;
+
+    let error = stalling(&hey.uri(), stall)
+        .max_retries(2)
+        .build()
+        .unwrap()
+        .get_blob(BLOB)
+        .await
+        .unwrap_err();
+
+    assert_timeout(&error, true, "while receiving the file");
+    assert_eq!(reads(&hey).await, 1);
+}
+
+/// The caller's operation limit still ends a download, but once any byte has gone to the
+/// destination its error is no longer one to send again: a retry would write the file twice.
+#[tokio::test]
+async fn an_operation_limit_after_a_byte_reached_the_destination_is_not_retryable() {
+    let storage = raw(answers_slowly(100, Duration::from_millis(20))).await;
+    let hey = redirecting(&storage.url()).await;
+
+    let mut destination = Vec::new();
+    let error = stalling(&hey.uri(), Duration::from_secs(30))
+        .operation_timeout(Duration::from_millis(500))
+        .build()
+        .unwrap()
+        .download_blob(BLOB, &mut destination)
+        .await
+        .unwrap_err();
+
+    assert!(error.message().contains("timed out"), "{error}");
+    assert!(
+        !destination.is_empty(),
+        "the test needs bytes written first"
+    );
+    assert!(!error.is_retryable(), "{error}");
+}
+
+/// The limit lapsing inside the destination's write, part of a piece taken: bytes are at
+/// the destination though no piece finished, so the error is not retryable either.
+#[tokio::test]
+async fn an_operation_limit_during_a_partial_write_is_not_retryable() {
+    /// Takes one byte, then never takes another.
+    struct Partial(Vec<u8>);
+    impl tokio::io::AsyncWrite for Partial {
+        fn poll_write(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+            buf: &[u8],
+        ) -> std::task::Poll<std::io::Result<usize>> {
+            let this = self.get_mut();
+            if this.0.is_empty() {
+                this.0.push(buf[0]);
+                std::task::Poll::Ready(Ok(1))
+            } else {
+                std::task::Poll::Pending
+            }
+        }
+        fn poll_flush(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+        fn poll_shutdown(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+    }
+
+    let storage = raw(answers_slowly(3, Duration::ZERO)).await;
+    let hey = redirecting(&storage.url()).await;
+
+    let mut destination = Partial(Vec::new());
+    let error = stalling(&hey.uri(), Duration::from_secs(30))
+        .operation_timeout(Duration::from_millis(500))
+        .build()
+        .unwrap()
+        .download_blob(BLOB, &mut destination)
+        .await
+        .unwrap_err();
+
+    assert!(error.message().contains("timed out"), "{error}");
+    assert_eq!(
+        destination.0.len(),
+        1,
+        "one byte went before the write stopped"
+    );
+    assert!(!error.is_retryable(), "{error}");
+}
+
+/// Before any byte reaches the destination, the operation limit stays retryable.
+#[tokio::test]
+async fn an_operation_limit_before_any_byte_stays_retryable() {
+    let storage = raw(reads_and_never_answers).await;
+    let hey = redirecting(&storage.url()).await;
+
+    let mut destination = Vec::new();
+    let error = stalling(&hey.uri(), Duration::from_secs(30))
+        .operation_timeout(Duration::from_millis(300))
+        .build()
+        .unwrap()
+        .download_blob(BLOB, &mut destination)
+        .await
+        .unwrap_err();
+
+    assert!(error.message().contains("timed out"), "{error}");
+    assert!(error.is_retryable(), "{error}");
+}

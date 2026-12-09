@@ -29,7 +29,9 @@ use crate::pagination::Page;
 use crate::route::Route;
 use crate::security::{is_same_origin, require_secure_endpoint_or};
 use crate::services::boxes::BoxKinds;
-use crate::storage::{Hop, STORAGE_CONNECT_TIMEOUT, STORAGE_STALL_TIMEOUT, Storage, Transfer};
+use crate::storage::{
+    Hop, STORAGE_CONNECT_TIMEOUT, STORAGE_STALL_TIMEOUT, Storage, Transfer, with_first_piece,
+};
 #[cfg(feature = "tracing")]
 use crate::trace::label;
 use crate::trace::{AttemptSpan, OperationSpan};
@@ -1447,6 +1449,13 @@ impl Client {
             let next = target.filter(|_| !downgrade);
             match next {
                 None => {
+                    // A blob's answer is not handed on until its first byte is in: a body
+                    // that stalls before one fails this send, inside the retry loop, which
+                    // sends it again as it would a stall before the answer. After a byte, a
+                    // failure is the read's own and is never resent.
+                    if operation.storage && response.status().is_success() {
+                        response = Box::pin(with_first_piece(response)).await?;
+                    }
                     return Ok(Received {
                         url,
                         response,

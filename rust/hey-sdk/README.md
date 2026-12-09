@@ -447,7 +447,8 @@ request to HEY keeps `timeout` until HEY answers.
 gate through credentials, every attempt, every wait between attempts, the resend after a
 refresh, and reading the body — everything the client waits for. Past it the call ends as a
 retryable network error and whatever it was doing is dropped — a bulkhead permit it held goes
-back and the hooks hear it end. Decoding the answer into your type comes after, on your own
+back and the hooks hear it end. The one exception is `download_blob` once a byte has reached
+your destination: sent again it would write the file twice, so that error is not retryable. Decoding the answer into your type comes after, on your own
 thread, and is not part of the wait. Neither bounds the other: without `operation_timeout` a
 call may take as long as its attempts and waits add up to.
 

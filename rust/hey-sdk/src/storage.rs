@@ -28,7 +28,7 @@ use std::fmt;
 use std::time::Duration;
 
 use bytes::Bytes;
-use futures_util::stream;
+use futures_util::{StreamExt, stream};
 
 use crate::error::{Error, ErrorCode};
 use crate::http::{Body, HttpClient, Request, Response};
@@ -241,6 +241,38 @@ impl Storage {
             Body::from_stream(pieces, length)
         })
     }
+}
+
+/// The answer with its first piece of body already in hand, so that a body that stalls or
+/// fails before a byte of it arrives fails the hop rather than the read after it, and the
+/// retry loop can send the request again: nothing has reached the caller yet. A piece that
+/// did arrive is handed on ahead of the rest, and an error after it is the read's, never
+/// resent. A body with nothing in it ends here.
+pub(crate) async fn with_first_piece(response: Response<Body>) -> Result<Response<Body>, Error> {
+    let (parts, mut body) = response.into_parts();
+    let length = body.content_length();
+    let mut first = None;
+    while let Some(piece) = body.chunk().await? {
+        if !piece.is_empty() {
+            first = Some(piece);
+            break;
+        }
+    }
+    let body = match first {
+        None => Body::from_stream(stream::empty(), length),
+        Some(first) => {
+            let rest = stream::unfold(Some(body), |body| async move {
+                let mut body = body?;
+                match body.chunk().await {
+                    Ok(Some(piece)) => Some((Ok(piece), Some(body))),
+                    Ok(None) => None,
+                    Err(error) => Some((Err(error), None)),
+                }
+            });
+            Body::from_stream(stream::once(async move { Ok(first) }).chain(rest), length)
+        }
+    };
+    Ok(Response::from_parts(parts, body))
 }
 
 /// The error a body that stalled ends in, rebuilt from the hop's hint each time, since an
