@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Refuses to release a commit that is not on main or whose Test run on main has not passed.
+# That run is the release gate: it builds and tests every SDK on the platforms each one
+# promises, Swift on Linux and macOS included, which no single workstation can do. Each
+# release-*.yml runs its own language's gate again on the tag before anything is published.
+set -euo pipefail
+
+sha="$(git rev-parse HEAD)"
+
+git fetch --quiet origin main
+if ! git merge-base --is-ancestor "$sha" origin/main; then
+  echo "ERROR: $sha is not on origin/main. Release a commit that has been merged." >&2
+  exit 1
+fi
+
+run="$(gh run list --workflow test.yml --event push --commit "$sha" --limit 1 \
+  --json url,status,conclusion --jq '.[] | [.url, .status, .conclusion] | @tsv')"
+
+if [ -z "$run" ]; then
+  echo "ERROR: main's Test workflow has not run for $sha." >&2
+  exit 1
+fi
+
+IFS=$'\t' read -r url status conclusion <<< "$run"
+
+if [ "$status" != "completed" ]; then
+  echo "ERROR: main's Test run for $sha is still $status: $url" >&2
+  exit 1
+elif [ "$conclusion" != "success" ]; then
+  echo "ERROR: main's Test run for $sha ended in $conclusion: $url" >&2
+  exit 1
+else
+  echo "==> main's Test run for $sha passed: $url"
+fi

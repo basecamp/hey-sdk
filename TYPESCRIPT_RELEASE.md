@@ -57,7 +57,7 @@ activation intentionally blocks the combined release; Go module tags remain comp
 and release documentation. `make sync-api-version`
 updates API constants from OpenAPI. `make check` verifies they match. Review/merge the
 bump before tagging. `make release VERSION=x.y.z` retains the existing plain and Go
-subdirectory tags, and validates shipped artifacts before tagging. Humans own tags,
+subdirectory tags, and tags only a commit whose Test run on main has passed. Humans own tags,
 pushes and merging; there is no auto-merge or package publish on main pushes.
 
 The release workflow verifies tag ancestry on `origin/main`, strict package/version

@@ -71,14 +71,19 @@ Two steps, in this order.
 ```bash
 make bump VERSION=x.y.z     # rewrites Go, Rust, TypeScript, Kotlin and Swift versions and lockfiles
 # commit that, open a PR, merge it
-make release VERSION=x.y.z  # runs the gate, then tags vx.y.z; go/vx.y.z follows once approved
+make release VERSION=x.y.z  # checks main's CI passed, then tags vx.y.z; go/vx.y.z follows once approved
 ```
 
 The bump has to land on main *before* the tag, because the release workflows check that
 `version.go`, `Cargo.toml`, `build.gradle.kts` and `HeyConfig.swift` match the tag they were pushed for and
 refuse to publish otherwise. `make release` checks the same thing up front, so a forgotten bump fails
-locally in a second rather than on GitHub after the tags are already pushed; its gate
-includes `cargo publish --dry-run`, so a crate that would not package fails there too.
+locally in a second rather than on GitHub after the tags are already pushed.
+
+`make release` does not run the gate itself. It refuses a commit that is not on `origin/main` or
+whose Test run on main has not passed, which needs `gh` signed in. That run builds and tests every
+SDK, `cargo publish --dry-run` and Swift on Linux and macOS included; no single machine can, since
+Swift publishes no toolchain for Arch. Each `release-*.yml` runs its own language's gate again on
+the tag before it publishes anything.
 
 The `vx.y.z` tag runs five workflows: `release-go.yml` tags the module, `release-rust.yml`
 publishes the crate to crates.io, `release-kotlin.yml` publishes the library to GitHub

@@ -236,7 +236,7 @@ endif
 		{ echo "ERROR: kotlin HeyConfig.kt does not say $(VERSION). Run: make bump VERSION=$(VERSION)"; exit 1; }
 	@grep -Fq 'public static let version = "$(VERSION)"' swift/Sources/Hey/HeyConfig.swift || \
 		{ echo "ERROR: swift HeyConfig.swift does not say $(VERSION). Run: make bump VERSION=$(VERSION)"; exit 1; }
-	@$(MAKE) check-mvp
+	@./scripts/release-ci-check
 	git tag "v$(VERSION)"
 	# No go/ tag here: release-go.yml's tag job pushes it once a reviewer approves,
 	# since the module proxy serves a go/ tag the moment it exists.
