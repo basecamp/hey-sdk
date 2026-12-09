@@ -3372,7 +3372,7 @@ export interface components {
              * Format: int64
              * @description One of the identity's sender contacts, or null for the last used address.
              */
-            contact_id: number | bigint | null;
+            contact_id: (number | bigint) | null;
         };
         /** @description DeletedPosting — the stub the changes feed answers with for a posting that is gone */
         DeletedPosting: {
@@ -4143,7 +4143,7 @@ export interface components {
             /** @description Contacts only. */
             email_address?: string;
             /** @description Null when the recyclable is not recycled. */
-            period?: components["schemas"]["RecyclerPeriod"];
+            period?: components["schemas"]["RecyclerPeriod"] | null;
         };
         RecyclablesResponse: {
             feedbox: components["schemas"]["Recyclable"];

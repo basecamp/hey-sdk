@@ -295,15 +295,10 @@ export async function render(
         ]);
       }
       if (s.type === "integer" && s.format === "int64") {
-        const types = [
+        return ts.factory.createUnionTypeNode([
           ts.factory.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword),
           ts.factory.createKeywordTypeNode(ts.SyntaxKind.BigIntKeyword),
-        ];
-        if (s.nullable)
-          types.push(
-            ts.factory.createLiteralTypeNode(ts.factory.createNull()) as never,
-          );
-        return ts.factory.createUnionTypeNode(types);
+        ]);
       }
     },
   });

@@ -68,6 +68,21 @@ class ModelTest {
         assertFalse("UseSerializers" in owner, "a model with no instant names no serializer")
     }
 
+    @Test
+    fun aNullableMemberIsGeneratedAsTheTypeItNamesOtherwise() {
+        val schemas = """{
+            "Owner": {"type":"object","properties":{"name":{"type":"string"}}},
+            "Box": {"type":"object","properties":{"contact_id":{"type":["integer","null"],"format":"int64"},"owner":{"anyOf":[{"${'$'}ref":"#/components/schemas/Owner"},{"type":"null"}]}}},
+            "GetBoxResponseContent": {"${'$'}ref":"#/components/schemas/Box"}
+        }"""
+        val paths = """{"/boxes/1.json": {"get": {"operationId":"GetBox","tags":["Boxes"],"responses":{"200":{"content":{"application/json":{"schema":{"${'$'}ref":"#/components/schemas/GetBoxResponseContent"}}}}}}}}"""
+        val box = model(paths, schemas).schemas.first { it.name == "Box" }
+        val fields = (box.shape as Shape.Struct).fields.associate { it.wireName to it.kind }
+
+        assertEquals(FieldType.Int64, fields["contact_id"])
+        assertEquals(FieldType.Named("Owner"), fields["owner"])
+    }
+
     private val enumSchemas = """{
         "Status": {"description":"Where a thing is.","anyOf":[{"type":"string","enum":["active","twenty_four_hour","Calendar::Event"]},{"type":"string"}],"x-hey-open-enum":true},
         "Thing": {"type":"object","properties":{"id":{"type":"integer","format":"int64"},"status":{"${'$'}ref":"#/components/schemas/Status","description":"The thing's status."}},"required":["id"]}

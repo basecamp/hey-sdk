@@ -235,6 +235,9 @@ private func polymorphic(_ name: String, _ schema: JSON) throws -> Polymorphic? 
 }
 
 private func fieldType(_ name: String, _ property: JSON, _ naming: Naming) throws -> FieldType {
+    if let named = nullableReference(property) {
+        return try fieldType(name, named, naming)
+    }
     if let reference = property["$ref"]?.string {
         return .named(naming.type(for: try referenceName(reference)))
     }
@@ -243,7 +246,7 @@ private func fieldType(_ name: String, _ property: JSON, _ naming: Naming) throw
             "\(name): an inline enum has no type to name; declare it as a component schema with \(openEnumMarker): true")
     }
     let format = property["format"]?.string
-    switch property["type"]?.string {
+    switch schemaType(property) {
     case "string":
         if property["x-hey-sensitive"] != nil { return .sensitiveString }
         // The declared format alone decides: a member named `starts_at` that the model types
@@ -265,6 +268,23 @@ private func fieldType(_ name: String, _ property: JSON, _ naming: Naming) throw
     case let other:
         throw GeneratorError("\(name): unsupported schema type \(other ?? "none")")
     }
+}
+
+/// The schema a nullable member names: OpenAPI 3.1 spells a nullable `$ref` as
+/// `anyOf: [{"$ref": …}, {"type": "null"}]`. The member is generated as the schema it names,
+/// as before the document said null.
+private func nullableReference(_ property: JSON) -> JSON? {
+    guard let branches = property["anyOf"]?.array, branches.count == 2,
+          branches[0]["$ref"] != nil, branches[1]["type"]?.string == "null" else { return nil }
+    return branches[0]
+}
+
+/// A schema's type, null aside: OpenAPI 3.1 spells a nullable scalar's type `[type, "null"]`.
+private func schemaType(_ property: JSON) -> String? {
+    if let types = property["type"]?.array {
+        return types.compactMap(\.string).first { $0 != "null" }
+    }
+    return property["type"]?.string
 }
 
 /// A collection type that holds instants (`[Date]`, `[String: Date]`), named as Swift spells it,

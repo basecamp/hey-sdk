@@ -227,6 +227,7 @@ private fun openEnumValues(name: String, schema: JsonObject): List<String> {
 }
 
 private fun fieldType(name: String, property: JsonObject, naming: Naming): FieldType {
+    nullableReference(property)?.let { return fieldType(name, it, naming) }
     property.string("\$ref")?.let { return FieldType.Named(naming.typeFor(referenceName(it))) }
     // An enum is a component schema the members name by $ref, so it has a type of its own;
     // one written inline would be a plain string here, its values unread.
@@ -234,7 +235,7 @@ private fun fieldType(name: String, property: JsonObject, naming: Naming): Field
         throw GeneratorException("$name: an inline enum or anyOf; declare it as a component schema and \$ref it")
     }
     val format = property.string("format")
-    return when (val type = property.string("type")) {
+    return when (val type = schemaType(property)) {
         "string" -> stringType(property, format)
         "boolean" -> FieldType.Bool
         "integer" -> if (format == "int32") FieldType.Int32 else FieldType.Int64
@@ -244,6 +245,24 @@ private fun fieldType(name: String, property: JsonObject, naming: Naming): Field
             ?: FieldType.Json
         else -> throw GeneratorException("$name: unsupported schema type $type")
     }
+}
+
+/**
+ * The schema a nullable member names: OpenAPI 3.1 spells a nullable `$ref` as
+ * `anyOf: [{"$ref": …}, {"type": "null"}]`. The member is generated as the schema it names,
+ * as before the document said null.
+ */
+private fun nullableReference(property: JsonObject): JsonObject? {
+    val branches = property["anyOf"] as? JsonArray ?: return null
+    val named = branches.getOrNull(0) as? JsonObject ?: return null
+    val none = branches.getOrNull(1) as? JsonObject ?: return null
+    return named.takeIf { branches.size == 2 && it.containsKey("\$ref") && none.string("type") == "null" }
+}
+
+/** A schema's type, null aside: OpenAPI 3.1 spells a nullable scalar's type `[type, "null"]`. */
+private fun schemaType(property: JsonObject): String? = when (val type = property["type"]) {
+    is JsonArray -> type.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.firstOrNull { it != "null" }
+    else -> property.string("type")
 }
 
 /**
