@@ -394,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "hey-sdk"
-version = "0.39.0"
+version = "0.39.1"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
