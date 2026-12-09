@@ -128,8 +128,8 @@ again, which makes a second draft.
 
 HEY answers a write it turned away the way it answers one it made: with a redirect to the page
 a browser would show next. Go followed those redirects, and Rust, Kotlin and Swift followed or
-captured them, so a write that never happened answered as done. Each write below now takes
-only its own success answer as success. Any other redirect (a 301, 307 or 308 included), or an
+captured them, so a write that never happened answered as done. Each hand-written convenience
+below now takes only its own success answer as success. Any other redirect (a 301, 307 or 308 included), or an
 answer of the wrong kind, is an API error carrying HEY's status and request id, not retried and
 not followed. The sends are in the section above; a new message or a sent draft that HEY
 answers with its redirect to a published HEY World post (`/world/posts/{token}`) is a publish,
