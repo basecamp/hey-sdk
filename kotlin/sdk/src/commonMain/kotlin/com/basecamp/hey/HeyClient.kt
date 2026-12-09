@@ -9,6 +9,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareRequest
@@ -23,6 +24,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.encodedPath
+import io.ktor.http.hostWithPort
 import io.ktor.http.parseQueryString
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
@@ -107,7 +109,11 @@ class HeyClientBuilder {
     /** Maximum pages a walk reads before it stops (safety cap). */
     var maxPages: Int = HeyConfig.DEFAULT_MAX_PAGES
 
-    /** Request timeout. Use [Duration.INFINITE] to disable. */
+    /**
+     * Request timeout. Use [Duration.INFINITE] to disable. It bounds every request to HEY, but
+     * not an attachment upload's transfer to storage, which is bounded by phase instead: see
+     * [com.basecamp.hey.services.AttachmentsService.upload].
+     */
     var timeout: Duration = HeyConfig.DEFAULT_TIMEOUT
 
     /** The least the client waits before the first resend. A route's own policy holds it up when longer. */
@@ -134,6 +140,12 @@ class HeyClientBuilder {
      * test has reason to hand over another.
      */
     internal var timeSource: TimeSource = TimeSource.Monotonic
+
+    /**
+     * How long a storage hop may go with no bytes moving before it fails: two minutes. Only a
+     * test has reason to shorten it, so it need not wait that long.
+     */
+    internal var storageStallTimeout: Duration = STORAGE_STALL_TIMEOUT
 
     /**
      * Custom Ktor [HttpClientEngine] (e.g., for testing with MockEngine). The client built
@@ -208,6 +220,7 @@ class HeyClientBuilder {
             cache = if (enableCache) cache ?: InMemoryCache() else null,
             hooks = hooks,
             timeSource = timeSource,
+            storageStall = storageStallTimeout,
         )
         return HeyClient(shared, null, ScopeState(), root = true)
     }
@@ -243,6 +256,8 @@ internal class Shared(
     val cache: ResponseCache?,
     val hooks: HeyHooks,
     val timeSource: TimeSource,
+    /** The storage hop's stall bound ([HeyClientBuilder.storageStallTimeout]). */
+    val storageStall: Duration = STORAGE_STALL_TIMEOUT,
 ) {
     /** How many times the credentials have been refreshed, so a 401 answered after someone else refreshed is resent rather than refreshed again. */
     @Volatile
@@ -971,21 +986,29 @@ class HeyClient internal constructor(
         var hops = 0
         var authenticated = !operation.unsigned
         while (true) {
-            val outcome = shared.http.prepareRequest(request).execute { response ->
-                // A server hands out its next DPoP nonce with any answer, a redirect's included
-                // (RFC 9449, 8.2), and the proofs for that origin name it from then on: the hop
-                // after it among them.
-                response.headers[DPOP_NONCE]?.let { shared.heardNonce(url, it) }
-                // A hop from https down to plain http is never taken, on any hop of the chain:
-                // a 307 or 308 would resend the body in the clear. The 3xx is the answer, an
-                // error carrying its status, as for a route that follows no redirect.
-                val target = if (operation.captureRedirects) null else redirectTarget(url, response)
-                val downgrade = target != null && isDowngrade(url, target)
-                val next = target.takeUnless { downgrade }
-                // A request whose body is itself a credential takes no hop, since a redirect that
-                // kept the body would hand it to wherever the Location points: the 3xx is its answer.
-                if (next != null && operation.followsRedirects) Outcome.Redirect(next, response.status.value) else Outcome.Answer(receive(operation, url, response, hops > 0, authenticated, signedUnder, credentials.headers["authorization"]?.firstOrNull(), refusedHop = downgrade))
+            // The storage hop goes under a watchdog of its own, each hop of it afresh, rather
+            // than the client's timeout; every other request goes as built.
+            val hop = if (operation.storageHop) StorageHop(shared.storageStall, "${url.protocol.name}://${url.hostWithPort}") else null
+            val sent = hop?.dress(request, timeouts = HttpTimeoutCapability in shared.http.engine.supportedCapabilities) ?: request
+            val exchange: suspend () -> Outcome = {
+                shared.http.prepareRequest(sent).execute { response ->
+                    hop?.answered(response)
+                    // A server hands out its next DPoP nonce with any answer, a redirect's included
+                    // (RFC 9449, 8.2), and the proofs for that origin name it from then on: the hop
+                    // after it among them.
+                    response.headers[DPOP_NONCE]?.let { shared.heardNonce(url, it) }
+                    // A hop from https down to plain http is never taken, on any hop of the chain:
+                    // a 307 or 308 would resend the body in the clear. The 3xx is the answer, an
+                    // error carrying its status, as for a route that follows no redirect.
+                    val target = if (operation.captureRedirects) null else redirectTarget(url, response)
+                    val downgrade = target != null && isDowngrade(url, target)
+                    val next = target.takeUnless { downgrade }
+                    // A request whose body is itself a credential takes no hop, since a redirect that
+                    // kept the body would hand it to wherever the Location points: the 3xx is its answer.
+                    if (next != null && operation.followsRedirects) Outcome.Redirect(next, response.status.value) else Outcome.Answer(receive(operation, url, response, hops > 0, authenticated, signedUnder, credentials.headers["authorization"]?.firstOrNull(), refusedHop = downgrade, hop = hop))
+                }
             }
+            val outcome = hop?.guard(exchange) ?: exchange()
             when (outcome) {
                 is Outcome.Answer -> return outcome.received
                 is Outcome.Redirect -> {
@@ -1021,7 +1044,7 @@ class HeyClient internal constructor(
     }
 
     /** Reads what the SDK keeps of a response while the connection is live: a 304 has no body to read, and a body past its bound is refused there and then. */
-    private suspend fun receive(operation: Operation, url: Url, response: HttpResponse, redirected: Boolean, authenticated: Boolean, signedUnder: Generation, bearer: String?, refusedHop: Boolean = false): Received {
+    private suspend fun receive(operation: Operation, url: Url, response: HttpResponse, redirected: Boolean, authenticated: Boolean, signedUnder: Generation, bearer: String?, refusedHop: Boolean = false, hop: StorageHop? = null): Received {
         val status = response.status.value
         val headers = response.headers
         // A 304, a status the operation takes for "nothing there", the redirect a form takes
@@ -1034,13 +1057,8 @@ class HeyClient internal constructor(
             (!operation.followsRedirects && status in 300..399)
         if (bodyless) return Received(url, status, headers, ByteArray(0), refusal = null, redirected, authenticated, signedUnder, bearer)
         val bound = if (isParsed(operation.accept)) shared.config.maxResponseBodyBytes else HeyConfig.MAX_RESPONSE_BODY_BYTES
-        return try {
-            Received(url, status, headers, readBody(response, bound), refusal = null, redirected, authenticated, signedUnder, bearer)
-        } catch (refusal: HeyException) {
-            Received(url, status, headers, ByteArray(0), refusal, redirected, authenticated, signedUnder, bearer)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
+        // A body lost mid-read: what the status makes of it.
+        fun lost(error: Exception): Received =
             // A route whose work is done once HEY answers a success reads a 2xx body lost
             // mid-read as no body at all: the write went through either way.
             if (status in 200..299 && operation.route?.lenientSuccess == true) {
@@ -1059,6 +1077,18 @@ class HeyClient internal constructor(
             } else {
                 throw error
             }
+        return try {
+            Received(url, status, headers, readBody(response, bound, hop), refusal = null, redirected, authenticated, signedUnder, bearer)
+        } catch (refusal: HeyException) {
+            Received(url, status, headers, ByteArray(0), refusal, redirected, authenticated, signedUnder, bearer)
+        } catch (error: CancellationException) {
+            // The storage hop's watchdog gives up an answer's stalled body by cancelling it: that
+            // is the body lost, which the status outranks, not the caller cancelling.
+            val stalled = hop?.stalled()
+            if (stalled == null || !currentCoroutineContext().isActive) throw error
+            lost(stalled)
+        } catch (error: Exception) {
+            lost(error)
         }
     }
 
@@ -1176,8 +1206,9 @@ class HeyClient internal constructor(
      * grows past the bound plus one byte — the one that proves the bound was passed — so a
      * body at the bound is held once and a body past it costs no more than the bound.
      */
-    private suspend fun readBody(response: HttpResponse, bound: Int): ByteArray {
+    private suspend fun readBody(response: HttpResponse, bound: Int, hop: StorageHop? = null): ByteArray {
         val channel = response.bodyAsChannel()
+        hop?.reading(channel)
         val limit = if (bound == Int.MAX_VALUE) Int.MAX_VALUE else bound + 1
         var out = ByteArray(minOf(16 * 1024, limit))
         var size = 0
@@ -1185,6 +1216,7 @@ class HeyClient internal constructor(
             if (size == out.size) out = out.copyOf(minOf(out.size.toLong() * 2, limit.toLong()).toInt())
             val read = channel.readAvailable(out, size, out.size - size)
             if (read < 0) break
+            if (read > 0) hop?.progress()
             size += read
             if (size > bound) {
                 val refusal = HeyException.Api("response body exceeds $bound bytes", httpStatus = null, retryable = false, responseTooLarge = true)
