@@ -175,6 +175,11 @@ it("rejects malformed publication state before release tags or pushes", () => {
       new URL("../../scripts/kotlin-publish-state.sh", import.meta.url),
       join(temp, "scripts", "kotlin-publish-state.sh"),
     );
+    copyFileSync(
+      new URL("../../scripts/release-ci-check", import.meta.url),
+      join(temp, "scripts", "release-ci-check"),
+    );
+    chmodSync(join(temp, "scripts", "release-ci-check"), 0o755);
     writeFileSync(
       join(temp, "go", "pkg", "hey", "version.go"),
       `package hey\n\nconst Version = "${version}"\n`,
@@ -196,16 +201,19 @@ it("rejects malformed publication state before release tags or pushes", () => {
     const calls = join(temp, "git-calls");
     const git = join(temp, "bin", "git");
     const node = join(temp, "bin", "node");
+    const gh = join(temp, "bin", "gh");
     writeFileSync(git, '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$MOCK_CALLS"\n');
     writeFileSync(node, "#!/bin/sh\nexit 0\n");
+    writeFileSync(gh, '#!/bin/sh\nprintf \'https://example.com/run\\tcompleted\\t%s\\n\' "$MOCK_TEST_RUN"\n');
     chmodSync(git, 0o755);
     chmodSync(node, 0o755);
+    chmodSync(gh, 0o755);
     const env = {
       ...process.env,
       PATH: `${join(temp, "bin")}${delimiter}${process.env.PATH ?? ""}`,
       MOCK_CALLS: calls,
     };
-    const release = (state: string, kotlin = "false\n") => {
+    const release = (state: string, kotlin = "false\n", testRun = "success") => {
       writeFileSync(join(temp, ".github", "typescript-publish-enabled"), state);
       writeFileSync(join(temp, ".github", "kotlin-publish-enabled"), kotlin);
       writeFileSync(calls, "");
@@ -213,10 +221,8 @@ it("rejects malformed publication state before release tags or pushes", () => {
       try {
         execFileSync(
           "make",
-          // `true` from PATH, not /bin/true: macOS has only /usr/bin/true, and the shell
-          // builtin answers either way, so the gate is skipped on every platform.
-          ["release", `VERSION=${version}`, "MAKE=true"],
-          { cwd: temp, env, encoding: "utf8", stdio: "pipe" },
+          ["release", `VERSION=${version}`],
+          { cwd: temp, env: { ...env, MOCK_TEST_RUN: testRun }, encoding: "utf8", stdio: "pipe" },
         );
       } catch (cause) {
         error = cause;
@@ -238,6 +244,10 @@ it("rejects malformed publication state before release tags or pushes", () => {
     expect(swiftStale.error).toBeDefined();
     expect(swiftStale.calls).not.toMatch(/(^|\n)(tag|push) /);
     writeFileSync(swiftConfig, `    public static let version = "${version}"\n`);
+
+    const failedTestRun = release("false\n", "false\n", "failure");
+    expect(failedTestRun.error).toBeDefined();
+    expect(failedTestRun.calls).not.toMatch(/(^|\n)(tag|push) /);
 
     const valid = release("false\n");
     expect(valid.error).toBeUndefined();
