@@ -664,6 +664,7 @@ public final class HeyClient: Sendable {
     /// asked for a key.
     private func prepare(_ operation: HeyOperation, _ url: URL, _ previous: (key: String, entry: CachedResponse)?) async throws -> Prepared {
         var request = HTTPRequest(method: operation.method.rawValue, url: url)
+        request.storageHop = operation.storageHop
         request.headers.set("User-Agent", shared.config.userAgent)
         request.headers.set("Accept", operation.accept)
         for (name, value) in operation.headers { request.headers.add(name, value) }
@@ -840,6 +841,8 @@ public final class HeyClient: Sendable {
         default: keepBody = true
         }
         var request = HTTPRequest(method: keepBody ? outgoing.method : "GET", url: to)
+        // A storage hop's redirect is still the storage service's transfer.
+        request.storageHop = outgoing.storageHop
         let sameOrigin = isSameOrigin(from, to)
         for (name, value) in outgoing.headers {
             // The validator was the resource asked for's; the one pointed to has its own.

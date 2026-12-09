@@ -33,7 +33,9 @@ public struct HeyConfig: Sendable, Equatable {
     /// Resend transient failures of operations that can be sent again.
     public var enableRetry: Bool
     /// How long the transport the SDK ships gives an answer to arrive, or `nil` for no limit. A
-    /// transport of the caller's own keeps its own timeout.
+    /// transport of the caller's own keeps its own timeout. An attachment's transfer to storage is
+    /// not held to it: that is bounded by phase, wherever no bytes move, and never as a whole
+    /// (`AttachmentsService/upload(filename:contentType:content:)`).
     public var timeout: Duration?
     /// The most times any operation is resent after a transient failure. A modelled route is
     /// resent as many times as its own policy allows and no more; this only lowers that.
