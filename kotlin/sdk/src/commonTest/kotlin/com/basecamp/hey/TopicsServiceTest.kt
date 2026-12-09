@@ -149,6 +149,7 @@ class TopicsServiceTest {
             "https://app.hey.com/messages/77/edit?native_undo=true&notice=x",
             "/topics/9?expanded_draft=77",
             "https://app.hey.com/topics/9?expanded_draft=77#__entry_77",
+            "https://app.hey.com/collections/5?expanded_draft=77#__entry_77", // a reply on a collection's comment thread
         )) {
             assertEquals(77L, undoneEntryId(location), location)
         }
@@ -163,6 +164,8 @@ class TopicsServiceTest {
             "/messages/0/edit",
             "/entries/77/edit",
             "/topics/9/entries?expanded_draft=77",
+            "/collections/5", // the collection alone
+            "/collections/5/topics?expanded_draft=77",
             "not a url at all: %",
         )) {
             assertNull(undoneEntryId(location), location)

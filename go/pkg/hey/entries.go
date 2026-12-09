@@ -255,7 +255,8 @@ func entryWriteRedirected(resp *http.Response, location string, entryID int64, f
 // respond_to_delivery_not_allowed_for_entry, respond_to_delivery_not_enqueued_for_entry).
 // These are the Locations an undo send answers with, so UndoneEntryID reads them. Zero for
 // any other Location: the thread alone, where HEY sends a message sent and since trashed,
-// names no draft.
+// names no draft. A reply on a collection's comment thread has the second form at
+// /collections/{id}?expanded_draft={id}, since topic_entry routes a shadowed topic there.
 func keptDraftID(location string) int64 {
 	id, _ := UndoneEntryID(location)
 	return id

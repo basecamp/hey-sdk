@@ -43,7 +43,8 @@ now fails with its status.
 HEY keeps a send it will not deliver (the account at its sending limit, nobody it could
 deliver to, a delivery it could not queue) as a draft, and answers with a 302 or 303 to that
 draft: its editor, `/messages/{id}/edit`, or its thread with the draft expanded,
-`/topics/{id}?expanded_draft={id}`. Go, Kotlin, Swift and Rust followed that redirect and read
+`/topics/{id}?expanded_draft={id}` (`/collections/{id}?expanded_draft={id}` on a collection's
+comment thread). Go, Kotlin, Swift and Rust followed that redirect and read
 the page as the sent message. The send conveniences now follow no redirect from a send but HEY
 World's post: any other is an API error carrying the redirect's status, and the error names
 the draft HEY kept. TypeScript follows no redirect, so its sends already failed with the
@@ -57,7 +58,7 @@ redirect's `HeyError`; it gains a reader for the draft.
 | Swift | `messages.send`, `entries.reply`, `messages.sendDraft` | `HeyError.keptDraftId` (and `ErrorDetail.keptDraftId`), `Int?` |
 | TypeScript | `createMessage`, `createReply`, `updateMessage` | `keptDraftId(error.location)`, `number \| bigint \| undefined` |
 
-Only those two Locations name a draft. A send's redirect anywhere else, such as the thread of
+Only those Locations name a draft. A send's redirect anywhere else, such as the thread of
 a message sent and since trashed, is the same error naming none, and so is a 307 or 308.
 
 **What breaks:** a send HEY kept as a draft no longer answers as sent. Catch the error and send

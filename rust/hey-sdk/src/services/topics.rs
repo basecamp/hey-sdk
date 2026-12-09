@@ -113,7 +113,8 @@ fn called_back(response: &Response) -> Option<i64> {
 /// caller holding that `Location`: `/messages/{id}/edit` for a message on a thread of its
 /// own, `/topics/{topicId}?expanded_draft={id}` for a reply. Anything else names no entry:
 /// the thread alone, which is where HEY's pages send a browser with nothing to undo, is
-/// not an undo.
+/// not an undo. A reply on a collection's comment thread is at
+/// `/collections/{id}?expanded_draft={id}` instead.
 pub fn undone_entry_id(location: &str) -> Option<i64> {
     // A Location is often a path rather than a whole URL, so it is read against a base
     // that stands for wherever it came from: only its path and query are looked at.
@@ -124,7 +125,7 @@ pub fn undone_entry_id(location: &str) -> Option<i64> {
     let segments: Vec<&str> = target.path().trim_matches('/').split('/').collect();
     let named = match segments.as_slice() {
         ["messages", id, "edit"] => Some((*id).to_string()),
-        ["topics", _] => target
+        ["topics" | "collections", _] => target
             .query_pairs()
             .find(|(name, _)| name == "expanded_draft")
             .map(|(_, value)| value.into_owned()),

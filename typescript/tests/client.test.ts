@@ -565,9 +565,11 @@ describe("HEY transport", () => {
       expect(restoredTopicId(l)).toBe(9);
     for (const l of [undefined, "", "/topics/0", "/topics/abc", "/topics/9/entries", "/topics/9?expanded_draft=77", "/messages/77/edit"])
       expect(restoredTopicId(l)).toBeUndefined();
-    for (const l of ["/messages/77/edit", "/topics/9?expanded_draft=77", "https://app.hey.com/messages/77/edit?native_undo=true"])
+    for (const l of ["/messages/77/edit", "/topics/9?expanded_draft=77", "https://app.hey.com/messages/77/edit?native_undo=true",
+      "/collections/5?expanded_draft=77#__entry_77"])
       expect(undoneEntryId(l)).toBe(77);
-    for (const l of [undefined, "/topics/9", "/topics/9?expanded_draft=", "/messages/0/edit", "/messages/77"])
+    for (const l of [undefined, "/topics/9", "/topics/9?expanded_draft=", "/messages/0/edit", "/messages/77",
+      "/collections/5", "/collections/5/topics?expanded_draft=77"])
       expect(undoneEntryId(l)).toBeUndefined();
     // Past the safe range an id is a bigint, as the SDK reads ids from JSON; past int64, none.
     expect(restoredTopicId("/topics/9007199254740991")).toBe(9007199254740991);

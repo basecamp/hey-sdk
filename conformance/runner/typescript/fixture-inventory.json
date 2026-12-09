@@ -1031,6 +1031,10 @@
       "operation": "CreateReply"
     },
     {
+      "name": "CreateReply on a collection's comment thread kept unsent as a draft names the draft from HEY's redirect to the collection",
+      "operation": "CreateReply"
+    },
+    {
       "name": "CreateReply redirected to a HEY World post is no send",
       "operation": "CreateReply"
     },

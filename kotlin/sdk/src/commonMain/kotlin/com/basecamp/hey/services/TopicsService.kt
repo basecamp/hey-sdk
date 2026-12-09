@@ -106,7 +106,8 @@ private const val NOTHING_TO_UNDO = "nothing to undo: the message was already se
  * caller holding that `Location`: `/messages/{id}/edit` for a message on a thread of its
  * own, `/topics/{topicId}?expanded_draft={id}` for a reply. Anything else names no entry
  * and answers null: the thread alone, which is where HEY's pages send a browser with nothing
- * to undo, is not an undo.
+ * to undo, is not an undo. A reply on a collection's comment thread is at
+ * `/collections/{id}?expanded_draft={id}` instead.
  */
 fun undoneEntryId(location: String): Long? {
     // A Location is often a path rather than a whole URL, so it is read against a base that
@@ -115,10 +116,13 @@ fun undoneEntryId(location: String): Long? {
     val segments = target.encodedPath.trim('/').split('/')
     val named = when {
         segments.size == 3 && segments[0] == "messages" && segments[2] == "edit" -> segments[1]
-        segments.size == 2 && segments[0] == "topics" -> target.parameters["expanded_draft"]
+        segments.size == 2 && segments[0] in REPLY_THREADS -> target.parameters["expanded_draft"]
         else -> null
     }
     return named?.toLongOrNull()?.takeIf { it > 0 }
 }
 
 private val LOCATION_BASE = Url("https://hey.invalid/")
+
+/** Where a reply's thread is: a topic, or a collection's comment thread. */
+private val REPLY_THREADS = setOf("topics", "collections")

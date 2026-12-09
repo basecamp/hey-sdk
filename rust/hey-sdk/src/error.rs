@@ -501,7 +501,8 @@ impl Error {
     /// thread with the draft expanded, `/topics/{id}?expanded_draft={id}` (the account at its
     /// sending limit, nobody it could deliver to, a delivery it could not queue). It names the
     /// draft to send later, where sending the message again would make a second draft. `None`
-    /// for any other error, a send's redirect to anywhere else included.
+    /// for any other error, a send's redirect to anywhere else included. A reply's draft on a
+    /// collection's comment thread is at `/collections/{id}?expanded_draft={id}` instead.
     pub fn kept_draft_id(&self) -> Option<i64> {
         self.kept_draft_id.map(std::num::NonZeroI64::get)
     }

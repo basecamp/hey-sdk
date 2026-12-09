@@ -120,6 +120,7 @@ func TestUndoneEntryID(t *testing.T) {
 		"https://app.hey.com/messages/77/edit?native_undo=true&notice=x": 77,
 		"/topics/9?expanded_draft=77":                                    77,
 		"https://app.hey.com/topics/9?expanded_draft=77#__entry_77":      77,
+		"https://app.hey.com/collections/5?expanded_draft=77#__entry_77": 77, // a reply on a collection's comment thread
 	} {
 		if got, ok := UndoneEntryID(location); !ok || got != want {
 			t.Errorf("UndoneEntryID(%q) = %d, %v; want %d", location, got, ok, want)
@@ -136,6 +137,8 @@ func TestUndoneEntryID(t *testing.T) {
 		"/messages/0/edit",
 		"/entries/77/edit",
 		"/topics/9/entries?expanded_draft=77",
+		"/collections/5", // the collection alone
+		"/collections/5/topics?expanded_draft=77",
 		"not a url at all: %",
 	} {
 		if got, ok := UndoneEntryID(location); ok {

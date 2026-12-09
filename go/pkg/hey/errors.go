@@ -81,7 +81,8 @@ type Error struct {
 	// sending limit, nobody it could deliver to, a delivery it could not queue). It names
 	// the draft to send later with SendDraft, where sending the message again would make a
 	// second draft. It is zero for any other error, a send's redirect to anywhere else
-	// included.
+	// included. A reply's draft on a collection's comment thread is at
+	// /collections/{id}?expanded_draft={id} instead.
 	KeptDraftID int64
 
 	// fieldErrors is what FieldErrors answers. A pointer keeps Error comparable, as it

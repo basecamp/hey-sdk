@@ -551,7 +551,8 @@ func (s *TopicsService) UndoSend(ctx context.Context, topicID int64) (entryID in
 // with, for a caller holding that Location: /messages/{id}/edit for a message on a thread
 // of its own, /topics/{topicId}?expanded_draft={id} for a reply. Anything else names no
 // entry, and ok is false: the thread alone, which is where HEY's pages send a browser
-// with nothing to undo, is not an undo.
+// with nothing to undo, is not an undo. A reply on a collection's comment thread is at
+// /collections/{id}?expanded_draft={id} instead.
 func UndoneEntryID(location string) (entryID int64, ok bool) {
 	parsed, err := url.Parse(location)
 	if err != nil {
@@ -562,7 +563,7 @@ func UndoneEntryID(location string) (entryID int64, ok bool) {
 	switch {
 	case len(parts) == 3 && parts[0] == "messages" && parts[2] == "edit":
 		named = parts[1]
-	case len(parts) == 2 && parts[0] == "topics":
+	case len(parts) == 2 && (parts[0] == "topics" || parts[0] == "collections"):
 		named = parsed.Query().Get("expanded_draft")
 	}
 	id, err := strconv.ParseInt(named, 10, 64)

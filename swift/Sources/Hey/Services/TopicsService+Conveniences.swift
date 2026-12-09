@@ -94,7 +94,8 @@ extension TopicsService {
 /// holding that `Location`: `/messages/{id}/edit` for a message on a thread of its own,
 /// `/topics/{topicId}?expanded_draft={id}` for a reply. Anything else names no entry and answers
 /// nil: the thread alone, which is where HEY's pages send a browser with nothing to undo, is not
-/// an undo.
+/// an undo. A reply on a collection's comment thread is at
+/// `/collections/{id}?expanded_draft={id}` instead.
 public func undoneEntryId(_ location: String) -> Int? {
     // A Location is often a path rather than a whole URL, so it is read against a base that
     // stands for wherever it came from: only its path and query are looked at.
@@ -109,7 +110,7 @@ public func undoneEntryId(_ location: String) -> Int? {
     let named: String?
     if segments.count == 3, segments[0] == "messages", segments[2] == "edit" {
         named = String(segments[1])
-    } else if segments.count == 2, segments[0] == "topics" {
+    } else if segments.count == 2, segments[0] == "topics" || segments[0] == "collections" {
         named = components.queryItems?.first { $0.name == "expanded_draft" }?.value
     } else {
         named = nil

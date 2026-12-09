@@ -186,7 +186,8 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
     /// `/topics/{id}?expanded_draft={id}` (the account at its sending limit, nobody it could
     /// deliver to, a delivery it could not queue). It names the draft to send later, where sending
     /// the message again would make a second draft. Nil for any other error, a send's redirect to
-    /// anywhere else included.
+    /// anywhere else included. A reply's draft on a collection's comment thread is at
+    /// `/collections/{id}?expanded_draft={id}` instead.
     public var keptDraftId: Int? { detail?.keptDraftId }
 
     public var body: Data? { detail?.body }
