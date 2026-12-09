@@ -3,6 +3,66 @@
 Breaking changes to the SDKs' public surface, by release, with what to change. Wire behavior
 is not versioned here; the conformance fixtures under `conformance/tests/` hold that.
 
+## TypeScript: the first release after 0.38.0
+
+### The attachment upload goes around the client's `fetch`
+
+`uploadBytes` no longer sends its PUT to the signed storage URL through the `fetch` the
+client was given (or `globalThis.fetch`). It goes on the SDK's own `node:http`/`node:https`
+transport, which sees the send progress its stall bounds need, and the client's `timeoutMs`
+no longer bounds it: a transfer that stops moving before storage answers fails as a retryable
+`network` `HeyError` naming the phase, not as a `TimeoutError`, and once the status has come
+a stall in the answer's body no longer fails it. Pass a `signal` for a deadline on the whole upload. When a proxy is in play (any of `HTTP_PROXY`,
+`HTTPS_PROXY`, `http_proxy`, `https_proxy` or `NODE_USE_ENV_PROXY` present in the
+environment, even empty, or a `proxyEnv` on Node's global agents), the PUT still goes on the
+client's `fetch`, without `timeoutMs`. API requests are unchanged.
+
+**What breaks:** a `fetch` handed to the client to stub or observe requests no longer sees the
+upload when no proxy is configured, and a test that answered the storage PUT through it now
+sends it to the real network.
+
+## Rust: the first release after 0.37.0
+
+### `Config` gains `allow_plain_http`
+
+A `Config` written literally adds the field, or ends with `..Default::default()`:
+
+```rust
+// before
+Config { base_url, oauth_client_id, cache_dir, cache_enabled }
+
+// after
+Config { base_url, oauth_client_id, cache_dir, cache_enabled, allow_plain_http: false }
+```
+
+`false` keeps the client as it was: plain HTTP only on this machine. `true` lets credentials go
+to a plain-HTTP base URL off it, and to its origin alone.
+
+## Go: the first release after 0.37.0
+
+### Clearance and time-format types are the generated ones
+
+`Contacts().Screen` and `Clearances().Screen`, `ScreenMany` and `Rescreen` take a
+`generated.ClearanceStatus`, not a `string`, and `hey.ClearanceApproved` and
+`hey.ClearanceDenied` are `generated.ClearanceStatus` constants. `hey.TimeFormat` is an alias
+of `generated.TimeFormat`, and its constants are the generated ones.
+
+**What breaks:** a `string` variable passed as a status no longer compiles; convert it,
+`generated.ClearanceStatus(s)`. The two constants were untyped strings, so one assigned to or
+passed as a `string` needs `string(hey.ClearanceApproved)`. String literals passed as a status
+compile as before.
+
+### `NewClient` panics with a usage error
+
+`NewClient` checks its base URL with the new `Config.Validate()` and panics with the
+`*hey.Error` it returns, a usage error, for a base URL that is not `http` or `https`
+(`ftp://localhost` included), names no host (`https://:443`), or is plain HTTP off this
+machine without `AllowPlainHTTP`. Before, a base URL on this machine was not checked at all
+(`ftp://localhost` got through), an `https` one with no host name got through too, and the
+panic for the rest was a `string`.
+
+**What breaks:** a `recover` that expected a `string` gets a `*hey.Error`. Call `Validate()` on a base URL taken from a user before building the client.
+
 ## Go, Kotlin, Swift and Rust: the first release after 0.37.0
 
 ### No redirect from https down to http
@@ -64,6 +124,74 @@ a message sent and since trashed, is the same error naming none, and so is a 307
 **What breaks:** a send HEY kept as a draft no longer answers as sent. Catch the error and send
 the draft it names later (`SendDraft` and its counterparts) rather than sending the message
 again, which makes a second draft.
+
+## Every SDK: a write HEY turned away is an error, the first release after 0.37.0
+
+HEY answers a write it turned away the way it answers one it made: with a redirect to the page
+a browser would show next. Go, Rust, Kotlin and Swift followed some of those redirects and took
+others as done without asking where they led, so a write that never happened answered as done. Each hand-written convenience
+below now takes only its own success answer as success. Any other redirect (a 301, 307 or 308 included), or an
+answer of the wrong kind, is an API error carrying HEY's status and request id, not retried and
+not followed. The sends are in the section above; a new message or a sent draft that HEY
+answers with its redirect to a published HEY World post (`/world/posts/{token}`) is a publish,
+and answers an empty `SentMessage`, with no ids.
+
+- **Restore and spam.** Of the redirects HEY answers a restore with, only the one to the
+  entry's thread is a restore: Go `Entries().Restore`, which took any 302 or 303, returns nil
+  for that one alone, and the new Rust
+  `entries().restore_entry`, Kotlin `entries.restoreEntry` and Swift
+  `entries.restoreEntry(entryId:)` answer the thread's id. A redirect to the draft's editor
+  (HEY could not send a message Undo Send held, and restored nothing) or to the account's
+  family-reactivation page is the error. A spam mark (Go `Entries().MarkSpam`) takes HEY's
+  2xx and refuses any redirect.
+- **Draft saves.** `UpdateDraft` (Go `Messages().UpdateDraft`, Rust `update_draft`, Kotlin
+  and Swift `updateDraft`) and the draft creates (Go `Messages().CreateDraft` and
+  `Entries().CreateReplyDraft`, Rust `create_draft` and `reply_draft`, Kotlin and Swift
+  `createDraft` and `replyDraft`) take any 3xx as no save. A create succeeds on HEY's 204
+  with its `Location`.
+- **Topic rename.** Go `Topics().Rename` of a topic merged into another no longer follows HEY's
+  redirect to the surviving topic: the error carries that 303 rather than the status of the
+  page it led to. The topic was not renamed.
+- **HEY World's subscriber import.** Go `World().ImportSubscribers`, Rust
+  `import_subscribers`, Kotlin and Swift `importSubscribers` succeed only on HEY's redirect
+  to `/world/lists/{list}/imports/{id}`, which acknowledges an import HEY then runs in the
+  background. A file HEY refuses, sent back to the upload form, is the error.
+- **The other form conveniences**: bulk-reply undo send, calendar events, extenzions, clips,
+  collections and collecting, snippets, HEY World posts, publications, workflows with their
+  stages and stagings, and time-track categories. Each declares its success, a 2xx document
+  or a 302 or 303 to its own destination (with the request's own ids where the destination
+  carries them), and its doc names it. HEY's account guards answer a write from an inactive,
+  closed, suspended or pending-setup account, or one awaiting family reactivation, before the
+  action runs, with a redirect to an account page (or, for some guards, a 404 to a `.json`
+  write); most conveniences read the redirect as success, and it is now the error. So is
+  bulk-reply undo send's redirect to `/`, after the replies went out.
+- **Calendar events and extenzions** no longer fall back on an older HEY's redirect, from which
+  the calendar event read its id and the extenzion answered none. A calendar event create or
+  update that answers a recording, answered with a 2xx that holds none (an empty body, a JSON
+  `null`, or one that will not decode), is an error. An empty extenzion answer is still none.
+
+The raw form calls (Go `PostForm`, `PatchForm`, `PutForm`, `DeleteForm` and
+`PostMultipart`; Rust `Client::form` with `send_form`; Kotlin and Swift `client.form` with
+`sendForm`) still hand back any 302 or 303. Check its `Location` against the write's own
+destination, since an account guard answers with a 303 too.
+
+The generated `RestoreEntry`, `MarkEntrySpam`, `UpdateMessage`, `CreateMessage`,
+`CreateReply` and `RenameTopic` follow no redirect in any SDK, HEY World's redirect to a
+published post included. Rust, Kotlin and Swift answer the 3xx as an API error carrying its
+status, and Go's generated client answers it as the 3xx response, as it answers every
+non-2xx. HEY answers every restore with a redirect, so a generated restore in Rust, Kotlin or
+Swift now fails even when HEY restored the entry: call `restore_entry` or `restoreEntry`
+instead. TypeScript already followed no redirect, so a restore or a HEY World publish there
+already arrived as a `HeyError`; that error gains `location`, set for a 302 or 303 on the
+API's own origin, and `restoredTopicId`, `publishedToWorld` and `keptDraftId` read it.
+
+**What breaks:** a write HEY turned away no longer answers as done. Catch the API error and
+read what HEY holds before sending the write again. An account guard's redirect means the
+action never ran, but another answer may leave it made, as a 2xx the SDK could not read (a
+calendar event with no recording) may, or leave a draft, as a refused send does (above). Code that called one
+of the generated operations above and read the page its redirect led to gets the redirect
+instead: call the conveniences, which tell HEY World's post and a restore's thread from a
+refusal, or read the `Location` of Go's 3xx response or of TypeScript's `error.location`.
 
 ## Every SDK: typed dates and open enums, the first release after 0.37.0
 
