@@ -20,6 +20,23 @@ client's `fetch`, without `timeoutMs`. API requests are unchanged.
 upload when no proxy is configured, and a test that answered the storage PUT through it now
 sends it to the real network. Stub the storage host at the network layer instead.
 
+## Rust: the first release after 0.37.0
+
+### `Config` gains `allow_plain_http`
+
+A `Config` written literally adds the field, or ends with `..Default::default()`:
+
+```rust
+// before
+Config { base_url, oauth_client_id, cache_dir, cache_enabled }
+
+// after
+Config { base_url, oauth_client_id, cache_dir, cache_enabled, allow_plain_http: false }
+```
+
+`false` keeps the client as it was: plain HTTP only on this machine. `true` lets credentials go
+to a plain-HTTP base URL off it, and to its origin alone.
+
 ## Go: the first release after 0.37.0
 
 ### Clearance and time-format types are the generated ones
