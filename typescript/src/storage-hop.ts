@@ -66,7 +66,10 @@ class Watchdog {
     clearTimeout(this.timer);
     if (this.stopped) return;
     const remaining = this.bound - (performance.now() - this.last);
-    this.timer = setTimeout(() => this.check(), Math.max(0, Math.ceil(remaining)));
+    this.timer = setTimeout(
+      () => this.check(),
+      Math.max(0, Math.ceil(remaining)),
+    );
   }
   private check(): void {
     if (this.stopped) return;
@@ -119,7 +122,23 @@ export function envProxyBeyondAgent(
 ): boolean {
   const [major, minor] = version.split(".").map(Number);
   if (major !== 24 || minor! >= 5 || !env.NODE_USE_ENV_PROXY) return false;
-  return Boolean(env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy);
+  return Boolean(
+    env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy,
+  );
+}
+
+/**
+ * The proxy environment for the storage agent, made to choose as Node's fetch does: fetch
+ * (undici's EnvHttpProxyAgent) sends an https request through HTTP_PROXY when no
+ * HTTPS_PROXY is set, where node:https alone would go direct.
+ */
+export function httpsFallsBackToHttpProxy<
+  E extends Record<string, string | undefined>,
+>(proxyEnv: E | undefined, secure: boolean): E | undefined {
+  if (!proxyEnv || !secure || proxyEnv.https_proxy || proxyEnv.HTTPS_PROXY)
+    return proxyEnv;
+  const fallback = proxyEnv.http_proxy || proxyEnv.HTTP_PROXY;
+  return fallback ? { ...proxyEnv, HTTPS_PROXY: fallback } : proxyEnv;
 }
 
 /**
@@ -152,13 +171,17 @@ export function putToStorage(
   const global = (secure ? https.globalAgent : http.globalAgent) as {
     options?: http.AgentOptions;
   };
-  const proxyEnv = global.options?.proxyEnv;
-  const agent = secure ? new https.Agent({ proxyEnv }) : new http.Agent({ proxyEnv });
+  const proxyEnv = httpsFallsBackToHttpProxy(global.options?.proxyEnv, secure);
+  const agent = secure
+    ? new https.Agent({ proxyEnv })
+    : new http.Agent({ proxyEnv });
   // Through a proxy, the socket Node makes is handed to the request only once the tunnel's
   // TLS handshake is done: until then neither the request nor the agent holds it, so a hop
   // ended while it waits closes it here, rather than leave it to the proxy.
   const sockets: { destroy(): unknown }[] = [];
-  const connect = agent.createConnection as (...args: unknown[]) => { destroy(): unknown };
+  const connect = agent.createConnection as (...args: unknown[]) => {
+    destroy(): unknown;
+  };
   agent.createConnection = function (this: http.Agent, ...args: unknown[]) {
     const socket = connect.apply(this, args);
     sockets.push(socket);
@@ -246,9 +269,15 @@ export function putToStorage(
           const h = new Headers();
           for (let i = 0; i + 1 < res.rawHeaders.length; i += 2)
             h.append(res.rawHeaders[i]!, res.rawHeaders[i + 1]!);
-          response = new Response(null, { status, statusText: res.statusMessage, headers: h });
+          response = new Response(null, {
+            status,
+            statusText: res.statusMessage,
+            headers: h,
+          });
         } catch {
-          return settle(new HeyError("api_error", `HEY returned HTTP ${status}`, status));
+          return settle(
+            new HeyError("api_error", `HEY returned HTTP ${status}`, status),
+          );
         }
         settle(responseError(response, undefined, false, url.href));
       };
@@ -270,7 +299,8 @@ export function putToStorage(
       res.on("end", () => answer!());
       res.on("error", failed);
       res.on("close", () => {
-        if (!res.complete) failed(new Error("The storage service's answer was cut off"));
+        if (!res.complete)
+          failed(new Error("The storage service's answer was cut off"));
       });
     });
 

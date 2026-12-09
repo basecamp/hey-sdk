@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { createServer as createHttpServer, type IncomingMessage } from "node:http";
+import {
+  createServer as createHttpServer,
+  type IncomingMessage,
+} from "node:http";
 import { createServer, type Server, type Socket } from "node:net";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -12,7 +15,9 @@ import { storageBounds } from "../src/storage-hop.js";
 const SECRET = "STORAGESIGNATURE";
 const agentProxies = (version: string) => {
   const [major, minor] = version.split(".").map(Number) as [number, number];
-  return major > 24 || (major === 24 && minor >= 5) || (major === 22 && minor >= 21);
+  return (
+    major > 24 || (major === 24 && minor >= 5) || (major === 22 && minor >= 21)
+  );
 };
 const defaultStall = storageBounds.stallMs;
 const servers: Server[] = [];
@@ -54,7 +59,11 @@ function readsRequest(answer: (socket: Socket) => void) {
       buffered = Buffer.concat([buffered, chunk]);
       const end = buffered.indexOf("\r\n\r\n");
       if (end < 0) return;
-      const length = Number(/content-length:\s*(\d+)/i.exec(buffered.subarray(0, end).toString())?.[1] ?? 0);
+      const length = Number(
+        /content-length:\s*(\d+)/i.exec(
+          buffered.subarray(0, end).toString(),
+        )?.[1] ?? 0,
+      );
       if (buffered.length < end + 4 + length) return;
       socket.off("data", onData);
       answer(socket);
@@ -66,7 +75,10 @@ function readsRequest(answer: (socket: Socket) => void) {
 const target = (url: string) => ({
   signed_id: "signed",
   attachable_sgid: "sgid",
-  direct_upload: { url, headers: { "Content-Type": "application/octet-stream" } },
+  direct_upload: {
+    url,
+    headers: { "Content-Type": "application/octet-stream" },
+  },
 });
 
 async function failure(promise: Promise<unknown>): Promise<HeyError> {
@@ -85,7 +97,9 @@ function expectTimeout(error: HeyError, phase: string) {
   expect(error.name).toBe("HeyError");
   expect(error.message).toContain(phase);
   expect((error.cause as Error).name).toBe("TimeoutError");
-  expect(`${error.message} ${String(error.cause)} ${error.hint}`).not.toContain(SECRET);
+  expect(`${error.message} ${String(error.cause)} ${error.hint}`).not.toContain(
+    SECRET,
+  );
 }
 
 describe("upload to storage", () => {
@@ -94,9 +108,15 @@ describe("upload to storage", () => {
     const storage = await blackHole((socket) => socket.resume());
     const start = performance.now();
     const error = await failure(
-      new HeyClient({ token: "x" }).uploadBytes(target(storage.url()), new Uint8Array([1, 2, 3])),
+      new HeyClient({ token: "x" }).uploadBytes(
+        target(storage.url()),
+        new Uint8Array([1, 2, 3]),
+      ),
     );
-    expectTimeout(error, "stalled: no bytes moved for 300ms while waiting for the storage service to answer");
+    expectTimeout(
+      error,
+      "stalled: no bytes moved for 300ms while waiting for the storage service to answer",
+    );
     expect(performance.now() - start).toBeLessThan(3000);
     expect(storage.accepted()).toBe(1);
   });
@@ -106,9 +126,15 @@ describe("upload to storage", () => {
     const storage = await blackHole((socket) => socket.pause());
     const start = performance.now();
     const error = await failure(
-      new HeyClient({ token: "x" }).uploadBytes(target(storage.url()), new Uint8Array(64 << 20)),
+      new HeyClient({ token: "x" }).uploadBytes(
+        target(storage.url()),
+        new Uint8Array(64 << 20),
+      ),
     );
-    expectTimeout(error, "stalled: no bytes moved for 300ms while sending the file");
+    expectTimeout(
+      error,
+      "stalled: no bytes moved for 300ms while sending the file",
+    );
     expect(performance.now() - start).toBeLessThan(5000);
     expect(storage.accepted()).toBe(1);
   });
@@ -144,7 +170,9 @@ describe("upload to storage", () => {
     let connections = 0;
     storage.on("connection", () => connections++);
     servers.push(storage as unknown as Server);
-    await new Promise<void>((resolve) => storage.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) =>
+      storage.listen(0, "127.0.0.1", resolve),
+    );
     const { port } = storage.address() as { port: number };
     const start = performance.now();
     await new HeyClient({ token: "x", timeoutMs: stall / 2 }).uploadBytes(
@@ -161,9 +189,14 @@ describe("upload to storage", () => {
   it("keeps a 2xx status whose answer body then stalls", async () => {
     storageBounds.stallMs = 300;
     const storage = await blackHole(
-      readsRequest((socket) => socket.write("HTTP/1.1 201 Created\r\nContent-Length: 10\r\n\r\nab")),
+      readsRequest((socket) =>
+        socket.write("HTTP/1.1 201 Created\r\nContent-Length: 10\r\n\r\nab"),
+      ),
     );
-    await new HeyClient({ token: "x" }).uploadBytes(target(storage.url()), new Uint8Array([1]));
+    await new HeyClient({ token: "x" }).uploadBytes(
+      target(storage.url()),
+      new Uint8Array([1]),
+    );
     expect(storage.accepted()).toBe(1);
   });
 
@@ -171,13 +204,22 @@ describe("upload to storage", () => {
     storageBounds.stallMs = 300;
     const storage = await blackHole(
       readsRequest((socket) =>
-        socket.write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 10\r\n\r\nab"),
+        socket.write(
+          "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 10\r\n\r\nab",
+        ),
       ),
     );
     const error = await failure(
-      new HeyClient({ token: "x" }).uploadBytes(target(storage.url()), new Uint8Array([1])),
+      new HeyClient({ token: "x" }).uploadBytes(
+        target(storage.url()),
+        new Uint8Array([1]),
+      ),
     );
-    expect(error).toMatchObject({ code: "api_error", httpStatus: 503, retryable: true });
+    expect(error).toMatchObject({
+      code: "api_error",
+      httpStatus: 503,
+      retryable: true,
+    });
     expect(storage.accepted()).toBe(1);
   });
 
@@ -185,9 +227,15 @@ describe("upload to storage", () => {
     storageBounds.stallMs = 300;
     const storage = await blackHole((socket) => socket.resume());
     const error = await failure(
-      new HeyClient({ token: "x" }).uploadBytes(target(storage.url("https")), new Uint8Array([1])),
+      new HeyClient({ token: "x" }).uploadBytes(
+        target(storage.url("https")),
+        new Uint8Array([1]),
+      ),
     );
-    expectTimeout(error, "stalled: no bytes moved for 300ms while connecting to the storage service");
+    expectTimeout(
+      error,
+      "stalled: no bytes moved for 300ms while connecting to the storage service",
+    );
   });
 
   it("gives up a TLS handshake that never completes at its own 10 seconds", async () => {
@@ -195,7 +243,10 @@ describe("upload to storage", () => {
     const storage = await blackHole((socket) => socket.resume());
     const start = performance.now();
     const error = await failure(
-      new HeyClient({ token: "x" }).uploadBytes(target(storage.url("https")), new Uint8Array([1])),
+      new HeyClient({ token: "x" }).uploadBytes(
+        target(storage.url("https")),
+        new Uint8Array([1]),
+      ),
     );
     const elapsed = performance.now() - start;
     expectTimeout(error, "timed out while connecting to the storage service");
@@ -220,27 +271,44 @@ describe("upload to storage", () => {
   // that is not loopback, and the proxy here takes the CONNECT and never answers. node:http
   // has proxy support from Node 22.21 and 24.5 (on 24.0–24.4 the PUT stays on fetch: see
   // storage-hop-fallback.test.ts); older Node 22 has it in neither node:http nor fetch.
-  it.skipIf(!agentProxies(process.versions.node))(
-    "bounds a CONNECT to a proxy that never answers",
-    async () => {
+  // Node's fetch sends https through HTTP_PROXY when HTTPS_PROXY is unset; the PUT must too.
+  it
+    .skipIf(!agentProxies(process.versions.node))
+    .each(["HTTPS_PROXY", "HTTP_PROXY"])(
+    "bounds a CONNECT to a proxy that never answers, set as %s",
+    async (variable) => {
       const connects: string[] = [];
       const proxy = await blackHole((socket) =>
-        socket.once("data", (chunk: Buffer) => connects.push(chunk.toString().split("\r\n")[0]!)),
+        socket.once("data", (chunk: Buffer) =>
+          connects.push(chunk.toString().split("\r\n")[0]!),
+        ),
       );
       const env: Record<string, string> = {};
       for (const [name, value] of Object.entries(process.env))
-        if (value !== undefined && !/^(https?_proxy|no_proxy|all_proxy)$/i.test(name)) env[name] = value;
+        if (
+          value !== undefined &&
+          !/^(https?_proxy|no_proxy|all_proxy)$/i.test(name)
+        )
+          env[name] = value;
       env.NODE_USE_ENV_PROXY = "1";
-      env.HTTPS_PROXY = new URL(proxy.url()).origin;
+      env[variable] = new URL(proxy.url()).origin;
       const child = spawn(
         process.execPath,
-        ["--import", "tsx", fileURLToPath(new URL("./fixtures/storage-proxy-child.ts", import.meta.url))],
+        [
+          "--import",
+          "tsx",
+          fileURLToPath(
+            new URL("./fixtures/storage-proxy-child.ts", import.meta.url),
+          ),
+        ],
         { env, cwd: fileURLToPath(new URL("..", import.meta.url)) },
       );
       let out = "";
       child.stdout.on("data", (chunk: Buffer) => (out += chunk));
       child.stderr.on("data", (chunk: Buffer) => (out += chunk));
-      const code = await new Promise<number | null>((resolve) => child.on("exit", resolve));
+      const code = await new Promise<number | null>((resolve) =>
+        child.on("exit", resolve),
+      );
       expect(code, out).toBe(0);
       const result = JSON.parse(out.trim().split("\n").at(-1)!) as {
         code: string;
@@ -250,7 +318,9 @@ describe("upload to storage", () => {
       };
       expect(result.code).toBe("network");
       expect(result.retryable).toBe(true);
-      expect(result.message).toContain("while connecting to the storage service");
+      expect(result.message).toContain(
+        "while connecting to the storage service",
+      );
       expect(result.message).not.toContain(SECRET);
       expect(result.elapsed).toBeLessThan(5000);
       expect(connects).toEqual(["CONNECT storage.hey-sdk.test:443 HTTP/1.1"]);
@@ -274,7 +344,9 @@ describe("upload body", () => {
       });
     });
     servers.push(storage as unknown as Server);
-    await new Promise<void>((resolve) => storage.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) =>
+      storage.listen(0, "127.0.0.1", resolve),
+    );
     const { port } = storage.address() as { port: number };
     const bytes = new Uint8Array(4 << 20).fill(0xaa);
     const upload = new HeyClient({ token: "x" }).uploadBytes(

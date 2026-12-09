@@ -253,7 +253,8 @@ private class StorageBody(
         hop.enter(StoragePhase.SENDING)
         var offset = 0
         while (offset < bytes.size) {
-            val end = minOf(offset + STORAGE_CHUNK, bytes.size)
+            // Sized from what is left, so offset + STORAGE_CHUNK cannot overflow near Int.MAX_VALUE.
+            val end = offset + minOf(STORAGE_CHUNK, bytes.size - offset)
             channel.writeFully(bytes, offset, end)
             // A flush waits while the channel holds as much as it takes: returning, it took the chunk.
             channel.flush()

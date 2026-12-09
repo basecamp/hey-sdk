@@ -393,6 +393,18 @@ func (t *hopBoundTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	sent := req.WithContext(context.WithValue(httptrace.WithClientTrace(hop, trace), hopBindingKey{}, binding))
 	if req.Body != nil && req.Body != http.NoBody {
 		sent.Body = &stallSource{rc: req.Body, w: watchdog}
+		// net/http asks GetBody for a fresh body to send again (an HTTP/2 stream the server
+		// refused, a connection lost before the request was written): it is watched too, or
+		// a resend that moves steadily would stall at the bound.
+		if getBody := req.GetBody; getBody != nil {
+			sent.GetBody = func() (io.ReadCloser, error) {
+				body, err := getBody()
+				if err != nil || body == nil || body == http.NoBody {
+					return body, err
+				}
+				return &stallSource{rc: body, w: watchdog}, nil
+			}
+		}
 	}
 	resp, err := t.inner.RoundTrip(sent)
 	if err != nil {

@@ -133,7 +133,7 @@ func (s *AttachmentsService) Upload(ctx context.Context, filename, contentType s
 	// and, like one, it is not resent here.
 	resp, err := s.client.storageClient(hopUpload).Do(req)
 	if err != nil {
-		if bound := storageTimeout(err, func() string { return projectURL(upload.DirectUpload.Url, false) }, true); bound != nil {
+		if bound := storageTimeout(err, func() string { return projectURL(failedURL(err, req), false) }, true); bound != nil {
 			return nil, bound
 		}
 		return nil, ErrNetwork(err)

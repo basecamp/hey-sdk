@@ -223,6 +223,43 @@ func TestStorageTransportClearsAnInheritedHeaderTimeout(t *testing.T) {
 	}
 }
 
+// replayingTransport stands in for net/http resending a request: it reads the body it was
+// given, then asks GetBody for a fresh one, as a refused HTTP/2 stream makes it.
+type replayingTransport struct{ replayed io.ReadCloser }
+
+func (r *replayingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	_, _ = io.Copy(io.Discard, req.Body)
+	if req.GetBody == nil {
+		return nil, errors.New("no GetBody")
+	}
+	body, err := req.GetBody()
+	if err != nil {
+		return nil, err
+	}
+	r.replayed = body
+	_, _ = io.Copy(io.Discard, body)
+	return &http.Response{StatusCode: 200, Body: http.NoBody, Request: req}, nil
+}
+
+// A body net/http fetches again to resend the request is watched as the first was, so a
+// resend's steady progress re-arms the stall bound.
+func TestStorageHopWatchesABodyFetchedToResend(t *testing.T) {
+	inner := &replayingTransport{}
+	hop := &hopBoundTransport{inner: inner, stall: time.Minute, kind: hopUpload}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPut, "https://storage.example/key", bytes.NewReader([]byte("abc")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := hop.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if _, ok := inner.replayed.(*stallSource); !ok {
+		t.Errorf("the resent body is %T, not watched", inner.replayed)
+	}
+}
+
 func TestUploadToStorageThatNeverAnswersIsANetworkTimeout(t *testing.T) {
 	const stall = 300 * time.Millisecond
 	storage := newBlackHole(t, readsAndNeverAnswers)
@@ -238,6 +275,25 @@ func TestUploadToStorageThatNeverAnswersIsANetworkTimeout(t *testing.T) {
 	}
 	if elapsed < stall || elapsed > 10*stall {
 		t.Errorf("took %s; want one stall bound of %s", elapsed, stall)
+	}
+}
+
+// A PUT storage redirected that then stalls names the origin it stalled on, not the first.
+func TestRedirectedUploadTimeoutNamesTheOriginItStalledOn(t *testing.T) {
+	const stall = 300 * time.Millisecond
+	second := newBlackHole(t, readsAndNeverAnswers)
+	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		http.Redirect(w, r, second.url()+"/moved", http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(first.Close)
+	api := reservingServer(t, func() string { return first.URL + "/bucket/key?X-Amz-Signature=" + storageSecret })
+
+	_, err := stallingClient(api.URL, stall).Attachments().Upload(context.Background(), "a.txt", "", strings.NewReader("hello"))
+	assertTimeout(t, err, true, "while waiting for the storage service to answer")
+	host := func(u string) string { return strings.SplitN(strings.TrimPrefix(u, "http://"), "/", 2)[0] }
+	if msg := err.Error(); !strings.Contains(msg, host(second.url())) || strings.Contains(msg, host(first.URL)) {
+		t.Errorf("error %q names the wrong origin; stalled on %s", msg, host(second.url()))
 	}
 }
 

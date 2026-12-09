@@ -969,14 +969,15 @@ async fn an_operation_limit_during_a_partial_write_is_not_retryable() {
 /// the operation limit lapsing in that write stays retryable.
 #[tokio::test]
 async fn an_operation_limit_while_the_destination_takes_no_byte_stays_retryable() {
-    /// Never takes a byte.
-    struct Refusing;
+    /// Never takes a byte; records that it was asked to.
+    struct Refusing(bool);
     impl tokio::io::AsyncWrite for Refusing {
         fn poll_write(
             self: std::pin::Pin<&mut Self>,
             _cx: &mut std::task::Context<'_>,
             _buf: &[u8],
         ) -> std::task::Poll<std::io::Result<usize>> {
+            self.get_mut().0 = true;
             std::task::Poll::Pending
         }
         fn poll_flush(
@@ -996,14 +997,19 @@ async fn an_operation_limit_while_the_destination_takes_no_byte_stays_retryable(
     let storage = raw(answers_slowly(3, Duration::ZERO)).await;
     let hey = redirecting(&storage.url()).await;
 
+    let mut destination = Refusing(false);
     let error = stalling(&hey.uri(), Duration::from_secs(30))
         .operation_timeout(Duration::from_millis(500))
         .build()
         .unwrap()
-        .download_blob(BLOB, &mut Refusing)
+        .download_blob(BLOB, &mut destination)
         .await
         .unwrap_err();
 
+    assert!(
+        destination.0,
+        "the limit lapsed before the destination was asked to write"
+    );
     assert!(error.message().contains("timed out"), "{error}");
     assert!(error.is_retryable(), "{error}");
 }
