@@ -29,6 +29,7 @@ use crate::pagination::Page;
 use crate::route::Route;
 use crate::security::{is_same_origin, require_secure_endpoint_or};
 use crate::services::boxes::BoxKinds;
+use crate::storage::{Hop, STORAGE_CONNECT_TIMEOUT, STORAGE_STALL_TIMEOUT, Storage, Transfer};
 #[cfg(feature = "tracing")]
 use crate::trace::label;
 use crate::trace::{AttemptSpan, OperationSpan};
@@ -96,6 +97,9 @@ pub(crate) struct Shared {
     pub(crate) config: Config,
     pub(crate) base_url: Url,
     pub(crate) http: Arc<dyn HttpClient>,
+    /// Where the storage hops go: a storage client of the SDK's own beside the one it ships,
+    /// or [`Shared::http`] when the caller supplied that.
+    pub(crate) storage: Storage,
     pub(crate) auth: Arc<dyn AuthStrategy>,
     /// Whether [`Shared::auth`] is the SDK's own bearer strategy over a token provider, as
     /// [`ClientBuilder::token_provider`] builds it. Only then is the bearer a signing put on
@@ -284,6 +288,9 @@ pub struct ClientBuilder {
     cache: Option<Arc<dyn ResponseCache>>,
     pub(crate) hooks: Arc<dyn Hooks>,
     operation_timeout: Option<Duration>,
+    /// The storage hops' connect and stall bounds, shortened for a test.
+    #[cfg(test)]
+    storage_bounds: Option<(Duration, Duration)>,
 }
 
 impl ClientBuilder {
@@ -305,6 +312,8 @@ impl ClientBuilder {
             cache: None,
             hooks: Arc::new(NoopHooks),
             operation_timeout: None,
+            #[cfg(test)]
+            storage_bounds: None,
         }
     }
 
@@ -325,9 +334,11 @@ impl ClientBuilder {
     }
 
     /// Replaces the HTTP client every request goes out on, including the attachment bytes
-    /// that go to the storage service. The one supplied must not follow redirects; see
-    /// [`HttpClient`]. The timeout set on the builder is then ignored — a timeout belongs to
-    /// the client that can enforce it.
+    /// that go to the storage service and every hop of a blob read. The one supplied must not
+    /// follow redirects; see [`HttpClient`]. The timeout set on the builder is then ignored —
+    /// a timeout belongs to the client that can enforce it. Its timeouts bound the storage
+    /// hops too, since the SDK cannot see the bytes it takes; the SDK still fails an answer's
+    /// body that stops for two minutes, and a storage hop's wait for its answer past that.
     #[must_use]
     pub fn http_client(mut self, http: impl HttpClient + 'static) -> ClientBuilder {
         self.http = Some(Arc::new(http));
@@ -344,6 +355,12 @@ impl ClientBuilder {
     /// How long the HTTP client the SDK ships gives an answer to arrive. It has no effect on
     /// one supplied with [`ClientBuilder::http_client`]. This bounds one request on the
     /// wire; the whole of an operation is bounded by [`ClientBuilder::operation_timeout`].
+    ///
+    /// It does not bound a storage transfer — the attachment bytes' trip to the storage
+    /// service, or the file a blob read brings back — which is bounded by phase instead, so a
+    /// large file on a slow link still goes: 30 seconds to connect, and two minutes with no
+    /// bytes moving. A blob read's request to HEY keeps this timeout until HEY answers. See
+    /// [`crate::services::attachments::Attachments::upload`] and [`Client::get_blob`].
     #[must_use]
     pub fn timeout(mut self, timeout: Duration) -> ClientBuilder {
         self.timeout = timeout;
@@ -434,6 +451,13 @@ impl ClientBuilder {
         self
     }
 
+    /// Shortens the storage hops' connect and stall bounds, so a test need not wait them out.
+    #[cfg(all(test, feature = "reqwest"))]
+    pub(crate) fn storage_bounds(mut self, connect: Duration, stall: Duration) -> ClientBuilder {
+        self.storage_bounds = Some((connect, stall));
+        self
+    }
+
     /// The client, or a usage error for a builder without credentials, with no timeout, or
     /// with no pages to read.
     pub fn build(self) -> Result<Client, Error> {
@@ -461,6 +485,13 @@ impl ClientBuilder {
                 "operation timeout is too long to keep time by",
             ));
         }
+        #[cfg(test)]
+        let (connect, stall) = self
+            .storage_bounds
+            .unwrap_or((STORAGE_CONNECT_TIMEOUT, STORAGE_STALL_TIMEOUT));
+        #[cfg(not(test))]
+        let (connect, stall) = (STORAGE_CONNECT_TIMEOUT, STORAGE_STALL_TIMEOUT);
+        let storage = Storage::new(self.http.is_some(), self.timeout, connect, stall)?;
         let http = match self.http {
             Some(http) => http,
             None => shipped_http_client(self.timeout)?,
@@ -480,6 +511,7 @@ impl ClientBuilder {
             config: self.config,
             base_url,
             http,
+            storage,
             auth,
             bearer_auth: self.bearer_auth,
             user_agent: self.user_agent,
@@ -549,12 +581,21 @@ impl Client {
         self.shared.max_pages
     }
 
-    /// The HTTP client every request goes out on, for the one request the SDK makes outside
-    /// HEY: the attachment blob that goes to the storage service the direct upload named. It
-    /// shares the connection pool and the settings the caller configured, and carries no
-    /// credentials of its own — those go on per request.
-    pub(crate) fn http(&self) -> &dyn HttpClient {
-        self.shared.http.as_ref()
+    /// Sends one storage hop — the attachment bytes to the storage service the direct upload
+    /// named, or a hop of a blob read — bounded by phase rather than by the client's timeout
+    /// (see the `storage` module): on the storage client the SDK ships beside its own, or on
+    /// the caller's [`HttpClient`] when one was supplied. It carries no credentials of its
+    /// own; those go on per request. The answer's body comes back unread, held to the stall
+    /// bound.
+    pub(crate) async fn send_to_storage(
+        &self,
+        request: Request<Bytes>,
+        hop: &Hop<'_>,
+    ) -> Result<HttpResponse<Body>, Error> {
+        self.shared
+            .storage
+            .send(self.shared.http.as_ref(), request, hop)
+            .await
     }
 
     /// Starts a request for one of the modelled routes. Generated service methods call
@@ -1368,13 +1409,28 @@ impl Client {
     ) -> Result<Received, Error> {
         let mut hops = 0;
         let mut authenticated = !unsigned(operation);
+        // A blob read's hops are storage hops, bounded by phase rather than by the client's
+        // timeout; those to HEY's origin, until a hop leaves it, keep that timeout until HEY
+        // answers.
+        let mut to_hey = true;
         loop {
             let outgoing = (
                 request.method().clone(),
                 request.headers().clone(),
                 request.body().clone(),
             );
-            let mut response = self.shared.http.send(request).await?;
+            let mut response = if operation.storage {
+                let origin = url.origin().ascii_serialization();
+                let hop = Hop {
+                    transfer: Transfer::Download,
+                    to_hey,
+                    origin: &origin,
+                };
+                // Boxed: the storage send is the larger future, and only blob reads take it.
+                Box::pin(self.send_to_storage(request, &hop)).await?
+            } else {
+                self.shared.http.send(request).await?
+            };
             // A hop from https down to plain http is never taken, on any hop of the chain: a
             // 307 or 308 would resend the body in the clear. The 3xx is the answer, an error
             // carrying its status, as for a route that follows no redirect, and its body goes
@@ -1414,6 +1470,7 @@ impl Client {
                     // back on for a hop that returns: from here on nothing is signed.
                     if !is_same_origin(&next, &url) {
                         authenticated = false;
+                        to_hey = false;
                     }
                     request = redirected(outgoing, response.status(), &url, &next)?;
                     url = next;

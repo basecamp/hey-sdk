@@ -49,6 +49,18 @@ impl Client {
 
     /// Reads a file whole. [`Client::download_blob`] writes one out as it arrives instead,
     /// for a file too large to want in memory.
+    ///
+    /// A blob read is bounded wherever no bytes move, never as a whole, so a large file on a
+    /// slow link still arrives; [`crate::ClientBuilder::timeout`] does not cap it. The request
+    /// to HEY keeps that timeout until HEY answers. A hop to the storage service HEY
+    /// redirects to gets 30 seconds to connect (the TCP dial, the TLS handshake and any
+    /// proxy's CONNECT together) and two minutes without a byte moving before it answers; and
+    /// the file, from either, two minutes between bytes. On an [`crate::http::HttpClient`] of
+    /// the caller's own, its timeouts bound the sends and the SDK bounds the file between
+    /// bytes, and a storage hop's wait for its answer. A bound lapsing is a retryable
+    /// [`crate::ErrorCode::Network`] error naming the phase; one before the answer is resent
+    /// like any network failure. [`crate::ClientBuilder::operation_timeout`] still bounds the
+    /// whole read.
     pub async fn get_blob(&self, path: &str) -> Result<Response, Error> {
         self.execute(self.blob(path)?).await
     }
@@ -56,6 +68,11 @@ impl Client {
     /// Writes a file to `destination` as it arrives, and answers how many bytes went and
     /// what headers came with them. Nothing is read into memory, and nothing is resent:
     /// once bytes are on their way to the destination a second attempt would double them.
+    ///
+    /// It is bounded as [`Client::get_blob`] is: by phase, never as a whole, so a large file
+    /// on a slow link still arrives. Time the destination spends taking bytes is not counted.
+    /// A stall in the file fails the download as a [`crate::ErrorCode::Network`] error naming
+    /// the phase, retryable only while no byte has reached the destination.
     pub async fn download_blob(
         &self,
         path: &str,
@@ -70,7 +87,14 @@ impl Client {
         let written = self
             .within_deadline(deadline, async {
                 let mut written = 0;
-                while let Some(chunk) = body.chunk().await? {
+                // Once bytes are at the destination, the failure is not one to send again.
+                while let Some(chunk) = body.chunk().await.map_err(|error| {
+                    if written > 0 {
+                        error.not_retryable()
+                    } else {
+                        error
+                    }
+                })? {
                     destination
                         .write_all(&chunk)
                         .await
@@ -215,6 +239,7 @@ impl Client {
             return Err(Error::usage("a blob URL must start on the HEY origin"));
         }
         operation.accept("*/*").no_cache();
+        operation.storage = true;
         Ok(operation)
     }
 

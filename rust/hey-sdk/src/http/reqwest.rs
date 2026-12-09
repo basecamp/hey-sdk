@@ -56,18 +56,22 @@ impl HttpClient for ReqwestClient {
     async fn send(&self, request: Request<Bytes>) -> Result<Response<Body>, Error> {
         let request = reqwest::Request::try_from(request).map_err(network)?;
         let answered = self.http.execute(request).await.map_err(network)?;
-
-        let status = answered.status();
-        let version = answered.version();
-        let headers = answered.headers().clone();
-        let content_length = answered.content_length();
-
-        let mut response = Response::new(Body::from_stream(chunks(answered), content_length));
-        *response.status_mut() = status;
-        *response.version_mut() = version;
-        *response.headers_mut() = headers;
-        Ok(response)
+        Ok(response(answered))
     }
+}
+
+/// reqwest's answer as the SDK's, its body still unread.
+pub(crate) fn response(answered: reqwest::Response) -> Response<Body> {
+    let status = answered.status();
+    let version = answered.version();
+    let headers = answered.headers().clone();
+    let content_length = answered.content_length();
+
+    let mut response = Response::new(Body::from_stream(chunks(answered), content_length));
+    *response.status_mut() = status;
+    *response.version_mut() = version;
+    *response.headers_mut() = headers;
+    response
 }
 
 /// The body a chunk at a time: reqwest hands it out with `chunk()`, so the stream is that
@@ -84,6 +88,6 @@ fn chunks(response: reqwest::Response) -> impl stream::Stream<Item = Result<Byte
 
 /// A transport failure as the SDK's network error, less the URL reqwest writes into its
 /// own message: the failure ends up in logs and hints, and the URL carries the query.
-fn network(error: reqwest::Error) -> Error {
+pub(crate) fn network(error: reqwest::Error) -> Error {
     Error::network(error.without_url())
 }

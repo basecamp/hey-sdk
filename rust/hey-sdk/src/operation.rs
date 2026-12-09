@@ -41,6 +41,9 @@ pub struct Operation {
     /// One request inside another operation rather than an operation of its own. See
     /// [`Operation::quiet`].
     pub(crate) quiet: bool,
+    /// A blob read: its hops are storage hops, bounded by phase rather than by the client's
+    /// timeout. Only [`crate::Client::get_blob`] and [`crate::Client::download_blob`] set it.
+    pub(crate) storage: bool,
 }
 
 #[derive(Clone)]
@@ -114,6 +117,7 @@ impl Operation {
             capture_redirects: false,
             takes_refused_redirect: false,
             quiet: false,
+            storage: false,
         }
     }
 
@@ -147,6 +151,7 @@ impl Operation {
             capture_redirects: false,
             takes_refused_redirect: false,
             quiet: false,
+            storage: false,
         }
     }
 

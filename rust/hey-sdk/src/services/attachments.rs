@@ -15,6 +15,7 @@ use crate::generated::types::{
 use crate::http::header::AUTHORIZATION;
 use crate::http::{HeaderMap, HeaderName, HeaderValue, Method, Request};
 use crate::security::require_secure_endpoint_or;
+use crate::storage::{Hop, Transfer};
 
 pub use crate::generated::services::attachments::*;
 
@@ -27,6 +28,17 @@ impl Attachments<'_> {
     ///
     /// Empty content is an empty attachment rather than a mistake, so only a missing
     /// filename is refused.
+    ///
+    /// The bytes' trip to the storage service is bounded wherever no bytes move, never as a
+    /// whole, so a large file on a slow link still goes; [`crate::ClientBuilder::timeout`]
+    /// bounds the reservation and not the upload. On the HTTP client the SDK ships, the PUT
+    /// gets 30 seconds to connect (the TCP dial, the TLS handshake and any proxy's CONNECT
+    /// together), and fails once two minutes pass with the transport taking none of the
+    /// file, or with no answer once it has all gone. On an [`crate::http::HttpClient`] of the
+    /// caller's own, its timeouts bound the PUT, since the SDK cannot see the bytes it takes.
+    /// A bound lapsing is a retryable [`crate::ErrorCode::Network`] error naming the phase,
+    /// and the PUT is not sent again. [`crate::ClientBuilder::operation_timeout`] still bounds
+    /// the whole upload.
     pub async fn upload(
         &self,
         filename: &str,
@@ -82,13 +94,15 @@ fn reserved(upload: DirectUpload) -> Result<DirectUpload, Error> {
 /// authenticates itself and takes exactly the headers HEY named — including any
 /// `Authorization` the storage service wants, which is why the HEY credentials must not
 /// ride along. Going through [`crate::Client::execute`] would attach them, so the request
-/// is built here and sent on the client's own [`crate::http::HttpClient`], which carries
-/// the connection pool, the timeout and whatever else the caller configured.
+/// is built here and sent as a storage hop ([`Client::send_to_storage`]): bounded by phase
+/// rather than by the client's timeout, on the storage client the SDK ships beside its own,
+/// or on the caller's [`crate::http::HttpClient`] when one was supplied. It is sent once.
 ///
-/// A storage service answers a failure with a document of its own, and that is all this
-/// reads: the answer is held to [`MAX_RESPONSE_BODY_BYTES`] so a service saying too much
-/// cannot be what runs the caller out of memory. The error carries its status alone, never
-/// the document, which can echo the signature it refused.
+/// The status is the answer: a 2xx means the bytes are stored. The body after it is read to
+/// its end under [`MAX_RESPONSE_BODY_BYTES`] and the stall bound, so the connection goes
+/// back to the pool, and a body that stalls or says too much changes nothing about the
+/// status. The error carries its status alone, never the document, which can echo the
+/// signature it refused.
 async fn store(client: &Client, target: &DirectUploadTarget, content: Bytes) -> Result<(), Error> {
     let url = Url::parse(&target.url)?;
     require_secure_endpoint_or(&url, client.plain_http_to())
@@ -103,21 +117,26 @@ async fn store(client: &Client, target: &DirectUploadTarget, content: Bytes) -> 
         .body(content)
         .map_err(Error::from_std)?;
     *request.headers_mut() = storage_headers(target)?;
+    let hop = Hop {
+        transfer: Transfer::Upload,
+        to_hey: false,
+        origin: &named,
+    };
     // The storage service's answer is held to the operation's deadline like HEY's own.
-    // The answer is read to its end, under the cap, so the connection goes back to the pool.
-    let (status, headers, _answer) = client
+    let (status, headers) = client
         .within_deadline(client.deadline(), async {
-            let answered = client.http().send(request).await?;
+            let answered = client.send_to_storage(request, &hop).await?;
             let status = answered.status();
             let headers = answered.headers().clone();
-            let body = read_body(
+            // Read only to free the connection: the status has already said how it went.
+            let _drained = read_body(
                 answered.into_body(),
                 MAX_RESPONSE_BODY_BYTES,
                 &Method::PUT,
                 &named,
             )
-            .await?;
-            Ok((status, headers, body))
+            .await;
+            Ok((status, headers))
         })
         .await?;
     if status.is_success() {
