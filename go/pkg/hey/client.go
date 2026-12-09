@@ -294,8 +294,10 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 		}
 		// A hop off the origin goes on a transport the SDK builds even with no transport
 		// set: the client's default is http.DefaultTransport, which a process may have
-		// replaced with one that adds a credential of its own.
-		strip.offOrigin = newStorageTransport()
+		// replaced with one that adds a credential of its own. A storage transfer's hop
+		// goes on the storage transport; any other on the default one.
+		strip.offOrigin = newDefaultTransport()
+		strip.storage = newStorageTransport()
 		supplied.Transport = strip
 		c.httpClient = &supplied
 	} else {
@@ -311,11 +313,14 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 			base = &bodyLimitTransport{inner: base, limit: c.httpOpts.responseBodyLimit(), apiOrigin: c.cfg.BaseURL}
 			return &loggingTransport{inner: base, client: c}
 		}
-		// WithTransport's transport carries API requests alone; a chain off the origin
-		// goes on the SDK's own storage transport, under the same cap, logging and hooks.
-		strip := &credentialStrippingTransport{offOrigin: layered(newStorageTransport())}
+		// A storage transfer's hop off the origin goes on the SDK's storage transport, under
+		// the same cap, logging and hooks; any other keeps the transport it went on before.
+		strip := &credentialStrippingTransport{storage: layered(newStorageTransport())}
 		if callerTransport {
+			// WithTransport's transport carries API requests alone; a chain off the
+			// origin goes on the SDK's own, under the same cap, logging and hooks.
 			strip.inner = layered(c.httpOpts.Transport)
+			strip.offOrigin = layered(newDefaultTransport())
 		} else {
 			strip.inner = layered(newDefaultTransport())
 		}
@@ -423,7 +428,8 @@ func redirectPolicy(next func(req *http.Request, via []*http.Request) error, cal
 // render. Under a transport of the caller's, which may add a credential the strip
 // cannot see, an API request's hop off the origin is refused too; a storage hop (a
 // request the hooks see projected, as a blob download is) is followed on the SDK's own
-// transport instead (credentialStrippingTransport.offOrigin).
+// transport instead (credentialStrippingTransport.offOrigin, or its storage transport for a
+// storage transfer).
 func hopAllowed(req *http.Request, via []*http.Request, callerTransport bool) bool {
 	previous := via[len(via)-1].URL
 	scheme := strings.ToLower(req.URL.Scheme)
@@ -732,8 +738,9 @@ func (c *Client) GetHTML(ctx context.Context, path string) (*Response, error) {
 // the response cache. It buffers up to MaxResponseBodyBytes; DownloadBlob streams
 // files of any size. Redirects may leave the HEY origin, and the HTTP client strips
 // authorization before following them. It is bounded as DownloadBlob is, by phase and
-// never as a whole; a stall in the body fails it as a retryable CodeNetwork error that
-// is not resent.
+// never as a whole. A stall before the body's first byte is resent like any network
+// failure; one after bytes have come fails it as a retryable CodeNetwork error that is
+// not resent.
 func (c *Client) GetBlob(ctx context.Context, path string) (*Response, error) {
 	resolvedURL, err := c.blobURL(path)
 	if err != nil {
@@ -1295,7 +1302,7 @@ func (c *Client) singleRequest(ctx context.Context, method, url string, body any
 	if err != nil {
 		// A bound ended the hop before its answer: nothing reached the caller, and the
 		// read is resent like any network failure.
-		if bound := storageTimeout(err, projectURL(failedURL(err, req), false), true); bound != nil {
+		if bound := storageTimeout(err, func() string { return projectURL(failedURL(err, req), false) }, true); bound != nil {
 			return nil, bound
 		}
 		return nil, networkError(err, hopOrigin(c.trustedOrigin(ctx), req, err))
@@ -1344,10 +1351,15 @@ func (c *Client) singleRequest(ctx context.Context, method, url string, body any
 		if destination := streamDestinationFromContext(ctx); destination != nil {
 			destination.written, err = io.Copy(watchedSink(resp.Body, destination.writer), resp.Body)
 			if err != nil {
-				// Bytes may already be with the caller, so a stall here is not resent, by
-				// the retry loop (which resends only an *Error it is handed bare) or by
-				// a caller reading Retryable.
-				if bound := storageTimeout(err, projectURL(resp.Request.URL.String(), false), false); bound != nil {
+				// A stall before any byte reached the destination left the caller nothing:
+				// the read is resent like any network failure, the retry loop resending an
+				// *Error it is handed bare. Once bytes have reached it, a stall is not
+				// resent, by the retry loop or by a caller reading Retryable.
+				nothingWritten := destination.written == 0
+				if bound := storageTimeout(err, func() string { return projectURL(answeredURL(resp, req), false) }, nothingWritten); bound != nil {
+					if nothingWritten {
+						return nil, bound
+					}
 					err = bound
 				}
 				return nil, fmt.Errorf("stream response: %w", err)
@@ -1356,9 +1368,13 @@ func (c *Client) singleRequest(ctx context.Context, method, url string, body any
 		}
 		respBody, err := limitedReadAll(resp.Body, c.bufferBound(req))
 		if err != nil {
-			// Nothing reached the caller, but a stall mid-body is not resent here, as no
-			// failed read of a body is.
-			if bound := storageTimeout(err, projectURL(resp.Request.URL.String(), false), true); bound != nil {
+			// A stall before the body's first byte is resent like any network failure, as
+			// DownloadBlob's is. One after bytes have come is not resent here, as no failed
+			// read of a body is.
+			if bound := storageTimeout(err, func() string { return projectURL(answeredURL(resp, req), false) }, true); bound != nil {
+				if bodyDelivered(resp.Body) == 0 {
+					return nil, bound
+				}
 				err = bound
 			}
 			readErr := fmt.Errorf("failed to read response: %w", err)

@@ -589,3 +589,320 @@ func TestBlobDownloadSlowDestinationIsNotAStall(t *testing.T) {
 		t.Fatalf("a slow destination was taken for a stall: %d, %v", written, err)
 	}
 }
+
+// answeringTransport is a caller's transport that answers every request itself, counting
+// them, as a test double or a custom RoundTripper may: with no Request on the response,
+// and the body it chooses, nil included.
+type answeringTransport struct {
+	sends  atomic.Int32
+	answer func(*http.Request) *http.Response
+}
+
+func (a *answeringTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	a.sends.Add(1)
+	return a.answer(req), nil
+}
+
+// failingBody fails its first read.
+type failingBody struct{}
+
+func (failingBody) Read([]byte) (int, error) { return 0, errors.New("connection reset mid-body") }
+func (failingBody) Close() error             { return nil }
+
+// silentBody delivers nothing until the request it answers ends, then fails as a body on a
+// cancelled connection does.
+type silentBody struct{ ctx context.Context }
+
+func (b silentBody) Read([]byte) (int, error) {
+	<-b.ctx.Done()
+	return 0, b.ctx.Err()
+}
+func (silentBody) Close() error { return nil }
+
+// withoutPanic runs f, failing the test rather than the binary when it panics.
+func withoutPanic(t *testing.T, f func()) {
+	t.Helper()
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("panicked: %v", r)
+		}
+	}()
+	f()
+}
+
+// within runs f, failing the test when it is still running after d: a hop nothing bounds
+// is a hang, and the test has to end to report it.
+func within(t *testing.T, d time.Duration, f func() error) error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				done <- fmt.Errorf("panicked: %v", r)
+			}
+		}()
+		done <- f()
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(d):
+		t.Fatalf("still running after %s: nothing bounded the hop", d)
+		return nil
+	}
+}
+
+// A caller's transport may hand back a response with no Request, which
+// net/http leaves as it is. A failed body read on an ordinary API request must not read
+// the URL off it.
+func TestAFailedBodyReadOfAResponseWithNoRequestIsAnError(t *testing.T) {
+	transport := &answeringTransport{answer: func(*http.Request) *http.Response {
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}}, Body: failingBody{}}
+	}}
+	client := NewClient(&Config{BaseURL: "https://hey.example.com"}, &StaticTokenProvider{Token: "test-token"},
+		WithMaxRetries(0), WithTransport(transport))
+	withoutPanic(t, func() {
+		if _, err := client.Get(context.Background(), "/topics.json"); err == nil || !strings.Contains(err.Error(), "connection reset mid-body") {
+			t.Errorf("err = %v; want the body's failure", err)
+		}
+	})
+}
+
+// A caller's transport may answer with a nil Body, which net/http turns into an
+// empty one only once the transport chain returns; the hop's watchdog must not wrap it.
+func TestABlobReadAnsweredWithANilBodyIsEmpty(t *testing.T) {
+	transport := &answeringTransport{answer: func(*http.Request) *http.Response {
+		return &http.Response{StatusCode: http.StatusNoContent, Header: http.Header{}}
+	}}
+	client := NewClient(&Config{BaseURL: "https://hey.example.com"}, &StaticTokenProvider{Token: "test-token"},
+		WithMaxRetries(0), WithTransport(transport))
+	withoutPanic(t, func() {
+		if _, err := client.GetBlob(context.Background(), "/rails/active_storage/blobs/proxy/a/f.bin"); err != nil {
+			t.Errorf("GetBlob: %v", err)
+		}
+		var destination bytes.Buffer
+		if written, _, err := client.DownloadBlob(context.Background(), "/rails/active_storage/blobs/proxy/a/f.bin", &destination); err != nil || written != 0 {
+			t.Errorf("DownloadBlob = %d, %v; want nothing, no error", written, err)
+		}
+	})
+}
+
+// A stall on a response with no Request names the origin the request went to.
+func TestABlobStallOnAResponseWithNoRequestNamesTheRequestedOrigin(t *testing.T) {
+	transport := &answeringTransport{answer: func(req *http.Request) *http.Response {
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, ContentLength: -1, Body: silentBody{ctx: req.Context()}}
+	}}
+	client := NewClient(&Config{BaseURL: "https://hey.example.com"}, &StaticTokenProvider{Token: "test-token"},
+		WithMaxRetries(0), WithTransport(transport))
+	client.storageStall = 200 * time.Millisecond
+	for name, read := range map[string]func() error{
+		"GetBlob": func() error {
+			_, err := client.GetBlob(context.Background(), "/rails/active_storage/blobs/proxy/a/f.bin")
+			return err
+		},
+		"DownloadBlob": func() error {
+			_, _, err := client.DownloadBlob(context.Background(), "/rails/active_storage/blobs/proxy/a/f.bin", io.Discard)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			withoutPanic(t, func() {
+				err := within(t, 10*time.Second, read)
+				assertTimeout(t, err, true, "while receiving the file")
+				if e := asSDKError(t, err); !strings.Contains(e.Hint, "https://hey.example.com") {
+					t.Errorf("hint %q doesn't name the origin asked", e.Hint)
+				}
+			})
+		})
+	}
+}
+
+// A hook may hand the chain beneath it a context of its own. The hop's watchdog
+// still bounds it: a silent storage service fails in the phase it went silent in rather
+// than holding the transfer for ever (the client has no timeout over a storage hop).
+func TestAStorageHopIsBoundedWhenAHookReplacesTheContext(t *testing.T) {
+	for name, hooks := range map[string]Hooks{
+		"fresh context":  freshContextHooks{},
+		"without cancel": uncancellingHooks{},
+	} {
+		t.Run(name, func(t *testing.T) { testStorageHopBoundedUnder(t, hooks) })
+	}
+}
+
+// uncancellingHooks hands every request its context with the cancellation taken off, values
+// kept, as a hook detaching its work from the caller's lifetime might.
+type uncancellingHooks struct{ NoopHooks }
+
+func (uncancellingHooks) OnRequestStart(ctx context.Context, _ RequestInfo) context.Context {
+	return context.WithoutCancel(ctx)
+}
+
+func testStorageHopBoundedUnder(t *testing.T, hooks Hooks) {
+	const stall = 300 * time.Millisecond
+	storage := newBlackHole(t, readsAndNeverAnswers)
+
+	t.Run("upload", func(t *testing.T) {
+		api := reservingServer(t, storage.url)
+		client := stallingClient(api.URL, stall, WithHooks(hooks))
+		err := within(t, 20*stall, func() error {
+			_, err := client.Attachments().Upload(context.Background(), "a.txt", "", strings.NewReader("hello"))
+			return err
+		})
+		assertTimeout(t, err, true, "while waiting for the storage service to answer")
+	})
+	t.Run("blob redirect", func(t *testing.T) {
+		api, _ := blobRedirectServer(t, storage.url)
+		client := stallingClient(api.URL, stall, WithHooks(hooks))
+		err := within(t, 20*stall, func() error {
+			_, _, err := client.DownloadBlob(context.Background(), "/rails/active_storage/blobs/redirect/a/f.bin", io.Discard)
+			return err
+		})
+		assertTimeout(t, err, true, "while waiting for the storage service to answer")
+	})
+}
+
+// dialRecorder is http.DefaultTransport replaced by one whose dialer records every address
+// it dials, as a process routing through a dialer of its own would.
+type dialRecorder struct {
+	mu    sync.Mutex
+	addrs []string
+}
+
+func (d *dialRecorder) dialed(addr string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for _, a := range d.addrs {
+		if a == addr {
+			return true
+		}
+	}
+	return false
+}
+
+func replaceDefaultTransportDialer(t *testing.T) *dialRecorder {
+	t.Helper()
+	recorder := &dialRecorder{}
+	original := http.DefaultTransport
+	replaced := original.(*http.Transport).Clone()
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	replaced.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		recorder.mu.Lock()
+		recorder.addrs = append(recorder.addrs, addr)
+		recorder.mu.Unlock()
+		return dialer.DialContext(ctx, network, addr)
+	}
+	http.DefaultTransport = replaced
+	t.Cleanup(func() { http.DefaultTransport = original })
+	return recorder
+}
+
+// Only a storage transfer goes on the storage transport. An ordinary API
+// request's hop off the origin, where the SDK follows one, keeps the transport it went on
+// before, dialer and all; the upload's PUT and a blob read's storage hop go on the storage
+// transport.
+func TestOnlyStorageTransfersGoOnTheStorageTransport(t *testing.T) {
+	for name, opts := range map[string][]ClientOption{
+		"built client":   nil,
+		"WithHTTPClient": {WithHTTPClient(&http.Client{})},
+	} {
+		t.Run(name, func(t *testing.T) {
+			recorder := replaceDefaultTransportDialer(t)
+			elsewhere := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, "{}")
+			}))
+			t.Cleanup(elsewhere.Close)
+			storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.Copy(io.Discard, r.Body)
+				_, _ = io.WriteString(w, "bytes")
+			}))
+			t.Cleanup(storage.Close)
+			hey := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case strings.HasPrefix(r.URL.Path, "/rails/active_storage/blobs/"):
+					http.Redirect(w, r, storage.URL+"/blob?signature="+storageSecret, http.StatusFound)
+				case r.URL.Path == "/moved.json":
+					http.Redirect(w, r, elsewhere.URL+"/moved.json", http.StatusFound)
+				default:
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = fmt.Fprintf(w, `{"signed_id":"signed","attachable_sgid":"sgid","direct_upload":{"url":%q,"headers":{}}}`, storage.URL+"/put?signature="+storageSecret)
+				}
+			}))
+			t.Cleanup(hey.Close)
+
+			client := NewClient(&Config{BaseURL: hey.URL}, &StaticTokenProvider{Token: "test-token"},
+				append([]ClientOption{WithMaxRetries(0)}, opts...)...)
+			if _, err := client.Get(context.Background(), "/moved.json"); err != nil {
+				t.Fatalf("Get: %v", err)
+			}
+			if !recorder.dialed(mustHost(t, elsewhere.URL)) {
+				t.Errorf("an API request's hop off the origin left the transport it went on before")
+			}
+			if _, err := client.GetBlob(context.Background(), "/rails/active_storage/blobs/redirect/a/f.bin"); err != nil {
+				t.Fatalf("GetBlob: %v", err)
+			}
+			if _, err := client.Attachments().Upload(context.Background(), "a.txt", "", strings.NewReader("hello")); err != nil {
+				t.Fatalf("Upload: %v", err)
+			}
+			if recorder.dialed(mustHost(t, storage.URL)) {
+				t.Errorf("a storage transfer went on the API's transport, not the storage transport")
+			}
+		})
+	}
+}
+
+// answersHeadersThenSilence sends a success status and headers for a body it never sends.
+func answersHeadersThenSilence(conn net.Conn) {
+	if _, err := http.ReadRequest(bufio.NewReader(conn)); err != nil {
+		return
+	}
+	_, _ = io.WriteString(conn, "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n")
+}
+
+// A stall before the body's first byte left nothing with the caller, so the
+// read is resent like any network failure, by DownloadBlob and GetBlob alike.
+func TestABlobStallBeforeTheFirstByteIsResent(t *testing.T) {
+	const stall = 300 * time.Millisecond
+	for name, read := range map[string]func(*Client) error{
+		"DownloadBlob": func(c *Client) error {
+			var destination bytes.Buffer
+			written, _, err := c.DownloadBlob(context.Background(), "/rails/active_storage/blobs/redirect/a/f.bin", &destination)
+			if written != 0 || destination.Len() != 0 {
+				t.Errorf("wrote %d bytes; want none", written)
+			}
+			return err
+		},
+		"GetBlob": func(c *Client) error {
+			_, err := c.GetBlob(context.Background(), "/rails/active_storage/blobs/redirect/a/f.bin")
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			storage := newBlackHole(t, answersHeadersThenSilence)
+			api, reads := blobRedirectServer(t, storage.url)
+			err := read(stallingClient(api.URL, stall, WithMaxRetries(1)))
+			assertTimeout(t, err, true, "while receiving the file")
+			if n, r := storage.accepted.Load(), reads.Load(); n != 2 || r != 2 {
+				t.Errorf("%d storage connections, %d reads; want 2 of each: nothing reached the caller, so the read is resent", n, r)
+			}
+		})
+	}
+}
+
+// Once bytes have come, a stall is not resent, by GetBlob as by DownloadBlob.
+func TestGetBlobStallAfterProgressIsNotResent(t *testing.T) {
+	const stall = 300 * time.Millisecond
+	storage := newBlackHole(t, func(conn net.Conn) {
+		if _, err := http.ReadRequest(bufio.NewReader(conn)); err != nil {
+			return
+		}
+		_, _ = io.WriteString(conn, "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nabc")
+	})
+	api, reads := blobRedirectServer(t, storage.url)
+
+	_, err := stallingClient(api.URL, stall, WithMaxRetries(2)).GetBlob(context.Background(), "/rails/active_storage/blobs/redirect/a/f.bin")
+	assertTimeout(t, err, true, "while receiving the file")
+	if r := reads.Load(); r != 1 {
+		t.Errorf("%d reads; want 1: bytes had come, so nothing is resent", r)
+	}
+}

@@ -311,17 +311,19 @@ func (s *stallSource) Close() error { return s.rc.Close() }
 
 // hopBody is the answer's body: every byte it delivers is progress, a read the watchdog
 // ended fails with the bound that ended it rather than as a cancellation, and closing it
-// ends the watchdog.
+// ends the watchdog. delivered counts the bytes it has handed the reader.
 type hopBody struct {
-	rc   io.ReadCloser
-	hop  context.Context
-	w    *hopWatchdog
-	once sync.Once
+	rc        io.ReadCloser
+	hop       context.Context
+	w         *hopWatchdog
+	once      sync.Once
+	delivered int64
 }
 
 func (b *hopBody) Read(p []byte) (int, error) {
 	n, err := b.rc.Read(p)
 	if n > 0 {
+		b.delivered += int64(n)
 		b.w.progress()
 	}
 	if err != nil && !errors.Is(err, io.EOF) {
@@ -382,7 +384,8 @@ func (t *hopBoundTransport) RoundTrip(req *http.Request) (*http.Response, error)
 		GotConn:      func(httptrace.GotConnInfo) { watchdog.enter(phaseSending) },
 		WroteRequest: func(httptrace.WroteRequestInfo) { watchdog.enter(phaseAwaiting) },
 	}
-	sent := req.WithContext(httptrace.WithClientTrace(hop, trace))
+	binding := &hopBinding{hop: hop, trace: trace}
+	sent := req.WithContext(context.WithValue(httptrace.WithClientTrace(hop, trace), hopBindingKey{}, binding))
 	if req.Body != nil && req.Body != http.NoBody {
 		sent.Body = &stallSource{rc: req.Body, w: watchdog}
 	}
@@ -404,15 +407,58 @@ func (t *hopBoundTransport) RoundTrip(req *http.Request) (*http.Response, error)
 		return nil, err
 	}
 	watchdog.enter(phaseReceiving)
+	if resp.Body == nil {
+		// A transport of the caller's may answer with no body at all, which net/http
+		// makes empty only once this returns: there is nothing to watch.
+		watchdog.stop()
+		return resp, nil
+	}
 	resp.Body = &hopBody{rc: resp.Body, hop: hop, w: watchdog}
 	return resp, nil
 }
 
-// storageTransferKey marks a blob read, whose hops go on storageClient.
+// hopBindingKey carries a hop's hopBinding on the request the watchdog sends.
+type hopBindingKey struct{}
+
+// hopBinding is what ties a request to its hop's watchdog: the hop's context, which the
+// watchdog cancels, and the trace that reports the hop's phases.
+type hopBinding struct {
+	hop   context.Context
+	trace *httptrace.ClientTrace
+}
+
+// keepHop is the context a request whose context was sent is to go on beneath a hook that
+// handed back replaced: replaced itself, still bound to the hop's watchdog. A hook may
+// return a context of its own (loggingTransport): a fresh one carries neither the hop's
+// cancellation nor its trace, and one with the cancellation taken off
+// (context.WithoutCancel) carries the trace alone, either leaving a silent storage service
+// unbounded under a client with no timeout. The replacement stays the hook's, and is
+// ended with the hop whatever it carries; the trace goes back on only where it is gone,
+// so the phases are not reported twice.
+func keepHop(sent, replaced context.Context) context.Context {
+	binding, _ := sent.Value(hopBindingKey{}).(*hopBinding)
+	if binding == nil {
+		return replaced
+	}
+	bound, cancel := context.WithCancelCause(replaced)
+	// The watchdog always ends the hop's context, when the hop fails or its body closes,
+	// so this runs, and releases bound, once the hop is over.
+	context.AfterFunc(binding.hop, func() { cancel(context.Cause(binding.hop)) })
+	if replaced.Value(hopBindingKey{}) == binding {
+		return bound
+	}
+	bound = httptrace.WithClientTrace(bound, binding.trace)
+	return context.WithValue(bound, hopBindingKey{}, binding)
+}
+
+// storageTransferKey marks a storage transfer: a blob read, whose hops go on storageClient,
+// or the attachment upload's PUT.
 type storageTransferKey struct{}
 
-// markStorageTransfer marks ctx as a blob read: a transfer of a file, which may come from
-// HEY or the storage service it redirects to, bounded by phase rather than as a whole.
+// markStorageTransfer marks ctx as a storage transfer, bounded by phase rather than as a
+// whole: a blob read, a file which may come from HEY or the storage service it redirects
+// to, or the attachment upload's PUT. Its hops off HEY's origin go on the storage
+// transport (credentialStrippingTransport.storage).
 func markStorageTransfer(ctx context.Context) context.Context {
 	return context.WithValue(ctx, storageTransferKey{}, true)
 }
@@ -443,9 +489,19 @@ func (c *Client) storageStallLimit() time.Duration {
 	return storageStallTimeout
 }
 
+// bodyDelivered is how many bytes body, a hop's answer, has handed its reader; 0 for a
+// body the watchdog does not watch.
+func bodyDelivered(body io.ReadCloser) int64 {
+	if b, ok := body.(*hopBody); ok {
+		return b.delivered
+	}
+	return 0
+}
+
 // storageTimeout is the network error for a storage transfer a bound ended, built from the
-// bound alone, or nil when none did. origin is what the error names the far end by.
-func storageTimeout(err error, origin string, retryable bool) *Error {
+// bound alone, or nil when none did. origin is what the error names the far end by, asked
+// only once the error is known to be a bound's.
+func storageTimeout(err error, origin func() string, retryable bool) *Error {
 	var bound *storageTimeoutError
 	if !errors.As(err, &bound) {
 		return nil
@@ -457,10 +513,20 @@ func storageTimeout(err error, origin string, retryable bool) *Error {
 	return &Error{
 		Code:      CodeNetwork,
 		Message:   "Network timeout",
-		Hint:      what + origin + " " + bound.Error(),
+		Hint:      what + origin() + " " + bound.Error(),
 		Retryable: retryable,
 		Cause:     bound,
 	}
+}
+
+// answeredURL is the URL resp answers, as its origin is named: the hop's, after a
+// redirect. A transport of the caller's may leave resp.Request unset, which net/http
+// does not fill in; the request sent stands in for it.
+func answeredURL(resp *http.Response, req *http.Request) string {
+	if resp != nil && resp.Request != nil && resp.Request.URL != nil {
+		return resp.Request.URL.String()
+	}
+	return req.URL.String()
 }
 
 // failedURL is the URL a failed request failed on: the hop's, after a redirect.

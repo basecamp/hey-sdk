@@ -324,9 +324,14 @@ func noteSigning(req *http.Request, signedUnder generation, signedWith string) {
 // sends (an oauth2.Transport sets Authorization on every request), beneath this strip and
 // out of its reach. The SDK builds offOrigin, so nothing it sends carries more than the
 // strip left.
+//
+// storage, when set, is the transport a storage transfer's chain (the attachment upload's
+// PUT, a blob read's hop to storage: markStorageTransfer) goes on off the origin instead,
+// with the storage hops' connect and TLS bounds; every other chain keeps inner or offOrigin.
 type credentialStrippingTransport struct {
 	inner     http.RoundTripper
 	offOrigin http.RoundTripper
+	storage   http.RoundTripper
 }
 
 // RoundTrip sends the request as it is unless the chain it belongs to has left the origin,
@@ -347,6 +352,9 @@ func (t *credentialStrippingTransport) RoundTrip(req *http.Request) (*http.Respo
 	next := t.inner
 	if t.offOrigin != nil {
 		next = t.offOrigin
+	}
+	if t.storage != nil && isStorageTransfer(req.Context()) {
+		next = t.storage
 	}
 	resp, err := next.RoundTrip(stripped)
 	if resp != nil {
@@ -400,7 +408,9 @@ func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	}
 	startTime := time.Now()
 
-	req = req.WithContext(hookCtx)
+	// The chain beneath goes on the hook's context, still bound to a storage hop's
+	// watchdog when the hook replaced the one the watchdog set.
+	req = req.WithContext(keepHop(req.Context(), hookCtx))
 
 	var result RequestResult
 	defer func() {

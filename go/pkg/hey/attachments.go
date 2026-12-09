@@ -116,7 +116,7 @@ func (s *AttachmentsService) Upload(ctx context.Context, filename, contentType s
 	// the HEY origin from its first byte, so it starts as a chain that already has: it
 	// carries none of HEY's credentials and goes on a transport the SDK builds, never one
 	// of the caller's, which could add its own.
-	ctx, state := contextWithRedirectState(markProjectedRequest(ctx))
+	ctx, state := contextWithRedirectState(markStorageTransfer(markProjectedRequest(ctx)))
 	state.unauthenticated = true
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, upload.DirectUpload.Url, content)
 	if err != nil {
@@ -133,7 +133,7 @@ func (s *AttachmentsService) Upload(ctx context.Context, filename, contentType s
 	// and, like one, it is not resent here.
 	resp, err := s.client.storageClient(hopUpload).Do(req)
 	if err != nil {
-		if bound := storageTimeout(err, projectURL(upload.DirectUpload.Url, false), true); bound != nil {
+		if bound := storageTimeout(err, func() string { return projectURL(upload.DirectUpload.Url, false) }, true); bound != nil {
 			return nil, bound
 		}
 		return nil, ErrNetwork(err)
