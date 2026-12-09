@@ -1,6 +1,7 @@
 package hey
 
 import (
+	"reflect"
 	"testing"
 )
 
@@ -141,6 +142,26 @@ func TestRouterMatchPath(t *testing.T) {
 				t.Errorf("Resource = %q, want %q", m.Resource, tt.wantRsrc)
 			}
 		})
+	}
+}
+
+func TestRouterMatchPathMergesReadAndWrite(t *testing.T) {
+	r := DefaultRouter()
+
+	for path, want := range map[string]map[string]string{
+		"/contacts/42/user":          {"GET": "GetContactUser", "PUT": "UpdateContactUser"},
+		"/my/users/3/auto_responder": {"GET": "GetAutoResponder", "PUT": "UpdateAutoResponder"},
+	} {
+		m := r.MatchPath(path)
+		if m == nil {
+			t.Fatalf("MatchPath(%q) = nil", path)
+		}
+		if m.Operation != want["GET"] {
+			t.Errorf("MatchPath(%q).Operation = %q, want the read %q", path, m.Operation, want["GET"])
+		}
+		if !reflect.DeepEqual(m.Operations, want) {
+			t.Errorf("MatchPath(%q).Operations = %v, want %v", path, m.Operations, want)
+		}
 	}
 }
 

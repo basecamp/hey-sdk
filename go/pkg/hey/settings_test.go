@@ -59,6 +59,22 @@ func TestIdentityService_UpdateAutoResponder(t *testing.T) {
 	}
 }
 
+func TestIdentityService_UpdateAutoResponderClearsContent(t *testing.T) {
+	client := newMutationTestClientWithValidation(t, "PUT", "/my/users/3/auto_responder.json",
+		func(t *testing.T, body map[string]any) {
+			t.Helper()
+			want := map[string]any{"auto_responder": map[string]any{"content": ""}}
+			if !reflect.DeepEqual(body, want) {
+				t.Errorf("body = %#v, want an empty content sent: %#v", body, want)
+			}
+		}, "")
+
+	empty := ""
+	if err := client.Identity().UpdateAutoResponder(context.Background(), 3, generated.AutoResponderParams{Content: &empty}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
 func TestIdentityService_ListNotificationBells(t *testing.T) {
 	client := newServiceTestClient(t, map[string]string{
 		"/my/notification_bells.json": `{"imbox":{"notifiable_sgid":"imbox-sgid","notifying":true},` +
@@ -311,13 +327,14 @@ func TestContactsService_GetUser(t *testing.T) {
 }
 
 func TestContactsService_UpdateUser(t *testing.T) {
-	enabled := true
+	enabled := false
+	nameTag := ""
 	client := newMutationTestClientWithValidation(t, "PUT", "/contacts/42/user.json",
 		func(t *testing.T, body map[string]any) {
 			t.Helper()
 			want := map[string]any{"user": map[string]any{
 				"contact_attributes":  map[string]any{"name": "Jason Fried"},
-				"name_tag_attributes": map[string]any{"enabled": true, "content": "Founder"},
+				"name_tag_attributes": map[string]any{"enabled": false, "content": ""},
 			}}
 			if !reflect.DeepEqual(body, want) {
 				t.Errorf("body = %#v, want %#v", body, want)
@@ -326,7 +343,7 @@ func TestContactsService_UpdateUser(t *testing.T) {
 
 	err := client.Contacts().UpdateUser(context.Background(), 42, generated.ContactUserParams{
 		ContactAttributes: &generated.ContactUserNameParams{Name: "Jason Fried"},
-		NameTagAttributes: &generated.NameTagParams{Enabled: &enabled, Content: "Founder"},
+		NameTagAttributes: &generated.NameTagParams{Enabled: &enabled, Content: &nameTag},
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

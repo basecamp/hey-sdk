@@ -620,19 +620,7 @@
       "pattern": "/contacts/{contactId}/user",
       "resource": "Contacts",
       "operations": {
-        "PUT": "UpdateContactUser"
-      },
-      "params": {
-        "contactId": {
-          "role": "parent",
-          "type": "int64"
-        }
-      }
-    },
-    {
-      "pattern": "/contacts/{contactId}/user",
-      "resource": "Contacts",
-      "operations": {
+        "PUT": "UpdateContactUser",
         "GET": "GetContactUser"
       },
       "params": {
@@ -1030,19 +1018,7 @@
       "pattern": "/my/users/{userId}/auto_responder",
       "resource": "Identity",
       "operations": {
-        "PUT": "UpdateAutoResponder"
-      },
-      "params": {
-        "userId": {
-          "role": "parent",
-          "type": "int64"
-        }
-      }
-    },
-    {
-      "pattern": "/my/users/{userId}/auto_responder",
-      "resource": "Identity",
-      "operations": {
+        "PUT": "UpdateAutoResponder",
         "GET": "GetAutoResponder"
       },
       "params": {

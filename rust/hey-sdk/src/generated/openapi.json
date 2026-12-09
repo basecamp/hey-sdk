@@ -16112,7 +16112,8 @@
           },
           "content": {
             "type": "string",
-            "description": "The reply, as HTML."
+            "description": "The reply, as HTML.",
+            "x-go-type-skip-optional-pointer": false
           }
         }
       },
@@ -18916,7 +18917,8 @@
           },
           "content": {
             "type": "string",
-            "description": "HTML."
+            "description": "HTML.",
+            "x-go-type-skip-optional-pointer": false
           }
         }
       },

@@ -323,7 +323,7 @@ type AutoResponderParams struct {
 	Audience string `json:"audience,omitempty"`
 
 	// Content The reply, as HTML.
-	Content string `json:"content,omitempty"`
+	Content *string `json:"content,omitempty"`
 }
 
 // AutoRespondersResponse defines model for AutoRespondersResponse.
@@ -1619,8 +1619,8 @@ type NameTag struct {
 // NameTagParams defines model for NameTagParams.
 type NameTagParams struct {
 	// Content HTML.
-	Content string `json:"content,omitempty"`
-	Enabled *bool  `json:"enabled,omitempty"`
+	Content *string `json:"content,omitempty"`
+	Enabled *bool   `json:"enabled,omitempty"`
 }
 
 // NavigationIcon NavigationIcon
