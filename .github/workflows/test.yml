@@ -421,6 +421,11 @@ jobs:
       - name: Check resource routes and their gate
         run: make resource-routes-check test-check-resource-routes
 
+      # The API version every SDK reports, and the haystack commit and date it was taken from.
+      # make release tags on this run passing, so whatever check-mvp holds has to run here.
+      - name: Check the API version and its provenance
+        run: make sync-api-version-check provenance-check
+
   api-compat:
     name: API Compatibility
     if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'breaking')
