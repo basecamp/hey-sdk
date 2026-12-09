@@ -36,7 +36,38 @@ describe("envProxyBeyondAgent", () => {
     ["22.12.0", proxy, false],
     ["22.21.0", proxy, false],
   ] as const)("Node %s with %o: fetch path %s", (version, env, expected) => {
-    expect(decide({ ...env }, version)).toBe(expected);
+    expect(decide({ ...env }, version, true, undefined)).toBe(expected);
+  });
+
+  // The agent's proxyEnv is set when Node proxies (NODE_USE_ENV_PROXY); fetch also takes a
+  // socks5: proxy, which the agent would go around.
+  it.each([
+    [{ HTTPS_PROXY: "socks5://proxy.test:1080" }, true, true],
+    [{ https_proxy: "socks5h://proxy.test:1080" }, true, true],
+    [{ HTTP_PROXY: "socks5://proxy.test:1080" }, true, true],
+    [{ HTTPS_PROXY: "http://proxy.test:3128" }, true, false],
+    [{ HTTPS_PROXY: "https://proxy.test:3128" }, true, false],
+    [
+      {
+        HTTP_PROXY: "http://proxy.test:3128",
+        HTTPS_PROXY: "socks5://proxy.test:1080",
+      },
+      false,
+      false,
+    ],
+    [{ HTTP_PROXY: "socks5://proxy.test:1080" }, false, true],
+    [{}, true, false],
+  ] as const)(
+    "Node 26 with agent proxyEnv %o (https %s): fetch path %s",
+    (proxyEnv, secure, expected) => {
+      expect(
+        decide({ NODE_USE_ENV_PROXY: "1" }, "26.14.0", secure, { ...proxyEnv }),
+      ).toBe(expected);
+    },
+  );
+
+  it("keeps the agent when Node proxies nothing", () => {
+    expect(decide({}, "26.14.0", true, undefined)).toBe(false);
   });
 });
 

@@ -179,9 +179,13 @@ async function waitForRetry(ms: number, signal: AbortSignal): Promise<void> {
   const deadline = performance.now() + ms;
   do {
     try {
-      await delay(Math.max(0, Math.ceil(deadline - performance.now())), undefined, {
-        signal,
-      });
+      await delay(
+        Math.max(0, Math.ceil(deadline - performance.now())),
+        undefined,
+        {
+          signal,
+        },
+      );
     } catch (cause) {
       signal.throwIfAborted();
       throw cause;
@@ -377,7 +381,10 @@ class HttpTransport implements Transport {
         } catch {
           // Headers refuses a value carrying CR, LF or NUL with a TypeError that
           // quotes the value, so the refusal is passed on without it.
-          throw new HeyError("auth_required", "access token is not a valid header value");
+          throw new HeyError(
+            "auth_required",
+            "access token is not a valid header value",
+          );
         }
       }
       if (encoded !== undefined)
@@ -424,7 +431,11 @@ class HttpTransport implements Transport {
       // body is no part of it. Reading it anyway turned one cut off into a network failure,
       // hiding the 303 that says an undo or a restore went through: a caller who tried the
       // undo again would call back the next held message.
-      if (response.status >= 300 && response.status < 400 && response.status !== 304) {
+      if (
+        response.status >= 300 &&
+        response.status < 400 &&
+        response.status !== 304
+      ) {
         response.body?.cancel().catch(() => {});
         if (meta.emptyOn?.includes(response.status))
           return {
@@ -446,8 +457,11 @@ class HttpTransport implements Transport {
         // connection dropping.
         // A body refused for its size already carries the status, and says why it is missing.
         const lenient =
-          meta.lenientSuccess && response.status >= 200 && response.status < 300;
-        const tooLarge = error instanceof HeyError && error.code === "response_too_large";
+          meta.lenientSuccess &&
+          response.status >= 200 &&
+          response.status < 300;
+        const tooLarge =
+          error instanceof HeyError && error.code === "response_too_large";
         if (!lenient && (response.status < 400 || tooLarge)) throw error;
         text = "";
       }
@@ -649,7 +663,10 @@ export class HeyClient extends GeneratedOperations {
     // The base URL as configured and as the transport normalized it: both name this
     // client's origin (a configured http://127.1:3000 is sent to 127.0.0.1:3000).
     return resolveUrl(
-      [this.http.options.baseUrl ?? "https://app.hey.com", this.http.base.origin],
+      [
+        this.http.options.baseUrl ?? "https://app.hey.com",
+        this.http.base.origin,
+      ],
       url,
       options,
     );
@@ -729,10 +746,16 @@ export class HeyClient extends GeneratedOperations {
     // them, and the upload was reserved against their checksum, so a caller changing its
     // array while the PUT is in flight must not change what is sent.
     const body = new Uint8Array(bytes);
-    // Departure: on Node 24.0–24.4 under an env proxy, fetch goes through the proxy and
-    // node:http(s) cannot, so the PUT keeps the fetch path it had, timeoutMs and all,
-    // rather than go around the proxy.
-    if (envProxyBeyondAgent())
+    // Departure: where fetch goes through an env proxy node:http(s) cannot (Node 24.0–24.4,
+    // or a proxy scheme other than http: and https:), the PUT keeps the fetch path it had,
+    // timeoutMs and all, rather than go around the proxy.
+    if (
+      envProxyBeyondAgent(
+        process.env,
+        process.versions.node,
+        url.protocol === "https:",
+      )
+    )
       return this.putThroughFetch(url, headers, body, options.signal);
     // Sent once, as ever: a stall is a network error like any other failure of the PUT,
     // and, like one, it is not resent.

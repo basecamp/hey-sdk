@@ -591,20 +591,35 @@ async fn api_requests_keep_the_client_timeout() {
     );
 }
 
-/// The bound times the transport, not the caller's destination.
+/// The bound times the transport, not the caller's destination. Storage sends one byte and
+/// holds the rest until the destination has taken it, which takes several stall bounds:
+/// were the clock running while the destination writes, the hop would be stalled by then,
+/// and the rest would never arrive.
 #[tokio::test]
 async fn a_slow_destination_is_not_a_stall() {
-    struct Slow(Vec<u8>, Duration);
+    struct Slow {
+        taken: Vec<u8>,
+        pause: Duration,
+        sleep: Option<std::pin::Pin<Box<tokio::time::Sleep>>>,
+        written: Arc<tokio::sync::Notify>,
+    }
     impl tokio::io::AsyncWrite for Slow {
         fn poll_write(
             self: std::pin::Pin<&mut Self>,
             cx: &mut std::task::Context<'_>,
             buf: &[u8],
         ) -> std::task::Poll<std::io::Result<usize>> {
-            // Blocks the task, as a slow disk would hold up the write.
-            std::thread::sleep(self.1);
-            let _ = cx;
-            self.get_mut().0.extend_from_slice(buf);
+            let this = self.get_mut();
+            let pause = this.pause;
+            let sleep = this
+                .sleep
+                .get_or_insert_with(|| Box::pin(tokio::time::sleep(pause)));
+            if sleep.as_mut().poll(cx).is_pending() {
+                return std::task::Poll::Pending;
+            }
+            this.sleep = None;
+            this.taken.extend_from_slice(buf);
+            this.written.notify_one();
             std::task::Poll::Ready(Ok(buf.len()))
         }
         fn poll_flush(
@@ -622,10 +637,35 @@ async fn a_slow_destination_is_not_a_stall() {
     }
 
     let stall = Duration::from_millis(100);
-    let storage = raw(answers_slowly(3, Duration::ZERO)).await;
+    let written = Arc::new(tokio::sync::Notify::new());
+    let gate = written.clone();
+    let storage = raw(move |mut stream: TcpStream| {
+        let gate = gate.clone();
+        async move {
+            if read_request(&mut stream).await.is_none() {
+                return;
+            }
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: 3\r\n\r\nx";
+            if stream.write_all(head.as_bytes()).await.is_err() {
+                return;
+            }
+            if tokio::time::timeout(Duration::from_secs(10), gate.notified())
+                .await
+                .is_ok()
+            {
+                let _ = stream.write_all(b"yz").await;
+            }
+        }
+    })
+    .await;
     let hey = redirecting(&storage.url()).await;
 
-    let mut destination = Slow(Vec::new(), stall * 3);
+    let mut destination = Slow {
+        taken: Vec::new(),
+        pause: stall * 3,
+        sleep: None,
+        written,
+    };
     let (written, _) = stalling(&hey.uri(), stall)
         .build()
         .unwrap()
@@ -633,6 +673,7 @@ async fn a_slow_destination_is_not_a_stall() {
         .await
         .expect("a slow destination is not a stalled network");
     assert_eq!(written, 3);
+    assert_eq!(destination.taken, b"xyz");
 }
 
 /// A host that takes the connection and never speaks TLS fails at the connect budget — the

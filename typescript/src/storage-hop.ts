@@ -111,20 +111,35 @@ class Watchdog {
 
 /**
  * Whether Node's fetch goes through an env proxy that this module's node:http(s) agent
- * cannot. Node 24.0–24.4 proxy fetch under NODE_USE_ENV_PROXY (any non-empty value) but
- * gave node:http(s) no proxy support until 24.5; 22.x got both together in 22.21, and
- * before that neither. Only there would the PUT go direct where fetch, and the API
+ * cannot. Two cases. Node 24.0–24.4 proxy fetch under NODE_USE_ENV_PROXY (any non-empty
+ * value) but gave node:http(s) no proxy support until 24.5; 22.x got both together in
+ * 22.21, and before that neither. And the agent speaks only to an http: or https: proxy,
+ * where fetch also takes others (a socks5: proxy, on Node 26): the agent would dial the
+ * storage host direct. Only there would the PUT go direct where fetch, and the API
  * requests with it, go through the proxy.
  */
 export function envProxyBeyondAgent(
   env: Record<string, string | undefined> = process.env,
   version: string = process.versions.node,
+  secure = true,
+  proxyEnv: Record<string, string | undefined> | undefined = (
+    (secure ? https.globalAgent : http.globalAgent) as {
+      options?: http.AgentOptions;
+    }
+  ).options?.proxyEnv,
 ): boolean {
   const [major, minor] = version.split(".").map(Number);
-  if (major !== 24 || minor! >= 5 || !env.NODE_USE_ENV_PROXY) return false;
-  return Boolean(
-    env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy,
-  );
+  if (major === 24 && minor! < 5 && env.NODE_USE_ENV_PROXY)
+    return Boolean(
+      env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy,
+    );
+  const chosen = httpsFallsBackToHttpProxy(proxyEnv, secure);
+  if (!chosen) return false;
+  const proxy = secure
+    ? chosen.https_proxy || chosen.HTTPS_PROXY
+    : chosen.http_proxy || chosen.HTTP_PROXY;
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(proxy ?? "")?.[1];
+  return scheme !== undefined && !/^https?$/i.test(scheme);
 }
 
 /**
