@@ -301,6 +301,11 @@
   },
   {
     "method": "GET",
+    "operationId": "GetContactGroup",
+    "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}"
+  },
+  {
+    "method": "GET",
     "operationId": "GetContactNote",
     "path": "/contacts/{contactId}/note.json"
   },
@@ -473,6 +478,11 @@
     "method": "GET",
     "operationId": "ListCollections",
     "path": "/collections.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListContactGroupContacts",
+    "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json"
   },
   {
     "method": "GET",

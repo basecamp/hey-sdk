@@ -1990,11 +1990,6 @@
     "reason": "phase-2: personal settings and preferences"
   },
   {
-    "method": "GET",
-    "path": "/my/accounts/{account_id}/contact_groups/{id}",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
     "method": "PATCH",
     "path": "/my/accounts/{account_id}/contact_groups/{id}",
     "reason": "modelled as PUT UpdateContactGroup; PATCH is the same Rails route"
