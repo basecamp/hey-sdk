@@ -151,26 +151,30 @@ export async function drainStorageAnswer(
   let size = 0;
   let last = performance.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let wake: (why: "stalled" | "aborted") => void = () => {};
-  const interrupted = new Promise<"stalled" | "aborted">((resolve) => {
-    wake = resolve;
-  });
+  // The stall timer and the caller's abort interrupt the one pending read directly: cancelling
+  // the reader settles it as done. Racing each read against a shared promise instead would
+  // leave a reaction on that promise per read, held until the drain ends.
+  let interrupted: "stalled" | "aborted" | undefined;
+  const interrupt = (why: "stalled" | "aborted") => {
+    interrupted ??= why;
+    reader.cancel().catch(() => {});
+  };
   const arm = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => wake("stalled"), storageBounds.stallMs);
+    timer = setTimeout(() => interrupt("stalled"), storageBounds.stallMs);
   };
-  const aborted = () => wake("aborted");
+  const aborted = () => interrupt("aborted");
   signal?.addEventListener("abort", aborted, { once: true });
   arm();
   try {
     while (true) {
-      const next = await Promise.race([reader.read(), interrupted]);
-      if (next === "aborted") signal!.throwIfAborted();
+      const next = await reader.read();
+      if (interrupted === "aborted") signal!.throwIfAborted();
       // Checked here too, by the clock rather than the timer alone, for a stream that answers
       // every read with an empty chunk.
-      if (next === "stalled" || performance.now() - last >= storageBounds.stallMs)
+      if (interrupted === "stalled" || performance.now() - last >= storageBounds.stallMs)
         return;
-      if (typeof next === "string" || next.done) return;
+      if (next.done) return;
       if (next.value.byteLength === 0) {
         // Yield, so a stream of empty chunks cannot hold the event loop until the bound.
         await new Promise((resolve) => setImmediate(resolve));

@@ -752,6 +752,8 @@ export class HeyClient extends GeneratedOperations {
     // One copy of the caller's bytes, taken now: the PUT reads them as the socket takes
     // them, and the upload was reserved against their checksum, so a caller changing its
     // array while the PUT is in flight must not change what is sent.
+    // An already-cancelled upload rejects before that copy is made.
+    options.signal?.throwIfAborted();
     const body = new Uint8Array(bytes);
     // Departure: with any proxy in play the PUT stays on fetch, which picks the proxy,
     // rather than the SDK's agent emulating that choice.

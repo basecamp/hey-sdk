@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import http from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HeyClient } from "../src/index.js";
-import { storageBounds } from "../src/storage-hop.js";
+import { drainStorageAnswer, storageBounds } from "../src/storage-hop.js";
 
 // The upload's PUT goes on the SDK's own transport, with its bounds by phase
 // (storage-hop.test.ts), only when no proxy is in play. With any proxy configuration present
@@ -154,4 +154,27 @@ describe("with a proxy in play", () => {
     await expect(sent).rejects.toMatchObject({ name: "AbortError" });
     expect(cancelled.at).toBeDefined();
   });
+});
+
+// The drain keeps one pending read at a time. An answer of many tiny chunks must not hold
+// memory per read until the drain ends (racing every read against one shared promise held a
+// reaction per read: 90 MiB or more at the last of 300 000 one-byte chunks, against under 4 here).
+it("drains an answer of many tiny chunks without holding memory per read", async () => {
+  const chunks = 300_000;
+  let pulled = 0;
+  let start = 0;
+  let grown = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (pulled === 0) start = process.memoryUsage().heapUsed;
+      if (pulled++ < chunks) controller.enqueue(new Uint8Array(1));
+      else {
+        grown = process.memoryUsage().heapUsed - start;
+        controller.close();
+      }
+    },
+  });
+  await drainStorageAnswer(new Response(body), chunks + 1);
+  expect(pulled).toBe(chunks + 1);
+  expect(grown).toBeLessThan(32 * 1024 * 1024);
 });
