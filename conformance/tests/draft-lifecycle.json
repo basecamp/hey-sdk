@@ -575,5 +575,71 @@
       "redirect",
       "sdk-layer"
     ]
+  },
+  {
+    "name": "CreateDraft redirected to a draft's editor names no kept draft",
+    "description": "Only a send's 302 or 303 names the draft HEY kept. A draft save answered with a redirect to a draft's editor is no save and names no draft.",
+    "operation": "CreateDraft",
+    "method": "POST",
+    "path": "/messages.json",
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "From the support address",
+      "content": "Draft body"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/messages/777/edit",
+          "X-Request-Id": "req-save-redirect"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 777,
+          "topic_id": 9
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-save-redirect"
+      },
+      {
+        "type": "errorField",
+        "path": "keptDraftId",
+        "expected": 0
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "drafts",
+      "redirect",
+      "sdk-layer"
+    ]
   }
 ]

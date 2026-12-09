@@ -121,6 +121,10 @@
     {
       "name": "CreateDraft redirected away is no save",
       "operation": "CreateDraft"
+    },
+    {
+      "name": "CreateDraft redirected to a draft's editor names no kept draft",
+      "operation": "CreateDraft"
     }
   ],
   "empty-on-404.json": [
