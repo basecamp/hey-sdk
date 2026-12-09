@@ -381,13 +381,16 @@ fn polymorphic_of(schema: &Value) -> Option<Polymorphic> {
 }
 
 fn field_type(name: &str, property: &Value, naming: &Naming) -> Result<FieldType, String> {
+    if let Some(named) = nullable_reference(property) {
+        return field_type(name, named, naming);
+    }
     if let Some(reference) = property.get("$ref").and_then(Value::as_str) {
         return Ok(FieldType::Named(
             naming.type_for(&reference_name(reference)?),
         ));
     }
     let format = property["format"].as_str();
-    match property["type"].as_str() {
+    match schema_type(property) {
         Some("string") => Ok(string_type(property, format)),
         Some("boolean") => Ok(FieldType::Bool),
         Some("integer") => match format {
@@ -407,6 +410,28 @@ fn field_type(name: &str, property: &Value, naming: &Naming) -> Result<FieldType
             }
         }
         other => Err(format!("{name}: unsupported schema type {other:?}")),
+    }
+}
+
+/// The schema a nullable member names: `OpenAPI` 3.1 spells a nullable `$ref` as
+/// `anyOf: [{"$ref": …}, {"type": "null"}]`. The member is generated as the schema it names,
+/// as before the document said null.
+fn nullable_reference(property: &Value) -> Option<&Value> {
+    match property.get("anyOf")?.as_array()?.as_slice() {
+        [named, null] if named.get("$ref").is_some() && null["type"] == "null" => Some(named),
+        _ => None,
+    }
+}
+
+/// A schema's type, null aside: `OpenAPI` 3.1 spells a nullable scalar's type
+/// `[type, "null"]`, and the member is generated as that type.
+fn schema_type(property: &Value) -> Option<&str> {
+    match &property["type"] {
+        Value::Array(types) => types
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|kind| *kind != "null"),
+        kind => kind.as_str(),
     }
 }
 
@@ -880,5 +905,22 @@ mod tests {
         assert!(!request_side(&model, "Box"));
         assert!(!request_side(&model, "Postings"));
         assert!(!request_side(&model, "Posting"));
+    }
+
+    #[test]
+    fn a_nullable_member_is_generated_as_the_type_it_names_otherwise() {
+        let naming = Naming::parse("[resource_types]\nboxes = \"box\"\n").unwrap();
+        let scalar = json!({ "type": ["integer", "null"], "format": "int64" });
+        let reference =
+            json!({ "anyOf": [{ "$ref": "#/components/schemas/Owner" }, { "type": "null" }] });
+
+        assert!(matches!(
+            field_type("contact_id", &scalar, &naming),
+            Ok(FieldType::Int64)
+        ));
+        assert!(matches!(
+            field_type("owner", &reference, &naming),
+            Ok(FieldType::Named(name)) if name == "Owner"
+        ));
     }
 }

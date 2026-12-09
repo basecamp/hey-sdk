@@ -2,7 +2,8 @@
 # enhance-openapi-go-types.sh — Post-process openapi.json with Go-specific type hints
 #
 # Adds source-derived OpenAPI/Go annotations for downstream generators:
-#   - x-hey-nullable member traits → nullable schemas
+#   - @heyNullable members → x-hey-nullable, spelled the OpenAPI 3.1 way: type [T, "null"],
+#     or anyOf [$ref, null] for a member that names another schema
 #   - format: date-time → time.Time
 #   - format: date → types.Date
 #   The format is the spec's word (a Smithy timestamp, or @heyWireFormat("date")); a
@@ -27,7 +28,7 @@ jq '
         .properties |= with_entries(
           # A narrow Smithy member trait records observed explicit JSON nulls.
           if .value["x-hey-nullable"] != null then
-            .value += {"nullable": true, "x-go-type-skip-optional-pointer": false}
+            .value += {"x-go-type-skip-optional-pointer": false}
           else .
           end
           # Instants: format date-time → time.Time
@@ -221,6 +222,46 @@ jq '
             else .
             end
           )
+      else .
+      end
+    )
+  )
+' "$OPENAPI_FILE" > "${OPENAPI_FILE}.tmp" && mv "${OPENAPI_FILE}.tmp" "$OPENAPI_FILE"
+
+# A @heyNullable member that names another schema reaches the document as a bare $ref:
+# Smithy drops the member's extension along with its other member traits. The model says
+# which members they are, so each gets x-hey-nullable back here.
+MODEL_FILE="$(dirname "$0")/../spec/build/smithy/source/model/model.json"
+jq --slurpfile model "$MODEL_FILE" '
+  [ $model[0].shapes | to_entries[] | select(.value.type == "structure")
+    | (.key | split("#")[1]) as $schema
+    | .value.members // {} | to_entries[]
+    | select(.value.traits["hey.traits#heyNullable"] != null)
+    | [$schema, .key] ] as $nullable
+  | reduce $nullable[] as [$schema, $member] (.;
+      if .components.schemas[$schema].properties[$member] then
+        .components.schemas[$schema].properties[$member]["x-hey-nullable"] //= {}
+      else . end
+    )
+' "$OPENAPI_FILE" > "${OPENAPI_FILE}.tmp" && mv "${OPENAPI_FILE}.tmp" "$OPENAPI_FILE"
+
+# Last, since the passes above read a member's type as a string: the document says OpenAPI
+# 3.1, where only the schema itself admits null. A nullable scalar's type becomes
+# [T, "null"], and a nullable $ref becomes anyOf [$ref, {"type": "null"}], its description
+# kept beside it.
+jq '
+  (.components.schemas // {}) |= with_entries(
+    .value |= (
+      if .properties then
+        .properties |= with_entries(
+          if .value["x-hey-nullable"] == null then .
+          elif (.value.type | type) == "string" then
+            .value.type = [.value.type, "null"]
+          elif .value["$ref"] then
+            .value |= ({anyOf: [{"$ref": .["$ref"]}, {type: "null"}]} + del(.["$ref"]))
+          else .
+          end
+        )
       else .
       end
     )

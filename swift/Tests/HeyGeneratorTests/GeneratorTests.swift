@@ -169,6 +169,23 @@ final class ModelTests: XCTestCase {
         }
     }
 
+    func testANullableMemberIsGeneratedAsTheTypeItNamesOtherwise() throws {
+        let schemas = #"""
+        {
+            "Owner": {"type":"object","properties":{"name":{"type":"string"}}},
+            "Box": {"type":"object","properties":{"contact_id":{"type":["integer","null"],"format":"int64"},"owner":{"anyOf":[{"$ref":"#/components/schemas/Owner"},{"type":"null"}]}}},
+            "GetBoxResponseContent": {"$ref":"#/components/schemas/Box"}
+        }
+        """#
+        let paths = ##"{"/boxes/1.json": {"get": {"operationId":"GetBox","tags":["Boxes"],"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GetBoxResponseContent"}}}}}}}}"##
+        let box = try XCTUnwrap(try model(paths, schemas).schemas.first { $0.name == "Box" })
+        guard case let .structure(fields, _) = box.shape else { return XCTFail("Box is a struct") }
+        let byName = Dictionary(uniqueKeysWithValues: fields.map { ($0.wireName, $0.kind) })
+
+        XCTAssertEqual(byName["contact_id"], .int64)
+        XCTAssertEqual(byName["owner"], .named("Owner"))
+    }
+
     func testOperationsCarryTheirBehaviour() throws {
         let model = try model(boxPaths, boxSchemas, behavior: [
             "ListBoxes": #"{"readonly":true,"pagination":{"style":"link"},"retry":{"max":3,"base_delay_ms":1000,"retry_on":[429,503]}}"#,
