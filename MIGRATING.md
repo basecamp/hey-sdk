@@ -18,7 +18,7 @@ client's `fetch`, without `timeoutMs`. API requests are unchanged.
 
 **What breaks:** a `fetch` handed to the client to stub or observe requests no longer sees the
 upload when no proxy is configured, and a test that answered the storage PUT through it now
-sends it to the real network. Stub the storage host at the network layer instead.
+sends it to the real network.
 
 ## Rust: the first release after 0.37.0
 
@@ -47,15 +47,17 @@ to a plain-HTTP base URL off it, and to its origin alone.
 of `generated.TimeFormat`, and its constants are the generated ones.
 
 **What breaks:** a `string` variable passed as a status no longer compiles; convert it,
-`generated.ClearanceStatus(s)`. The constants and string literals compile as before.
+`generated.ClearanceStatus(s)`. The two constants were untyped strings, so one assigned to or
+passed as a `string` needs `string(hey.ClearanceApproved)`. String literals passed as a status
+compile as before.
 
 ### `NewClient` panics with a usage error
 
 `NewClient` checks its base URL with the new `Config.Validate()` and panics with the
 `*hey.Error` it returns, a usage error, for a base URL that is not `http` or `https`
 (`ftp://localhost` included), names no host (`https://:443`), or is plain HTTP off this
-machine without `AllowPlainHTTP`. Before, its panic value was a `string`, and some of these
-got through to fail later.
+machine without `AllowPlainHTTP`. Before, its panic value was a `string`, and an `https` base
+URL with no host name got through.
 
 **What breaks:** a `recover` that expected a `string` gets a `*hey.Error`. Call `Validate()` on a base URL taken from a user before building the client.
 
@@ -171,15 +173,17 @@ The generated `RestoreEntry`, `MarkEntrySpam`, `UpdateMessage`, `CreateMessage`,
 `CreateReply` and `RenameTopic` follow no redirect in any SDK, HEY World's redirect to a
 published post included. Rust, Kotlin and Swift answer the 3xx as an API error carrying its
 status, and Go's generated client answers it as the 3xx response, as it answers every
-non-2xx. TypeScript already followed no redirect; its `HeyError` gains `location`, set for a
-302 or 303 on the API's own origin, which `publishedToWorld`, `restoredTopicId` and
-`keptDraftId` read.
+non-2xx. HEY answers every restore with a redirect, so a generated restore in Rust, Kotlin or
+Swift now fails even when HEY restored the entry: call `restore_entry` or `restoreEntry`
+instead. TypeScript already followed no redirect, so a restore or a HEY World publish there
+already arrived as a `HeyError`; that error gains `location`, set for a 302 or 303 on the
+API's own origin, and `restoredTopicId`, `publishedToWorld` and `keptDraftId` read it.
 
 **What breaks:** a write HEY turned away no longer answers as done. Catch the API error and
 treat the write as not made; read what HEY holds before sending it again. Code that called one
 of the generated operations above and read the page its redirect led to gets the redirect
 instead: call the conveniences, which tell HEY World's post and a restore's thread from a
-refusal, or read the `Location` yourself.
+refusal; in Go, read the 3xx response's `Location`, and in TypeScript, `error.location`.
 
 ## Every SDK: typed dates and open enums, the first release after 0.37.0
 
