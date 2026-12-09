@@ -243,7 +243,23 @@ func entryWriteRedirected(resp *http.Response, location string, entryID int64, f
 	}
 	e := ErrAPI(resp.StatusCode, message)
 	e.RequestID = resp.Header.Get("X-Request-Id")
+	if done == "sent" && (resp.StatusCode == http.StatusFound || resp.StatusCode == http.StatusSeeOther) {
+		e.KeptDraftID = keptDraftID(location)
+	}
 	return e
+}
+
+// keptDraftID is the draft a send's redirect names as the one HEY kept it as: the draft's
+// editor, /messages/{id}/edit, or its thread with that draft expanded,
+// /topics/{id}?expanded_draft={id} (haystack's EntryResponses: respond_to_not_addressed_entry,
+// respond_to_delivery_not_allowed_for_entry, respond_to_delivery_not_enqueued_for_entry).
+// These are the Locations an undo send answers with, so UndoneEntryID reads them. Zero for
+// any other Location: the thread alone, where HEY sends a message sent and since trashed,
+// names no draft. A reply on a collection's comment thread has the second form at
+// /collections/{id}?expanded_draft={id}, since topic_entry routes a shadowed topic there.
+func keptDraftID(location string) int64 {
+	id, _ := UndoneEntryID(location)
+	return id
 }
 
 // isDraftEditor reports a Location naming the entry's draft editor, /messages/{id}/edit,

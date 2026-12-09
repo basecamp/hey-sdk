@@ -7,6 +7,8 @@ const text: Check = value => typeof value === "string";
 const nonempty: Check = value => text(value) && (value as string).length > 0;
 const nonnegative: Check = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
 const integer: Check = value => nonnegative(value) && Number.isSafeInteger(value);
+// An entry id is an int64, so one past 2^53 arrives from the lossless fixture parse as bigint.
+const entryId: Check = value => integer(value) || (typeof value === "bigint" && value >= 0n);
 const positiveAccountId: Check = value =>
   (typeof value === "bigint" && value > 0n) ||
   (typeof value === "number" && Number.isSafeInteger(value) && value > 0);
@@ -50,7 +52,7 @@ const shapes: Record<string, { required: Record<string, Check>; optional?: Recor
   responseBody: { required: { path: nonempty, expected: json } },
 };
 const errorFields: Record<string, Check> = {
-  httpStatus: integer, retryable: value => typeof value === "boolean", requestId: text,
+  httpStatus: integer, retryable: value => typeof value === "boolean", requestId: text, keptDraftId: entryId,
   fieldErrors: value => Array.isArray(value) && value.every(entry =>
     record(entry) && text(entry.message) && (entry.field === undefined || text(entry.field))),
 };

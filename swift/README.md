@@ -234,7 +234,11 @@ Every failure is a `HeyError`, an enum, so a `switch` over it is exhaustive: `us
 whether the call `isRetryable`, the `X-Request-Id` HEY answered with, HEY's own message as the
 `hint`, and the failure body up to a megabyte. A 422's `fieldErrors` are each reason HEY gave,
 in order, with the `message` and the `field` when HEY named one. An HTML error page is never
-echoed into a message. Cancelling the task a call runs in cancels the call, its waits included, and the
+echoed into a message. A send HEY keeps as a draft (the account at its sending limit, nobody it
+could deliver to, a delivery it could not queue) is an `api` error with the redirect's status
+from `messages.send`, `entries.reply` and `messages.sendDraft`, and its `keptDraftId` names the
+draft HEY kept: send that one later with `sendDraft`, since sending the message again makes a
+second draft. It is nil for every other error, a send's redirect anywhere else included. Cancelling the task a call runs in cancels the call, its waits included, and the
 cancellation is thrown as it arrived — a `CancellationError`, or the transport's `URLError` with
 the `.cancelled` code — rather than as a `HeyError`.
 

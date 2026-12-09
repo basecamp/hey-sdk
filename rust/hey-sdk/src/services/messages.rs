@@ -810,14 +810,17 @@ mod tests {
     async fn send_draft_takes_a_redirect_as_no_send() {
         // A message sent and since trashed goes back to where it was; a draft HEY kept unsent
         // goes to its editor. 307 and 308 ask for the write again, even to a post.
-        for (status, location) in [
-            (303, "/topics/9"),
-            (303, "/"),
-            (303, "/messages/777/edit"),
-            (302, "https://app.hey.com/topics/9"),
-            (303, "/world/posts/new"),
-            (307, "/world/posts/1a2b3c4d"),
-            (308, "/world/posts/1a2b3c4d"),
+        // Only the editor or the thread with the draft expanded names the draft HEY kept.
+        for (status, location, kept) in [
+            (303, "/topics/9", None),
+            (303, "/", None),
+            (303, "/messages/777/edit", Some(777)),
+            (303, "/topics/9?expanded_draft=777#__entry_777", Some(777)),
+            (302, "https://app.hey.com/topics/9", None),
+            (303, "/world/posts/new", None),
+            (307, "/messages/777/edit", None),
+            (307, "/world/posts/1a2b3c4d", None),
+            (308, "/world/posts/1a2b3c4d", None),
         ] {
             let server = MockServer::start().await;
             Mock::given(method("PUT"))
@@ -843,6 +846,7 @@ mod tests {
             assert_eq!(error.code(), ErrorCode::Api, "{status} {location}");
             assert_eq!(error.http_status(), Some(status), "{status} {location}");
             assert!(!error.is_retryable(), "{status} {location}");
+            assert_eq!(error.kept_draft_id(), kept, "{status} {location}");
             if matches!(status, 302 | 303) {
                 assert!(error.to_string().contains("did not send"), "{error}");
                 assert_eq!(error.request_id(), Some("req-send"), "{status} {location}");
@@ -888,13 +892,20 @@ mod tests {
         // HEY enters a new message or a reply as a draft before it delivers it, and answers one
         // it keeps unsent with a redirect to the draft's editor or to the thread with the draft
         // expanded. 307 and 308 ask for the write again, even to a post.
-        for (status, location) in [
-            (303, "/messages/77/edit"),
-            (303, "/topics/9?expanded_draft=77"),
-            (302, "https://app.hey.com/messages/77/edit"),
-            (303, "/world/posts/new"),
-            (307, "/world/posts/1a2b3c4d"),
-            (308, "/world/posts/1a2b3c4d"),
+        // The editor and the thread with the draft expanded name the draft HEY kept; nothing
+        // else does.
+        for (status, location, kept) in [
+            (303, "/messages/77/edit", Some(77)),
+            (303, "/topics/9?expanded_draft=77", Some(77)),
+            (303, "/topics/9?expanded_draft=77#__entry_77", Some(77)),
+            (302, "https://app.hey.com/messages/77/edit", Some(77)),
+            (303, "/topics/9", None),
+            (303, "/topics/9?expanded_draft=draft", None),
+            (303, "/messages/0/edit", None),
+            (303, "/world/posts/new", None),
+            (307, "/messages/77/edit", None),
+            (307, "/world/posts/1a2b3c4d", None),
+            (308, "/world/posts/1a2b3c4d", None),
         ] {
             for reply in [false, true] {
                 let server = MockServer::start().await;
@@ -945,6 +956,7 @@ mod tests {
                 assert_eq!(error.http_status(), Some(status), "{case}");
                 assert!(!error.is_retryable(), "{case}");
                 assert_eq!(error.request_id(), Some("req-send"), "{case}");
+                assert_eq!(error.kept_draft_id(), kept, "{case}");
                 // A 307 or 308 is refused before it reaches the send, as for SendDraft.
                 if matches!(status, 302 | 303) {
                     assert!(error.to_string().contains("did not send"), "{error}");

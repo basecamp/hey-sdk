@@ -171,6 +171,16 @@ HTTP status, and — for auth and scope problems — a hint. `hey.AsError(err)` 
 is `hey.CodeValidation`, its `Message` HEY's reasons joined, and `FieldErrors()` each reason on
 its own: the `Message`, and the `Field` when HEY named one.
 
+A send HEY keeps as a draft (the account at its sending limit, nobody it could deliver to, a
+delivery it could not queue) is no send: `Messages().Send` (and `Create`), `Entries().CreateReply`
+and `Messages().SendDraft` answer it as an API error with the redirect's status, and its
+`KeptDraftID` names the draft HEY kept, read from the 302 or 303 to the draft's editor
+(`/messages/{id}/edit`) or to its thread with the draft expanded (`/topics/{id}?expanded_draft={id}`, or
+`/collections/{id}?expanded_draft={id}` on a collection's comment thread).
+Send that draft later with `SendDraft`; sending the message again makes a second draft. It is
+zero for every other error, a send's redirect anywhere else (a message sent and since trashed)
+included.
+
 ### Pagination
 
 Paged reads follow HEY's `Link` headers automatically, up to `WithMaxPages`.

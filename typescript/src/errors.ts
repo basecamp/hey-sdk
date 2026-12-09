@@ -171,7 +171,8 @@ export function restoredTopicId(location: string | undefined): number | bigint |
  * The entry an undo called back, read out of the redirect `undoTopicSend` answers with
  * (`HeyError.location` on its 302 or 303): `/messages/{id}/edit` for a message on a thread
  * of its own, `/topics/{topicId}?expanded_draft={id}` for a reply. Anything else names no
- * entry and answers undefined.
+ * entry and answers undefined. A reply on a collection's comment thread is at
+ * `/collections/{id}?expanded_draft={id}` instead.
  */
 export function undoneEntryId(location: string | undefined): number | bigint | undefined {
   const target = locationURL(location);
@@ -179,9 +180,25 @@ export function undoneEntryId(location: string | undefined): number | bigint | u
   const segments = target.pathname.replace(/^\/+|\/+$/g, "").split("/");
   if (segments.length === 3 && segments[0] === "messages" && segments[2] === "edit")
     return positiveId(segments[1] ?? "");
-  if (segments.length === 2 && segments[0] === "topics")
+  if (segments.length === 2 && (segments[0] === "topics" || segments[0] === "collections"))
     return positiveId(target.searchParams.get("expanded_draft") ?? "");
   return undefined;
+}
+/**
+ * The draft HEY kept a send as instead of sending it, read out of the send's redirect
+ * (`HeyError.location` on `createMessage`'s, `createReply`'s or `updateMessage`'s 302 or 303):
+ * the draft's editor, `/messages/{id}/edit`, or its thread with the draft expanded,
+ * `/topics/{topicId}?expanded_draft={id}` (`/collections/{id}?expanded_draft={id}` on a collection's
+ * comment thread), which is how HEY answers a send it keeps as a draft (the
+ * account at its sending limit, nobody it could deliver to, a delivery it could not queue). It
+ * names the draft to send later with `updateMessage`, where sending the message again would make
+ * a second draft. Anything else names no draft and answers undefined: the thread alone, where HEY
+ * sends a message sent and since trashed, and HEY World's post, which is the send
+ * (`publishedToWorld`). These are the Locations an undo send answers with too, so it reads them as
+ * `undoneEntryId` does; read it only from a send's error.
+ */
+export function keptDraftId(location: string | undefined): number | bigint | undefined {
+  return undoneEntryId(location);
 }
 /**
  * Whether a send's redirect (`HeyError.location` on `updateMessage`'s or `createMessage`'s 302 or

@@ -220,7 +220,17 @@ pub(crate) fn entry_write_redirected(
         ),
         _ => otherwise.to_string(),
     };
-    let error = Error::api(response.status.as_u16(), message);
+    let mut error = Error::api(response.status.as_u16(), message);
+    if done == "sent" && matches!(response.status.as_u16(), 302 | 303) {
+        // The draft's editor or its thread with the draft expanded (haystack's
+        // `EntryResponses`), which are the Locations an undo send answers with; the thread
+        // alone, where HEY sends a message sent and since trashed, names no draft.
+        error = error.with_kept_draft_id(
+            location(response)
+                .and_then(crate::services::topics::undone_entry_id)
+                .and_then(std::num::NonZeroI64::new),
+        );
+    }
     match response.header("x-request-id") {
         Some(request_id) => error.with_request_id(request_id),
         None => error,

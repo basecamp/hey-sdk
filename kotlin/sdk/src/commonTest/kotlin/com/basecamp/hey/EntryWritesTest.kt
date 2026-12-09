@@ -102,9 +102,11 @@ class EntryWritesTest {
 
     @Test
     fun aSendRedirectedAwaySentNothing() = runTest {
-        for ((code, location) in listOf(
-            303 to "/topics/9", 303 to "/", 303 to "/messages/77/edit", 302 to "https://app.hey.com/topics/9",
-            303 to "/world/posts/new",
+        // Only the editor or the thread with the draft expanded names the draft HEY kept.
+        for ((code, location, kept) in listOf(
+            Triple(303, "/topics/9", null), Triple(303, "/", null), Triple(303, "/messages/77/edit", 77L),
+            Triple(303, "/topics/9?expanded_draft=77#__entry_77", 77L), Triple(302, "https://app.hey.com/topics/9", null),
+            Triple(303, "/world/posts/new", null),
         )) {
             val hey = mockHey(status(code, headers = mapOf("Location" to location, "X-Request-Id" to "req-send")), ok("""{"id":77}"""))
             val log = OperationLog()
@@ -112,18 +114,20 @@ class EntryWritesTest {
                 hey.client { hooks = log }.messages.sendDraft(77, DraftContent(subject = "s", content = "c", to = listOf("a@example.com"), actingSenderId = 5))
             }
             assertEquals(code, error.httpStatus, location)
+            assertEquals(kept, error.keptDraftId, location)
             assertEquals("req-send", error.requestId, location)
             assertFalse(error.retryable, location)
             assertTrue("did not send" in error.message!!, "$location: ${error.message}")
             assertEquals(1, hey.requests.size, "$location: the redirect is not followed")
             assertEquals(listOf("Messages.UpdateMessage:api_error"), log.ended, "the hooks hear the error the caller gets")
         }
-        for (code in listOf(307, 308)) {
-            val hey = mockHey(status(code, headers = mapOf("Location" to "/world/posts/1a2b3c4d")), ok("""{"id":77}"""))
+        for ((code, location) in listOf(307 to "/world/posts/1a2b3c4d", 308 to "/world/posts/1a2b3c4d", 307 to "/messages/77/edit")) {
+            val hey = mockHey(status(code, headers = mapOf("Location" to location)), ok("""{"id":77}"""))
             val error = assertFailsWith<HeyException> {
                 hey.client().messages.sendDraft(77, DraftContent(subject = "s", content = "c", to = listOf("a@example.com"), actingSenderId = 5))
             }
             assertEquals(code, error.httpStatus)
+            assertNull((error as? HeyException.Api)?.keptDraftId, "$code $location: a 307 or 308 names no draft HEY kept")
             assertEquals(1, hey.requests.size)
         }
     }
@@ -142,9 +146,13 @@ class EntryWritesTest {
 
     @Test
     fun aNewMessageOrReplyRedirectedAwaySentNothing() = runTest {
-        for ((code, location) in listOf(
-            303 to "/messages/77/edit", 303 to "/topics/9?expanded_draft=77", 302 to "https://app.hey.com/messages/77/edit",
-            303 to "/world/posts/new", 307 to "/world/posts/1a2b3c4d", 308 to "/world/posts/1a2b3c4d",
+        // The editor and the thread with the draft expanded name the draft HEY kept; nothing else does.
+        for ((code, location, kept) in listOf(
+            Triple(303, "/messages/77/edit", 77L), Triple(303, "/topics/9?expanded_draft=77", 77L),
+            Triple(303, "/topics/9?expanded_draft=77#__entry_77", 77L), Triple(302, "https://app.hey.com/messages/77/edit", 77L),
+            Triple(303, "/topics/9", null), Triple(303, "/topics/9?expanded_draft=draft", null), Triple(303, "/messages/0/edit", null),
+            Triple(303, "/world/posts/new", null), Triple(307, "/messages/77/edit", null),
+            Triple(307, "/world/posts/1a2b3c4d", null), Triple(308, "/world/posts/1a2b3c4d", null),
         )) {
             for (reply in listOf(false, true)) {
                 val hey = mockHey(status(code, headers = mapOf("Location" to location, "X-Request-Id" to "req-send")), ok("""{"id":77}"""))
@@ -160,6 +168,7 @@ class EntryWritesTest {
                 assertEquals(code, error.httpStatus, location)
                 assertFalse(error.retryable, location)
                 assertEquals("req-send", error.requestId, location)
+                assertEquals(kept, error.keptDraftId, "$reply $code $location")
                 // A 307 or 308 is refused before it reaches the send, as for sendDraft.
                 if (code == 302 || code == 303) assertTrue("did not send" in error.message!!, "$location: ${error.message}")
                 assertEquals(1, hey.requests.size, "$location: the redirect is not followed")

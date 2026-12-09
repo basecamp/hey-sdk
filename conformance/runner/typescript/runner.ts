@@ -13,6 +13,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import {
   HeyClient,
   HeyError,
+  keptDraftId,
   type OperationName,
 } from "../../../typescript/src/index.js";
 import { operationMetadata } from "../../../typescript/src/generated/operations.js";
@@ -137,6 +138,9 @@ function queryFields(query: URLSearchParams, expected: RecordValue) {
     if (value !== null) assert.equal(query.getAll(key).length, 1);
   }
 }
+// The fixture operations that send: the only ones whose error can name a draft HEY kept.
+const sends = new Set(["SendMessage", "CreateMessage", "CreateReply", "SendDraft"]);
+
 async function run(tc: Fixture) {
   const { operation, input } = adapt(tc);
   const requests: {
@@ -264,10 +268,18 @@ async function run(tc: Fixture) {
       case "errorField":
         assert.ok(error);
         assert.ok(
-          ["httpStatus", "retryable", "requestId", "fieldErrors"].includes(a.path),
+          ["httpStatus", "retryable", "requestId", "fieldErrors", "keptDraftId"].includes(a.path),
           `Unknown error field ${a.path}`,
         );
-        assert.deepEqual(at(error, a.path), a.expected);
+        // The TypeScript surface is generated only, so a send's error carries the redirect's
+        // location and keptDraftId reads the draft out of it, as its caller does: only from a
+        // send's error, never a draft save's or another operation's. 0 is no draft named.
+        if (a.path === "keptDraftId")
+          assert.equal(
+            (sends.has(tc.operation) ? keptDraftId((error as HeyError).location) : undefined) ?? 0,
+            a.expected,
+          );
+        else assert.deepEqual(at(error, a.path), a.expected);
         break;
       case "statusCode":
         assert.equal(result?.status ?? error?.httpStatus, a.expected);

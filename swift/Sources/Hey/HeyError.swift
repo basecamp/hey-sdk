@@ -15,6 +15,8 @@ public struct ErrorDetail: Sendable {
     public var responseTooLarge: Bool
     /// What caused the failure, when something else did: what a token provider threw.
     public var cause: (any Error)?
+    /// The draft HEY kept a send as instead of sending it. See ``HeyError/keptDraftId``.
+    public var keptDraftId: Int?
 
     public init(hint: String? = nil, requestId: String? = nil, body: Data? = nil, responseTooLarge: Bool = false, cause: (any Error)? = nil) {
         self.hint = hint
@@ -176,6 +178,17 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
     }
 
     public var requestId: String? { detail?.requestId }
+
+    /// The draft HEY kept a send as instead of sending it: a new message
+    /// (`MessagesService.send`), a reply (`EntriesService.reply`) or a draft sent
+    /// (`MessagesService.sendDraft`) that HEY answered with a 302 or 303 to that draft's editor,
+    /// `/messages/{id}/edit`, or to its thread with the draft expanded,
+    /// `/topics/{id}?expanded_draft={id}` (the account at its sending limit, nobody it could
+    /// deliver to, a delivery it could not queue). It names the draft to send later, where sending
+    /// the message again would make a second draft. Nil for any other error, a send's redirect to
+    /// anywhere else included. A reply's draft on a collection's comment thread is at
+    /// `/collections/{id}?expanded_draft={id}` instead.
+    public var keptDraftId: Int? { detail?.keptDraftId }
 
     public var body: Data? { detail?.body }
 

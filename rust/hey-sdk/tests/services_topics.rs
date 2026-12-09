@@ -318,6 +318,7 @@ fn an_undo_redirect_names_the_entry_called_back() {
         "https://app.hey.com/messages/77/edit?native_undo=true&notice=x",
         "/topics/9?expanded_draft=77",
         "https://app.hey.com/topics/9?expanded_draft=77#__entry_77",
+        "https://app.hey.com/collections/5?expanded_draft=77#__entry_77", // a reply on a collection's comment thread
     ] {
         assert_eq!(undone_entry_id(location), Some(77), "{location}");
     }
@@ -336,6 +337,8 @@ fn any_other_location_names_no_entry() {
         "/messages/0/edit",
         "/entries/77/edit",
         "/topics/9/entries?expanded_draft=77",
+        "/collections/5", // the collection alone
+        "/collections/5/topics?expanded_draft=77",
         "not a url at all: %",
     ] {
         assert_eq!(undone_entry_id(location), None, "{location}");

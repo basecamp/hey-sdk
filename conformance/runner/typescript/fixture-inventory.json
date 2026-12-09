@@ -121,6 +121,10 @@
     {
       "name": "CreateDraft redirected away is no save",
       "operation": "CreateDraft"
+    },
+    {
+      "name": "CreateDraft redirected to a draft's editor names no kept draft",
+      "operation": "CreateDraft"
     }
   ],
   "empty-on-404.json": [
@@ -1015,11 +1019,19 @@
       "operation": "SendMessage"
     },
     {
+      "name": "SendMessage answered with a 307 to a draft's editor names no kept draft",
+      "operation": "SendMessage"
+    },
+    {
       "name": "SendMessage to HEY World is HEY's redirect to the post, a send",
       "operation": "SendMessage"
     },
     {
       "name": "CreateReply kept unsent as a draft is HEY's redirect to the thread, not a send",
+      "operation": "CreateReply"
+    },
+    {
+      "name": "CreateReply on a collection's comment thread kept unsent as a draft names the draft from HEY's redirect to the collection",
       "operation": "CreateReply"
     },
     {

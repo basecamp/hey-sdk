@@ -642,6 +642,15 @@ func checkAssertion(testName string, a Assertion, s checkState) TestResult {
 			if s.sdkError.RequestID != expected {
 				return fail(testName, "Expected error requestId %q, got %q", expected, s.sdkError.RequestID)
 			}
+		case "keptDraftId":
+			// 0 is no draft named.
+			expected, err := toInt(a.Expected)
+			if err != nil {
+				return fail(testName, "errorField.keptDraftId: %v", err)
+			}
+			if s.sdkError.KeptDraftID != int64(expected) {
+				return fail(testName, "Expected error keptDraftId %d, got %d", expected, s.sdkError.KeptDraftID)
+			}
 		case "fieldErrors":
 			expected, err := expectedFieldErrors(a.Expected)
 			if err != nil {

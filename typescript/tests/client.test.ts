@@ -1,5 +1,5 @@
 import { describe, it, expect, expectTypeOf, vi } from "vitest";
-import { HeyClient, HeyError, publishedToWorld, restoredTopicId, undoneEntryId } from "../src/index.js";
+import { HeyClient, HeyError, keptDraftId, publishedToWorld, restoredTopicId, undoneEntryId } from "../src/index.js";
 import { nextLink, parseJSON, stringifyJSON } from "../src/security.js";
 import { VERSION, API_VERSION } from "../src/version.js";
 import { operationMetadata } from "../src/generated/operations.js";
@@ -499,6 +499,29 @@ describe("HEY transport", () => {
       expect(m.requests).toHaveLength(1);
     }
   });
+  it("names the draft HEY kept a send as from the send's redirect, and no other", async () => {
+    const sends: [number, string, number | undefined, (c: HeyClient) => Promise<unknown>][] = [
+      [303, "/messages/77/edit", 77, (c) => c.createMessage({ body: { acting_sender_id: 5, message: { subject: "s", content: "c" } } })],
+      [302, "https://api.example.test/messages/77/edit", 77, (c) => c.createMessage({ body: { acting_sender_id: 5, message: { subject: "s", content: "c" } } })],
+      [303, "/topics/9?expanded_draft=77#__entry_77", 77, (c) => c.createReply({ path: { entryId: 1 }, body: { acting_sender_id: 5, message: { subject: "s", content: "c" } } })],
+      [303, "/topics/9", undefined, (c) => c.updateMessage({ path: { messageId: 77 }, body: { acting_sender_id: 5, message: { subject: "s", content: "c" } } })],
+      [303, "/world/posts/1a2b3c4d", undefined, (c) => c.createMessage({ body: { acting_sender_id: 5, message: { subject: "s", content: "c" } } })],
+      // A 307 asks for the write again elsewhere: it carries no location, so it names no draft.
+      [307, "/messages/77/edit", undefined, (c) => c.createMessage({ body: { acting_sender_id: 5, message: { subject: "s", content: "c" } } })],
+    ];
+    for (const [status, location, kept, send] of sends) {
+      const m = mock([
+        new Response(null, { status, headers: { Location: location } }),
+        new Response(JSON.stringify({ id: 77 }), { status: 200 }),
+      ]);
+      const error = await send(new HeyClient({ token: "secret", baseUrl: "https://api.example.test", fetch: m.fetch, maxRetries: 3 })).catch((e: HeyError) => e);
+      expect(error).toBeInstanceOf(HeyError);
+      expect(keptDraftId((error as HeyError).location)).toBe(kept);
+      expect(m.requests).toHaveLength(1);
+    }
+    for (const l of [undefined, "", "/topics/9?expanded_draft=draft", "/topics/9?expanded_draft=0", "/messages/0/edit", "/messages/77"])
+      expect(keptDraftId(l)).toBeUndefined();
+  });
   it("takes a spam mark's 204 as the mark and a redirect as none", async () => {
     const m = mock([
       new Response(null, { status: 204 }),
@@ -542,9 +565,11 @@ describe("HEY transport", () => {
       expect(restoredTopicId(l)).toBe(9);
     for (const l of [undefined, "", "/topics/0", "/topics/abc", "/topics/9/entries", "/topics/9?expanded_draft=77", "/messages/77/edit"])
       expect(restoredTopicId(l)).toBeUndefined();
-    for (const l of ["/messages/77/edit", "/topics/9?expanded_draft=77", "https://app.hey.com/messages/77/edit?native_undo=true"])
+    for (const l of ["/messages/77/edit", "/topics/9?expanded_draft=77", "https://app.hey.com/messages/77/edit?native_undo=true",
+      "/collections/5?expanded_draft=77#__entry_77"])
       expect(undoneEntryId(l)).toBe(77);
-    for (const l of [undefined, "/topics/9", "/topics/9?expanded_draft=", "/messages/0/edit", "/messages/77"])
+    for (const l of [undefined, "/topics/9", "/topics/9?expanded_draft=", "/messages/0/edit", "/messages/77",
+      "/collections/5", "/collections/5/topics?expanded_draft=77"])
       expect(undoneEntryId(l)).toBeUndefined();
     // Past the safe range an id is a bigint, as the SDK reads ids from JSON; past int64, none.
     expect(restoredTopicId("/topics/9007199254740991")).toBe(9007199254740991);

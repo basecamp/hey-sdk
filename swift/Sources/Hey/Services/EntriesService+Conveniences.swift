@@ -166,9 +166,14 @@ func entryWriteRedirected(_ response: Response, entryId: Int, flushes: Bool, don
     } else {
         message = otherwise
     }
-    return .api(
-        message: message, httpStatus: response.status, retryable: false,
-        detail: ErrorDetail(requestId: response.header("X-Request-Id")))
+    var detail = ErrorDetail(requestId: response.header("X-Request-Id"))
+    // The draft's editor or its thread with the draft expanded (haystack's `EntryResponses`),
+    // which are the Locations an undo send answers with; the thread alone, where HEY sends a
+    // message sent and since trashed, names no draft.
+    if done == "sent", response.status == 302 || response.status == 303 {
+        detail.keptDraftId = redirectLocation(response).flatMap(undoneEntryId)
+    }
+    return .api(message: message, httpStatus: response.status, retryable: false, detail: detail)
 }
 
 /// Whether `response` is the redirect HEY answers a message it has just published to HEY World with:
