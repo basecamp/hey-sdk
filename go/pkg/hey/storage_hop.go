@@ -32,12 +32,17 @@ const (
 // newStorageTransport is the transport a hop off HEY's origin goes on — an attachment
 // upload's PUT, a blob read's hop to storage — whatever transport the caller gave: a clone
 // of the SDK's default transport with its dial and TLS bounds set here rather than
-// inherited from http.DefaultTransport, so they cannot move under it. It sets no
-// ResponseHeaderTimeout, since that clock starts only once the request is flushed and a
-// final write that never completes would leave the hop unbounded: the watchdog covers that
+// inherited from http.DefaultTransport, so they cannot move under it. A DialTLSContext or
+// DialTLS hook the process installed on http.DefaultTransport is kept, and dials and
+// handshakes HTTPS in place of both, under its own timing: it is the process's TLS policy
+// (pinning, client certificates), which the storage hop must not drop. It clears any
+// ResponseHeaderTimeout the process set on http.DefaultTransport, since that clock starts
+// only once the request is flushed, a final write that never completes would leave the hop
+// unbounded, and a shorter one would cut the answer's two minutes: the watchdog covers that
 // wait instead.
 func newStorageTransport() http.RoundTripper {
 	t := newDefaultTransport().(*http.Transport)
+	t.ResponseHeaderTimeout = 0
 	t.DialContext = (&net.Dialer{Timeout: storageConnectTimeout, KeepAlive: 30 * time.Second}).DialContext
 	t.TLSHandshakeTimeout = storageTLSHandshakeTimeout
 	// HTTP/2 shares a connection between requests to one host, and a write blocked on it

@@ -896,7 +896,8 @@ impl Client {
         span: &OperationSpan,
     ) -> Result<Response, Error> {
         let url = self.url_for(operation)?;
-        let mut answered = self.attempt(operation, &url).await?;
+        let bound = self.buffer_bound(operation);
+        let mut answered = self.attempt(operation, &url, Some(bound)).await?;
         let status = answered.response.status();
         span.answered(status, request_id(answered.response.headers()));
         let finished = self
@@ -927,7 +928,7 @@ impl Client {
         span: &OperationSpan,
     ) -> Result<HttpResponse<Body>, Error> {
         let url = self.url_for(operation)?;
-        let mut answered = self.attempt(operation, &url).await?;
+        let mut answered = self.attempt(operation, &url, None).await?;
         let status = answered.response.status();
         span.answered(status, request_id(answered.response.headers()));
         let failure = (!status.is_success()).then(|| {
@@ -980,9 +981,15 @@ impl Client {
     }
 
     /// Sends the operation as many times as its retry budget and HEY's answers call for,
-    /// and hands back the answer it stopped on with the body still unread.
+    /// and hands back the answer it stopped on with the body still unread. `bound` is what
+    /// the answer's body will be read whole up to, or `None` when it is streamed out.
     #[allow(clippy::too_many_lines)] // one loop, read as one: every way out of an attempt is in view
-    async fn attempt(&self, operation: &Operation, url: &Url) -> Result<Answered, Error> {
+    async fn attempt(
+        &self,
+        operation: &Operation,
+        url: &Url,
+        bound: Option<usize>,
+    ) -> Result<Answered, Error> {
         let hooks = &self.shared.hooks;
         let budget = self.budget(operation);
         let mut attempts = budget.attempts;
@@ -1018,7 +1025,7 @@ impl Client {
             let sent = {
                 let span = AttemptSpan::new(attempt);
                 let sent = span
-                    .wrap(self.transmit(operation, url.clone(), request))
+                    .wrap(self.transmit(operation, url.clone(), request, bound))
                     .await;
                 if let Ok(received) = &sent {
                     span.answered(received.response.status());
@@ -1408,6 +1415,7 @@ impl Client {
         operation: &Operation,
         mut url: Url,
         mut request: Request<Bytes>,
+        bound: Option<usize>,
     ) -> Result<Received, Error> {
         let mut hops = 0;
         let mut authenticated = !unsigned(operation);
@@ -1452,8 +1460,16 @@ impl Client {
                     // A blob's answer is not handed on until its first byte is in: a body
                     // that stalls before one fails this send, inside the retry loop, which
                     // sends it again as it would a stall before the answer. After a byte, a
-                    // failure is the read's own and is never resent.
-                    if operation.storage && response.status().is_success() {
+                    // failure is the read's own and is never resent. A body to be read whole
+                    // that declares more than the read holds is not waited on: the read
+                    // refuses it on that length at once.
+                    let declared_past = bound.is_some_and(|bound| {
+                        response
+                            .body()
+                            .content_length()
+                            .is_some_and(|length| length > bound as u64)
+                    });
+                    if operation.storage && response.status().is_success() && !declared_past {
                         response = Box::pin(with_first_piece(response)).await?;
                     }
                     return Ok(Received {

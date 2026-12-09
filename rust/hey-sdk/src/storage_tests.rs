@@ -965,6 +965,49 @@ async fn an_operation_limit_during_a_partial_write_is_not_retryable() {
     assert!(!error.is_retryable(), "{error}");
 }
 
+/// Bytes handed to a destination that never takes the first of them have not reached it:
+/// the operation limit lapsing in that write stays retryable.
+#[tokio::test]
+async fn an_operation_limit_while_the_destination_takes_no_byte_stays_retryable() {
+    /// Never takes a byte.
+    struct Refusing;
+    impl tokio::io::AsyncWrite for Refusing {
+        fn poll_write(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+            _buf: &[u8],
+        ) -> std::task::Poll<std::io::Result<usize>> {
+            std::task::Poll::Pending
+        }
+        fn poll_flush(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+        fn poll_shutdown(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+    }
+
+    let storage = raw(answers_slowly(3, Duration::ZERO)).await;
+    let hey = redirecting(&storage.url()).await;
+
+    let error = stalling(&hey.uri(), Duration::from_secs(30))
+        .operation_timeout(Duration::from_millis(500))
+        .build()
+        .unwrap()
+        .download_blob(BLOB, &mut Refusing)
+        .await
+        .unwrap_err();
+
+    assert!(error.message().contains("timed out"), "{error}");
+    assert!(error.is_retryable(), "{error}");
+}
+
 /// Before any byte reaches the destination, the operation limit stays retryable.
 #[tokio::test]
 async fn an_operation_limit_before_any_byte_stays_retryable() {
@@ -982,4 +1025,150 @@ async fn an_operation_limit_before_any_byte_stays_retryable() {
 
     assert!(error.message().contains("timed out"), "{error}");
     assert!(error.is_retryable(), "{error}");
+}
+
+/// A caller's client that answers every request with a success whose body is empty pieces,
+/// one every `every` (each ready at once when it is zero), and never a byte; it counts the
+/// sends.
+struct EmptyPieces {
+    every: Duration,
+    sends: Arc<AtomicUsize>,
+}
+
+#[async_trait::async_trait]
+impl crate::http::HttpClient for EmptyPieces {
+    async fn send(
+        &self,
+        _request: Request<Bytes>,
+    ) -> Result<crate::http::Response<crate::http::Body>, Error> {
+        self.sends.fetch_add(1, Ordering::SeqCst);
+        let every = self.every;
+        let pieces = futures_util::stream::unfold((), move |()| async move {
+            if !every.is_zero() {
+                tokio::time::sleep(every).await;
+            }
+            Some((Ok(Bytes::new()), ()))
+        });
+        Ok(crate::http::Response::builder()
+            .status(200)
+            .body(crate::http::Body::from_stream(pieces, None))
+            .unwrap())
+    }
+}
+
+/// Empty pieces are no bytes moving: a body that yields them faster than the stall bound
+/// still stalls, before its first byte, so the read is resent and then fails retryable.
+#[tokio::test]
+async fn a_blob_body_of_empty_pieces_still_stalls_and_is_resent() {
+    let stall = Duration::from_millis(300);
+    let sends = Arc::new(AtomicUsize::new(0));
+    let client = stalling("https://hey.example", stall)
+        .max_retries(1)
+        .http_client(EmptyPieces {
+            every: stall / 6,
+            sends: sends.clone(),
+        })
+        .build()
+        .unwrap();
+
+    let mut destination = Vec::new();
+    let error = tokio::time::timeout(stall * 20, client.download_blob(BLOB, &mut destination))
+        .await
+        .expect("empty pieces held off the stall bound")
+        .unwrap_err();
+
+    assert_timeout(&error, true, "while receiving the file");
+    assert!(destination.is_empty());
+    assert_eq!(
+        sends.load(Ordering::SeqCst),
+        2,
+        "a stall before a byte is resent"
+    );
+}
+
+/// Empty pieces that are always ready never leave the timer a poll: the stall is still
+/// judged, and the read still fails retryable.
+#[tokio::test]
+async fn a_blob_body_of_always_ready_empty_pieces_still_stalls() {
+    let stall = Duration::from_millis(300);
+    let sends = Arc::new(AtomicUsize::new(0));
+    let client = stalling("https://hey.example", stall)
+        .max_retries(0)
+        .http_client(EmptyPieces {
+            every: Duration::ZERO,
+            sends: sends.clone(),
+        })
+        .build()
+        .unwrap();
+
+    let mut destination = Vec::new();
+    let error = tokio::time::timeout(stall * 20, client.download_blob(BLOB, &mut destination))
+        .await
+        .expect("always-ready empty pieces held off the stall bound")
+        .unwrap_err();
+
+    assert_timeout(&error, true, "while receiving the file");
+    assert!(destination.is_empty());
+}
+
+/// Reads the request, then answers a success declaring one byte more than a whole read
+/// holds, sends `sent` of it and stalls.
+fn declares_past_the_cap(
+    sent: &'static [u8],
+) -> impl Fn(TcpStream) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync {
+    move |mut stream| {
+        Box::pin(async move {
+            if read_request(&mut stream).await.is_none() {
+                return;
+            }
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\n\r\n",
+                crate::client::MAX_RESPONSE_BODY_BYTES + 1
+            );
+            let _ = stream.write_all(head.as_bytes()).await;
+            let _ = stream.write_all(sent).await;
+            std::future::pending::<()>().await;
+        })
+    }
+}
+
+/// A blob read whole is refused as too large on the length storage declares, at once: not
+/// after waiting out a stall for a first byte, and not sent again.
+#[tokio::test]
+async fn a_blob_read_whole_declared_past_the_cap_is_refused_before_its_first_byte() {
+    let stall = Duration::from_secs(1);
+    let storage = raw(declares_past_the_cap(b"")).await;
+    let hey = redirecting(&storage.url()).await;
+
+    let started = Instant::now();
+    let error = stalling(&hey.uri(), stall)
+        .max_retries(1)
+        .build()
+        .unwrap()
+        .get_blob(BLOB)
+        .await
+        .unwrap_err();
+
+    assert!(error.is_response_too_large(), "{error}");
+    assert!(started.elapsed() < stall, "waited {:?}", started.elapsed());
+    assert_eq!((storage.accepted(), reads(&hey).await), (1, 1));
+}
+
+/// A download writes as it reads and holds no cap: the declared length does not refuse it.
+#[tokio::test]
+async fn a_blob_download_declared_past_the_cap_is_not_refused() {
+    let stall = Duration::from_millis(300);
+    let storage = raw(declares_past_the_cap(b"abc")).await;
+    let hey = redirecting(&storage.url()).await;
+
+    let mut destination = Vec::new();
+    let error = stalling(&hey.uri(), stall)
+        .build()
+        .unwrap()
+        .download_blob(BLOB, &mut destination)
+        .await
+        .unwrap_err();
+
+    assert_timeout(&error, false, "while receiving the file");
+    assert_eq!(destination, b"abc");
 }

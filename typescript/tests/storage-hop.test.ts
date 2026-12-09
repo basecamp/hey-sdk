@@ -10,6 +10,10 @@ import { storageBounds } from "../src/storage-hop.js";
 // builds: only the stall bound is shortened, through storageBounds.stallMs.
 
 const SECRET = "STORAGESIGNATURE";
+const agentProxies = (version: string) => {
+  const [major, minor] = version.split(".").map(Number) as [number, number];
+  return major > 24 || (major === 24 && minor >= 5) || (major === 22 && minor >= 21);
+};
 const defaultStall = storageBounds.stallMs;
 const servers: Server[] = [];
 afterEach(() => {
@@ -213,9 +217,10 @@ describe("upload to storage", () => {
 
   // Node's own proxy support (NODE_USE_ENV_PROXY) reads the environment once per process
   // and skips loopback targets, so a child with HTTPS_PROXY set uploads to a storage host
-  // that is not loopback, and the proxy here takes the CONNECT and never answers. Node 22
-  // has no proxy support in node:http or in its fetch, before or after this change.
-  it.skipIf(Number(process.versions.node.split(".")[0]) < 24)(
+  // that is not loopback, and the proxy here takes the CONNECT and never answers. node:http
+  // has proxy support from Node 22.21 and 24.5 (on 24.0–24.4 the PUT stays on fetch: see
+  // storage-hop-fallback.test.ts); older Node 22 has it in neither node:http nor fetch.
+  it.skipIf(!agentProxies(process.versions.node))(
     "bounds a CONNECT to a proxy that never answers",
     async () => {
       const connects: string[] = [];
@@ -252,6 +257,36 @@ describe("upload to storage", () => {
     },
     20_000,
   );
+});
+
+describe("upload body", () => {
+  // The bytes are the caller's until uploadBytes is called; the upload is reserved against
+  // their checksum, so what goes to storage is what they held at the call, whatever the
+  // caller does with its array while the PUT is in flight.
+  it("sends the bytes as they were at the call when the caller then changes its array", async () => {
+    let received: Buffer | undefined;
+    const storage = createHttpServer((req: IncomingMessage, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => {
+        received = Buffer.concat(chunks);
+        res.writeHead(204).end();
+      });
+    });
+    servers.push(storage as unknown as Server);
+    await new Promise<void>((resolve) => storage.listen(0, "127.0.0.1", resolve));
+    const { port } = storage.address() as { port: number };
+    const bytes = new Uint8Array(4 << 20).fill(0xaa);
+    const upload = new HeyClient({ token: "x" }).uploadBytes(
+      target(`http://127.0.0.1:${port}/bucket/key?X-Amz-Signature=${SECRET}`),
+      bytes,
+    );
+    bytes.fill(0);
+    await upload;
+    storage.closeAllConnections();
+    expect(received?.byteLength).toBe(4 << 20);
+    expect(received!.every((byte) => byte === 0xaa)).toBe(true);
+  });
 });
 
 it("keeps the client's timeout on API requests", async () => {

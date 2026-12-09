@@ -25,7 +25,7 @@ import {
   stringifyJSON,
 } from "./security.js";
 import { USER_AGENT } from "./version.js";
-import { putToStorage } from "./storage-hop.js";
+import { envProxyBeyondAgent, putToStorage } from "./storage-hop.js";
 import {
   resolveUrl,
   type ResolvedUrl,
@@ -709,7 +709,9 @@ export class HeyClient extends GeneratedOperations {
    * HeyError naming the phase ("stalled: no bytes moved for 2m while sending the file"),
    * never as an AbortError. The PUT is sent once, as any failure of it is. Once the status
    * has come it is the answer: a 2xx is stored even if the answer's body then stalls.
-   * `signal` cancels it.
+   * `signal` cancels it. One exception: on Node 24.0–24.4 under an env proxy
+   * (NODE_USE_ENV_PROXY with HTTP(S)_PROXY), which node:http(s) there cannot use, the PUT
+   * goes through the client's `fetch` under `timeoutMs` as before, not around the proxy.
    */
   async uploadBytes(
     upload: components["schemas"]["DirectUpload"],
@@ -723,8 +725,45 @@ export class HeyClient extends GeneratedOperations {
     const headers = new Headers(target.headers);
     headers.delete("Authorization");
     headers.delete("Cookie");
+    // One copy of the caller's bytes, taken now: the PUT reads them as the socket takes
+    // them, and the upload was reserved against their checksum, so a caller changing its
+    // array while the PUT is in flight must not change what is sent.
+    const body = new Uint8Array(bytes);
+    // Departure: on Node 24.0–24.4 under an env proxy, fetch goes through the proxy and
+    // node:http(s) cannot, so the PUT keeps the fetch path it had, timeoutMs and all,
+    // rather than go around the proxy.
+    if (envProxyBeyondAgent())
+      return this.putThroughFetch(url, headers, body, options.signal);
     // Sent once, as ever: a stall is a network error like any other failure of the PUT,
     // and, like one, it is not resent.
-    await putToStorage(url, headers, bytes, this.http.maxBytes, options.signal);
+    await putToStorage(url, headers, body, this.http.maxBytes, options.signal);
+  }
+
+  /** The storage PUT as it was before its bounds by phase: the client's fetch, timeoutMs as a whole. */
+  private async putThroughFetch(
+    url: URL,
+    headers: Headers,
+    body: Uint8Array<ArrayBuffer>,
+    callerSignal?: AbortSignal,
+  ): Promise<void> {
+    const signal = AbortSignal.any([
+      AbortSignal.timeout(this.http.timeout),
+      ...(callerSignal ? [callerSignal] : []),
+    ]);
+    signal.throwIfAborted();
+    let response: Response;
+    try {
+      response = await this.http.fetch(url, {
+        method: "PUT",
+        headers,
+        body,
+        redirect: "manual",
+        signal,
+      });
+    } catch (cause) {
+      networkFailure(cause, signal);
+    }
+    await readBounded(response, this.http.maxBytes, signal);
+    if (!response.ok) throw responseError(response, undefined);
   }
 }

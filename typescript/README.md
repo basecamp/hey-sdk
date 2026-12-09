@@ -194,7 +194,9 @@ Call generated `createDirectUpload` with the filename, byte size, base64 MD5 che
 only returned headers (Authorization/Cookie removed) and the exact bytes, never the
 HEY token or account filter. Redirects and insecure targets are refused. The PUT goes on
 the SDK's own node:http(s) transport, not the client's `fetch` (Node's proxy settings,
-NODE_USE_ENV_PROXY, apply as they do to Node's fetch), and is sent once. It is bounded
+NODE_USE_ENV_PROXY, apply as they do to Node's fetch; on Node 24.0–24.4, whose node:http(s)
+cannot use them, a PUT under an env proxy keeps the client's `fetch` and `timeoutMs`), and
+is sent once. The bytes are copied when `uploadBytes` is called. It is bounded
 wherever no bytes move, never as a whole, so `timeoutMs` does not cut a large file on a
 slow link: 30 seconds to connect, 10 for the TLS handshake, and two minutes in which the
 socket takes no byte of the file, storage doesn't answer once the file is sent, or its

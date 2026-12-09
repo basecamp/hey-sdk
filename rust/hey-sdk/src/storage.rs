@@ -217,9 +217,11 @@ impl Storage {
         Ok(self.bounded(response, hop))
     }
 
-    /// The response with its body held to the stall bound: each piece the transport
+    /// The response with its body held to the stall bound: each piece of bytes the transport
     /// delivers re-arms it, and the time the caller spends between asking for pieces is not
-    /// counted, since the clock runs only while a piece is awaited.
+    /// counted, since the clock runs only while a piece is awaited. An empty piece moves no
+    /// bytes: it is dropped and the wait for the next goes on under the same deadline, so a
+    /// body that only ever yields empty pieces still stalls.
     fn bounded(&self, response: Response<Body>, hop: &Hop<'_>) -> Response<Body> {
         let stall = self.stall;
         let lapsed = hop.lapsed(Phase::Receiving, Bound::Stall(stall));
@@ -230,11 +232,23 @@ impl Storage {
                 let hint = hint.clone();
                 async move {
                     let mut body = body?;
-                    match tokio::time::timeout(stall, body.chunk()).await {
-                        Ok(Ok(Some(piece))) => Some((Ok(piece), Some(body))),
-                        Ok(Ok(None)) => None,
-                        Ok(Err(error)) => Some((Err(error), None)),
-                        Err(_) => Some((Err(stalled_body(hint, stall)), None)),
+                    let deadline = tokio::time::Instant::now() + stall;
+                    loop {
+                        match tokio::time::timeout_at(deadline, body.chunk()).await {
+                            // An empty piece ready at once would win every poll over the
+                            // timer: judge the deadline here, and yield so a body that is
+                            // always ready cannot hold the executor.
+                            Ok(Ok(Some(piece))) if piece.is_empty() => {
+                                if tokio::time::Instant::now() >= deadline {
+                                    return Some((Err(stalled_body(hint, stall)), None));
+                                }
+                                tokio::task::yield_now().await;
+                            }
+                            Ok(Ok(Some(piece))) => return Some((Ok(piece), Some(body))),
+                            Ok(Ok(None)) => return None,
+                            Ok(Err(error)) => return Some((Err(error), None)),
+                            Err(_) => return Some((Err(stalled_body(hint, stall)), None)),
+                        }
                     }
                 }
             });
@@ -410,8 +424,18 @@ pub(crate) mod shipped {
             state.1 = state.1.max(phase);
         }
 
-        fn read(&self) -> (Instant, Phase) {
-            *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        /// The watchdog's verdict, judged under the lock progress takes, so no progress can
+        /// land between reading when bytes last moved and judging it: the phase the hop
+        /// stalled in once the stall bound has passed since then, or else the deadline to
+        /// look again at.
+        fn judge(&self, stall: Duration) -> Result<Instant, Phase> {
+            let state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let deadline = state.0 + stall;
+            if Instant::now() >= deadline {
+                Err(state.1)
+            } else {
+                Ok(deadline)
+            }
         }
     }
 
@@ -436,12 +460,10 @@ pub(crate) mod shipped {
                 if this.sleep.as_mut().poll(cx).is_pending() {
                     return Poll::Pending;
                 }
-                let (last, phase) = this.watch.read();
-                let deadline = last + this.stall;
-                if Instant::now() >= deadline {
-                    return Poll::Ready(Err(phase));
+                match this.watch.judge(this.stall) {
+                    Err(phase) => return Poll::Ready(Err(phase)),
+                    Ok(deadline) => this.sleep.as_mut().reset(deadline),
                 }
-                this.sleep.as_mut().reset(deadline);
             }
         }
     }

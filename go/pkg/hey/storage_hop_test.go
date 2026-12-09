@@ -207,6 +207,22 @@ func TestStorageTransportBoundsTheConnection(t *testing.T) {
 	}
 }
 
+// A ResponseHeaderTimeout the process set on http.DefaultTransport would cut the storage
+// answer's two minutes short; the storage transport clears it.
+func TestStorageTransportClearsAnInheritedHeaderTimeout(t *testing.T) {
+	stock, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		t.Skipf("http.DefaultTransport is %T", http.DefaultTransport)
+	}
+	saved := stock.ResponseHeaderTimeout
+	stock.ResponseHeaderTimeout = 30 * time.Second
+	t.Cleanup(func() { stock.ResponseHeaderTimeout = saved })
+
+	if tr := newStorageTransport().(*http.Transport); tr.ResponseHeaderTimeout != 0 {
+		t.Errorf("ResponseHeaderTimeout = %s, inherited", tr.ResponseHeaderTimeout)
+	}
+}
+
 func TestUploadToStorageThatNeverAnswersIsANetworkTimeout(t *testing.T) {
 	const stall = 300 * time.Millisecond
 	storage := newBlackHole(t, readsAndNeverAnswers)

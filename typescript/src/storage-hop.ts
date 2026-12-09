@@ -107,11 +107,29 @@ class Watchdog {
 }
 
 /**
+ * Whether Node's fetch goes through an env proxy that this module's node:http(s) agent
+ * cannot. Node 24.0–24.4 proxy fetch under NODE_USE_ENV_PROXY (any non-empty value) but
+ * gave node:http(s) no proxy support until 24.5; 22.x got both together in 22.21, and
+ * before that neither. Only there would the PUT go direct where fetch, and the API
+ * requests with it, go through the proxy.
+ */
+export function envProxyBeyondAgent(
+  env: Record<string, string | undefined> = process.env,
+  version: string = process.versions.node,
+): boolean {
+  const [major, minor] = version.split(".").map(Number);
+  if (major !== 24 || minor! >= 5 || !env.NODE_USE_ENV_PROXY) return false;
+  return Boolean(env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy);
+}
+
+/**
  * PUTs `bytes` to a signed storage URL on a node:http(s) agent of the SDK's own, whatever
  * `fetch` the client was given: Fetch reports no progress of the request body (a stream's
  * pulls run ahead of the network), and a bound without it would be a cap on the whole
  * upload. The agent takes its proxy settings from Node's global agent, so a proxy applies
- * exactly when it would to Node's own fetch (NODE_USE_ENV_PROXY on Node 24 and later).
+ * exactly when it would to Node's own fetch (NODE_USE_ENV_PROXY on Node 22.21 and 24.5 and
+ * later; on 24.0–24.4, where fetch honours it and node:http(s) cannot, the client keeps the
+ * PUT on fetch instead: see envProxyBeyondAgent).
  * Sent once. A 2xx is success, and any other status its error, even when the answer's body
  * then stalls.
  */

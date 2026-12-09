@@ -87,21 +87,26 @@ impl Client {
         let headers = response.headers().clone();
         let mut body = response.into_body();
         // The hooks heard the operation end when the answer arrived; the operation's one
-        // deadline still holds over the bytes that follow it. Once the destination has been
-        // handed a byte — even part of a piece it never finished taking — no failure is one
-        // to send again, the deadline's included: a second attempt would double them.
+        // deadline still holds over the bytes that follow it. Once the destination has taken
+        // a byte — even part of a piece it never finished taking — no failure is one to send
+        // again, the deadline's included: a second attempt would double them. A byte only
+        // handed to a write that has not yet taken it has not reached the destination.
         let mut reached = false;
         let written = self
             .within_deadline(deadline, async {
                 let mut written = 0;
                 while let Some(chunk) = body.chunk().await? {
-                    if !chunk.is_empty() {
+                    let mut rest = &chunk[..];
+                    while !rest.is_empty() {
+                        let taken = destination.write(rest).await.map_err(Error::from_std)?;
+                        if taken == 0 {
+                            return Err(Error::from_std(std::io::Error::from(
+                                std::io::ErrorKind::WriteZero,
+                            )));
+                        }
                         reached = true;
+                        rest = &rest[taken..];
                     }
-                    destination
-                        .write_all(&chunk)
-                        .await
-                        .map_err(Error::from_std)?;
                     written += chunk.len() as u64;
                 }
                 Ok(written)
