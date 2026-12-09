@@ -97,25 +97,61 @@ describe("with a proxy in play", () => {
     }
   });
 
-  // No whole-request cap: an answer slower than timeoutMs stands, and an answer whose body
-  // then stalls past the stall bound keeps its status.
-  it("bounds the answer's body by the stall bound, not the PUT by timeoutMs", async () => {
-    vi.stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
-    storageBounds.stallMs = 200;
-    const start = performance.now();
-    const calls = await viaFetch(50, async () => {
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      return new Response(
-        new ReadableStream({
-          start(controller) {
-            controller.enqueue(new Uint8Array([1]));
-          },
-        }),
-        { status: 201 },
-      );
+  // An answer body that moves a byte, then stalls, read through fetch.
+  const stalling = (cancelled: { at?: number }, empty = false) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1]));
+      },
+      pull(controller) {
+        // A stream may answer every read at once with an empty chunk, moving nothing.
+        if (empty) controller.enqueue(new Uint8Array(0));
+        else return new Promise(() => {});
+      },
+      cancel() {
+        cancelled.at = performance.now();
+      },
     });
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.init.signal).toBeUndefined();
-    expect(performance.now() - start).toBeLessThan(2000);
+
+  // No whole-request cap: an answer slower than timeoutMs stands, and an answer whose body
+  // then stalls is read until the stall bound, then keeps its status.
+  it.each([
+    ["stops", false],
+    ["sends only empty chunks", true],
+  ])(
+    "reads the answer's body until the stall bound when it %s, not the PUT under timeoutMs",
+    async (_, empty) => {
+      vi.stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
+      storageBounds.stallMs = 300;
+      const cancelled: { at?: number } = {};
+      const start = performance.now();
+      const calls = await viaFetch(50, async () => {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        return new Response(stalling(cancelled, empty), { status: 201 });
+      });
+      const elapsed = performance.now() - start;
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.init.signal).toBeUndefined();
+      expect(elapsed).toBeGreaterThanOrEqual(150 + 300 - 20);
+      expect(elapsed).toBeLessThan(3000);
+      expect(cancelled.at).toBeDefined();
+    },
+  );
+
+  it("is cancelled by the caller's signal while reading an answer that ignores it", async () => {
+    vi.stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
+    const cancelled: { at?: number } = {};
+    const fetch = vi.fn(
+      async () => new Response(stalling(cancelled), { status: 201 }),
+    );
+    const controller = new AbortController();
+    const sent = new HeyClient({ token: "x", fetch }).uploadBytes(
+      upload,
+      new Uint8Array([1]),
+      { signal: controller.signal },
+    );
+    setTimeout(() => controller.abort(), 100);
+    await expect(sent).rejects.toMatchObject({ name: "AbortError" });
+    expect(cancelled.at).toBeDefined();
   });
 });

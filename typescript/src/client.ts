@@ -786,7 +786,7 @@ export class HeyClient extends GeneratedOperations {
       networkFailure(cause, callerSignal);
     }
     try {
-      await drainStorageAnswer(response, this.http.maxBytes);
+      await drainStorageAnswer(response, this.http.maxBytes, callerSignal);
     } catch (cause) {
       networkFailure(cause, callerSignal);
     }

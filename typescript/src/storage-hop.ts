@@ -135,27 +135,49 @@ export function proxyInPlay(
 }
 
 /**
- * Reads the storage service's answer to a PUT sent on fetch, under the stall bound between
- * its bytes and the answer cap. Once the status has come it is the answer: a stall in the
- * body leaves it standing, as on the SDK's own transport.
+ * Reads the storage service's answer to a PUT sent on fetch, under the stall bound and the
+ * answer cap. Only a non-empty chunk moves the bound. Once the status has come it is the
+ * answer: a stall in the body leaves it standing, as on the SDK's own transport. `signal`
+ * cancels the read, whether or not the stream honours it.
  */
 export async function drainStorageAnswer(
   response: Response,
   maxBytes: number,
+  signal?: AbortSignal,
 ): Promise<void> {
   if (!response.body) return;
+  signal?.throwIfAborted();
   const reader = response.body.getReader();
   let size = 0;
+  let last = performance.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let wake: (why: "stalled" | "aborted") => void = () => {};
+  const interrupted = new Promise<"stalled" | "aborted">((resolve) => {
+    wake = resolve;
+  });
+  const arm = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => wake("stalled"), storageBounds.stallMs);
+  };
+  const aborted = () => wake("aborted");
+  signal?.addEventListener("abort", aborted, { once: true });
+  arm();
   try {
     while (true) {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const stalled = new Promise<"stalled">((resolve) => {
-        timer = setTimeout(() => resolve("stalled"), storageBounds.stallMs);
-      });
-      const next = await Promise.race([reader.read(), stalled]).finally(() =>
-        clearTimeout(timer),
-      );
-      if (next === "stalled" || next.done) return;
+      const next = await Promise.race([reader.read(), interrupted]);
+      if (next === "aborted") signal!.throwIfAborted();
+      // Checked here too, by the clock rather than the timer alone, for a stream that answers
+      // every read with an empty chunk.
+      if (next === "stalled" || performance.now() - last >= storageBounds.stallMs)
+        return;
+      if (typeof next === "string" || next.done) return;
+      if (next.value.byteLength === 0) {
+        // Yield, so a stream of empty chunks cannot hold the event loop until the bound.
+        await new Promise((resolve) => setImmediate(resolve));
+        continue;
+      }
+      last = performance.now();
+      arm();
       size += next.value.byteLength;
       if (size > maxBytes)
         throw new HeyError(
@@ -167,6 +189,8 @@ export async function drainStorageAnswer(
         );
     }
   } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", aborted);
     reader.cancel().catch(() => {});
   }
 }

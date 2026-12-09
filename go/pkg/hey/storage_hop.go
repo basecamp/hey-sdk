@@ -102,8 +102,10 @@ func (p storagePhase) describe(kind hopKind) string {
 // budget, after; with after zero, one of the transport's own bounds (a dial or TLS
 // handshake timeout the process's transport sets) lapsing in phase; or, with api set, HEY
 // not answering a blob read within the client's timeout. It is a net.Error whose Timeout is
-// true, and it is neither context.Canceled nor context.DeadlineExceeded: the caller
-// cancelled nothing and set no deadline. It names no URL.
+// true. A storage bound is neither context.Canceled nor context.DeadlineExceeded: the caller
+// cancelled nothing and set no deadline. HEY not answering within the client's timeout (api)
+// is context.DeadlineExceeded, as that timeout lapsing is on any API request. It names no
+// URL.
 type storageTimeoutError struct {
 	phase   storagePhase
 	kind    hopKind
@@ -126,6 +128,12 @@ func (e *storageTimeoutError) Error() string {
 
 func (e *storageTimeoutError) Timeout() bool   { return true }
 func (e *storageTimeoutError) Temporary() bool { return true }
+
+// Is makes HEY's silence within the client's timeout context.DeadlineExceeded, as net/http's
+// Client.Timeout is on every other API request.
+func (e *storageTimeoutError) Is(target error) bool {
+	return e.api && target == context.DeadlineExceeded
+}
 
 // hopWatchdog fails one hop when no bytes move for the stall bound: it cancels the hop's
 // context with a *storageTimeoutError naming the phase. Progress re-arms it. Time spent

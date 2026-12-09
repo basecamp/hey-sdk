@@ -666,6 +666,9 @@ func TestBlobReadFromASilentHEYTimesOutAtTheClientTimeout(t *testing.T) {
 	if e.Code != CodeNetwork || !strings.Contains(e.Hint, "HEY did not answer within") {
 		t.Errorf("err = %v (%s); want the client's timeout", err, e.Hint)
 	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("err = %v; want context.DeadlineExceeded, as any API request's timeout is", err)
+	}
 	if elapsed < timeout || elapsed > 10*timeout {
 		t.Errorf("took %s; want the client's %s", elapsed, timeout)
 	}
