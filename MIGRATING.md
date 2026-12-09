@@ -128,8 +128,8 @@ again, which makes a second draft.
 ## Every SDK: a write HEY turned away is an error, the first release after 0.37.0
 
 HEY answers a write it turned away the way it answers one it made: with a redirect to the page
-a browser would show next. Go followed those redirects, and Rust, Kotlin and Swift followed or
-captured them, so a write that never happened answered as done. Each hand-written convenience
+a browser would show next. Go, Rust, Kotlin and Swift followed some of those redirects and took
+others as done without asking where they led, so a write that never happened answered as done. Each hand-written convenience
 below now takes only its own success answer as success. Any other redirect (a 301, 307 or 308 included), or an
 answer of the wrong kind, is an API error carrying HEY's status and request id, not retried and
 not followed. The sends are in the section above; a new message or a sent draft that HEY
@@ -160,14 +160,15 @@ and answers an empty `SentMessage`, with no ids.
   collections and collecting, snippets, HEY World posts, publications, workflows with their
   stages and stagings, and time-track categories. Each declares its success, a 2xx document
   or a 302 or 303 to its own destination (with the request's own ids where the destination
-  carries them), and its doc names it. HEY's account guards answer a write from an
-  inactive, closed, suspended or pending-setup account, or one awaiting family reactivation,
-  before the action runs, with a redirect to an account page (or, for some guards, a 404 to a
-  `.json` write); the redirect read as success and is now the error. So is bulk-reply undo send's redirect to `/`, after the replies went out.
+  carries them), and its doc names it. HEY's account guards answer a write from an inactive,
+  closed, suspended or pending-setup account, or one awaiting family reactivation, before the
+  action runs, with a redirect to an account page (or, for some guards, a 404 to a `.json`
+  write); most conveniences read the redirect as success, and it is now the error. So is
+  bulk-reply undo send's redirect to `/`, after the replies went out.
 - **Calendar events and extenzions** no longer fall back on an older HEY's redirect, from which
   the calendar event read its id and the extenzion answered none. A calendar event create or
-  update answered with a 2xx that holds no recording (an empty body, a JSON `null`, or one
-  that will not decode) is an error. An empty extenzion answer is still none.
+  update that answers a recording, answered with a 2xx that holds none (an empty body, a JSON
+  `null`, or one that will not decode), is an error. An empty extenzion answer is still none.
 
 The raw form calls (Go `PostForm`, `PatchForm`, `PutForm`, `DeleteForm` and
 `PostMultipart`; Rust `Client::form` with `send_form`; Kotlin and Swift `client.form` with
