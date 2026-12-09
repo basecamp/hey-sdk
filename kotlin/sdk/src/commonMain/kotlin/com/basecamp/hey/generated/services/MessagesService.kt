@@ -53,6 +53,24 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Trash one message (MessagesController#destroy), identified by its entry id from
+     * GetMessage or GetTopicEntries, not a topic or box item id. Other active messages
+     * stay in the thread; trashing its last active message also trashes the thread.
+     * On a shared thread the message is removed for everyone with access, not just the
+     * caller. This does not recall mail delivered to recipients.
+     *
+     * HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
+     * back when its thread remains active; RestoreTopic restores a trashed thread.
+     * Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
+     * @param messageId The message ID
+     */
+    suspend fun delete(messageId: Long): Unit {
+        val operation = client.operation(Routes.DELETE_MESSAGE, listOf(messageId))
+        operation.resourceId(messageId)
+        return client.sendUnit(operation)
+    }
+
+    /**
      * Get a message
      * @param messageId The message ID
      */

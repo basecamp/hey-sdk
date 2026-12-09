@@ -1,0 +1,128 @@
+[
+  {
+    "name": "DeleteMessage trashes one entry without a thread mutation or read-back",
+    "operation": "DeleteMessage",
+    "method": "DELETE",
+    "path": "/messages/{messageId}",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [{ "status": 204 }],
+    "assertions": [
+      { "type": "requestMethod", "expected": "DELETE" },
+      { "type": "lastRequestHeader", "path": "Accept", "expected": "application/json" },
+      { "type": "requestQuery", "expected": { "status": null } },
+      { "type": "requestCount", "expected": 1 },
+      { "type": "noError" }
+    ],
+    "configOverrides": { "clientLayer": "hey" },
+    "tags": ["messages", "mutation"]
+  },
+  {
+    "name": "Generated DeleteMessage accepts HEY's bodyless 204",
+    "operation": "DeleteMessage",
+    "method": "DELETE",
+    "path": "/messages/{messageId}",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [{ "status": 204 }],
+    "assertions": [
+      { "type": "requestMethod", "expected": "DELETE" },
+      { "type": "requestCount", "expected": 1 },
+      { "type": "noError" }
+    ],
+    "tags": ["messages", "mutation"]
+  },
+  {
+    "name": "DeleteMessage carries the selected linked account",
+    "operation": "DeleteMessage",
+    "method": "DELETE",
+    "path": "/messages/{messageId}",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [
+      { "status": 200, "body": { "id": 1, "accounts": [{ "id": 7, "status": "active" }] } },
+      { "status": 204 }
+    ],
+    "assertions": [
+      { "type": "lastRequestQuery", "expected": { "filtered_account_id": "7", "status": null } },
+      { "type": "requestCount", "expected": 2 },
+      { "type": "noError" }
+    ],
+    "configOverrides": { "accountId": 7 },
+    "tags": ["messages", "account-scope"]
+  },
+  {
+    "name": "DeleteMessage reports an inaccessible entry",
+    "operation": "DeleteMessage",
+    "method": "DELETE",
+    "path": "/messages/{messageId}",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [{ "status": 404 }],
+    "assertions": [
+      { "type": "errorCode", "expected": "not_found" },
+      { "type": "statusCode", "expected": 404 },
+      { "type": "requestCount", "expected": 1 }
+    ],
+    "configOverrides": { "clientLayer": "hey" },
+    "tags": ["messages", "errors"]
+  },
+  {
+    "name": "DeleteMessage reports insufficient permission",
+    "operation": "DeleteMessage",
+    "method": "DELETE",
+    "path": "/messages/{messageId}",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [{ "status": 403 }],
+    "assertions": [
+      { "type": "errorCode", "expected": "forbidden" },
+      { "type": "statusCode", "expected": 403 },
+      { "type": "requestCount", "expected": 1 }
+    ],
+    "configOverrides": { "clientLayer": "hey" },
+    "tags": ["messages", "errors"]
+  },
+  {
+    "name": "Idempotent DeleteMessage retries a declared transient failure",
+    "operation": "DeleteMessage",
+    "method": "DELETE",
+    "path": "/messages/{messageId}",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [{ "status": 503 }, { "status": 204 }],
+    "assertions": [
+      { "type": "requestCount", "expected": 2 },
+      { "type": "noError" }
+    ],
+    "configOverrides": { "clientLayer": "hey", "maxRetries": 3 },
+    "tags": ["messages", "retry", "idempotency"]
+  },
+  {
+    "name": "DeleteMessage stops at its two-attempt retry limit",
+    "operation": "DeleteMessage",
+    "method": "DELETE",
+    "path": "/messages/{messageId}",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [{ "status": 503 }, { "status": 503 }, { "status": 204 }],
+    "assertions": [
+      { "type": "requestCount", "expected": 2 },
+      { "type": "statusCode", "expected": 503 }
+    ],
+    "configOverrides": { "clientLayer": "hey", "maxRetries": 3 },
+    "tags": ["messages", "retry", "max-attempts"]
+  },
+  {
+    "name": "DeleteMessage does not mistake a redirected read for a deletion",
+    "operation": "DeleteMessage",
+    "method": "DELETE",
+    "path": "/messages/{messageId}",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [
+      { "status": 303, "headers": { "Location": "/topics/9", "X-Request-Id": "req-delete-redirect" } },
+      { "status": 200, "body": { "id": 9 } }
+    ],
+    "assertions": [
+      { "type": "requestCount", "expected": 1 },
+      { "type": "errorCode", "expected": "api_error" },
+      { "type": "errorField", "path": "httpStatus", "expected": 303 },
+      { "type": "errorField", "path": "requestId", "expected": "req-delete-redirect" }
+    ],
+    "configOverrides": { "clientLayer": "hey" },
+    "tags": ["messages", "redirect", "mutation"]
+  }
+]

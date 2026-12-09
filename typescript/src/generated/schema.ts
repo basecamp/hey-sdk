@@ -1526,7 +1526,18 @@ export interface paths {
          */
         put: operations["UpdateMessage"];
         post?: never;
-        delete?: never;
+        /**
+         * @description Trash one message (MessagesController#destroy), identified by its entry id from
+         *     GetMessage or GetTopicEntries, not a topic or box item id. Other active messages
+         *     stay in the thread; trashing its last active message also trashes the thread.
+         *     On a shared thread the message is removed for everyone with access, not just the
+         *     caller. This does not recall mail delivered to recipients.
+         *
+         *     HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
+         *     back when its thread remains active; RestoreTopic restores a trashed thread.
+         *     Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
+         */
+        delete: operations["DeleteMessage"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10559,6 +10570,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeleteMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteMessage 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */

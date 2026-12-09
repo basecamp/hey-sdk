@@ -843,6 +843,28 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `DELETE /messages/{messageId}` */
+    val DELETE_MESSAGE: Route = Route(
+        id = "DeleteMessage",
+        service = "Messages",
+        method = Method.DELETE,
+        path = "/messages/{messageId}",
+        pattern = "/messages/{messageId}",
+        resource = "Messages",
+        resourceType = "message",
+        params = listOf(
+            RouteParam("messageId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
     /** `DELETE /my/accounts/{accountId}/publications/{publicationId}` */
     val DELETE_PUBLICATION: Route = Route(
         id = "DeletePublication",
@@ -3774,6 +3796,7 @@ object Routes {
         DELETE_EXTENZION,
         DELETE_HABIT,
         DELETE_INBOUND_REDELIVERY,
+        DELETE_MESSAGE,
         DELETE_PUBLICATION,
         DELETE_RECYCLER,
         DELETE_STICKY,

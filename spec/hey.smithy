@@ -204,6 +204,7 @@ service HEY {
         GetMessage
         CreateMessage
         UpdateMessage
+        DeleteMessage
         GetMessageEdit
 
         // Attachments
@@ -3164,6 +3165,34 @@ structure UpdateMessageInput {
     @httpPayload
     @required
     body: CreateMessageRequestContent
+}
+
+/// Trash one message (MessagesController#destroy), identified by its entry id from
+/// GetMessage or GetTopicEntries, not a topic or box item id. Other active messages
+/// stay in the thread; trashing its last active message also trashes the thread.
+/// On a shared thread the message is removed for everyone with access, not just the
+/// caller. This does not recall mail delivered to recipients.
+///
+/// HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
+/// back when its thread remains active; RestoreTopic restores a trashed thread.
+/// Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
+@idempotent
+@http(method: "DELETE", uri: "/messages/{messageId}", code: 204)
+@tags(["Messages"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteMessage {
+    input: DeleteMessageInput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteMessageInput {
+    @httpLabel
+    @required
+    messageId: Long
 }
 
 /// A draft's editable state: content, recipients and scheduled delivery as the

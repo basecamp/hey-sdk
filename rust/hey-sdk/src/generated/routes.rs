@@ -1117,6 +1117,34 @@ pub static DELETE_INBOUND_REDELIVERY: Route = Route {
     },
 };
 
+pub static DELETE_MESSAGE: Route = Route {
+    id: "DeleteMessage",
+    service: "Messages",
+    method: Method::DELETE,
+    path: "/messages/{messageId}",
+    pattern: "/messages/{messageId}",
+    resource: "Messages",
+    resource_type: "message",
+    params: &[RouteParam {
+        name: "messageId",
+        role: ParamRole::Recording,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static DELETE_PUBLICATION: Route = Route {
     id: "DeletePublication",
     service: "Publications",
@@ -4989,6 +5017,7 @@ pub static ROUTES: &[&Route] = &[
     &DELETE_EXTENZION,
     &DELETE_HABIT,
     &DELETE_INBOUND_REDELIVERY,
+    &DELETE_MESSAGE,
     &DELETE_PUBLICATION,
     &DELETE_RECYCLER,
     &DELETE_STICKY,

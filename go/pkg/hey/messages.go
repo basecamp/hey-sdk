@@ -51,6 +51,29 @@ func (s *MessagesService) Get(ctx context.Context, messageID int64) (result *gen
 	return resp.JSON200, nil
 }
 
+// Delete trashes one message by its entry ID, as Get or Topics().GetEntries reports
+// it. Other active messages remain in the thread; deleting its last active message
+// also trashes the thread. On a shared thread the message is removed for everyone
+// with access. This does not recall mail delivered to recipients.
+//
+// Entries().Restore brings a message back while its thread remains active;
+// Topics().Restore brings back a trashed thread. Unlike Entries().DeleteDraft,
+// this accepts sent and received messages as well as drafts.
+func (s *MessagesService) Delete(ctx context.Context, messageID int64) error {
+	op := OperationInfo{
+		Service: "Messages", Operation: "DeleteMessage",
+		ResourceType: "message", IsMutation: true, ResourceID: messageID,
+	}
+
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().DeleteMessageWithResponse(ctx, messageID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
 // MessageContent is a message to deliver: the subject, the Trix HTML body and the
 // recipients per kind. ActingSenderID selects the identity the message goes out as;
 // zero resolves the client's default sender.

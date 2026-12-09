@@ -254,6 +254,10 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "GetMessage" -> asJson(client.messages.get(path.int64("messageId")))
         "CreateMessage" -> asJson(client.messages.create(messageBody(body)))
         "UpdateMessage" -> asJson(client.messages.update(path.int64("messageId"), messageBody(body)))
+        "DeleteMessage" -> {
+            client.messages.delete(path.int64("messageId"))
+            Outcome.Unit
+        }
         "GetMessageEdit" -> asJson(client.messages.getEdit(path.int64("messageId")))
         "CreateDirectUpload" -> asJson(
             client.attachments.createDirectUpload(
@@ -613,7 +617,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
     val body = case.requestBody
     return when (case.operation) {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow" -> executeOperation(client, case)
+        "DeleteMessage", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow" -> executeOperation(client, case)
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" -> {
@@ -710,6 +714,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
 
 private suspend fun executeAccountScopedOperation(client: HeyClient, case: TestCase): Outcome =
     when (case.operation) {
+        "DeleteMessage" -> executeOperation(client, case)
         "ListBoxes" -> page(client, client.boxes.list(), case.followsNextPage)
         else -> unknown(case.operation)
     }

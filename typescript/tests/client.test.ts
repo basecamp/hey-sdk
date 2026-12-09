@@ -31,6 +31,26 @@ function mock(responses: Response[]) {
   return { fetch, requests };
 }
 describe("HEY transport", () => {
+  it("deletes one message without a draft-only filter or thread mutation", async () => {
+    const m = mock([new Response(null, { status: 204 })]);
+    const result = await new HeyClient({ token: "secret", fetch: m.fetch }).deleteMessage({
+      path: { messageId: 42 },
+    });
+    expect(result.status).toBe(204);
+    expect(m.requests).toHaveLength(1);
+    const request = m.requests[0]!;
+    expect(request.method).toBe("DELETE");
+    expect(request.url).toBe("https://app.hey.com/messages/42");
+    expect(request.headers.get("Accept")).toBe("application/json");
+    expect(await request.text()).toBe("");
+    expect(operationMetadata.DeleteMessage).toMatchObject({ safe: true, noRedirect: true });
+  });
+  it("reports an inaccessible message when deleting", async () => {
+    const m = mock([json({}, 404)]);
+    await expect(new HeyClient({ token: "secret", fetch: m.fetch }).deleteMessage({
+      path: { messageId: 42 },
+    })).rejects.toMatchObject({ code: "not_found" });
+  });
   it.each(["Kitchen renovation", "", 'Renovation: "café" & garden'])(
     "renames a topic with the exact name %j and no read-back",
     async (name) => {

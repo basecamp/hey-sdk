@@ -325,6 +325,40 @@
       "operation": "GetBox"
     }
   ],
+  "message-delete.json": [
+    {
+      "name": "DeleteMessage trashes one entry without a thread mutation or read-back",
+      "operation": "DeleteMessage"
+    },
+    {
+      "name": "Generated DeleteMessage accepts HEY's bodyless 204",
+      "operation": "DeleteMessage"
+    },
+    {
+      "name": "DeleteMessage carries the selected linked account",
+      "operation": "DeleteMessage"
+    },
+    {
+      "name": "DeleteMessage reports an inaccessible entry",
+      "operation": "DeleteMessage"
+    },
+    {
+      "name": "DeleteMessage reports insufficient permission",
+      "operation": "DeleteMessage"
+    },
+    {
+      "name": "Idempotent DeleteMessage retries a declared transient failure",
+      "operation": "DeleteMessage"
+    },
+    {
+      "name": "DeleteMessage stops at its two-attempt retry limit",
+      "operation": "DeleteMessage"
+    },
+    {
+      "name": "DeleteMessage does not mistake a redirected read for a deletion",
+      "operation": "DeleteMessage"
+    }
+  ],
   "oauth.json": [
     {
       "name": "A code is traded for tokens without the client's credentials",
