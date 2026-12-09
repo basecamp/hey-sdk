@@ -1,5 +1,6 @@
 import { it, expect, vi } from "vitest";
 import { HeyClient } from "../src/index.js";
+import { createServer, type IncomingHttpHeaders } from "node:http";
 const identity = {
   accounts: [
     { id: 42, status: "active" },
@@ -99,12 +100,26 @@ it("leaves explicit acting senders untouched; keeps identities and cache partiti
   expect(m.requests.at(-1)!.headers.get("Authorization")).toBe("Bearer b");
 });
 it("uploads exact bytes/headers to signed URLs without HEY credentials, scope or redirects", async () => {
-  const m = server();
-  const c = await new HeyClient({ token: "a", fetch: m.fetch }).forAccount(42);
-  await c.uploadBytes(
-    {
+  // The PUT goes on the SDK's own node:http transport, not the client's fetch.
+  const received: { method?: string; url?: string; headers: IncomingHttpHeaders; body: Buffer }[] = [];
+  const storage = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      received.push({ method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(chunks) });
+      if (req.url!.startsWith("/redirect")) res.writeHead(302, { Location: "/elsewhere" }).end();
+      else res.writeHead(204).end();
+    });
+  });
+  await new Promise<void>((resolve) => storage.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${(storage.address() as { port: number }).port}`;
+  try {
+    const m = server();
+    const c = await new HeyClient({ token: "a", fetch: m.fetch }).forAccount(42);
+    const sentToHey = m.requests.length;
+    const target = (path: string) => ({
       direct_upload: {
-        url: "https://storage.example/upload?signature=secret",
+        url: `${origin}${path}?signature=secret`,
         headers: {
           Authorization: "wrong",
           Cookie: "wrong",
@@ -113,35 +128,57 @@ it("uploads exact bytes/headers to signed URLs without HEY credentials, scope or
       },
       signed_id: "s",
       attachable_sgid: "a",
-    },
-    new Uint8Array([0, 1, 255]),
-  );
-  const request = m.requests.at(-1)!;
-  expect(request.url).toBe("https://storage.example/upload?signature=secret");
-  expect(request.headers.has("Authorization")).toBe(false);
-  expect(request.headers.has("Cookie")).toBe(false);
-  expect(request.headers.get("Content-MD5")).toBe("sum");
-  expect(request.redirect).toBe("manual");
-  expect(new Uint8Array(await request.arrayBuffer())).toEqual(
-    new Uint8Array([0, 1, 255]),
-  );
+    });
+    await c.uploadBytes(target("/upload"), new Uint8Array([0, 1, 255]));
+    expect(received).toHaveLength(1);
+    const request = received[0]!;
+    expect(request.method).toBe("PUT");
+    expect(request.url).toBe("/upload?signature=secret");
+    expect(request.headers.authorization).toBeUndefined();
+    expect(request.headers.cookie).toBeUndefined();
+    expect(request.headers["content-md5"]).toBe("sum");
+    expect(request.headers["content-length"]).toBe("3");
+    expect(request.headers["transfer-encoding"]).toBeUndefined();
+    expect(new Uint8Array(request.body)).toEqual(new Uint8Array([0, 1, 255]));
+    // A redirect is the answer, refused and never followed.
+    await expect(c.uploadBytes(target("/redirect"), new Uint8Array([1]))).rejects.toMatchObject({
+      httpStatus: 302,
+    });
+    expect(received.map((r) => r.url)).toEqual(["/upload?signature=secret", "/redirect?signature=secret"]);
+    expect(m.requests).toHaveLength(sentToHey);
+  } finally {
+    storage.close();
+  }
 });
 it("does not start a direct upload for an already-aborted request", async () => {
   const controller = new AbortController();
   controller.abort();
   const fetch = vi.fn();
-  await expect(
-    new HeyClient({ token: "a", fetch }).uploadBytes(
-      {
-        direct_upload: { url: "https://storage.example/upload", headers: {} },
-        signed_id: "s",
-        attachable_sgid: "a",
-      },
-      new Uint8Array([1]),
-      { signal: controller.signal },
-    ),
-  ).rejects.toMatchObject({ name: "AbortError" });
-  expect(fetch).not.toHaveBeenCalled();
+  let connections = 0;
+  const storage = createServer();
+  storage.on("connection", () => connections++);
+  await new Promise<void>((resolve) => storage.listen(0, "127.0.0.1", resolve));
+  try {
+    await expect(
+      new HeyClient({ token: "a", fetch }).uploadBytes(
+        {
+          direct_upload: {
+            url: `http://127.0.0.1:${(storage.address() as { port: number }).port}/upload`,
+            headers: {},
+          },
+          signed_id: "s",
+          attachable_sgid: "a",
+        },
+        new Uint8Array([1]),
+        { signal: controller.signal },
+      ),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(connections).toBe(0);
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    storage.close();
+  }
 });
 it("partitions ETag revalidation by current credentials and evicts no-store", async () => {
   let token = "a";

@@ -58,6 +58,9 @@ class Operation internal constructor(
     internal var captureRedirects: Boolean = false
     internal var quiet: Boolean = false
 
+    /** Whether this is the attachment upload's PUT to storage, bounded by phase rather than by the client's timeout ([StorageHop]). */
+    internal var storageHop: Boolean = false
+
     /** Whether the client's credentials stay off it: the route's say ([Route.unsigned]), or a hand-written request's `unsigned()`. */
     internal var unsigned: Boolean = route?.unsigned == true
 
@@ -188,6 +191,16 @@ class Operation internal constructor(
      */
     internal fun unsigned(): Operation {
         unsigned = true
+        return this
+    }
+
+    /**
+     * Sends the request as a storage hop: bounded wherever no bytes move and never as a whole,
+     * rather than by the client's timeout, since a large file on a slow link takes as long as
+     * it takes ([StorageHop]).
+     */
+    internal fun storageHop(): Operation {
+        storageHop = true
         return this
     }
 

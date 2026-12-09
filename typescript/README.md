@@ -179,7 +179,8 @@ redirect from one sent nothing. A draft save answers 204 and its `Location`; a r
 An error whose body is cut off keeps its status.
 
 HTTPS is mandatory except localhost HTTP. Default timeout is 30 seconds per operation,
-including retries; pass `{ signal }` for cancellation. JSON/error bodies are capped at
+including retries (`timeoutMs`); the attachment upload's PUT to storage is bounded by
+phase instead (see Attachments). Pass `{ signal }` for cancellation. JSON/error bodies are capped at
 16 MiB of decompressed bytes (`maxResponseBodyBytes`, positive and finite). Options
 include `maxRetries`, `maxPages`, `timeoutMs`, `fetch` and opt-in `cache` (bounded ETag
 revalidation partitioned by current token and scoped URL). No Go circuit breaker,
@@ -191,7 +192,17 @@ Call generated `createDirectUpload` with the filename, byte size, base64 MD5 che
 (Active Storage's integrity requirement), and content type. Then call
 `uploadBytes(result.data!, bytes)` with the returned target. Signed upload URLs receive
 only returned headers (Authorization/Cookie removed) and the exact bytes, never the
-HEY token or account filter. Redirects and insecure targets are refused. There is no
+HEY token or account filter. Redirects and insecure targets are refused. The PUT is sent
+once, and the bytes are copied when `uploadBytes` is called. It is never bounded as a
+whole, so `timeoutMs` does not cut a large file on a slow link. With no proxy in play it
+goes on the SDK's own node:http(s) transport, not the client's `fetch`, bounded wherever
+no bytes move: 30 seconds to connect, 10 for the TLS handshake, and two minutes in which
+the socket takes no byte of the file, storage doesn't answer once the file is sent, or its
+answer sends no byte. A lapse fails as a retryable `network` HeyError naming the phase.
+Whenever a proxy is in play (`HTTP_PROXY`, `HTTPS_PROXY`, `http_proxy`, `https_proxy` or
+`NODE_USE_ENV_PROXY` in the environment, or a `proxyEnv` on Node's global agents), the PUT
+goes through the client's `fetch`, which chooses the proxy: fetch's own connect bounds
+apply, and the answer's body is read under the two-minute stall bound. There is no
 automatic signing/download helper: returned signed download URLs remain opaque data.
 
 ## Development

@@ -33,6 +33,19 @@ class AttachmentsService(client: HeyClient) : GeneratedAttachmentsService(client
      *
      * Empty content is an empty attachment rather than a mistake, so only a missing
      * filename is refused.
+     *
+     * The PUT to storage is bounded wherever no bytes move rather than by the client's
+     * `timeout`, so a large file on a slow link still goes: 30 seconds for the TCP connect, 40
+     * for everything before the first byte of the file is taken (the connect, a proxy's
+     * `CONNECT`, the TLS handshake), and two minutes in which the transport takes no chunk of
+     * the file, the storage service doesn't answer once the transport has taken the last
+     * chunk, or its answer delivers no byte. The transport holds what it has taken in buffers
+     * ahead of the wire — about 3 MiB on CIO — so that last stretch of the file (all of a
+     * smaller one) has the two minutes as a whole to reach storage and be answered. A bound
+     * lapsing fails the upload as a retryable [HeyException.Network] whose hint names the
+     * phase. The PUT is sent once, as any failure of it is. A stall in the answer's body once
+     * its status has come leaves the status standing. The client's `timeout` bounds the
+     * reservation, not the PUT; cancelling the calling coroutine cancels both.
      */
     suspend fun upload(filename: String, contentType: String? = null, content: ByteArray): DirectUpload {
         if (filename.isEmpty()) throw HeyException.Usage("an attachment needs a filename")
@@ -77,6 +90,7 @@ class AttachmentsService(client: HeyClient) : GeneratedAttachmentsService(client
         operation.unsigned()
         operation.quiet()
         operation.idempotent(false)
+        operation.storageHop()
         operation.accept("*/*")
         var contentType = DEFAULT_CONTENT_TYPE
         for ((name, value) in storageHeaders(target)) {

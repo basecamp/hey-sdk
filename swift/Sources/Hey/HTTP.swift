@@ -58,6 +58,10 @@ public struct HTTPRequest: Sendable {
     public var url: URL
     public var headers: HTTPHeaders
     public var body: Data?
+    /// Whether this is an attachment's upload to its storage URL, which the transport the SDK ships
+    /// bounds by phase rather than by its timeout (`StorageHopBounds`). A transport of the
+    /// caller's own cannot see it, and sends the upload as it sends any request.
+    var storageHop = false
 
     public init(method: String, url: URL, headers: HTTPHeaders = HTTPHeaders(), body: Data? = nil) {
         self.method = method

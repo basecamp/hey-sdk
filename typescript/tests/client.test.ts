@@ -1,4 +1,5 @@
 import { describe, it, expect, expectTypeOf, vi } from "vitest";
+import { createServer as createNetServer } from "node:net";
 import { HeyClient, HeyError, keptDraftId, publishedToWorld, restoredTopicId, undoneEntryId } from "../src/index.js";
 import { nextLink, parseJSON, stringifyJSON } from "../src/security.js";
 import { VERSION, API_VERSION } from "../src/version.js";
@@ -1306,35 +1307,43 @@ it("accepts the reliable timer maximum and rejects larger timeouts before creden
   ).toThrow(/timer maximum/);
   expect(token).not.toHaveBeenCalled();
 });
-it("normalizes upload Fetch and response-stream failures without leaking details", async () => {
-  const upload = {
-    signed_id: "signed",
-    attachable_sgid: "attachable",
-    direct_upload: { url: "https://uploads.example/file" },
-  };
-  for (const fetch of [
-    vi.fn(async () => {
-      throw new Error("private upload socket");
-    }),
-    vi.fn(async () =>
-      new Response(
-        new ReadableStream({
-          start(controller) {
-            controller.error(new Error("private upload stream"));
-          },
-        }),
-      ),
+it("normalizes storage connection and answer failures without leaking details, on the SDK's own transport", async () => {
+  // With no proxy in play the upload's PUT goes on node:http, not the client's fetch
+  // (src/storage-hop.ts).
+  const refused = createNetServer();
+  await new Promise<void>((resolve) => refused.listen(0, "127.0.0.1", resolve));
+  const refusedPort = (refused.address() as { port: number }).port;
+  await new Promise((resolve) => refused.close(resolve));
+  const cutOff = createNetServer((socket) =>
+    socket.once("data", () =>
+      socket.end("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nab", () => socket.destroy()),
     ),
-  ]) {
-    const error = await new HeyClient({ token: "x", fetch })
-      .uploadBytes(upload, new Uint8Array([1]))
-      .catch((value: unknown) => value);
-    expect(error).toMatchObject({
-      code: "network",
-      message: "Network request failed",
-      cause: expect.any(Error),
-    });
-    expect(fetch).toHaveBeenCalledTimes(1);
+  );
+  await new Promise<void>((resolve) => cutOff.listen(0, "127.0.0.1", resolve));
+  const cutOffPort = (cutOff.address() as { port: number }).port;
+  try {
+    for (const port of [refusedPort, cutOffPort]) {
+      const fetch = vi.fn();
+      const error = await new HeyClient({ token: "x", fetch })
+        .uploadBytes(
+          {
+            signed_id: "signed",
+            attachable_sgid: "attachable",
+            direct_upload: { url: `http://127.0.0.1:${port}/file?signature=secret` },
+          },
+          new Uint8Array([1]),
+        )
+        .catch((value: unknown) => value);
+      expect(error).toMatchObject({
+        code: "network",
+        message: "Network request failed",
+        cause: expect.any(Error),
+      });
+      expect(String((error as Error).message)).not.toContain("secret");
+      expect(fetch).not.toHaveBeenCalled();
+    }
+  } finally {
+    cutOff.close();
   }
 });
 it("applies operation deadlines to Fetch", async () => {

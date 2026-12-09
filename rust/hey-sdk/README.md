@@ -439,18 +439,25 @@ refresh as it always was. With a `ResponseCache` (`InMemoryCache`, `FileCache`, 
 the cache. Response bodies are capped at `max_response_body_bytes` (16 MiB by default).
 
 `timeout` on the builder is the HTTP client's: how long one request on the wire may take.
+It does not cap a storage transfer — an attachment's bytes on their way to the storage service,
+or the file a blob read brings back — which is bounded by phase instead, so a large file on a
+slow link still goes: 30 seconds to connect, and two minutes with no bytes moving. A blob read's
+request to HEY keeps `timeout` until HEY answers.
 `operation_timeout` is the operation's: how long the whole call may take, from waiting at the
 gate through credentials, every attempt, every wait between attempts, the resend after a
 refresh, and reading the body — everything the client waits for. Past it the call ends as a
 retryable network error and whatever it was doing is dropped — a bulkhead permit it held goes
-back and the hooks hear it end. Decoding the answer into your type comes after, on your own
+back and the hooks hear it end. The one exception is `download_blob` once a byte has reached
+your destination: sent again it would write the file twice, so that error is not retryable. Decoding the answer into your type comes after, on your own
 thread, and is not part of the wait. Neither bounds the other: without `operation_timeout` a
 call may take as long as its attempts and waits add up to.
 
 ### Bring your own HTTP client
 
 Everything the SDK sends — API calls, OAuth token requests, the attachment bytes that go to
-the storage service — goes out through one `http::HttpClient`. The `reqwest` feature, on by
+the storage service — goes out through one `http::HttpClient`. (On the client it ships, the
+storage transfers go on a storage client of their own beside it, built without its whole-request
+timeout; on one of yours, they go on yours, and its timeouts bound them.) The `reqwest` feature, on by
 default, ships `ReqwestClient` over rustls and HTTP/2, and that is what `Client::new` and
 `OAuthClient::default()` use. To configure it, build it from reqwest's own builder:
 

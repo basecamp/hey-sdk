@@ -49,6 +49,19 @@ impl Client {
 
     /// Reads a file whole. [`Client::download_blob`] writes one out as it arrives instead,
     /// for a file too large to want in memory.
+    ///
+    /// A blob read is bounded wherever no bytes move, never as a whole, so a large file on a
+    /// slow link still arrives; [`crate::ClientBuilder::timeout`] does not cap it. The request
+    /// to HEY keeps that timeout until HEY answers. A hop to the storage service HEY
+    /// redirects to gets 30 seconds to connect (the TCP dial, the TLS handshake and any
+    /// proxy's CONNECT together) and two minutes without a byte moving before it answers; and
+    /// the file, from either, two minutes between bytes. On an [`crate::http::HttpClient`] of
+    /// the caller's own, its timeouts bound the sends and the SDK bounds the file between
+    /// bytes, and a storage hop's wait for its answer. A bound lapsing is a retryable
+    /// [`crate::ErrorCode::Network`] error naming the phase; one before the file's first byte —
+    /// before the answer, or after a success answer with nothing of its body yet — is resent
+    /// like any network failure, and one after it is not.
+    /// [`crate::ClientBuilder::operation_timeout`] still bounds the whole read.
     pub async fn get_blob(&self, path: &str) -> Result<Response, Error> {
         self.execute(self.blob(path)?).await
     }
@@ -56,6 +69,14 @@ impl Client {
     /// Writes a file to `destination` as it arrives, and answers how many bytes went and
     /// what headers came with them. Nothing is read into memory, and nothing is resent:
     /// once bytes are on their way to the destination a second attempt would double them.
+    ///
+    /// It is bounded as [`Client::get_blob`] is: by phase, never as a whole, so a large file
+    /// on a slow link still arrives. Time the destination spends taking bytes is not counted.
+    /// A stall in the file fails the download as a [`crate::ErrorCode::Network`] error naming
+    /// the phase, resent while no byte has arrived and retryable only while no byte has
+    /// reached the destination. [`crate::ClientBuilder::operation_timeout`], when the caller
+    /// sets one, still bounds the whole download, the destination's writes included, and its
+    /// lapse too is retryable only while no byte has reached the destination.
     pub async fn download_blob(
         &self,
         path: &str,
@@ -66,20 +87,38 @@ impl Client {
         let headers = response.headers().clone();
         let mut body = response.into_body();
         // The hooks heard the operation end when the answer arrived; the operation's one
-        // deadline still holds over the bytes that follow it.
+        // deadline still holds over the bytes that follow it. Once the destination has taken
+        // a byte — even part of a piece it never finished taking — no failure is one to send
+        // again, the deadline's included: a second attempt would double them. A byte only
+        // handed to a write that has not yet taken it has not reached the destination.
+        let mut reached = false;
         let written = self
             .within_deadline(deadline, async {
                 let mut written = 0;
                 while let Some(chunk) = body.chunk().await? {
-                    destination
-                        .write_all(&chunk)
-                        .await
-                        .map_err(Error::from_std)?;
+                    let mut rest = &chunk[..];
+                    while !rest.is_empty() {
+                        let taken = destination.write(rest).await.map_err(Error::from_std)?;
+                        if taken == 0 {
+                            return Err(Error::from_std(std::io::Error::from(
+                                std::io::ErrorKind::WriteZero,
+                            )));
+                        }
+                        reached = true;
+                        rest = &rest[taken..];
+                    }
                     written += chunk.len() as u64;
                 }
                 Ok(written)
             })
-            .await?;
+            .await
+            .map_err(|error| {
+                if reached {
+                    error.not_retryable()
+                } else {
+                    error
+                }
+            })?;
         Ok((written, headers))
     }
 
@@ -215,6 +254,7 @@ impl Client {
             return Err(Error::usage("a blob URL must start on the HEY origin"));
         }
         operation.accept("*/*").no_cache();
+        operation.storage = true;
         Ok(operation)
     }
 

@@ -440,6 +440,7 @@ dependencies = [
  "bytes",
  "futures-util",
  "http",
+ "http-body",
  "jiff",
  "md5",
  "percent-encoding",

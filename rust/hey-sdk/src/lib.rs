@@ -61,6 +61,7 @@ pub mod route;
 /// of logs.
 pub mod security;
 pub mod services;
+mod storage;
 mod trace;
 /// The scalars HEY's records are made of: dates, instants, and strings that must not be
 /// logged.

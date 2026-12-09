@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/md5" //nolint:gosec // Active Storage requires a base64-encoded MD5 integrity checksum.
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -51,6 +52,21 @@ func (s *AttachmentsService) CreateDirectUpload(ctx context.Context, body genera
 // Upload reserves an Active Storage blob and uploads the supplied bytes to its
 // self-authenticating storage URL. The returned attachment can be embedded in
 // rich text with its AttachableSgid.
+//
+// The PUT to storage is bounded wherever no bytes move, never as a whole, so a
+// large file on a slow link still goes: 40 seconds to get a connection (the dial,
+// a proxy's CONNECT and the TLS handshake together; the process's own transport
+// bounds, such as http.DefaultTransport's 30 s dial and 10 s handshake, can end
+// it sooner), and two minutes in which
+// the transport takes no byte of the file, the storage service doesn't answer
+// once the file is sent, or its answer delivers no byte. A stall, or any of
+// those bounds lapsing, fails the upload as a retryable CodeNetwork error
+// naming the phase, whose cause is a net.Error with Timeout true (neither
+// context.Canceled nor context.DeadlineExceeded). The PUT is sent once, as any
+// failure of it is. A stall in the answer's body, once its status has come,
+// ends the read and leaves the status standing. Time spent reading content is
+// not counted. WithTimeout bounds the reservation, not the PUT; a deadline on
+// ctx bounds both.
 func (s *AttachmentsService) Upload(ctx context.Context, filename, contentType string, content io.ReadSeeker) (*generated.DirectUpload, error) {
 	if filename == "" {
 		return nil, ErrUsage("an attachment needs a filename")
@@ -102,7 +118,7 @@ func (s *AttachmentsService) Upload(ctx context.Context, filename, contentType s
 	// the HEY origin from its first byte, so it starts as a chain that already has: it
 	// carries none of HEY's credentials and goes on a transport the SDK builds, never one
 	// of the caller's, which could add its own.
-	ctx, state := contextWithRedirectState(markProjectedRequest(ctx))
+	ctx, state := contextWithRedirectState(markStorageTransfer(markProjectedRequest(ctx)))
 	state.unauthenticated = true
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, upload.DirectUpload.Url, content)
 	if err != nil {
@@ -115,8 +131,13 @@ func (s *AttachmentsService) Upload(ctx context.Context, filename, contentType s
 	// The upload URL authenticates the storage request; HEY credentials stay on HEY.
 	req.Header.Del("Authorization")
 
-	resp, err := s.client.httpClient.Do(req)
+	// Sent once, as ever: a stall is a network error like any other failure of the PUT,
+	// and, like one, it is not resent here.
+	resp, err := s.client.storageClient(hopUpload).Do(req)
 	if err != nil {
+		if bound := storageTimeout(err, func() string { return projectURL(failedURL(err, req), false) }, true); bound != nil {
+			return nil, bound
+		}
 		return nil, ErrNetwork(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -125,8 +146,13 @@ func (s *AttachmentsService) Upload(ctx context.Context, filename, contentType s
 	if err := statusError(resp); err != nil {
 		return nil, err
 	}
+	// The status is the answer, and a 2xx means storage has the file: a stall in the
+	// body after it ends the drain and leaves the answer standing.
 	if _, err := io.Copy(io.Discard, resp.Body); err != nil {
-		return nil, fmt.Errorf("drain attachment upload response: %w", err)
+		var bound *storageTimeoutError
+		if !errors.As(err, &bound) {
+			return nil, fmt.Errorf("drain attachment upload response: %w", err)
+		}
 	}
 	return upload, nil
 }

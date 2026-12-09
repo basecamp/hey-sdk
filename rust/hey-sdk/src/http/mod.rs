@@ -20,7 +20,7 @@ pub use ::http::header::{self, HeaderMap, HeaderName, HeaderValue};
 pub use ::http::{Method, Request, Response, StatusCode, Version};
 
 #[cfg(feature = "reqwest")]
-mod reqwest;
+pub(crate) mod reqwest;
 #[cfg(feature = "reqwest")]
 #[cfg_attr(docsrs, doc(cfg(feature = "reqwest")))]
 pub use self::reqwest::ReqwestClient;
@@ -39,7 +39,11 @@ pub use self::reqwest::ReqwestClient;
 ///
 /// Timeouts belong to the implementation, since the SDK has no way to interrupt a transport
 /// it does not know. A failure to get an answer at all — no connection, a timeout, a broken
-/// stream — is [`Error::network`]; a response with any status is `Ok`.
+/// stream — is [`Error::network`]; a response with any status is `Ok`. The storage transfers
+/// — an attachment's bytes, a blob read — go out here too, so an implementation that caps a
+/// whole request caps them: bound them by what stalls instead. The SDK fails a storage
+/// answer's body that delivers nothing for two minutes, and a storage hop's wait for an
+/// answer to a request with no body past that, whatever the implementation does.
 #[async_trait]
 pub trait HttpClient: Send + Sync {
     /// Sends the request and answers with whatever came back, redirects included.

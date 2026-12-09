@@ -26,6 +26,11 @@ import {
 } from "./security.js";
 import { USER_AGENT } from "./version.js";
 import {
+  drainStorageAnswer,
+  proxyInPlay,
+  putToStorage,
+} from "./storage-hop.js";
+import {
   resolveUrl,
   type ResolvedUrl,
   type ResolveUrlOptions,
@@ -55,9 +60,19 @@ export interface ClientOptions {
   token: string | TokenProvider;
   baseUrl?: string;
   userAgent?: string;
+  /**
+   * The Fetch API requests go through (default: `globalThis.fetch`). The attachment
+   * upload's PUT to its signed storage URL (`uploadBytes`) does not: it goes on the SDK's
+   * own node:http(s) transport, which reports the progress its bounds need.
+   */
   fetch?: typeof globalThis.fetch;
   maxPages?: number;
   maxResponseBodyBytes?: number;
+  /**
+   * Bounds each API operation as a whole, retries included (default: 30 000). The
+   * attachment upload's PUT to storage (`uploadBytes`) is bounded by phase instead, never
+   * as a whole, so a large file on a slow link still goes.
+   */
   timeoutMs?: number;
   /** Bound the model's retry attempts further; zero disables transient retries. */
   maxRetries?: number;
@@ -168,9 +183,13 @@ async function waitForRetry(ms: number, signal: AbortSignal): Promise<void> {
   const deadline = performance.now() + ms;
   do {
     try {
-      await delay(Math.max(0, Math.ceil(deadline - performance.now())), undefined, {
-        signal,
-      });
+      await delay(
+        Math.max(0, Math.ceil(deadline - performance.now())),
+        undefined,
+        {
+          signal,
+        },
+      );
     } catch (cause) {
       signal.throwIfAborted();
       throw cause;
@@ -366,7 +385,10 @@ class HttpTransport implements Transport {
         } catch {
           // Headers refuses a value carrying CR, LF or NUL with a TypeError that
           // quotes the value, so the refusal is passed on without it.
-          throw new HeyError("auth_required", "access token is not a valid header value");
+          throw new HeyError(
+            "auth_required",
+            "access token is not a valid header value",
+          );
         }
       }
       if (encoded !== undefined)
@@ -413,7 +435,11 @@ class HttpTransport implements Transport {
       // body is no part of it. Reading it anyway turned one cut off into a network failure,
       // hiding the 303 that says an undo or a restore went through: a caller who tried the
       // undo again would call back the next held message.
-      if (response.status >= 300 && response.status < 400 && response.status !== 304) {
+      if (
+        response.status >= 300 &&
+        response.status < 400 &&
+        response.status !== 304
+      ) {
         response.body?.cancel().catch(() => {});
         if (meta.emptyOn?.includes(response.status))
           return {
@@ -435,8 +461,11 @@ class HttpTransport implements Transport {
         // connection dropping.
         // A body refused for its size already carries the status, and says why it is missing.
         const lenient =
-          meta.lenientSuccess && response.status >= 200 && response.status < 300;
-        const tooLarge = error instanceof HeyError && error.code === "response_too_large";
+          meta.lenientSuccess &&
+          response.status >= 200 &&
+          response.status < 300;
+        const tooLarge =
+          error instanceof HeyError && error.code === "response_too_large";
         if (!lenient && (response.status < 400 || tooLarge)) throw error;
         text = "";
       }
@@ -638,7 +667,10 @@ export class HeyClient extends GeneratedOperations {
     // The base URL as configured and as the transport normalized it: both name this
     // client's origin (a configured http://127.1:3000 is sent to 127.0.0.1:3000).
     return resolveUrl(
-      [this.http.options.baseUrl ?? "https://app.hey.com", this.http.base.origin],
+      [
+        this.http.options.baseUrl ?? "https://app.hey.com",
+        this.http.base.origin,
+      ],
       url,
       options,
     );
@@ -685,7 +717,26 @@ export class HeyClient extends GeneratedOperations {
     }
     if (url) throw new HeyError("api_error", "Pagination exceeded maxPages");
   }
-  /** PUT to a self-authenticating Active Storage URL, without HEY auth/account filter. */
+  /**
+   * PUT to a self-authenticating Active Storage URL, without HEY auth/account filter.
+   *
+   * The PUT is bounded wherever no bytes move, never as a whole, so a large file on a slow
+   * link still goes; `timeoutMs` does not bound it, and neither does the client's `fetch`
+   * carry it (it goes on the SDK's own node:http(s) transport). It gets 30 seconds to
+   * connect and 10 for the TLS handshake (through a proxy, the proxy's connection, its
+   * CONNECT and the handshake share the 30), then two minutes in which the socket takes no
+   * byte of the file, the storage service doesn't answer once the file is sent, or its
+   * answer delivers no byte. A bound lapsing fails the upload as a retryable `network`
+   * HeyError naming the phase ("stalled: no bytes moved for 2m while sending the file"),
+   * never as an AbortError. The PUT is sent once, as any failure of it is. Once the status
+   * has come it is the answer: a 2xx is stored even if the answer's body then stalls.
+   * `signal` cancels it. One exception: whenever a proxy is in play (any of HTTP(S)_PROXY,
+   * http(s)_proxy or NODE_USE_ENV_PROXY in the environment, or a `proxyEnv` on Node's global
+   * agents), the PUT goes through the client's `fetch`, which chooses the proxy, without
+   * `timeoutMs`: fetch's own connect bounds apply, and the answer's body is read under the
+   * two-minute stall bound. Fetch reports no send progress, so the sending itself has no SDK
+   * bound there.
+   */
   async uploadBytes(
     upload: components["schemas"]["DirectUpload"],
     bytes: Uint8Array,
@@ -698,24 +749,49 @@ export class HeyClient extends GeneratedOperations {
     const headers = new Headers(target.headers);
     headers.delete("Authorization");
     headers.delete("Cookie");
-    const signal = AbortSignal.any([
-      AbortSignal.timeout(this.http.timeout),
-      ...(options.signal ? [options.signal] : []),
-    ]);
-    signal.throwIfAborted();
+    // One copy of the caller's bytes, taken now: the PUT reads them as the socket takes
+    // them, and the upload was reserved against their checksum, so a caller changing its
+    // array while the PUT is in flight must not change what is sent.
+    // An already-cancelled upload rejects before that copy is made.
+    options.signal?.throwIfAborted();
+    const body = new Uint8Array(bytes);
+    // Departure: with any proxy in play the PUT stays on fetch, which picks the proxy,
+    // rather than the SDK's agent emulating that choice.
+    if (proxyInPlay())
+      return this.putThroughFetch(url, headers, body, options.signal);
+    // Sent once, as ever: a stall is a network error like any other failure of the PUT,
+    // and, like one, it is not resent.
+    await putToStorage(url, headers, body, this.http.maxBytes, options.signal);
+  }
+
+  /**
+   * The storage PUT on the client's fetch, used when a proxy is in play: no whole-request
+   * cap, fetch's own connect bounds, and the answer's body read under the stall bound.
+   */
+  private async putThroughFetch(
+    url: URL,
+    headers: Headers,
+    body: Uint8Array<ArrayBuffer>,
+    callerSignal?: AbortSignal,
+  ): Promise<void> {
+    callerSignal?.throwIfAborted();
     let response: Response;
     try {
       response = await this.http.fetch(url, {
         method: "PUT",
         headers,
-        body: Buffer.from(bytes),
+        body,
         redirect: "manual",
-        signal,
+        signal: callerSignal,
       });
     } catch (cause) {
-      networkFailure(cause, signal);
+      networkFailure(cause, callerSignal);
     }
-    await readBounded(response, this.http.maxBytes, signal);
+    try {
+      await drainStorageAnswer(response, this.http.maxBytes, callerSignal);
+    } catch (cause) {
+      networkFailure(cause, callerSignal);
+    }
     if (!response.ok) throw responseError(response, undefined);
   }
 }

@@ -53,6 +53,9 @@ public struct HeyOperation: Sendable, CustomStringConvertible {
     /// (``submitsForm(_:)``): any other 2xx, 302 or 303 is then an error.
     var formSuccess: FormSuccess?
     var isQuiet = false
+    /// An attachment's upload to its storage URL, which the transport the SDK ships bounds by
+    /// phase rather than by the client's timeout (`StorageHopBounds`).
+    var storageHop = false
     /// Set by ``unsigned()``; a route the model marks unsigned goes unsigned without it.
     private var unsignedRequested = false
 
