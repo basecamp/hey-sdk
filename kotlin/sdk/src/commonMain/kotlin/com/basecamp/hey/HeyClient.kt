@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
 package com.basecamp.hey
 
 import com.basecamp.hey.generated.Routes
@@ -28,6 +30,9 @@ import io.ktor.http.hostWithPort
 import io.ktor.http.parseQueryString
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -303,6 +308,12 @@ internal class Shared(
 
     /** Where the client runs what outlives a request: a refresh. Cancelled when the root client closes. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * How many times an `UpdateDefaultSender` through this client, or any client derived from
+     * it, has succeeded. A default sender remembered under an earlier count is stale.
+     */
+    val defaultSenderChanges = AtomicLong(0)
 }
 
 /**
@@ -312,6 +323,9 @@ internal class Shared(
 internal class ScopeState {
     val lock = Mutex()
     var defaultSenderId: Long? = null
+
+    /** [Shared.defaultSenderChanges] as it stood when the identity [defaultSenderId] came from was read. */
+    var defaultSenderAt: Long = 0
     var accountUserId: Long? = null
     var boxKinds: Map<String, Long>? = null
 }
@@ -498,8 +512,15 @@ class HeyClient internal constructor(
      */
     suspend fun <T> execute(operation: Operation, transform: (Response) -> T): T {
         if (shared.closed) throw HeyException.Usage("client is closed")
-        if (operation.quiet) return transform(dispatch(operation))
-        return asOperation(operation.info) { transform(dispatch(operation)) }
+        if (operation.quiet) return transform(sent(operation))
+        return asOperation(operation.info) { transform(sent(operation)) }
+    }
+
+    /** [dispatch], noting a default sender HEY has accepted a change to. */
+    private suspend fun sent(operation: Operation): Response {
+        val response = dispatch(operation)
+        if (operation.route?.id == Routes.UPDATE_DEFAULT_SENDER.id) shared.defaultSenderChanges.incrementAndFetch()
+        return response
     }
 
     /**
@@ -1248,11 +1269,13 @@ class HeyClient internal constructor(
     suspend fun forAccount(accountId: Long): HeyClient {
         if (accountId <= 0) throw HeyException.Usage("account id must be positive")
         val unscoped = HeyClient(shared, null, ScopeState(), root = false)
+        val senderChanges = shared.defaultSenderChanges.load()
         val identity = unscoped.identity()
         val accessible = identity.accounts.orEmpty().any { it.id == accountId && accountIsAccessible(it) }
         if (!accessible) throw HeyException.NotFound("accessible account not found: $accountId")
         val scope = ScopeState()
         scope.defaultSenderId = defaultSenderFor(identity, accountId)
+        scope.defaultSenderAt = senderChanges
         scope.accountUserId = identity.allUsers.orEmpty().firstOrNull { it.accountId == accountId }?.id
         return HeyClient(shared, accountId, scope, root = false)
     }
@@ -1271,7 +1294,8 @@ class HeyClient internal constructor(
     internal suspend fun defaultSenderIdQuietly(): Long = defaultSenderId(quiet = true)
 
     private suspend fun defaultSenderId(quiet: Boolean): Long = scope.lock.withLock {
-        scope.defaultSenderId?.let { return it }
+        val senderChanges = shared.defaultSenderChanges.load()
+        scope.defaultSenderId?.let { if (scope.defaultSenderAt == senderChanges) return it }
         val identity = identity(quiet)
         val id = defaultSenderFor(identity, accountId)
             ?: when (accountId) {
@@ -1279,6 +1303,7 @@ class HeyClient internal constructor(
                 else -> throw HeyException.NotFound("sender for account not found: $accountId")
             }
         scope.defaultSenderId = id
+        scope.defaultSenderAt = senderChanges
         id
     }
 

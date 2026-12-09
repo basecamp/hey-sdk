@@ -567,3 +567,188 @@ func contactWriteError(conflict *generated.ConflictErrorResponseContent, resp *h
 	}
 	return CheckResponse(resp)
 }
+
+// ContactGroupsPage is one page of the caller's contact groups in an account, by name, and
+// the opaque cursor for the next page (empty on the last page).
+type ContactGroupsPage struct {
+	ContactGroups []generated.ContactGroup `json:"contact_groups"`
+	NextPage      string                   `json:"next_page"`
+}
+
+// ListGroups returns one page of the caller's contact groups in an account. Each carries the
+// number of its contacts; ListGroupContacts lists them. An empty page argument reads the first
+// page.
+func (s *ContactsService) ListGroups(ctx context.Context, accountID int64, page string) (result *ContactGroupsPage, err error) {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "ListContactGroups",
+		ResourceType: "contact_group", IsMutation: false,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		params := &generated.ListContactGroupsParams{}
+		if page != "" {
+			params.Page = &page
+		}
+		resp, rerr := s.client.genClient().ListContactGroupsWithResponse(ctx, accountID, params)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = &ContactGroupsPage{
+			ContactGroups: resp.JSON200.ContactGroups,
+			NextPage:      gearedPageFromLink(resp.HTTPResponse.Header.Get("Link")),
+		}
+		return nil
+	})
+	return result, err
+}
+
+// GetGroup returns one of the caller's contact groups.
+func (s *ContactsService) GetGroup(ctx context.Context, accountID, contactGroupID int64) (result *generated.ContactGroup, err error) {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "GetContactGroup",
+		ResourceType: "contact_group", IsMutation: false, ResourceID: contactGroupID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().GetContactGroupWithResponse(ctx, accountID, contactGroupID)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = &resp.JSON200.ContactGroup
+		return nil
+	})
+	return result, err
+}
+
+// ContactGroupContactsPage is one page of a contact group's contacts, in the order they were
+// added, and the opaque cursor for the next page (empty on the last page).
+type ContactGroupContactsPage struct {
+	Contacts []generated.Contact `json:"contacts"`
+	NextPage string              `json:"next_page"`
+}
+
+// ListGroupContacts returns one page of a contact group's contacts. An empty page argument
+// reads the first page.
+func (s *ContactsService) ListGroupContacts(ctx context.Context, accountID, contactGroupID int64, page string) (result *ContactGroupContactsPage, err error) {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "ListContactGroupContacts",
+		ResourceType: "contact_group", IsMutation: false, ResourceID: contactGroupID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		params := &generated.ListContactGroupContactsParams{}
+		if page != "" {
+			params.Page = &page
+		}
+		resp, rerr := s.client.genClient().ListContactGroupContactsWithResponse(ctx, accountID, contactGroupID, params)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = &ContactGroupContactsPage{
+			Contacts: resp.JSON200.Contacts,
+			NextPage: gearedPageFromLink(resp.HTTPResponse.Header.Get("Link")),
+		}
+		return nil
+	})
+	return result, err
+}
+
+// CreateGroup adds a contact group and returns it. Contacts are email addresses, at most 1,000:
+// HEY refuses more with a 422 and looks up none of them. A group without a name is called
+// "New group".
+func (s *ContactsService) CreateGroup(ctx context.Context, accountID int64, params generated.ContactGroupParams) (result *generated.ContactGroup, err error) {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "CreateContactGroup",
+		ResourceType: "contact_group", IsMutation: true,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.CreateContactGroupJSONRequestBody{ContactGroup: params}
+		resp, rerr := s.client.genClient().CreateContactGroupWithResponse(ctx, accountID, body)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = &resp.JSON201.ContactGroup
+		return nil
+	})
+	return result, err
+}
+
+// UpdateGroup changes the fields of a contact group that changes sets. Contacts, when not nil,
+// replace the group's contacts: a pointer to an empty slice empties the group, and more than
+// 1,000 is refused with a 422.
+func (s *ContactsService) UpdateGroup(ctx context.Context, accountID, contactGroupID int64, changes generated.ContactGroupParams) error {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "UpdateContactGroup",
+		ResourceType: "contact_group", IsMutation: true, ResourceID: contactGroupID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.UpdateContactGroupJSONRequestBody{ContactGroup: changes}
+		resp, err := s.client.genClient().UpdateContactGroupWithResponse(ctx, accountID, contactGroupID, body)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
+// DeleteGroup deletes a contact group for good. Its contacts stay.
+func (s *ContactsService) DeleteGroup(ctx context.Context, accountID, contactGroupID int64) error {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "DeleteContactGroup",
+		ResourceType: "contact_group", IsMutation: true, ResourceID: contactGroupID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().DeleteContactGroupWithResponse(ctx, accountID, contactGroupID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
+// GetUser returns the name and name tag of the user in the caller's account a contact
+// belongs to.
+func (s *ContactsService) GetUser(ctx context.Context, contactID int64) (result *generated.ContactUserResponse, err error) {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "GetContactUser",
+		ResourceType: "contact", IsMutation: false, ResourceID: contactID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().GetContactUserWithResponse(ctx, contactID)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
+// UpdateUser changes the name or name tag of the user a contact belongs to. HEY refuses a
+// name change it blocks with a validation error, and then changes nothing.
+func (s *ContactsService) UpdateUser(ctx context.Context, contactID int64, changes generated.ContactUserParams) error {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "UpdateContactUser",
+		ResourceType: "contact", IsMutation: true, ResourceID: contactID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.UpdateContactUserJSONRequestBody{User: changes}
+		resp, err := s.client.genClient().UpdateContactUserWithResponse(ctx, contactID, body)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}

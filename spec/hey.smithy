@@ -138,13 +138,40 @@ enum TimeFormat {
 @httpBearerAuth
 @heyAccountScope(query: "filtered_account_id")
 service HEY {
-    version: "2026-11-03"
+    version: "2026-12-09"
     operations: [
         // Identity (4 MVP)
         GetIdentity
         GetNavigation
         UpdateFirstWeekDay
         UpdateTimeFormat
+        UpdateUndoSend
+        UpdateDefaultSender
+        UpdateAutoTimeZone
+
+        // Settings
+        ListAutoResponders
+        GetAutoResponder
+        UpdateAutoResponder
+        ListNotificationBells
+        EnableNotificationBell
+        DisableNotificationBell
+        ToggleNotificationBell
+        ListInboundRedeliveries
+        DeleteInboundRedelivery
+        ListRecyclables
+        UpdateRecycler
+        DeleteRecycler
+        ListContactGroups
+        GetContactGroup
+        ListContactGroupContacts
+        CreateContactGroup
+        UpdateContactGroup
+        DeleteContactGroup
+        GetContactUser
+        UpdateContactUser
+        ListPublications
+        DeletePublication
 
         // Boxes (8 MVP)
         ListBoxes
@@ -1379,6 +1406,7 @@ structure Identity {
     auto_time_zone: Boolean
     first_week_day: Integer
     time_format: TimeFormat
+    undo_send: Boolean
     primary_contact: Contact
     all_users: UserList
     accounts: AccountList
@@ -1482,6 +1510,911 @@ structure TimeFormatPreference {
     /// As GetIdentity serves it.
     @required
     time_format: TimeFormat
+}
+
+/// Turn undo send on or off: with it on, HEY holds outgoing mail briefly so it
+/// can be taken back. Returns no content; GetIdentity serves the stored setting
+/// as `undo_send`.
+@idempotent
+@http(method: "PUT", uri: "/identity/undo_send", code: 204)
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation UpdateUndoSend {
+    input: UpdateUndoSendInput
+    errors: [UnauthorizedError, BadRequestError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateUndoSendInput {
+    @httpPayload
+    @required
+    body: UpdateUndoSendRequestContent
+}
+
+/// Wire format: {undo_send_enabled: true}. HEY answers 400 when the key is missing.
+structure UpdateUndoSendRequestContent {
+    @required
+    undo_send_enabled: Boolean
+}
+
+/// Choose the address new mail is sent from. A contact_id names one of the
+/// identity's senders (GetIdentity's `senders`); null sends from the address
+/// last used. Returns no content; GetIdentity marks the stored choice as the
+/// sender with `default: true`.
+@idempotent
+@http(method: "PUT", uri: "/identity/default_sender", code: 204)
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation UpdateDefaultSender {
+    input: UpdateDefaultSenderInput
+    errors: [UnauthorizedError, BadRequestError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateDefaultSenderInput {
+    @httpPayload
+    @required
+    body: UpdateDefaultSenderRequestContent
+}
+
+/// Wire format: {identity_default_sender: {contact_id: 123}} or
+/// {identity_default_sender: {contact_id: null}}. HEY answers 400 when
+/// contact_id is missing, so null is sent rather than left out.
+structure UpdateDefaultSenderRequestContent {
+    @required
+    identity_default_sender: DefaultSenderParams
+}
+
+structure DefaultSenderParams {
+    /// One of the identity's sender contacts, or null for the last used address.
+    @required
+    @heyNullable
+    contact_id: Long
+}
+
+/// Turn automatic time zone on or off. With a time_zone, HEY stores that zone
+/// too; without one it keeps the current zone. Returns no content; GetIdentity
+/// serves the stored settings as `auto_time_zone` and `time_zone`.
+@idempotent
+@http(method: "PUT", uri: "/identity/auto_time_zone", code: 204)
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation UpdateAutoTimeZone {
+    input: UpdateAutoTimeZoneInput
+    errors: [UnauthorizedError, BadRequestError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateAutoTimeZoneInput {
+    @httpPayload
+    @required
+    body: UpdateAutoTimeZoneRequestContent
+}
+
+/// Wire format: {auto_time_zone_enabled: true, time_zone: "Europe/Zagreb"}.
+/// HEY answers 400 when auto_time_zone_enabled is missing and 422 when it does
+/// not know the time_zone.
+structure UpdateAutoTimeZoneRequestContent {
+    @required
+    auto_time_zone_enabled: Boolean
+
+    /// An IANA or Rails time zone name. Leave it out to keep the current zone.
+    time_zone: String
+}
+
+// =============================================================================
+// SETTINGS OPERATIONS
+// =============================================================================
+
+/// Who an auto responder answers (haystack app/models/auto_responder/audience.rb,
+/// `enum :audience`).
+enum AutoResponderAudience {
+    SCREENED_ONLY = "screened_only"
+    SCREENED_AND_NEW_CONTACTS = "screened_and_new_contacts"
+}
+
+/// How long recycled mail is kept (haystack app/models/recycler/period.rb, `enum :period`).
+enum RecyclerPeriod {
+    ONE_HOUR = "1_hour"
+    ONE_DAY = "1_day"
+    THIRTY_DAYS = "30_days"
+    SIXTY_DAYS = "60_days"
+    NINETY_DAYS = "90_days"
+    TWO_YEARS = "2_years"
+}
+
+/// List the auto responder of every account the identity can reach, newest account first.
+@readonly
+@http(method: "GET", uri: "/my/auto_responders.json")
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(false)
+operation ListAutoResponders {
+    input: PagedInput
+    output: ListAutoRespondersOutput
+    errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListAutoRespondersOutput {
+    @required
+    response: AutoRespondersResponse
+}
+
+structure AutoRespondersResponse {
+    @required
+    auto_responders: AutoResponderList
+}
+
+list AutoResponderList {
+    member: AutoResponder
+}
+
+/// One user's auto responder: the user's own words, sent back to whoever writes in.
+structure AutoResponder {
+    @required
+    user_id: Long
+
+    @required
+    account_id: Long
+
+    /// The address the auto responder answers for.
+    email_address: String
+
+    @required
+    active: Boolean
+
+    @required
+    audience: AutoResponderAudience
+
+    /// The reply, as editor HTML.
+    content: String
+}
+
+/// Get one user's auto responder.
+@readonly
+@http(method: "GET", uri: "/my/users/{userId}/auto_responder.json")
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetAutoResponder {
+    input: GetAutoResponderInput
+    output: GetAutoResponderOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetAutoResponderInput {
+    @httpLabel
+    @required
+    userId: Long
+}
+
+structure GetAutoResponderOutput {
+    @required
+    auto_responder: AutoResponder
+}
+
+/// Change a user's auto responder. Only the fields sent change. Returns no content.
+/// While it is active HEY answers mail with it, which reaches people outside the
+/// mailbox, so the write is not sent again.
+@http(method: "PUT", uri: "/my/users/{userId}/auto_responder", code: 204)
+@tags(["Identity"])
+@heyIdempotent(natural: false)
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(true)
+@heyUntrustedContent(false)
+operation UpdateAutoResponder {
+    input: UpdateAutoResponderInput
+    errors: [UnauthorizedError, BadRequestError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateAutoResponderInput {
+    @httpLabel
+    @required
+    userId: Long
+
+    @httpPayload
+    @required
+    body: UpdateAutoResponderRequestContent
+}
+
+/// Wire format: {auto_responder: {active, audience, content}}. HEY answers 422 for an
+/// audience it does not know.
+structure UpdateAutoResponderRequestContent {
+    @required
+    auto_responder: AutoResponderParams
+}
+
+structure AutoResponderParams {
+    active: Boolean
+
+    /// "screened_only" or "screened_and_new_contacts".
+    audience: String
+
+    /// The reply, as HTML.
+    content: String
+}
+
+/// List the threads, contacts, domains and collections that notify the identity, by kind and
+/// then newest first, and whether the Imbox does. Every page carries the Imbox.
+@readonly
+@http(method: "GET", uri: "/my/notification_bells.json")
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListNotificationBells {
+    input: PagedInput
+    output: ListNotificationBellsOutput
+    errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListNotificationBellsOutput {
+    @required
+    response: NotificationBellsResponse
+}
+
+structure NotificationBellsResponse {
+    @required
+    imbox: ImboxNotificationBell
+
+    @required
+    notification_bells: NotificationBellList
+}
+
+structure ImboxNotificationBell {
+    /// Pass to EnableNotificationBell, DisableNotificationBell or ToggleNotificationBell.
+    @required
+    notifiable_sgid: String
+
+    @required
+    notifying: Boolean
+}
+
+list NotificationBellList {
+    member: NotificationBell
+}
+
+structure NotificationBell {
+    @required
+    id: Long
+
+    @required
+    account_id: Long
+
+    @required
+    notifiable_type: String
+
+    @required
+    notifiable_id: Long
+
+    /// Pass to EnableNotificationBell, DisableNotificationBell or ToggleNotificationBell.
+    @required
+    notifiable_sgid: String
+
+    kind: String
+
+    /// The thread's subject, the contact's or the box's name.
+    name: String
+}
+
+/// Get push notifications for a thread, contact or box. Returns no content.
+@idempotent
+@http(method: "PUT", uri: "/my/notification_bells/{notifiableSgid}", code: 204)
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation EnableNotificationBell {
+    input: NotificationBellInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+/// Stop push notifications for a thread, contact or box. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/my/notification_bells/{notifiableSgid}", code: 204)
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DisableNotificationBell {
+    input: NotificationBellInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+/// Flip push notifications for a thread, contact or box. Returns no content.
+@http(method: "POST", uri: "/my/notification_bells/{notifiableSgid}/toggle", code: 204)
+@tags(["Identity"])
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation ToggleNotificationBell {
+    input: NotificationBellInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure NotificationBellInput {
+    /// A notifiable_sgid from ListNotificationBells.
+    @httpLabel
+    @required
+    notifiableSgid: String
+}
+
+/// List the senders whose mail HEY redelivers, newest first.
+@readonly
+@http(method: "GET", uri: "/my/inbound_redeliveries.json")
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListInboundRedeliveries {
+    input: PagedInput
+    output: ListInboundRedeliveriesOutput
+    errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListInboundRedeliveriesOutput {
+    @required
+    response: InboundRedeliveriesResponse
+}
+
+structure InboundRedeliveriesResponse {
+    @required
+    inbound_redeliveries: InboundRedeliveryList
+}
+
+list InboundRedeliveryList {
+    member: InboundRedelivery
+}
+
+structure InboundRedelivery {
+    /// Pass to DeleteInboundRedelivery.
+    @required
+    id: Long
+
+    created_at: DateTime
+
+    user_id: Long
+
+    recipient_id: Long
+
+    /// Whose mail is redelivered.
+    sender: Contact
+
+    /// The contact of the caller's user the mail arrives for.
+    user: Contact
+
+    /// The contact of the caller's user it is redelivered to.
+    recipient: Contact
+}
+
+/// Stop redelivering a sender's mail. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/my/inbound_redeliveries/{inboundRedeliveryId}", code: 204)
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteInboundRedelivery {
+    input: DeleteInboundRedeliveryInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteInboundRedeliveryInput {
+    @httpLabel
+    @required
+    inboundRedeliveryId: Long
+}
+
+/// List what an account recycles: the Feed, on every page; the contacts and domains with a
+/// recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
+@readonly
+@http(method: "GET", uri: "/my/accounts/{accountId}/recyclables.json")
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListRecyclables {
+    input: ListRecyclablesInput
+    output: ListRecyclablesOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListRecyclablesInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListRecyclablesOutput {
+    @required
+    response: RecyclablesResponse
+}
+
+structure RecyclablesResponse {
+    @required
+    feedbox: Recyclable
+
+    @required
+    recyclers: RecyclableList
+
+    /// First page only.
+    suggested_contacts: RecyclableList
+}
+
+list RecyclableList {
+    member: Recyclable
+}
+
+structure Recyclable {
+    /// Pass to UpdateRecycler or DeleteRecycler.
+    @required
+    recyclable_sgid: String
+
+    /// "Box", "Contact" or "Domain".
+    @required
+    recyclable_type: String
+
+    @required
+    recyclable_id: Long
+
+    name: String
+
+    /// Contacts only.
+    email_address: String
+
+    /// Null when the recyclable is not recycled.
+    @heyNullable
+    period: RecyclerPeriod
+}
+
+/// Recycle a contact's or box's mail after a period. Returns no content.
+@idempotent
+@http(method: "PUT", uri: "/my/accounts/{accountId}/recyclables/{recyclableSgid}", code: 204)
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation UpdateRecycler {
+    input: UpdateRecyclerInput
+    errors: [UnauthorizedError, BadRequestError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateRecyclerInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpLabel
+    @required
+    recyclableSgid: String
+
+    @httpPayload
+    @required
+    body: UpdateRecyclerRequestContent
+}
+
+/// Wire format: {period: "30_days"}. HEY answers 422 for a period it does not know.
+structure UpdateRecyclerRequestContent {
+    /// 1_hour, 1_day, 30_days, 60_days, 90_days or 2_years.
+    @required
+    period: String
+}
+
+/// Stop recycling a contact's or box's mail. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/my/accounts/{accountId}/recyclables/{recyclableSgid}", code: 204)
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteRecycler {
+    input: DeleteRecyclerInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteRecyclerInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpLabel
+    @required
+    recyclableSgid: String
+}
+
+/// List the caller's contact groups in an account, by name. Each group carries the number of
+/// its contacts; ListContactGroupContacts lists them.
+@readonly
+@http(method: "GET", uri: "/my/accounts/{accountId}/contact_groups.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListContactGroups {
+    input: ListContactGroupsInput
+    output: ListContactGroupsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListContactGroupsInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListContactGroupsOutput {
+    @required
+    response: ContactGroupsResponse
+}
+
+structure ContactGroupsResponse {
+    @required
+    contact_groups: ContactGroupList
+}
+
+list ContactGroupList {
+    member: ContactGroup
+}
+
+structure ContactGroup {
+    @required
+    id: Long
+
+    @required
+    name: String
+
+    @required
+    contacts_count: Integer
+}
+
+/// Get one of the caller's contact groups.
+@readonly
+@http(method: "GET", uri: "/my/accounts/{accountId}/contact_groups/{contactGroupId}")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation GetContactGroup {
+    input: ContactGroupInput
+    output: GetContactGroupOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ContactGroupInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpLabel
+    @required
+    contactGroupId: Long
+}
+
+structure GetContactGroupOutput {
+    @required
+    response: ContactGroupResponse
+}
+
+/// List a contact group's contacts, in the order they were added.
+@readonly
+@http(method: "GET", uri: "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListContactGroupContacts {
+    input: ListContactGroupContactsInput
+    output: ListContactGroupContactsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListContactGroupContactsInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpLabel
+    @required
+    contactGroupId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListContactGroupContactsOutput {
+    @required
+    response: ContactGroupContactsResponse
+}
+
+structure ContactGroupContactsResponse {
+    @required
+    contacts: ContactList
+}
+
+/// Add a contact group. Answers the group that was created. A group holds at most 1,000
+/// contacts; HEY refuses more with a 422 and looks up none of them.
+@http(method: "POST", uri: "/my/accounts/{accountId}/contact_groups.json", code: 201)
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(true)
+operation CreateContactGroup {
+    input: CreateContactGroupInput
+    output: CreateContactGroupOutput
+    errors: [UnauthorizedError, BadRequestError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateContactGroupInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpPayload
+    @required
+    body: ContactGroupRequestContent
+}
+
+/// Wire format: {contact_group: {name, contacts}}, contacts being email addresses.
+structure ContactGroupRequestContent {
+    @required
+    contact_group: ContactGroupParams
+}
+
+structure ContactGroupParams {
+    /// "New group" when a new group has none.
+    name: String
+
+    /// Email addresses. An update replaces the group's contacts with these.
+    contacts: EmailAddressList
+}
+
+list EmailAddressList {
+    member: String
+}
+
+structure CreateContactGroupOutput {
+    @required
+    response: ContactGroupResponse
+}
+
+structure ContactGroupResponse {
+    @required
+    contact_group: ContactGroup
+}
+
+/// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+/// HEY refuses more with a 422 and changes nothing. Returns no content.
+@idempotent
+@http(method: "PUT", uri: "/my/accounts/{accountId}/contact_groups/{contactGroupId}", code: 204)
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation UpdateContactGroup {
+    input: UpdateContactGroupInput
+    errors: [UnauthorizedError, BadRequestError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateContactGroupInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpLabel
+    @required
+    contactGroupId: Long
+
+    @httpPayload
+    @required
+    body: ContactGroupRequestContent
+}
+
+/// Delete a contact group. The group is gone for good; its contacts stay. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/my/accounts/{accountId}/contact_groups/{contactGroupId}", code: 204)
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteContactGroup {
+    input: DeleteContactGroupInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteContactGroupInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpLabel
+    @required
+    contactGroupId: Long
+}
+
+/// Get the name and name tag of a user in the caller's account, by the user's contact.
+@readonly
+@http(method: "GET", uri: "/contacts/{contactId}/user.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation GetContactUser {
+    input: GetContactUserInput
+    output: GetContactUserOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetContactUserInput {
+    @httpLabel
+    @required
+    contactId: Long
+}
+
+structure GetContactUserOutput {
+    @required
+    response: ContactUserResponse
+}
+
+structure ContactUserResponse {
+    @required
+    contact: Contact
+
+    @required
+    name_tag: NameTag
+}
+
+structure NameTag {
+    @required
+    enabled: Boolean
+
+    /// Editor HTML.
+    content: String
+
+    /// The most characters the content may have.
+    limit: Integer
+}
+
+/// Change the name or name tag of a user in the caller's account. Returns no content.
+/// HEY answers 422 when it blocks the name change, and then changes nothing.
+@idempotent
+@http(method: "PUT", uri: "/contacts/{contactId}/user", code: 204)
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation UpdateContactUser {
+    input: UpdateContactUserInput
+    errors: [UnauthorizedError, BadRequestError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateContactUserInput {
+    @httpLabel
+    @required
+    contactId: Long
+
+    @httpPayload
+    @required
+    body: UpdateContactUserRequestContent
+}
+
+/// Wire format: {user: {contact_attributes: {name}, name_tag_attributes: {enabled, content}}}.
+structure UpdateContactUserRequestContent {
+    @required
+    user: ContactUserParams
+}
+
+structure ContactUserParams {
+    contact_attributes: ContactUserNameParams
+    name_tag_attributes: NameTagParams
+}
+
+structure ContactUserNameParams {
+    name: String
+}
+
+structure NameTagParams {
+    enabled: Boolean
+
+    /// HTML.
+    content: String
+}
+
+/// List the caller's threads shared with a public link in an account, newest first.
+@readonly
+@http(method: "GET", uri: "/my/accounts/{accountId}/publications.json")
+@tags(["Publications"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListPublications {
+    input: ListPublicationsInput
+    output: ListPublicationsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListPublicationsInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListPublicationsOutput {
+    @required
+    response: PublicationsResponse
+}
+
+structure PublicationsResponse {
+    @required
+    publications: PublicationList
+}
+
+list PublicationList {
+    member: Publication
+}
+
+structure Publication {
+    @required
+    id: Long
+
+    @required
+    topic_id: Long
+
+    subject: String
+
+    /// The public link.
+    @required
+    url: String
+
+    created_at: DateTime
+}
+
+/// Turn off a thread's public link. Publishing the thread again makes a new link, so
+/// the old one is gone for good. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/my/accounts/{accountId}/publications/{publicationId}", code: 204)
+@tags(["Publications"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeletePublication {
+    input: DeletePublicationInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeletePublicationInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpLabel
+    @required
+    publicationId: Long
 }
 
 // =============================================================================

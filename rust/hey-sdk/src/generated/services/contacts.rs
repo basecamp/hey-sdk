@@ -27,6 +27,18 @@ pub struct ListAddressableContactsParams {
     pub include_self: Option<bool>,
 }
 
+/// Optional query parameters for `ListContactGroupContacts`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListContactGroupContactsParams {
+    pub page: Option<String>,
+}
+
+/// Optional query parameters for `ListContactGroups`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListContactGroupsParams {
+    pub page: Option<String>,
+}
+
 pub struct Contacts<'a> {
     client: &'a Client,
 }
@@ -60,12 +72,37 @@ impl<'a> Contacts<'a> {
         self.client.send(operation).await
     }
 
+    /// Add a contact group. Answers the group that was created. A group holds at most 1,000
+    /// contacts; HEY refuses more with a 422 and looks up none of them.
+    pub async fn create_group(
+        &self,
+        account_id: i64,
+        body: &ContactGroupRequestContent,
+    ) -> Result<CreateContactGroupResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::CREATE_CONTACT_GROUP, &[&account_id]);
+        operation.resource_id(account_id);
+        operation.json(body)?;
+        self.client.send(operation).await
+    }
+
     /// Remove a contact's uploaded avatar and return to their default avatar.
     pub async fn delete_avatar(&self, contact_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
             .operation(&routes::DELETE_CONTACT_AVATAR, &[&contact_id]);
         operation.resource_id(contact_id);
+        self.client.send_unit(operation).await
+    }
+
+    /// Delete a contact group. The group is gone for good; its contacts stay. Returns no content.
+    pub async fn delete_group(&self, account_id: i64, contact_group_id: i64) -> Result<(), Error> {
+        let mut operation = self.client.operation(
+            &routes::DELETE_CONTACT_GROUP,
+            &[&account_id, &contact_group_id],
+        );
+        operation.resource_id(contact_group_id);
         self.client.send_unit(operation).await
     }
 
@@ -90,11 +127,34 @@ impl<'a> Contacts<'a> {
         self.client.send_page(operation).await
     }
 
+    /// Get one of the caller's contact groups.
+    pub async fn get_group(
+        &self,
+        account_id: i64,
+        contact_group_id: i64,
+    ) -> Result<GetContactGroupResponseContent, Error> {
+        let mut operation = self.client.operation(
+            &routes::GET_CONTACT_GROUP,
+            &[&account_id, &contact_group_id],
+        );
+        operation.resource_id(contact_group_id);
+        self.client.send(operation).await
+    }
+
     /// Read the private note kept on a contact
     pub async fn get_note(&self, contact_id: i64) -> Result<GetContactNoteResponseContent, Error> {
         let mut operation = self
             .client
             .operation(&routes::GET_CONTACT_NOTE, &[&contact_id]);
+        operation.resource_id(contact_id);
+        self.client.send(operation).await
+    }
+
+    /// Get the name and name tag of a user in the caller's account, by the user's contact.
+    pub async fn get_user(&self, contact_id: i64) -> Result<GetContactUserResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::GET_CONTACT_USER, &[&contact_id]);
         operation.resource_id(contact_id);
         self.client.send(operation).await
     }
@@ -138,6 +198,37 @@ impl<'a> Contacts<'a> {
             .operation(&routes::LIST_ADDRESSABLE_CONTACTS, &[]);
         operation.query_optional("include_self", params.include_self.as_ref());
         self.client.send(operation).await
+    }
+
+    /// List a contact group's contacts, in the order they were added.
+    pub async fn list_group(
+        &self,
+        account_id: i64,
+        contact_group_id: i64,
+        params: &ListContactGroupContactsParams,
+    ) -> Result<Page<ListContactGroupContactsResponseContent>, Error> {
+        let mut operation = self.client.operation(
+            &routes::LIST_CONTACT_GROUP_CONTACTS,
+            &[&account_id, &contact_group_id],
+        );
+        operation.resource_id(account_id);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
+    }
+
+    /// List the caller's contact groups in an account, by name. Each group carries the number of
+    /// its contacts; ListContactGroupContacts lists them.
+    pub async fn list_groups(
+        &self,
+        account_id: i64,
+        params: &ListContactGroupsParams,
+    ) -> Result<Page<ListContactGroupsResponseContent>, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::LIST_CONTACT_GROUPS, &[&account_id]);
+        operation.resource_id(account_id);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
     }
 
     /// Put a hidden contact back in the contact list
@@ -203,6 +294,23 @@ impl<'a> Contacts<'a> {
         self.client.send_unit(operation).await
     }
 
+    /// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+    /// HEY refuses more with a 422 and changes nothing. Returns no content.
+    pub async fn update_group(
+        &self,
+        account_id: i64,
+        contact_group_id: i64,
+        body: &ContactGroupRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self.client.operation(
+            &routes::UPDATE_CONTACT_GROUP,
+            &[&account_id, &contact_group_id],
+        );
+        operation.resource_id(contact_group_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
     /// Write the private note on a contact, replacing whatever was there
     pub async fn update_note(
         &self,
@@ -215,5 +323,20 @@ impl<'a> Contacts<'a> {
         operation.resource_id(contact_id);
         operation.json(body)?;
         self.client.send(operation).await
+    }
+
+    /// Change the name or name tag of a user in the caller's account. Returns no content.
+    /// HEY answers 422 when it blocks the name change, and then changes nothing.
+    pub async fn update_user(
+        &self,
+        contact_id: i64,
+        body: &UpdateContactUserRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::UPDATE_CONTACT_USER, &[&contact_id]);
+        operation.resource_id(contact_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
     }
 }

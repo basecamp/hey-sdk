@@ -87,7 +87,12 @@ def param_type:
       operations: $operations,
       params: $params
     }
-  ] | sort_by(.pattern)
+  ]
+  # A read on /x.json and a write on /x are one route: merge their operations under the pattern
+  | group_by(.pattern)
+  | map(reduce .[1:][] as $route (.[0];
+      .operations += $route.operations | .params += $route.params
+    ))
 }
 ' "$OPENAPI_FILE" > "${OUTPUT_FILE}.tmp"
 

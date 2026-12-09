@@ -52,6 +52,115 @@ describe("HEY transport", () => {
       path: { topicId: 9 }, body: { topic: { name: "Kitchen renovation" } },
     })).rejects.toMatchObject({ code: "not_found" });
   });
+  it("writes the identity's undo send, default sender and automatic time zone settings", async () => {
+    const m = mock(Array.from({ length: 4 }, () => new Response(null, { status: 204 })));
+    const client = new HeyClient({ token: "secret", fetch: m.fetch });
+    await client.updateUndoSend({ body: { undo_send_enabled: true } });
+    await client.updateDefaultSender({ body: { identity_default_sender: { contact_id: 42 } } });
+    await client.updateDefaultSender({ body: { identity_default_sender: { contact_id: null } } });
+    await client.updateAutoTimeZone({ body: { auto_time_zone_enabled: false, time_zone: "Europe/Zagreb" } });
+
+    expect(m.requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      "PUT https://app.hey.com/identity/undo_send",
+      "PUT https://app.hey.com/identity/default_sender",
+      "PUT https://app.hey.com/identity/default_sender",
+      "PUT https://app.hey.com/identity/auto_time_zone",
+    ]);
+    const bodies = await Promise.all(m.requests.map(async (r) => parseJSON(await r.text())));
+    expect(bodies).toEqual([
+      { undo_send_enabled: true },
+      { identity_default_sender: { contact_id: 42 } },
+      { identity_default_sender: { contact_id: null } },
+      { auto_time_zone_enabled: false, time_zone: "Europe/Zagreb" },
+    ]);
+  });
+  it("writes auto responder, notification bell, redelivery, recycler, contact group, contact user and publication settings", async () => {
+    const m = mock(Array.from({ length: 10 }, () => new Response(null, { status: 204 })));
+    const client = new HeyClient({ token: "secret", fetch: m.fetch });
+    const sgid = "BAh7CEkiCGdpZAY6BkVU-Ii_==--0123abcd";
+    await client.updateAutoResponder({ path: { userId: 3 }, body: { auto_responder: { active: false } } });
+    await client.enableNotificationBell({ path: { notifiableSgid: sgid } });
+    await client.disableNotificationBell({ path: { notifiableSgid: sgid } });
+    await client.toggleNotificationBell({ path: { notifiableSgid: sgid } });
+    await client.deleteInboundRedelivery({ path: { inboundRedeliveryId: 21 } });
+    await client.updateRecycler({ path: { accountId: 5, recyclableSgid: "contact-sgid" }, body: { period: "90_days" } });
+    await client.deleteRecycler({ path: { accountId: 5, recyclableSgid: "contact-sgid" } });
+    await client.updateContactGroup({ path: { accountId: 5, contactGroupId: 4 }, body: { contact_group: { name: "Close family" } } });
+    await client.deleteContactGroup({ path: { accountId: 5, contactGroupId: 4 } });
+    await client.deletePublication({ path: { accountId: 5, publicationId: 7 } });
+
+    const escaped = "BAh7CEkiCGdpZAY6BkVU-Ii_%3D%3D--0123abcd";
+    expect(m.requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      "PUT https://app.hey.com/my/users/3/auto_responder",
+      `PUT https://app.hey.com/my/notification_bells/${escaped}`,
+      `DELETE https://app.hey.com/my/notification_bells/${escaped}`,
+      `POST https://app.hey.com/my/notification_bells/${escaped}/toggle`,
+      "DELETE https://app.hey.com/my/inbound_redeliveries/21",
+      "PUT https://app.hey.com/my/accounts/5/recyclables/contact-sgid",
+      "DELETE https://app.hey.com/my/accounts/5/recyclables/contact-sgid",
+      "PUT https://app.hey.com/my/accounts/5/contact_groups/4",
+      "DELETE https://app.hey.com/my/accounts/5/contact_groups/4",
+      "DELETE https://app.hey.com/my/accounts/5/publications/7",
+    ]);
+    expect(parseJSON(await m.requests[0]!.text())).toEqual({ auto_responder: { active: false } });
+    expect(parseJSON(await m.requests[5]!.text())).toEqual({ period: "90_days" });
+    expect(parseJSON(await m.requests[7]!.text())).toEqual({ contact_group: { name: "Close family" } });
+  });
+  it("reads recyclables with a null period and creates a contact group", async () => {
+    const group = { id: 4, name: "Family", contacts_count: 1 };
+    const m = mock([
+      json({
+        feedbox: { recyclable_sgid: "feed-sgid", recyclable_type: "Box", recyclable_id: 2, name: "The Feed", period: "30_days" },
+        recyclers: [],
+        suggested_contacts: [{ recyclable_sgid: "heavy-sgid", recyclable_type: "Contact", recyclable_id: 10, name: "Deals", email_address: "deals@example.com", period: null }],
+      }),
+      json({ contact_group: group }, 201),
+    ]);
+    const client = new HeyClient({ token: "secret", fetch: m.fetch });
+
+    const recyclables = await client.listRecyclables({ path: { accountId: 5 } });
+    expect(recyclables.data?.feedbox.period).toBe("30_days");
+    expect(recyclables.data?.suggested_contacts?.[0]!.period).toBeNull();
+
+    const created = await client.createContactGroup({
+      path: { accountId: 5 }, body: { contact_group: { name: "Family", contacts: ["jason@example.com"] } },
+    });
+    expect(created.status).toBe(201);
+    expect(created.data?.contact_group).toEqual(group);
+    expect(m.requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      "GET https://app.hey.com/my/accounts/5/recyclables.json",
+      "POST https://app.hey.com/my/accounts/5/contact_groups.json",
+    ]);
+  });
+  it("lists inbound redeliveries by page", async () => {
+    const m = mock([json({ inbound_redeliveries: [{ id: 21, sender: { id: 9, email_address: "news@example.com" } }] })]);
+    const result = await new HeyClient({ token: "secret", fetch: m.fetch }).listInboundRedeliveries({ query: { page: "2" } });
+    expect(m.requests[0]!.url).toBe("https://app.hey.com/my/inbound_redeliveries.json?page=2");
+    expect(result.data?.inbound_redeliveries[0]!.sender?.email_address).toBe("news@example.com");
+  });
+  it("reads a contact group and its contacts by page", async () => {
+    const m = mock([
+      json({ contact_group: { id: 4, name: "Family", contacts_count: 51 } }),
+      json({ contacts: [{ id: 42, name: "Jason", email_address: "jason@example.com" }] }),
+    ]);
+    const client = new HeyClient({ token: "secret", fetch: m.fetch });
+
+    const group = await client.getContactGroup({ path: { accountId: 5, contactGroupId: 4 } });
+    const contacts = await client.listContactGroupContacts({ path: { accountId: 5, contactGroupId: 4 }, query: { page: "2" } });
+
+    expect(group.data?.contact_group).toEqual({ id: 4, name: "Family", contacts_count: 51 });
+    expect(contacts.data?.contacts[0]!.email_address).toBe("jason@example.com");
+    expect(m.requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      "GET https://app.hey.com/my/accounts/5/contact_groups/4",
+      "GET https://app.hey.com/my/accounts/5/contact_groups/4/contacts.json?page=2",
+    ]);
+  });
+  it("reports an unknown time zone as a validation error", async () => {
+    const m = mock([json({ error: "unknown time_zone" }, 422)]);
+    await expect(new HeyClient({ token: "secret", fetch: m.fetch }).updateAutoTimeZone({
+      body: { auto_time_zone_enabled: true, time_zone: "Mars/Olympus_Mons" },
+    })).rejects.toMatchObject({ httpStatus: 422 });
+  });
   it("preserves int64 path/body/response, decimals, nulls and absent fields", async () => {
     const m = mock([
       json({ id: 9007199254740993n, position: 1.5, description: null }),

@@ -11,6 +11,7 @@ public struct Identity: Codable, Sendable, Equatable {
     public var autoTimeZone: Bool?
     public var firstWeekDay: Int32?
     public var timeFormat: TimeFormat?
+    public var undoSend: Bool?
     public var primaryContact: Contact?
     public var allUsers: [User]?
     public var accounts: [Account]?
@@ -27,6 +28,7 @@ public struct Identity: Codable, Sendable, Equatable {
         autoTimeZone: Bool? = nil,
         firstWeekDay: Int32? = nil,
         timeFormat: TimeFormat? = nil,
+        undoSend: Bool? = nil,
         primaryContact: Contact? = nil,
         allUsers: [User]? = nil,
         accounts: [Account]? = nil,
@@ -42,6 +44,7 @@ public struct Identity: Codable, Sendable, Equatable {
         self.autoTimeZone = autoTimeZone
         self.firstWeekDay = firstWeekDay
         self.timeFormat = timeFormat
+        self.undoSend = undoSend
         self.primaryContact = primaryContact
         self.allUsers = allUsers
         self.accounts = accounts
@@ -59,6 +62,7 @@ public struct Identity: Codable, Sendable, Equatable {
         case autoTimeZone = "auto_time_zone"
         case firstWeekDay = "first_week_day"
         case timeFormat = "time_format"
+        case undoSend = "undo_send"
         case primaryContact = "primary_contact"
         case allUsers = "all_users"
         case accounts

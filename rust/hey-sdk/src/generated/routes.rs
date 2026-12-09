@@ -344,6 +344,34 @@ pub static CREATE_CONTACT: Route = Route {
     },
 };
 
+pub static CREATE_CONTACT_GROUP: Route = Route {
+    id: "CreateContactGroup",
+    service: "Contacts",
+    method: Method::POST,
+    path: "/my/accounts/{accountId}/contact_groups.json",
+    pattern: "/my/accounts/{accountId}/contact_groups",
+    resource: "Contacts",
+    resource_type: "contact_group",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static CREATE_DIRECT_UPLOAD: Route = Route {
     id: "CreateDirectUpload",
     service: "Attachments",
@@ -792,6 +820,41 @@ pub static DELETE_CONTACT_AVATAR: Route = Route {
     },
 };
 
+pub static DELETE_CONTACT_GROUP: Route = Route {
+    id: "DeleteContactGroup",
+    service: "Contacts",
+    method: Method::DELETE,
+    path: "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+    pattern: "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+    resource: "Contacts",
+    resource_type: "contact_group",
+    params: &[
+        RouteParam {
+            name: "accountId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "contactGroupId",
+            role: ParamRole::Recording,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static DELETE_CONTACT_NOTE: Route = Route {
     id: "DeleteContactNote",
     service: "Contacts",
@@ -911,6 +974,104 @@ pub static DELETE_HABIT: Route = Route {
     },
 };
 
+pub static DELETE_INBOUND_REDELIVERY: Route = Route {
+    id: "DeleteInboundRedelivery",
+    service: "Identity",
+    method: Method::DELETE,
+    path: "/my/inbound_redeliveries/{inboundRedeliveryId}",
+    pattern: "/my/inbound_redeliveries/{inboundRedeliveryId}",
+    resource: "Identity",
+    resource_type: "inbound_redelivery",
+    params: &[RouteParam {
+        name: "inboundRedeliveryId",
+        role: ParamRole::Recording,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static DELETE_PUBLICATION: Route = Route {
+    id: "DeletePublication",
+    service: "Publications",
+    method: Method::DELETE,
+    path: "/my/accounts/{accountId}/publications/{publicationId}",
+    pattern: "/my/accounts/{accountId}/publications/{publicationId}",
+    resource: "Publications",
+    resource_type: "publication",
+    params: &[
+        RouteParam {
+            name: "accountId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "publicationId",
+            role: ParamRole::Recording,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static DELETE_RECYCLER: Route = Route {
+    id: "DeleteRecycler",
+    service: "Identity",
+    method: Method::DELETE,
+    path: "/my/accounts/{accountId}/recyclables/{recyclableSgid}",
+    pattern: "/my/accounts/{accountId}/recyclables/{recyclableSgid}",
+    resource: "Identity",
+    resource_type: "recycler",
+    params: &[
+        RouteParam {
+            name: "accountId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "recyclableSgid",
+            role: ParamRole::Recording,
+            kind: ParamKind::String,
+        },
+    ],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static DELETE_STICKY: Route = Route {
     id: "DeleteSticky",
     service: "Stickies",
@@ -967,6 +1128,34 @@ pub static DELETE_TIME_TRACK: Route = Route {
     },
 };
 
+pub static DISABLE_NOTIFICATION_BELL: Route = Route {
+    id: "DisableNotificationBell",
+    service: "Identity",
+    method: Method::DELETE,
+    path: "/my/notification_bells/{notifiableSgid}",
+    pattern: "/my/notification_bells/{notifiableSgid}",
+    resource: "Identity",
+    resource_type: "notification_bell",
+    params: &[RouteParam {
+        name: "notifiableSgid",
+        role: ParamRole::Recording,
+        kind: ParamKind::String,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static EMPTY_SPAM: Route = Route {
     id: "EmptySpam",
     service: "Topics",
@@ -1010,6 +1199,34 @@ pub static EMPTY_TRASH: Route = Route {
     pagination: Pagination::None,
     retry: Retry {
         max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static ENABLE_NOTIFICATION_BELL: Route = Route {
+    id: "EnableNotificationBell",
+    service: "Identity",
+    method: Method::PUT,
+    path: "/my/notification_bells/{notifiableSgid}",
+    pattern: "/my/notification_bells/{notifiableSgid}",
+    resource: "Identity",
+    resource_type: "notification_bell",
+    params: &[RouteParam {
+        name: "notifiableSgid",
+        role: ParamRole::Recording,
+        kind: ParamKind::String,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
@@ -1072,6 +1289,34 @@ pub static GET_ASIDEBOX: Route = Route {
     resource: "Boxes",
     resource_type: "box",
     params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_AUTO_RESPONDER: Route = Route {
+    id: "GetAutoResponder",
+    service: "Identity",
+    method: Method::GET,
+    path: "/my/users/{userId}/auto_responder.json",
+    pattern: "/my/users/{userId}/auto_responder",
+    resource: "Identity",
+    resource_type: "auto_responder",
+    params: &[RouteParam {
+        name: "userId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
     idempotent: true,
     readonly: true,
     html: false,
@@ -1422,6 +1667,41 @@ pub static GET_CONTACT: Route = Route {
     },
 };
 
+pub static GET_CONTACT_GROUP: Route = Route {
+    id: "GetContactGroup",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+    pattern: "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+    resource: "Contacts",
+    resource_type: "contact_group",
+    params: &[
+        RouteParam {
+            name: "accountId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "contactGroupId",
+            role: ParamRole::Recording,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static GET_CONTACT_NOTE: Route = Route {
     id: "GetContactNote",
     service: "Contacts",
@@ -1430,6 +1710,34 @@ pub static GET_CONTACT_NOTE: Route = Route {
     pattern: "/contacts/{contactId}/note",
     resource: "Contacts",
     resource_type: "note",
+    params: &[RouteParam {
+        name: "contactId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_CONTACT_USER: Route = Route {
+    id: "GetContactUser",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/contacts/{contactId}/user.json",
+    pattern: "/contacts/{contactId}/user",
+    resource: "Contacts",
+    resource_type: "contact",
     params: &[RouteParam {
         name: "contactId",
         role: ParamRole::Parent,
@@ -2101,6 +2409,30 @@ pub static LIST_ADDRESSABLE_CONTACTS: Route = Route {
     },
 };
 
+pub static LIST_AUTO_RESPONDERS: Route = Route {
+    id: "ListAutoResponders",
+    service: "Identity",
+    method: Method::GET,
+    path: "/my/auto_responders.json",
+    pattern: "/my/auto_responders",
+    resource: "Identity",
+    resource_type: "auto_responder",
+    params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static LIST_BOX_GROUPS: Route = Route {
     id: "ListBoxGroups",
     service: "Boxes",
@@ -2273,6 +2605,69 @@ pub static LIST_COLLECTIONS: Route = Route {
     },
 };
 
+pub static LIST_CONTACT_GROUP_CONTACTS: Route = Route {
+    id: "ListContactGroupContacts",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json",
+    pattern: "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts",
+    resource: "Contacts",
+    resource_type: "contact_group",
+    params: &[
+        RouteParam {
+            name: "accountId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "contactGroupId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_CONTACT_GROUPS: Route = Route {
+    id: "ListContactGroups",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/my/accounts/{accountId}/contact_groups.json",
+    pattern: "/my/accounts/{accountId}/contact_groups",
+    resource: "Contacts",
+    resource_type: "contact_group",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static LIST_CONTACTS: Route = Route {
     id: "ListContacts",
     service: "Contacts",
@@ -2321,6 +2716,30 @@ pub static LIST_DRAFTS: Route = Route {
     },
 };
 
+pub static LIST_INBOUND_REDELIVERIES: Route = Route {
+    id: "ListInboundRedeliveries",
+    service: "Identity",
+    method: Method::GET,
+    path: "/my/inbound_redeliveries.json",
+    pattern: "/my/inbound_redeliveries",
+    resource: "Identity",
+    resource_type: "inbound_redelivery",
+    params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static LIST_JOURNAL_ENTRIES: Route = Route {
     id: "ListJournalEntries",
     service: "Journal",
@@ -2330,6 +2749,86 @@ pub static LIST_JOURNAL_ENTRIES: Route = Route {
     resource: "Calendar Journal",
     resource_type: "journal_entry",
     params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_NOTIFICATION_BELLS: Route = Route {
+    id: "ListNotificationBells",
+    service: "Identity",
+    method: Method::GET,
+    path: "/my/notification_bells.json",
+    pattern: "/my/notification_bells",
+    resource: "Identity",
+    resource_type: "notification_bell",
+    params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_PUBLICATIONS: Route = Route {
+    id: "ListPublications",
+    service: "Publications",
+    method: Method::GET,
+    path: "/my/accounts/{accountId}/publications.json",
+    pattern: "/my/accounts/{accountId}/publications",
+    resource: "Publications",
+    resource_type: "publication",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_RECYCLABLES: Route = Route {
+    id: "ListRecyclables",
+    service: "Identity",
+    method: Method::GET,
+    path: "/my/accounts/{accountId}/recyclables.json",
+    pattern: "/my/accounts/{accountId}/recyclables",
+    resource: "Identity",
+    resource_type: "recycler",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
     idempotent: true,
     readonly: true,
     html: false,
@@ -3128,6 +3627,34 @@ pub static TOGGLE_CALENDAR: Route = Route {
     },
 };
 
+pub static TOGGLE_NOTIFICATION_BELL: Route = Route {
+    id: "ToggleNotificationBell",
+    service: "Identity",
+    method: Method::POST,
+    path: "/my/notification_bells/{notifiableSgid}/toggle",
+    pattern: "/my/notification_bells/{notifiableSgid}/toggle",
+    resource: "Identity",
+    resource_type: "notification_bell",
+    params: &[RouteParam {
+        name: "notifiableSgid",
+        role: ParamRole::Parent,
+        kind: ParamKind::String,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static TRASH_POSTINGS: Route = Route {
     id: "TrashPostings",
     service: "Postings",
@@ -3347,6 +3874,58 @@ pub static UNMUTE_POSTINGS: Route = Route {
     },
 };
 
+pub static UPDATE_AUTO_RESPONDER: Route = Route {
+    id: "UpdateAutoResponder",
+    service: "Identity",
+    method: Method::PUT,
+    path: "/my/users/{userId}/auto_responder",
+    pattern: "/my/users/{userId}/auto_responder",
+    resource: "Identity",
+    resource_type: "auto_responder",
+    params: &[RouteParam {
+        name: "userId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static UPDATE_AUTO_TIME_ZONE: Route = Route {
+    id: "UpdateAutoTimeZone",
+    service: "Identity",
+    method: Method::PUT,
+    path: "/identity/auto_time_zone",
+    pattern: "/identity/auto_time_zone",
+    resource: "Identity",
+    resource_type: "identity",
+    params: &[],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static UPDATE_CALENDAR_TODO: Route = Route {
     id: "UpdateCalendarTodo",
     service: "CalendarTodos",
@@ -3515,6 +4094,41 @@ pub static UPDATE_CONTACT_CLEARANCE: Route = Route {
     },
 };
 
+pub static UPDATE_CONTACT_GROUP: Route = Route {
+    id: "UpdateContactGroup",
+    service: "Contacts",
+    method: Method::PUT,
+    path: "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+    pattern: "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+    resource: "Contacts",
+    resource_type: "contact_group",
+    params: &[
+        RouteParam {
+            name: "accountId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "contactGroupId",
+            role: ParamRole::Recording,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static UPDATE_CONTACT_NOTE: Route = Route {
     id: "UpdateContactNote",
     service: "Contacts",
@@ -3538,6 +4152,58 @@ pub static UPDATE_CONTACT_NOTE: Route = Route {
     pagination: Pagination::None,
     retry: Retry {
         max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static UPDATE_CONTACT_USER: Route = Route {
+    id: "UpdateContactUser",
+    service: "Contacts",
+    method: Method::PUT,
+    path: "/contacts/{contactId}/user",
+    pattern: "/contacts/{contactId}/user",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[RouteParam {
+        name: "contactId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static UPDATE_DEFAULT_SENDER: Route = Route {
+    id: "UpdateDefaultSender",
+    service: "Identity",
+    method: Method::PUT,
+    path: "/identity/default_sender",
+    pattern: "/identity/default_sender",
+    resource: "Identity",
+    resource_type: "identity",
+    params: &[],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
@@ -3679,6 +4345,41 @@ pub static UPDATE_MY_CLEARANCE: Route = Route {
     },
 };
 
+pub static UPDATE_RECYCLER: Route = Route {
+    id: "UpdateRecycler",
+    service: "Identity",
+    method: Method::PUT,
+    path: "/my/accounts/{accountId}/recyclables/{recyclableSgid}",
+    pattern: "/my/accounts/{accountId}/recyclables/{recyclableSgid}",
+    resource: "Identity",
+    resource_type: "recycler",
+    params: &[
+        RouteParam {
+            name: "accountId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "recyclableSgid",
+            role: ParamRole::Recording,
+            kind: ParamKind::String,
+        },
+    ],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static UPDATE_STICKY: Route = Route {
     id: "UpdateSticky",
     service: "Stickies",
@@ -3759,6 +4460,30 @@ pub static UPDATE_TIME_TRACK: Route = Route {
     },
 };
 
+pub static UPDATE_UNDO_SEND: Route = Route {
+    id: "UpdateUndoSend",
+    service: "Identity",
+    method: Method::PUT,
+    path: "/identity/undo_send",
+    pattern: "/identity/undo_send",
+    resource: "Identity",
+    resource_type: "identity",
+    params: &[],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 /// Every route the SDK knows, one per operation.
 pub static ROUTES: &[&Route] = &[
     &ADD_POSTINGS_TO_BOX_GROUP,
@@ -3774,6 +4499,7 @@ pub static ROUTES: &[&Route] = &[
     &CREATE_BULK_REPLY,
     &CREATE_CALENDAR_TODO,
     &CREATE_CONTACT,
+    &CREATE_CONTACT_GROUP,
     &CREATE_DIRECT_UPLOAD,
     &CREATE_FOLDER_FOR_POSTINGS,
     &CREATE_HABIT,
@@ -3790,17 +4516,24 @@ pub static ROUTES: &[&Route] = &[
     &DELETE_CALENDAR_EVENT_OCCURRENCE,
     &DELETE_CALENDAR_TODO,
     &DELETE_CONTACT_AVATAR,
+    &DELETE_CONTACT_GROUP,
     &DELETE_CONTACT_NOTE,
     &DELETE_DRAFT,
     &DELETE_EXTENZION,
     &DELETE_HABIT,
+    &DELETE_INBOUND_REDELIVERY,
+    &DELETE_PUBLICATION,
+    &DELETE_RECYCLER,
     &DELETE_STICKY,
     &DELETE_TIME_TRACK,
+    &DISABLE_NOTIFICATION_BELL,
     &EMPTY_SPAM,
     &EMPTY_TRASH,
+    &ENABLE_NOTIFICATION_BELL,
     &FILE_POSTINGS,
     &GET_ADVANCED_SEARCH_FILTERS,
     &GET_ASIDEBOX,
+    &GET_AUTO_RESPONDER,
     &GET_BOX,
     &GET_BOX_GROUP,
     &GET_BOX_POSTING_CHANGES,
@@ -3813,7 +4546,9 @@ pub static ROUTES: &[&Route] = &[
     &GET_CLEARANCES,
     &GET_COLLECTION,
     &GET_CONTACT,
+    &GET_CONTACT_GROUP,
     &GET_CONTACT_NOTE,
+    &GET_CONTACT_USER,
     &GET_EVERYTHING_TOPICS,
     &GET_FEEDBOX,
     &GET_FOLDER,
@@ -3839,6 +4574,7 @@ pub static ROUTES: &[&Route] = &[
     &GET_WORKFLOW_STAGE,
     &HIDE_CONTACT,
     &LIST_ADDRESSABLE_CONTACTS,
+    &LIST_AUTO_RESPONDERS,
     &LIST_BOX_GROUPS,
     &LIST_BOXES,
     &LIST_CALENDAR_DAYS,
@@ -3846,9 +4582,15 @@ pub static ROUTES: &[&Route] = &[
     &LIST_CALENDARS,
     &LIST_CLIPS,
     &LIST_COLLECTIONS,
+    &LIST_CONTACT_GROUP_CONTACTS,
+    &LIST_CONTACT_GROUPS,
     &LIST_CONTACTS,
     &LIST_DRAFTS,
+    &LIST_INBOUND_REDELIVERIES,
     &LIST_JOURNAL_ENTRIES,
+    &LIST_NOTIFICATION_BELLS,
+    &LIST_PUBLICATIONS,
+    &LIST_RECYCLABLES,
     &LIST_SNIPPETS,
     &LIST_STICKIES,
     &LIST_TIME_TRACK_CATEGORIES,
@@ -3879,6 +4621,7 @@ pub static ROUTES: &[&Route] = &[
     &START_TIME_TRACK,
     &STOP_HABIT,
     &TOGGLE_CALENDAR,
+    &TOGGLE_NOTIFICATION_BELL,
     &TRASH_POSTINGS,
     &TRASH_TOPIC,
     &UNBUNDLE_CONTACT,
@@ -3887,19 +4630,26 @@ pub static ROUTES: &[&Route] = &[
     &UNDO_TOPIC_SEND,
     &UNFILE_POSTINGS,
     &UNMUTE_POSTINGS,
+    &UPDATE_AUTO_RESPONDER,
+    &UPDATE_AUTO_TIME_ZONE,
     &UPDATE_CALENDAR_TODO,
     &UPDATE_CLEARANCE,
     &UPDATE_COLLECTION,
     &UPDATE_CONTACT,
     &UPDATE_CONTACT_AVATAR,
     &UPDATE_CONTACT_CLEARANCE,
+    &UPDATE_CONTACT_GROUP,
     &UPDATE_CONTACT_NOTE,
+    &UPDATE_CONTACT_USER,
+    &UPDATE_DEFAULT_SENDER,
     &UPDATE_FIRST_WEEK_DAY,
     &UPDATE_HABIT,
     &UPDATE_JOURNAL_ENTRY,
     &UPDATE_MESSAGE,
     &UPDATE_MY_CLEARANCE,
+    &UPDATE_RECYCLER,
     &UPDATE_STICKY,
     &UPDATE_TIME_FORMAT,
     &UPDATE_TIME_TRACK,
+    &UPDATE_UNDO_SEND,
 ];

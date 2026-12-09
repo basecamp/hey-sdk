@@ -3308,36 +3308,12 @@
     "path": "/entries/{entry_id}/attack_mode_undo_replies"
   },
   {
-    "method": "GET",
-    "path": "/entries/{entry_id}/events"
-  },
-  {
     "method": "POST",
     "path": "/entries/{entry_id}/events"
   },
   {
     "method": "GET",
     "path": "/entries/{entry_id}/events/new"
-  },
-  {
-    "method": "DELETE",
-    "path": "/entries/{entry_id}/events/{id}"
-  },
-  {
-    "method": "GET",
-    "path": "/entries/{entry_id}/events/{id}"
-  },
-  {
-    "method": "PATCH",
-    "path": "/entries/{entry_id}/events/{id}"
-  },
-  {
-    "method": "PUT",
-    "path": "/entries/{entry_id}/events/{id}"
-  },
-  {
-    "method": "GET",
-    "path": "/entries/{entry_id}/events/{id}/edit"
   },
   {
     "method": "GET",
@@ -3390,6 +3366,10 @@
   {
     "method": "POST",
     "path": "/entries/{entry_id}/redeliveries"
+  },
+  {
+    "method": "POST",
+    "path": "/entries/{entry_id}/redelivery"
   },
   {
     "method": "POST",
@@ -3841,10 +3821,6 @@
   },
   {
     "method": "GET",
-    "path": "/internal/stages"
-  },
-  {
-    "method": "GET",
     "path": "/invitations"
   },
   {
@@ -4069,6 +4045,10 @@
   },
   {
     "method": "GET",
+    "path": "/my/account_setup"
+  },
+  {
+    "method": "GET",
     "path": "/my/accounts/{account_id}/contact_groups"
   },
   {
@@ -4078,6 +4058,10 @@
   {
     "method": "GET",
     "path": "/my/accounts/{account_id}/contact_groups/new"
+  },
+  {
+    "method": "GET",
+    "path": "/my/accounts/{account_id}/contact_groups/{contact_group_id}/contacts"
   },
   {
     "method": "DELETE",
@@ -5234,38 +5218,6 @@
   {
     "method": "GET",
     "path": "/rails/active_storage/representations/{signed_blob_id}/{variation_key}/*filename"
-  },
-  {
-    "method": "GET",
-    "path": "/rails/conductor/action_mailbox/inbound_emails"
-  },
-  {
-    "method": "POST",
-    "path": "/rails/conductor/action_mailbox/inbound_emails"
-  },
-  {
-    "method": "GET",
-    "path": "/rails/conductor/action_mailbox/inbound_emails/new"
-  },
-  {
-    "method": "POST",
-    "path": "/rails/conductor/action_mailbox/inbound_emails/sources"
-  },
-  {
-    "method": "GET",
-    "path": "/rails/conductor/action_mailbox/inbound_emails/sources/new"
-  },
-  {
-    "method": "GET",
-    "path": "/rails/conductor/action_mailbox/inbound_emails/{id}"
-  },
-  {
-    "method": "POST",
-    "path": "/rails/conductor/action_mailbox/{inbound_email_id}/incinerate"
-  },
-  {
-    "method": "POST",
-    "path": "/rails/conductor/action_mailbox/{inbound_email_id}/reroute"
   },
   {
     "method": "GET",

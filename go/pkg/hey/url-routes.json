@@ -617,6 +617,20 @@
       }
     },
     {
+      "pattern": "/contacts/{contactId}/user",
+      "resource": "Contacts",
+      "operations": {
+        "PUT": "UpdateContactUser",
+        "GET": "GetContactUser"
+      },
+      "params": {
+        "contactId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/entries/drafts",
       "resource": "Entries",
       "operations": {
@@ -732,10 +746,34 @@
       "params": {}
     },
     {
+      "pattern": "/identity/auto_time_zone",
+      "resource": "Identity",
+      "operations": {
+        "PUT": "UpdateAutoTimeZone"
+      },
+      "params": {}
+    },
+    {
+      "pattern": "/identity/default_sender",
+      "resource": "Identity",
+      "operations": {
+        "PUT": "UpdateDefaultSender"
+      },
+      "params": {}
+    },
+    {
       "pattern": "/identity/time_format",
       "resource": "Identity",
       "operations": {
         "PUT": "UpdateTimeFormat"
+      },
+      "params": {}
+    },
+    {
+      "pattern": "/identity/undo_send",
+      "resource": "Identity",
+      "operations": {
+        "PUT": "UpdateUndoSend"
       },
       "params": {}
     },
@@ -791,6 +829,125 @@
       }
     },
     {
+      "pattern": "/my/accounts/{accountId}/contact_groups",
+      "resource": "Contacts",
+      "operations": {
+        "GET": "ListContactGroups",
+        "POST": "CreateContactGroup"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/my/accounts/{accountId}/contact_groups/{contactGroupId}",
+      "resource": "Contacts",
+      "operations": {
+        "DELETE": "DeleteContactGroup",
+        "GET": "GetContactGroup",
+        "PUT": "UpdateContactGroup"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        },
+        "contactGroupId": {
+          "role": "recording",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts",
+      "resource": "Contacts",
+      "operations": {
+        "GET": "ListContactGroupContacts"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        },
+        "contactGroupId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/my/accounts/{accountId}/publications",
+      "resource": "Publications",
+      "operations": {
+        "GET": "ListPublications"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/my/accounts/{accountId}/publications/{publicationId}",
+      "resource": "Publications",
+      "operations": {
+        "DELETE": "DeletePublication"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        },
+        "publicationId": {
+          "role": "recording",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/my/accounts/{accountId}/recyclables",
+      "resource": "Identity",
+      "operations": {
+        "GET": "ListRecyclables"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/my/accounts/{accountId}/recyclables/{recyclableSgid}",
+      "resource": "Identity",
+      "operations": {
+        "DELETE": "DeleteRecycler",
+        "PUT": "UpdateRecycler"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        },
+        "recyclableSgid": {
+          "role": "recording",
+          "type": "string"
+        }
+      }
+    },
+    {
+      "pattern": "/my/auto_responders",
+      "resource": "Identity",
+      "operations": {
+        "GET": "ListAutoResponders"
+      },
+      "params": {}
+    },
+    {
       "pattern": "/my/clearances",
       "resource": "Contacts",
       "operations": {
@@ -812,12 +969,82 @@
       }
     },
     {
+      "pattern": "/my/inbound_redeliveries",
+      "resource": "Identity",
+      "operations": {
+        "GET": "ListInboundRedeliveries"
+      },
+      "params": {}
+    },
+    {
+      "pattern": "/my/inbound_redeliveries/{inboundRedeliveryId}",
+      "resource": "Identity",
+      "operations": {
+        "DELETE": "DeleteInboundRedelivery"
+      },
+      "params": {
+        "inboundRedeliveryId": {
+          "role": "recording",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/my/navigation",
       "resource": "Identity",
       "operations": {
         "GET": "GetNavigation"
       },
       "params": {}
+    },
+    {
+      "pattern": "/my/notification_bells",
+      "resource": "Identity",
+      "operations": {
+        "GET": "ListNotificationBells"
+      },
+      "params": {}
+    },
+    {
+      "pattern": "/my/notification_bells/{notifiableSgid}",
+      "resource": "Identity",
+      "operations": {
+        "DELETE": "DisableNotificationBell",
+        "PUT": "EnableNotificationBell"
+      },
+      "params": {
+        "notifiableSgid": {
+          "role": "recording",
+          "type": "string"
+        }
+      }
+    },
+    {
+      "pattern": "/my/notification_bells/{notifiableSgid}/toggle",
+      "resource": "Identity",
+      "operations": {
+        "POST": "ToggleNotificationBell"
+      },
+      "params": {
+        "notifiableSgid": {
+          "role": "parent",
+          "type": "string"
+        }
+      }
+    },
+    {
+      "pattern": "/my/users/{userId}/auto_responder",
+      "resource": "Identity",
+      "operations": {
+        "PUT": "UpdateAutoResponder",
+        "GET": "GetAutoResponder"
+      },
+      "params": {
+        "userId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
     },
     {
       "pattern": "/oauth/tokens",

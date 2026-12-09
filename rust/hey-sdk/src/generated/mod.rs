@@ -7,7 +7,7 @@ pub mod services;
 pub mod types;
 
 /// The HEY API version this SDK was generated against.
-pub const API_VERSION: &str = "2026-11-03";
+pub const API_VERSION: &str = "2026-12-09";
 
 /// The OpenAPI document this SDK was generated from, byte for byte: the HTTP contract whose
 /// `info.version` is [`API_VERSION`]. A server or a tool can check its answers against exactly

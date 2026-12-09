@@ -6,19 +6,26 @@ import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.ContactAvatarRequestContent
+import com.basecamp.hey.generated.models.ContactGroupRequestContent
 import com.basecamp.hey.generated.models.ContactNoteRequestContent
 import com.basecamp.hey.generated.models.ContactRequestContent
+import com.basecamp.hey.generated.models.CreateContactGroupResponseContent
 import com.basecamp.hey.generated.models.CreateContactRequestContent
 import com.basecamp.hey.generated.models.CreateContactResponseContent
+import com.basecamp.hey.generated.models.GetContactGroupResponseContent
 import com.basecamp.hey.generated.models.GetContactNoteResponseContent
 import com.basecamp.hey.generated.models.GetContactResponseContent
+import com.basecamp.hey.generated.models.GetContactUserResponseContent
 import com.basecamp.hey.generated.models.ListAddressableContactsResponseContent
+import com.basecamp.hey.generated.models.ListContactGroupContactsResponseContent
+import com.basecamp.hey.generated.models.ListContactGroupsResponseContent
 import com.basecamp.hey.generated.models.ListContactsResponseContent
 import com.basecamp.hey.generated.models.RevealContactResponseContent
 import com.basecamp.hey.generated.models.UpdateContactAvatarResponseContent
 import com.basecamp.hey.generated.models.UpdateContactClearanceRequestContent
 import com.basecamp.hey.generated.models.UpdateContactNoteResponseContent
 import com.basecamp.hey.generated.models.UpdateContactResponseContent
+import com.basecamp.hey.generated.models.UpdateContactUserRequestContent
 import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
 
@@ -36,6 +43,16 @@ data class ListContactsOptions(
 /** Options for ListAddressableContacts. */
 data class ListAddressableContactsOptions(
     val includeSelf: Boolean? = null,
+)
+
+/** Options for ListContactGroupContacts. */
+data class ListContactGroupContactsOptions(
+    val page: String? = null,
+)
+
+/** Options for ListContactGroups. */
+data class ListContactGroupsOptions(
+    val page: String? = null,
 )
 
 /**
@@ -65,12 +82,36 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Add a contact group. Answers the group that was created. A group holds at most 1,000
+     * contacts; HEY refuses more with a 422 and looks up none of them.
+     * @param accountId The account ID
+     * @param body Request body
+     */
+    suspend fun createGroup(accountId: Long, body: ContactGroupRequestContent): CreateContactGroupResponseContent {
+        val operation = client.operation(Routes.CREATE_CONTACT_GROUP, listOf(accountId))
+        operation.resourceId(accountId)
+        operation.json(body)
+        return client.send(operation)
+    }
+
+    /**
      * Remove a contact's uploaded avatar and return to their default avatar.
      * @param contactId The contact ID
      */
     suspend fun deleteAvatar(contactId: Long): Unit {
         val operation = client.operation(Routes.DELETE_CONTACT_AVATAR, listOf(contactId))
         operation.resourceId(contactId)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Delete a contact group. The group is gone for good; its contacts stay. Returns no content.
+     * @param accountId The account ID
+     * @param contactGroupId The contact group ID
+     */
+    suspend fun deleteGroup(accountId: Long, contactGroupId: Long): Unit {
+        val operation = client.operation(Routes.DELETE_CONTACT_GROUP, listOf(accountId, contactGroupId))
+        operation.resourceId(contactGroupId)
         return client.sendUnit(operation)
     }
 
@@ -97,11 +138,32 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Get one of the caller's contact groups.
+     * @param accountId The account ID
+     * @param contactGroupId The contact group ID
+     */
+    suspend fun getGroup(accountId: Long, contactGroupId: Long): GetContactGroupResponseContent {
+        val operation = client.operation(Routes.GET_CONTACT_GROUP, listOf(accountId, contactGroupId))
+        operation.resourceId(contactGroupId)
+        return client.send(operation)
+    }
+
+    /**
      * Read the private note kept on a contact
      * @param contactId The contact ID
      */
     suspend fun getNote(contactId: Long): GetContactNoteResponseContent {
         val operation = client.operation(Routes.GET_CONTACT_NOTE, listOf(contactId))
+        operation.resourceId(contactId)
+        return client.send(operation)
+    }
+
+    /**
+     * Get the name and name tag of a user in the caller's account, by the user's contact.
+     * @param contactId The contact ID
+     */
+    suspend fun getUser(contactId: Long): GetContactUserResponseContent {
+        val operation = client.operation(Routes.GET_CONTACT_USER, listOf(contactId))
         operation.resourceId(contactId)
         return client.send(operation)
     }
@@ -146,6 +208,32 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
         val operation = client.operation(Routes.LIST_ADDRESSABLE_CONTACTS, listOf())
         operation.queryOptional("include_self", options?.includeSelf)
         return client.send(operation)
+    }
+
+    /**
+     * List a contact group's contacts, in the order they were added.
+     * @param accountId The account ID
+     * @param contactGroupId The contact group ID
+     * @param options Optional query parameters
+     */
+    suspend fun listGroup(accountId: Long, contactGroupId: Long, options: ListContactGroupContactsOptions? = null): Page<ListContactGroupContactsResponseContent> {
+        val operation = client.operation(Routes.LIST_CONTACT_GROUP_CONTACTS, listOf(accountId, contactGroupId))
+        operation.resourceId(accountId)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
+    }
+
+    /**
+     * List the caller's contact groups in an account, by name. Each group carries the number of
+     * its contacts; ListContactGroupContacts lists them.
+     * @param accountId The account ID
+     * @param options Optional query parameters
+     */
+    suspend fun listGroups(accountId: Long, options: ListContactGroupsOptions? = null): Page<ListContactGroupsResponseContent> {
+        val operation = client.operation(Routes.LIST_CONTACT_GROUPS, listOf(accountId))
+        operation.resourceId(accountId)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
     }
 
     /**
@@ -208,6 +296,20 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+     * HEY refuses more with a 422 and changes nothing. Returns no content.
+     * @param accountId The account ID
+     * @param contactGroupId The contact group ID
+     * @param body Request body
+     */
+    suspend fun updateGroup(accountId: Long, contactGroupId: Long, body: ContactGroupRequestContent): Unit {
+        val operation = client.operation(Routes.UPDATE_CONTACT_GROUP, listOf(accountId, contactGroupId))
+        operation.resourceId(contactGroupId)
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
+    /**
      * Write the private note on a contact, replacing whatever was there
      * @param contactId The contact ID
      * @param body Request body
@@ -217,5 +319,18 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
         operation.resourceId(contactId)
         operation.json(body)
         return client.send(operation)
+    }
+
+    /**
+     * Change the name or name tag of a user in the caller's account. Returns no content.
+     * HEY answers 422 when it blocks the name change, and then changes nothing.
+     * @param contactId The contact ID
+     * @param body Request body
+     */
+    suspend fun updateUser(contactId: Long, body: UpdateContactUserRequestContent): Unit {
+        val operation = client.operation(Routes.UPDATE_CONTACT_USER, listOf(contactId))
+        operation.resourceId(contactId)
+        operation.json(body)
+        return client.sendUnit(operation)
     }
 }

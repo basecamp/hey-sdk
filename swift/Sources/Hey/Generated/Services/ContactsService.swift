@@ -29,6 +29,24 @@ public struct ListAddressableContactsOptions: Sendable, Equatable {
     }
 }
 
+/// Options for ListContactGroupContacts.
+public struct ListContactGroupContactsOptions: Sendable, Equatable {
+    public var page: String?
+
+    public init(page: String? = nil) {
+        self.page = page
+    }
+}
+
+/// Options for ListContactGroups.
+public struct ListContactGroupsOptions: Sendable, Equatable {
+    public var page: String?
+
+    public init(page: String? = nil) {
+        self.page = page
+    }
+}
+
 /// Service for Contacts operations.
 public final class ContactsService: BaseService, @unchecked Sendable {
     /// Bundle a contact so their mail arrives grouped
@@ -51,6 +69,19 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// Add a contact group. Answers the group that was created. A group holds at most 1,000
+    /// contacts; HEY refuses more with a 422 and looks up none of them.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - body: Request body
+    public func createGroup(accountId: Int, body: ContactGroupRequestContent) async throws -> CreateContactGroupResponseContent {
+        var operation = try client.operation(Routes.createContactGroup, [accountId])
+        operation.resourceId(accountId)
+        try operation.json(body)
+        return try await client.send(operation)
+    }
+
     /// Remove a contact's uploaded avatar and return to their default avatar.
     ///
     /// - Parameters:
@@ -58,6 +89,17 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     public func deleteAvatar(contactId: Int) async throws {
         var operation = try client.operation(Routes.deleteContactAvatar, [contactId])
         operation.resourceId(contactId)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Delete a contact group. The group is gone for good; its contacts stay. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - contactGroupId: The contact group ID
+    public func deleteGroup(accountId: Int, contactGroupId: Int) async throws {
+        var operation = try client.operation(Routes.deleteContactGroup, [accountId, contactGroupId])
+        operation.resourceId(contactGroupId)
         return try await client.sendVoid(operation)
     }
 
@@ -83,12 +125,33 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         return try await client.sendPage(operation)
     }
 
+    /// Get one of the caller's contact groups.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - contactGroupId: The contact group ID
+    public func getGroup(accountId: Int, contactGroupId: Int) async throws -> GetContactGroupResponseContent {
+        var operation = try client.operation(Routes.getContactGroup, [accountId, contactGroupId])
+        operation.resourceId(contactGroupId)
+        return try await client.send(operation)
+    }
+
     /// Read the private note kept on a contact
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
     public func getNote(contactId: Int) async throws -> GetContactNoteResponseContent {
         var operation = try client.operation(Routes.getContactNote, [contactId])
+        operation.resourceId(contactId)
+        return try await client.send(operation)
+    }
+
+    /// Get the name and name tag of a user in the caller's account, by the user's contact.
+    ///
+    /// - Parameters:
+    ///   - contactId: The contact ID
+    public func getUser(contactId: Int) async throws -> GetContactUserResponseContent {
+        var operation = try client.operation(Routes.getContactUser, [contactId])
         operation.resourceId(contactId)
         return try await client.send(operation)
     }
@@ -133,6 +196,32 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         var operation = try client.operation(Routes.listAddressableContacts, [])
         operation.queryOptional("include_self", options?.includeSelf)
         return try await client.send(operation)
+    }
+
+    /// List a contact group's contacts, in the order they were added.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - contactGroupId: The contact group ID
+    ///   - options: Optional query parameters
+    public func listGroup(accountId: Int, contactGroupId: Int, options: ListContactGroupContactsOptions? = nil) async throws -> Page<ListContactGroupContactsResponseContent> {
+        var operation = try client.operation(Routes.listContactGroupContacts, [accountId, contactGroupId])
+        operation.resourceId(accountId)
+        operation.queryOptional("page", options?.page)
+        return try await client.sendPage(operation)
+    }
+
+    /// List the caller's contact groups in an account, by name. Each group carries the number of
+    /// its contacts; ListContactGroupContacts lists them.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - options: Optional query parameters
+    public func listGroups(accountId: Int, options: ListContactGroupsOptions? = nil) async throws -> Page<ListContactGroupsResponseContent> {
+        var operation = try client.operation(Routes.listContactGroups, [accountId])
+        operation.resourceId(accountId)
+        operation.queryOptional("page", options?.page)
+        return try await client.sendPage(operation)
     }
 
     /// Put a hidden contact back in the contact list
@@ -194,6 +283,20 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         return try await client.sendVoid(operation)
     }
 
+    /// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
+    /// HEY refuses more with a 422 and changes nothing. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - contactGroupId: The contact group ID
+    ///   - body: Request body
+    public func updateGroup(accountId: Int, contactGroupId: Int, body: ContactGroupRequestContent) async throws {
+        var operation = try client.operation(Routes.updateContactGroup, [accountId, contactGroupId])
+        operation.resourceId(contactGroupId)
+        try operation.json(body)
+        return try await client.sendVoid(operation)
+    }
+
     /// Write the private note on a contact, replacing whatever was there
     ///
     /// - Parameters:
@@ -204,5 +307,18 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         operation.resourceId(contactId)
         try operation.json(body)
         return try await client.send(operation)
+    }
+
+    /// Change the name or name tag of a user in the caller's account. Returns no content.
+    /// HEY answers 422 when it blocks the name change, and then changes nothing.
+    ///
+    /// - Parameters:
+    ///   - contactId: The contact ID
+    ///   - body: Request body
+    public func updateUser(contactId: Int, body: UpdateContactUserRequestContent) async throws {
+        var operation = try client.operation(Routes.updateContactUser, [contactId])
+        operation.resourceId(contactId)
+        try operation.json(body)
+        return try await client.sendVoid(operation)
     }
 }

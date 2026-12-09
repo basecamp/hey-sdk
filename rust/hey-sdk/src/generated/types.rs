@@ -402,6 +402,137 @@ impl<'de> Deserialize<'de> for AttendanceStatus {
     }
 }
 
+/// One user's auto responder: the user's own words, sent back to whoever writes in.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct AutoResponder {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub user_id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub account_id: i64,
+    /// The address the auto responder answers for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email_address: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub active: bool,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub audience: AutoResponderAudience,
+    /// The reply, as editor HTML.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+}
+
+/// Who an auto responder answers (haystack app/models/auto_responder/audience.rb,
+/// `enum :audience`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AutoResponderAudience {
+    /// `screened_only`.
+    ScreenedOnly,
+    /// `screened_and_new_contacts`.
+    ScreenedAndNewContacts,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl AutoResponderAudience {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            AutoResponderAudience::ScreenedOnly => "screened_only",
+            AutoResponderAudience::ScreenedAndNewContacts => "screened_and_new_contacts",
+            AutoResponderAudience::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, AutoResponderAudience::Unknown(_))
+    }
+}
+
+impl From<&str> for AutoResponderAudience {
+    fn from(value: &str) -> Self {
+        match value {
+            "screened_only" => AutoResponderAudience::ScreenedOnly,
+            "screened_and_new_contacts" => AutoResponderAudience::ScreenedAndNewContacts,
+            other => AutoResponderAudience::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for AutoResponderAudience {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "screened_only" => AutoResponderAudience::ScreenedOnly,
+            "screened_and_new_contacts" => AutoResponderAudience::ScreenedAndNewContacts,
+            _ => AutoResponderAudience::Unknown(value),
+        }
+    }
+}
+
+impl Default for AutoResponderAudience {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for AutoResponderAudience {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for AutoResponderAudience {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for AutoResponderAudience {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct AutoResponderParams {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active: Option<bool>,
+    /// "screened_only" or "screened_and_new_contacts".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audience: Option<String>,
+    /// The reply, as HTML.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct AutoRespondersResponse {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub auto_responders: Vec<AutoResponder>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct BadRequestErrorResponseContent {
@@ -1245,6 +1376,70 @@ pub struct ContactDetail {
     pub postings: Option<Vec<Posting>>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ContactGroup {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub name: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub contacts_count: i32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ContactGroupContactsResponse {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub contacts: Vec<Contact>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ContactGroupParams {
+    /// "New group" when a new group has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Email addresses. An update replaces the group's contacts with these.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contacts: Option<Vec<String>>,
+}
+
+/// Wire format: {contact_group: {name, contacts}}, contacts being email addresses.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ContactGroupRequestContent {
+    #[serde(default)]
+    pub contact_group: ContactGroupParams,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ContactGroupResponse {
+    #[serde(default)]
+    pub contact_group: ContactGroup,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ContactGroupsResponse {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub contact_groups: Vec<ContactGroup>,
+}
+
 /// A contact's private note. Empty strings when there is no note.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -1305,6 +1500,29 @@ pub struct ContactRequestContent {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ContactUserNameParams {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ContactUserParams {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact_attributes: Option<ContactUserNameParams>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name_tag_attributes: Option<NameTagParams>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ContactUserResponse {
+    #[serde(default)]
+    pub contact: Contact,
+    #[serde(default)]
+    pub name_tag: NameTag,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CreateBoxDesignationRequestContent {
     #[serde(
         default,
@@ -1334,6 +1552,8 @@ pub struct CreateCalendarTodoRequestContent {
 }
 
 pub type CreateCalendarTodoResponseContent = Recording;
+
+pub type CreateContactGroupResponseContent = ContactGroupResponse;
 
 /// Wire format: {acting_user_id, contact: {...}} — creating also has to say which account
 /// the contact belongs to, since one identity can hold several.
@@ -1451,6 +1671,16 @@ pub struct CreateTopicCommentRequestContent {
 }
 
 pub type CreateTopicCommentResponseContent = Entry;
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct DefaultSenderParams {
+    /// One of the identity's sender contacts, or null for the last used address.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub contact_id: i64,
+}
 
 /// DeletedPosting — the stub the changes feed answers with for a posting that is gone
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -1752,6 +1982,8 @@ pub type GetAdvancedSearchFiltersResponseContent = AdvancedSearchFilters;
 
 pub type GetAsideboxResponseContent = BoxShowResponse;
 
+pub type GetAutoResponderResponseContent = AutoResponder;
+
 pub type GetBoxGroupResponseContent = BoxGroupWithPostings;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -1793,9 +2025,13 @@ pub type GetClearancesResponseContent = ClearanceSummary;
 
 pub type GetCollectionResponseContent = CollectionWithPostings;
 
+pub type GetContactGroupResponseContent = ContactGroupResponse;
+
 pub type GetContactNoteResponseContent = ContactNote;
 
 pub type GetContactResponseContent = ContactDetail;
+
+pub type GetContactUserResponseContent = ContactUserResponse;
 
 pub type GetEverythingTopicsResponseContent = TopicListResponse;
 
@@ -1890,6 +2126,8 @@ pub struct Identity {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_format: Option<TimeFormat>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo_send: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub primary_contact: Option<Contact>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub all_users: Option<Vec<User>>,
@@ -1897,6 +2135,56 @@ pub struct Identity {
     pub accounts: Option<Vec<Account>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub senders: Option<Vec<Sender>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ImboxNotificationBell {
+    /// Pass to EnableNotificationBell, DisableNotificationBell or ToggleNotificationBell.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub notifiable_sgid: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub notifying: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct InboundRedeliveriesResponse {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub inbound_redeliveries: Vec<InboundRedelivery>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct InboundRedelivery {
+    /// Pass to DeleteInboundRedelivery.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<DateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipient_id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sender: Option<Contact>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user: Option<Contact>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipient: Option<Contact>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -1930,6 +2218,8 @@ pub struct JournalEntryPayload {
 
 pub type ListAddressableContactsResponseContent = Vec<Vec<String>>;
 
+pub type ListAutoRespondersResponseContent = AutoRespondersResponse;
+
 pub type ListBoxGroupsResponseContent = BoxGroupsResponse;
 
 pub type ListBoxesResponseContent = Vec<Mailbox>;
@@ -1944,11 +2234,23 @@ pub type ListClipsResponseContent = Vec<Clip>;
 
 pub type ListCollectionsResponseContent = Vec<Collection>;
 
+pub type ListContactGroupContactsResponseContent = ContactGroupContactsResponse;
+
+pub type ListContactGroupsResponseContent = ContactGroupsResponse;
+
 pub type ListContactsResponseContent = Vec<Contact>;
 
 pub type ListDraftsResponseContent = Vec<DraftMessage>;
 
+pub type ListInboundRedeliveriesResponseContent = InboundRedeliveriesResponse;
+
 pub type ListJournalEntriesResponseContent = Vec<Recording>;
+
+pub type ListNotificationBellsResponseContent = NotificationBellsResponse;
+
+pub type ListPublicationsResponseContent = PublicationsResponse;
+
+pub type ListRecyclablesResponseContent = RecyclablesResponse;
 
 pub type ListSnippetsResponseContent = Vec<Snippet>;
 
@@ -2199,6 +2501,31 @@ pub struct MoveWorkflowStagingRequestContent {
     pub workflow_staging: WorkflowStagingPayload,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct NameTag {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub enabled: bool,
+    /// Editor HTML.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+    /// The most characters the content may have.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<i32>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct NameTagParams {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    /// HTML.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+}
+
 /// NavigationIcon
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -2255,6 +2582,54 @@ pub struct NotFoundErrorResponseContent {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub message: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct NotificationBell {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub account_id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub notifiable_type: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub notifiable_id: i64,
+    /// Pass to EnableNotificationBell, DisableNotificationBell or ToggleNotificationBell.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub notifiable_sgid: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// The thread's subject, the contact's or the box's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct NotificationBellsResponse {
+    #[serde(default)]
+    pub imbox: ImboxNotificationBell,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub notification_bells: Vec<NotificationBell>,
 }
 
 /// A refusal from the token endpoint (RFC 6749 §5.2): invalid_request, invalid_grant,
@@ -2464,6 +2839,42 @@ pub struct PostingNote {
     pub content: Option<String>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Publication {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub topic_id: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    /// The public link.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub url: String,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<DateTime>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PublicationsResponse {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub publications: Vec<Publication>,
+}
+
 /// Recording — polymorphic by `type`, with direct and namespaced calendar wire values
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -2629,6 +3040,147 @@ pub struct RecurrenceSchedule {
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preset: Option<bool>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Recyclable {
+    /// Pass to UpdateRecycler or DeleteRecycler.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub recyclable_sgid: String,
+    /// "Box", "Contact" or "Domain".
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub recyclable_type: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub recyclable_id: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Contacts only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email_address: Option<String>,
+    /// Null when the recyclable is not recycled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period: Option<RecyclerPeriod>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct RecyclablesResponse {
+    #[serde(default)]
+    pub feedbox: Recyclable,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub recyclers: Vec<Recyclable>,
+    /// First page only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggested_contacts: Option<Vec<Recyclable>>,
+}
+
+/// How long recycled mail is kept (haystack app/models/recycler/period.rb, `enum :period`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum RecyclerPeriod {
+    /// `1_hour`.
+    V1Hour,
+    /// `1_day`.
+    V1Day,
+    /// `30_days`.
+    V30Days,
+    /// `60_days`.
+    V60Days,
+    /// `90_days`.
+    V90Days,
+    /// `2_years`.
+    V2Years,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl RecyclerPeriod {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            RecyclerPeriod::V1Hour => "1_hour",
+            RecyclerPeriod::V1Day => "1_day",
+            RecyclerPeriod::V30Days => "30_days",
+            RecyclerPeriod::V60Days => "60_days",
+            RecyclerPeriod::V90Days => "90_days",
+            RecyclerPeriod::V2Years => "2_years",
+            RecyclerPeriod::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, RecyclerPeriod::Unknown(_))
+    }
+}
+
+impl From<&str> for RecyclerPeriod {
+    fn from(value: &str) -> Self {
+        match value {
+            "1_hour" => RecyclerPeriod::V1Hour,
+            "1_day" => RecyclerPeriod::V1Day,
+            "30_days" => RecyclerPeriod::V30Days,
+            "60_days" => RecyclerPeriod::V60Days,
+            "90_days" => RecyclerPeriod::V90Days,
+            "2_years" => RecyclerPeriod::V2Years,
+            other => RecyclerPeriod::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for RecyclerPeriod {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "1_hour" => RecyclerPeriod::V1Hour,
+            "1_day" => RecyclerPeriod::V1Day,
+            "30_days" => RecyclerPeriod::V30Days,
+            "60_days" => RecyclerPeriod::V60Days,
+            "90_days" => RecyclerPeriod::V90Days,
+            "2_years" => RecyclerPeriod::V2Years,
+            _ => RecyclerPeriod::Unknown(value),
+        }
+    }
+}
+
+impl Default for RecyclerPeriod {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for RecyclerPeriod {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for RecyclerPeriod {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for RecyclerPeriod {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
 }
 
 /// Reminder
@@ -3204,6 +3756,29 @@ pub struct UnprocessableEntityErrorResponseContent {
     pub message: Option<String>,
 }
 
+/// Wire format: {auto_responder: {active, audience, content}}. HEY answers 422 for an
+/// audience it does not know.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateAutoResponderRequestContent {
+    #[serde(default)]
+    pub auto_responder: AutoResponderParams,
+}
+
+/// Wire format: {auto_time_zone_enabled: true, time_zone: "Europe/Zagreb"}.
+/// HEY answers 400 when auto_time_zone_enabled is missing and 422 when it does
+/// not know the time_zone.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateAutoTimeZoneRequestContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub auto_time_zone_enabled: bool,
+    /// An IANA or Rails time zone name. Leave it out to keep the current zone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_zone: Option<String>,
+}
+
 /// Wire format: {calendar_todo: {title, starts_at, focused}}
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct UpdateCalendarTodoRequestContent {
@@ -3254,6 +3829,22 @@ pub type UpdateContactNoteResponseContent = ContactNote;
 
 pub type UpdateContactResponseContent = Contact;
 
+/// Wire format: {user: {contact_attributes: {name}, name_tag_attributes: {enabled, content}}}.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateContactUserRequestContent {
+    #[serde(default)]
+    pub user: ContactUserParams,
+}
+
+/// Wire format: {identity_default_sender: {contact_id: 123}} or
+/// {identity_default_sender: {contact_id: null}}. HEY answers 400 when
+/// contact_id is missing, so null is sent rather than left out.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateDefaultSenderRequestContent {
+    #[serde(default)]
+    pub identity_default_sender: DefaultSenderParams,
+}
+
 /// Wire format: {identity_preference: {first_week_day: "monday"}}
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct UpdateFirstWeekDayRequestContent {
@@ -3286,6 +3877,17 @@ pub struct UpdateMyClearanceRequestContent {
 }
 
 pub type UpdateMyClearanceResponseContent = Clearance;
+
+/// Wire format: {period: "30_days"}. HEY answers 422 for a period it does not know.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateRecyclerRequestContent {
+    /// 1_hour, 1_day, 30_days, 60_days, 90_days or 2_years.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub period: String,
+}
 
 pub type UpdateStickyResponseContent = Sticky;
 
@@ -3334,6 +3936,16 @@ pub struct UpdateTimeTrackRequestContent {
 }
 
 pub type UpdateTimeTrackResponseContent = Recording;
+
+/// Wire format: {undo_send_enabled: true}. HEY answers 400 when the key is missing.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateUndoSendRequestContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub undo_send_enabled: bool,
+}
 
 /// UpdatesChannel — streaming channel for a box
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

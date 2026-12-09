@@ -118,6 +118,26 @@ final class ClientTests: XCTestCase {
         await assertThrows(HeyError.codeUsage, try await client.accountUserId())
     }
 
+    func testChangingTheDefaultSenderForgetsTheOneRemembered() async throws {
+        let changed = identityJSON
+            .replacingOccurrences(of: #""id":100,"account_id":42,"default":true"#, with: #""id":100,"account_id":42"#)
+            .replacingOccurrences(of: #""id":101,"account_id":42}"#, with: #""id":101,"account_id":42,"default":true}"#)
+        let hey = mockHey(ok(identityJSON), ok(identityJSON), status(204), ok(changed), ok(changed))
+        let client = try hey.client()
+        let before = try await client.defaultSenderId()
+        let work = try await client.forAccount(42)
+        let workBefore = try await work.defaultSenderId()
+
+        try await client.identity.updateDefaultSender(body: UpdateDefaultSenderRequestContent(identityDefaultSender: DefaultSenderParams(contactId: 101)))
+
+        let after = try await client.defaultSenderId()
+        let workAfter = try await work.defaultSenderId()
+        XCTAssertEqual([before, workBefore], [100, 100])
+        XCTAssertEqual(after, 101, "the client that changed it reads it again")
+        XCTAssertEqual(workAfter, 101, "so does a client derived before the change")
+        XCTAssertEqual(hey.requests.map(\.path), ["/identity.json", "/identity.json", "/identity/default_sender.json", "/identity.json", "/identity.json"])
+    }
+
     func testWithoutADefaultSenderTheFirstOneOrThePrimaryContactStandsIn() async throws {
         let first = try await mockHey(ok(#"{"id":1,"primary_contact":{"id":9},"senders":[{"id":5},{"id":6}]}"#)).client().defaultSenderId()
         let primary = try await mockHey(ok(#"{"id":1,"primary_contact":{"id":9}}"#)).client().defaultSenderId()

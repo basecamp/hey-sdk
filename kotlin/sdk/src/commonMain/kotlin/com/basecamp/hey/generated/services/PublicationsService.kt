@@ -3,9 +3,16 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.Page
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.GetTopicPublicationResponseContent
+import com.basecamp.hey.generated.models.ListPublicationsResponseContent
 import com.basecamp.hey.services.BaseService
+
+/** Options for ListPublications. */
+data class ListPublicationsOptions(
+    val page: String? = null,
+)
 
 /**
  * Service for Publications operations.
@@ -14,6 +21,18 @@ import com.basecamp.hey.services.BaseService
  */
 open class PublicationsService(client: HeyClient) : BaseService(client) {
     /**
+     * Turn off a thread's public link. Publishing the thread again makes a new link, so
+     * the old one is gone for good. Returns no content.
+     * @param accountId The account ID
+     * @param publicationId The publication ID
+     */
+    suspend fun delete(accountId: Long, publicationId: Long): Unit {
+        val operation = client.operation(Routes.DELETE_PUBLICATION, listOf(accountId, publicationId))
+        operation.resourceId(publicationId)
+        return client.sendUnit(operation)
+    }
+
+    /**
      * Whether a thread is shared with a public link, and the link
      * @param topicId The topic ID
      */
@@ -21,5 +40,17 @@ open class PublicationsService(client: HeyClient) : BaseService(client) {
         val operation = client.operation(Routes.GET_TOPIC_PUBLICATION, listOf(topicId))
         operation.resourceId(topicId)
         return client.send(operation)
+    }
+
+    /**
+     * List the caller's threads shared with a public link in an account, newest first.
+     * @param accountId The account ID
+     * @param options Optional query parameters
+     */
+    suspend fun list(accountId: Long, options: ListPublicationsOptions? = null): Page<ListPublicationsResponseContent> {
+        val operation = client.operation(Routes.LIST_PUBLICATIONS, listOf(accountId))
+        operation.resourceId(accountId)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
     }
 }

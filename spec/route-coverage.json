@@ -66,6 +66,11 @@
   },
   {
     "method": "POST",
+    "operationId": "CreateContactGroup",
+    "path": "/my/accounts/{accountId}/contact_groups.json"
+  },
+  {
+    "method": "POST",
     "operationId": "CreateDirectUpload",
     "path": "/rails/active_storage/direct_uploads.json"
   },
@@ -146,6 +151,11 @@
   },
   {
     "method": "DELETE",
+    "operationId": "DeleteContactGroup",
+    "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}"
+  },
+  {
+    "method": "DELETE",
     "operationId": "DeleteContactNote",
     "path": "/contacts/{contactId}/note.json"
   },
@@ -166,6 +176,21 @@
   },
   {
     "method": "DELETE",
+    "operationId": "DeleteInboundRedelivery",
+    "path": "/my/inbound_redeliveries/{inboundRedeliveryId}"
+  },
+  {
+    "method": "DELETE",
+    "operationId": "DeletePublication",
+    "path": "/my/accounts/{accountId}/publications/{publicationId}"
+  },
+  {
+    "method": "DELETE",
+    "operationId": "DeleteRecycler",
+    "path": "/my/accounts/{accountId}/recyclables/{recyclableSgid}"
+  },
+  {
+    "method": "DELETE",
     "operationId": "DeleteSticky",
     "path": "/stickies/{stickyId}"
   },
@@ -176,6 +201,11 @@
   },
   {
     "method": "DELETE",
+    "operationId": "DisableNotificationBell",
+    "path": "/my/notification_bells/{notifiableSgid}"
+  },
+  {
+    "method": "DELETE",
     "operationId": "EmptySpam",
     "path": "/topics/spam/all.json"
   },
@@ -183,6 +213,11 @@
     "method": "DELETE",
     "operationId": "EmptyTrash",
     "path": "/topics/trash/all.json"
+  },
+  {
+    "method": "PUT",
+    "operationId": "EnableNotificationBell",
+    "path": "/my/notification_bells/{notifiableSgid}"
   },
   {
     "method": "POST",
@@ -198,6 +233,11 @@
     "method": "GET",
     "operationId": "GetAsidebox",
     "path": "/set_aside.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetAutoResponder",
+    "path": "/my/users/{userId}/auto_responder.json"
   },
   {
     "method": "GET",
@@ -261,8 +301,18 @@
   },
   {
     "method": "GET",
+    "operationId": "GetContactGroup",
+    "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}"
+  },
+  {
+    "method": "GET",
     "operationId": "GetContactNote",
     "path": "/contacts/{contactId}/note.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetContactUser",
+    "path": "/contacts/{contactId}/user.json"
   },
   {
     "method": "GET",
@@ -391,6 +441,11 @@
   },
   {
     "method": "GET",
+    "operationId": "ListAutoResponders",
+    "path": "/my/auto_responders.json"
+  },
+  {
+    "method": "GET",
     "operationId": "ListBoxGroups",
     "path": "/boxes/{boxId}/groups.json"
   },
@@ -426,6 +481,16 @@
   },
   {
     "method": "GET",
+    "operationId": "ListContactGroupContacts",
+    "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListContactGroups",
+    "path": "/my/accounts/{accountId}/contact_groups.json"
+  },
+  {
+    "method": "GET",
     "operationId": "ListContacts",
     "path": "/contacts.json"
   },
@@ -436,8 +501,28 @@
   },
   {
     "method": "GET",
+    "operationId": "ListInboundRedeliveries",
+    "path": "/my/inbound_redeliveries.json"
+  },
+  {
+    "method": "GET",
     "operationId": "ListJournalEntries",
     "path": "/calendar/journal_entries"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListNotificationBells",
+    "path": "/my/notification_bells.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListPublications",
+    "path": "/my/accounts/{accountId}/publications.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListRecyclables",
+    "path": "/my/accounts/{accountId}/recyclables.json"
   },
   {
     "method": "GET",
@@ -591,6 +676,11 @@
   },
   {
     "method": "POST",
+    "operationId": "ToggleNotificationBell",
+    "path": "/my/notification_bells/{notifiableSgid}/toggle"
+  },
+  {
+    "method": "POST",
     "operationId": "TrashPostings",
     "path": "/postings/trash.json"
   },
@@ -630,6 +720,16 @@
     "path": "/postings/mutings.json"
   },
   {
+    "method": "PUT",
+    "operationId": "UpdateAutoResponder",
+    "path": "/my/users/{userId}/auto_responder"
+  },
+  {
+    "method": "PUT",
+    "operationId": "UpdateAutoTimeZone",
+    "path": "/identity/auto_time_zone"
+  },
+  {
     "method": "PATCH",
     "operationId": "UpdateCalendarTodo",
     "path": "/calendar/todos/{todoId}"
@@ -660,9 +760,24 @@
     "path": "/contacts/{contactId}/clearance.json"
   },
   {
+    "method": "PUT",
+    "operationId": "UpdateContactGroup",
+    "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}"
+  },
+  {
     "method": "PATCH",
     "operationId": "UpdateContactNote",
     "path": "/contacts/{contactId}/note.json"
+  },
+  {
+    "method": "PUT",
+    "operationId": "UpdateContactUser",
+    "path": "/contacts/{contactId}/user"
+  },
+  {
+    "method": "PUT",
+    "operationId": "UpdateDefaultSender",
+    "path": "/identity/default_sender"
   },
   {
     "method": "PUT",
@@ -690,6 +805,11 @@
     "path": "/my/clearances/{clearanceId}"
   },
   {
+    "method": "PUT",
+    "operationId": "UpdateRecycler",
+    "path": "/my/accounts/{accountId}/recyclables/{recyclableSgid}"
+  },
+  {
     "method": "PATCH",
     "operationId": "UpdateSticky",
     "path": "/stickies/{stickyId}"
@@ -703,5 +823,10 @@
     "method": "PUT",
     "operationId": "UpdateTimeTrack",
     "path": "/calendar/time_tracks/{timeTrackId}"
+  },
+  {
+    "method": "PUT",
+    "operationId": "UpdateUndoSend",
+    "path": "/identity/undo_send"
   }
 ]

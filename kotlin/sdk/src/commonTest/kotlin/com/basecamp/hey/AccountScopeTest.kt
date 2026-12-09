@@ -1,6 +1,8 @@
 package com.basecamp.hey
 
 import com.basecamp.hey.generated.*
+import com.basecamp.hey.generated.models.DefaultSenderParams
+import com.basecamp.hey.generated.models.UpdateDefaultSenderRequestContent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,6 +45,23 @@ class AccountScopeTest {
         assertEquals(1000L, work.accountUserId())
         assertEquals(2, hey.requests.size)
         assertFailsWith<HeyException.Usage> { client.accountUserId() }
+    }
+
+    @Test
+    fun changingTheDefaultSenderForgetsTheOneRemembered() = runTest {
+        val changed = IDENTITY.replace(""""id":100,"account_id":42,"default":true""", """"id":100,"account_id":42""")
+            .replace(""""id":101,"account_id":42""", """"id":101,"account_id":42,"default":true""")
+        val hey = mockHey(ok(IDENTITY), ok(IDENTITY), status(204), ok(changed), ok(changed))
+        val client = hey.client()
+        assertEquals(100L, client.defaultSenderId())
+        val work = client.forAccount(42)
+        assertEquals(100L, work.defaultSenderId())
+
+        client.identity.updateDefaultSender(UpdateDefaultSenderRequestContent(DefaultSenderParams(contactId = 101)))
+
+        assertEquals(101L, client.defaultSenderId(), "the client that changed it reads it again")
+        assertEquals(101L, work.defaultSenderId(), "so does a client derived before the change")
+        assertEquals(listOf("/identity.json", "/identity.json", "/identity/default_sender.json", "/identity.json", "/identity.json"), hey.requests.map { it.path })
     }
 
     @Test

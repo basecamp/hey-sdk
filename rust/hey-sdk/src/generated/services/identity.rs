@@ -6,6 +6,31 @@ use crate::client::Client;
 use crate::error::Error;
 use crate::generated::routes;
 use crate::generated::types::*;
+use crate::pagination::Page;
+
+/// Optional query parameters for `ListAutoResponders`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListAutoRespondersParams {
+    pub page: Option<String>,
+}
+
+/// Optional query parameters for `ListInboundRedeliveries`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListInboundRedeliveriesParams {
+    pub page: Option<String>,
+}
+
+/// Optional query parameters for `ListNotificationBells`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListNotificationBellsParams {
+    pub page: Option<String>,
+}
+
+/// Optional query parameters for `ListRecyclables`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListRecyclablesParams {
+    pub page: Option<String>,
+}
 
 pub struct Identity<'a> {
     client: &'a Client,
@@ -21,9 +46,60 @@ impl<'a> Identity<'a> {
         self.client
     }
 
+    /// Stop redelivering a sender's mail. Returns no content.
+    pub async fn delete_inbound_redelivery(&self, inbound_redelivery_id: i64) -> Result<(), Error> {
+        let mut operation = self.client.operation(
+            &routes::DELETE_INBOUND_REDELIVERY,
+            &[&inbound_redelivery_id],
+        );
+        operation.resource_id(inbound_redelivery_id);
+        self.client.send_unit(operation).await
+    }
+
+    /// Stop recycling a contact's or box's mail. Returns no content.
+    pub async fn delete_recycler(
+        &self,
+        account_id: i64,
+        recyclable_sgid: &str,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::DELETE_RECYCLER, &[&account_id, &recyclable_sgid]);
+        operation.resource_id(account_id);
+        self.client.send_unit(operation).await
+    }
+
+    /// Stop push notifications for a thread, contact or box. Returns no content.
+    pub async fn disable_notification_bell(&self, notifiable_sgid: &str) -> Result<(), Error> {
+        let operation = self
+            .client
+            .operation(&routes::DISABLE_NOTIFICATION_BELL, &[&notifiable_sgid]);
+        self.client.send_unit(operation).await
+    }
+
+    /// Get push notifications for a thread, contact or box. Returns no content.
+    pub async fn enable_notification_bell(&self, notifiable_sgid: &str) -> Result<(), Error> {
+        let operation = self
+            .client
+            .operation(&routes::ENABLE_NOTIFICATION_BELL, &[&notifiable_sgid]);
+        self.client.send_unit(operation).await
+    }
+
     /// Get the current identity (authenticated user profile)
     pub async fn get(&self) -> Result<GetIdentityResponseContent, Error> {
         let operation = self.client.operation(&routes::GET_IDENTITY, &[]);
+        self.client.send(operation).await
+    }
+
+    /// Get one user's auto responder.
+    pub async fn get_auto_responder(
+        &self,
+        user_id: i64,
+    ) -> Result<GetAutoResponderResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::GET_AUTO_RESPONDER, &[&user_id]);
+        operation.resource_id(user_id);
         self.client.send(operation).await
     }
 
@@ -31,6 +107,103 @@ impl<'a> Identity<'a> {
     pub async fn get_navigation(&self) -> Result<GetNavigationResponseContent, Error> {
         let operation = self.client.operation(&routes::GET_NAVIGATION, &[]);
         self.client.send(operation).await
+    }
+
+    /// List the auto responder of every account the identity can reach, newest account first.
+    pub async fn list_auto_responders(
+        &self,
+        params: &ListAutoRespondersParams,
+    ) -> Result<Page<ListAutoRespondersResponseContent>, Error> {
+        let mut operation = self.client.operation(&routes::LIST_AUTO_RESPONDERS, &[]);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
+    }
+
+    /// List the senders whose mail HEY redelivers, newest first.
+    pub async fn list_inbound_redeliveries(
+        &self,
+        params: &ListInboundRedeliveriesParams,
+    ) -> Result<Page<ListInboundRedeliveriesResponseContent>, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::LIST_INBOUND_REDELIVERIES, &[]);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
+    }
+
+    /// List the threads, contacts, domains and collections that notify the identity, by kind and
+    /// then newest first, and whether the Imbox does. Every page carries the Imbox.
+    pub async fn list_notification_bells(
+        &self,
+        params: &ListNotificationBellsParams,
+    ) -> Result<Page<ListNotificationBellsResponseContent>, Error> {
+        let mut operation = self.client.operation(&routes::LIST_NOTIFICATION_BELLS, &[]);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
+    }
+
+    /// List what an account recycles: the Feed, on every page; the contacts and domains with a
+    /// recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
+    pub async fn list_recyclables(
+        &self,
+        account_id: i64,
+        params: &ListRecyclablesParams,
+    ) -> Result<Page<ListRecyclablesResponseContent>, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::LIST_RECYCLABLES, &[&account_id]);
+        operation.resource_id(account_id);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
+    }
+
+    /// Flip push notifications for a thread, contact or box. Returns no content.
+    pub async fn toggle_notification_bell(&self, notifiable_sgid: &str) -> Result<(), Error> {
+        let operation = self
+            .client
+            .operation(&routes::TOGGLE_NOTIFICATION_BELL, &[&notifiable_sgid]);
+        self.client.send_unit(operation).await
+    }
+
+    /// Change a user's auto responder. Only the fields sent change. Returns no content.
+    /// While it is active HEY answers mail with it, which reaches people outside the
+    /// mailbox, so the write is not sent again.
+    pub async fn update_auto_responder(
+        &self,
+        user_id: i64,
+        body: &UpdateAutoResponderRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::UPDATE_AUTO_RESPONDER, &[&user_id]);
+        operation.resource_id(user_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
+    /// Turn automatic time zone on or off. With a time_zone, HEY stores that zone
+    /// too; without one it keeps the current zone. Returns no content; GetIdentity
+    /// serves the stored settings as `auto_time_zone` and `time_zone`.
+    pub async fn update_auto_time_zone(
+        &self,
+        body: &UpdateAutoTimeZoneRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self.client.operation(&routes::UPDATE_AUTO_TIME_ZONE, &[]);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
+    /// Choose the address new mail is sent from. A contact_id names one of the
+    /// identity's senders (GetIdentity's `senders`); null sends from the address
+    /// last used. Returns no content; GetIdentity marks the stored choice as the
+    /// sender with `default: true`.
+    pub async fn update_default_sender(
+        &self,
+        body: &UpdateDefaultSenderRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self.client.operation(&routes::UPDATE_DEFAULT_SENDER, &[]);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
     }
 
     /// Set which day the identity's calendar weeks start on. Answers the stored
@@ -45,6 +218,21 @@ impl<'a> Identity<'a> {
         self.client.send(operation).await
     }
 
+    /// Recycle a contact's or box's mail after a period. Returns no content.
+    pub async fn update_recycler(
+        &self,
+        account_id: i64,
+        recyclable_sgid: &str,
+        body: &UpdateRecyclerRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::UPDATE_RECYCLER, &[&account_id, &recyclable_sgid]);
+        operation.resource_id(account_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
     /// Set whether HEY renders times on a 12-hour or a 24-hour clock. Answers the
     /// stored preference. The parameter is the web toggle's, said honestly: true
     /// for the 24-hour clock, false for the 12-hour one.
@@ -55,5 +243,14 @@ impl<'a> Identity<'a> {
         let mut operation = self.client.operation(&routes::UPDATE_TIME_FORMAT, &[]);
         operation.json(body)?;
         self.client.send(operation).await
+    }
+
+    /// Turn undo send on or off: with it on, HEY holds outgoing mail briefly so it
+    /// can be taken back. Returns no content; GetIdentity serves the stored setting
+    /// as `undo_send`.
+    pub async fn update_undo_send(&self, body: &UpdateUndoSendRequestContent) -> Result<(), Error> {
+        let mut operation = self.client.operation(&routes::UPDATE_UNDO_SEND, &[]);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
     }
 }

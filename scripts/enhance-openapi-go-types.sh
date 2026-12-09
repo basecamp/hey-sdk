@@ -61,6 +61,28 @@ jq '
     end
 ' "$OPENAPI_FILE" > "${OPENAPI_FILE}.tmp" && mv "${OPENAPI_FILE}.tmp" "$OPENAPI_FILE"
 
+# These members go to updates that change only the keys sent, where an empty value clears the
+# field (an empty group, no auto responder reply, no name tag) and an absent key leaves it
+# alone. A request member otherwise keeps omitempty, which drops the empty value too, so each
+# is a pointer: nil leaves the key out and a pointer to an empty value sends it.
+jq '
+  reduce (
+    ["ContactGroupParams", "contacts", "array"],
+    ["AutoResponderParams", "content", "string"],
+    ["NameTagParams", "content", "string"]
+  ) as [$schema, $member, $type] (.;
+    (.components.schemas[$schema] // error("\($schema) schema is missing")) as $params
+    | if ($params.properties[$member].type // null) != $type then
+        error("\($schema).\($member) must be a \($type)")
+      elif (($params.required // []) | index($member)) != null then
+        error("\($schema).\($member) must remain optional")
+      else
+        .components.schemas[$schema].properties[$member] +=
+          {"x-go-type-skip-optional-pointer": false}
+      end
+  )
+' "$OPENAPI_FILE" > "${OPENAPI_FILE}.tmp" && mv "${OPENAPI_FILE}.tmp" "$OPENAPI_FILE"
+
 # A schema that holds itself (Recording.parent) must reach itself through a pointer, or Go
 # rejects it as an invalid recursive type. oapi-codegen made that pointer on its own while
 # kin-openapi reported the cycle, which v0.149 no longer does under prefer-skip-optional-pointer,
