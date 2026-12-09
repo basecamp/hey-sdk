@@ -25,6 +25,7 @@ import {
   stringifyJSON,
 } from "./security.js";
 import { USER_AGENT } from "./version.js";
+import { putToStorage } from "./storage-hop.js";
 import {
   resolveUrl,
   type ResolvedUrl,
@@ -55,9 +56,19 @@ export interface ClientOptions {
   token: string | TokenProvider;
   baseUrl?: string;
   userAgent?: string;
+  /**
+   * The Fetch API requests go through (default: `globalThis.fetch`). The attachment
+   * upload's PUT to its signed storage URL (`uploadBytes`) does not: it goes on the SDK's
+   * own node:http(s) transport, which reports the progress its bounds need.
+   */
   fetch?: typeof globalThis.fetch;
   maxPages?: number;
   maxResponseBodyBytes?: number;
+  /**
+   * Bounds each API operation as a whole, retries included (default: 30 000). The
+   * attachment upload's PUT to storage (`uploadBytes`) is bounded by phase instead, never
+   * as a whole, so a large file on a slow link still goes.
+   */
   timeoutMs?: number;
   /** Bound the model's retry attempts further; zero disables transient retries. */
   maxRetries?: number;
@@ -685,7 +696,21 @@ export class HeyClient extends GeneratedOperations {
     }
     if (url) throw new HeyError("api_error", "Pagination exceeded maxPages");
   }
-  /** PUT to a self-authenticating Active Storage URL, without HEY auth/account filter. */
+  /**
+   * PUT to a self-authenticating Active Storage URL, without HEY auth/account filter.
+   *
+   * The PUT is bounded wherever no bytes move, never as a whole, so a large file on a slow
+   * link still goes; `timeoutMs` does not bound it, and neither does the client's `fetch`
+   * carry it (it goes on the SDK's own node:http(s) transport). It gets 30 seconds to
+   * connect and 10 for the TLS handshake (through a proxy, the proxy's connection, its
+   * CONNECT and the handshake share the 30), then two minutes in which the socket takes no
+   * byte of the file, the storage service doesn't answer once the file is sent, or its
+   * answer delivers no byte. A bound lapsing fails the upload as a retryable `network`
+   * HeyError naming the phase ("stalled: no bytes moved for 2m while sending the file"),
+   * never as an AbortError. The PUT is sent once, as any failure of it is. Once the status
+   * has come it is the answer: a 2xx is stored even if the answer's body then stalls.
+   * `signal` cancels it.
+   */
   async uploadBytes(
     upload: components["schemas"]["DirectUpload"],
     bytes: Uint8Array,
@@ -698,24 +723,8 @@ export class HeyClient extends GeneratedOperations {
     const headers = new Headers(target.headers);
     headers.delete("Authorization");
     headers.delete("Cookie");
-    const signal = AbortSignal.any([
-      AbortSignal.timeout(this.http.timeout),
-      ...(options.signal ? [options.signal] : []),
-    ]);
-    signal.throwIfAborted();
-    let response: Response;
-    try {
-      response = await this.http.fetch(url, {
-        method: "PUT",
-        headers,
-        body: Buffer.from(bytes),
-        redirect: "manual",
-        signal,
-      });
-    } catch (cause) {
-      networkFailure(cause, signal);
-    }
-    await readBounded(response, this.http.maxBytes, signal);
-    if (!response.ok) throw responseError(response, undefined);
+    // Sent once, as ever: a stall is a network error like any other failure of the PUT,
+    // and, like one, it is not resent.
+    await putToStorage(url, headers, bytes, this.http.maxBytes, options.signal);
   }
 }

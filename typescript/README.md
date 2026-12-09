@@ -179,7 +179,8 @@ redirect from one sent nothing. A draft save answers 204 and its `Location`; a r
 An error whose body is cut off keeps its status.
 
 HTTPS is mandatory except localhost HTTP. Default timeout is 30 seconds per operation,
-including retries; pass `{ signal }` for cancellation. JSON/error bodies are capped at
+including retries (`timeoutMs`); the attachment upload's PUT to storage is bounded by
+phase instead (see Attachments). Pass `{ signal }` for cancellation. JSON/error bodies are capped at
 16 MiB of decompressed bytes (`maxResponseBodyBytes`, positive and finite). Options
 include `maxRetries`, `maxPages`, `timeoutMs`, `fetch` and opt-in `cache` (bounded ETag
 revalidation partitioned by current token and scoped URL). No Go circuit breaker,
@@ -191,7 +192,13 @@ Call generated `createDirectUpload` with the filename, byte size, base64 MD5 che
 (Active Storage's integrity requirement), and content type. Then call
 `uploadBytes(result.data!, bytes)` with the returned target. Signed upload URLs receive
 only returned headers (Authorization/Cookie removed) and the exact bytes, never the
-HEY token or account filter. Redirects and insecure targets are refused. There is no
+HEY token or account filter. Redirects and insecure targets are refused. The PUT goes on
+the SDK's own node:http(s) transport, not the client's `fetch` (Node's proxy settings,
+NODE_USE_ENV_PROXY, apply as they do to Node's fetch), and is sent once. It is bounded
+wherever no bytes move, never as a whole, so `timeoutMs` does not cut a large file on a
+slow link: 30 seconds to connect, 10 for the TLS handshake, and two minutes in which the
+socket takes no byte of the file, storage doesn't answer once the file is sent, or its
+answer sends no byte. A lapse fails as a retryable `network` HeyError naming the phase. There is no
 automatic signing/download helper: returned signed download URLs remain opaque data.
 
 ## Development
