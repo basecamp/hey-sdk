@@ -74,6 +74,7 @@ import com.basecamp.hey.generated.services.ListStickiesOptions
 import com.basecamp.hey.services.OccurrenceId
 import com.basecamp.hey.services.OccurrenceScope
 import com.basecamp.hey.services.ReplyContent
+import com.basecamp.hey.services.UpdateCalendarEventParams
 import com.basecamp.hey.services.world
 import com.basecamp.hey.generated.services.TrashTopicOptions
 import com.basecamp.hey.generated.services.UnfilePostingsOptions
@@ -598,6 +599,13 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
             client.calendarEvents.deleteOccurrenceScoped(OccurrenceId.parse(path.string("occurrenceId")), OccurrenceScope.parse(body.string("scope")))
             Outcome.Unit
         }
+        "UpdateCalendarEventOccurrence" -> asJson(
+            client.calendarEvents.updateOccurrence(
+                OccurrenceId.parse(path.string("occurrenceId")),
+                OccurrenceScope.parse(body.string("scope")),
+                UpdateCalendarEventParams(startTime = body.string("start_time")),
+            ),
+        )
         "DeleteExtenzion" -> {
             client.extenzions.delete(path.int64("accountId"), path.int64("extenzionId"))
             Outcome.Unit

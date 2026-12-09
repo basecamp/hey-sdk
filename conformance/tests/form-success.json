@@ -1353,5 +1353,134 @@
       "redirect",
       "sdk-layer"
     ]
+  },
+  {
+    "name": "UpdateCalendarEventOccurrence succeeds on a 200 whose occurrence HEY never saved",
+    "description": "OccurrencesController#update (haystack 733975a5) makes the edit and then renders the occurrence the request addressed. A this_and_following edit records a new series instead of saving that day, so an occurrence that was never realized renders with a null id. The edit was made, so the convenience takes that answer as success, read with id 0, rather than an API error that invites sending the edit again.",
+    "operation": "UpdateCalendarEventOccurrence",
+    "method": "PATCH",
+    "path": "/calendar/events/{eventId}/occurrences/{occurrence}.json",
+    "pathParams": {
+      "occurrenceId": "153688907_2026-08-21"
+    },
+    "requestBody": {
+      "scope": "this_and_following",
+      "start_time": "10:30"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "X-Request-Id": "req-unsaved-occurrence"
+        },
+        "body": {
+          "id": null,
+          "parent_id": 153688907,
+          "title": "Standup",
+          "all_day": false,
+          "recurring": false,
+          "starts_at": "2026-08-21T16:30:00Z",
+          "ends_at": "2026-08-21T17:00:00Z",
+          "type": "Calendar::Event",
+          "occurrence_id": "153688907_2026-08-21"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/calendar/events/153688907/occurrences/2026-08-21.json"
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "id",
+        "expected": 0
+      },
+      {
+        "type": "responseBody",
+        "path": "type",
+        "expected": "Calendar::Event"
+      },
+      {
+        "type": "responseBody",
+        "path": "occurrence_id",
+        "expected": "153688907_2026-08-21"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "UpdateCalendarEventOccurrence answered with a recording that names no type is an API error",
+    "description": "Only an explicit null id beside a type is an occurrence HEY never saved. A 2xx document naming no type is no recording: an api_error with the status and request id, not retryable.",
+    "operation": "UpdateCalendarEventOccurrence",
+    "method": "PATCH",
+    "path": "/calendar/events/{eventId}/occurrences/{occurrence}.json",
+    "pathParams": {
+      "occurrenceId": "153688907_2026-08-21"
+    },
+    "requestBody": {
+      "scope": "this_and_following",
+      "start_time": "10:30"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "X-Request-Id": "req-untyped-occurrence"
+        },
+        "body": {
+          "id": null
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 200
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-untyped-occurrence"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "sdk-layer"
+    ]
   }
 ]

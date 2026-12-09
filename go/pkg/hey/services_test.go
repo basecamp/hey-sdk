@@ -2217,6 +2217,38 @@ func TestCalendarEventsService_UpdateOccurrence_ThisAndFollowing(t *testing.T) {
 	}
 }
 
+// HEY makes a "this and following" edit by recording a new series, and then renders the
+// occurrence the request addressed. When that day was never realized HEY never saved it, so the
+// answer's id is null. The edit was made: the update is a success, read with Id 0, not an API
+// error that invites sending the edit again.
+func TestCalendarEventsService_UpdateOccurrence_AnUnsavedOccurrenceIsASuccess(t *testing.T) {
+	startTime := "10:30"
+	client := newFormJSONTestClient(t, "PATCH", "/calendar/events/%s/occurrences/%s",
+		func(t *testing.T, values url.Values) {
+			t.Helper()
+			if got := values.Get("apply_to_future"); got != "1" {
+				t.Errorf("apply_to_future = %q, want 1", got)
+			}
+		},
+		200, `{"id": null, "parent_id": 153688907, "title": "Standup", "all_day": false, "recurring": false, "type": "Calendar::Event", "occurrence_id": "153688907_2026-08-21", "starts_at": "2026-08-21T16:30:00Z", "ends_at": "2026-08-21T17:00:00Z"}`,
+	)
+
+	recording, err := client.CalendarEvents().UpdateOccurrence(context.Background(),
+		EventOccurrence{EventID: 153688907, Date: time.Date(2026, 8, 21, 0, 0, 0, 0, time.UTC)},
+		OccurrenceScopeThisAndFollowing, UpdateCalendarEventOccurrenceParams{
+			UpdateCalendarEventParams: UpdateCalendarEventParams{StartTime: &startTime},
+		})
+	if err != nil {
+		t.Fatalf("expected the edit HEY made to be a success, got %v", err)
+	}
+	if recording == nil || recording.Id != 0 || recording.Type != "Calendar::Event" {
+		t.Fatalf("expected the unsaved occurrence with Id 0, got %+v", recording)
+	}
+	if recording.OccurrenceId != "153688907_2026-08-21" {
+		t.Errorf("expected the occurrence the request addressed, got %q", recording.OccurrenceId)
+	}
+}
+
 // assertFormFields checks the fields a write is expected to carry, and that the ones it is
 // expected to leave out are absent — for the content and countdown parameters an absent key and
 // an empty one mean different things to HEY.

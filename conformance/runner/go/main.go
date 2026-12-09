@@ -1801,6 +1801,15 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 			return nil, err
 		}
 		return nil, client.CalendarEvents().DeleteOccurrence(ctx, occurrence, hey.OccurrenceScope(getStringParam(tc.RequestBody, "scope")))
+	case "UpdateCalendarEventOccurrence":
+		occurrence, err := hey.ParseOccurrenceID(getStringParam(tc.PathParams, "occurrenceId"))
+		if err != nil {
+			return nil, err
+		}
+		return client.CalendarEvents().UpdateOccurrence(ctx, occurrence, hey.OccurrenceScope(getStringParam(tc.RequestBody, "scope")),
+			hey.UpdateCalendarEventOccurrenceParams{UpdateCalendarEventParams: hey.UpdateCalendarEventParams{
+				StartTime: getStringPtrParam(tc.RequestBody, "start_time"),
+			}})
 	case "DeleteExtenzion":
 		return nil, client.Extenzions().Delete(ctx, getInt64Param(tc.PathParams, "accountId"), getInt64Param(tc.PathParams, "extenzionId"))
 	case "CreateReply":

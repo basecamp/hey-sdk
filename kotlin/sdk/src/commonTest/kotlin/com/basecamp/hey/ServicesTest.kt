@@ -285,6 +285,42 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
         assertEquals("custom", fields["repeat_frequency"], "silence would end the series, so the schedule is kept in so many words")
     }
 
+    /**
+     * HEY makes a "this and following" edit by recording a new series, and then renders the
+     * occurrence the request addressed. When that day was never realized HEY never saved it, so
+     * the answer's id is null. The edit was made: the update is a success, read with id 0, not an
+     * API error that invites sending the edit again.
+     */
+    @Test
+    fun anOccurrenceUpdateAnsweredWithAnUnsavedOccurrenceIsASuccess() = runTest {
+        val hey = mockHey(ok("""{"id":null,"parent_id":153688907,"title":"Standup","all_day":false,"recurring":false,"starts_at":"2026-08-21T16:30:00Z","ends_at":"2026-08-21T17:00:00Z","type":"Calendar::Event","occurrence_id":"153688907_2026-08-21"}"""))
+        val recording = hey.client().calendarEvents.updateOccurrence(
+            OccurrenceId.parse("153688907_2026-08-21"), OccurrenceScope.THIS_AND_FOLLOWING, UpdateCalendarEventParams(startTime = "10:30"),
+        )
+        assertEquals(0L, recording.id)
+        assertEquals("Calendar::Event", recording.type)
+        assertEquals("153688907_2026-08-21", recording.occurrenceId)
+        assertEquals(false, recording.allDay, "the rest of the answer reads as HEY wrote it")
+        assertEquals(1, hey.requests.size, "and it is not sent again")
+    }
+
+    /** Only an explicit null id beside a type is an unsaved occurrence, and only an occurrence update takes one. */
+    @Test
+    fun anAnswerNamingNoRecordingIsStillAnError() = runTest {
+        for (body in listOf("""{"id":null}""", """{"id":null,"type":""}""", """{"type":"Calendar::Event"}""", "null")) {
+            val hey = mockHey(ok(body, mapOf("X-Request-Id" to "req-occurrence-doc")))
+            val refused = assertFailsWith<HeyException.Api>(body) {
+                hey.client().calendarEvents.updateOccurrence(OccurrenceId.parse("153688907_2026-08-21"), OccurrenceScope.THIS_AND_FOLLOWING, UpdateCalendarEventParams())
+            }
+            assertEquals(200, refused.httpStatus, body)
+            assertEquals("req-occurrence-doc", refused.requestId, body)
+        }
+        val hey = mockHey(ok("""{"id":null,"type":"Calendar::Event"}"""))
+        assertFailsWith<HeyException.Api>("an update to the whole event saves it, so a null id there is no recording") {
+            hey.client().calendarEvents.updateEvent(99, UpdateCalendarEventParams(title = "Standup"))
+        }
+    }
+
     @Test
     fun anOccurrenceDeleteCarriesTheScopeInTheQuery() = runTest {
         val hey = mockHey(ok(""))

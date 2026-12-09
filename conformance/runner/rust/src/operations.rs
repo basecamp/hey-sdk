@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use hey_sdk::cache::InMemoryCache;
 use hey_sdk::services::{
     CalendarEventUpdate, DraftContent, MessageContent, OccurrenceId, OccurrenceScope, ReplyContent,
+    UpdateOccurrenceParams,
 };
 use hey_sdk::services::{
     boxes, calendars, clearances, collections, contacts, entries, folders, journal, postings,
@@ -1342,6 +1343,23 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
                 .delete_occurrence_scoped(&occurrence, scope)
                 .await?;
             Ok(Outcome::Unit)
+        }
+        "UpdateCalendarEventOccurrence" => {
+            let occurrence: OccurrenceId = string_param(path, "occurrenceId").parse()?;
+            let scope: OccurrenceScope = string_param(body, "scope").parse()?;
+            json(
+                client
+                    .calendar_events()
+                    .update_occurrence(
+                        &occurrence,
+                        scope,
+                        &UpdateOccurrenceParams {
+                            start_time: Some(string_param(body, "start_time")),
+                            ..UpdateOccurrenceParams::default()
+                        },
+                    )
+                    .await?,
+            )
         }
         "DeleteExtenzion" => {
             client

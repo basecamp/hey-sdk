@@ -232,5 +232,17 @@
     "name": "DeleteWorldPost succeeds on a native app's recede redirect",
     "operation": "DeleteWorldPost",
     "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
+  },
+  {
+    "file": "form-success.json",
+    "name": "UpdateCalendarEventOccurrence succeeds on a 200 whose occurrence HEY never saved",
+    "operation": "UpdateCalendarEventOccurrence",
+    "reason": "Go, Rust, Kotlin and Swift hand-write this calendar form convenience over HEY's occurrence form; PATCH/PUT on the occurrence route are excluded in spec/excluded-routes.json and absent from Smithy/OpenAPI, so the generated-only TypeScript surface has no call to run."
+  },
+  {
+    "file": "form-success.json",
+    "name": "UpdateCalendarEventOccurrence answered with a recording that names no type is an API error",
+    "operation": "UpdateCalendarEventOccurrence",
+    "reason": "Go, Rust, Kotlin and Swift hand-write this calendar form convenience over HEY's occurrence form; PATCH/PUT on the occurrence route are excluded in spec/excluded-routes.json and absent from Smithy/OpenAPI, so the generated-only TypeScript surface has no call to run."
   }
 ]

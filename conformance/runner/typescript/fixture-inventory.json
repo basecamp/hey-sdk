@@ -313,6 +313,14 @@
     {
       "name": "DeleteWorldPost succeeds on a native app's recede redirect",
       "operation": "DeleteWorldPost"
+    },
+    {
+      "name": "UpdateCalendarEventOccurrence succeeds on a 200 whose occurrence HEY never saved",
+      "operation": "UpdateCalendarEventOccurrence"
+    },
+    {
+      "name": "UpdateCalendarEventOccurrence answered with a recording that names no type is an API error",
+      "operation": "UpdateCalendarEventOccurrence"
     }
   ],
   "idempotency.json": [
