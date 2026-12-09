@@ -914,8 +914,8 @@ async fn an_operation_limit_after_a_byte_reached_the_destination_is_not_retryabl
 /// the destination though no piece finished, so the error is not retryable either.
 #[tokio::test]
 async fn an_operation_limit_during_a_partial_write_is_not_retryable() {
-    /// Takes one byte, then never takes another.
-    struct Partial(Vec<u8>);
+    /// Takes one byte, then never takes another; records the length of the first write.
+    struct Partial(Vec<u8>, usize);
     impl tokio::io::AsyncWrite for Partial {
         fn poll_write(
             self: std::pin::Pin<&mut Self>,
@@ -924,6 +924,7 @@ async fn an_operation_limit_during_a_partial_write_is_not_retryable() {
         ) -> std::task::Poll<std::io::Result<usize>> {
             let this = self.get_mut();
             if this.0.is_empty() {
+                this.1 = buf.len();
                 this.0.push(buf[0]);
                 std::task::Poll::Ready(Ok(1))
             } else {
@@ -944,12 +945,10 @@ async fn an_operation_limit_during_a_partial_write_is_not_retryable() {
         }
     }
 
-    let storage = raw(answers_slowly(3, Duration::ZERO)).await;
-    let hey = redirecting(&storage.url()).await;
-
-    let mut destination = Partial(Vec::new());
-    let error = stalling(&hey.uri(), Duration::from_secs(30))
+    let mut destination = Partial(Vec::new(), 0);
+    let error = stalling("https://hey.example", Duration::from_secs(30))
         .operation_timeout(Duration::from_millis(500))
+        .http_client(OnePiece(b"abc"))
         .build()
         .unwrap()
         .download_blob(BLOB, &mut destination)
@@ -958,9 +957,9 @@ async fn an_operation_limit_during_a_partial_write_is_not_retryable() {
 
     assert!(error.message().contains("timed out"), "{error}");
     assert_eq!(
-        destination.0.len(),
-        1,
-        "one byte went before the write stopped"
+        (destination.0.len(), destination.1),
+        (1, 3),
+        "one byte of a three-byte piece went before the write stopped"
     );
     assert!(!error.is_retryable(), "{error}");
 }
@@ -1012,6 +1011,27 @@ async fn an_operation_limit_while_the_destination_takes_no_byte_stays_retryable(
     );
     assert!(error.message().contains("timed out"), "{error}");
     assert!(error.is_retryable(), "{error}");
+}
+
+/// A caller's client that answers with a success whose body is one piece, then nothing more.
+struct OnePiece(&'static [u8]);
+
+#[async_trait::async_trait]
+impl crate::http::HttpClient for OnePiece {
+    async fn send(
+        &self,
+        _request: Request<Bytes>,
+    ) -> Result<crate::http::Response<crate::http::Body>, Error> {
+        use futures_util::StreamExt as _;
+        let piece = Bytes::from_static(self.0);
+        let pieces = futures_util::stream::once(async move { Ok(piece) })
+            .chain(futures_util::stream::pending())
+            .boxed();
+        Ok(crate::http::Response::builder()
+            .status(200)
+            .body(crate::http::Body::from_stream(pieces, None))
+            .unwrap())
+    }
 }
 
 /// Before any byte reaches the destination, the operation limit stays retryable.

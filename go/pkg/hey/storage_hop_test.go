@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -220,6 +221,35 @@ func TestStorageTransportClearsAnInheritedHeaderTimeout(t *testing.T) {
 
 	if tr := newStorageTransport().(*http.Transport); tr.ResponseHeaderTimeout != 0 {
 		t.Errorf("ResponseHeaderTimeout = %s, inherited", tr.ResponseHeaderTimeout)
+	}
+}
+
+// A dialer the process set on http.DefaultTransport is its connection policy: the storage
+// transport dials through it, held to the connect bound.
+func TestStorageTransportKeepsAnInheritedDialerUnderTheConnectBound(t *testing.T) {
+	stock, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		t.Skipf("http.DefaultTransport is %T", http.DefaultTransport)
+	}
+	saved := stock.DialContext
+	refused := errors.New("refused by the process's dialer")
+	var deadline time.Time
+	var dialed bool
+	stock.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		dialed = true
+		deadline, _ = ctx.Deadline()
+		return nil, refused
+	}
+	t.Cleanup(func() { stock.DialContext = saved })
+
+	tr := newStorageTransport().(*http.Transport)
+	_, err := tr.DialContext(context.Background(), "tcp", "storage.example:443")
+	after := time.Now()
+	if !dialed || !errors.Is(err, refused) {
+		t.Fatalf("dialed %v, err %v: the process's dialer was not used", dialed, err)
+	}
+	if deadline.IsZero() || deadline.Sub(after) > storageConnectTimeout {
+		t.Errorf("dial deadline %v ahead, want within %s", deadline.Sub(after), storageConnectTimeout)
 	}
 }
 
@@ -835,20 +865,24 @@ func testStorageHopBoundedUnder(t *testing.T, hooks Hooks) {
 
 // dialRecorder is http.DefaultTransport replaced by one whose dialer records every address
 // it dials, as a process routing through a dialer of its own would.
+// dialRecorder records the addresses dialed through the process's dialer: by the API's
+// transport in addrs, by the storage transport in storage.
 type dialRecorder struct {
-	mu    sync.Mutex
-	addrs []string
+	mu      sync.Mutex
+	addrs   []string
+	storage []string
 }
 
 func (d *dialRecorder) dialed(addr string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	for _, a := range d.addrs {
-		if a == addr {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(d.addrs, addr)
+}
+
+func (d *dialRecorder) dialedForStorage(addr string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return slices.Contains(d.storage, addr)
 }
 
 func replaceDefaultTransportDialer(t *testing.T) *dialRecorder {
@@ -859,7 +893,11 @@ func replaceDefaultTransportDialer(t *testing.T) *dialRecorder {
 	dialer := &net.Dialer{Timeout: 5 * time.Second}
 	replaced.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		recorder.mu.Lock()
-		recorder.addrs = append(recorder.addrs, addr)
+		if ctx.Value(storageDialKey{}) != nil {
+			recorder.storage = append(recorder.storage, addr)
+		} else {
+			recorder.addrs = append(recorder.addrs, addr)
+		}
 		recorder.mu.Unlock()
 		return dialer.DialContext(ctx, network, addr)
 	}
@@ -918,6 +956,9 @@ func TestOnlyStorageTransfersGoOnTheStorageTransport(t *testing.T) {
 			}
 			if recorder.dialed(mustHost(t, storage.URL)) {
 				t.Errorf("a storage transfer went on the API's transport, not the storage transport")
+			}
+			if !recorder.dialedForStorage(mustHost(t, storage.URL)) {
+				t.Errorf("a storage transfer did not dial through the process's dialer on the storage transport")
 			}
 		})
 	}

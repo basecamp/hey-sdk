@@ -32,7 +32,8 @@ const (
 // newStorageTransport is the transport a hop off HEY's origin goes on — an attachment
 // upload's PUT, a blob read's hop to storage — whatever transport the caller gave: a clone
 // of the SDK's default transport with its dial and TLS bounds set here rather than
-// inherited from http.DefaultTransport, so they cannot move under it. A DialTLSContext or
+// inherited from http.DefaultTransport, so they cannot move under it; a dialer the process
+// set there is kept and held to the connect bound. A DialTLSContext or
 // DialTLS hook the process installed on http.DefaultTransport is kept, and dials and
 // handshakes HTTPS in place of both, under its own timing: it is the process's TLS policy
 // (pinning, client certificates), which the storage hop must not drop. It clears any
@@ -43,7 +44,18 @@ const (
 func newStorageTransport() http.RoundTripper {
 	t := newDefaultTransport().(*http.Transport)
 	t.ResponseHeaderTimeout = 0
-	t.DialContext = (&net.Dialer{Timeout: storageConnectTimeout, KeepAlive: 30 * time.Second}).DialContext
+	// The process's own dialer, when it set one on http.DefaultTransport, is its connection
+	// policy (a SOCKS route, a destination allow-list): keep it, and bound it through its
+	// context rather than replace it.
+	dial := t.DialContext
+	if dial == nil {
+		dial = (&net.Dialer{KeepAlive: 30 * time.Second}).DialContext
+	}
+	t.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		ctx, cancel := context.WithTimeout(context.WithValue(ctx, storageDialKey{}, true), storageConnectTimeout)
+		defer cancel()
+		return dial(ctx, network, addr)
+	}
 	t.TLSHandshakeTimeout = storageTLSHandshakeTimeout
 	// HTTP/2 shares a connection between requests to one host, and a write blocked on it
 	// holds up every stream's frames, including the ones that end a stalled stream: this
@@ -51,6 +63,10 @@ func newStorageTransport() http.RoundTripper {
 	t.HTTP2 = &http.HTTP2Config{WriteByteTimeout: storageStallTimeout}
 	return t
 }
+
+// storageDialKey marks a dial the storage transport makes, so a dialer it shares with the
+// API's transport can tell the two apart (the tests do).
+type storageDialKey struct{}
 
 // storagePhase is how far a hop has got. Phases only advance: net/http can report the
 // request written after the answer has arrived (an early answer), which must not move the

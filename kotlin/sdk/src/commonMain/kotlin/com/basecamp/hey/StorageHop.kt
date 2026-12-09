@@ -129,14 +129,14 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
 
     /** Bytes moved. */
     fun progress() {
-        val now = clock.markNow()
-        advance { State(it.phase, now) }
+        // The clock is read after the state it replaces, so a slower writer cannot commit a
+        // mark older than the one it overwrites.
+        advance { State(it.phase, clock.markNow()) }
     }
 
     /** The hop reached [next], which counts as progress. Only forward: a later phase already reached stands. */
     fun enter(next: StoragePhase) {
-        val now = clock.markNow()
-        advance { if (next.ordinal <= it.phase.ordinal) null else State(next, now) }
+        advance { if (next.ordinal <= it.phase.ordinal) null else State(next, clock.markNow()) }
     }
 
     /** The answer came: from here a stall gives up its body, not the answer. */
