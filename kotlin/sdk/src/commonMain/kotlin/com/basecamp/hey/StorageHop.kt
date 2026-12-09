@@ -23,6 +23,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.io.IOException
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -84,46 +86,63 @@ internal class StorageStalled(message: String) : IOException(message)
  * the cleanup that waits on the call's job — the file still being written after an early
  * answer — ends.
  *
- * Each value written from one coroutine and read from the watchdog's is written by one side
- * only: the sending phase and the last progress by the transport's writer or reader, the
- * answer by the exchange.
+ * The phase, the last progress and the watchdog's verdict are one [State], swapped whole by
+ * compare-and-set: the transport's writer and reader, the exchange and the watchdog each
+ * change it only from the state they read. The watchdog judges a bound lapsed on one state
+ * and commits its verdict only if that state still stands, so a move landing between its
+ * reading and its acting — the first chunk taken, a byte delivered, the answer come — sends it
+ * back to look again rather than end a hop that moved. Once a verdict stands, nothing moves the
+ * state again.
  */
-internal class StorageHop(private val stall: Duration, private val origin: String) {
+@OptIn(ExperimentalAtomicApi::class)
+internal class StorageHop(private val stall: Duration, private val origin: String, private val clock: TimeSource = TimeSource.Monotonic) {
     private val connecting = minOf(STORAGE_CONNECTING_BUDGET, stall)
-    private val started: TimeMark = TimeSource.Monotonic.markNow()
+    private val started: TimeMark = clock.markNow()
 
-    @Volatile private var last: TimeMark = started
+    /**
+     * How far the hop has got and when bytes last moved; [fired] once a bound of the hop's
+     * ended it, and [connectingLapsed] when the connecting budget is what lapsed.
+     */
+    private class State(val phase: StoragePhase, val last: TimeMark, val fired: Boolean = false, val connectingLapsed: Boolean = false)
 
-    /** How far the request has got; the answer, once it comes, is [answer]. */
-    @Volatile private var sending: StoragePhase = StoragePhase.CONNECTING
+    private val state = AtomicReference(State(StoragePhase.CONNECTING, started))
 
+    /** The answer, set before the state reaches [StoragePhase.RECEIVING], so a state there has it. */
     @Volatile private var answer: HttpResponse? = null
 
     @Volatile private var body: ByteReadChannel? = null
 
-    /** The phase the watchdog fired in, and whether the connecting budget is what lapsed. */
-    @Volatile private var fired: StoragePhase? = null
+    val phase: StoragePhase get() = state.load().phase
 
-    @Volatile private var connectingLapsed = false
+    /** Moves the state by [change] (no move when it gives null), unless a verdict already stands. */
+    private inline fun advance(change: (State) -> State?) {
+        while (true) {
+            val seen = state.load()
+            val next = if (seen.fired) null else change(seen)
+            if (next == null || state.compareAndSet(seen, next)) return
+        }
+    }
 
-    val phase: StoragePhase get() = if (answer != null) StoragePhase.RECEIVING else sending
+    /** Commits the verdict on [seen], if it is still the state: whether this call ended the hop. */
+    private fun fire(seen: State, connectingLapsed: Boolean): Boolean =
+        !seen.fired && state.compareAndSet(seen, State(seen.phase, seen.last, fired = true, connectingLapsed = connectingLapsed))
 
     /** Bytes moved. */
     fun progress() {
-        last = TimeSource.Monotonic.markNow()
+        val now = clock.markNow()
+        advance { State(it.phase, now) }
     }
 
-    /** The request reached [next], which counts as progress. Only the request's writer calls this, and only forward. */
+    /** The hop reached [next], which counts as progress. Only forward: a later phase already reached stands. */
     fun enter(next: StoragePhase) {
-        if (next.ordinal <= sending.ordinal) return
-        last = TimeSource.Monotonic.markNow()
-        sending = next
+        val now = clock.markNow()
+        advance { if (next.ordinal <= it.phase.ordinal) null else State(next, now) }
     }
 
     /** The answer came: from here a stall gives up its body, not the answer. */
     fun answered(response: HttpResponse) {
-        last = TimeSource.Monotonic.markNow()
         answer = response
+        enter(StoragePhase.RECEIVING)
     }
 
     /** The channel the answer's body is read from, which a stall cancels. */
@@ -132,16 +151,14 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
     }
 
     /** Why the answer's body was given up, when the watchdog gave it up. */
-    fun stalled(): StorageStalled? = if (fired == StoragePhase.RECEIVING) StorageStalled(describe()) else null
+    fun stalled(): StorageStalled? = state.load().let { if (it.fired && it.phase == StoragePhase.RECEIVING) StorageStalled(describe(it)) else null }
 
-    private fun describe(): String {
-        val phase = fired ?: phase
-        return if (connectingLapsed) "timed out while ${phase.described}" else "stalled: no bytes moved for $stall while ${phase.described}"
-    }
+    private fun describe(state: State): String =
+        if (state.connectingLapsed) "timed out while ${state.phase.described}" else "stalled: no bytes moved for $stall while ${state.phase.described}"
 
     /** The failure the caller gets when a bound of the hop's ended it: a network timeout naming the phase, and nothing of the signed URL. */
     fun timeout(): HeyException =
-        HeyException.Network("Network timeout", hint = "The upload to $origin ${describe()}", retryable = true)
+        HeyException.Network("Network timeout", hint = "The upload to $origin ${describe(state.load())}", retryable = true)
 
     /**
      * Sends [request] dressed for the hop: the file as a body whose chunks report the
@@ -160,7 +177,7 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
         } else {
             // A hop with no file — a 303 turned the PUT into a GET — has no first chunk to end
             // its connecting, so the whole of it, connect and answer, is held to the stall bound.
-            sending = StoragePhase.AWAITING
+            advance { if (it.phase == StoragePhase.CONNECTING) State(StoragePhase.AWAITING, it.last) else null }
         }
         if (timeouts) {
             sent.timeout {
@@ -185,12 +202,11 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
             work.await()
         } catch (error: Throwable) {
             if (currentCoroutineContext().isActive) {
-                if (fired != null) throw timeout()
                 // CIO's own connect timeout is the hop's bound too, and named as one.
-                if (error is ConnectTimeoutException && phase == StoragePhase.CONNECTING) {
-                    connectingLapsed = true
-                    throw timeout()
+                if (error is ConnectTimeoutException) {
+                    state.load().let { if (it.phase == StoragePhase.CONNECTING) fire(it, connectingLapsed = true) }
                 }
+                if (state.load().fired) throw timeout()
             }
             throw error
         } finally {
@@ -200,21 +216,23 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
 
     private suspend fun watch(cancelExchange: () -> Unit) {
         while (true) {
-            val beforeFile = answer == null && sending == StoragePhase.CONNECTING
-            val remaining = if (beforeFile) connecting - started.elapsedNow() else stall - last.elapsedNow()
-            if (remaining <= Duration.ZERO) {
-                connectingLapsed = beforeFile
-                val response = answer
-                fired = if (response != null) StoragePhase.RECEIVING else sending
-                if (response == null) {
-                    cancelExchange()
+            val seen = state.load()
+            if (seen.fired) return
+            val beforeFile = seen.phase == StoragePhase.CONNECTING
+            val remaining = if (beforeFile) connecting - started.elapsedNow() else stall - seen.last.elapsedNow()
+            if (remaining > Duration.ZERO) {
+                delay(remaining)
+            } else if (fire(seen, connectingLapsed = beforeFile)) {
+                // The verdict is on the state it judged, which says what the stall ends.
+                if (seen.phase == StoragePhase.RECEIVING) {
+                    val stalled = state.load()
+                    body?.cancel(StorageStalled(describe(stalled)))
+                    checkNotNull(answer).coroutineContext.job.cancel(CancellationException(describe(stalled)))
                 } else {
-                    body?.cancel(StorageStalled(describe()))
-                    response.coroutineContext.job.cancel(CancellationException(describe()))
+                    cancelExchange()
                 }
                 return
             }
-            delay(remaining)
         }
     }
 }
