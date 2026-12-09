@@ -1,0 +1,473 @@
+package hey
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptrace"
+	"net/url"
+	"sync"
+	"time"
+)
+
+// The storage hops' bounds. The attachment upload's PUT to its signed storage URL and a
+// blob read (GetBlob, DownloadBlob) — whose answer HEY hands to a signed storage URL, or
+// sends itself — are bounded wherever no bytes move and never as a whole, so a large file
+// on a slow link still goes. The connect and TLS bounds are the storage transport's;
+// net/http bounds a proxy's CONNECT at a minute of its own; the stall bound is the hop's
+// watchdog (hopBoundTransport), which covers the rest: the request body, the wait for the
+// answer once it is sent, and the answer's body.
+const (
+	storageConnectTimeout      = 30 * time.Second
+	storageTLSHandshakeTimeout = 10 * time.Second
+	// storageStallTimeout is how long a storage hop may go with no bytes moving before it
+	// fails as a network timeout: no request-body bytes taken by the transport, no answer
+	// once the request is sent, or no answer-body bytes delivered.
+	storageStallTimeout = 2 * time.Minute
+)
+
+// newStorageTransport is the transport a hop off HEY's origin goes on — an attachment
+// upload's PUT, a blob read's hop to storage — whatever transport the caller gave: a clone
+// of the SDK's default transport with its dial and TLS bounds set here rather than
+// inherited from http.DefaultTransport, so they cannot move under it. It sets no
+// ResponseHeaderTimeout, since that clock starts only once the request is flushed and a
+// final write that never completes would leave the hop unbounded: the watchdog covers that
+// wait instead.
+func newStorageTransport() http.RoundTripper {
+	t := newDefaultTransport().(*http.Transport)
+	t.DialContext = (&net.Dialer{Timeout: storageConnectTimeout, KeepAlive: 30 * time.Second}).DialContext
+	t.TLSHandshakeTimeout = storageTLSHandshakeTimeout
+	// HTTP/2 shares a connection between requests to one host, and a write blocked on it
+	// holds up every stream's frames, including the ones that end a stalled stream: this
+	// closes a connection whose writes stop.
+	t.HTTP2 = &http.HTTP2Config{WriteByteTimeout: storageStallTimeout}
+	return t
+}
+
+// storagePhase is how far a hop has got. Phases only advance: net/http can report the
+// request written after the answer has arrived (an early answer), which must not move the
+// phase back.
+type storagePhase int
+
+const (
+	phaseConnecting storagePhase = iota
+	phaseSending
+	phaseAwaiting
+	phaseReceiving
+)
+
+// hopKind is which transfer a hop belongs to, for the phases' names.
+type hopKind int
+
+const (
+	hopUpload hopKind = iota
+	hopDownload
+)
+
+func (p storagePhase) describe(kind hopKind) string {
+	switch p {
+	case phaseConnecting:
+		return "connecting to the storage service"
+	case phaseSending:
+		if kind == hopUpload {
+			return "sending the file"
+		}
+		return "sending the request"
+	case phaseAwaiting:
+		return "waiting for the storage service to answer"
+	default:
+		if kind == hopUpload {
+			return "reading the storage service's answer"
+		}
+		return "receiving the file"
+	}
+}
+
+// storageTimeoutError is why a storage hop was given up: no bytes moved for after while it
+// was in phase (the watchdog's stall); with after zero, one of the transport's own bounds
+// (dial, TLS handshake, proxy CONNECT) lapsing in phase; or, with api set, HEY not
+// answering a blob read within the client's timeout. It is a net.Error whose Timeout is
+// true, and it is neither context.Canceled nor context.DeadlineExceeded: the caller
+// cancelled nothing and set no deadline. It names no URL.
+type storageTimeoutError struct {
+	phase storagePhase
+	kind  hopKind
+	after time.Duration
+	api   bool
+}
+
+func (e *storageTimeoutError) Error() string {
+	switch {
+	case e.api:
+		return fmt.Sprintf("timed out: HEY did not answer within %s", e.after)
+	case e.after > 0:
+		return fmt.Sprintf("stalled: no bytes moved for %s while %s", e.after, e.phase.describe(e.kind))
+	}
+	return "timed out while " + e.phase.describe(e.kind)
+}
+
+func (e *storageTimeoutError) Timeout() bool   { return true }
+func (e *storageTimeoutError) Temporary() bool { return true }
+
+// hopWatchdog fails one hop when no bytes move for the stall bound: it cancels the hop's
+// context with a *storageTimeoutError naming the phase. Progress re-arms it. Time spent
+// reading the caller's source or writing to the caller's destination is not counted
+// (pause/resume), so a slow source or sink is never taken for a stalled network: what it
+// times is the transport holding bytes without asking for more, or the far end not
+// answering or not sending. It runs from before the connection is made until the answer's
+// body is closed, and bounds no phase as a whole.
+//
+// A hop to HEY itself (a blob read's first hop, or a redirect back to HEY's origin) keeps
+// the client's timeout until the answer arrives, as every API request does, and only its
+// body — which can be the file, when HEY sends it rather than a redirect — is held to the
+// stall bound.
+type hopWatchdog struct {
+	parent context.Context
+	cancel context.CancelCauseFunc
+	stall  time.Duration
+	kind   hopKind
+	// api is set on a hop to HEY: deadline (the client's timeout, or none) bounds it until
+	// the answer, and progress before then counts for nothing.
+	api      bool
+	deadline time.Duration
+
+	mu       sync.Mutex
+	timer    *time.Timer
+	start    time.Time
+	last     time.Time // the last progress, shifted past time spent in the caller's I/O
+	pausedAt time.Time // when the caller's read or write began; zero when none
+	phase    storagePhase
+	stopped  bool
+}
+
+func startHopWatchdog(ctx context.Context, kind hopKind, stall time.Duration, api bool, deadline time.Duration) (context.Context, *hopWatchdog) {
+	hop, cancel := context.WithCancelCause(ctx)
+	now := time.Now()
+	w := &hopWatchdog{parent: ctx, cancel: cancel, stall: stall, kind: kind, api: api, deadline: deadline, start: now, last: now}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	switch {
+	case !api:
+		w.timer = time.AfterFunc(stall, w.fire)
+	case deadline > 0:
+		w.timer = time.AfterFunc(deadline, w.fire)
+	default:
+		// No bound until the answer arrives, as for the API request it is.
+		w.timer = time.AfterFunc(time.Hour, w.fire)
+		w.timer.Stop()
+	}
+	return hop, w
+}
+
+// fire runs when the timer lapses. Progress only moves last, so the timer is re-armed here
+// for what remains when there was some. A stall is recorded only while the caller's context
+// is live: once it is done, its own error stands.
+func (w *hopWatchdog) fire() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.stopped || !w.pausedAt.IsZero() || w.parent.Err() != nil {
+		return
+	}
+	if w.api && w.phase < phaseReceiving {
+		if remaining := w.deadline - time.Since(w.start); remaining > 0 {
+			w.timer.Reset(remaining)
+			return
+		}
+		w.stopped = true
+		w.cancel(&storageTimeoutError{phase: w.phase, kind: w.kind, after: w.deadline, api: true})
+		return
+	}
+	if remaining := w.stall - time.Since(w.last); remaining > 0 {
+		w.timer.Reset(remaining)
+		return
+	}
+	w.stopped = true
+	w.cancel(&storageTimeoutError{phase: w.phase, kind: w.kind, after: w.stall})
+}
+
+// progress records bytes moving. Before HEY's answer, a hop to HEY is under its deadline,
+// which progress does not move.
+func (w *hopWatchdog) progress() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.api || w.phase >= phaseReceiving {
+		w.last = time.Now()
+	}
+}
+
+// enter records the hop reaching phase, which counts as progress. A phase it has already
+// passed is ignored. Reaching the answer moves a hop to HEY from its deadline to the stall
+// bound.
+func (w *hopWatchdog) enter(phase storagePhase) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if phase <= w.phase {
+		return
+	}
+	w.phase = phase
+	w.last = time.Now()
+	if phase >= phaseReceiving {
+		// A source read still under way (net/http writing on after an early answer) no
+		// longer holds the clock: the answer is what's awaited.
+		w.pausedAt = time.Time{}
+		if !w.stopped {
+			w.timer.Reset(w.stall)
+		}
+	}
+}
+
+// current is the phase the hop is in.
+func (w *hopWatchdog) current() storagePhase {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.phase
+}
+
+// pauseSource stops the clock while the caller's source is read. Once the answer has
+// arrived the request body no longer holds the hop up, so a source read then (net/http
+// still writing after an early answer) pauses nothing.
+func (w *hopWatchdog) pauseSource() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.phase < phaseReceiving {
+		w.pausedAt = time.Now()
+	}
+}
+
+// pauseSink stops the clock while the caller's destination takes what the hop delivered.
+func (w *hopWatchdog) pauseSink() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.pausedAt = time.Now()
+}
+
+// resume restarts the clock after the caller's read or write: from now when a read
+// yielded bytes (the transport has just taken them), else from where it stood, less the
+// time spent in the caller's I/O.
+func (w *hopWatchdog) resume(yielded bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	counts := !w.api || w.phase >= phaseReceiving
+	if w.pausedAt.IsZero() {
+		if yielded && counts {
+			w.last = time.Now()
+		}
+		return
+	}
+	if yielded && counts {
+		w.last = time.Now()
+	} else {
+		w.last = w.last.Add(time.Since(w.pausedAt))
+		w.start = w.start.Add(time.Since(w.pausedAt))
+	}
+	w.pausedAt = time.Time{}
+	if w.stopped {
+		return
+	}
+	if w.api && w.phase < phaseReceiving {
+		if w.deadline > 0 {
+			w.timer.Reset(max(w.deadline-time.Since(w.start), 0))
+		}
+		return
+	}
+	w.timer.Reset(max(w.stall-time.Since(w.last), 0))
+}
+
+// stop ends the watchdog and releases the hop's context.
+func (w *hopWatchdog) stop() {
+	w.mu.Lock()
+	w.stopped = true
+	w.timer.Stop()
+	w.mu.Unlock()
+	w.cancel(nil)
+}
+
+// timedOut is the bound that ended the hop whose context is hop, if one did.
+func timedOut(hop context.Context) *storageTimeoutError {
+	var s *storageTimeoutError
+	if errors.As(context.Cause(hop), &s) {
+		return s
+	}
+	return nil
+}
+
+// stallSource is the request body as the transport sees it: the clock stops while the
+// caller's source is read and restarts when the read returns.
+type stallSource struct {
+	rc io.ReadCloser
+	w  *hopWatchdog
+}
+
+func (s *stallSource) Read(p []byte) (n int, err error) {
+	s.w.pauseSource()
+	defer func() { s.w.resume(n > 0) }()
+	return s.rc.Read(p)
+}
+
+func (s *stallSource) Close() error { return s.rc.Close() }
+
+// hopBody is the answer's body: every byte it delivers is progress, a read the watchdog
+// ended fails with the bound that ended it rather than as a cancellation, and closing it
+// ends the watchdog.
+type hopBody struct {
+	rc   io.ReadCloser
+	hop  context.Context
+	w    *hopWatchdog
+	once sync.Once
+}
+
+func (b *hopBody) Read(p []byte) (int, error) {
+	n, err := b.rc.Read(p)
+	if n > 0 {
+		b.w.progress()
+	}
+	if err != nil && !errors.Is(err, io.EOF) {
+		if bound := timedOut(b.hop); bound != nil {
+			err = bound
+		}
+	}
+	return n, err
+}
+
+func (b *hopBody) Close() error {
+	err := b.rc.Close()
+	b.once.Do(b.w.stop)
+	return err
+}
+
+// sinkWriter is the caller's destination as a streamed blob read writes to it: the clock
+// stops while it takes the bytes, so a slow disk is never taken for a stalled network.
+type sinkWriter struct {
+	w  io.Writer
+	wd *hopWatchdog
+}
+
+func (s *sinkWriter) Write(p []byte) (int, error) {
+	s.wd.pauseSink()
+	defer s.wd.resume(false)
+	return s.w.Write(p)
+}
+
+// watchedSink is destination with the clock stopped while it writes, when body is a hop's
+// answer the watchdog watches, else destination itself.
+func watchedSink(body io.ReadCloser, destination io.Writer) io.Writer {
+	if b, ok := body.(*hopBody); ok {
+		return &sinkWriter{w: destination, wd: b.w}
+	}
+	return destination
+}
+
+// hopBoundTransport bounds each hop of a storage transfer — the attachment upload's PUT, a
+// blob read and the redirect HEY answers it with — by phase rather than as a whole: the
+// client it sits under has no Timeout, which would cut a large transfer on a slow link at
+// the client's timeout. A hop the redirect policy took off HEY's origin (every hop of the
+// upload, the storage hop of a blob read) is held to the stall bound from its first byte;
+// a hop to HEY keeps apiTimeout until HEY answers, and its body, which can be the file, is
+// held to the stall bound.
+type hopBoundTransport struct {
+	inner      http.RoundTripper
+	apiTimeout time.Duration
+	stall      time.Duration
+	kind       hopKind
+}
+
+func (t *hopBoundTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	state := redirectStateFromContext(req.Context())
+	api := state == nil || !state.unauthenticated
+	hop, watchdog := startHopWatchdog(req.Context(), t.kind, t.stall, api, t.apiTimeout)
+	trace := &httptrace.ClientTrace{
+		GotConn:      func(httptrace.GotConnInfo) { watchdog.enter(phaseSending) },
+		WroteRequest: func(httptrace.WroteRequestInfo) { watchdog.enter(phaseAwaiting) },
+	}
+	sent := req.WithContext(httptrace.WithClientTrace(hop, trace))
+	if req.Body != nil && req.Body != http.NoBody {
+		sent.Body = &stallSource{rc: req.Body, w: watchdog}
+	}
+	resp, err := t.inner.RoundTrip(sent)
+	if err != nil {
+		bound := timedOut(hop)
+		// A bound of the transport's own (dial, TLS, proxy CONNECT) is named the same way,
+		// rather than as a deadline the caller never set. One the caller's context set is
+		// the caller's.
+		if bound == nil && !api && req.Context().Err() == nil {
+			if stand, _ := classifyFailure(err); stand.timeout || errors.Is(err, context.DeadlineExceeded) {
+				bound = &storageTimeoutError{phase: watchdog.current(), kind: t.kind}
+			}
+		}
+		watchdog.stop()
+		if bound != nil {
+			return nil, bound
+		}
+		return nil, err
+	}
+	watchdog.enter(phaseReceiving)
+	resp.Body = &hopBody{rc: resp.Body, hop: hop, w: watchdog}
+	return resp, nil
+}
+
+// storageTransferKey marks a blob read, whose hops go on storageClient.
+type storageTransferKey struct{}
+
+// markStorageTransfer marks ctx as a blob read: a transfer of a file, which may come from
+// HEY or the storage service it redirects to, bounded by phase rather than as a whole.
+func markStorageTransfer(ctx context.Context) context.Context {
+	return context.WithValue(ctx, storageTransferKey{}, true)
+}
+
+func isStorageTransfer(ctx context.Context) bool {
+	v, _ := ctx.Value(storageTransferKey{}).(bool)
+	return v
+}
+
+// storageClient is the client a storage transfer goes on: c's own, redirect policy,
+// transports and all, with no Timeout and each hop bounded by hopBoundTransport instead.
+func (c *Client) storageClient(kind hopKind) *http.Client {
+	client := *c.httpClient
+	client.Timeout = 0
+	client.Transport = &hopBoundTransport{
+		inner:      c.httpClient.Transport,
+		apiTimeout: c.httpClient.Timeout,
+		stall:      c.storageStallLimit(),
+		kind:       kind,
+	}
+	return &client
+}
+
+func (c *Client) storageStallLimit() time.Duration {
+	if c.storageStall > 0 {
+		return c.storageStall
+	}
+	return storageStallTimeout
+}
+
+// storageTimeout is the network error for a storage transfer a bound ended, built from the
+// bound alone, or nil when none did. origin is what the error names the far end by.
+func storageTimeout(err error, origin string, retryable bool) *Error {
+	var bound *storageTimeoutError
+	if !errors.As(err, &bound) {
+		return nil
+	}
+	what := "The download from "
+	if bound.kind == hopUpload {
+		what = "The upload to "
+	}
+	return &Error{
+		Code:      CodeNetwork,
+		Message:   "Network timeout",
+		Hint:      what + origin + " " + bound.Error(),
+		Retryable: retryable,
+		Cause:     bound,
+	}
+}
+
+// failedURL is the URL a failed request failed on: the hop's, after a redirect.
+func failedURL(err error, req *http.Request) string {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		return urlErr.URL
+	}
+	return req.URL.String()
+}

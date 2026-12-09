@@ -27,7 +27,9 @@ const (
 
 // HTTPOptions configures the HTTP client behavior.
 type HTTPOptions struct {
-	// Timeout is the request timeout (default: 30s).
+	// Timeout is the request timeout (default: 30s). It bounds every API request whole.
+	// A storage transfer — the attachment upload's PUT, a blob read — is bounded by phase
+	// instead, never as a whole: see AttachmentsService.Upload and Client.DownloadBlob.
 	Timeout time.Duration
 
 	// MaxRetries is the most times any request is resent (default: 3). A modelled
@@ -86,7 +88,10 @@ func (o HTTPOptions) responseBodyLimit() int64 {
 	return o.MaxResponseBodyBytes
 }
 
-// WithTimeout sets the HTTP request timeout.
+// WithTimeout sets the HTTP request timeout. It bounds every API request whole; a storage
+// transfer (the attachment upload's PUT, a blob read) is bounded by phase instead, so a
+// large file on a slow link still goes. A blob read's request to HEY keeps this timeout
+// until HEY answers.
 func WithTimeout(d time.Duration) ClientOption {
 	return func(c *Client) {
 		c.httpOpts.Timeout = d
