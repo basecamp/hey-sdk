@@ -132,7 +132,11 @@ func (s *IdentityService) UpdateDefaultSender(ctx context.Context, contactID *in
 		if err != nil {
 			return err
 		}
-		return CheckResponse(resp.HTTPResponse)
+		if err := CheckResponse(resp.HTTPResponse); err != nil {
+			return err
+		}
+		s.client.defaultSenderChanges.Add(1)
+		return nil
 	})
 }
 

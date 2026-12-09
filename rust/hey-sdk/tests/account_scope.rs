@@ -3,7 +3,9 @@
 mod support;
 
 use hey_sdk::ErrorCode;
-use hey_sdk::models::RevokeTokenRequestContent;
+use hey_sdk::models::{
+    DefaultSenderParams, RevokeTokenRequestContent, UpdateDefaultSenderRequestContent,
+};
 use hey_sdk::services::BoxKind;
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path, query_param, query_param_is_missing};
@@ -131,6 +133,54 @@ async fn the_identitys_own_default_sender_is_read_once_and_remembered() {
     assert_eq!(client.default_sender_id().await.unwrap(), 2);
     assert_eq!(client.default_sender_id().await.unwrap(), 2);
     assert_eq!(server.received_requests().await.unwrap().len(), 1);
+}
+
+/// Changing the default sender makes every client sharing the login, derived ones included,
+/// read it again: a cached sender would send the next message from the old address.
+#[tokio::test]
+async fn changing_the_default_sender_forgets_the_one_remembered() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/identity.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(identity()))
+        .up_to_n_times(2)
+        .with_priority(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/identity.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": 1,
+            "accounts": [{ "id": 42, "status": "active" }],
+            "senders": [
+                { "id": 314, "account_id": 42, "default": false },
+                { "id": 315, "account_id": 42, "default": true }
+            ]
+        })))
+        .with_priority(2)
+        .mount(&server)
+        .await;
+    Mock::given(method("PUT"))
+        .and(path("/identity/default_sender.json"))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
+        .await;
+
+    let client = client(&server);
+    assert_eq!(client.default_sender_id().await.unwrap(), 314);
+    let scoped = client.for_account(42).await.unwrap();
+    assert_eq!(scoped.default_sender_id().await.unwrap(), 314);
+
+    client
+        .identity()
+        .update_default_sender(&UpdateDefaultSenderRequestContent {
+            identity_default_sender: DefaultSenderParams { contact_id: 315 },
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(client.default_sender_id().await.unwrap(), 315);
+    assert_eq!(scoped.default_sender_id().await.unwrap(), 315);
 }
 
 /// Box ids belong to the account they were read under, so a derived client works the index

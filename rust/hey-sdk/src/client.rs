@@ -152,6 +152,9 @@ pub(crate) struct Shared {
     /// every request differently, so it is never compared, though its signings take the
     /// lock too, which costs it nothing a single signer at a time does not.
     pub(crate) signing: Mutex<Option<HeaderValue>>,
+    /// How many times an `UpdateDefaultSender` through this client, or any client derived
+    /// from it, has succeeded. A default sender cached under an earlier count is stale.
+    pub(crate) default_sender_changes: AtomicU64,
 }
 
 impl Shared {
@@ -183,7 +186,9 @@ impl Shared {
 /// since none of it means the same thing under another account.
 #[derive(Default)]
 pub(crate) struct ScopeState {
-    pub(crate) default_sender_id: Mutex<Option<i64>>,
+    /// The default sender, with [`Shared::default_sender_changes`] as it stood when the
+    /// identity it came from was read.
+    pub(crate) default_sender_id: Mutex<Option<(u64, i64)>>,
     pub(crate) account_user_id: Mutex<Option<i64>>,
     pub(crate) box_kinds: Mutex<Option<BoxKinds>>,
 }
@@ -530,6 +535,7 @@ impl ClientBuilder {
             refresh_runs: AtomicU64::new(0),
             refreshing: tokio::sync::RwLock::new(()),
             signing: Mutex::new(None),
+            default_sender_changes: AtomicU64::new(0),
         };
         Ok(Client {
             shared: Arc::new(shared),
@@ -748,8 +754,18 @@ impl Client {
     pub async fn execute(&self, operation: Operation) -> Result<Response, Error> {
         let deadline = self.deadline();
         let span = span_for(&operation);
-        span.wrap(self.instrument(&operation, deadline, self.dispatch(&operation, &span)))
-            .await
+        let changes_default_sender = operation
+            .route
+            .is_some_and(|route| route.id == crate::generated::routes::UPDATE_DEFAULT_SENDER.id);
+        let response = span
+            .wrap(self.instrument(&operation, deadline, self.dispatch(&operation, &span)))
+            .await?;
+        if changes_default_sender && response.status.is_success() {
+            self.shared
+                .default_sender_changes
+                .fetch_add(1, Ordering::SeqCst);
+        }
+        Ok(response)
     }
 
     /// Sends an operation and hands back the answer with its body unread, for a caller

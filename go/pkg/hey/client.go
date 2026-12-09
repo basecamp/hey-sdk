@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/basecamp/hey-sdk/go/pkg/generated"
@@ -38,6 +39,10 @@ type clientShared struct {
 	// set of credentials, shared by every client derived from the root, as the
 	// credentials are.
 	refresh credentialRefresh
+	// defaultSenderChanges counts the UpdateDefaultSender calls that succeeded through any
+	// client sharing these credentials; a default sender cached under an earlier count is
+	// stale.
+	defaultSenderChanges atomic.Uint64
 	// storageStall, when positive, replaces storageStallTimeout for the storage hops;
 	// unexported, a test seam, so tests needn't wait two minutes.
 	storageStall time.Duration
@@ -64,6 +69,7 @@ type Client struct {
 	senderMu   sync.Mutex
 	senderID   int64
 	senderDone bool
+	senderAt   uint64
 
 	// Cached user ID for the selected account (lazy-initialized, retries on error)
 	accountUserMu   sync.Mutex
@@ -1890,15 +1896,19 @@ func (c *Client) resolveActingSenderID(ctx context.Context, actingSenderID int64
 // account-scoped client selects only senders belonging to its account. An All
 // Accounts client preserves the identity-wide default sender behavior.
 //
-// The result is cached after the first successful call. Transient errors are
-// not cached, so subsequent calls retry the identity fetch.
+// The result is cached after the first successful call, until UpdateDefaultSender
+// succeeds through this client or any client sharing its credentials. Transient errors
+// are not cached, so subsequent calls retry the identity fetch.
 func (c *Client) DefaultSenderID(ctx context.Context) (int64, error) {
 	c.senderMu.Lock()
 	defer c.senderMu.Unlock()
 
-	if c.senderDone {
+	senderChanges := c.defaultSenderChanges.Load()
+	if c.senderDone && c.senderAt == senderChanges {
 		return c.senderID, nil
 	}
+	c.senderDone = false
+	c.senderAt = senderChanges
 
 	identity, err := c.Identity().GetIdentity(ctx)
 	if err != nil {

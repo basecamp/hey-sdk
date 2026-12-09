@@ -29,6 +29,7 @@ func (c *Client) ForAccount(ctx context.Context, accountID int64) (*Client, erro
 	}
 
 	identityClient := &Client{clientShared: c.clientShared, httpClient: c.rootHTTPClient}
+	senderChanges := c.defaultSenderChanges.Load()
 	identity, err := identityClient.Identity().GetIdentity(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch identity for account validation: %w", err)
@@ -44,6 +45,7 @@ func (c *Client) ForAccount(ctx context.Context, accountID int64) (*Client, erro
 		clientShared: c.clientShared,
 		httpClient:   accountScopedHTTPClient(c.rootHTTPClient, c.cfg.BaseURL, accountID),
 		accountID:    accountID,
+		senderAt:     senderChanges,
 	}
 	client.seedAccountIdentity(identity)
 	return client, nil

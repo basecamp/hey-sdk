@@ -249,8 +249,17 @@ public final class HeyClient: Sendable {
     /// the caller gets, and its duration counts the reading.
     public func execute<T>(_ operation: HeyOperation, transform: (Response) throws -> T) async throws -> T {
         guard !shared.isClosed else { throw HeyError.usage(message: "client is closed") }
-        if operation.isQuiet { return try transform(try await dispatch(operation)) }
-        return try await asOperation(operation.info) { try transform(try await dispatch(operation)) }
+        if operation.isQuiet { return try transform(try await sent(operation)) }
+        return try await asOperation(operation.info) { try transform(try await sent(operation)) }
+    }
+
+    /// `dispatch`, noting a default sender HEY has accepted a change to.
+    private func sent(_ operation: HeyOperation) async throws -> Response {
+        let response = try await dispatch(operation)
+        if operation.route?.id == Routes.updateDefaultSender.id {
+            shared.defaultSenderChanges.withLock { $0 += 1 }
+        }
+        return response
     }
 
     /// Runs `block` as one operation the hooks hear: started before it, ended after it with
@@ -965,6 +974,7 @@ public final class HeyClient: Sendable {
     public func forAccount(_ accountId: Int) async throws -> HeyClient {
         guard accountId > 0 else { throw HeyError.usage(message: "account id must be positive") }
         let unscoped = HeyClient(shared: shared, accountId: nil, scope: ScopeState(), root: false)
+        let senderChanges = shared.defaultSenderChanges.withLock { $0 }
         let identity = try await unscoped.identity()
         let accessible = (identity.accounts ?? []).contains { $0.id == accountId && accountIsAccessible($0) }
         guard accessible else {
@@ -972,6 +982,7 @@ public final class HeyClient: Sendable {
         }
         let scope = ScopeState()
         scope.defaultSenderId = defaultSender(identity, accountId)
+        scope.defaultSenderAt = senderChanges
         scope.accountUserId = (identity.allUsers ?? []).first { $0.accountId == accountId }?.id
         return HeyClient(shared: shared, accountId: accountId, scope: scope, root: false)
     }
@@ -987,7 +998,8 @@ public final class HeyClient: Sendable {
     /// `Identity.GetIdentity` beside it.
     func defaultSenderId(quiet: Bool) async throws -> Int {
         try await scope.lock.withLock {
-            if let id = scope.defaultSenderId { return id }
+            let senderChanges = shared.defaultSenderChanges.withLock { $0 }
+            if let id = scope.defaultSenderId, scope.defaultSenderAt == senderChanges { return id }
             let identity = try await self.identity(quiet: quiet)
             guard let id = defaultSender(identity, accountId) ?? (accountId == nil ? identity.primaryContact?.id : nil) else {
                 if let accountId {
@@ -996,6 +1008,7 @@ public final class HeyClient: Sendable {
                 throw HeyError.api(message: "no sender found in identity", httpStatus: nil, retryable: false, detail: ErrorDetail())
             }
             scope.defaultSenderId = id
+            scope.defaultSenderAt = senderChanges
             return id
         }
     }
@@ -1051,6 +1064,10 @@ final class Shared: Sendable {
 
     /// Signing and refreshing go one at a time, and never together. Held for a refresh's whole run.
     let refreshing = AsyncMutex()
+
+    /// How many times an `UpdateDefaultSender` through this client, or any client derived from it,
+    /// has succeeded. A default sender remembered under an earlier count is stale.
+    let defaultSenderChanges = Locked(0)
 
     /// The counts, the refresh in flight and how the last one ended, read and written only for a
     /// moment at a time, so a stale request can find the refresh in flight while it runs.
@@ -1164,6 +1181,9 @@ final class Shared: Sendable {
 final class ScopeState: @unchecked Sendable {
     let lock = AsyncMutex()
     var defaultSenderId: Int?
+    /// `Shared.defaultSenderChanges` as it stood when the identity `defaultSenderId` came from was
+    /// read.
+    var defaultSenderAt = 0
     var accountUserId: Int?
     var boxKinds: [String: Int]?
 }

@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use crate::client::{Client, ScopeState};
 use crate::error::Error;
@@ -23,6 +24,7 @@ impl Client {
             account_id: None,
             scope: Arc::default(),
         };
+        let sender_changes = self.shared.default_sender_changes.load(Ordering::SeqCst);
         let identity = root.identity().get().await?;
         let accessible = identity
             .accounts
@@ -33,7 +35,8 @@ impl Client {
             return Err(Error::not_found("accessible account", account_id));
         }
         let scope = ScopeState::default();
-        *scope.default_sender_id.lock().await = default_sender_for(&identity, Some(account_id));
+        *scope.default_sender_id.lock().await =
+            default_sender_for(&identity, Some(account_id)).map(|id| (sender_changes, id));
         *scope.account_user_id.lock().await = identity
             .all_users
             .iter()
@@ -66,7 +69,10 @@ impl Client {
         // share one read rather than each starting their own, and whoever arrives second
         // finds the answer already in hand.
         let mut cached = self.scope.default_sender_id.lock().await;
-        if let Some(id) = *cached {
+        let sender_changes = self.shared.default_sender_changes.load(Ordering::SeqCst);
+        if let Some((cached_at, id)) = *cached
+            && cached_at == sender_changes
+        {
             return Ok(id);
         }
         let identity: Identity = if quiet {
@@ -89,7 +95,7 @@ impl Client {
                 None => return Err(Error::api(0, "no sender found in identity")),
             },
         };
-        *cached = Some(id);
+        *cached = Some((sender_changes, id));
         Ok(id)
     }
 

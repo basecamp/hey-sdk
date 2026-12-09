@@ -10,6 +10,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -607,6 +608,53 @@ func TestDefaultSenderIDUsesSelectedAccountAndSeparateCaches(t *testing.T) {
 	}
 	if identityRequests.Load() != 3 {
 		t.Fatalf("identity requests = %d, want 3 cached independently", identityRequests.Load())
+	}
+}
+
+func TestUpdateDefaultSenderForgetsTheSenderEveryClientRemembered(t *testing.T) {
+	var changed atomic.Bool
+	var paths []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.Method+" "+r.URL.Path)
+		if r.Method == http.MethodPut {
+			changed.Store(true)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		defaultSender := 21
+		if changed.Load() {
+			defaultSender = 22
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"id":1,"accounts":[{"id":2,"status":"active"}],`+
+			`"senders":[{"id":21,"account_id":2,"default":%t},{"id":22,"account_id":2,"default":%t}]}`,
+			defaultSender == 21, defaultSender == 22)
+	}))
+	t.Cleanup(server.Close)
+
+	root := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "token"}, WithMaxRetries(0))
+	if got, err := root.DefaultSenderID(context.Background()); err != nil || got != 21 {
+		t.Fatalf("root sender before = %d, %v", got, err)
+	}
+	scoped := mustForAccount(t, root, 2)
+	if got, err := scoped.DefaultSenderID(context.Background()); err != nil || got != 21 {
+		t.Fatalf("scoped sender before = %d, %v", got, err)
+	}
+
+	contactID := int64(22)
+	if err := root.Identity().UpdateDefaultSender(context.Background(), &contactID); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+
+	if got, err := root.DefaultSenderID(context.Background()); err != nil || got != 22 {
+		t.Errorf("root sender after = %d, %v, want the new default", got, err)
+	}
+	if got, err := scoped.DefaultSenderID(context.Background()); err != nil || got != 22 {
+		t.Errorf("scoped sender after = %d, %v, want the new default in a client derived before the change", got, err)
+	}
+	want := []string{"GET /identity.json", "GET /identity.json", "PUT /identity/default_sender.json", "GET /identity.json", "GET /identity.json"}
+	if !reflect.DeepEqual(paths, want) {
+		t.Errorf("requests = %q, want %q", paths, want)
 	}
 }
 
