@@ -4,11 +4,16 @@ import com.basecamp.hey.HeyClient
 import com.basecamp.hey.HeyException
 import com.basecamp.hey.Method
 import com.basecamp.hey.OperationInfo
+import com.basecamp.hey.Response
 import com.basecamp.hey.generated.models.Recording
 import com.basecamp.hey.generated.services.DeleteCalendarEventOccurrenceOptions
 import com.basecamp.hey.FormSuccess
 import com.basecamp.hey.submitForm
+import com.basecamp.hey.heyJson
 import com.basecamp.hey.writeInfo
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Duration
 import com.basecamp.hey.generated.services.CalendarEventsService as GeneratedCalendarEventsService
 
@@ -277,7 +282,15 @@ enum class OccurrenceScope(val wire: String) {
     /** The named day alone. */
     THIS_ONLY("this_event"),
 
-    /** The named day and every one after it. */
+    /**
+     * The named day and every one after it. On an update HEY splits the series: it records a
+     * new repeating event starting at this day, cancels the occurrences from here on, and
+     * either truncates the old series to the day before or destroys it if this was its first
+     * day. The answer is still the old occurrence as the request addressed it, not the new
+     * series, so a caller wanting the new event has to read the period again. That occurrence
+     * is gone by then: its [Recording.id] is 0 when the day had never been realized, and when
+     * it had, the id names a recording HEY has just deleted, so neither is an id to write to.
+     */
     THIS_AND_FOLLOWING("this_and_following"),
     ;
 
@@ -365,8 +378,15 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
      * Revises one day of a repeating event and answers it as a recording. A date that is not
      * an occurrence of that series is a 404, as is an event the caller cannot edit. A null
      * [UpdateCalendarEventParams.repeat] keeps the series' schedule: HEY would read silence
-     * here as "stop repeating". HEY answers the `.json` update with a 200 and the recording,
-     * which is the success. Any redirect is a [HeyException.Api] carrying its
+     * here as "stop repeating". HEY answers the `.json` update with a 200 and the occurrence
+     * the request addressed, which is the success. A recording whose [Recording.id] is 0 is a
+     * success too: the edit was made, and the occurrence HEY rendered afterwards is one it
+     * never saved, so it has no id. That is the usual answer to
+     * [OccurrenceScope.THIS_AND_FOLLOWING] on a day not yet realized (HEY records a new series
+     * rather than the day), and to a move of the series to another calendar. Sending the update
+     * again would make the edit again; read the period to see what HEY holds. HEY answering with
+     * the new series instead is a change for HEY to make.
+     * Any redirect is a [HeyException.Api] carrying its
      * status and request id, and is not followed: the family-reactivation and suspension
      * account guards redirect a write before it runs, so a redirect never confirms the update.
      * An inactive, closed or not-yet-set-up account's guard answers a `.json` write with a 404
@@ -381,6 +401,7 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
             "/calendar/events/${occurrence.eventId}/occurrences/${occurrence.date}.json",
             writeInfo("CalendarEvents", "UpdateCalendarEventOccurrence", "calendar_event", occurrence.eventId),
             fields,
+            unsavedOccurrence = true,
         )
     }
 
@@ -391,9 +412,17 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
      * status and request id, and is not followed: the family-reactivation and suspension
      * account guards redirect a write before it runs, so a redirect never confirms the write.
      * An inactive, closed or not-yet-set-up account's guard answers a `.json` write with a 404
-     * instead. A 2xx with no recording in it is a [HeyException.Api] too.
+     * instead. A 2xx with no recording in it is a [HeyException.Api] too. An [unsavedOccurrence]
+     * write, the occurrence update alone, also takes an occurrence HEY never saved as its
+     * success ([unsavedOccurrence]).
      */
-    private suspend fun write(method: Method, path: String, info: OperationInfo, fields: List<Pair<String, String>>): Recording {
+    private suspend fun write(
+        method: Method,
+        path: String,
+        info: OperationInfo,
+        fields: List<Pair<String, String>>,
+        unsavedOccurrence: Boolean = false,
+    ): Recording {
         val operation = client.form(method, path)
         operation.info(info)
         operation.form(fields)
@@ -407,8 +436,27 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
                     requestId = response.header("X-Request-Id"),
                 )
             }
-            response.json(Recording.serializer())
+            (if (unsavedOccurrence) unsavedOccurrence(response) else null) ?: response.json(Recording.serializer())
         }
+    }
+
+    /**
+     * The recording an occurrence update answers when HEY rendered an occurrence it never saved,
+     * read with an [Recording.id] of 0; null for any other answer, which is read as every
+     * calendar write's is. HEY renders the occurrence the request addressed once the edit is
+     * made, and an occurrence of a series is stored only once something realizes it, so the one
+     * it renders can be a recording with a `null` id — "this and following" splits the series
+     * into a new event instead of saving the day, and moving a series to another calendar saves
+     * only its realized days. The edit was made all the same. Only an explicit `null` id beside a type is
+     * taken: an answer that leaves the id out or names no type is still no recording.
+     */
+    private fun unsavedOccurrence(response: Response): Recording? {
+        val fields = runCatching { heyJson.parseToJsonElement(response.text()) }.getOrNull() as? JsonObject ?: return null
+        val type = (fields["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (fields["id"] !is JsonNull || type.isNullOrEmpty()) return null
+        val read = JsonObject(fields + ("id" to JsonPrimitive(0)))
+        return Response(response.status, response.headers, read.toString().encodeToByteArray(), response.url, response.fromCache, response.empty)
+            .json(Recording.serializer())
     }
 
     /**

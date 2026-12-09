@@ -370,8 +370,13 @@ func TestFormWrites_A2xxWithoutTheDocumentIsAnAPIError(t *testing.T) {
 		}},
 	}
 	for _, write := range writes {
-		for _, body := range []string{"null", "{}", `{"id": 0, "type": ""}`, "{not json", `{"name": "sales", "app_url": "https://app.hey.com/contacts/all"}`} {
+		for _, body := range []string{"null", "{}", `{"id": 0, "type": ""}`, `{"type": "Calendar::Event"}`, `{"id": 0, "type": "Calendar::Event"}`, `{"id": null, "type": ""}`, `{"id": null, "type": "Calendar::Event"}`, "{not json", `{"name": "sales", "app_url": "https://app.hey.com/contacts/all"}`} {
 			if strings.Contains(body, "app_url") && !strings.HasPrefix(write.name, "Extenzions") {
+				continue
+			}
+			// The occurrence update alone takes a recording HEY never saved, an explicit null id
+			// with its type, as its success (TestCalendarEventsService_UpdateOccurrence_AnUnsavedOccurrenceIsASuccess).
+			if body == `{"id": null, "type": "Calendar::Event"}` && write.name == "CalendarEvents.UpdateOccurrence" {
 				continue
 			}
 			hooks := &failedOps{}

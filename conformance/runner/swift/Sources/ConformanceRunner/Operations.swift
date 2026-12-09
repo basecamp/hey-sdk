@@ -529,6 +529,11 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
         try await client.calendarEvents.deleteOccurrenceScoped(
             occurrence: try OccurrenceId.parse(path.string("occurrenceId")), scope: try OccurrenceScope.parse(body.string("scope")))
         return .unit
+    case "UpdateCalendarEventOccurrence":
+        return try asJSON(
+            try await client.calendarEvents.updateOccurrence(
+                occurrence: try OccurrenceId.parse(path.string("occurrenceId")), scope: try OccurrenceScope.parse(body.string("scope")),
+                params: UpdateCalendarEventParams(startTime: body.string("start_time"))))
     case "DeleteExtenzion":
         try await client.extenzions.delete(accountId: path.int("accountId"), extenzionId: path.int("extenzionId"))
         return .unit

@@ -129,6 +129,9 @@ async fn a_create_answered_with_a_document_naming_no_recording_is_an_error() {
         json!({}),
         json!({ "id": 0, "type": "" }),
         json!({ "title": "Meeting" }),
+        // An unsaved recording is an occurrence update's answer alone; a create that answered
+        // one made nothing it can name.
+        json!({ "id": null, "type": "Calendar::Event" }),
     ] {
         let server = MockServer::start().await;
         mock_create(
@@ -790,6 +793,101 @@ async fn an_occurrence_update_can_reschedule_the_series_from_this_day_on() {
             "apply_to_future=1",
         ]
     );
+}
+
+/// HEY makes a "this and following" edit by recording a new series, and then renders the
+/// occurrence the request addressed. When that day was never realized HEY never saved it, so
+/// the answer's id is `null`. The edit was made: the update is a success, read with id 0, not
+/// an API error that invites sending the edit again.
+#[tokio::test]
+async fn an_occurrence_update_answered_with_an_unsaved_occurrence_is_a_success() {
+    let server = MockServer::start().await;
+    Mock::given(method("PATCH"))
+        .and(path(
+            "/calendar/events/153688907/occurrences/2026-08-21.json",
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(unsaved_occurrence()))
+        .mount(&server)
+        .await;
+    let occurrence: OccurrenceId = "153688907_2026-08-21".parse().unwrap();
+
+    let recording = client(&server)
+        .calendar_events()
+        .update_occurrence(
+            &occurrence,
+            OccurrenceScope::ThisAndFollowing,
+            &UpdateOccurrenceParams {
+                start_time: Some("10:30".to_string()),
+                ..UpdateOccurrenceParams::default()
+            },
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(recording.id, 0);
+    assert_eq!(recording.r#type, "Calendar::Event");
+    assert_eq!(
+        recording.occurrence_id.as_deref(),
+        Some("153688907_2026-08-21")
+    );
+}
+
+/// Only an explicit `null` id with its type is an unsaved occurrence. An answer that leaves
+/// the id out, writes it as 0 or names no type is still no recording.
+#[tokio::test]
+async fn an_occurrence_update_answered_with_no_recording_is_still_an_error() {
+    for body in [
+        json!({}),
+        json!({ "type": "Calendar::Event" }),
+        json!({ "id": 0, "type": "Calendar::Event" }),
+        json!({ "id": null, "type": "" }),
+        json!({ "id": null }),
+        Value::Null,
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("PATCH"))
+            .and(path(
+                "/calendar/events/153688907/occurrences/2026-08-21.json",
+            ))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("X-Request-Id", "req-occurrence-doc")
+                    .set_body_json(body.clone()),
+            )
+            .mount(&server)
+            .await;
+        let occurrence: OccurrenceId = "153688907_2026-08-21".parse().unwrap();
+
+        let refused = client(&server)
+            .calendar_events()
+            .update_occurrence(
+                &occurrence,
+                OccurrenceScope::ThisAndFollowing,
+                &UpdateOccurrenceParams::default(),
+            )
+            .await
+            .unwrap_err();
+
+        assert_eq!(refused.code(), hey_sdk::ErrorCode::Api, "{body}");
+        assert_eq!(refused.http_status(), Some(200), "{body}");
+        assert_eq!(refused.request_id(), Some("req-occurrence-doc"), "{body}");
+    }
+}
+
+/// The occurrence HEY renders after an edit that left the day unrealized, as it renders a
+/// recording it has not saved.
+fn unsaved_occurrence() -> Value {
+    json!({
+        "id": null,
+        "parent_id": 153_688_907,
+        "title": "Standup",
+        "all_day": false,
+        "recurring": false,
+        "starts_at": "2026-08-21T16:30:00Z",
+        "ends_at": "2026-08-21T17:00:00Z",
+        "type": "Calendar::Event",
+        "occurrence_id": "153688907_2026-08-21"
+    })
 }
 
 /// The delete asks for the JSON representation HEY serves it in — the `.json` path with a

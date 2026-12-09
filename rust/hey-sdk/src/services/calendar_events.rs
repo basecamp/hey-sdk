@@ -304,8 +304,11 @@ pub enum OccurrenceScope {
     /// The named day and every one after it. On an update HEY splits the series: it records
     /// a new repeating event starting at this day, cancels the occurrences from here on, and
     /// either truncates the old series to the day before or destroys it if this was its
-    /// first day. The answer is still the old occurrence, not the new series, so a caller
-    /// wanting the new event has to read the period again. Written `this_and_following`.
+    /// first day. The answer is still the old occurrence as the request addressed it, not the
+    /// new series, so a caller wanting the new event has to read the period again. That
+    /// occurrence is gone by then: its `id` is 0 when the day had never been realized, and
+    /// when it had, the id names a recording HEY has just deleted, so neither is an id to
+    /// write to. Written `this_and_following`.
     ThisAndFollowing,
 }
 
@@ -327,6 +330,7 @@ impl CalendarEvents<'_> {
                 None,
             ),
             &create_fields(params),
+            recording_from_form_response,
         )
         .await
     }
@@ -383,6 +387,7 @@ impl CalendarEvents<'_> {
                 Some(event_id),
             ),
             &update_event_fields(params),
+            recording_from_form_response,
         )
         .await
     }
@@ -392,8 +397,16 @@ impl CalendarEvents<'_> {
     /// A date that is not an occurrence of that series is a 404, as is an event the caller
     /// cannot edit — the occurrence routes want edit rights on both the day and the series,
     /// which is stricter than the whole-event update. HEY answers with a 200 and the
-    /// recording; any redirect is an API error with its status and request id, not followed,
-    /// as it is for [`CalendarEvents::create`].
+    /// occurrence the request addressed; any redirect is an API error with its status and
+    /// request id, not followed, as it is for [`CalendarEvents::create`].
+    ///
+    /// A recording whose `id` is 0 is a success too: the edit was made, and the occurrence
+    /// HEY rendered afterwards is one it never saved, so it has no id. That is the usual
+    /// answer to [`OccurrenceScope::ThisAndFollowing`] on a day not yet realized (HEY records
+    /// a new series rather than the day), and to a move of the series to another calendar.
+    /// Sending the update again would make the edit again; read the
+    /// period to see what HEY holds. HEY answering with the new series instead is a change for
+    /// HEY to make.
     pub async fn update_occurrence(
         &self,
         occurrence: &OccurrenceId,
@@ -419,6 +432,7 @@ impl CalendarEvents<'_> {
                 Some(occurrence.event_id),
             ),
             &fields,
+            occurrence_from_form_response,
         )
         .await
     }
@@ -447,16 +461,13 @@ impl CalendarEvents<'_> {
         path: String,
         info: OperationInfo,
         fields: &[(&'static str, String)],
+        read: fn(&Response) -> Result<Recording, Error>,
     ) -> Result<Recording, Error> {
         let mut operation = self.client().form(method, &path)?;
         operation.info(info);
         operation.form(&borrowed(fields));
         self.client()
-            .submit_form_reading(
-                operation,
-                &FormSuccess::answers_document(),
-                recording_from_form_response,
-            )
+            .submit_form_reading(operation, &FormSuccess::answers_document(), read)
             .await
     }
 }
@@ -756,9 +767,29 @@ fn borrowed<'a>(fields: &'a [(&'static str, String)]) -> Vec<(&'static str, &'a 
 /// refused anything else), so an answer with no recording in it is one whose body did not
 /// arrive: an API error carrying the status and request id, or the read failure itself. A
 /// document naming no id or type (a `{}`) is no recording either, never one with id 0.
+/// [`CalendarEvents::update_occurrence`] alone reads its answer through
+/// [`occurrence_from_form_response`], which takes one more shape as success.
 fn recording_from_form_response(answered: &Response) -> Result<Recording, Error> {
+    read_form_recording(answered, false)
+}
+
+/// The recording an occurrence update answers with. HEY renders the occurrence the request
+/// addressed once the edit is made, and an occurrence of a series is stored only once
+/// something realizes it, so the one it renders can be a recording it never saved: its `id`
+/// is `null`. That happens whenever the edit leaves the addressed day unrealized — "this and
+/// following" splits the series into a new event instead of saving the day, and moving a
+/// series to another calendar saves only its realized days. The edit was made all the same,
+/// so that answer is the write's success, read with id 0. Every other shape is read as
+/// [`recording_from_form_response`] reads it: an absent id, an id of 0 or a missing type is
+/// still no recording.
+fn occurrence_from_form_response(answered: &Response) -> Result<Recording, Error> {
+    read_form_recording(answered, true)
+}
+
+fn read_form_recording(answered: &Response, unsaved_occurrence: bool) -> Result<Recording, Error> {
     let recording: Recording = answered.json()?;
-    if recording.id == 0 || recording.r#type.is_empty() {
+    let unsaved = unsaved_occurrence && recording.id == 0 && names_null_id(answered);
+    if recording.r#type.is_empty() || (recording.id == 0 && !unsaved) {
         Err(answered_error(
             answered,
             format!(
@@ -769,6 +800,16 @@ fn recording_from_form_response(answered: &Response) -> Result<Recording, Error>
     } else {
         Ok(recording)
     }
+}
+
+/// Whether the answer writes its `id` as `null`, as HEY renders a record it has not saved —
+/// as opposed to leaving the id out, which is no recording at all. The generated
+/// [`Recording`] reads both as 0, so the body itself is asked.
+fn names_null_id(answered: &Response) -> bool {
+    matches!(
+        answered.json::<serde_json::Value>(),
+        Ok(serde_json::Value::Object(fields)) if fields.get("id") == Some(&serde_json::Value::Null)
+    )
 }
 
 /// An API error about what HEY answered, carrying its status and request id.

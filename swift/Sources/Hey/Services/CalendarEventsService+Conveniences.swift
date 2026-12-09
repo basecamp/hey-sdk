@@ -359,7 +359,13 @@ public struct OccurrenceId: Sendable, Equatable, Hashable, CustomStringConvertib
 public enum OccurrenceScope: String, Sendable, Equatable, CaseIterable {
     /// The named day alone.
     case thisOnly = "this_event"
-    /// The named day and every one after it.
+    /// The named day and every one after it. On an update HEY splits the series: it records a new
+    /// repeating event starting at this day, cancels the occurrences from here on, and either
+    /// truncates the old series to the day before or destroys it if this was its first day. The
+    /// answer is still the old occurrence as the request addressed it, not the new series, so a
+    /// caller wanting the new event has to read the period again. That occurrence is gone by then:
+    /// its ``Recording/id`` is 0 when the day had never been realized, and when it had, the id
+    /// names a recording HEY has just deleted, so neither is an id to write to.
     case thisAndFollowing = "this_and_following"
 
     /// Reads the scope as HEY writes it.
@@ -430,8 +436,16 @@ extension CalendarEventsService {
     /// Revises one day of a repeating event and answers it as a recording. A date that is not an
     /// occurrence of that series is a 404, as is an event the caller cannot edit. A nil
     /// ``UpdateCalendarEventParams/repeat`` keeps the series' schedule: HEY would read silence
-    /// here as "stop repeating". HEY answers with a 200 and the recording; any redirect is an API
-    /// error with its status and request id, not followed, as it is for ``create(params:)``.
+    /// here as "stop repeating". HEY answers with a 200 and the occurrence the request addressed;
+    /// any redirect is an API error with its status and request id, not followed, as it is for
+    /// ``create(params:)``.
+    ///
+    /// A recording whose ``Recording/id`` is 0 is a success too: the edit was made, and the
+    /// occurrence HEY rendered afterwards is one it never saved, so it has no id. That is the usual
+    /// answer to ``OccurrenceScope/thisAndFollowing`` on a day not yet realized (HEY records a new
+    /// series rather than the day), and to a move of the series to another calendar. Sending the
+    /// update again would make the edit again; read the period to see
+    /// what HEY holds. HEY answering with the new series instead is a change for HEY to make.
     public func updateOccurrence(occurrence: OccurrenceId, scope: OccurrenceScope, params: UpdateCalendarEventParams) async throws -> Recording {
         var fields = updateEventFields(params)
         fields.append(("apply_to_future", checkbox(scope == .thisAndFollowing)))
@@ -441,7 +455,7 @@ extension CalendarEventsService {
             writeInfo(
                 service: "CalendarEvents", operation: "UpdateCalendarEventOccurrence", resourceType: "calendar_event",
                 resourceId: occurrence.eventId),
-            fields)
+            fields, unsavedOccurrence: true)
     }
 
     /// Removes one day of a repeating event, or that day and every one after it. The generated
@@ -455,8 +469,12 @@ extension CalendarEventsService {
     /// Posts a calendar form to a `.json` path and reads the recording it answers, inside the
     /// operation the hooks hear. The write is a 2xx by then (anything else was refused as not its
     /// success), so an answer with no recording in it is an API error carrying the status and
-    /// request id, and one whose body did not arrive is that failure.
-    private func calendarWrite(_ method: HTTPMethod, _ path: String, _ info: OperationInfo, _ fields: [(String, String)]) async throws -> Recording {
+    /// request id, and one whose body did not arrive is that failure. An `unsavedOccurrence` write,
+    /// the occurrence update alone, also takes an occurrence HEY never saved as its success
+    /// (`readUnsavedOccurrence`).
+    private func calendarWrite(
+        _ method: HTTPMethod, _ path: String, _ info: OperationInfo, _ fields: [(String, String)], unsavedOccurrence: Bool = false
+    ) async throws -> Recording {
         var operation = client.form(method, path, success: .answersDocument())
         operation.info = info
         operation.form(fields)
@@ -467,9 +485,30 @@ extension CalendarEventsService {
                     message: "HEY answered HTTP \(response.status) with no recording", httpStatus: response.status, retryable: false,
                     detail: ErrorDetail(requestId: response.header("X-Request-Id")))
             }
+            if unsavedOccurrence, let recording = try readUnsavedOccurrence(response) { return recording }
             return try response.json(Recording.self)
         }
     }
+}
+
+/// The recording an occurrence update answers when HEY rendered an occurrence it never saved, read
+/// with an `id` of 0; nil for any other answer, which is read as every calendar write's is. HEY
+/// renders the occurrence the request addressed once the edit is made, and an occurrence of a
+/// series is stored only once something realizes it, so the one it renders can be a recording with
+/// a `null` id — "this and following" splits the series into a new event instead of saving the
+/// day, and moving a series to another calendar saves only its realized days. The edit was made
+/// all the same. Only an explicit `null` id beside a type is taken: an answer that leaves the id out or
+/// names no type is still no recording.
+private func readUnsavedOccurrence(_ response: Response) throws -> Recording? {
+    guard var fields = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any],
+        fields["id"] is NSNull, let type = fields["type"] as? String, !type.isEmpty
+    else { return nil }
+    fields["id"] = 0
+    guard let body = try? JSONSerialization.data(withJSONObject: fields) else { return nil }
+    return try Response(
+        status: response.status, headers: response.headers, body: body, url: response.url, fromCache: response.fromCache,
+        empty: response.empty
+    ).json(Recording.self)
 }
 
 /// Form-encodes a partial revision.

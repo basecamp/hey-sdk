@@ -404,8 +404,27 @@ func (s *CalendarEventsService) Create(ctx context.Context, params CreateCalenda
 // 2xx by then (submitForm refused anything else), so an answer with no recording in it (an
 // empty body, or a JSON null) is one whose body did not arrive, and one that will not decode,
 // or that names no id or type (a {}), is no recording either: all are API errors carrying
-// HEY's status and request id, never a recording with id 0.
+// HEY's status and request id, never a recording with id 0. UpdateOccurrence alone reads its
+// answer through occurrenceFromFormResponse, which takes one more shape as success.
 func recordingFromFormResponse(resp *FormResponse) (*generated.Recording, error) {
+	return readFormRecording(resp, false)
+}
+
+// occurrenceFromFormResponse reads the recording an occurrence update answers with. HEY
+// renders the occurrence the request addressed once the edit is made, and an occurrence of a
+// series is stored only once something realizes it, so the one it renders can be a recording
+// it never saved: its "id" is null. That happens whenever the edit leaves the addressed day
+// unrealized — "this and following" splits the series into a new event instead of saving the
+// day, moving a series to another calendar saves only its realized days, and a Repeat whose
+// frequency is empty stops the series by updating the parent alone. The edit was made all the
+// same, so that answer is the write's success, read with Id 0. Every other shape is read as
+// recordingFromFormResponse reads it: an absent id, an id of 0 or a missing type is still no
+// recording.
+func occurrenceFromFormResponse(resp *FormResponse) (*generated.Recording, error) {
+	return readFormRecording(resp, true)
+}
+
+func readFormRecording(resp *FormResponse, unsavedOccurrence bool) (*generated.Recording, error) {
 	if resp.BodyErr != nil {
 		return nil, resp.BodyErr
 	}
@@ -418,10 +437,22 @@ func recordingFromFormResponse(resp *FormResponse) (*generated.Recording, error)
 	if recording == nil {
 		return nil, formDocumentError(resp, fmt.Sprintf("HEY answered HTTP %d with no recording", resp.StatusCode), nil)
 	}
-	if recording.Id == 0 || recording.Type == "" {
+	unsaved := unsavedOccurrence && recording.Id == 0 && namesNullID(resp.Body)
+	if recording.Type == "" || (recording.Id == 0 && !unsaved) {
 		return nil, formDocumentError(resp, fmt.Sprintf("HEY answered HTTP %d with a recording that names no id or type", resp.StatusCode), nil)
 	}
 	return recording, nil
+}
+
+// namesNullID reports whether a JSON object writes its "id" as null, as HEY renders a record
+// it has not saved — as opposed to leaving the id out, which is no recording at all.
+func namesNullID(body string) bool {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(body), &fields); err != nil {
+		return false
+	}
+	id, ok := fields["id"]
+	return ok && string(id) == "null"
 }
 
 // Update updates an existing calendar event and returns it as a recording.
@@ -613,8 +644,10 @@ const (
 	// On an update HEY does this by splitting the series: it records a new repeating event
 	// starting at this day, cancels the occurrences from here on, and either truncates the old
 	// series to the day before or destroys it if this was its first day. The response is still
-	// the old occurrence, not the new series, so a caller wanting the new event has to read the
-	// period again.
+	// the old occurrence as the request addressed it, not the new series, so a caller wanting the
+	// new event has to read the period again. That occurrence is gone by then: its Id is 0 when
+	// the day had never been realized, and when it had, the Id names a recording HEY has just
+	// deleted, so neither is an id to write to.
 	OccurrenceScopeThisAndFollowing OccurrenceScope = "this_and_following"
 )
 
@@ -647,8 +680,15 @@ type UpdateCalendarEventOccurrenceParams struct {
 // PATCH /calendar/events/{event id}/occurrences/{YYYY-MM-DD}.json. A date that is not an
 // occurrence of that series is a 404, as is an event the caller cannot edit — the occurrence
 // routes want edit rights on both the day and the series, which is stricter than the
-// whole-event update. HEY answers with a 200 and the recording; any redirect is an API error
-// with its status and request id, not followed, as it is for Create.
+// whole-event update. HEY answers with a 200 and the occurrence the request addressed; any
+// redirect is an API error with its status and request id, not followed, as it is for Create.
+//
+// A recording whose Id is 0 is a success too: the edit was made, and the occurrence HEY
+// rendered afterwards is one it never saved, so it has no id. That is the usual answer to
+// OccurrenceScopeThisAndFollowing on a day not yet realized (HEY records a new series rather
+// than the day), and to a move of the series to another calendar or a Repeat that stops it.
+// Sending the update again would make the edit again; read the period to see what HEY holds.
+// HEY answering with the new series instead is a change for HEY to make.
 func (s *CalendarEventsService) UpdateOccurrence(ctx context.Context, occurrence EventOccurrence, scope OccurrenceScope, params UpdateCalendarEventOccurrenceParams) (recording *generated.Recording, err error) {
 	op := OperationInfo{
 		Service: "CalendarEvents", Operation: "UpdateCalendarEventOccurrence",
@@ -673,7 +713,7 @@ func (s *CalendarEventsService) UpdateOccurrence(ctx context.Context, occurrence
 	if err != nil {
 		return nil, err
 	}
-	return recordingFromFormResponse(resp)
+	return occurrenceFromFormResponse(resp)
 }
 
 // DeleteOccurrence removes one day of a repeating event, or that day and every one after it.
