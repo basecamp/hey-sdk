@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
@@ -16,13 +15,17 @@ import (
 // The storage hops' bounds. The attachment upload's PUT to its signed storage URL and a
 // blob read (GetBlob, DownloadBlob) — whose answer HEY hands to a signed storage URL, or
 // sends itself — are bounded wherever no bytes move and never as a whole, so a large file
-// on a slow link still goes. The connect and TLS bounds are the storage transport's;
-// net/http bounds a proxy's CONNECT at a minute of its own; the stall bound is the hop's
-// watchdog (hopBoundTransport), which covers the rest: the request body, the wait for the
-// answer once it is sent, and the answer's body.
+// on a slow link still goes. Both bounds are the hop's watchdog (hopBoundTransport), so
+// they hold whatever transport settings the process installed: the connect budget covers
+// everything before the hop has a connection (dial, proxy CONNECT, TLS handshake), and the
+// stall bound the rest — the request body, the wait for the answer once it is sent, and the
+// answer's body.
 const (
-	storageConnectTimeout      = 30 * time.Second
-	storageTLSHandshakeTimeout = 10 * time.Second
+	// storageConnectBudget is how long a hop off HEY's origin may take to get a
+	// connection: the dial, a proxy's CONNECT and the TLS handshake together. Bounds the
+	// process's transport sets of its own (http.DefaultTransport's 30 s dial and 10 s
+	// handshake, unless it changed them) still apply within it.
+	storageConnectBudget = 40 * time.Second
 	// storageStallTimeout is how long a storage hop may go with no bytes moving before it
 	// fails as a network timeout: no request-body bytes taken by the transport, no answer
 	// once the request is sent, or no answer-body bytes delivered.
@@ -31,42 +34,29 @@ const (
 
 // newStorageTransport is the transport a hop off HEY's origin goes on — an attachment
 // upload's PUT, a blob read's hop to storage — whatever transport the caller gave: a clone
-// of the SDK's default transport with its dial and TLS bounds set here rather than
-// inherited from http.DefaultTransport, so they cannot move under it; a dialer the process
-// set there is kept and held to the connect bound. A DialTLSContext or
-// DialTLS hook the process installed on http.DefaultTransport is kept, and dials and
-// handshakes HTTPS in place of both, under its own timing: it is the process's TLS policy
-// (pinning, client certificates), which the storage hop must not drop. It clears any
-// ResponseHeaderTimeout the process set on http.DefaultTransport, since that clock starts
-// only once the request is flushed, a final write that never completes would leave the hop
-// unbounded, and a shorter one would cut the answer's two minutes: the watchdog covers that
-// wait instead.
+// of the SDK's default transport, and so of http.DefaultTransport, left as the process set
+// it. Its dialer (DialContext, or a legacy Dial), its TLS hooks and settings, its proxy and
+// its timeouts are the process's connection policy, and the storage hop keeps them all; the
+// SDK's own bounds are the watchdog's, which hold whatever dialer is installed.
+//
+// One setting is the hop's own. HTTP/2 shares a connection between requests to one host,
+// and a write blocked on it holds up every stream's frames, including the ones that end a
+// stalled stream: the watchdog fails the hop, but only a write bound closes the connection,
+// which the next hop to that host would otherwise be handed. So a connection whose writes
+// stop for the stall bound is closed, unless the process set a write bound of its own; the
+// rest of its HTTP/2 configuration is kept.
 func newStorageTransport() http.RoundTripper {
 	t := newDefaultTransport().(*http.Transport)
-	t.ResponseHeaderTimeout = 0
-	// The process's own dialer, when it set one on http.DefaultTransport, is its connection
-	// policy (a SOCKS route, a destination allow-list): keep it, and bound it through its
-	// context rather than replace it.
-	dial := t.DialContext
-	if dial == nil {
-		dial = (&net.Dialer{KeepAlive: 30 * time.Second}).DialContext
+	h2 := &http.HTTP2Config{}
+	if t.HTTP2 != nil {
+		*h2 = *t.HTTP2
 	}
-	t.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-		ctx, cancel := context.WithTimeout(context.WithValue(ctx, storageDialKey{}, true), storageConnectTimeout)
-		defer cancel()
-		return dial(ctx, network, addr)
+	if h2.WriteByteTimeout == 0 {
+		h2.WriteByteTimeout = storageStallTimeout
 	}
-	t.TLSHandshakeTimeout = storageTLSHandshakeTimeout
-	// HTTP/2 shares a connection between requests to one host, and a write blocked on it
-	// holds up every stream's frames, including the ones that end a stalled stream: this
-	// closes a connection whose writes stop.
-	t.HTTP2 = &http.HTTP2Config{WriteByteTimeout: storageStallTimeout}
+	t.HTTP2 = h2
 	return t
 }
-
-// storageDialKey marks a dial the storage transport makes, so a dialer it shares with the
-// API's transport can tell the two apart (the tests do).
-type storageDialKey struct{}
 
 // storagePhase is how far a hop has got. Phases only advance: net/http can report the
 // request written after the answer has arrived (an early answer), which must not move the
@@ -108,22 +98,26 @@ func (p storagePhase) describe(kind hopKind) string {
 }
 
 // storageTimeoutError is why a storage hop was given up: no bytes moved for after while it
-// was in phase (the watchdog's stall); with after zero, one of the transport's own bounds
-// (dial, TLS handshake, proxy CONNECT) lapsing in phase; or, with api set, HEY not
-// answering a blob read within the client's timeout. It is a net.Error whose Timeout is
+// was in phase (the watchdog's stall); with connect set, no connection within the connect
+// budget, after; with after zero, one of the transport's own bounds (a dial or TLS
+// handshake timeout the process's transport sets) lapsing in phase; or, with api set, HEY
+// not answering a blob read within the client's timeout. It is a net.Error whose Timeout is
 // true, and it is neither context.Canceled nor context.DeadlineExceeded: the caller
 // cancelled nothing and set no deadline. It names no URL.
 type storageTimeoutError struct {
-	phase storagePhase
-	kind  hopKind
-	after time.Duration
-	api   bool
+	phase   storagePhase
+	kind    hopKind
+	after   time.Duration
+	api     bool
+	connect bool
 }
 
 func (e *storageTimeoutError) Error() string {
 	switch {
 	case e.api:
 		return fmt.Sprintf("timed out: HEY did not answer within %s", e.after)
+	case e.connect:
+		return fmt.Sprintf("timed out after %s while %s", e.after, e.phase.describe(e.kind))
 	case e.after > 0:
 		return fmt.Sprintf("stalled: no bytes moved for %s while %s", e.after, e.phase.describe(e.kind))
 	}
@@ -139,7 +133,8 @@ func (e *storageTimeoutError) Temporary() bool { return true }
 // (pause/resume), so a slow source or sink is never taken for a stalled network: what it
 // times is the transport holding bytes without asking for more, or the far end not
 // answering or not sending. It runs from before the connection is made until the answer's
-// body is closed, and bounds no phase as a whole.
+// body is closed. Until the hop has a connection it is held to the connect budget, from
+// the hop's start, whatever moves; from then on it bounds no phase as a whole.
 //
 // A hop to HEY itself (a blob read's first hop, or a redirect back to HEY's origin) keeps
 // the client's timeout until the answer arrives, as every API request does, and only its
@@ -154,6 +149,8 @@ type hopWatchdog struct {
 	// the answer, and progress before then counts for nothing.
 	api      bool
 	deadline time.Duration
+	// connect is the budget a hop off HEY's origin has to get a connection; zero for none.
+	connect time.Duration
 
 	mu       sync.Mutex
 	timer    *time.Timer
@@ -164,13 +161,18 @@ type hopWatchdog struct {
 	stopped  bool
 }
 
-func startHopWatchdog(ctx context.Context, kind hopKind, stall time.Duration, api bool, deadline time.Duration) (context.Context, *hopWatchdog) {
+func startHopWatchdog(ctx context.Context, kind hopKind, stall, connect time.Duration, api bool, deadline time.Duration) (context.Context, *hopWatchdog) {
 	hop, cancel := context.WithCancelCause(ctx)
 	now := time.Now()
 	w := &hopWatchdog{parent: ctx, cancel: cancel, stall: stall, kind: kind, api: api, deadline: deadline, start: now, last: now}
+	if !api {
+		w.connect = connect
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	switch {
+	case w.connecting():
+		w.timer = time.AfterFunc(connect, w.fire)
 	case !api:
 		w.timer = time.AfterFunc(stall, w.fire)
 	case deadline > 0:
@@ -201,12 +203,27 @@ func (w *hopWatchdog) fire() {
 		w.cancel(&storageTimeoutError{phase: w.phase, kind: w.kind, after: w.deadline, api: true})
 		return
 	}
+	if w.connecting() {
+		if remaining := w.connect - time.Since(w.start); remaining > 0 {
+			w.timer.Reset(remaining)
+			return
+		}
+		w.stopped = true
+		w.cancel(&storageTimeoutError{phase: w.phase, kind: w.kind, after: w.connect, connect: true})
+		return
+	}
 	if remaining := w.stall - time.Since(w.last); remaining > 0 {
 		w.timer.Reset(remaining)
 		return
 	}
 	w.stopped = true
 	w.cancel(&storageTimeoutError{phase: w.phase, kind: w.kind, after: w.stall})
+}
+
+// connecting is whether the hop is still getting its connection under the connect budget.
+// The caller holds mu.
+func (w *hopWatchdog) connecting() bool {
+	return w.connect > 0 && w.phase == phaseConnecting
 }
 
 // progress records bytes moving. Before HEY's answer, a hop to HEY is under its deadline,
@@ -221,13 +238,15 @@ func (w *hopWatchdog) progress() {
 
 // enter records the hop reaching phase, which counts as progress. A phase it has already
 // passed is ignored. Reaching the answer moves a hop to HEY from its deadline to the stall
-// bound.
+// bound, and getting a connection moves a hop off HEY's origin from the connect budget to
+// it.
 func (w *hopWatchdog) enter(phase storagePhase) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if phase <= w.phase {
 		return
 	}
+	wasConnecting := w.connecting()
 	w.phase = phase
 	w.last = time.Now()
 	if phase >= phaseReceiving {
@@ -237,6 +256,8 @@ func (w *hopWatchdog) enter(phase storagePhase) {
 		if !w.stopped {
 			w.timer.Reset(w.stall)
 		}
+	} else if wasConnecting && !w.stopped {
+		w.timer.Reset(w.stall)
 	}
 }
 
@@ -292,6 +313,10 @@ func (w *hopWatchdog) resume(yielded bool) {
 		if w.deadline > 0 {
 			w.timer.Reset(max(w.deadline-time.Since(w.start), 0))
 		}
+		return
+	}
+	if w.connecting() {
+		w.timer.Reset(max(w.connect-time.Since(w.start), 0))
 		return
 	}
 	w.timer.Reset(max(w.stall-time.Since(w.last), 0))
@@ -394,13 +419,14 @@ type hopBoundTransport struct {
 	inner      http.RoundTripper
 	apiTimeout time.Duration
 	stall      time.Duration
+	connect    time.Duration
 	kind       hopKind
 }
 
 func (t *hopBoundTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	state := redirectStateFromContext(req.Context())
 	api := state == nil || !state.unauthenticated
-	hop, watchdog := startHopWatchdog(req.Context(), t.kind, t.stall, api, t.apiTimeout)
+	hop, watchdog := startHopWatchdog(req.Context(), t.kind, t.stall, t.connect, api, t.apiTimeout)
 	trace := &httptrace.ClientTrace{
 		GotConn:      func(httptrace.GotConnInfo) { watchdog.enter(phaseSending) },
 		WroteRequest: func(httptrace.WroteRequestInfo) { watchdog.enter(phaseAwaiting) },
@@ -425,8 +451,9 @@ func (t *hopBoundTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	resp, err := t.inner.RoundTrip(sent)
 	if err != nil {
 		bound := timedOut(hop)
-		// A bound of the transport's own (dial, TLS, proxy CONNECT) is named the same way,
-		// rather than as a deadline the caller never set. One the caller's context set is
+		// A bound of the transport's own (a dial or TLS handshake timeout the process's
+		// transport sets) is named the same way, rather than as a deadline the caller never
+		// set. One the caller's context set is
 		// the caller's.
 		if bound == nil && !api && req.Context().Err() == nil {
 			if stand, _ := classifyFailure(err); stand.timeout || errors.Is(err, context.DeadlineExceeded) {
@@ -510,6 +537,7 @@ func (c *Client) storageClient(kind hopKind) *http.Client {
 		inner:      c.httpClient.Transport,
 		apiTimeout: c.httpClient.Timeout,
 		stall:      c.storageStallLimit(),
+		connect:    c.storageConnectLimit(),
 		kind:       kind,
 	}
 	return &client
@@ -520,6 +548,13 @@ func (c *Client) storageStallLimit() time.Duration {
 		return c.storageStall
 	}
 	return storageStallTimeout
+}
+
+func (c *Client) storageConnectLimit() time.Duration {
+	if c.storageConnect > 0 {
+		return c.storageConnect
+	}
+	return storageConnectBudget
 }
 
 // bodyDelivered is how many bytes body, a hop's answer, has handed its reader; 0 for a

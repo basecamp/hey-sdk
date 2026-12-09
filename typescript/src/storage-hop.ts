@@ -129,16 +129,18 @@ export function envProxyBeyondAgent(
 
 /**
  * The proxy environment for the storage agent, made to choose as Node's fetch does: fetch
- * (undici's EnvHttpProxyAgent) sends an https request through HTTP_PROXY when no
- * HTTPS_PROXY is set, where node:https alone would go direct.
+ * (undici's EnvHttpProxyAgent) takes `https_proxy` when it is set at all, even empty,
+ * before `HTTPS_PROXY`, and sends an https request through the HTTP proxy when that
+ * leaves none, where node:https alone skips an empty `https_proxy` for `HTTPS_PROXY`
+ * and goes direct when neither is set.
  */
 export function httpsFallsBackToHttpProxy<
   E extends Record<string, string | undefined>,
 >(proxyEnv: E | undefined, secure: boolean): E | undefined {
-  if (!proxyEnv || !secure || proxyEnv.https_proxy || proxyEnv.HTTPS_PROXY)
-    return proxyEnv;
-  const fallback = proxyEnv.http_proxy || proxyEnv.HTTP_PROXY;
-  return fallback ? { ...proxyEnv, HTTPS_PROXY: fallback } : proxyEnv;
+  if (!proxyEnv || !secure) return proxyEnv;
+  if (proxyEnv.https_proxy ?? proxyEnv.HTTPS_PROXY) return proxyEnv;
+  const fallback = proxyEnv.http_proxy ?? proxyEnv.HTTP_PROXY;
+  return { ...proxyEnv, https_proxy: fallback, HTTPS_PROXY: fallback };
 }
 
 /**

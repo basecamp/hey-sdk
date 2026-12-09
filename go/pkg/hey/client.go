@@ -41,6 +41,9 @@ type clientShared struct {
 	// storageStall, when positive, replaces storageStallTimeout for the storage hops;
 	// unexported, a test seam, so tests needn't wait two minutes.
 	storageStall time.Duration
+	// storageConnect, when positive, replaces storageConnectBudget for the storage hops;
+	// unexported, a test seam, so tests needn't wait forty seconds.
+	storageConnect time.Duration
 }
 
 // Client is an HTTP client for the HEY API. A root client represents the

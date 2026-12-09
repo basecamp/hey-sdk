@@ -21,7 +21,8 @@ import (
 )
 
 // The storage hops' bounds (storage_hop.go). Every test here goes through the transports
-// NewClient builds: only the stall bound is shortened, through storageStall.
+// NewClient builds: only the stall bound and the connect budget are shortened, through
+// storageStall and storageConnect.
 
 const storageSecret = "STORAGESIGNATURE"
 
@@ -99,11 +100,12 @@ func answersSlowly(pieces int, pause time.Duration) func(net.Conn) {
 }
 
 // stallingClient is a client of the API at baseURL whose storage hops have the stall bound
-// shortened to stall.
+// and the connect budget shortened to stall.
 func stallingClient(baseURL string, stall time.Duration, opts ...ClientOption) *Client {
 	opts = append([]ClientOption{WithMaxRetries(0), WithBaseDelay(time.Millisecond), WithMaxJitter(time.Millisecond)}, opts...)
 	c := NewClient(&Config{BaseURL: baseURL}, &StaticTokenProvider{Token: "test-token"}, opts...)
 	c.storageStall = stall
+	c.storageConnect = stall
 	return c
 }
 
@@ -188,68 +190,74 @@ func (z *zeroSeeker) Seek(offset int64, whence int) (int64, error) {
 	return z.off, nil
 }
 
-func TestStorageTransportBoundsTheConnection(t *testing.T) {
-	tr, ok := newStorageTransport().(*http.Transport)
-	if !ok {
-		t.Fatalf("storage transport is %T", newStorageTransport())
-	}
-	if tr.TLSHandshakeTimeout != storageTLSHandshakeTimeout || tr.DialContext == nil {
-		t.Errorf("TLS handshake %s, dialer set %v", tr.TLSHandshakeTimeout, tr.DialContext != nil)
-	}
-	// The watchdog bounds the answer; a transport timer would race it and name no phase.
-	if tr.ResponseHeaderTimeout != 0 {
-		t.Errorf("ResponseHeaderTimeout = %s", tr.ResponseHeaderTimeout)
-	}
-	if tr.HTTP2 == nil || tr.HTTP2.WriteByteTimeout != storageStallTimeout {
-		t.Errorf("HTTP/2 write bound = %+v", tr.HTTP2)
-	}
-	if api := newDefaultTransport().(*http.Transport); api.HTTP2 != nil || api.ResponseHeaderTimeout != 0 {
-		t.Errorf("the API transport changed: HTTP2 %+v, headers %s", api.HTTP2, api.ResponseHeaderTimeout)
-	}
-}
-
-// A ResponseHeaderTimeout the process set on http.DefaultTransport would cut the storage
-// answer's two minutes short; the storage transport clears it.
-func TestStorageTransportClearsAnInheritedHeaderTimeout(t *testing.T) {
+// The storage transport is the process's own, but for one setting: an HTTP/2 connection
+// whose writes stop is closed at the stall bound, so the next hop to that host is not
+// handed it. The rest of the process's HTTP/2 configuration, and a write bound it set,
+// are kept.
+func TestStorageTransportKeepsTheProcessHTTP2Config(t *testing.T) {
 	stock, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
 		t.Skipf("http.DefaultTransport is %T", http.DefaultTransport)
 	}
-	saved := stock.ResponseHeaderTimeout
-	stock.ResponseHeaderTimeout = 30 * time.Second
-	t.Cleanup(func() { stock.ResponseHeaderTimeout = saved })
+	saved := stock.HTTP2
+	t.Cleanup(func() { stock.HTTP2 = saved })
 
-	if tr := newStorageTransport().(*http.Transport); tr.ResponseHeaderTimeout != 0 {
-		t.Errorf("ResponseHeaderTimeout = %s, inherited", tr.ResponseHeaderTimeout)
+	stock.HTTP2 = nil
+	if tr := newStorageTransport().(*http.Transport); tr.HTTP2 == nil || tr.HTTP2.WriteByteTimeout != storageStallTimeout {
+		t.Errorf("no HTTP/2 config: write bound %+v", tr.HTTP2)
 	}
-}
-
-// A dialer the process set on http.DefaultTransport is its connection policy: the storage
-// transport dials through it, held to the connect bound.
-func TestStorageTransportKeepsAnInheritedDialerUnderTheConnectBound(t *testing.T) {
-	stock, ok := http.DefaultTransport.(*http.Transport)
-	if !ok {
-		t.Skipf("http.DefaultTransport is %T", http.DefaultTransport)
-	}
-	saved := stock.DialContext
-	refused := errors.New("refused by the process's dialer")
-	var deadline time.Time
-	var dialed bool
-	stock.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
-		dialed = true
-		deadline, _ = ctx.Deadline()
-		return nil, refused
-	}
-	t.Cleanup(func() { stock.DialContext = saved })
-
+	stock.HTTP2 = &http.HTTP2Config{StrictMaxConcurrentRequests: true}
 	tr := newStorageTransport().(*http.Transport)
-	_, err := tr.DialContext(context.Background(), "tcp", "storage.example:443")
-	after := time.Now()
-	if !dialed || !errors.Is(err, refused) {
-		t.Fatalf("dialed %v, err %v: the process's dialer was not used", dialed, err)
+	if tr.HTTP2 == nil || !tr.HTTP2.StrictMaxConcurrentRequests || tr.HTTP2.WriteByteTimeout != storageStallTimeout {
+		t.Errorf("the process's HTTP/2 config was not kept: %+v", tr.HTTP2)
 	}
-	if deadline.IsZero() || deadline.Sub(after) > storageConnectTimeout {
-		t.Errorf("dial deadline %v ahead, want within %s", deadline.Sub(after), storageConnectTimeout)
+	if stock.HTTP2.WriteByteTimeout != 0 {
+		t.Errorf("http.DefaultTransport's HTTP/2 config was changed: %+v", stock.HTTP2)
+	}
+	stock.HTTP2 = &http.HTTP2Config{WriteByteTimeout: time.Second}
+	if tr := newStorageTransport().(*http.Transport); tr.HTTP2.WriteByteTimeout != time.Second {
+		t.Errorf("the process's write bound was replaced: %s", tr.HTTP2.WriteByteTimeout)
+	}
+}
+
+// A legacy Dial the process set on http.DefaultTransport, with no DialContext, is its
+// connection policy: the storage hop dials through it, and a dial that never returns is
+// held to the connect budget, which the watchdog keeps whatever dialer is installed.
+func TestUploadThroughTheProcessLegacyDialIsHeldToTheConnectBudget(t *testing.T) {
+	const budget = 300 * time.Millisecond
+	storage := newBlackHole(t, readsAndNeverAnswers)
+	storageAddr := storage.ln.Addr().String()
+	original := http.DefaultTransport
+	replaced := original.(*http.Transport).Clone()
+	release := make(chan struct{})
+	var storageDials atomic.Int32
+	replaced.DialContext = nil
+	replaced.Dial = func(network, addr string) (net.Conn, error) {
+		if addr == storageAddr {
+			storageDials.Add(1)
+			<-release
+			return nil, errors.New("released")
+		}
+		return (&net.Dialer{}).DialContext(context.Background(), network, addr)
+	}
+	http.DefaultTransport = replaced
+	t.Cleanup(func() {
+		http.DefaultTransport = original
+		close(release)
+	})
+	api := reservingServer(t, storage.url)
+
+	client := stallingClient(api.URL, time.Minute)
+	client.storageConnect = budget
+	start := time.Now()
+	_, err := client.Attachments().Upload(context.Background(), "a.txt", "", strings.NewReader("hello"))
+	elapsed := time.Since(start)
+	if storageDials.Load() == 0 {
+		t.Fatalf("the storage hop did not dial through the process's Dial: %v", err)
+	}
+	assertTimeout(t, err, true, "timed out after "+budget.String()+" while connecting to the storage service")
+	if elapsed < budget || elapsed > budget+5*time.Second {
+		t.Errorf("took %s; want the %s connect budget", elapsed, budget)
 	}
 }
 
@@ -449,22 +457,34 @@ func TestUploadSlowButProgressingStorageSucceeds(t *testing.T) {
 }
 
 // TestUploadTLSHandshakeTimeoutNamesThePhase: a host that takes the connection and never
-// speaks TLS fails at the transport's own 10 seconds, not the stall bound, as the same
-// timeout naming the phase rather than as a deadline the caller never set.
+// speaks TLS is held to the connect budget, which the watchdog keeps rather than the
+// transport, as the same timeout naming the phase rather than as a deadline the caller
+// never set. The process's own handshake bound is lifted, so only the budget can end it.
 func TestUploadTLSHandshakeTimeoutNamesThePhase(t *testing.T) {
-	if testing.Short() {
-		t.Skip("waits out the 10 s TLS handshake bound")
+	const budget = 500 * time.Millisecond
+	stock, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		t.Skipf("http.DefaultTransport is %T", http.DefaultTransport)
 	}
+	saved := stock.TLSHandshakeTimeout
+	stock.TLSHandshakeTimeout = 0
+	t.Cleanup(func() { stock.TLSHandshakeTimeout = saved })
+
 	storage := newBlackHole(t, readsAndNeverAnswers)
 	api := reservingServer(t, func() string {
 		return "https://" + storage.ln.Addr().String() + "/bucket/key?X-Amz-Signature=" + storageSecret
 	})
+	client := stallingClient(api.URL, time.Minute)
+	client.storageConnect = budget
 	start := time.Now()
-	_, err := stallingClient(api.URL, time.Minute).Attachments().Upload(context.Background(), "a.txt", "", strings.NewReader("hello"))
+	_, err := client.Attachments().Upload(context.Background(), "a.txt", "", strings.NewReader("hello"))
 	elapsed := time.Since(start)
-	assertTimeout(t, err, true, "timed out while connecting to the storage service")
-	if elapsed < storageTLSHandshakeTimeout || elapsed > storageTLSHandshakeTimeout+5*time.Second {
-		t.Errorf("took %s; want the %s TLS bound", elapsed, storageTLSHandshakeTimeout)
+	assertTimeout(t, err, true, "timed out after "+budget.String()+" while connecting to the storage service")
+	if storage.accepted.Load() == 0 {
+		t.Errorf("the storage host was never reached; the TLS handshake was not what stalled")
+	}
+	if elapsed < budget || elapsed > budget+5*time.Second {
+		t.Errorf("took %s; want the %s connect budget", elapsed, budget)
 	}
 }
 
@@ -667,28 +687,47 @@ func TestAPIRequestsKeepTheClientTimeout(t *testing.T) {
 	}
 }
 
-// slowWriter takes each write after a pause.
-type slowWriter struct {
-	pause time.Duration
-	buf   bytes.Buffer
+// gatedWriter takes each write after a pause, and closes written once its first write
+// has returned.
+type gatedWriter struct {
+	pause   time.Duration
+	buf     bytes.Buffer
+	written chan struct{}
+	once    sync.Once
 }
 
-func (w *slowWriter) Write(p []byte) (int, error) {
+func (w *gatedWriter) Write(p []byte) (int, error) {
 	time.Sleep(w.pause)
-	return w.buf.Write(p)
+	n, err := w.buf.Write(p)
+	w.once.Do(func() { close(w.written) })
+	return n, err
 }
 
 // TestBlobDownloadSlowDestinationIsNotAStall: the bound times the transport, not the
-// caller's destination.
+// caller's destination. Storage sends one byte and holds the rest until the destination
+// has taken it, which takes several stall bounds: were the clock running while the
+// destination writes, the hop would be stalled by then, and the rest would never arrive.
 func TestBlobDownloadSlowDestinationIsNotAStall(t *testing.T) {
 	const stall = 100 * time.Millisecond
-	storage := newBlackHole(t, answersSlowly(3, 0))
+	destination := &gatedWriter{pause: 3 * stall, written: make(chan struct{})}
+	storage := newBlackHole(t, func(conn net.Conn) {
+		if _, err := http.ReadRequest(bufio.NewReader(conn)); err != nil {
+			return
+		}
+		if _, err := io.WriteString(conn, "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: 3\r\n\r\nx"); err != nil {
+			return
+		}
+		select {
+		case <-destination.written:
+			_, _ = io.WriteString(conn, "yz")
+		case <-time.After(10 * time.Second):
+		}
+	})
 	api, _ := blobRedirectServer(t, storage.url)
 
-	destination := &slowWriter{pause: 3 * stall}
 	written, _, err := stallingClient(api.URL, stall).DownloadBlob(context.Background(), "/rails/active_storage/blobs/redirect/a/f.bin", destination)
-	if err != nil || written != 3 {
-		t.Fatalf("a slow destination was taken for a stall: %d, %v", written, err)
+	if err != nil || written != 3 || destination.buf.String() != "xyz" {
+		t.Fatalf("a slow destination was taken for a stall: %d bytes (%q), %v", written, destination.buf.String(), err)
 	}
 }
 
@@ -863,26 +902,17 @@ func testStorageHopBoundedUnder(t *testing.T, hooks Hooks) {
 	})
 }
 
-// dialRecorder is http.DefaultTransport replaced by one whose dialer records every address
-// it dials, as a process routing through a dialer of its own would.
-// dialRecorder records the addresses dialed through the process's dialer: by the API's
-// transport in addrs, by the storage transport in storage.
+// dialRecorder records the addresses dialed through the process's dialer, as a process
+// routing through a dialer of its own on http.DefaultTransport would.
 type dialRecorder struct {
-	mu      sync.Mutex
-	addrs   []string
-	storage []string
+	mu    sync.Mutex
+	addrs []string
 }
 
 func (d *dialRecorder) dialed(addr string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Contains(d.addrs, addr)
-}
-
-func (d *dialRecorder) dialedForStorage(addr string) bool {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return slices.Contains(d.storage, addr)
 }
 
 func replaceDefaultTransportDialer(t *testing.T) *dialRecorder {
@@ -893,11 +923,7 @@ func replaceDefaultTransportDialer(t *testing.T) *dialRecorder {
 	dialer := &net.Dialer{Timeout: 5 * time.Second}
 	replaced.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		recorder.mu.Lock()
-		if ctx.Value(storageDialKey{}) != nil {
-			recorder.storage = append(recorder.storage, addr)
-		} else {
-			recorder.addrs = append(recorder.addrs, addr)
-		}
+		recorder.addrs = append(recorder.addrs, addr)
 		recorder.mu.Unlock()
 		return dialer.DialContext(ctx, network, addr)
 	}
@@ -906,10 +932,30 @@ func replaceDefaultTransportDialer(t *testing.T) *dialRecorder {
 	return recorder
 }
 
-// Only a storage transfer goes on the storage transport. An ordinary API
-// request's hop off the origin, where the SDK follows one, keeps the transport it went on
-// before, dialer and all; the upload's PUT and a blob read's storage hop go on the storage
-// transport.
+// hostRecorder is a transport that records the host of every request it carries.
+type hostRecorder struct {
+	inner http.RoundTripper
+	mu    sync.Mutex
+	hosts []string
+}
+
+func (r *hostRecorder) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.mu.Lock()
+	r.hosts = append(r.hosts, req.URL.Host)
+	r.mu.Unlock()
+	return r.inner.RoundTrip(req)
+}
+
+func (r *hostRecorder) carried(host string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Contains(r.hosts, host)
+}
+
+// Only a storage transfer goes on the storage transport. An ordinary API request's hop
+// off the origin, where the SDK follows one, keeps the transport it went on before; the
+// upload's PUT and a blob read's storage hop go on the storage transport. Both dial
+// through the process's dialer: the storage transport is the process's transport.
 func TestOnlyStorageTransfersGoOnTheStorageTransport(t *testing.T) {
 	for name, opts := range map[string][]ClientOption{
 		"built client":   nil,
@@ -942,23 +988,37 @@ func TestOnlyStorageTransfersGoOnTheStorageTransport(t *testing.T) {
 
 			client := NewClient(&Config{BaseURL: hey.URL}, &StaticTokenProvider{Token: "test-token"},
 				append([]ClientOption{WithMaxRetries(0)}, opts...)...)
+			strip, ok := client.httpClient.Transport.(*credentialStrippingTransport)
+			if !ok || strip.storage == nil {
+				t.Fatalf("client transport is %T, with no storage transport", client.httpClient.Transport)
+			}
+			onStorage := &hostRecorder{inner: strip.storage}
+			strip.storage = onStorage
+
 			if _, err := client.Get(context.Background(), "/moved.json"); err != nil {
 				t.Fatalf("Get: %v", err)
 			}
+			if onStorage.carried(mustHost(t, elsewhere.URL)) {
+				t.Errorf("an API request's hop off the origin went on the storage transport")
+			}
 			if !recorder.dialed(mustHost(t, elsewhere.URL)) {
-				t.Errorf("an API request's hop off the origin left the transport it went on before")
+				t.Errorf("an API request's hop off the origin did not dial through the process's dialer")
 			}
 			if _, err := client.GetBlob(context.Background(), "/rails/active_storage/blobs/redirect/a/f.bin"); err != nil {
 				t.Fatalf("GetBlob: %v", err)
 			}
+			if !onStorage.carried(mustHost(t, storage.URL)) {
+				t.Errorf("a blob read's storage hop did not go on the storage transport")
+			}
+			onStorage.hosts = nil
 			if _, err := client.Attachments().Upload(context.Background(), "a.txt", "", strings.NewReader("hello")); err != nil {
 				t.Fatalf("Upload: %v", err)
 			}
-			if recorder.dialed(mustHost(t, storage.URL)) {
-				t.Errorf("a storage transfer went on the API's transport, not the storage transport")
+			if !onStorage.carried(mustHost(t, storage.URL)) {
+				t.Errorf("the upload's PUT did not go on the storage transport")
 			}
-			if !recorder.dialedForStorage(mustHost(t, storage.URL)) {
-				t.Errorf("a storage transfer did not dial through the process's dialer on the storage transport")
+			if !recorder.dialed(mustHost(t, storage.URL)) {
+				t.Errorf("a storage transfer did not dial through the process's dialer")
 			}
 		})
 	}
