@@ -116,6 +116,23 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
+     * serves membership as `spam_spotter`.
+     */
+    suspend fun joinSpamCorps(): Unit {
+        val operation = client.operation(Routes.JOIN_SPAM_CORPS, listOf())
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
+     */
+    suspend fun leaveSpamCorps(): Unit {
+        val operation = client.operation(Routes.LEAVE_SPAM_CORPS, listOf())
+        return client.sendUnit(operation)
+    }
+
+    /**
      * List the auto responder of every account the identity can reach, newest account first.
      * @param options Optional query parameters
      */

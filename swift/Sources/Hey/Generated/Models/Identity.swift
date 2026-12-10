@@ -12,6 +12,9 @@ public struct Identity: Codable, Sendable, Equatable {
     public var firstWeekDay: Int32?
     public var timeFormat: TimeFormat?
     public var undoSend: Bool?
+    /// Whether you're in the HEY Spam Corps. Its members get a Spam button in the Screener and
+    /// a way to mark everything waiting there as spam.
+    public var spamSpotter: Bool?
     public var primaryContact: Contact?
     public var allUsers: [User]?
     public var accounts: [Account]?
@@ -29,6 +32,7 @@ public struct Identity: Codable, Sendable, Equatable {
         firstWeekDay: Int32? = nil,
         timeFormat: TimeFormat? = nil,
         undoSend: Bool? = nil,
+        spamSpotter: Bool? = nil,
         primaryContact: Contact? = nil,
         allUsers: [User]? = nil,
         accounts: [Account]? = nil,
@@ -45,6 +49,7 @@ public struct Identity: Codable, Sendable, Equatable {
         self.firstWeekDay = firstWeekDay
         self.timeFormat = timeFormat
         self.undoSend = undoSend
+        self.spamSpotter = spamSpotter
         self.primaryContact = primaryContact
         self.allUsers = allUsers
         self.accounts = accounts
@@ -63,6 +68,7 @@ public struct Identity: Codable, Sendable, Equatable {
         case firstWeekDay = "first_week_day"
         case timeFormat = "time_format"
         case undoSend = "undo_send"
+        case spamSpotter = "spam_spotter"
         case primaryContact = "primary_contact"
         case allUsers = "all_users"
         case accounts

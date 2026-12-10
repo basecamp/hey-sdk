@@ -99,6 +99,19 @@ public final class IdentityService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
+    /// serves membership as `spam_spotter`.
+    public func joinSpamCorps() async throws {
+        let operation = try client.operation(Routes.joinSpamCorps, [])
+        return try await client.sendVoid(operation)
+    }
+
+    /// Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
+    public func leaveSpamCorps() async throws {
+        let operation = try client.operation(Routes.leaveSpamCorps, [])
+        return try await client.sendVoid(operation)
+    }
+
     /// List the auto responder of every account the identity can reach, newest account first.
     ///
     /// - Parameters:

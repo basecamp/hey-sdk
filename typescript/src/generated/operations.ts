@@ -3121,6 +3121,42 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "LeaveSpamCorps": {
+    "method": "DELETE",
+    "path": "/my/spam_spotter.json",
+    "parameters": [],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "JoinSpamCorps": {
+    "method": "POST",
+    "path": "/my/spam_spotter.json",
+    "parameters": [],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "UpdateAutoResponder": {
     "method": "PUT",
     "path": "/my/users/{userId}/auto_responder",
@@ -5091,6 +5127,17 @@ export class GeneratedOperations {
   /** Flip push notifications for a thread, contact or box. Returns no content. */
   toggleNotificationBell(input: OperationInput<"ToggleNotificationBell">, options?: RequestOptions): Promise<OperationResponse<"ToggleNotificationBell">> {
     return this.transport.execute("ToggleNotificationBell", input, options);
+  }
+
+  /** Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content. */
+  leaveSpamCorps(input: OperationInput<"LeaveSpamCorps"> = {}, options?: RequestOptions): Promise<OperationResponse<"LeaveSpamCorps">> {
+    return this.transport.execute("LeaveSpamCorps", input, options);
+  }
+
+  /** Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
+   * serves membership as `spam_spotter`. */
+  joinSpamCorps(input: OperationInput<"JoinSpamCorps"> = {}, options?: RequestOptions): Promise<OperationResponse<"JoinSpamCorps">> {
+    return this.transport.execute("JoinSpamCorps", input, options);
   }
 
   /** Change a user's auto responder. Only the fields sent change. Returns no content.

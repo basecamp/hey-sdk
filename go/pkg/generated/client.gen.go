@@ -1314,6 +1314,10 @@ type Identity struct {
 	PrimaryContact Contact  `json:"primary_contact,omitempty"`
 	Senders        []Sender `json:"senders,omitzero"`
 
+	// SpamSpotter Whether you're in the HEY Spam Corps. Its members get a Spam button in the Screener and
+	// a way to mark everything waiting there as spam.
+	SpamSpotter bool `json:"spam_spotter,omitempty"`
+
 	// TimeFormat How an identity reads clock times (haystack
 	// app/models/identity/preference/time_formats.rb, `enum :time_format`).
 	TimeFormat     TimeFormat `json:"time_format,omitempty"`
@@ -3139,6 +3143,8 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"DisableNotificationBell":       {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"EnableNotificationBell":        {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ToggleNotificationBell":        {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"LeaveSpamCorps":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"JoinSpamCorps":                 {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateAutoResponder":           {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetAutoResponder":              {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"RevokeToken":                   {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -4018,6 +4024,12 @@ type ClientInterface interface {
 
 	// ToggleNotificationBell request
 	ToggleNotificationBell(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LeaveSpamCorps request
+	LeaveSpamCorps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// JoinSpamCorps request
+	JoinSpamCorps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateAutoResponderWithBody request with any body
 	UpdateAutoResponderWithBody(ctx context.Context, userId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5484,6 +5496,22 @@ func (c *Client) ToggleNotificationBell(ctx context.Context, notifiableSgid stri
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewToggleNotificationBellRequest(c.Server, notifiableSgid)
 	}, false, "ToggleNotificationBell", reqEditors...)
+}
+
+// LeaveSpamCorps is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) LeaveSpamCorps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewLeaveSpamCorpsRequest(c.Server)
+	}, true, "LeaveSpamCorps", reqEditors...)
+}
+
+// JoinSpamCorps is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) JoinSpamCorps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewJoinSpamCorpsRequest(c.Server)
+	}, true, "JoinSpamCorps", reqEditors...)
 }
 
 // UpdateAutoResponderWithBody executes the UpdateAutoResponder operation.
@@ -11320,6 +11348,60 @@ func NewToggleNotificationBellRequest(server string, notifiableSgid string) (*ht
 	return req, nil
 }
 
+// NewLeaveSpamCorpsRequest generates requests for LeaveSpamCorps
+func NewLeaveSpamCorpsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/my/spam_spotter.json")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewJoinSpamCorpsRequest generates requests for JoinSpamCorps
+func NewJoinSpamCorpsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/my/spam_spotter.json")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewUpdateAutoResponderRequest calls the generic UpdateAutoResponder builder with application/json body
 func NewUpdateAutoResponderRequest(server string, userId int64, body UpdateAutoResponderJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -13630,6 +13712,8 @@ var operationMetadata = map[string]OperationMetadata{
 	"DisableNotificationBell":       {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"EnableNotificationBell":        {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ToggleNotificationBell":        {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"LeaveSpamCorps":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"JoinSpamCorps":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateAutoResponder":           {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetAutoResponder":              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"RevokeToken":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: true, NoRedirect: true},
@@ -15621,6 +15705,21 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ToggleNotificationBellWithResponse(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*ToggleNotificationBellResponse, error)
+
+	// LeaveSpamCorpsWithResponse performs a DELETE /my/spam_spotter.json (the `LeaveSpamCorps` operationId) request.
+	//
+	// Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	LeaveSpamCorpsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*LeaveSpamCorpsResponse, error)
+
+	// JoinSpamCorpsWithResponse performs a POST /my/spam_spotter.json (the `JoinSpamCorps` operationId) request.
+	//
+	// Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
+	// serves membership as `spam_spotter`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	JoinSpamCorpsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*JoinSpamCorpsResponse, error)
 
 	// UpdateAutoResponderWithBodyWithResponse performs a PUT /my/users/{userId}/auto_responder (the `UpdateAutoResponder` operationId) request,
 	// with any type of body and a specified content type.
@@ -24056,6 +24155,116 @@ func (r ToggleNotificationBellResponse) ContentType() string {
 	return ""
 }
 
+type LeaveSpamCorpsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r LeaveSpamCorpsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r LeaveSpamCorpsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r LeaveSpamCorpsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r LeaveSpamCorpsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LeaveSpamCorpsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LeaveSpamCorpsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LeaveSpamCorpsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type JoinSpamCorpsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r JoinSpamCorpsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r JoinSpamCorpsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r JoinSpamCorpsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r JoinSpamCorpsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r JoinSpamCorpsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r JoinSpamCorpsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r JoinSpamCorpsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type UpdateAutoResponderResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29601,6 +29810,33 @@ func (c *ClientWithResponses) ToggleNotificationBellWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseToggleNotificationBellResponse(rsp)
+}
+
+// LeaveSpamCorpsWithResponse performs a DELETE /my/spam_spotter.json (the `LeaveSpamCorps` operationId) request.
+//
+// Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) LeaveSpamCorpsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*LeaveSpamCorpsResponse, error) {
+	rsp, err := c.LeaveSpamCorps(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLeaveSpamCorpsResponse(rsp)
+}
+
+// JoinSpamCorpsWithResponse performs a POST /my/spam_spotter.json (the `JoinSpamCorps` operationId) request.
+//
+// Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
+// serves membership as `spam_spotter`.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) JoinSpamCorpsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*JoinSpamCorpsResponse, error) {
+	rsp, err := c.JoinSpamCorps(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseJoinSpamCorpsResponse(rsp)
 }
 
 // UpdateAutoResponderWithBodyWithResponse performs a PUT /my/users/{userId}/auto_responder (the `UpdateAutoResponder` operationId) request,
@@ -38144,6 +38380,114 @@ func ParseToggleNotificationBellResponse(rsp *http.Response) (*ToggleNotificatio
 				return nil, err
 			}
 			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseLeaveSpamCorpsResponse parses an HTTP response from a LeaveSpamCorpsWithResponse call
+func ParseLeaveSpamCorpsResponse(rsp *http.Response) (*LeaveSpamCorpsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LeaveSpamCorpsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*LeaveSpamCorpsResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseJoinSpamCorpsResponse parses an HTTP response from a JoinSpamCorpsWithResponse call
+func ParseJoinSpamCorpsResponse(rsp *http.Response) (*JoinSpamCorpsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &JoinSpamCorpsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*JoinSpamCorpsResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent

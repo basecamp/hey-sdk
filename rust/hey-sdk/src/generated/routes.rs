@@ -2413,6 +2413,54 @@ pub static HIDE_CONTACT: Route = Route {
     },
 };
 
+pub static JOIN_SPAM_CORPS: Route = Route {
+    id: "JoinSpamCorps",
+    service: "Identity",
+    method: Method::POST,
+    path: "/my/spam_spotter.json",
+    pattern: "/my/spam_spotter",
+    resource: "Identity",
+    resource_type: "identity",
+    params: &[],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LEAVE_SPAM_CORPS: Route = Route {
+    id: "LeaveSpamCorps",
+    service: "Identity",
+    method: Method::DELETE,
+    path: "/my/spam_spotter.json",
+    pattern: "/my/spam_spotter",
+    resource: "Identity",
+    resource_type: "identity",
+    params: &[],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static LIST_ADDRESSABLE_CONTACTS: Route = Route {
     id: "ListAddressableContacts",
     service: "Contacts",
@@ -4602,6 +4650,8 @@ pub static ROUTES: &[&Route] = &[
     &GET_WORKFLOW,
     &GET_WORKFLOW_STAGE,
     &HIDE_CONTACT,
+    &JOIN_SPAM_CORPS,
+    &LEAVE_SPAM_CORPS,
     &LIST_ADDRESSABLE_CONTACTS,
     &LIST_AUTO_RESPONDERS,
     &LIST_BOX_GROUPS,

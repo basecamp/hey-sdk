@@ -89,6 +89,8 @@
     "GetWorkflow",
     "GetWorkflowStage",
     "HideContact",
+    "JoinSpamCorps",
+    "LeaveSpamCorps",
     "ListAddressableContacts",
     "ListAutoResponders",
     "ListBoxGroups",

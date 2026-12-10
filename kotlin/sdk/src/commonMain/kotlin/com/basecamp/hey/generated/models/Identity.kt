@@ -27,6 +27,12 @@ data class Identity(
     val timeFormat: TimeFormat? = null,
     @SerialName("undo_send")
     val undoSend: Boolean? = null,
+    /**
+     * Whether you're in the HEY Spam Corps. Its members get a Spam button in the Screener and
+     * a way to mark everything waiting there as spam.
+     */
+    @SerialName("spam_spotter")
+    val spamSpotter: Boolean? = null,
     @SerialName("primary_contact")
     val primaryContact: Contact? = null,
     @SerialName("all_users")
