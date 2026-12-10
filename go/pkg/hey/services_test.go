@@ -4510,6 +4510,20 @@ func TestWorkflowsService_WritesWithNoContent(t *testing.T) {
 	}
 }
 
+func TestWorkflowsService_GetStageDetail(t *testing.T) {
+	client := newServiceTestClient(t, map[string]string{
+		"/workflows/%s/stages/%s.json": `{"id":5512,"name":"Applied","workflow_id":8801,"topics":[{"id":41,"name":"Offer","staging_id":9901,"emails_count":3,"creator":{"id":7,"name":"Ada"}}]}`,
+	})
+
+	stage, err := client.Workflows().GetStageDetail(context.Background(), 8801, 5512)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if stage.Name != "Applied" || len(stage.Topics) != 1 || stage.Topics[0].Creator.Name != "Ada" || stage.Topics[0].EmailsCount != 3 {
+		t.Errorf("unexpected stage %+v", stage)
+	}
+}
+
 func TestWorkflowsService_TopicWorkflows(t *testing.T) {
 	client := newServiceTestClient(t, map[string]string{
 		"/topics/%s/workflows.json": `[{"id":8801,"account_id":77,"name":"Hiring","staging_id":9901,"stage":{"id":5513,"name":"Interviewing","workflow_id":8801}}]`,

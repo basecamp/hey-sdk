@@ -112,6 +112,27 @@ func (s *WorkflowsService) GetStage(ctx context.Context, workflowID, stageID int
 	return result, err
 }
 
+// GetStageDetail reads one workflow stage and its threads as HEY answers them: each thread
+// with its creator, contacts, latest entry and counts, in the order the stage shows them.
+func (s *WorkflowsService) GetStageDetail(ctx context.Context, workflowID, stageID int64) (result *generated.WorkflowStageDetail, err error) {
+	op := OperationInfo{Service: "Workflows", Operation: "GetWorkflowStage", ResourceType: "workflow_stage", IsMutation: false, ResourceID: stageID}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().GetWorkflowStageWithResponse(ctx, workflowID, stageID)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without workflow stage %d", resp.StatusCode(), stageID))
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
 func workflowStageView(stage *generated.WorkflowStageDetail) *WorkflowStageView {
 	return &WorkflowStageView{
 		ID:   stage.Id,
