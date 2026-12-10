@@ -1,0 +1,111 @@
+[
+  {
+    "name": "Joining the Spam Corps answers 204 and reads no body",
+    "description": "My::SpamSpottersController#create answers a JSON request with 204 No Content (haystack #9829). The call sends no body and reads nothing back; membership is read from GetIdentity's spam_spotter.",
+    "operation": "JoinSpamCorps",
+    "method": "POST",
+    "path": "/my/spam_spotter.json",
+    "mockResponses": [
+      {
+        "status": 204
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/my/spam_spotter.json"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "identity",
+      "spam-corps"
+    ]
+  },
+  {
+    "name": "Leaving the Spam Corps answers 204 and reads no body",
+    "description": "My::SpamSpottersController#destroy answers a JSON request with 204 No Content (haystack #9829).",
+    "operation": "LeaveSpamCorps",
+    "method": "DELETE",
+    "path": "/my/spam_spotter.json",
+    "mockResponses": [
+      {
+        "status": 204
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "DELETE"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/my/spam_spotter.json"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "identity",
+      "spam-corps"
+    ]
+  },
+  {
+    "name": "The identity says whether you're in the Spam Corps",
+    "description": "identities/show.jbuilder serves spam_spotter (haystack #9829), the flag HEY's Screener checks before showing its Spam button. The decoded identity re-encodes it unchanged.",
+    "operation": "GetIdentity",
+    "method": "GET",
+    "path": "/identity.json",
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "id": 1,
+          "name": "David",
+          "spam_spotter": true
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "spam_spotter",
+        "expected": true
+      }
+    ],
+    "tags": [
+      "identity",
+      "spam-corps"
+    ]
+  }
+]
