@@ -63,6 +63,7 @@ class FormWritesTest {
         FormWrite("Snippets.delete", "Snippets.DeleteSnippet", see("/snippets"), listOf("/snippets/7")) { it.snippets.delete(7) },
         FormWrite("Collections.create", "Collections.CreateCollection", see("/collections"), listOf("/collections/12")) { it.collections.create(CreateCollectionParams("Kitchen")) },
         FormWrite("Collections.addTopic", "Collections.CreateTopicCollecting", see("/topics/41"), listOf("/topics/42", "/topics/41/collecting/new")) { it.collections.addTopic(41, 12) },
+        FormWrite("Collections.delete", "Collections.DeleteCollection", see("/collections"), listOf("/collections/12")) { it.collections.delete(12) },
         FormWrite("Collections.removeTopic", "Collections.DeleteTopicCollecting", see("/topics/41"), listOf("/topics/42")) { it.collections.removeTopic(41, 12) },
         FormWrite("Clips.create", "Clips.CreateClip", turboStream, listOf("/clips")) { it.clips.create(5512, "Tuesday") },
         FormWrite("Clips.delete", "Clips.DeleteClip", turboStream, listOf("/clips")) { it.clips.delete(9182) },

@@ -3524,6 +3524,13 @@ func TestCollectionsService_Create(t *testing.T) {
 	}
 }
 
+func TestCollectionsService_Delete(t *testing.T) {
+	client := newFormTestClient(t, "DELETE", "/collections/%s", nil, "/collections")
+	if err := client.Collections().Delete(context.Background(), 55); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
 func TestCollectionsService_AddAndRemoveTopic(t *testing.T) {
 	adder := newFormTestClient(t, "POST", "/topics/%s/collecting", nil, "/topics/4471829")
 	if err := adder.Collections().AddTopic(context.Background(), 4471829, 3); err != nil {

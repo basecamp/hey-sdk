@@ -569,6 +569,9 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     case "UndoBulkReplySend":
         try await client.bulkReplies.undo(bulkReplyId: path.int("bulkReplyId"))
         return .unit
+    case "DeleteCollection":
+        try await client.collections.delete(collectionId: path.int("collectionId"))
+        return .unit
     case "CreateTopicCollecting":
         try await client.collections.addTopic(topicId: path.int("topicId"), collectionId: path.int("collectionId"))
         return .unit

@@ -31,6 +31,9 @@ private let formWrites: [FormWrite] = [
         name: "Collections.create", call: { try await $0.collections.create(params: CreateCollectionParams(name: "Kitchen")) },
         successStatus: 303, success: "/collections", elsewhere: ["/collections/12"]),
     FormWrite(
+        name: "Collections.delete", call: { try await $0.collections.delete(collectionId: 12) }, successStatus: 303,
+        success: "/collections", elsewhere: ["/collections/12"]),
+    FormWrite(
         name: "Collections.addTopic", call: { try await $0.collections.addTopic(topicId: 41, collectionId: 12) }, successStatus: 303,
         success: "/topics/41", elsewhere: ["/topics/42", "/topics/41/collecting/new"]),
     FormWrite(

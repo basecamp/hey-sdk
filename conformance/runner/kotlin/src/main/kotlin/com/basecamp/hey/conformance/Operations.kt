@@ -648,6 +648,10 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
             client.bulkReplies.undo(path.int64("bulkReplyId"))
             Outcome.Unit
         }
+        "DeleteCollection" -> {
+            client.collections.delete(path.int64("collectionId"))
+            Outcome.Unit
+        }
         "CreateTopicCollecting" -> {
             client.collections.addTopic(path.int64("topicId"), path.int64("collectionId"))
             Outcome.Unit
