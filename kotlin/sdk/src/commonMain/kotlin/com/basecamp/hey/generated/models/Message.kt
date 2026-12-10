@@ -32,7 +32,18 @@ data class Message(
     @SerialName("is_reply")
     val isReply: Boolean? = null,
     val subject: String? = null,
+    /**
+     * The body as HEY's editor takes it: the sender's style sheets and the class and style on
+     * its images are dropped.
+     */
     val content: String? = null,
+    /**
+     * The body as HEY displays it, what the web's message frame holds: the sender's style
+     * sheets and the class and style on its images kept, attachment URLs needing no session.
+     * Present on GetMessage.
+     */
+    @SerialName("display_content")
+    val displayContent: String? = null,
     val addressed: Addressed? = null,
     @SerialName("show_addressed_selector")
     val showAddressedSelector: Boolean? = null,

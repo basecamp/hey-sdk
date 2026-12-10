@@ -2294,8 +2294,15 @@ pub struct Message {
     pub is_reply: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<String>,
+    /// The body as HEY's editor takes it: the sender's style sheets and the class and style on
+    /// its images are dropped.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
+    /// The body as HEY displays it, what the web's message frame holds: the sender's style
+    /// sheets and the class and style on its images kept, attachment URLs needing no session.
+    /// Present on GetMessage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_content: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub addressed: Option<Addressed>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

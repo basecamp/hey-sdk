@@ -14,7 +14,13 @@ public struct Message: Codable, Sendable, Equatable {
     public var sender: Contact?
     public var isReply: Bool?
     public var subject: String?
+    /// The body as HEY's editor takes it: the sender's style sheets and the class and style on
+    /// its images are dropped.
     public var content: String?
+    /// The body as HEY displays it, what the web's message frame holds: the sender's style
+    /// sheets and the class and style on its images kept, attachment URLs needing no session.
+    /// Present on GetMessage.
+    public var displayContent: String?
     public var addressed: Addressed?
     public var showAddressedSelector: Bool?
     /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
@@ -39,6 +45,7 @@ public struct Message: Codable, Sendable, Equatable {
         isReply: Bool? = nil,
         subject: String? = nil,
         content: String? = nil,
+        displayContent: String? = nil,
         addressed: Addressed? = nil,
         showAddressedSelector: Bool? = nil,
         scheduledDeliveryAt: Date? = nil,
@@ -57,6 +64,7 @@ public struct Message: Codable, Sendable, Equatable {
         self.isReply = isReply
         self.subject = subject
         self.content = content
+        self.displayContent = displayContent
         self.addressed = addressed
         self.showAddressedSelector = showAddressedSelector
         self.scheduledDeliveryAt = scheduledDeliveryAt
@@ -77,6 +85,7 @@ public struct Message: Codable, Sendable, Equatable {
         case isReply = "is_reply"
         case subject
         case content
+        case displayContent = "display_content"
         case addressed
         case showAddressedSelector = "show_addressed_selector"
         case scheduledDeliveryAt = "scheduled_delivery_at"
@@ -98,6 +107,7 @@ public struct Message: Codable, Sendable, Equatable {
         self.isReply = try container.decodeIfPresent(Bool.self, forKey: .isReply)
         self.subject = try container.decodeIfPresent(String.self, forKey: .subject)
         self.content = try container.decodeIfPresent(String.self, forKey: .content)
+        self.displayContent = try container.decodeIfPresent(String.self, forKey: .displayContent)
         self.addressed = try container.decodeIfPresent(Addressed.self, forKey: .addressed)
         self.showAddressedSelector = try container.decodeIfPresent(Bool.self, forKey: .showAddressedSelector)
         self.scheduledDeliveryAt = try container.decodeWireInstantIfPresent(forKey: .scheduledDeliveryAt)
@@ -119,6 +129,7 @@ public struct Message: Codable, Sendable, Equatable {
         try container.encodeIfPresent(self.isReply, forKey: .isReply)
         try container.encodeIfPresent(self.subject, forKey: .subject)
         try container.encodeIfPresent(self.content, forKey: .content)
+        try container.encodeIfPresent(self.displayContent, forKey: .displayContent)
         try container.encodeIfPresent(self.addressed, forKey: .addressed)
         try container.encodeIfPresent(self.showAddressedSelector, forKey: .showAddressedSelector)
         try container.encodeWireInstantIfPresent(self.scheduledDeliveryAt, forKey: .scheduledDeliveryAt)
