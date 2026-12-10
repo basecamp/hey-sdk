@@ -3508,6 +3508,90 @@
     ]
   },
   {
+    "name": "DeleteCollection uses /collections/{collectionId} path",
+    "description": "Verifies that DeleteCollection sends DELETE /collections/{collectionId} and takes the 204 No Content HEY answers as success",
+    "operation": "DeleteCollection",
+    "method": "DELETE",
+    "path": "/collections/{collectionId}",
+    "pathParams": {
+      "collectionId": 42
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/collections/42"
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "DELETE"
+      }
+    ],
+    "tags": [
+      "path",
+      "collections"
+    ]
+  },
+  {
+    "name": "DeleteCollection redirected to an account page is an API error, not a delete",
+    "description": "HEY's account guards answer a write for an account that needs attention with a 303 to an account page before anything is deleted. Followed, that page read as a delete. The 303 is an error carrying its status and request id, the only request sent.",
+    "operation": "DeleteCollection",
+    "method": "DELETE",
+    "path": "/collections/{collectionId}",
+    "pathParams": {
+      "collectionId": 42
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/edit",
+          "X-Request-Id": "req-collection-guard"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-collection-guard"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "collections",
+      "redirect",
+      "mutation"
+    ]
+  },
+  {
     "name": "DeleteSticky uses /stickies/{stickyId} path",
     "description": "Verifies that DeleteSticky constructs the URL path /stickies/{stickyId}",
     "operation": "DeleteSticky",

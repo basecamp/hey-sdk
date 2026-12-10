@@ -1533,6 +1533,32 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "DeleteCollection": {
+    "method": "DELETE",
+    "path": "/collections/{collectionId}",
+    "parameters": [
+      {
+        "name": "collectionId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetCollection": {
     "method": "GET",
     "path": "/collections/{collectionId}",
@@ -4631,6 +4657,15 @@ export class GeneratedOperations {
   /** List collections */
   listCollections(input: OperationInput<"ListCollections"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListCollections">> {
     return this.transport.execute("ListCollections", input, options);
+  }
+
+  /** Delete a collection. The threads in it are left alone. Returns no content.
+   *
+   * HEY's account guards answer a write for an account that needs attention with a 303 to an
+   * account page before anything is deleted; that page would read as a success, so this follows
+   * no redirect and the 3xx is an error carrying its status. */
+  deleteCollection(input: OperationInput<"DeleteCollection">, options?: RequestOptions): Promise<OperationResponse<"DeleteCollection">> {
+    return this.transport.execute("DeleteCollection", input, options);
   }
 
   /** Get a collection and one page of its active, accessible threads */

@@ -144,8 +144,8 @@ async fn filing_a_topic_names_the_collection_in_the_query_and_posts_an_empty_for
 async fn deleting_a_collection_deletes_its_path() {
     let server = MockServer::start().await;
     Mock::given(method("DELETE"))
-        .and(path("/collections/55"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/collections"))
+        .and(path("/collections/55.json"))
+        .respond_with(ResponseTemplate::new(204))
         .mount(&server)
         .await;
 
@@ -153,7 +153,7 @@ async fn deleting_a_collection_deletes_its_path() {
 
     let requests = server.received_requests().await.unwrap();
     assert_eq!(requests.len(), 1);
-    assert_eq!(requests[0].url.path(), "/collections/55");
+    assert_eq!(requests[0].url.path(), "/collections/55.json");
     assert!(requests[0].body.is_empty());
 }
 

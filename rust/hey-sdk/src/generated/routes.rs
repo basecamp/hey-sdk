@@ -792,6 +792,34 @@ pub static DELETE_CALENDAR_TODO: Route = Route {
     },
 };
 
+pub static DELETE_COLLECTION: Route = Route {
+    id: "DeleteCollection",
+    service: "Collections",
+    method: Method::DELETE,
+    path: "/collections/{collectionId}",
+    pattern: "/collections/{collectionId}",
+    resource: "Collections",
+    resource_type: "collection",
+    params: &[RouteParam {
+        name: "collectionId",
+        role: ParamRole::Recording,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static DELETE_CONTACT_AVATAR: Route = Route {
     id: "DeleteContactAvatar",
     service: "Contacts",
@@ -4515,6 +4543,7 @@ pub static ROUTES: &[&Route] = &[
     &DELETE_CALENDAR_EVENT,
     &DELETE_CALENDAR_EVENT_OCCURRENCE,
     &DELETE_CALENDAR_TODO,
+    &DELETE_COLLECTION,
     &DELETE_CONTACT_AVATAR,
     &DELETE_CONTACT_GROUP,
     &DELETE_CONTACT_NOTE,

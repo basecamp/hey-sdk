@@ -898,7 +898,14 @@ export interface paths {
         get: operations["GetCollection"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * @description Delete a collection. The threads in it are left alone. Returns no content.
+         *
+         *     HEY's account guards answer a write for an account that needs attention with a 303 to an
+         *     account page before anything is deleted; that page would read as a success, so this follows
+         *     no redirect and the 3xx is an error carrying its status.
+         */
+        delete: operations["DeleteCollection"];
         options?: never;
         head?: never;
         /** @description Rename a collection or change its summary */
@@ -8001,6 +8008,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GetCollectionResponseContent"];
                 };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeleteCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collectionId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteCollection 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description UnauthorizedError 401 response */
             401: {

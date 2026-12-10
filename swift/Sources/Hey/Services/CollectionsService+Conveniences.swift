@@ -58,17 +58,6 @@ extension CollectionsService {
         try await update(collectionId: collectionId, body: body)
     }
 
-    /// Removes a collection. The threads in it are left alone. HEY answers it with a redirect to the
-    /// collections index, `/collections`, which is the success.
-    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
-    /// account page before it runs), is an API error carrying the status and request id, and is not
-    /// followed.
-    public func delete(collectionId: Int) async throws {
-        var operation = client.form(.delete, "/collections/\(collectionId)", success: .redirectsTo("/collections"))
-        operation.info = writeInfo(service: "Collections", operation: "DeleteCollection", resourceType: "collection", resourceId: collectionId)
-        try await client.sendVoid(operation)
-    }
-
     /// Files a topic into a collection. HEY answers it with a redirect to the topic,
     /// `/topics/{topicId}`, which is the success.
     /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an

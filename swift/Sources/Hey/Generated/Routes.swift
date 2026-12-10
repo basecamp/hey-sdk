@@ -594,6 +594,28 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `DELETE /collections/{collectionId}`
+    public static let deleteCollection = Route(
+        id: "DeleteCollection",
+        service: "Collections",
+        method: .delete,
+        path: "/collections/{collectionId}",
+        pattern: "/collections/{collectionId}",
+        resource: "Collections",
+        resourceType: "collection",
+        params: [
+            RouteParam(name: "collectionId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
     /// `DELETE /contacts/{contactId}/uploaded_avatar.json`
     public static let deleteContactAvatar = Route(
         id: "DeleteContactAvatar",
@@ -3407,6 +3429,7 @@ public enum Routes {
         deleteCalendarEvent,
         deleteCalendarEventOccurrence,
         deleteCalendarTodo,
+        deleteCollection,
         deleteContactAvatar,
         deleteContactGroup,
         deleteContactNote,

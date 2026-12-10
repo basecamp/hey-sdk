@@ -528,6 +528,10 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "ListStickies" -> asJson(client.stickies.list(ListStickiesOptions(limit = query.gatedInt32("limit"))))
         "CreateSticky" -> asJson(client.stickies.create(stickyBody(body)))
         "UpdateSticky" -> asJson(client.stickies.update(path.int64("stickyId"), stickyBody(body)))
+        "DeleteCollection" -> {
+            client.collections.delete(path.int64("collectionId"))
+            Outcome.Unit
+        }
         "DeleteSticky" -> {
             client.stickies.delete(path.int64("stickyId"))
             Outcome.Unit
@@ -577,7 +581,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
     val body = case.requestBody
     return when (case.operation) {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "RenameTopic", "GetCollection", "CreateCalendarTodo" -> executeOperation(client, case)
+        "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection" -> executeOperation(client, case)
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" -> {
@@ -646,10 +650,6 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
         }
         "UndoBulkReplySend" -> {
             client.bulkReplies.undo(path.int64("bulkReplyId"))
-            Outcome.Unit
-        }
-        "DeleteCollection" -> {
-            client.collections.delete(path.int64("collectionId"))
             Outcome.Unit
         }
         "CreateTopicCollecting" -> {

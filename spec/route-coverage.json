@@ -146,6 +146,11 @@
   },
   {
     "method": "DELETE",
+    "operationId": "DeleteCollection",
+    "path": "/collections/{collectionId}"
+  },
+  {
+    "method": "DELETE",
     "operationId": "DeleteContactAvatar",
     "path": "/contacts/{contactId}/uploaded_avatar.json"
   },

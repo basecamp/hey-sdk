@@ -342,6 +342,7 @@ service HEY {
         ListCollections
         GetCollection
         UpdateCollection
+        DeleteCollection
 
         // Stickies
         ListStickies
@@ -5948,6 +5949,30 @@ structure UpdateCollectionInput {
     @httpPayload
     @required
     body: UpdateCollectionRequestContent
+}
+
+/// Delete a collection. The threads in it are left alone. Returns no content.
+///
+/// HEY's account guards answer a write for an account that needs attention with a 303 to an
+/// account page before anything is deleted; that page would read as a success, so this follows
+/// no redirect and the 3xx is an error carrying its status.
+@idempotent
+@http(method: "DELETE", uri: "/collections/{collectionId}", code: 204)
+@tags(["Collections"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteCollection {
+    input: DeleteCollectionInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteCollectionInput {
+    @httpLabel
+    @required
+    collectionId: Long
 }
 
 /// Wire format: {collection: {name, summary}}

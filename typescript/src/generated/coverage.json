@@ -30,6 +30,7 @@
     "DeleteCalendarEvent",
     "DeleteCalendarEventOccurrence",
     "DeleteCalendarTodo",
+    "DeleteCollection",
     "DeleteContactAvatar",
     "DeleteContactGroup",
     "DeleteContactNote",

@@ -235,18 +235,6 @@
       "operation": "CreateTopicCollecting"
     },
     {
-      "name": "DeleteCollection succeeds on its redirect to /collections",
-      "operation": "DeleteCollection"
-    },
-    {
-      "name": "DeleteCollection redirected to an account page is an API error",
-      "operation": "DeleteCollection"
-    },
-    {
-      "name": "DeleteCollection answered with a 200 is an API error",
-      "operation": "DeleteCollection"
-    },
-    {
       "name": "UpdateWorkflow succeeds on its redirect to /workflows/8801",
       "operation": "UpdateWorkflow"
     },
@@ -807,6 +795,14 @@
     {
       "name": "UpdateSticky uses /stickies/{stickyId} path",
       "operation": "UpdateSticky"
+    },
+    {
+      "name": "DeleteCollection uses /collections/{collectionId} path",
+      "operation": "DeleteCollection"
+    },
+    {
+      "name": "DeleteCollection redirected to an account page is an API error, not a delete",
+      "operation": "DeleteCollection"
     },
     {
       "name": "DeleteSticky uses /stickies/{stickyId} path",
