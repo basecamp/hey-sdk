@@ -2246,6 +2246,30 @@ pub static GET_TOPIC_ENTRIES: Route = Route {
     },
 };
 
+pub static GET_TOPIC_NETTINGS: Route = Route {
+    id: "GetTopicNettings",
+    service: "Topics",
+    method: Method::GET,
+    path: "/topics/nettings.json",
+    pattern: "/topics/nettings",
+    resource: "Topics",
+    resource_type: "topic",
+    params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static GET_TOPIC_PUBLICATION: Route = Route {
     id: "GetTopicPublication",
     service: "Publications",
@@ -4644,6 +4668,7 @@ pub static ROUTES: &[&Route] = &[
     &GET_TOPIC,
     &GET_TOPIC_COMMENT_AUDIENCE,
     &GET_TOPIC_ENTRIES,
+    &GET_TOPIC_NETTINGS,
     &GET_TOPIC_PUBLICATION,
     &GET_TRAILBOX,
     &GET_TRASH_TOPICS,

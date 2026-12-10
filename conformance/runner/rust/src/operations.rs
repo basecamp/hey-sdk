@@ -309,6 +309,12 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             )
             .await
         }
+        "GetTopicNettings" => {
+            let params = topics::GetTopicNettingsParams {
+                after: string_ptr_param(query, "after"),
+            };
+            json(client.topics().get_nettings(&params).await?)
+        }
         "GetTrashTopics" => {
             page(
                 client,

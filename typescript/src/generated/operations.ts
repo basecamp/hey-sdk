@@ -3827,6 +3827,31 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "GetTopicNettings": {
+    "method": "GET",
+    "path": "/topics/nettings.json",
+    "parameters": [
+      {
+        "name": "after",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetSentTopics": {
     "method": "GET",
     "path": "/topics/sent.json",
@@ -5330,6 +5355,14 @@ export class GeneratedOperations {
   /** Get all topics (everything view) */
   getEverythingTopics(input: OperationInput<"GetEverythingTopics"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetEverythingTopics">> {
     return this.transport.execute("GetEverythingTopics", input, options);
+  }
+
+  /** Get the Catch-all: threads sent to addresses on your own domain that nobody has
+   * (Topics::NettingsController#index). Only an account owner with Catch-all turned on can
+   * read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
+   * passed back as `after`. */
+  getTopicNettings(input: OperationInput<"GetTopicNettings"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetTopicNettings">> {
+    return this.transport.execute("GetTopicNettings", input, options);
   }
 
   /** Get sent topics */

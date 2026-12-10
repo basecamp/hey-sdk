@@ -1267,6 +1267,9 @@ type GetTopicCommentAudienceResponseContent = TopicCommentAudience
 // GetTopicEntriesResponseContent defines model for GetTopicEntriesResponseContent.
 type GetTopicEntriesResponseContent = []Entry
 
+// GetTopicNettingsResponseContent TopicNettingsResponse — one page of the Catch-all
+type GetTopicNettingsResponseContent = TopicNettingsResponse
+
 // GetTopicPublicationResponseContent defines model for GetTopicPublicationResponseContent.
 type GetTopicPublicationResponseContent = TopicPublication
 
@@ -1673,6 +1676,43 @@ type NavigationItem struct {
 type NavigationResponse struct {
 	Hotkeys []NavigationItem `json:"hotkeys,omitzero"`
 	Items   []NavigationItem `json:"items,omitzero"`
+}
+
+// Netting Netting — a thread the Catch-all caught, by its latest message
+type Netting struct {
+	AccountId int64 `json:"account_id"`
+
+	// Entry NettingEntry — the caught thread's latest message
+	Entry NettingEntry `json:"entry"`
+
+	// Recipient The address on your domain the message was sent to.
+	Recipient string `json:"recipient,omitempty"`
+
+	// Sender Contact — the identity of someone in HEY
+	Sender Contact `json:"sender,omitempty"`
+
+	// Topic NettingTopic — the caught thread
+	Topic NettingTopic `json:"topic"`
+}
+
+// NettingEntry NettingEntry — the caught thread's latest message
+type NettingEntry struct {
+	// CreatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	CreatedAt time.Time `json:"created_at,omitempty,omitzero"`
+	Id        int64     `json:"id"`
+	Subject   string    `json:"subject,omitempty"`
+	Summary   string    `json:"summary,omitempty"`
+}
+
+// NettingTopic NettingTopic — the caught thread
+type NettingTopic struct {
+	// ActiveAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	ActiveAt time.Time `json:"active_at,omitempty,omitzero"`
+	Id       int64     `json:"id"`
+	Name     string    `json:"name,omitempty"`
+
+	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
 }
 
 // NewBulkReplyResponseContent The reply as HEY would send it: the prefilled content and the entries it goes to.
@@ -2259,6 +2299,14 @@ type TopicNamePayload struct {
 	Name string `json:"name"`
 }
 
+// TopicNettingsResponse TopicNettingsResponse — one page of the Catch-all
+type TopicNettingsResponse struct {
+	Nettings []Netting `json:"nettings"`
+
+	// Next The cursor for the next page, or null on the last one.
+	Next *string `json:"next,omitempty"`
+}
+
 // TopicPublication defines model for TopicPublication.
 type TopicPublication struct {
 	Published bool `json:"published"`
@@ -2790,6 +2838,12 @@ type GetEverythingTopicsParams struct {
 	Page *string `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// GetTopicNettingsParams defines parameters for GetTopicNettings.
+type GetTopicNettingsParams struct {
+	// After The `next` cursor of the page before, to read the page after it.
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+}
+
 // GetSentTopicsParams defines parameters for GetSentTopics.
 type GetSentTopicsParams struct {
 	Page *string `form:"page,omitempty" json:"page,omitempty"`
@@ -3178,6 +3232,7 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"DeleteSticky":                  {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateSticky":                  {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetEverythingTopics":           {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"GetTopicNettings":              {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetSentTopics":                 {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetSpamTopics":                 {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"EmptySpam":                     {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -4162,6 +4217,9 @@ type ClientInterface interface {
 
 	// GetEverythingTopics request
 	GetEverythingTopics(ctx context.Context, params *GetEverythingTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTopicNettings request
+	GetTopicNettings(ctx context.Context, params *GetTopicNettingsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSentTopics request
 	GetSentTopics(ctx context.Context, params *GetSentTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5961,6 +6019,14 @@ func (c *Client) GetEverythingTopics(ctx context.Context, params *GetEverythingT
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetEverythingTopicsRequest(c.Server, params)
 	}, true, "GetEverythingTopics", reqEditors...)
+}
+
+// GetTopicNettings is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetTopicNettings(ctx context.Context, params *GetTopicNettingsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetTopicNettingsRequest(c.Server, params)
+	}, true, "GetTopicNettings", reqEditors...)
 }
 
 // GetSentTopics is marked as idempotent and will be retried on transient failures.
@@ -12731,6 +12797,55 @@ func NewGetEverythingTopicsRequest(server string, params *GetEverythingTopicsPar
 	return req, nil
 }
 
+// NewGetTopicNettingsRequest generates requests for GetTopicNettings
+func NewGetTopicNettingsRequest(server string, params *GetTopicNettingsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/topics/nettings.json")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "after", runtime.ParamLocationQuery, *params.After); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetSentTopicsRequest generates requests for GetSentTopics
 func NewGetSentTopicsRequest(server string, params *GetSentTopicsParams) (*http.Request, error) {
 	var err error
@@ -13748,6 +13863,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"DeleteSticky":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateSticky":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetEverythingTopics":           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"GetTopicNettings":              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetSentTopics":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetSpamTopics":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"EmptySpam":                     {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -16135,6 +16251,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetEverythingTopicsWithResponse(ctx context.Context, params *GetEverythingTopicsParams, reqEditors ...RequestEditorFn) (*GetEverythingTopicsResponse, error)
+
+	// GetTopicNettingsWithResponse performs a GET /topics/nettings.json (the `GetTopicNettings` operationId) request.
+	//
+	// Get the Catch-all: threads sent to addresses on your own domain that nobody has
+	// (Topics::NettingsController#index). Only an account owner with Catch-all turned on can
+	// read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
+	// passed back as `after`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetTopicNettingsWithResponse(ctx context.Context, params *GetTopicNettingsParams, reqEditors ...RequestEditorFn) (*GetTopicNettingsResponse, error)
 
 	// GetSentTopicsWithResponse performs a GET /topics/sent.json (the `GetSentTopics` operationId) request.
 	//
@@ -26260,6 +26386,75 @@ func (r GetEverythingTopicsResponse) ContentType() string {
 	return ""
 }
 
+type GetTopicNettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetTopicNettingsResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTopicNettingsResponse) GetJSON200() *GetTopicNettingsResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetTopicNettingsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetTopicNettingsResponse) GetJSON403() *ForbiddenErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetTopicNettingsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetTopicNettingsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTopicNettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTopicNettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTopicNettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTopicNettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSentTopicsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -30546,6 +30741,22 @@ func (c *ClientWithResponses) GetEverythingTopicsWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseGetEverythingTopicsResponse(rsp)
+}
+
+// GetTopicNettingsWithResponse performs a GET /topics/nettings.json (the `GetTopicNettings` operationId) request.
+//
+// Get the Catch-all: threads sent to addresses on your own domain that nobody has
+// (Topics::NettingsController#index). Only an account owner with Catch-all turned on can
+// read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
+// passed back as `after`.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetTopicNettingsWithResponse(ctx context.Context, params *GetTopicNettingsParams, reqEditors ...RequestEditorFn) (*GetTopicNettingsResponse, error) {
+	rsp, err := c.GetTopicNettings(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTopicNettingsResponse(rsp)
 }
 
 // GetSentTopicsWithResponse performs a GET /topics/sent.json (the `GetSentTopics` operationId) request.
@@ -40428,6 +40639,71 @@ func ParseGetEverythingTopicsResponse(rsp *http.Response) (*GetEverythingTopicsR
 				return nil, err
 			}
 			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseGetTopicNettingsResponse parses an HTTP response from a GetTopicNettingsWithResponse call
+func ParseGetTopicNettingsResponse(rsp *http.Response) (*GetTopicNettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTopicNettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetTopicNettingsResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest GetTopicNettingsResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest ForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent

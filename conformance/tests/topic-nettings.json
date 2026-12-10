@@ -1,0 +1,148 @@
+[
+  {
+    "name": "Catch-all pages by the cursor in next, passed back as after",
+    "description": "Topics::NettingsController#index pages the Catch-all by the cursor its JSON names `next`, which a client passes back in `after` (haystack 839c7dc0). There is no Link header.",
+    "operation": "GetTopicNettings",
+    "method": "GET",
+    "path": "/topics/nettings.json",
+    "queryParams": {
+      "after": "cursor-2"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "nettings": [
+            {
+              "account_id": 7,
+              "topic": {
+                "id": 501,
+                "name": "Hello",
+                "active_at": "2026-12-03T10:00:00Z",
+                "updated_at": "2026-12-03T10:00:00Z"
+              },
+              "entry": {
+                "id": 9001,
+                "created_at": "2026-12-03T10:00:00Z",
+                "subject": "Hello",
+                "summary": "Is anyone there?"
+              },
+              "sender": {
+                "id": 77,
+                "name": "Grace Hopper",
+                "email_address": "grace@example.com"
+              },
+              "recipient": "sales@example.com"
+            }
+          ],
+          "next": "cursor-3"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 200
+      },
+      {
+        "type": "requestQuery",
+        "expected": {
+          "after": "cursor-2"
+        }
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "nettings.0.recipient",
+        "expected": "sales@example.com"
+      },
+      {
+        "type": "responseBody",
+        "path": "next",
+        "expected": "cursor-3"
+      }
+    ],
+    "tags": [
+      "pagination",
+      "topics"
+    ]
+  },
+  {
+    "name": "Catch-all's last page names no next",
+    "description": "On the last page `next` is JSON null (`@page.last? ? nil : ...` in index.json.jbuilder).",
+    "operation": "GetTopicNettings",
+    "method": "GET",
+    "path": "/topics/nettings.json",
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "nettings": [],
+          "next": null
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 200
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "pagination",
+      "topics"
+    ]
+  },
+  {
+    "name": "Catch-all without Catch-all on is forbidden",
+    "description": "Only an account owner with Catch-all turned on can read it; anyone else is answered 403 (`head :forbidden` in Topics::NettingsController), not retried.",
+    "operation": "GetTopicNettings",
+    "method": "GET",
+    "path": "/topics/nettings.json",
+    "mockResponses": [
+      {
+        "status": 403,
+        "body": {}
+      },
+      {
+        "status": 200,
+        "body": {
+          "nettings": [],
+          "next": null
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "forbidden"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 403
+      }
+    ],
+    "tags": [
+      "error-mapping",
+      "topics"
+    ]
+  }
+]

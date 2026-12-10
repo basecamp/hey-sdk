@@ -2342,6 +2342,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/topics/nettings.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Get the Catch-all: threads sent to addresses on your own domain that nobody has
+         *     (Topics::NettingsController#index). Only an account owner with Catch-all turned on can
+         *     read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
+         *     passed back as `after`.
+         */
+        get: operations["GetTopicNettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/topics/sent.json": {
         parameters: {
             query?: never;
@@ -3622,6 +3644,7 @@ export interface components {
         GetSpamTopicsResponseContent: components["schemas"]["TopicListResponse"];
         GetTopicCommentAudienceResponseContent: components["schemas"]["TopicCommentAudience"];
         GetTopicEntriesResponseContent: components["schemas"]["Entry"][];
+        GetTopicNettingsResponseContent: components["schemas"]["TopicNettingsResponse"];
         GetTopicPublicationResponseContent: components["schemas"]["TopicPublication"];
         GetTopicResponseContent: components["schemas"]["Topic"];
         GetTrailboxResponseContent: components["schemas"]["BoxShowResponse"];
@@ -3926,6 +3949,44 @@ export interface components {
         NavigationResponse: {
             items?: components["schemas"]["NavigationItem"][];
             hotkeys?: components["schemas"]["NavigationItem"][];
+        };
+        /** @description Netting — a thread the Catch-all caught, by its latest message */
+        Netting: {
+            /** Format: int64 */
+            account_id: number | bigint;
+            topic: components["schemas"]["NettingTopic"];
+            entry: components["schemas"]["NettingEntry"];
+            sender?: components["schemas"]["Contact"];
+            /** @description The address on your domain the message was sent to. */
+            recipient?: string;
+        };
+        /** @description NettingEntry — the caught thread's latest message */
+        NettingEntry: {
+            /** Format: int64 */
+            id: number | bigint;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            created_at?: string;
+            subject?: string;
+            summary?: string;
+        };
+        /** @description NettingTopic — the caught thread */
+        NettingTopic: {
+            /** Format: int64 */
+            id: number | bigint;
+            name?: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            active_at?: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            updated_at?: string;
         };
         NewBulkReplyResponseContent: components["schemas"]["BulkReplyDraft"];
         NewEntryForwardResponseContent: components["schemas"]["MessageDraft"];
@@ -4520,6 +4581,12 @@ export interface components {
         };
         TopicNamePayload: {
             name: string;
+        };
+        /** @description TopicNettingsResponse — one page of the Catch-all */
+        TopicNettingsResponse: {
+            nettings: components["schemas"]["Netting"][];
+            /** @description The cursor for the next page, or null on the last one. */
+            next?: string | null;
         };
         TopicPublication: {
             published: boolean;
@@ -13473,6 +13540,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetTopicNettings: {
+        parameters: {
+            query?: {
+                /** @description The `next` cursor of the page before, to read the page after it. */
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetTopicNettings 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetTopicNettingsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */
