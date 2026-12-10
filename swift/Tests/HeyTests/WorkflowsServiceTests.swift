@@ -91,6 +91,16 @@ final class WorkflowsServiceTests: XCTestCase {
         assertJSON(hey.requests[0].body, "{}")
     }
 
+    func testAPositionHEYCannotBeSentIsRefusedBeforeSending() async throws {
+        let hey = mockHey(status(204))
+        let client = try hey.client()
+        for position in [-1, Int.max] {
+            await assertThrows(HeyError.codeUsage, try await client.workflows.moveStage(workflowId: 8801, stageId: 5512, position: position))
+            await assertThrows(HeyError.codeUsage, try await client.workflows.repositionTopic(workflowId: 8801, stageId: 5513, stagingId: 9901, position: position))
+        }
+        XCTAssertEqual(hey.requests.count, 0)
+    }
+
     func testARedirectAnsweringAWriteIsAnErrorAndIsNotFollowed() async throws {
         let hey = mockHey(status(303, nil, [("Location", "/account/billing")]))
         await assertThrows(HeyError.codeAPI, try await hey.client().workflows.delete(workflowId: 8801))

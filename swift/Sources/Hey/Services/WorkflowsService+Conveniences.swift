@@ -103,7 +103,7 @@ extension WorkflowsService {
 
     /// Moves a stage to a position among the workflow's stages, counting from 0.
     public func moveStage(workflowId: Int, stageId: Int, position: Int) async throws {
-        try await moveStage(workflowId: workflowId, body: MoveWorkflowStageRequestContent(id: stageId, position: Int32(position)))
+        try await moveStage(workflowId: workflowId, body: MoveWorkflowStageRequestContent(id: stageId, position: try workflowPosition(position, of: "stage")))
     }
 
     /// Adds a topic to a workflow, in the stage named or, without one, the first stage.
@@ -120,11 +120,19 @@ extension WorkflowsService {
     /// Moves a staged topic to a position on a stage, counting from 0. The stage may be another of
     /// the workflow's stages; `stagingId` is the thread's ``WorkflowStageTopic/stagingId``.
     public func repositionTopic(workflowId: Int, stageId: Int, stagingId: Int, position: Int) async throws {
-        try await repositionStaging(workflowId: workflowId, stageId: stageId, body: RepositionWorkflowStagingRequestContent(id: stagingId, position: Int32(position)))
+        try await repositionStaging(workflowId: workflowId, stageId: stageId, body: RepositionWorkflowStagingRequestContent(id: stagingId, position: try workflowPosition(position, of: "thread")))
     }
 
     /// Takes a topic off a workflow.
     public func unstageTopic(topicId: Int, workflowId: Int) async throws {
         try await deleteStaging(topicId: topicId, workflowId: workflowId)
     }
+}
+
+/// A position HEY can be sent: from 0 up to the largest 32-bit integer.
+private func workflowPosition(_ position: Int, of kind: String) throws -> Int32 {
+    guard position >= 0, let exact = Int32(exactly: position) else {
+        throw HeyError.usage(message: "\(kind) position \(position) is out of range")
+    }
+    return exact
 }
