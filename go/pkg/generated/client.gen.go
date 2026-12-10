@@ -610,8 +610,11 @@ type Clip struct {
 
 	// CreatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	CreatedAt time.Time `json:"created_at,omitempty,omitzero"`
-	EntryId   int64     `json:"entry_id,omitempty"`
-	Id        int64     `json:"id"`
+
+	// Creator Contact — the identity of someone in HEY
+	Creator Contact `json:"creator,omitempty"`
+	EntryId int64   `json:"entry_id,omitempty"`
+	Id      int64   `json:"id"`
 
 	// Topic The topic a clip was taken from
 	Topic ClipTopic `json:"topic,omitempty"`

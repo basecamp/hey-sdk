@@ -3127,6 +3127,7 @@ export interface components {
             updated_at?: string;
             /** Format: int64 */
             entry_id?: number | bigint;
+            creator?: components["schemas"]["Contact"];
             topic?: components["schemas"]["ClipTopic"];
         };
         /** @description The topic a clip was taken from */

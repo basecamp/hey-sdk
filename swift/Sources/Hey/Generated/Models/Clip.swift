@@ -10,6 +10,7 @@ public struct Clip: Codable, Sendable, Equatable {
     /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
     public var updatedAt: Date?
     public var entryId: Int?
+    public var creator: Contact?
     public var topic: ClipTopic?
 
     public init(
@@ -18,6 +19,7 @@ public struct Clip: Codable, Sendable, Equatable {
         createdAt: Date? = nil,
         updatedAt: Date? = nil,
         entryId: Int? = nil,
+        creator: Contact? = nil,
         topic: ClipTopic? = nil
     ) {
         self.id = id
@@ -25,6 +27,7 @@ public struct Clip: Codable, Sendable, Equatable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.entryId = entryId
+        self.creator = creator
         self.topic = topic
     }
 
@@ -34,6 +37,7 @@ public struct Clip: Codable, Sendable, Equatable {
         case createdAt = "created_at"
         case updatedAt = "updated_at"
         case entryId = "entry_id"
+        case creator
         case topic
     }
 
@@ -44,6 +48,7 @@ public struct Clip: Codable, Sendable, Equatable {
         self.createdAt = try container.decodeWireInstantIfPresent(forKey: .createdAt)
         self.updatedAt = try container.decodeWireInstantIfPresent(forKey: .updatedAt)
         self.entryId = try container.decodeIfPresent(Int.self, forKey: .entryId)
+        self.creator = try container.decodeIfPresent(Contact.self, forKey: .creator)
         self.topic = try container.decodeIfPresent(ClipTopic.self, forKey: .topic)
     }
 
@@ -54,6 +59,7 @@ public struct Clip: Codable, Sendable, Equatable {
         try container.encodeWireInstantIfPresent(self.createdAt, forKey: .createdAt)
         try container.encodeWireInstantIfPresent(self.updatedAt, forKey: .updatedAt)
         try container.encodeIfPresent(self.entryId, forKey: .entryId)
+        try container.encodeIfPresent(self.creator, forKey: .creator)
         try container.encodeIfPresent(self.topic, forKey: .topic)
     }
 }
