@@ -710,7 +710,7 @@ func TestTopicsService_TopicListPageErrors(t *testing.T) {
 
 func TestMessagesService_Get(t *testing.T) {
 	client := newServiceTestClient(t, map[string]string{
-		"/messages/%s": `{"id":1,"subject":"Test","topic_id":321,"screened_in":true}`,
+		"/messages/%s": `{"id":1,"subject":"Test","topic_id":321,"screened_in":true,"content":"<p>Hi</p>","display_content":"<style>p{color:red}</style><p>Hi</p>"}`,
 	})
 
 	result, err := client.Messages().Get(context.Background(), 1)
@@ -722,6 +722,9 @@ func TestMessagesService_Get(t *testing.T) {
 	}
 	if result.TopicId != 321 || !result.ScreenedIn {
 		t.Errorf("TopicId, ScreenedIn = %d, %v; want the 321, true HEY sent", result.TopicId, result.ScreenedIn)
+	}
+	if result.Content != "<p>Hi</p>" || result.DisplayContent != "<style>p{color:red}</style><p>Hi</p>" {
+		t.Errorf("Content, DisplayContent = %q, %q; want the editing and display bodies HEY sent", result.Content, result.DisplayContent)
 	}
 }
 

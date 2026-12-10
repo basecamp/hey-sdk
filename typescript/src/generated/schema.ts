@@ -3712,7 +3712,17 @@ export interface components {
             sender?: components["schemas"]["Contact"];
             is_reply?: boolean;
             subject?: string;
+            /**
+             * @description The body as HEY's editor takes it: the sender's style sheets and the class and style on
+             *     its images are dropped.
+             */
             content?: string;
+            /**
+             * @description The body as HEY displays it, what the web's message frame holds: the sender's style
+             *     sheets and the class and style on its images kept, attachment URLs needing no session.
+             *     Present on GetMessage.
+             */
+            display_content?: string;
             addressed?: components["schemas"]["Addressed"];
             show_addressed_selector?: boolean;
             /**
