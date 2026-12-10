@@ -1757,6 +1757,8 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 	switch tc.Operation {
 	case "RenameTopic":
 		return nil, client.Topics().Rename(ctx, getInt64Param(tc.PathParams, "topicId"), getStringParam(tc.RequestBody, "name"))
+	case "DeleteCollection":
+		return nil, client.Collections().Delete(ctx, getInt64Param(tc.PathParams, "collectionId"))
 	case "UndoSend":
 		// The entry HEY called back, as the other runners answer it: null when the redirect
 		// named none, which Go's wrapper answers as 0.

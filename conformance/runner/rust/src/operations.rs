@@ -1195,7 +1195,7 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
 
     match case.operation.as_str() {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "RenameTopic" | "GetCollection" | "CreateCalendarTodo" => {
+        "RenameTopic" | "GetCollection" | "CreateCalendarTodo" | "DeleteCollection" => {
             execute_operation(client, case).await
         }
         // The restore convenience answers the thread; Go's answers nothing, so the cases read

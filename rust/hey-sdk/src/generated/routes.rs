@@ -811,7 +811,7 @@ pub static DELETE_COLLECTION: Route = Route {
     empty_on: &[],
     lenient_success: false,
     unsigned: false,
-    no_redirect: false,
+    no_redirect: true,
     pagination: Pagination::None,
     retry: Retry {
         max: 3,

@@ -625,6 +625,7 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
     )
 
     /** `DELETE /contacts/{contactId}/uploaded_avatar.json` */

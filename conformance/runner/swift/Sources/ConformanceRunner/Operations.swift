@@ -511,7 +511,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     let body = testCase.requestBody
     switch testCase.operation {
     // Generated operations, sent through the client a HEY-layer case configures.
-    case "RenameTopic", "GetCollection", "CreateCalendarTodo": return try await executeOperation(client, testCase)
+    case "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection": return try await executeOperation(client, testCase)
     // The restore convenience answers the thread; Go's answers nothing, so the cases read only
     // whether it went through.
     case "RestoreEntry":

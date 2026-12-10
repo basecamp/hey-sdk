@@ -13,6 +13,10 @@ public struct GetCollectionOptions: Sendable, Equatable {
 public final class CollectionsService: BaseService, @unchecked Sendable {
     /// Delete a collection. The threads in it are left alone. Returns no content.
     ///
+    /// HEY's account guards answer a write for an account that needs attention with a 303 to an
+    /// account page before anything is deleted; that page would read as a success, so this follows
+    /// no redirect and the 3xx is an error carrying its status.
+    ///
     /// - Parameters:
     ///   - collectionId: The collection ID
     public func delete(collectionId: Int) async throws {

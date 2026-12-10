@@ -1555,6 +1555,7 @@ export const operationMetadata = {
         503
       ]
     },
+    "noRedirect": true,
     "actingSender": false,
     "actingUser": false
   },
@@ -4658,7 +4659,11 @@ export class GeneratedOperations {
     return this.transport.execute("ListCollections", input, options);
   }
 
-  /** Delete a collection. The threads in it are left alone. Returns no content. */
+  /** Delete a collection. The threads in it are left alone. Returns no content.
+   *
+   * HEY's account guards answer a write for an account that needs attention with a 303 to an
+   * account page before anything is deleted; that page would read as a success, so this follows
+   * no redirect and the 3xx is an error carrying its status. */
   deleteCollection(input: OperationInput<"DeleteCollection">, options?: RequestOptions): Promise<OperationResponse<"DeleteCollection">> {
     return this.transport.execute("DeleteCollection", input, options);
   }

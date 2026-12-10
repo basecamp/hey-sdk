@@ -801,6 +801,10 @@
       "operation": "DeleteCollection"
     },
     {
+      "name": "DeleteCollection redirected to an account page is an API error, not a delete",
+      "operation": "DeleteCollection"
+    },
+    {
       "name": "DeleteSticky uses /stickies/{stickyId} path",
       "operation": "DeleteSticky"
     },

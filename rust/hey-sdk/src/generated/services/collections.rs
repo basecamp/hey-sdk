@@ -29,6 +29,10 @@ impl<'a> Collections<'a> {
     }
 
     /// Delete a collection. The threads in it are left alone. Returns no content.
+    ///
+    /// HEY's account guards answer a write for an account that needs attention with a 303 to an
+    /// account page before anything is deleted; that page would read as a success, so this follows
+    /// no redirect and the 3xx is an error carrying its status.
     pub async fn delete(&self, collection_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client

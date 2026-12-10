@@ -898,7 +898,13 @@ export interface paths {
         get: operations["GetCollection"];
         put?: never;
         post?: never;
-        /** @description Delete a collection. The threads in it are left alone. Returns no content. */
+        /**
+         * @description Delete a collection. The threads in it are left alone. Returns no content.
+         *
+         *     HEY's account guards answer a write for an account that needs attention with a 303 to an
+         *     account page before anything is deleted; that page would read as a success, so this follows
+         *     no redirect and the 3xx is an error carrying its status.
+         */
         delete: operations["DeleteCollection"];
         options?: never;
         head?: never;

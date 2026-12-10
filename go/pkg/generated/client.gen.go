@@ -13562,7 +13562,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"UpdateClearance":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListClips":                     {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListCollections":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
-	"DeleteCollection":              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"DeleteCollection":              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"GetCollection":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateCollection":              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListContacts":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -14864,6 +14864,10 @@ type ClientWithResponsesInterface interface {
 	// DeleteCollectionWithResponse performs a DELETE /collections/{collectionId} (the `DeleteCollection` operationId) request.
 	//
 	// Delete a collection. The threads in it are left alone. Returns no content.
+	//
+	// HEY's account guards answer a write for an account that needs attention with a 303 to an
+	// account page before anything is deleted; that page would read as a success, so this follows
+	// no redirect and the 3xx is an error carrying its status.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	DeleteCollectionWithResponse(ctx context.Context, collectionId int64, reqEditors ...RequestEditorFn) (*DeleteCollectionResponse, error)
@@ -28374,6 +28378,10 @@ func (c *ClientWithResponses) ListCollectionsWithResponse(ctx context.Context, r
 //
 // Delete a collection. The threads in it are left alone. Returns no content.
 //
+// HEY's account guards answer a write for an account that needs attention with a 303 to an
+// account page before anything is deleted; that page would read as a success, so this follows
+// no redirect and the 3xx is an error carrying its status.
+//
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) DeleteCollectionWithResponse(ctx context.Context, collectionId int64, reqEditors ...RequestEditorFn) (*DeleteCollectionResponse, error) {
 	rsp, err := c.DeleteCollection(ctx, collectionId, reqEditors...)
@@ -34233,6 +34241,12 @@ func ParseListCollectionsResponse(rsp *http.Response) (*ListCollectionsResponse,
 
 // ParseDeleteCollectionResponse parses an HTTP response from a DeleteCollectionWithResponse call
 func ParseDeleteCollectionResponse(rsp *http.Response) (*DeleteCollectionResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &DeleteCollectionResponse{HTTPResponse: rsp}, nil
+	}
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	received := rsp.Body
 	defer func() { _ = received.Close() }()

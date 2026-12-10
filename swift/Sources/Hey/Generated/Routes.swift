@@ -612,7 +612,8 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
     )
 
     /// `DELETE /contacts/{contactId}/uploaded_avatar.json`

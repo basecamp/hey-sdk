@@ -254,6 +254,7 @@ it("reads x-hey-unsigned and x-hey-no-redirect into route metadata, not the oper
   const writesReadByTheirRedirect = [
     "CreateMessage",
     "CreateReply",
+    "DeleteCollection",
     "MarkEntrySpam",
     "RenameTopic",
     "RestoreEntry",

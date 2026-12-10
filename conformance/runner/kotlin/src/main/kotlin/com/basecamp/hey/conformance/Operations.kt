@@ -581,7 +581,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
     val body = case.requestBody
     return when (case.operation) {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "RenameTopic", "GetCollection", "CreateCalendarTodo" -> executeOperation(client, case)
+        "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection" -> executeOperation(client, case)
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" -> {

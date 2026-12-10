@@ -529,7 +529,7 @@
     "DeleteCollection": {
       "destructive": true,
       "idempotent": true,
-      "no_redirect": false,
+      "no_redirect": true,
       "open_world": false,
       "readonly": false,
       "retry": {
