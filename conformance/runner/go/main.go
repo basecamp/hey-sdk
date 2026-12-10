@@ -1853,6 +1853,8 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.Snippets().Create(ctx, getStringParam(tc.RequestBody, "name"), getStringParam(tc.RequestBody, "content"))
 	case "UndoBulkReplySend":
 		return nil, client.BulkReplies().Undo(ctx, getInt64Param(tc.PathParams, "bulkReplyId"))
+	case "DeleteCollection":
+		return nil, client.Collections().Delete(ctx, getInt64Param(tc.PathParams, "collectionId"))
 	case "CreateTopicCollecting":
 		return nil, client.Collections().AddTopic(ctx, getInt64Param(tc.PathParams, "topicId"), getInt64Param(tc.PathParams, "collectionId"))
 	case "UpdateWorkflow":

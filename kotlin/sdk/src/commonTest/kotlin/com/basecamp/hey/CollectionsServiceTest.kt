@@ -46,6 +46,18 @@ class CollectionsServiceTest {
     }
 
     @Test
+    fun aCollectionIsDeletedByItsPath() = runTest {
+        val hey = mockHey(status(302, headers = mapOf("Location" to "/collections")))
+        val log = OperationLog()
+        hey.client { hooks = log }.collections.delete(55)
+        val request = hey.requests.single()
+        assertEquals("DELETE", request.method)
+        assertEquals("/collections/55", request.path)
+        assertEquals("", request.body)
+        assertEquals(listOf("Collections.DeleteCollection:collection:true:55"), log.started)
+    }
+
+    @Test
     fun aTopicIsFiledIntoAndTakenOutOfACollectionByTheQuery() = runTest {
         val hey = mockHey(status(302, headers = mapOf("Location" to "/topics/4471829")), status(302, headers = mapOf("Location" to "/topics/4471829")))
         val log = OperationLog()

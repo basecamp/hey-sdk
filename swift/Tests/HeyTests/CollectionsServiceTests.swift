@@ -32,6 +32,17 @@ final class CollectionsServiceTests: XCTestCase {
         XCTAssertTrue(collection["summary"] == nil || collection["summary"] is NSNull, "an empty summary is no summary, and is left as it was")
     }
 
+    func testACollectionIsDeletedByItsPath() async throws {
+        let hey = mockHey(status(302, nil, [("Location", "/collections")]))
+        let log = OperationLog()
+        try await hey.client(hooks: log).collections.delete(collectionId: 55)
+        XCTAssertEqual(hey.requests.count, 1)
+        XCTAssertEqual(hey.requests[0].method, "DELETE")
+        XCTAssertEqual(hey.requests[0].path, "/collections/55")
+        XCTAssertEqual(hey.requests[0].body, "")
+        XCTAssertEqual(log.started, ["Collections.DeleteCollection:collection:true:55"])
+    }
+
     func testATopicIsFiledIntoAndTakenOutOfACollectionByTheQuery() async throws {
         let hey = mockHey(status(302, nil, [("Location", "/topics/4471829")]), status(302, nil, [("Location", "/topics/4471829")]))
         let log = OperationLog()

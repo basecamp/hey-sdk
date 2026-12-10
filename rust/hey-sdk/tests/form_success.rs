@@ -96,6 +96,14 @@ fn form_writes() -> Vec<FormWrite> {
             refusals_only: false,
         },
         FormWrite {
+            name: "Collections.delete",
+            call: call!(|c| c.collections().delete(12).await),
+            success_status: 303,
+            success: Some("/collections"),
+            elsewhere: &["/collections/12"],
+            refusals_only: false,
+        },
+        FormWrite {
             name: "Collections.add_topic",
             call: call!(|c| c.collections().add_topic(41, 12).await),
             success_status: 303,

@@ -81,6 +81,26 @@ impl Collections<'_> {
         self.update(collection_id, &body).await
     }
 
+    /// Removes a collection. The threads in it are left alone. HEY answers with a redirect to
+    /// the collections index, `/collections`, which is the success. Any other redirect or 2xx, a
+    /// redirect anywhere else included (HEY's account guards send a write to an account page
+    /// before it runs), is an API error carrying the status and request id, and is not followed.
+    pub async fn delete(&self, collection_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client()
+            .form(Method::DELETE, &format!("/collections/{collection_id}"))?;
+        operation.info(write_info(
+            "Collections",
+            "DeleteCollection",
+            "collection",
+            Some(collection_id),
+        ));
+        self.client()
+            .submit_form(operation, &FormSuccess::redirects_to(&["/collections"]))
+            .await
+            .map(|_| ())
+    }
+
     /// Files a topic into a collection. HEY answers with a redirect to the topic,
     /// `/topics/{topic_id}`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
     /// write to an account page before it runs), is an API error carrying the status and
