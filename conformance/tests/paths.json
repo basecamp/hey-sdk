@@ -4262,6 +4262,210 @@
     ]
   },
   {
+    "name": "UpdateWorkflow uses /workflows/{workflowId} path",
+    "description": "Verifies that UpdateWorkflow sends PATCH /workflows/{workflowId} and takes the 204 No Content HEY answers as success",
+    "operation": "UpdateWorkflow",
+    "method": "PATCH",
+    "path": "/workflows/{workflowId}",
+    "pathParams": {
+      "workflowId": 8801
+    },
+    "requestBody": {
+      "name": "Hiring"
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/workflows/8801"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "path",
+      "workflows",
+      "writes"
+    ]
+  },
+  {
+    "name": "UpdateWorkflow redirected to an account page is an API error, not a rename",
+    "description": "HEY's account guards answer a write for an account that needs attention with a 303 to an account page before the action runs. Followed, that page read as a rename. The 303 is an error carrying its status and request id, the only request sent.",
+    "operation": "UpdateWorkflow",
+    "method": "PATCH",
+    "path": "/workflows/{workflowId}",
+    "pathParams": {
+      "workflowId": 8801
+    },
+    "requestBody": {
+      "name": "Hiring"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/edit",
+          "X-Request-Id": "req-workflow-guard"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-workflow-guard"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "path",
+      "workflows",
+      "writes",
+      "redirect"
+    ]
+  },
+  {
+    "name": "UpdateWorkflowStage uses /workflows/{workflowId}/stages/{stageId} path",
+    "description": "Verifies that UpdateWorkflowStage sends PATCH /workflows/{workflowId}/stages/{stageId} and takes the 204 No Content HEY answers as success",
+    "operation": "UpdateWorkflowStage",
+    "method": "PATCH",
+    "path": "/workflows/{workflowId}/stages/{stageId}",
+    "pathParams": {
+      "workflowId": 8801,
+      "stageId": 5512
+    },
+    "requestBody": {
+      "name": "Applied"
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/workflows/8801/stages/5512"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "path",
+      "workflows",
+      "writes"
+    ]
+  },
+  {
+    "name": "CreateWorkflowStage uses /workflows/{workflowId}/stages path",
+    "description": "Verifies that CreateWorkflowStage sends POST /workflows/{workflowId}/stages and reads the stage HEY answers with 201 Created",
+    "operation": "CreateWorkflowStage",
+    "method": "POST",
+    "path": "/workflows/{workflowId}/stages",
+    "pathParams": {
+      "workflowId": 8801
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 201,
+        "body": {
+          "id": 5514,
+          "name": "Untitled",
+          "workflow_id": 8801
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/workflows/8801/stages"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "path",
+      "workflows",
+      "writes"
+    ]
+  },
+  {
+    "name": "DeleteWorkflowStaging uses the topic workflow stagings path",
+    "description": "Verifies that DeleteWorkflowStaging takes a topic off its workflow through the staging resource and takes the 204 No Content HEY answers as success",
+    "operation": "DeleteWorkflowStaging",
+    "method": "DELETE",
+    "path": "/topics/{topicId}/workflows/{workflowId}/stagings",
+    "pathParams": {
+      "topicId": 4471829,
+      "workflowId": 8801
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/topics/4471829/workflows/8801/stagings"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "DELETE"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "path",
+      "workflows",
+      "writes"
+    ]
+  },
+  {
     "name": "ListTimeTracks uses /calendar/time_tracks.json path",
     "description": "Verifies that ListTimeTracks constructs the URL path /calendar/time_tracks.json",
     "operation": "ListTimeTracks",

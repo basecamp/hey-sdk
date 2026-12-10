@@ -3300,11 +3300,6 @@
     "reason": "phase-2: topic unseen"
   },
   {
-    "method": "GET",
-    "path": "/topics/{topic_id}/workflows",
-    "reason": "phase-2: topic workflows"
-  },
-  {
     "method": "POST",
     "path": "/topics/{topic_id}/workflows",
     "reason": "phase-2: topic workflows"
@@ -3315,74 +3310,19 @@
     "reason": "phase-2: topic workflows"
   },
   {
-    "method": "DELETE",
-    "path": "/topics/{topic_id}/workflows/{workflow_id}/stagings",
-    "reason": "phase-2: topic workflows"
-  },
-  {
     "method": "PUT",
     "path": "/topics/{topic_id}/workflows/{workflow_id}/stagings",
     "reason": "phase-2: topic workflows"
   },
   {
-    "method": "DELETE",
-    "path": "/workflows/{id}",
-    "reason": "phase-2: workflow CRUD"
-  },
-  {
-    "method": "PATCH",
-    "path": "/workflows/{id}",
-    "reason": "phase-2: workflow CRUD"
-  },
-  {
     "method": "PUT",
     "path": "/workflows/{id}",
     "reason": "phase-2: workflow CRUD"
   },
   {
-    "method": "GET",
-    "path": "/workflows",
-    "reason": "phase-2: workflow listing"
-  },
-  {
-    "method": "POST",
-    "path": "/workflows",
-    "reason": "phase-2: workflow listing"
-  },
-  {
-    "method": "POST",
-    "path": "/workflows/{workflow_id}/stage_moves",
-    "reason": "phase-2: workflow stage moves"
-  },
-  {
-    "method": "POST",
-    "path": "/workflows/{workflow_id}/stages",
-    "reason": "phase-2: workflow stages"
-  },
-  {
-    "method": "DELETE",
-    "path": "/workflows/{workflow_id}/stages/{id}",
-    "reason": "phase-2: workflow stages"
-  },
-  {
-    "method": "PATCH",
-    "path": "/workflows/{workflow_id}/stages/{id}",
-    "reason": "phase-2: workflow stages"
-  },
-  {
     "method": "PUT",
     "path": "/workflows/{workflow_id}/stages/{id}",
     "reason": "phase-2: workflow stages"
-  },
-  {
-    "method": "POST",
-    "path": "/workflows/{workflow_id}/stages/{stage_id}/staging_moves",
-    "reason": "phase-2: workflow staging moves"
-  },
-  {
-    "method": "DELETE",
-    "path": "/workflows/{workflow_id}/stages/{stage_id}/stagings/destroy_all",
-    "reason": "phase-2: workflow stagings"
   },
   {
     "method": "GET",

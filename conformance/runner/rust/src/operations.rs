@@ -580,6 +580,54 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 .create_staging(
                     int64_param(path, "topicId"),
                     int64_param(path, "workflowId"),
+                    &models::CreateWorkflowStagingRequestContent::default(),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "UpdateWorkflow" => {
+            let request = models::UpdateWorkflowRequestContent {
+                workflow: models::WorkflowParams {
+                    name: string_param(body, "name"),
+                },
+            };
+            client
+                .workflows()
+                .update(int64_param(path, "workflowId"), &request)
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "UpdateWorkflowStage" => {
+            let request = models::UpdateWorkflowStageRequestContent {
+                workflow_stage: models::WorkflowStageParams {
+                    name: string_param(body, "name"),
+                },
+            };
+            client
+                .workflows()
+                .update_stage(
+                    int64_param(path, "workflowId"),
+                    int64_param(path, "stageId"),
+                    &request,
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "CreateWorkflowStage" => json(
+            client
+                .workflows()
+                .create_stage(
+                    int64_param(path, "workflowId"),
+                    &models::CreateWorkflowStageRequestContent::default(),
+                )
+                .await?,
+        ),
+        "DeleteWorkflowStaging" => {
+            client
+                .workflows()
+                .delete_staging(
+                    int64_param(path, "topicId"),
+                    int64_param(path, "workflowId"),
                 )
                 .await?;
             Ok(Outcome::Unit)
@@ -1209,7 +1257,7 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
 
     match case.operation.as_str() {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "RenameTopic" | "GetCollection" | "CreateCalendarTodo" | "DeleteCollection" => {
+        "RenameTopic" | "GetCollection" | "CreateCalendarTodo" | "DeleteCollection" | "UpdateWorkflow" => {
             execute_operation(client, case).await
         }
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
@@ -1257,41 +1305,6 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
                     int64_param(path, "topicId"),
                     int64_param(path, "collectionId"),
                 )
-                .await?;
-            Ok(Outcome::Unit)
-        }
-        "UpdateWorkflow" => {
-            client
-                .workflows()
-                .update(int64_param(path, "workflowId"), &string_param(body, "name"))
-                .await?;
-            Ok(Outcome::Unit)
-        }
-        "UpdateWorkflowStage" => {
-            client
-                .workflows()
-                .update_stage(
-                    int64_param(path, "workflowId"),
-                    int64_param(path, "stageId"),
-                    &string_param(body, "name"),
-                )
-                .await?;
-            Ok(Outcome::Unit)
-        }
-        "DeleteWorkflowStaging" => {
-            client
-                .workflows()
-                .unstage_topic(
-                    int64_param(path, "topicId"),
-                    int64_param(path, "workflowId"),
-                )
-                .await?;
-            Ok(Outcome::Unit)
-        }
-        "CreateWorkflowStage" => {
-            client
-                .workflows()
-                .create_stage(int64_param(path, "workflowId"))
                 .await?;
             Ok(Outcome::Unit)
         }

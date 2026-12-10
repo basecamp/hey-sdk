@@ -955,6 +955,28 @@ type CreateTopicCommentRequestContent struct {
 // CreateTopicCommentResponseContent Entry — a message entry within a topic
 type CreateTopicCommentResponseContent = Entry
 
+// CreateWorkflowRequestContent Wire format: {account_id, workflow: {name}}
+type CreateWorkflowRequestContent struct {
+	AccountId int64          `json:"account_id,omitempty"`
+	Workflow  WorkflowParams `json:"workflow"`
+}
+
+// CreateWorkflowResponseContent Workflow — email workflow/label
+type CreateWorkflowResponseContent = Workflow
+
+// CreateWorkflowStageRequestContent Wire format: {workflow_stage: {name}}, all optional.
+type CreateWorkflowStageRequestContent struct {
+	WorkflowStage *OptionalWorkflowStageParams `json:"workflow_stage,omitempty"`
+}
+
+// CreateWorkflowStageResponseContent A workflow stage and the threads on it, as GetWorkflowStage answers it.
+type CreateWorkflowStageResponseContent = WorkflowStageDetail
+
+// CreateWorkflowStagingRequestContent Wire format: {workflow_staging: {workflow_stage_id}}, all optional.
+type CreateWorkflowStagingRequestContent struct {
+	WorkflowStaging *OptionalWorkflowStagingPayload `json:"workflow_staging,omitempty"`
+}
+
 // DefaultSenderParams defines model for DefaultSenderParams.
 type DefaultSenderParams struct {
 	// ContactId One of the identity's sender contacts, or null for the last used address.
@@ -1448,6 +1470,12 @@ type ListTimeTrackCategoriesResponseContent = []TimeTrackCategory
 // filed under.
 type ListTimeTracksResponseContent = TrackedTime
 
+// ListTopicWorkflowsResponseContent defines model for ListTopicWorkflowsResponseContent.
+type ListTopicWorkflowsResponseContent = []TopicWorkflow
+
+// ListWorkflowsResponseContent defines model for ListWorkflowsResponseContent.
+type ListWorkflowsResponseContent = []Workflow
+
 // MarkPostingsRequestContent defines model for MarkPostingsRequestContent.
 type MarkPostingsRequestContent struct {
 	PostingIds []int64 `json:"posting_ids"`
@@ -1630,6 +1658,12 @@ type MoveTopicRequestContent struct {
 	BoxId int64 `json:"box_id"`
 }
 
+// MoveWorkflowStageRequestContent Wire format: {id, position}, id being the stage's.
+type MoveWorkflowStageRequestContent struct {
+	Id       int64 `json:"id"`
+	Position int32 `json:"position"`
+}
+
 // MoveWorkflowStagingRequestContent defines model for MoveWorkflowStagingRequestContent.
 type MoveWorkflowStagingRequestContent struct {
 	WorkflowStaging WorkflowStagingPayload `json:"workflow_staging"`
@@ -1796,6 +1830,17 @@ type OAuthTooManyRequestsErrorResponseContent struct {
 type OAuthUnauthorizedErrorResponseContent struct {
 	Error            string `json:"error"`
 	ErrorDescription string `json:"error_description,omitempty"`
+}
+
+// OptionalWorkflowStageParams defines model for OptionalWorkflowStageParams.
+type OptionalWorkflowStageParams struct {
+	Name string `json:"name,omitempty"`
+}
+
+// OptionalWorkflowStagingPayload defines model for OptionalWorkflowStagingPayload.
+type OptionalWorkflowStagingPayload struct {
+	// WorkflowStageId The stage to add the topic to. It must be one of the workflow's stages.
+	WorkflowStageId int64 `json:"workflow_stage_id,omitempty"`
 }
 
 // Organizer Organizer — calendar event organizer
@@ -2031,6 +2076,12 @@ type RenameTopicRequestContent struct {
 type ReplyMessagePayload struct {
 	Content string `json:"content"`
 	Subject string `json:"subject,omitempty"`
+}
+
+// RepositionWorkflowStagingRequestContent Wire format: {id, position}, id being the staging's (StagedTopic.staging_id).
+type RepositionWorkflowStagingRequestContent struct {
+	Id       int64 `json:"id"`
+	Position int32 `json:"position"`
 }
 
 // RevealContactResponseContent Contact — the identity of someone in HEY
@@ -2315,6 +2366,24 @@ type TopicPublication struct {
 	Url string `json:"url,omitempty"`
 }
 
+// TopicWorkflow A workflow a topic is on, with the staging that puts it there and its stage.
+type TopicWorkflow struct {
+	AccountId int64  `json:"account_id,omitempty"`
+	AppUrl    string `json:"app_url,omitempty"`
+
+	// CreatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	CreatedAt time.Time `json:"created_at,omitempty,omitzero"`
+	Id        int64     `json:"id"`
+	Name      string    `json:"name,omitempty"`
+
+	// Stage A workflow stage and the threads on it, as GetWorkflowStage answers it.
+	Stage     WorkflowStageDetail `json:"stage"`
+	StagingId int64               `json:"staging_id"`
+
+	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
+}
+
 // TrackedTime The tracked-time index: a page of completed tracks, and every category they can be
 // filed under.
 type TrackedTime struct {
@@ -2508,6 +2577,16 @@ type UpdateUndoSendRequestContent struct {
 	UndoSendEnabled bool `json:"undo_send_enabled"`
 }
 
+// UpdateWorkflowRequestContent Wire format: {workflow: {name}}
+type UpdateWorkflowRequestContent struct {
+	Workflow WorkflowParams `json:"workflow"`
+}
+
+// UpdateWorkflowStageRequestContent Wire format: {workflow_stage: {name}}
+type UpdateWorkflowStageRequestContent struct {
+	WorkflowStage WorkflowStageParams `json:"workflow_stage"`
+}
+
 // UpdatesChannel UpdatesChannel — streaming channel for a box
 type UpdatesChannel struct {
 	SignedStreamName string `json:"signed_stream_name,omitempty"`
@@ -2527,7 +2606,9 @@ type User struct {
 
 // Workflow Workflow — email workflow/label
 type Workflow struct {
-	AppUrl string `json:"app_url,omitempty"`
+	// AccountId The account the workflow belongs to.
+	AccountId int64  `json:"account_id,omitempty"`
+	AppUrl    string `json:"app_url,omitempty"`
 
 	// CreatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	CreatedAt time.Time `json:"created_at,omitempty,omitzero"`
@@ -2539,6 +2620,11 @@ type Workflow struct {
 
 	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
+}
+
+// WorkflowParams defines model for WorkflowParams.
+type WorkflowParams struct {
+	Name string `json:"name"`
 }
 
 // WorkflowStage defines model for WorkflowStage.
@@ -2562,6 +2648,11 @@ type WorkflowStageDetail struct {
 	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	UpdatedAt  time.Time `json:"updated_at,omitempty,omitzero"`
 	WorkflowId int64     `json:"workflow_id,omitempty"`
+}
+
+// WorkflowStageParams defines model for WorkflowStageParams.
+type WorkflowStageParams struct {
+	Name string `json:"name"`
 }
 
 // WorkflowStagingPayload defines model for WorkflowStagingPayload.
@@ -3028,6 +3119,27 @@ type MoveTopicJSONRequestBody = MoveTopicRequestContent
 // MoveWorkflowStagingJSONRequestBody defines body for MoveWorkflowStaging for application/json ContentType.
 type MoveWorkflowStagingJSONRequestBody = MoveWorkflowStagingRequestContent
 
+// CreateWorkflowStagingJSONRequestBody defines body for CreateWorkflowStaging for application/json ContentType.
+type CreateWorkflowStagingJSONRequestBody = CreateWorkflowStagingRequestContent
+
+// CreateWorkflowJSONRequestBody defines body for CreateWorkflow for application/json ContentType.
+type CreateWorkflowJSONRequestBody = CreateWorkflowRequestContent
+
+// UpdateWorkflowJSONRequestBody defines body for UpdateWorkflow for application/json ContentType.
+type UpdateWorkflowJSONRequestBody = UpdateWorkflowRequestContent
+
+// MoveWorkflowStageJSONRequestBody defines body for MoveWorkflowStage for application/json ContentType.
+type MoveWorkflowStageJSONRequestBody = MoveWorkflowStageRequestContent
+
+// CreateWorkflowStageJSONRequestBody defines body for CreateWorkflowStage for application/json ContentType.
+type CreateWorkflowStageJSONRequestBody = CreateWorkflowStageRequestContent
+
+// UpdateWorkflowStageJSONRequestBody defines body for UpdateWorkflowStage for application/json ContentType.
+type UpdateWorkflowStageJSONRequestBody = UpdateWorkflowStageRequestContent
+
+// RepositionWorkflowStagingJSONRequestBody defines body for RepositionWorkflowStaging for application/json ContentType.
+type RepositionWorkflowStagingJSONRequestBody = RepositionWorkflowStagingRequestContent
+
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
 
@@ -3249,8 +3361,16 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"MarkTopicHam":                  {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"TrashTopic":                    {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UndoTopicSend":                 {MaxAttempts: 1, RetryableStatuses: []int{}, BaseDelay: 1000 * time.Millisecond},
+	"ListTopicWorkflows":            {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"DeleteWorkflowStaging":         {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"ListWorkflows":                 {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"DeleteWorkflow":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetWorkflow":                   {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"UpdateWorkflow":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"DeleteWorkflowStage":           {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetWorkflowStage":              {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"UpdateWorkflowStage":           {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"ClearWorkflowStage":            {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 }
 
 // Client which conforms to the OpenAPI3 specification for this service.
@@ -4275,19 +4395,69 @@ type ClientInterface interface {
 	// UndoTopicSend request
 	UndoTopicSend(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListTopicWorkflows request
+	ListTopicWorkflows(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWorkflowStaging request
+	DeleteWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// MoveWorkflowStagingWithBody request with any body
 	MoveWorkflowStagingWithBody(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	MoveWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, body MoveWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateWorkflowStaging request
-	CreateWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// CreateWorkflowStagingWithBody request with any body
+	CreateWorkflowStagingWithBody(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, body CreateWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWorkflows request
+	ListWorkflows(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWorkflowWithBody request with any body
+	CreateWorkflowWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateWorkflow(ctx context.Context, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWorkflow request
+	DeleteWorkflow(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorkflow request
 	GetWorkflow(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateWorkflowWithBody request with any body
+	UpdateWorkflowWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateWorkflow(ctx context.Context, workflowId int64, body UpdateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveWorkflowStageWithBody request with any body
+	MoveWorkflowStageWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	MoveWorkflowStage(ctx context.Context, workflowId int64, body MoveWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWorkflowStageWithBody request with any body
+	CreateWorkflowStageWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateWorkflowStage(ctx context.Context, workflowId int64, body CreateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWorkflowStage request
+	DeleteWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetWorkflowStage request
 	GetWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWorkflowStageWithBody request with any body
+	UpdateWorkflowStageWithBody(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateWorkflowStage(ctx context.Context, workflowId int64, stageId int64, body UpdateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RepositionWorkflowStagingWithBody request with any body
+	RepositionWorkflowStagingWithBody(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	RepositionWorkflowStaging(ctx context.Context, workflowId int64, stageId int64, body RepositionWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClearWorkflowStage request
+	ClearWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // DeleteExtenzion is marked as idempotent and will be retried on transient failures.
@@ -6190,7 +6360,23 @@ func (c *Client) UndoTopicSend(ctx context.Context, topicId int64, reqEditors ..
 	}, false, "UndoTopicSend", reqEditors...)
 }
 
-// MoveWorkflowStagingWithBody executes the MoveWorkflowStaging operation.
+// ListTopicWorkflows is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) ListTopicWorkflows(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewListTopicWorkflowsRequest(c.Server, topicId)
+	}, true, "ListTopicWorkflows", reqEditors...)
+}
+
+// DeleteWorkflowStaging is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DeleteWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDeleteWorkflowStagingRequest(c.Server, topicId, workflowId)
+	}, true, "DeleteWorkflowStaging", reqEditors...)
+}
+
+// MoveWorkflowStagingWithBody is marked as idempotent and will be retried on transient failures.
 
 func (c *Client) MoveWorkflowStagingWithBody(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
@@ -6200,21 +6386,67 @@ func (c *Client) MoveWorkflowStagingWithBody(ctx context.Context, topicId int64,
 			return nil, err
 		}
 		return NewMoveWorkflowStagingRequestWithBody(c.Server, topicId, workflowId, contentType, body)
-	}, false, "MoveWorkflowStaging", reqEditors...)
+	}, true, "MoveWorkflowStaging", reqEditors...)
 }
 
 func (c *Client) MoveWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, body MoveWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMoveWorkflowStagingRequest(c.Server, topicId, workflowId, body)
-	}, false, "MoveWorkflowStaging", reqEditors...)
+	}, true, "MoveWorkflowStaging", reqEditors...)
 }
 
-// CreateWorkflowStaging executes the CreateWorkflowStaging operation.
+// CreateWorkflowStagingWithBody executes the CreateWorkflowStaging operation.
 
-func (c *Client) CreateWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) CreateWorkflowStagingWithBody(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
-		return NewCreateWorkflowStagingRequest(c.Server, topicId, workflowId)
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewCreateWorkflowStagingRequestWithBody(c.Server, topicId, workflowId, contentType, body)
 	}, false, "CreateWorkflowStaging", reqEditors...)
+}
+
+func (c *Client) CreateWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, body CreateWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewCreateWorkflowStagingRequest(c.Server, topicId, workflowId, body)
+	}, false, "CreateWorkflowStaging", reqEditors...)
+}
+
+// ListWorkflows is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) ListWorkflows(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewListWorkflowsRequest(c.Server)
+	}, true, "ListWorkflows", reqEditors...)
+}
+
+// CreateWorkflowWithBody executes the CreateWorkflow operation.
+
+func (c *Client) CreateWorkflowWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewCreateWorkflowRequestWithBody(c.Server, contentType, body)
+	}, false, "CreateWorkflow", reqEditors...)
+}
+
+func (c *Client) CreateWorkflow(ctx context.Context, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewCreateWorkflowRequest(c.Server, body)
+	}, false, "CreateWorkflow", reqEditors...)
+}
+
+// DeleteWorkflow is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DeleteWorkflow(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDeleteWorkflowRequest(c.Server, workflowId)
+	}, true, "DeleteWorkflow", reqEditors...)
 }
 
 // GetWorkflow is marked as idempotent and will be retried on transient failures.
@@ -6225,12 +6457,123 @@ func (c *Client) GetWorkflow(ctx context.Context, workflowId int64, reqEditors .
 	}, true, "GetWorkflow", reqEditors...)
 }
 
+// UpdateWorkflowWithBody is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) UpdateWorkflowWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewUpdateWorkflowRequestWithBody(c.Server, workflowId, contentType, body)
+	}, true, "UpdateWorkflow", reqEditors...)
+}
+
+func (c *Client) UpdateWorkflow(ctx context.Context, workflowId int64, body UpdateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewUpdateWorkflowRequest(c.Server, workflowId, body)
+	}, true, "UpdateWorkflow", reqEditors...)
+}
+
+// MoveWorkflowStageWithBody is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) MoveWorkflowStageWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewMoveWorkflowStageRequestWithBody(c.Server, workflowId, contentType, body)
+	}, true, "MoveWorkflowStage", reqEditors...)
+}
+
+func (c *Client) MoveWorkflowStage(ctx context.Context, workflowId int64, body MoveWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewMoveWorkflowStageRequest(c.Server, workflowId, body)
+	}, true, "MoveWorkflowStage", reqEditors...)
+}
+
+// CreateWorkflowStageWithBody executes the CreateWorkflowStage operation.
+
+func (c *Client) CreateWorkflowStageWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewCreateWorkflowStageRequestWithBody(c.Server, workflowId, contentType, body)
+	}, false, "CreateWorkflowStage", reqEditors...)
+}
+
+func (c *Client) CreateWorkflowStage(ctx context.Context, workflowId int64, body CreateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewCreateWorkflowStageRequest(c.Server, workflowId, body)
+	}, false, "CreateWorkflowStage", reqEditors...)
+}
+
+// DeleteWorkflowStage is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DeleteWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDeleteWorkflowStageRequest(c.Server, workflowId, stageId)
+	}, true, "DeleteWorkflowStage", reqEditors...)
+}
+
 // GetWorkflowStage is marked as idempotent and will be retried on transient failures.
 
 func (c *Client) GetWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetWorkflowStageRequest(c.Server, workflowId, stageId)
 	}, true, "GetWorkflowStage", reqEditors...)
+}
+
+// UpdateWorkflowStageWithBody is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) UpdateWorkflowStageWithBody(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewUpdateWorkflowStageRequestWithBody(c.Server, workflowId, stageId, contentType, body)
+	}, true, "UpdateWorkflowStage", reqEditors...)
+}
+
+func (c *Client) UpdateWorkflowStage(ctx context.Context, workflowId int64, stageId int64, body UpdateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewUpdateWorkflowStageRequest(c.Server, workflowId, stageId, body)
+	}, true, "UpdateWorkflowStage", reqEditors...)
+}
+
+// RepositionWorkflowStagingWithBody is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) RepositionWorkflowStagingWithBody(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewRepositionWorkflowStagingRequestWithBody(c.Server, workflowId, stageId, contentType, body)
+	}, true, "RepositionWorkflowStaging", reqEditors...)
+}
+
+func (c *Client) RepositionWorkflowStaging(ctx context.Context, workflowId int64, stageId int64, body RepositionWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewRepositionWorkflowStagingRequest(c.Server, workflowId, stageId, body)
+	}, true, "RepositionWorkflowStaging", reqEditors...)
+}
+
+// ClearWorkflowStage is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) ClearWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewClearWorkflowStageRequest(c.Server, workflowId, stageId)
+	}, true, "ClearWorkflowStage", reqEditors...)
 }
 
 // NewDeleteExtenzionRequest generates requests for DeleteExtenzion
@@ -13504,6 +13847,81 @@ func NewUndoTopicSendRequest(server string, topicId int64) (*http.Request, error
 	return req, nil
 }
 
+// NewListTopicWorkflowsRequest generates requests for ListTopicWorkflows
+func NewListTopicWorkflowsRequest(server string, topicId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "topicId", runtime.ParamLocationPath, topicId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/topics/%s/workflows", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteWorkflowStagingRequest generates requests for DeleteWorkflowStaging
+func NewDeleteWorkflowStagingRequest(server string, topicId int64, workflowId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "topicId", runtime.ParamLocationPath, topicId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "workflowId", runtime.ParamLocationPath, workflowId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/topics/%s/workflows/%s/stagings", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewMoveWorkflowStagingRequest calls the generic MoveWorkflowStaging builder with application/json body
 func NewMoveWorkflowStagingRequest(server string, topicId int64, workflowId int64, body MoveWorkflowStagingJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -13558,8 +13976,19 @@ func NewMoveWorkflowStagingRequestWithBody(server string, topicId int64, workflo
 	return req, nil
 }
 
-// NewCreateWorkflowStagingRequest generates requests for CreateWorkflowStaging
-func NewCreateWorkflowStagingRequest(server string, topicId int64, workflowId int64) (*http.Request, error) {
+// NewCreateWorkflowStagingRequest calls the generic CreateWorkflowStaging builder with application/json body
+func NewCreateWorkflowStagingRequest(server string, topicId int64, workflowId int64, body CreateWorkflowStagingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateWorkflowStagingRequestWithBody(server, topicId, workflowId, "application/json", bodyReader)
+}
+
+// NewCreateWorkflowStagingRequestWithBody generates requests for CreateWorkflowStaging with any type of body
+func NewCreateWorkflowStagingRequestWithBody(server string, topicId int64, workflowId int64, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -13591,7 +14020,110 @@ func NewCreateWorkflowStagingRequest(server string, topicId int64, workflowId in
 		return nil, err
 	}
 
-	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListWorkflowsRequest generates requests for ListWorkflows
+func NewListWorkflowsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/workflows")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateWorkflowRequest calls the generic CreateWorkflow builder with application/json body
+func NewCreateWorkflowRequest(server string, body CreateWorkflowJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateWorkflowRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateWorkflowRequestWithBody generates requests for CreateWorkflow with any type of body
+func NewCreateWorkflowRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/workflows")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteWorkflowRequest generates requests for DeleteWorkflow
+func NewDeleteWorkflowRequest(server string, workflowId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "workflowId", runtime.ParamLocationPath, workflowId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/workflows/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -13633,6 +14165,188 @@ func NewGetWorkflowRequest(server string, workflowId int64) (*http.Request, erro
 	return req, nil
 }
 
+// NewUpdateWorkflowRequest calls the generic UpdateWorkflow builder with application/json body
+func NewUpdateWorkflowRequest(server string, workflowId int64, body UpdateWorkflowJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateWorkflowRequestWithBody(server, workflowId, "application/json", bodyReader)
+}
+
+// NewUpdateWorkflowRequestWithBody generates requests for UpdateWorkflow with any type of body
+func NewUpdateWorkflowRequestWithBody(server string, workflowId int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "workflowId", runtime.ParamLocationPath, workflowId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/workflows/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMoveWorkflowStageRequest calls the generic MoveWorkflowStage builder with application/json body
+func NewMoveWorkflowStageRequest(server string, workflowId int64, body MoveWorkflowStageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveWorkflowStageRequestWithBody(server, workflowId, "application/json", bodyReader)
+}
+
+// NewMoveWorkflowStageRequestWithBody generates requests for MoveWorkflowStage with any type of body
+func NewMoveWorkflowStageRequestWithBody(server string, workflowId int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "workflowId", runtime.ParamLocationPath, workflowId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/workflows/%s/stage_moves", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCreateWorkflowStageRequest calls the generic CreateWorkflowStage builder with application/json body
+func NewCreateWorkflowStageRequest(server string, workflowId int64, body CreateWorkflowStageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateWorkflowStageRequestWithBody(server, workflowId, "application/json", bodyReader)
+}
+
+// NewCreateWorkflowStageRequestWithBody generates requests for CreateWorkflowStage with any type of body
+func NewCreateWorkflowStageRequestWithBody(server string, workflowId int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "workflowId", runtime.ParamLocationPath, workflowId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/workflows/%s/stages", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteWorkflowStageRequest generates requests for DeleteWorkflowStage
+func NewDeleteWorkflowStageRequest(server string, workflowId int64, stageId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "workflowId", runtime.ParamLocationPath, workflowId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "stageId", runtime.ParamLocationPath, stageId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/workflows/%s/stages/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetWorkflowStageRequest generates requests for GetWorkflowStage
 func NewGetWorkflowStageRequest(server string, workflowId int64, stageId int64) (*http.Request, error) {
 	var err error
@@ -13667,6 +14381,155 @@ func NewGetWorkflowStageRequest(server string, workflowId int64, stageId int64) 
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateWorkflowStageRequest calls the generic UpdateWorkflowStage builder with application/json body
+func NewUpdateWorkflowStageRequest(server string, workflowId int64, stageId int64, body UpdateWorkflowStageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateWorkflowStageRequestWithBody(server, workflowId, stageId, "application/json", bodyReader)
+}
+
+// NewUpdateWorkflowStageRequestWithBody generates requests for UpdateWorkflowStage with any type of body
+func NewUpdateWorkflowStageRequestWithBody(server string, workflowId int64, stageId int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "workflowId", runtime.ParamLocationPath, workflowId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "stageId", runtime.ParamLocationPath, stageId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/workflows/%s/stages/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRepositionWorkflowStagingRequest calls the generic RepositionWorkflowStaging builder with application/json body
+func NewRepositionWorkflowStagingRequest(server string, workflowId int64, stageId int64, body RepositionWorkflowStagingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRepositionWorkflowStagingRequestWithBody(server, workflowId, stageId, "application/json", bodyReader)
+}
+
+// NewRepositionWorkflowStagingRequestWithBody generates requests for RepositionWorkflowStaging with any type of body
+func NewRepositionWorkflowStagingRequestWithBody(server string, workflowId int64, stageId int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "workflowId", runtime.ParamLocationPath, workflowId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "stageId", runtime.ParamLocationPath, stageId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/workflows/%s/stages/%s/staging_moves", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewClearWorkflowStageRequest generates requests for ClearWorkflowStage
+func NewClearWorkflowStageRequest(server string, workflowId int64, stageId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "workflowId", runtime.ParamLocationPath, workflowId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "stageId", runtime.ParamLocationPath, stageId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/workflows/%s/stages/%s/stagings/destroy_all", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -13880,10 +14743,22 @@ var operationMetadata = map[string]OperationMetadata{
 	"MarkTopicHam":                  {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"TrashTopic":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UndoTopicSend":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
-	"MoveWorkflowStaging":           {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
-	"CreateWorkflowStaging":         {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"ListTopicWorkflows":            {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"DeleteWorkflowStaging":         {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"MoveWorkflowStaging":           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"CreateWorkflowStaging":         {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"ListWorkflows":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"CreateWorkflow":                {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"DeleteWorkflow":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"GetWorkflow":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"UpdateWorkflow":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"MoveWorkflowStage":             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"CreateWorkflowStage":           {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"DeleteWorkflowStage":           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"GetWorkflowStage":              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"UpdateWorkflowStage":           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"RepositionWorkflowStaging":     {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"ClearWorkflowStage":            {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 }
 
 // GetOperationMetadata returns metadata for the given operation ID.
@@ -16461,6 +17336,20 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	UndoTopicSendWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*UndoTopicSendResponse, error)
 
+	// ListTopicWorkflowsWithResponse performs a GET /topics/{topicId}/workflows (the `ListTopicWorkflows` operationId) request.
+	//
+	// The workflows a topic is on, most recently added first, each with the stage the topic is on.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListTopicWorkflowsWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*ListTopicWorkflowsResponse, error)
+
+	// DeleteWorkflowStagingWithResponse performs a DELETE /topics/{topicId}/workflows/{workflowId}/stagings (the `DeleteWorkflowStaging` operationId) request.
+	//
+	// Take a topic off a workflow. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, reqEditors ...RequestEditorFn) (*DeleteWorkflowStagingResponse, error)
+
 	// MoveWorkflowStagingWithBodyWithResponse performs a PATCH /topics/{topicId}/workflows/{workflowId}/stagings (the `MoveWorkflowStaging` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -16475,12 +17364,55 @@ type ClientWithResponsesInterface interface {
 	// Move a staged topic to a workflow stage.
 	MoveWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, body MoveWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveWorkflowStagingResponse, error)
 
-	// CreateWorkflowStagingWithResponse performs a POST /topics/{topicId}/workflows/{workflowId}/stagings (the `CreateWorkflowStaging` operationId) request.
+	// CreateWorkflowStagingWithBodyWithResponse performs a POST /topics/{topicId}/workflows/{workflowId}/stagings (the `CreateWorkflowStaging` operationId) request,
+	// with any type of body and a specified content type.
 	//
-	// Add a topic to a workflow. HEY places it in the first stage.
+	// Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
+	// topic already in the workflow leaves it where it is.
 	//
 	// Returns a wrapper object for the known response body format(s).
-	CreateWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, reqEditors ...RequestEditorFn) (*CreateWorkflowStagingResponse, error)
+	CreateWorkflowStagingWithBodyWithResponse(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowStagingResponse, error)
+
+	// CreateWorkflowStagingWithResponse performs a POST /topics/{topicId}/workflows/{workflowId}/stagings (the `CreateWorkflowStaging` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
+	// topic already in the workflow leaves it where it is.
+	CreateWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, body CreateWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowStagingResponse, error)
+
+	// ListWorkflowsWithResponse performs a GET /workflows (the `ListWorkflows` operationId) request.
+	//
+	// The workflows on every account you can reach, alphabetically. Each carries its account_id.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListWorkflowsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWorkflowsResponse, error)
+
+	// CreateWorkflowWithBodyWithResponse performs a POST /workflows (the `CreateWorkflow` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Create a workflow with one Untitled stage. Without an account_id, HEY uses your first account.
+	//
+	// HEY's account guards answer a write for an account that needs attention with a 303 to an
+	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateWorkflowWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowResponse, error)
+
+	// CreateWorkflowWithResponse performs a POST /workflows (the `CreateWorkflow` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Create a workflow with one Untitled stage. Without an account_id, HEY uses your first account.
+	//
+	// HEY's account guards answer a write for an account that needs attention with a 303 to an
+	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	CreateWorkflowWithResponse(ctx context.Context, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowResponse, error)
+
+	// DeleteWorkflowWithResponse performs a DELETE /workflows/{workflowId} (the `DeleteWorkflow` operationId) request.
+	//
+	// Delete a workflow and its stages. The threads on it are left alone. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteWorkflowWithResponse(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*DeleteWorkflowResponse, error)
 
 	// GetWorkflowWithResponse performs a GET /workflows/{workflowId} (the `GetWorkflow` operationId) request.
 	//
@@ -16489,12 +17421,99 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	GetWorkflowWithResponse(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*GetWorkflowResponse, error)
 
+	// UpdateWorkflowWithBodyWithResponse performs a PATCH /workflows/{workflowId} (the `UpdateWorkflow` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Rename a workflow. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	UpdateWorkflowWithBodyWithResponse(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowResponse, error)
+
+	// UpdateWorkflowWithResponse performs a PATCH /workflows/{workflowId} (the `UpdateWorkflow` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Rename a workflow. Returns no content.
+	UpdateWorkflowWithResponse(ctx context.Context, workflowId int64, body UpdateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowResponse, error)
+
+	// MoveWorkflowStageWithBodyWithResponse performs a POST /workflows/{workflowId}/stage_moves (the `MoveWorkflowStage` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	MoveWorkflowStageWithBodyWithResponse(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveWorkflowStageResponse, error)
+
+	// MoveWorkflowStageWithResponse performs a POST /workflows/{workflowId}/stage_moves (the `MoveWorkflowStage` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+	MoveWorkflowStageWithResponse(ctx context.Context, workflowId int64, body MoveWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveWorkflowStageResponse, error)
+
+	// CreateWorkflowStageWithBodyWithResponse performs a POST /workflows/{workflowId}/stages (the `CreateWorkflowStage` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateWorkflowStageWithBodyWithResponse(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowStageResponse, error)
+
+	// CreateWorkflowStageWithResponse performs a POST /workflows/{workflowId}/stages (the `CreateWorkflowStage` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+	CreateWorkflowStageWithResponse(ctx context.Context, workflowId int64, body CreateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowStageResponse, error)
+
+	// DeleteWorkflowStageWithResponse performs a DELETE /workflows/{workflowId}/stages/{stageId} (the `DeleteWorkflowStage` operationId) request.
+	//
+	// Delete a workflow stage. The threads on it leave the workflow. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*DeleteWorkflowStageResponse, error)
+
 	// GetWorkflowStageWithResponse performs a GET /workflows/{workflowId}/stages/{stageId} (the `GetWorkflowStage` operationId) request.
 	//
 	// A workflow stage and the threads on it, in the order the stage shows them.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*GetWorkflowStageResponse, error)
+
+	// UpdateWorkflowStageWithBodyWithResponse performs a PATCH /workflows/{workflowId}/stages/{stageId} (the `UpdateWorkflowStage` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Rename a workflow stage. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	UpdateWorkflowStageWithBodyWithResponse(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowStageResponse, error)
+
+	// UpdateWorkflowStageWithResponse performs a PATCH /workflows/{workflowId}/stages/{stageId} (the `UpdateWorkflowStage` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Rename a workflow stage. Returns no content.
+	UpdateWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, body UpdateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowStageResponse, error)
+
+	// RepositionWorkflowStagingWithBodyWithResponse performs a POST /workflows/{workflowId}/stages/{stageId}/staging_moves (the `RepositionWorkflowStaging` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Move a staged topic to a position on a stage, counting from 0. The stage may be another
+	// of the workflow's stages. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	RepositionWorkflowStagingWithBodyWithResponse(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RepositionWorkflowStagingResponse, error)
+
+	// RepositionWorkflowStagingWithResponse performs a POST /workflows/{workflowId}/stages/{stageId}/staging_moves (the `RepositionWorkflowStaging` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Move a staged topic to a position on a stage, counting from 0. The stage may be another
+	// of the workflow's stages. Returns no content.
+	RepositionWorkflowStagingWithResponse(ctx context.Context, workflowId int64, stageId int64, body RepositionWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*RepositionWorkflowStagingResponse, error)
+
+	// ClearWorkflowStageWithResponse performs a DELETE /workflows/{workflowId}/stages/{stageId}/stagings/destroy_all (the `ClearWorkflowStage` operationId) request.
+	//
+	// Take every thread you can reach off a workflow stage. Threads you can't reach stay.
+	// Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ClearWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*ClearWorkflowStageResponse, error)
 }
 
 type DeleteExtenzionResponse struct {
@@ -27510,6 +28529,137 @@ func (r UndoTopicSendResponse) ContentType() string {
 	return ""
 }
 
+type ListTopicWorkflowsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListTopicWorkflowsResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTopicWorkflowsResponse) GetJSON200() *ListTopicWorkflowsResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListTopicWorkflowsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListTopicWorkflowsResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListTopicWorkflowsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListTopicWorkflowsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTopicWorkflowsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTopicWorkflowsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTopicWorkflowsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTopicWorkflowsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteWorkflowStagingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteWorkflowStagingResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteWorkflowStagingResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteWorkflowStagingResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteWorkflowStagingResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWorkflowStagingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWorkflowStagingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWorkflowStagingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWorkflowStagingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type MoveWorkflowStagingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -27662,6 +28812,206 @@ func (r CreateWorkflowStagingResponse) ContentType() string {
 	return ""
 }
 
+type ListWorkflowsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListWorkflowsResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWorkflowsResponse) GetJSON200() *ListWorkflowsResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListWorkflowsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListWorkflowsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListWorkflowsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWorkflowsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWorkflowsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWorkflowsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWorkflowsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateWorkflowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CreateWorkflowResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateWorkflowResponse) GetJSON201() *CreateWorkflowResponseContent {
+	return r.JSON201
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateWorkflowResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateWorkflowResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateWorkflowResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CreateWorkflowResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateWorkflowResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateWorkflowResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateWorkflowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateWorkflowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateWorkflowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteWorkflowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteWorkflowResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteWorkflowResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteWorkflowResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteWorkflowResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWorkflowResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWorkflowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWorkflowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWorkflowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetWorkflowResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -27731,6 +29081,275 @@ func (r GetWorkflowResponse) ContentType() string {
 	return ""
 }
 
+type UpdateWorkflowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateWorkflowResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateWorkflowResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r UpdateWorkflowResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r UpdateWorkflowResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UpdateWorkflowResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateWorkflowResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateWorkflowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateWorkflowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateWorkflowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveWorkflowStageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r MoveWorkflowStageResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MoveWorkflowStageResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r MoveWorkflowStageResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r MoveWorkflowStageResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveWorkflowStageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveWorkflowStageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveWorkflowStageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveWorkflowStageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateWorkflowStageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CreateWorkflowStageResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateWorkflowStageResponse) GetJSON201() *CreateWorkflowStageResponseContent {
+	return r.JSON201
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateWorkflowStageResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateWorkflowStageResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateWorkflowStageResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CreateWorkflowStageResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateWorkflowStageResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateWorkflowStageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateWorkflowStageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateWorkflowStageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateWorkflowStageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteWorkflowStageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteWorkflowStageResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteWorkflowStageResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteWorkflowStageResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteWorkflowStageResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWorkflowStageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWorkflowStageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWorkflowStageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWorkflowStageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetWorkflowStageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -27794,6 +29413,199 @@ func (r GetWorkflowStageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetWorkflowStageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateWorkflowStageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateWorkflowStageResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateWorkflowStageResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r UpdateWorkflowStageResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r UpdateWorkflowStageResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UpdateWorkflowStageResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateWorkflowStageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateWorkflowStageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateWorkflowStageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateWorkflowStageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RepositionWorkflowStagingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RepositionWorkflowStagingResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RepositionWorkflowStagingResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r RepositionWorkflowStagingResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RepositionWorkflowStagingResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RepositionWorkflowStagingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RepositionWorkflowStagingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RepositionWorkflowStagingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RepositionWorkflowStagingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ClearWorkflowStageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ClearWorkflowStageResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ClearWorkflowStageResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ClearWorkflowStageResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ClearWorkflowStageResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ClearWorkflowStageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClearWorkflowStageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClearWorkflowStageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClearWorkflowStageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31072,6 +32884,32 @@ func (c *ClientWithResponses) UndoTopicSendWithResponse(ctx context.Context, top
 	return ParseUndoTopicSendResponse(rsp)
 }
 
+// ListTopicWorkflowsWithResponse performs a GET /topics/{topicId}/workflows (the `ListTopicWorkflows` operationId) request.
+//
+// The workflows a topic is on, most recently added first, each with the stage the topic is on.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListTopicWorkflowsWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*ListTopicWorkflowsResponse, error) {
+	rsp, err := c.ListTopicWorkflows(ctx, topicId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTopicWorkflowsResponse(rsp)
+}
+
+// DeleteWorkflowStagingWithResponse performs a DELETE /topics/{topicId}/workflows/{workflowId}/stagings (the `DeleteWorkflowStaging` operationId) request.
+//
+// Take a topic off a workflow. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, reqEditors ...RequestEditorFn) (*DeleteWorkflowStagingResponse, error) {
+	rsp, err := c.DeleteWorkflowStaging(ctx, topicId, workflowId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWorkflowStagingResponse(rsp)
+}
+
 // MoveWorkflowStagingWithBodyWithResponse performs a PATCH /topics/{topicId}/workflows/{workflowId}/stagings (the `MoveWorkflowStaging` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -31098,17 +32936,90 @@ func (c *ClientWithResponses) MoveWorkflowStagingWithResponse(ctx context.Contex
 	return ParseMoveWorkflowStagingResponse(rsp)
 }
 
-// CreateWorkflowStagingWithResponse performs a POST /topics/{topicId}/workflows/{workflowId}/stagings (the `CreateWorkflowStaging` operationId) request.
+// CreateWorkflowStagingWithBodyWithResponse performs a POST /topics/{topicId}/workflows/{workflowId}/stagings (the `CreateWorkflowStaging` operationId) request,
+// with any type of body and a specified content type.
 //
-// Add a topic to a workflow. HEY places it in the first stage.
+// Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
+// topic already in the workflow leaves it where it is.
 //
 // Returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) CreateWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, reqEditors ...RequestEditorFn) (*CreateWorkflowStagingResponse, error) {
-	rsp, err := c.CreateWorkflowStaging(ctx, topicId, workflowId, reqEditors...)
+func (c *ClientWithResponses) CreateWorkflowStagingWithBodyWithResponse(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowStagingResponse, error) {
+	rsp, err := c.CreateWorkflowStagingWithBody(ctx, topicId, workflowId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseCreateWorkflowStagingResponse(rsp)
+}
+
+// CreateWorkflowStagingWithResponse performs a POST /topics/{topicId}/workflows/{workflowId}/stagings (the `CreateWorkflowStaging` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
+// topic already in the workflow leaves it where it is.
+func (c *ClientWithResponses) CreateWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, body CreateWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowStagingResponse, error) {
+	rsp, err := c.CreateWorkflowStaging(ctx, topicId, workflowId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkflowStagingResponse(rsp)
+}
+
+// ListWorkflowsWithResponse performs a GET /workflows (the `ListWorkflows` operationId) request.
+//
+// The workflows on every account you can reach, alphabetically. Each carries its account_id.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListWorkflowsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWorkflowsResponse, error) {
+	rsp, err := c.ListWorkflows(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWorkflowsResponse(rsp)
+}
+
+// CreateWorkflowWithBodyWithResponse performs a POST /workflows (the `CreateWorkflow` operationId) request,
+// with any type of body and a specified content type.
+//
+// Create a workflow with one Untitled stage. Without an account_id, HEY uses your first account.
+//
+// HEY's account guards answer a write for an account that needs attention with a 303 to an
+// account page; this follows no redirect, so the 3xx is an error carrying its status.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateWorkflowWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowResponse, error) {
+	rsp, err := c.CreateWorkflowWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkflowResponse(rsp)
+}
+
+// CreateWorkflowWithResponse performs a POST /workflows (the `CreateWorkflow` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Create a workflow with one Untitled stage. Without an account_id, HEY uses your first account.
+//
+// HEY's account guards answer a write for an account that needs attention with a 303 to an
+// account page; this follows no redirect, so the 3xx is an error carrying its status.
+func (c *ClientWithResponses) CreateWorkflowWithResponse(ctx context.Context, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowResponse, error) {
+	rsp, err := c.CreateWorkflow(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkflowResponse(rsp)
+}
+
+// DeleteWorkflowWithResponse performs a DELETE /workflows/{workflowId} (the `DeleteWorkflow` operationId) request.
+//
+// Delete a workflow and its stages. The threads on it are left alone. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteWorkflowWithResponse(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*DeleteWorkflowResponse, error) {
+	rsp, err := c.DeleteWorkflow(ctx, workflowId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWorkflowResponse(rsp)
 }
 
 // GetWorkflowWithResponse performs a GET /workflows/{workflowId} (the `GetWorkflow` operationId) request.
@@ -31124,6 +33035,97 @@ func (c *ClientWithResponses) GetWorkflowWithResponse(ctx context.Context, workf
 	return ParseGetWorkflowResponse(rsp)
 }
 
+// UpdateWorkflowWithBodyWithResponse performs a PATCH /workflows/{workflowId} (the `UpdateWorkflow` operationId) request,
+// with any type of body and a specified content type.
+//
+// Rename a workflow. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) UpdateWorkflowWithBodyWithResponse(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowResponse, error) {
+	rsp, err := c.UpdateWorkflowWithBody(ctx, workflowId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorkflowResponse(rsp)
+}
+
+// UpdateWorkflowWithResponse performs a PATCH /workflows/{workflowId} (the `UpdateWorkflow` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Rename a workflow. Returns no content.
+func (c *ClientWithResponses) UpdateWorkflowWithResponse(ctx context.Context, workflowId int64, body UpdateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowResponse, error) {
+	rsp, err := c.UpdateWorkflow(ctx, workflowId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorkflowResponse(rsp)
+}
+
+// MoveWorkflowStageWithBodyWithResponse performs a POST /workflows/{workflowId}/stage_moves (the `MoveWorkflowStage` operationId) request,
+// with any type of body and a specified content type.
+//
+// Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) MoveWorkflowStageWithBodyWithResponse(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveWorkflowStageResponse, error) {
+	rsp, err := c.MoveWorkflowStageWithBody(ctx, workflowId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveWorkflowStageResponse(rsp)
+}
+
+// MoveWorkflowStageWithResponse performs a POST /workflows/{workflowId}/stage_moves (the `MoveWorkflowStage` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+func (c *ClientWithResponses) MoveWorkflowStageWithResponse(ctx context.Context, workflowId int64, body MoveWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveWorkflowStageResponse, error) {
+	rsp, err := c.MoveWorkflowStage(ctx, workflowId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveWorkflowStageResponse(rsp)
+}
+
+// CreateWorkflowStageWithBodyWithResponse performs a POST /workflows/{workflowId}/stages (the `CreateWorkflowStage` operationId) request,
+// with any type of body and a specified content type.
+//
+// Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateWorkflowStageWithBodyWithResponse(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowStageResponse, error) {
+	rsp, err := c.CreateWorkflowStageWithBody(ctx, workflowId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkflowStageResponse(rsp)
+}
+
+// CreateWorkflowStageWithResponse performs a POST /workflows/{workflowId}/stages (the `CreateWorkflowStage` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+func (c *ClientWithResponses) CreateWorkflowStageWithResponse(ctx context.Context, workflowId int64, body CreateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowStageResponse, error) {
+	rsp, err := c.CreateWorkflowStage(ctx, workflowId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkflowStageResponse(rsp)
+}
+
+// DeleteWorkflowStageWithResponse performs a DELETE /workflows/{workflowId}/stages/{stageId} (the `DeleteWorkflowStage` operationId) request.
+//
+// Delete a workflow stage. The threads on it leave the workflow. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*DeleteWorkflowStageResponse, error) {
+	rsp, err := c.DeleteWorkflowStage(ctx, workflowId, stageId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWorkflowStageResponse(rsp)
+}
+
 // GetWorkflowStageWithResponse performs a GET /workflows/{workflowId}/stages/{stageId} (the `GetWorkflowStage` operationId) request.
 //
 // A workflow stage and the threads on it, in the order the stage shows them.
@@ -31135,6 +33137,74 @@ func (c *ClientWithResponses) GetWorkflowStageWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetWorkflowStageResponse(rsp)
+}
+
+// UpdateWorkflowStageWithBodyWithResponse performs a PATCH /workflows/{workflowId}/stages/{stageId} (the `UpdateWorkflowStage` operationId) request,
+// with any type of body and a specified content type.
+//
+// Rename a workflow stage. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) UpdateWorkflowStageWithBodyWithResponse(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowStageResponse, error) {
+	rsp, err := c.UpdateWorkflowStageWithBody(ctx, workflowId, stageId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorkflowStageResponse(rsp)
+}
+
+// UpdateWorkflowStageWithResponse performs a PATCH /workflows/{workflowId}/stages/{stageId} (the `UpdateWorkflowStage` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Rename a workflow stage. Returns no content.
+func (c *ClientWithResponses) UpdateWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, body UpdateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowStageResponse, error) {
+	rsp, err := c.UpdateWorkflowStage(ctx, workflowId, stageId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorkflowStageResponse(rsp)
+}
+
+// RepositionWorkflowStagingWithBodyWithResponse performs a POST /workflows/{workflowId}/stages/{stageId}/staging_moves (the `RepositionWorkflowStaging` operationId) request,
+// with any type of body and a specified content type.
+//
+// Move a staged topic to a position on a stage, counting from 0. The stage may be another
+// of the workflow's stages. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) RepositionWorkflowStagingWithBodyWithResponse(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RepositionWorkflowStagingResponse, error) {
+	rsp, err := c.RepositionWorkflowStagingWithBody(ctx, workflowId, stageId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRepositionWorkflowStagingResponse(rsp)
+}
+
+// RepositionWorkflowStagingWithResponse performs a POST /workflows/{workflowId}/stages/{stageId}/staging_moves (the `RepositionWorkflowStaging` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Move a staged topic to a position on a stage, counting from 0. The stage may be another
+// of the workflow's stages. Returns no content.
+func (c *ClientWithResponses) RepositionWorkflowStagingWithResponse(ctx context.Context, workflowId int64, stageId int64, body RepositionWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*RepositionWorkflowStagingResponse, error) {
+	rsp, err := c.RepositionWorkflowStaging(ctx, workflowId, stageId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRepositionWorkflowStagingResponse(rsp)
+}
+
+// ClearWorkflowStageWithResponse performs a DELETE /workflows/{workflowId}/stages/{stageId}/stagings/destroy_all (the `ClearWorkflowStage` operationId) request.
+//
+// Take every thread you can reach off a workflow stage. Threads you can't reach stay.
+// Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ClearWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*ClearWorkflowStageResponse, error) {
+	rsp, err := c.ClearWorkflowStage(ctx, workflowId, stageId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClearWorkflowStageResponse(rsp)
 }
 
 // ParseDeleteExtenzionResponse parses an HTTP response from a DeleteExtenzionWithResponse call
@@ -41750,8 +43820,146 @@ func ParseUndoTopicSendResponse(rsp *http.Response) (*UndoTopicSendResponse, err
 	return response, nil
 }
 
+// ParseListTopicWorkflowsResponse parses an HTTP response from a ListTopicWorkflowsWithResponse call
+func ParseListTopicWorkflowsResponse(rsp *http.Response) (*ListTopicWorkflowsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTopicWorkflowsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ListTopicWorkflowsResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest ListTopicWorkflowsResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseDeleteWorkflowStagingResponse parses an HTTP response from a DeleteWorkflowStagingWithResponse call
+func ParseDeleteWorkflowStagingResponse(rsp *http.Response) (*DeleteWorkflowStagingResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &DeleteWorkflowStagingResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWorkflowStagingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DeleteWorkflowStagingResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
 // ParseMoveWorkflowStagingResponse parses an HTTP response from a MoveWorkflowStagingWithResponse call
 func ParseMoveWorkflowStagingResponse(rsp *http.Response) (*MoveWorkflowStagingResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &MoveWorkflowStagingResponse{HTTPResponse: rsp}, nil
+	}
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	received := rsp.Body
 	defer func() { _ = received.Close() }()
@@ -41770,7 +43978,7 @@ func ParseMoveWorkflowStagingResponse(rsp *http.Response) (*MoveWorkflowStagingR
 	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
 	if _, err := func() (*MoveWorkflowStagingResponse, error) {
 		switch {
-		case rsp.StatusCode == 200:
+		case rsp.StatusCode == 204:
 			break // No content-type
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
@@ -41827,6 +44035,12 @@ func ParseMoveWorkflowStagingResponse(rsp *http.Response) (*MoveWorkflowStagingR
 
 // ParseCreateWorkflowStagingResponse parses an HTTP response from a CreateWorkflowStagingWithResponse call
 func ParseCreateWorkflowStagingResponse(rsp *http.Response) (*CreateWorkflowStagingResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &CreateWorkflowStagingResponse{HTTPResponse: rsp}, nil
+	}
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	received := rsp.Body
 	defer func() { _ = received.Close() }()
@@ -41845,7 +44059,7 @@ func ParseCreateWorkflowStagingResponse(rsp *http.Response) (*CreateWorkflowStag
 	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
 	if _, err := func() (*CreateWorkflowStagingResponse, error) {
 		switch {
-		case rsp.StatusCode == 200:
+		case rsp.StatusCode == 204:
 			break // No content-type
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
@@ -41875,6 +44089,209 @@ func ParseCreateWorkflowStagingResponse(rsp *http.Response) (*CreateWorkflowStag
 				return nil, err
 			}
 			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseListWorkflowsResponse parses an HTTP response from a ListWorkflowsWithResponse call
+func ParseListWorkflowsResponse(rsp *http.Response) (*ListWorkflowsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWorkflowsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ListWorkflowsResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest ListWorkflowsResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseCreateWorkflowResponse parses an HTTP response from a CreateWorkflowWithResponse call
+func ParseCreateWorkflowResponse(rsp *http.Response) (*CreateWorkflowResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &CreateWorkflowResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateWorkflowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*CreateWorkflowResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+			var dest CreateWorkflowResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON201 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseDeleteWorkflowResponse parses an HTTP response from a DeleteWorkflowWithResponse call
+func ParseDeleteWorkflowResponse(rsp *http.Response) (*DeleteWorkflowResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &DeleteWorkflowResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWorkflowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DeleteWorkflowResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent
@@ -41965,6 +44382,292 @@ func ParseGetWorkflowResponse(rsp *http.Response) (*GetWorkflowResponse, error) 
 	return response, nil
 }
 
+// ParseUpdateWorkflowResponse parses an HTTP response from a UpdateWorkflowWithResponse call
+func ParseUpdateWorkflowResponse(rsp *http.Response) (*UpdateWorkflowResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &UpdateWorkflowResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateWorkflowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*UpdateWorkflowResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseMoveWorkflowStageResponse parses an HTTP response from a MoveWorkflowStageWithResponse call
+func ParseMoveWorkflowStageResponse(rsp *http.Response) (*MoveWorkflowStageResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &MoveWorkflowStageResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveWorkflowStageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*MoveWorkflowStageResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseCreateWorkflowStageResponse parses an HTTP response from a CreateWorkflowStageWithResponse call
+func ParseCreateWorkflowStageResponse(rsp *http.Response) (*CreateWorkflowStageResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &CreateWorkflowStageResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateWorkflowStageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*CreateWorkflowStageResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+			var dest CreateWorkflowStageResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON201 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseDeleteWorkflowStageResponse parses an HTTP response from a DeleteWorkflowStageWithResponse call
+func ParseDeleteWorkflowStageResponse(rsp *http.Response) (*DeleteWorkflowStageResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &DeleteWorkflowStageResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWorkflowStageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DeleteWorkflowStageResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
 // ParseGetWorkflowStageResponse parses an HTTP response from a GetWorkflowStageWithResponse call
 func ParseGetWorkflowStageResponse(rsp *http.Response) (*GetWorkflowStageResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -41991,6 +44694,214 @@ func ParseGetWorkflowStageResponse(rsp *http.Response) (*GetWorkflowStageRespons
 				return nil, err
 			}
 			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseUpdateWorkflowStageResponse parses an HTTP response from a UpdateWorkflowStageWithResponse call
+func ParseUpdateWorkflowStageResponse(rsp *http.Response) (*UpdateWorkflowStageResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &UpdateWorkflowStageResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateWorkflowStageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*UpdateWorkflowStageResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseRepositionWorkflowStagingResponse parses an HTTP response from a RepositionWorkflowStagingWithResponse call
+func ParseRepositionWorkflowStagingResponse(rsp *http.Response) (*RepositionWorkflowStagingResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &RepositionWorkflowStagingResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RepositionWorkflowStagingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*RepositionWorkflowStagingResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseClearWorkflowStageResponse parses an HTTP response from a ClearWorkflowStageWithResponse call
+func ParseClearWorkflowStageResponse(rsp *http.Response) (*ClearWorkflowStageResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &ClearWorkflowStageResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClearWorkflowStageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ClearWorkflowStageResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 			var dest UnauthorizedErrorResponseContent

@@ -4,9 +4,20 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.generated.Routes
+import com.basecamp.hey.generated.models.CreateWorkflowRequestContent
+import com.basecamp.hey.generated.models.CreateWorkflowResponseContent
+import com.basecamp.hey.generated.models.CreateWorkflowStageRequestContent
+import com.basecamp.hey.generated.models.CreateWorkflowStageResponseContent
+import com.basecamp.hey.generated.models.CreateWorkflowStagingRequestContent
 import com.basecamp.hey.generated.models.GetWorkflowResponseContent
 import com.basecamp.hey.generated.models.GetWorkflowStageResponseContent
+import com.basecamp.hey.generated.models.ListTopicWorkflowsResponseContent
+import com.basecamp.hey.generated.models.ListWorkflowsResponseContent
+import com.basecamp.hey.generated.models.MoveWorkflowStageRequestContent
 import com.basecamp.hey.generated.models.MoveWorkflowStagingRequestContent
+import com.basecamp.hey.generated.models.RepositionWorkflowStagingRequestContent
+import com.basecamp.hey.generated.models.UpdateWorkflowRequestContent
+import com.basecamp.hey.generated.models.UpdateWorkflowStageRequestContent
 import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
 
@@ -17,12 +28,84 @@ import com.basecamp.hey.services.BaseService
  */
 open class WorkflowsService(client: HeyClient) : BaseService(client) {
     /**
-     * Add a topic to a workflow. HEY places it in the first stage.
+     * Take every thread you can reach off a workflow stage. Threads you can't reach stay.
+     * Returns no content.
+     * @param workflowId The workflow ID
+     * @param stageId The stage ID
+     */
+    suspend fun clearStage(workflowId: Long, stageId: Long): Unit {
+        val operation = client.operation(Routes.CLEAR_WORKFLOW_STAGE, listOf(workflowId, stageId))
+        operation.resourceId(workflowId)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Create a workflow with one Untitled stage. Without an account_id, HEY uses your first account.
+     *
+     * HEY's account guards answer a write for an account that needs attention with a 303 to an
+     * account page; this follows no redirect, so the 3xx is an error carrying its status.
+     * @param body Request body
+     */
+    suspend fun create(body: CreateWorkflowRequestContent): CreateWorkflowResponseContent {
+        val operation = client.operation(Routes.CREATE_WORKFLOW, listOf())
+        operation.json(body)
+        return client.send(operation)
+    }
+
+    /**
+     * Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+     * @param workflowId The workflow ID
+     * @param body Request body
+     */
+    suspend fun createStage(workflowId: Long, body: CreateWorkflowStageRequestContent): CreateWorkflowStageResponseContent {
+        val operation = client.operation(Routes.CREATE_WORKFLOW_STAGE, listOf(workflowId))
+        operation.resourceId(workflowId)
+        operation.json(body)
+        return client.send(operation)
+    }
+
+    /**
+     * Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
+     * topic already in the workflow leaves it where it is.
+     * @param topicId The topic ID
+     * @param workflowId The workflow ID
+     * @param body Request body
+     */
+    suspend fun createStaging(topicId: Long, workflowId: Long, body: CreateWorkflowStagingRequestContent): Unit {
+        val operation = client.operation(Routes.CREATE_WORKFLOW_STAGING, listOf(topicId, workflowId))
+        operation.resourceId(topicId)
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Delete a workflow and its stages. The threads on it are left alone. Returns no content.
+     * @param workflowId The workflow ID
+     */
+    suspend fun delete(workflowId: Long): Unit {
+        val operation = client.operation(Routes.DELETE_WORKFLOW, listOf(workflowId))
+        operation.resourceId(workflowId)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Delete a workflow stage. The threads on it leave the workflow. Returns no content.
+     * @param workflowId The workflow ID
+     * @param stageId The stage ID
+     */
+    suspend fun deleteStage(workflowId: Long, stageId: Long): Unit {
+        val operation = client.operation(Routes.DELETE_WORKFLOW_STAGE, listOf(workflowId, stageId))
+        operation.resourceId(stageId)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Take a topic off a workflow. Returns no content.
      * @param topicId The topic ID
      * @param workflowId The workflow ID
      */
-    suspend fun createStaging(topicId: Long, workflowId: Long): Unit {
-        val operation = client.operation(Routes.CREATE_WORKFLOW_STAGING, listOf(topicId, workflowId))
+    suspend fun deleteStaging(topicId: Long, workflowId: Long): Unit {
+        val operation = client.operation(Routes.DELETE_WORKFLOW_STAGING, listOf(topicId, workflowId))
         operation.resourceId(topicId)
         return client.sendUnit(operation)
     }
@@ -49,6 +132,36 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * The workflows on every account you can reach, alphabetically. Each carries its account_id.
+     */
+    suspend fun list(): ListWorkflowsResponseContent {
+        val operation = client.operation(Routes.LIST_WORKFLOWS, listOf())
+        return client.send(operation)
+    }
+
+    /**
+     * The workflows a topic is on, most recently added first, each with the stage the topic is on.
+     * @param topicId The topic ID
+     */
+    suspend fun listTopic(topicId: Long): ListTopicWorkflowsResponseContent {
+        val operation = client.operation(Routes.LIST_TOPIC_WORKFLOWS, listOf(topicId))
+        operation.resourceId(topicId)
+        return client.send(operation)
+    }
+
+    /**
+     * Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+     * @param workflowId The workflow ID
+     * @param body Request body
+     */
+    suspend fun moveStage(workflowId: Long, body: MoveWorkflowStageRequestContent): Unit {
+        val operation = client.operation(Routes.MOVE_WORKFLOW_STAGE, listOf(workflowId))
+        operation.resourceId(workflowId)
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
+    /**
      * Move a staged topic to a workflow stage.
      * @param topicId The topic ID
      * @param workflowId The workflow ID
@@ -57,6 +170,45 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
     suspend fun moveStaging(topicId: Long, workflowId: Long, body: MoveWorkflowStagingRequestContent): Unit {
         val operation = client.operation(Routes.MOVE_WORKFLOW_STAGING, listOf(topicId, workflowId))
         operation.resourceId(topicId)
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Move a staged topic to a position on a stage, counting from 0. The stage may be another
+     * of the workflow's stages. Returns no content.
+     * @param workflowId The workflow ID
+     * @param stageId The stage ID
+     * @param body Request body
+     */
+    suspend fun repositionStaging(workflowId: Long, stageId: Long, body: RepositionWorkflowStagingRequestContent): Unit {
+        val operation = client.operation(Routes.REPOSITION_WORKFLOW_STAGING, listOf(workflowId, stageId))
+        operation.resourceId(workflowId)
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Rename a workflow. Returns no content.
+     * @param workflowId The workflow ID
+     * @param body Request body
+     */
+    suspend fun update(workflowId: Long, body: UpdateWorkflowRequestContent): Unit {
+        val operation = client.operation(Routes.UPDATE_WORKFLOW, listOf(workflowId))
+        operation.resourceId(workflowId)
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Rename a workflow stage. Returns no content.
+     * @param workflowId The workflow ID
+     * @param stageId The stage ID
+     * @param body Request body
+     */
+    suspend fun updateStage(workflowId: Long, stageId: Long, body: UpdateWorkflowStageRequestContent): Unit {
+        val operation = client.operation(Routes.UPDATE_WORKFLOW_STAGE, listOf(workflowId, stageId))
+        operation.resourceId(stageId)
         operation.json(body)
         return client.sendUnit(operation)
     }

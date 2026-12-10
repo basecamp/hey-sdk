@@ -144,78 +144,6 @@ fn form_writes() -> Vec<FormWrite> {
             refusals_only: false,
         },
         FormWrite {
-            name: "Workflows.create",
-            call: call!(|c| c.workflows().create("Hiring", None).await),
-            success_status: 303,
-            success: Some("/workflows"),
-            elsewhere: &[],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Workflows.update",
-            call: call!(|c| c.workflows().update(8801, "Hiring").await),
-            success_status: 303,
-            success: Some("/workflows/8801"),
-            elsewhere: &["/workflows/8802", "/workflows"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Workflows.delete",
-            call: call!(|c| c.workflows().delete(8801).await),
-            success_status: 303,
-            success: Some("/workflows"),
-            elsewhere: &[],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Workflows.create_stage",
-            call: call!(|c| c.workflows().create_stage(8801).await),
-            success_status: 204,
-            success: None,
-            elsewhere: &["/workflows/8801"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Workflows.update_stage",
-            call: call!(|c| c.workflows().update_stage(8801, 5512, "Applied").await),
-            success_status: 303,
-            success: Some("/workflows/8801/stages/5512"),
-            elsewhere: &["/workflows/8801/stages/5513", "/workflows/8802/stages/5512"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Workflows.delete_stage",
-            call: call!(|c| c.workflows().delete_stage(8801, 5512).await),
-            success_status: 204,
-            success: None,
-            elsewhere: &["/workflows/8801"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Workflows.move_topic_to_stage",
-            call: call!(|c| c.workflows().move_topic_to_stage(41, 8801, 5512).await),
-            success_status: 303,
-            success: Some("/topics/41/workflows"),
-            elsewhere: &["/topics/42/workflows", "/topics/41"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Workflows.unstage_topic",
-            call: call!(|c| c.workflows().unstage_topic(41, 8801).await),
-            success_status: 303,
-            success: Some("/topics/41/workflows"),
-            elsewhere: &["/topics/42/workflows", "/topics/42"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Workflows.unstage_topic on a mobile app",
-            call: call!(|c| c.workflows().unstage_topic(41, 8801).await),
-            success_status: 303,
-            success: Some("/topics/41"),
-            elsewhere: &[],
-            refusals_only: false,
-        },
-        FormWrite {
             name: "TimeTracks.create_category",
             call: call!(|c| c.time_tracks().create_category("Deep work").await),
             success_status: 303,
@@ -388,14 +316,6 @@ fn form_writes() -> Vec<FormWrite> {
             success_status: 303,
             success: Some("/topics/41/publication/edit"),
             elsewhere: &["/topics/41", "/topics/42/publication/edit"],
-            refusals_only: true,
-        },
-        FormWrite {
-            name: "Workflows.stage_topic",
-            call: call!(|c| c.workflows().stage_topic(41, 8801, 5512).await),
-            success_status: 303,
-            success: Some("/topics/41/workflows"),
-            elsewhere: &["/topics/42/workflows"],
             refusals_only: true,
         },
     ]
@@ -635,35 +555,6 @@ async fn a_refusal_names_only_the_path_it_was_sent_to() {
     }
 }
 
-/// A staging HEY turned away makes no second request, and a staging that went through but
-/// whose stage selection redirects elsewhere is an error after both.
-#[tokio::test]
-async fn staging_a_topic_checks_each_request_on_its_own() {
-    let server = MockServer::start().await;
-    Mock::given(wiremock::matchers::method("POST"))
-        .respond_with(ResponseTemplate::new(303).insert_header("Location", "/topics/41"))
-        .mount(&server)
-        .await;
-    Mock::given(wiremock::matchers::method("PATCH"))
-        .respond_with(
-            ResponseTemplate::new(303)
-                .insert_header("Location", "/topics/41")
-                .insert_header("X-Request-Id", "req-move"),
-        )
-        .mount(&server)
-        .await;
-
-    let error = client(&server)
-        .workflows()
-        .stage_topic(41, 8801, 5512)
-        .await
-        .unwrap_err();
-
-    assert_refused("stage_topic", &error, 303);
-    assert_eq!(error.request_id(), Some("req-move"));
-    assert_eq!(writes(&server).await, 2);
-}
-
 /// `send_unit` is unchanged: a captured redirect answers `Ok` there, whatever it points to,
 /// and the raw `send_form` hands it back for its caller to check. The conveniences reach
 /// neither (`form_conveniences_declare_their_success`).
@@ -776,7 +667,7 @@ fn form_conveniences_declare_their_success() {
             }
         }
     }
-    // The 31 form-sending functions there are today (the calendar's create and its two
+    // The 22 form-sending functions there are today (the calendar's create and its two
     // revisions share one); fewer means the scan stopped seeing some.
-    assert!(checked >= 31, "only {checked} form-sending functions found");
+    assert!(checked >= 22, "only {checked} form-sending functions found");
 }

@@ -16,6 +16,11 @@ import kotlinx.serialization.UseSerializers
 @Serializable
 data class Workflow(
     val id: Long,
+    /**
+     * The account the workflow belongs to.
+     */
+    @SerialName("account_id")
+    val accountId: Long? = null,
     val name: String? = null,
     /**
      * ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)

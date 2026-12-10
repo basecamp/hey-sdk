@@ -252,13 +252,25 @@ it("reads x-hey-unsigned and x-hey-no-redirect into route metadata, not the oper
   }
   // Writes whose redirect says what they did or did not do follow none either, signed.
   const writesReadByTheirRedirect = [
+    "ClearWorkflowStage",
     "CreateMessage",
     "CreateReply",
+    "CreateWorkflow",
+    "CreateWorkflowStage",
+    "CreateWorkflowStaging",
     "DeleteCollection",
+    "DeleteWorkflow",
+    "DeleteWorkflowStage",
+    "DeleteWorkflowStaging",
     "MarkEntrySpam",
+    "MoveWorkflowStage",
+    "MoveWorkflowStaging",
     "RenameTopic",
+    "RepositionWorkflowStaging",
     "RestoreEntry",
     "UpdateMessage",
+    "UpdateWorkflow",
+    "UpdateWorkflowStage",
   ];
   for (const id of writesReadByTheirRedirect) {
     expect(generated[id]!.unsigned, id).toBeUndefined();

@@ -46,29 +46,6 @@ private let formWrites: [FormWrite] = [
     FormWrite(
         name: "Publications.unpublish", call: { try await $0.publications.unpublish(topicId: 41) }, successStatus: 303, success: "/topics/41",
         elsewhere: ["/topics/42"]),
-    FormWrite(name: "Workflows.create", call: { try await $0.workflows.create(name: "Hiring") }, successStatus: 303, success: "/workflows"),
-    FormWrite(
-        name: "Workflows.update", call: { try await $0.workflows.update(workflowId: 8801, name: "Hiring") }, successStatus: 303,
-        success: "/workflows/8801", elsewhere: ["/workflows/8802", "/workflows"]),
-    FormWrite(name: "Workflows.delete", call: { try await $0.workflows.delete(workflowId: 8801) }, successStatus: 303, success: "/workflows"),
-    FormWrite(
-        name: "Workflows.createStage", call: { try await $0.workflows.createStage(workflowId: 8801) }, successStatus: 204, success: nil,
-        elsewhere: ["/workflows/8801"]),
-    FormWrite(
-        name: "Workflows.updateStage", call: { try await $0.workflows.updateStage(workflowId: 8801, stageId: 5512, name: "Applied") },
-        successStatus: 303, success: "/workflows/8801/stages/5512", elsewhere: ["/workflows/8801/stages/5513", "/workflows/8802/stages/5512"]),
-    FormWrite(
-        name: "Workflows.deleteStage", call: { try await $0.workflows.deleteStage(workflowId: 8801, stageId: 5512) }, successStatus: 204,
-        success: nil, elsewhere: ["/workflows/8801"]),
-    FormWrite(
-        name: "Workflows.moveTopicToStage", call: { try await $0.workflows.moveTopicToStage(topicId: 41, workflowId: 8801, stageId: 5512) },
-        successStatus: 303, success: "/topics/41/workflows", elsewhere: ["/topics/42/workflows"]),
-    FormWrite(
-        name: "Workflows.unstageTopic", call: { try await $0.workflows.unstageTopic(topicId: 41, workflowId: 8801) }, successStatus: 303,
-        success: "/topics/41/workflows", elsewhere: ["/topics/42/workflows", "/topics/42"]),
-    FormWrite(
-        name: "Workflows.unstageTopic on a mobile app", call: { try await $0.workflows.unstageTopic(topicId: 41, workflowId: 8801) },
-        successStatus: 303, success: "/topics/41"),
     FormWrite(
         name: "TimeTracks.createCategory", call: { try await $0.timeTracks.createCategory(title: "Deep work") }, successStatus: 303,
         success: "/calendar/time_tracks/categories"),
@@ -121,9 +98,6 @@ private let formWrites: [FormWrite] = [
     FormWrite(
         name: "Publications.publish", call: { _ = try await $0.publications.publish(topicId: 41) }, successStatus: 303,
         success: "/topics/41/publication/edit", elsewhere: ["/topics/41", "/topics/42/publication/edit"], refusalsOnly: true),
-    FormWrite(
-        name: "Workflows.stageTopic", call: { try await $0.workflows.stageTopic(topicId: 41, workflowId: 8801, stageId: 5512) },
-        successStatus: 303, success: "/topics/41/workflows", elsewhere: ["/topics/42/workflows"], refusalsOnly: true),
 ]
 
 /// The pages HEY's account guards send a write to before it runs.
@@ -243,23 +217,6 @@ final class FormSuccessTests: XCTestCase {
             "HEY answered HTTP 303 to https://app.hey.com/accounts/1/reactivation/new, not this write's success answer, so the write is not confirmed")
     }
 
-    func testStagingATopicSucceedsOnBothRedirectsAndTheMobileAnswer() async throws {
-        for first in ["/topics/41/workflows", "/topics/41"] {
-            let hey = mockHey(formAnswer(303, first), formAnswer(302, "/topics/41/workflows"))
-            try await hey.client().workflows.stageTopic(topicId: 41, workflowId: 8801, stageId: 5512)
-            XCTAssertEqual(hey.requests.count, 2, first)
-            XCTAssertEqual(hey.requests[0].header("Accept"), browserAcceptHeader)
-        }
-        let selected = mockHey(formAnswer(303, "/topics/41/workflows"), formAnswer(303, "/accounts/1/closed"))
-        let refused = await assertThrows(HeyError.codeAPI, try await selected.client().workflows.stageTopic(topicId: 41, workflowId: 8801, stageId: 5512))
-        XCTAssertEqual(refused?.httpStatus, 303)
-        XCTAssertEqual(selected.requests.count, 2, "the topic was filed before the stage selection was turned away")
-        let mobileMove = mockHey(formAnswer(303, "/topics/41"))
-        // Moving takes only the topic's workflows.
-        await assertThrows(
-            HeyError.codeAPI, try await mobileMove.client().workflows.moveTopicToStage(topicId: 41, workflowId: 8801, stageId: 5512))
-    }
-
     func testPublishingReadsThePublicationBackOnlyAfterItsOwnRedirect() async throws {
         let hey = mockHey(formAnswer(303, "/topics/41/publication/edit"), ok(#"{"published":true,"url":"https://hey.com/x"}"#))
         let log = OperationLog()
@@ -277,8 +234,6 @@ final class FormSuccessTests: XCTestCase {
         let calls: [(String, @Sendable (HeyClient) async throws -> Void, Int)] = [
             ("Clips.create", { try await $0.clips.create(entryId: 1, content: "x") }, 200),
             ("Clips.delete", { try await $0.clips.delete(clipId: 1) }, 200),
-            ("Workflows.createStage", { try await $0.workflows.createStage(workflowId: 8801) }, 204),
-            ("Workflows.deleteStage", { try await $0.workflows.deleteStage(workflowId: 8801, stageId: 5512) }, 204),
         ]
         for (name, call, code) in calls {
             let hey = mockHey(formAnswer(code, nil))

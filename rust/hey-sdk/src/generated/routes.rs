@@ -153,6 +153,41 @@ pub static CANCEL_POSTINGS_BUBBLE_UP: Route = Route {
     },
 };
 
+pub static CLEAR_WORKFLOW_STAGE: Route = Route {
+    id: "ClearWorkflowStage",
+    service: "Workflows",
+    method: Method::DELETE,
+    path: "/workflows/{workflowId}/stages/{stageId}/stagings/destroy_all",
+    pattern: "/workflows/{workflowId}/stages/{stageId}/stagings/destroy_all",
+    resource: "Workflows",
+    resource_type: "workflow",
+    params: &[
+        RouteParam {
+            name: "workflowId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "stageId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static COMPLETE_CALENDAR_TODO: Route = Route {
     id: "CompleteCalendarTodo",
     service: "CalendarTodos",
@@ -596,6 +631,58 @@ pub static CREATE_TOPIC_COMMENT: Route = Route {
     },
 };
 
+pub static CREATE_WORKFLOW: Route = Route {
+    id: "CreateWorkflow",
+    service: "Workflows",
+    method: Method::POST,
+    path: "/workflows",
+    pattern: "/workflows",
+    resource: "Workflows",
+    resource_type: "workflow",
+    params: &[],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
+pub static CREATE_WORKFLOW_STAGE: Route = Route {
+    id: "CreateWorkflowStage",
+    service: "Workflows",
+    method: Method::POST,
+    path: "/workflows/{workflowId}/stages",
+    pattern: "/workflows/{workflowId}/stages",
+    resource: "Workflows",
+    resource_type: "workflow_stage",
+    params: &[RouteParam {
+        name: "workflowId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static CREATE_WORKFLOW_STAGING: Route = Route {
     id: "CreateWorkflowStaging",
     service: "Workflows",
@@ -622,7 +709,7 @@ pub static CREATE_WORKFLOW_STAGING: Route = Route {
     empty_on: &[],
     lenient_success: false,
     unsigned: false,
-    no_redirect: false,
+    no_redirect: true,
     pagination: Pagination::None,
     retry: Retry {
         max: 0,
@@ -1151,6 +1238,104 @@ pub static DELETE_TIME_TRACK: Route = Route {
     pagination: Pagination::None,
     retry: Retry {
         max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static DELETE_WORKFLOW: Route = Route {
+    id: "DeleteWorkflow",
+    service: "Workflows",
+    method: Method::DELETE,
+    path: "/workflows/{workflowId}",
+    pattern: "/workflows/{workflowId}",
+    resource: "Workflows",
+    resource_type: "workflow",
+    params: &[RouteParam {
+        name: "workflowId",
+        role: ParamRole::Recording,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static DELETE_WORKFLOW_STAGE: Route = Route {
+    id: "DeleteWorkflowStage",
+    service: "Workflows",
+    method: Method::DELETE,
+    path: "/workflows/{workflowId}/stages/{stageId}",
+    pattern: "/workflows/{workflowId}/stages/{stageId}",
+    resource: "Workflows",
+    resource_type: "workflow_stage",
+    params: &[
+        RouteParam {
+            name: "workflowId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "stageId",
+            role: ParamRole::Recording,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static DELETE_WORKFLOW_STAGING: Route = Route {
+    id: "DeleteWorkflowStaging",
+    service: "Workflows",
+    method: Method::DELETE,
+    path: "/topics/{topicId}/workflows/{workflowId}/stagings",
+    pattern: "/topics/{topicId}/workflows/{workflowId}/stagings",
+    resource: "Workflows",
+    resource_type: "workflow_staging",
+    params: &[
+        RouteParam {
+            name: "topicId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "workflowId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
@@ -3040,6 +3225,58 @@ pub static LIST_TIME_TRACKS: Route = Route {
     },
 };
 
+pub static LIST_TOPIC_WORKFLOWS: Route = Route {
+    id: "ListTopicWorkflows",
+    service: "Workflows",
+    method: Method::GET,
+    path: "/topics/{topicId}/workflows",
+    pattern: "/topics/{topicId}/workflows",
+    resource: "Workflows",
+    resource_type: "workflow",
+    params: &[RouteParam {
+        name: "topicId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_WORKFLOWS: Route = Route {
+    id: "ListWorkflows",
+    service: "Workflows",
+    method: Method::GET,
+    path: "/workflows",
+    pattern: "/workflows",
+    resource: "Workflows",
+    resource_type: "workflow",
+    params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static MARK_BOX_SEEN: Route = Route {
     id: "MarkBoxSeen",
     service: "Boxes",
@@ -3272,6 +3509,34 @@ pub static MOVE_TOPIC: Route = Route {
     },
 };
 
+pub static MOVE_WORKFLOW_STAGE: Route = Route {
+    id: "MoveWorkflowStage",
+    service: "Workflows",
+    method: Method::POST,
+    path: "/workflows/{workflowId}/stage_moves",
+    pattern: "/workflows/{workflowId}/stage_moves",
+    resource: "Workflows",
+    resource_type: "workflow",
+    params: &[RouteParam {
+        name: "workflowId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static MOVE_WORKFLOW_STAGING: Route = Route {
     id: "MoveWorkflowStaging",
     service: "Workflows",
@@ -3292,13 +3557,13 @@ pub static MOVE_WORKFLOW_STAGING: Route = Route {
             kind: ParamKind::Int64,
         },
     ],
-    idempotent: false,
+    idempotent: true,
     readonly: false,
     html: false,
     empty_on: &[],
     lenient_success: false,
     unsigned: false,
-    no_redirect: false,
+    no_redirect: true,
     pagination: Pagination::None,
     retry: Retry {
         max: 0,
@@ -3484,6 +3749,41 @@ pub static RENAME_TOPIC: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+};
+
+pub static REPOSITION_WORKFLOW_STAGING: Route = Route {
+    id: "RepositionWorkflowStaging",
+    service: "Workflows",
+    method: Method::POST,
+    path: "/workflows/{workflowId}/stages/{stageId}/staging_moves",
+    pattern: "/workflows/{workflowId}/stages/{stageId}/staging_moves",
+    resource: "Workflows",
+    resource_type: "workflow",
+    params: &[
+        RouteParam {
+            name: "workflowId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "stageId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
     },
 };
 
@@ -4584,6 +4884,69 @@ pub static UPDATE_UNDO_SEND: Route = Route {
     },
 };
 
+pub static UPDATE_WORKFLOW: Route = Route {
+    id: "UpdateWorkflow",
+    service: "Workflows",
+    method: Method::PATCH,
+    path: "/workflows/{workflowId}",
+    pattern: "/workflows/{workflowId}",
+    resource: "Workflows",
+    resource_type: "workflow",
+    params: &[RouteParam {
+        name: "workflowId",
+        role: ParamRole::Recording,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static UPDATE_WORKFLOW_STAGE: Route = Route {
+    id: "UpdateWorkflowStage",
+    service: "Workflows",
+    method: Method::PATCH,
+    path: "/workflows/{workflowId}/stages/{stageId}",
+    pattern: "/workflows/{workflowId}/stages/{stageId}",
+    resource: "Workflows",
+    resource_type: "workflow_stage",
+    params: &[
+        RouteParam {
+            name: "workflowId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "stageId",
+            role: ParamRole::Recording,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 /// Every route the SDK knows, one per operation.
 pub static ROUTES: &[&Route] = &[
     &ADD_POSTINGS_TO_BOX_GROUP,
@@ -4592,6 +4955,7 @@ pub static ROUTES: &[&Route] = &[
     &BULK_UPDATE_CLEARANCES,
     &BUNDLE_CONTACT,
     &CANCEL_POSTINGS_BUBBLE_UP,
+    &CLEAR_WORKFLOW_STAGE,
     &COMPLETE_CALENDAR_TODO,
     &COMPLETE_HABIT,
     &CREATE_BOX_DESIGNATION,
@@ -4609,6 +4973,8 @@ pub static ROUTES: &[&Route] = &[
     &CREATE_TIME_TRACK,
     &CREATE_TOKEN,
     &CREATE_TOPIC_COMMENT,
+    &CREATE_WORKFLOW,
+    &CREATE_WORKFLOW_STAGE,
     &CREATE_WORKFLOW_STAGING,
     &DELETE_BOX_DESIGNATION,
     &DELETE_BOX_GROUP,
@@ -4627,6 +4993,9 @@ pub static ROUTES: &[&Route] = &[
     &DELETE_RECYCLER,
     &DELETE_STICKY,
     &DELETE_TIME_TRACK,
+    &DELETE_WORKFLOW,
+    &DELETE_WORKFLOW_STAGE,
+    &DELETE_WORKFLOW_STAGING,
     &DISABLE_NOTIFICATION_BELL,
     &EMPTY_SPAM,
     &EMPTY_TRASH,
@@ -4699,6 +5068,8 @@ pub static ROUTES: &[&Route] = &[
     &LIST_STICKIES,
     &LIST_TIME_TRACK_CATEGORIES,
     &LIST_TIME_TRACKS,
+    &LIST_TOPIC_WORKFLOWS,
+    &LIST_WORKFLOWS,
     &MARK_BOX_SEEN,
     &MARK_ENTRY_SPAM,
     &MARK_POSTINGS_SEEN,
@@ -4708,6 +5079,7 @@ pub static ROUTES: &[&Route] = &[
     &MOVE_POSTINGS,
     &MOVE_STICKY,
     &MOVE_TOPIC,
+    &MOVE_WORKFLOW_STAGE,
     &MOVE_WORKFLOW_STAGING,
     &MUTE_POSTINGS,
     &NEW_BULK_REPLY,
@@ -4716,6 +5088,7 @@ pub static ROUTES: &[&Route] = &[
     &PUNT_CLEARANCES,
     &REMOVE_POSTINGS_FROM_BOX_GROUP,
     &RENAME_TOPIC,
+    &REPOSITION_WORKFLOW_STAGING,
     &RESTORE_ENTRY,
     &RESTORE_TOPIC,
     &RESUME_HABIT,
@@ -4756,4 +5129,6 @@ pub static ROUTES: &[&Route] = &[
     &UPDATE_TIME_FORMAT,
     &UPDATE_TIME_TRACK,
     &UPDATE_UNDO_SEND,
+    &UPDATE_WORKFLOW,
+    &UPDATE_WORKFLOW_STAGE,
 ];

@@ -2,55 +2,36 @@
 
 mod support;
 
-use std::sync::Arc;
-
 use hey_sdk::ErrorCode;
-use hey_sdk::models::WorkflowStageDetail;
+use hey_sdk::models::{
+    CreateWorkflowRequestContent, CreateWorkflowStageRequestContent,
+    CreateWorkflowStagingRequestContent, OptionalWorkflowStageParams,
+    OptionalWorkflowStagingPayload, RepositionWorkflowStagingRequestContent, WorkflowParams,
+    WorkflowStageDetail,
+};
 use hey_sdk::services::WorkflowStageView;
-use serde_json::json;
+use serde_json::{Value, json};
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use support::{Operations, builder, client};
+use support::client;
 
-/// The autocomplete endpoint answers bare rows, and pads them with entries it has nothing
-/// to say about: a row with no name, or whose first column is no id, names no workflow.
 #[tokio::test]
-async fn the_workflow_list_reads_the_rows_the_autocomplete_endpoint_answers() {
+async fn the_workflow_list_carries_each_workflows_account() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
-        .and(path("/autocompletable/accounts/77/workflows"))
+        .and(path("/workflows.json"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([
-            ["8801", "Hiring", "Example Co"],
-            ["8802", "Sales pipeline"],
-            ["not-an-id", "Ignored", "Example Co"],
-            ["8804"],
-            []
+            {"id": 8801, "account_id": 77, "name": "Hiring"},
+            {"id": 8802, "account_id": 78, "name": "Sales pipeline"}
         ])))
         .mount(&server)
         .await;
 
-    let workflows = client(&server).workflows().list(77).await.unwrap();
+    let workflows = client(&server).workflows().list().await.unwrap();
 
-    let listed: Vec<(i64, &str, &str)> = workflows
-        .iter()
-        .map(|workflow| {
-            (
-                workflow.id,
-                workflow.name.as_str(),
-                workflow.account_name.as_str(),
-            )
-        })
-        .collect();
-    assert_eq!(
-        listed,
-        [(8801, "Hiring", "Example Co"), (8802, "Sales pipeline", "")]
-    );
-    let requests = server.received_requests().await.unwrap();
-    assert_eq!(
-        requests[0].url.path(),
-        "/autocompletable/accounts/77/workflows"
-    );
+    let listed: Vec<(i64, Option<i64>)> = workflows.iter().map(|w| (w.id, w.account_id)).collect();
+    assert_eq!(listed, [(8801, Some(77)), (8802, Some(78))]);
 }
 
 #[tokio::test]
@@ -75,269 +56,149 @@ async fn a_workflows_stages_come_off_the_workflow_itself() {
 }
 
 #[tokio::test]
-async fn a_workflow_is_made_on_the_account_it_names() {
+async fn a_workflow_is_made_and_answered_with_its_stages() {
     let server = MockServer::start().await;
-    mock_form(&server, "POST", "/workflows", "/workflows").await;
-
-    client(&server)
-        .workflows()
-        .create("Hiring", Some(77))
-        .await
-        .unwrap();
-
-    let requests = server.received_requests().await.unwrap();
-    assert_eq!(requests[0].url.path(), "/workflows");
-    assert_eq!(
-        form(&requests[0].body),
-        [
-            ("workflow[name]".to_string(), "Hiring".to_string()),
-            ("account_id".to_string(), "77".to_string()),
-        ]
-    );
-}
-
-#[tokio::test]
-async fn a_workflow_made_without_an_account_leaves_hey_to_pick_one() {
-    let server = MockServer::start().await;
-    mock_form(&server, "POST", "/workflows", "/workflows").await;
-    let client = client(&server);
-
-    client.workflows().create("Hiring", None).await.unwrap();
-    client.workflows().create("Hiring", Some(0)).await.unwrap();
-
-    let requests = server.received_requests().await.unwrap();
-    for request in &requests {
-        assert_eq!(
-            form(&request.body),
-            [("workflow[name]".to_string(), "Hiring".to_string())]
-        );
-    }
-}
-
-#[tokio::test]
-async fn renaming_and_throwing_away_a_workflow() {
-    let server = MockServer::start().await;
-    mock_form(&server, "PATCH", "/workflows/8801", "/workflows/8801").await;
-    mock_form(&server, "DELETE", "/workflows/8801", "/workflows").await;
-    let client = client(&server);
-
-    client.workflows().update(8801, "Recruiting").await.unwrap();
-    client.workflows().delete(8801).await.unwrap();
-
-    let requests = server.received_requests().await.unwrap();
-    assert_eq!(requests[0].url.path(), "/workflows/8801");
-    assert_eq!(
-        form(&requests[0].body),
-        [("workflow[name]".to_string(), "Recruiting".to_string())]
-    );
-    assert_eq!(requests[1].url.path(), "/workflows/8801");
-    assert!(requests[1].body.is_empty());
-}
-
-/// A new column is posted with nothing in it — HEY names it "Untitled" — so the request
-/// still carries a form body, empty.
-#[tokio::test]
-async fn a_new_stage_is_posted_with_an_empty_form() {
-    let server = MockServer::start().await;
-    mock_document(&server, "POST", "/workflows/8801/stages").await;
-
-    client(&server)
-        .workflows()
-        .create_stage(8801)
-        .await
-        .unwrap();
-
-    let requests = server.received_requests().await.unwrap();
-    assert_eq!(requests[0].url.path(), "/workflows/8801/stages");
-    assert_eq!(
-        requests[0].headers["content-type"],
-        "application/x-www-form-urlencoded"
-    );
-    assert!(requests[0].body.is_empty());
-}
-
-#[tokio::test]
-async fn renaming_and_removing_a_stage() {
-    let server = MockServer::start().await;
-    mock_form(
-        &server,
-        "PATCH",
-        "/workflows/8801/stages/5512",
-        "/workflows/8801/stages/5512",
-    )
-    .await;
-    mock_document(&server, "DELETE", "/workflows/8801/stages/5512").await;
-    let client = client(&server);
-
-    client
-        .workflows()
-        .update_stage(8801, 5512, "Applied")
-        .await
-        .unwrap();
-    client.workflows().delete_stage(8801, 5512).await.unwrap();
-
-    let requests = server.received_requests().await.unwrap();
-    assert_eq!(requests[0].url.path(), "/workflows/8801/stages/5512");
-    assert_eq!(
-        form(&requests[0].body),
-        [("workflow_stage[name]".to_string(), "Applied".to_string())]
-    );
-    assert!(requests[1].body.is_empty());
-}
-
-/// HEY files the topic before it selects the stage, so staging is two requests: the
-/// membership, then the move.
-#[tokio::test]
-async fn staging_a_topic_files_it_then_moves_it_to_the_stage_asked_for() {
-    let server = MockServer::start().await;
-    mock_staging(&server, "POST").await;
-    mock_staging(&server, "PATCH").await;
-    let operations = Arc::new(Operations::default());
-
-    builder(&server)
-        .hooks(operations.clone())
-        .build()
-        .unwrap()
-        .workflows()
-        .stage_topic(4_471_829, 8801, 5512)
-        .await
-        .unwrap();
-
-    // The stage selection is quiet, so this is one operation however many requests it takes.
-    assert_eq!(operations.started(), ["Workflows.CreateWorkflowStaging"]);
-    let requests = server.received_requests().await.unwrap();
-    assert_eq!(requests.len(), 2);
-    assert_eq!(requests[0].method.as_str(), "POST");
-    assert_eq!(
-        requests[0].url.path(),
-        "/topics/4471829/workflows/8801/stagings"
-    );
-    assert_eq!(requests[0].headers["accept"], "*/*");
-    assert!(requests[0].body.is_empty());
-    assert_eq!(requests[1].method.as_str(), "PATCH");
-    assert_eq!(
-        requests[1].url.path(),
-        "/topics/4471829/workflows/8801/stagings"
-    );
-    assert_eq!(
-        form(&requests[1].body),
-        [(
-            "workflow_staging[workflow_stage_id]".to_string(),
-            "5512".to_string()
-        )]
-    );
-}
-
-/// The stage selection is a second request, so its refusal surfaces — and the topic is left
-/// in the workflow's first stage.
-#[tokio::test]
-async fn a_stage_that_will_not_take_the_topic_surfaces_after_the_topic_is_filed() {
-    let server = MockServer::start().await;
-    mock_staging(&server, "POST").await;
-    Mock::given(method("PATCH"))
-        .and(path("/topics/4471829/workflows/8801/stagings"))
-        .respond_with(ResponseTemplate::new(422))
+    Mock::given(method("POST"))
+        .and(path("/workflows.json"))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+            "id": 8801, "account_id": 77, "name": "Hiring", "stages": [{"id": 5512, "name": "Untitled"}]
+        })))
         .mount(&server)
         .await;
 
-    let error = client(&server)
-        .workflows()
-        .stage_topic(4_471_829, 8801, 9999)
-        .await
-        .unwrap_err();
+    let body = CreateWorkflowRequestContent {
+        account_id: Some(77),
+        workflow: WorkflowParams {
+            name: "Hiring".into(),
+        },
+    };
+    let workflow = client(&server).workflows().create(&body).await.unwrap();
 
-    assert_eq!(error.http_status(), Some(422));
-    assert_eq!(server.received_requests().await.unwrap().len(), 2);
-}
-
-#[tokio::test]
-async fn moving_a_staged_topic_sends_the_stage_as_a_form() {
-    let server = MockServer::start().await;
-    mock_staging(&server, "PATCH").await;
-
-    client(&server)
-        .workflows()
-        .move_topic_to_stage(4_471_829, 8801, 5513)
-        .await
-        .unwrap();
-
-    let requests = server.received_requests().await.unwrap();
+    assert_eq!(workflow.id, 8801);
     assert_eq!(
-        requests[0].url.path(),
-        "/topics/4471829/workflows/8801/stagings"
+        workflow.stages.unwrap_or_default()[0].name.as_deref(),
+        Some("Untitled")
     );
-    assert_eq!(requests[0].headers["accept"], "*/*");
     assert_eq!(
-        form(&requests[0].body),
-        [(
-            "workflow_staging[workflow_stage_id]".to_string(),
-            "5513".to_string()
-        )]
+        sent_json(&server, 0).await,
+        json!({"account_id": 77, "workflow": {"name": "Hiring"}})
     );
 }
 
 #[tokio::test]
-async fn unstaging_a_topic_takes_it_off_the_workflow() {
+async fn a_stage_is_made_named_or_untitled() {
     let server = MockServer::start().await;
-    mock_form(
-        &server,
-        "DELETE",
-        "/topics/4471829/workflows/8801/stagings",
-        "/topics/4471829/workflows",
-    )
-    .await;
-
-    client(&server)
-        .workflows()
-        .unstage_topic(4_471_829, 8801)
-        .await
-        .unwrap();
-
-    let requests = server.received_requests().await.unwrap();
-    assert_eq!(
-        requests[0].url.path(),
-        "/topics/4471829/workflows/8801/stagings"
-    );
-    assert!(requests[0].body.is_empty());
-}
-
-/// A form write HEY answers with a redirect to `location`, its success.
-async fn mock_form(server: &MockServer, verb: &str, at: &str, location: &str) {
-    Mock::given(method(verb))
-        .and(path(at.to_string()))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", location))
-        .mount(server)
+    Mock::given(method("POST"))
+        .and(path("/workflows/8801/stages.json"))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+            "id": 5514, "name": "Shortlist", "workflow_id": 8801
+        })))
+        .mount(&server)
         .await;
+    let workflows = client(&server);
+
+    let named = CreateWorkflowStageRequestContent {
+        workflow_stage: Some(OptionalWorkflowStageParams {
+            name: Some("Shortlist".into()),
+        }),
+    };
+    let stage = workflows
+        .workflows()
+        .create_stage(8801, &named)
+        .await
+        .unwrap();
+    workflows
+        .workflows()
+        .create_stage(8801, &CreateWorkflowStageRequestContent::default())
+        .await
+        .unwrap();
+
+    assert_eq!(stage.id, 5514);
+    assert_eq!(
+        sent_json(&server, 0).await,
+        json!({"workflow_stage": {"name": "Shortlist"}})
+    );
+    assert_eq!(sent_json(&server, 1).await, json!({}));
 }
 
-/// A form write HEY answers with a 204, its success.
-async fn mock_document(server: &MockServer, verb: &str, at: &str) {
-    Mock::given(method(verb))
-        .and(path(at.to_string()))
+#[tokio::test]
+async fn staging_a_topic_names_the_stage_or_leaves_it_to_hey() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/topics/41/workflows/8801/stagings.json"))
         .respond_with(ResponseTemplate::new(204))
-        .mount(server)
+        .mount(&server)
         .await;
+    let workflows = client(&server);
+
+    let into_stage = CreateWorkflowStagingRequestContent {
+        workflow_staging: Some(OptionalWorkflowStagingPayload {
+            workflow_stage_id: Some(5513),
+        }),
+    };
+    workflows
+        .workflows()
+        .create_staging(41, 8801, &into_stage)
+        .await
+        .unwrap();
+    workflows
+        .workflows()
+        .create_staging(41, 8801, &CreateWorkflowStagingRequestContent::default())
+        .await
+        .unwrap();
+
+    assert_eq!(
+        sent_json(&server, 0).await,
+        json!({"workflow_staging": {"workflow_stage_id": 5513}})
+    );
+    assert_eq!(sent_json(&server, 1).await, json!({}));
 }
 
-/// Both staging requests are sent with the form representation, and HEY answers each with
-/// a redirect to the topic's workflows.
-async fn mock_staging(server: &MockServer, verb: &str) {
-    Mock::given(method(verb))
-        .and(path("/topics/4471829/workflows/8801/stagings"))
-        .respond_with(
-            ResponseTemplate::new(303).insert_header("Location", "/topics/4471829/workflows"),
-        )
-        .mount(server)
+#[tokio::test]
+async fn a_staged_topic_is_moved_to_a_position_on_a_stage() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/workflows/8801/stages/5513/staging_moves.json"))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
         .await;
+
+    let body = RepositionWorkflowStagingRequestContent {
+        id: 9901,
+        position: 0,
+    };
+    client(&server)
+        .workflows()
+        .reposition_staging(8801, 5513, &body)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        sent_json(&server, 0).await,
+        json!({"id": 9901, "position": 0})
+    );
 }
 
-fn form(body: &[u8]) -> Vec<(String, String)> {
-    url::form_urlencoded::parse(body).into_owned().collect()
+#[tokio::test]
+async fn a_redirect_answering_a_workflow_write_is_an_error_and_is_not_followed() {
+    let server = MockServer::start().await;
+    Mock::given(method("DELETE"))
+        .and(path("/workflows/8801.json"))
+        .respond_with(ResponseTemplate::new(303).insert_header("Location", "/account/billing"))
+        .mount(&server)
+        .await;
+
+    let error = client(&server).workflows().delete(8801).await.unwrap_err();
+
+    assert_eq!(error.http_status(), Some(303));
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
 }
 
-/// The stage as HEY answers it: the stage's name, a thread with its subject and email count
-/// (its notes are counted apart and left out), and a sparse thread with neither, in the
-/// order HEY lists them.
+async fn sent_json(server: &MockServer, index: usize) -> Value {
+    let requests = server.received_requests().await.unwrap();
+    serde_json::from_slice(&requests[index].body).unwrap()
+}
+
 #[tokio::test]
 async fn a_stage_and_its_threads_are_read_as_json() {
     let server = MockServer::start().await;

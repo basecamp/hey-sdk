@@ -244,7 +244,21 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "ListSnippets": return try asJSON(try await client.snippets.list())
     case "GetWorkflow": return try asJSON(try await client.workflows.get(workflowId: path.int("workflowId")))
     case "CreateWorkflowStaging":
-        try await client.workflows.createStaging(topicId: path.int("topicId"), workflowId: path.int("workflowId"))
+        try await client.workflows.createStaging(topicId: path.int("topicId"), workflowId: path.int("workflowId"), body: CreateWorkflowStagingRequestContent())
+        return .unit
+    case "UpdateWorkflow":
+        try await client.workflows.update(workflowId: path.int("workflowId"), body: UpdateWorkflowRequestContent(workflow: WorkflowParams(name: body.string("name"))))
+        return .unit
+    case "UpdateWorkflowStage":
+        try await client.workflows.updateStage(
+            workflowId: path.int("workflowId"), stageId: path.int("stageId"),
+            body: UpdateWorkflowStageRequestContent(workflowStage: WorkflowStageParams(name: body.string("name"))))
+        return .unit
+    case "CreateWorkflowStage":
+        _ = try await client.workflows.createStage(workflowId: path.int("workflowId"), body: CreateWorkflowStageRequestContent())
+        return .unit
+    case "DeleteWorkflowStaging":
+        try await client.workflows.deleteStaging(topicId: path.int("topicId"), workflowId: path.int("workflowId"))
         return .unit
     case "MoveWorkflowStaging":
         try await client.workflows.moveStaging(
@@ -519,7 +533,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     let body = testCase.requestBody
     switch testCase.operation {
     // Generated operations, sent through the client a HEY-layer case configures.
-    case "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection": return try await executeOperation(client, testCase)
+    case "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow": return try await executeOperation(client, testCase)
     // The restore convenience answers the thread; Go's answers nothing, so the cases read only
     // whether it went through.
     case "RestoreEntry":
@@ -582,18 +596,6 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
         return .unit
     case "CreateTopicCollecting":
         try await client.collections.addTopic(topicId: path.int("topicId"), collectionId: path.int("collectionId"))
-        return .unit
-    case "UpdateWorkflow":
-        try await client.workflows.update(workflowId: path.int("workflowId"), name: body.string("name"))
-        return .unit
-    case "UpdateWorkflowStage":
-        try await client.workflows.updateStage(workflowId: path.int("workflowId"), stageId: path.int("stageId"), name: body.string("name"))
-        return .unit
-    case "DeleteWorkflowStaging":
-        try await client.workflows.unstageTopic(topicId: path.int("topicId"), workflowId: path.int("workflowId"))
-        return .unit
-    case "CreateWorkflowStage":
-        try await client.workflows.createStage(workflowId: path.int("workflowId"))
         return .unit
     case "UpdateTimeTrackCategory":
         try await client.timeTracks.updateCategory(categoryId: path.int("categoryId"), title: body.string("title"))

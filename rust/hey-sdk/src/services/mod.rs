@@ -94,7 +94,7 @@ pub use postings::{BubbleUpSlot, PostingChanges, PostingChangesCursor};
 pub use search::{SearchParams, SearchResults};
 pub use stickies::{MAX_STICKIES_LIMIT, MAX_STICKY_POSITION, StickySize};
 pub use topics::undone_entry_id;
-pub use workflows::{WorkflowStageTopic, WorkflowStageView, WorkflowSummary};
+pub use workflows::{WorkflowStageTopic, WorkflowStageView};
 pub use world::WORLD_ADDRESS;
 
 /// What a write to a path outside the model announces itself as. Build the request itself

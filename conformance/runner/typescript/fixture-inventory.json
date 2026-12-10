@@ -245,30 +245,6 @@
       "operation": "CreateTopicCollecting"
     },
     {
-      "name": "UpdateWorkflow succeeds on its redirect to /workflows/8801",
-      "operation": "UpdateWorkflow"
-    },
-    {
-      "name": "UpdateWorkflow redirected to an account page is an API error",
-      "operation": "UpdateWorkflow"
-    },
-    {
-      "name": "UpdateWorkflowStage succeeds on its redirect to /workflows/8801/stages/5512",
-      "operation": "UpdateWorkflowStage"
-    },
-    {
-      "name": "UpdateWorkflowStage redirected to an account page is an API error",
-      "operation": "UpdateWorkflowStage"
-    },
-    {
-      "name": "DeleteWorkflowStaging succeeds on its redirect to /topics/41/workflows",
-      "operation": "DeleteWorkflowStaging"
-    },
-    {
-      "name": "DeleteWorkflowStaging redirected to an account page is an API error",
-      "operation": "DeleteWorkflowStaging"
-    },
-    {
       "name": "UpdateTimeTrackCategory succeeds on its redirect to /calendar/time_tracks/categories/31",
       "operation": "UpdateTimeTrackCategory"
     },
@@ -301,24 +277,8 @@
       "operation": "CreateClip"
     },
     {
-      "name": "CreateWorkflowStage succeeds on its 204",
-      "operation": "CreateWorkflowStage"
-    },
-    {
-      "name": "CreateWorkflowStage redirected to an account page is an API error",
-      "operation": "CreateWorkflowStage"
-    },
-    {
       "name": "UndoBulkReplySend after the replies went out is an API error",
       "operation": "UndoBulkReplySend"
-    },
-    {
-      "name": "UpdateWorkflow redirected to another workflow is an API error",
-      "operation": "UpdateWorkflow"
-    },
-    {
-      "name": "DeleteWorkflowStaging succeeds on its mobile-app redirect to the topic",
-      "operation": "DeleteWorkflowStaging"
     },
     {
       "name": "DeleteWorldPost succeeds on a native app's recede redirect",
@@ -877,6 +837,26 @@
     {
       "name": "MoveWorkflowStaging uses the topic workflow stagings path",
       "operation": "MoveWorkflowStaging"
+    },
+    {
+      "name": "UpdateWorkflow uses /workflows/{workflowId} path",
+      "operation": "UpdateWorkflow"
+    },
+    {
+      "name": "UpdateWorkflow redirected to an account page is an API error, not a rename",
+      "operation": "UpdateWorkflow"
+    },
+    {
+      "name": "UpdateWorkflowStage uses /workflows/{workflowId}/stages/{stageId} path",
+      "operation": "UpdateWorkflowStage"
+    },
+    {
+      "name": "CreateWorkflowStage uses /workflows/{workflowId}/stages path",
+      "operation": "CreateWorkflowStage"
+    },
+    {
+      "name": "DeleteWorkflowStaging uses the topic workflow stagings path",
+      "operation": "DeleteWorkflowStaging"
     },
     {
       "name": "ListTimeTracks uses /calendar/time_tracks.json path",

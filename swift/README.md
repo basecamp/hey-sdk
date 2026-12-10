@@ -139,7 +139,8 @@ Foundation's calendar nor the standard library's protocol.
 ### Form-backed writes
 
 Parts of HEY have no JSON surface: they are browser forms that answer a redirect. Creating a
-workflow is one, and the SDK covers it; for an endpoint nothing covers, `client.form` builds
+workflow through the browser's form is one (the SDK uses HEY's JSON API for it); for an
+endpoint nothing covers, `client.form` builds
 the request — the path as written, a browser's `Accept`, the redirect captured rather than
 followed, never retried — and `client.sendForm` sends it:
 
@@ -157,8 +158,8 @@ if !created {
 }
 ```
 
-(`client.workflows.create` does this for you; the raw form is for an endpoint the SDK does not
-cover.)
+(`client.workflows.create` sends HEY's JSON API instead; the raw form is for an endpoint the SDK
+does not cover.)
 
 `sendForm` hands back any 302 or 303: it knows nothing of the write's success. HEY's account
 guards answer every write with a 303 to an account page (`/accounts/{id}/reactivation/new`,

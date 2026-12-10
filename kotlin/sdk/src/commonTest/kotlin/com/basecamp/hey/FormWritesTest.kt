@@ -72,26 +72,6 @@ class FormWritesTest {
             after = listOf(ok("""{"published":true,"url":"https://app.hey.com/p/abc"}""")),
         ) { it.publications.publish(41) },
         FormWrite("Publications.unpublish", "Publications.DeleteTopicPublication", see("/topics/41"), listOf("/topics/42")) { it.publications.unpublish(41) },
-        FormWrite("Workflows.create", "Workflows.CreateWorkflow", see("/workflows"), listOf("/workflows/8801")) { it.workflows.create("Hiring") },
-        FormWrite("Workflows.update", "Workflows.UpdateWorkflow", see("/workflows/8801"), listOf("/workflows/8802", "/workflows")) { it.workflows.update(8801, "Hiring") },
-        FormWrite("Workflows.delete", "Workflows.DeleteWorkflow", see("/workflows"), listOf("/workflows/8801")) { it.workflows.delete(8801) },
-        FormWrite("Workflows.createStage", "Workflows.CreateWorkflowStage", status(204), listOf("/workflows/8801")) { it.workflows.createStage(8801) },
-        FormWrite(
-            "Workflows.updateStage", "Workflows.UpdateWorkflowStage", see("/workflows/8801/stages/5512"),
-            listOf("/workflows/8801/stages/5513", "/workflows/8802/stages/5512", "/workflows/8801"),
-        ) { it.workflows.updateStage(8801, 5512, "Applied") },
-        FormWrite("Workflows.deleteStage", "Workflows.DeleteWorkflowStage", status(204), listOf("/workflows/8801")) { it.workflows.deleteStage(8801, 5512) },
-        FormWrite(
-            "Workflows.stageTopic", "Workflows.CreateWorkflowStaging", see("/topics/41/workflows"), listOf("/topics/42/workflows", "/topics/42"),
-            after = listOf(see("/topics/41/workflows")),
-        ) { it.workflows.stageTopic(41, 8801, 5512) },
-        FormWrite(
-            "Workflows.stageTopic on a mobile app", "Workflows.CreateWorkflowStaging", see("/topics/41"),
-            after = listOf(see("/topics/41/workflows")),
-        ) { it.workflows.stageTopic(41, 8801, 5512) },
-        FormWrite("Workflows.moveTopicToStage", "Workflows.MoveWorkflowStaging", see("/topics/41/workflows"), listOf("/topics/42/workflows", "/topics/41")) { it.workflows.moveTopicToStage(41, 8801, 5512) },
-        FormWrite("Workflows.unstageTopic", "Workflows.DeleteWorkflowStaging", see("/topics/41/workflows"), listOf("/topics/42/workflows", "/topics/42")) { it.workflows.unstageTopic(41, 8801) },
-        FormWrite("Workflows.unstageTopic on a mobile app", "Workflows.DeleteWorkflowStaging", see("/topics/41")) { it.workflows.unstageTopic(41, 8801) },
         FormWrite("TimeTracks.createCategory", "TimeTracks.CreateTimeTrackCategory", see("/calendar/time_tracks/categories")) { it.timeTracks.createCategory("Deep work") },
         FormWrite(
             "TimeTracks.updateCategory", "TimeTracks.UpdateTimeTrackCategory", see("/calendar/time_tracks/categories/31"),
@@ -217,17 +197,6 @@ class FormWritesTest {
             assertEquals("${write.operation}:api_error", log.ended.last(), write.name)
             assertEquals(write.operation, log.started.last().substringBefore(':'), write.name)
         }
-    }
-
-    @Test
-    fun theSecondRequestOfATwoRequestWriteIsCheckedToo() = runTest {
-        val hey = mockHey(see("/topics/41/workflows"), status(303, headers = mapOf("Location" to "/accounts/1/closed", "X-Request-Id" to "req-select")))
-        val log = OperationLog()
-        val error = assertFailsWith<HeyException.Api> { hey.client { hooks = log }.workflows.stageTopic(41, 8801, 5512) }
-        assertEquals(303, error.httpStatus)
-        assertEquals("req-select", error.requestId)
-        assertEquals(listOf("Workflows.CreateWorkflowStaging:api_error"), log.ended, "one operation, ending with the refused stage selection")
-        assertEquals(2, hey.requests.size)
     }
 
     @Test

@@ -4264,6 +4264,63 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "ListTopicWorkflows": {
+    "method": "GET",
+    "path": "/topics/{topicId}/workflows",
+    "parameters": [
+      {
+        "name": "topicId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DeleteWorkflowStaging": {
+    "method": "DELETE",
+    "path": "/topics/{topicId}/workflows/{workflowId}/stagings",
+    "parameters": [
+      {
+        "name": "topicId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "workflowId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
   "MoveWorkflowStaging": {
     "method": "PATCH",
     "path": "/topics/{topicId}/workflows/{workflowId}/stagings",
@@ -4282,7 +4339,8 @@ export const operationMetadata = {
       }
     ],
     "bodyRequired": true,
-    "safe": false,
+    "safe": true,
+    "noRedirect": true,
     "actingSender": false,
     "actingUser": false
   },
@@ -4305,6 +4363,61 @@ export const operationMetadata = {
     ],
     "bodyRequired": false,
     "safe": false,
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ListWorkflows": {
+    "method": "GET",
+    "path": "/workflows",
+    "parameters": [],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "CreateWorkflow": {
+    "method": "POST",
+    "path": "/workflows",
+    "parameters": [],
+    "bodyRequired": true,
+    "safe": false,
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DeleteWorkflow": {
+    "method": "DELETE",
+    "path": "/workflows/{workflowId}",
+    "parameters": [
+      {
+        "name": "workflowId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
     "actingSender": false,
     "actingUser": false
   },
@@ -4330,6 +4443,98 @@ export const operationMetadata = {
         503
       ]
     },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "UpdateWorkflow": {
+    "method": "PATCH",
+    "path": "/workflows/{workflowId}",
+    "parameters": [
+      {
+        "name": "workflowId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "MoveWorkflowStage": {
+    "method": "POST",
+    "path": "/workflows/{workflowId}/stage_moves",
+    "parameters": [
+      {
+        "name": "workflowId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": true,
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "CreateWorkflowStage": {
+    "method": "POST",
+    "path": "/workflows/{workflowId}/stages",
+    "parameters": [
+      {
+        "name": "workflowId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": false,
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DeleteWorkflowStage": {
+    "method": "DELETE",
+    "path": "/workflows/{workflowId}/stages/{stageId}",
+    "parameters": [
+      {
+        "name": "workflowId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "stageId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
     "actingSender": false,
     "actingUser": false
   },
@@ -4361,6 +4566,93 @@ export const operationMetadata = {
         503
       ]
     },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "UpdateWorkflowStage": {
+    "method": "PATCH",
+    "path": "/workflows/{workflowId}/stages/{stageId}",
+    "parameters": [
+      {
+        "name": "workflowId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "stageId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "RepositionWorkflowStaging": {
+    "method": "POST",
+    "path": "/workflows/{workflowId}/stages/{stageId}/staging_moves",
+    "parameters": [
+      {
+        "name": "workflowId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "stageId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": true,
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ClearWorkflowStage": {
+    "method": "DELETE",
+    "path": "/workflows/{workflowId}/stages/{stageId}/stagings/destroy_all",
+    "parameters": [
+      {
+        "name": "workflowId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "stageId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
     "actingSender": false,
     "actingUser": false
   }
@@ -5497,14 +5789,43 @@ export class GeneratedOperations {
     return this.transport.execute("UndoTopicSend", input, options);
   }
 
+  /** The workflows a topic is on, most recently added first, each with the stage the topic is on. */
+  listTopicWorkflows(input: OperationInput<"ListTopicWorkflows">, options?: RequestOptions): Promise<OperationResponse<"ListTopicWorkflows">> {
+    return this.transport.execute("ListTopicWorkflows", input, options);
+  }
+
+  /** Take a topic off a workflow. Returns no content. */
+  deleteWorkflowStaging(input: OperationInput<"DeleteWorkflowStaging">, options?: RequestOptions): Promise<OperationResponse<"DeleteWorkflowStaging">> {
+    return this.transport.execute("DeleteWorkflowStaging", input, options);
+  }
+
   /** Move a staged topic to a workflow stage. */
   moveWorkflowStaging(input: OperationInput<"MoveWorkflowStaging">, options?: RequestOptions): Promise<OperationResponse<"MoveWorkflowStaging">> {
     return this.transport.execute("MoveWorkflowStaging", input, options);
   }
 
-  /** Add a topic to a workflow. HEY places it in the first stage. */
+  /** Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
+   * topic already in the workflow leaves it where it is. */
   createWorkflowStaging(input: OperationInput<"CreateWorkflowStaging">, options?: RequestOptions): Promise<OperationResponse<"CreateWorkflowStaging">> {
     return this.transport.execute("CreateWorkflowStaging", input, options);
+  }
+
+  /** The workflows on every account you can reach, alphabetically. Each carries its account_id. */
+  listWorkflows(input: OperationInput<"ListWorkflows"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListWorkflows">> {
+    return this.transport.execute("ListWorkflows", input, options);
+  }
+
+  /** Create a workflow with one Untitled stage. Without an account_id, HEY uses your first account.
+   *
+   * HEY's account guards answer a write for an account that needs attention with a 303 to an
+   * account page; this follows no redirect, so the 3xx is an error carrying its status. */
+  createWorkflow(input: OperationInput<"CreateWorkflow">, options?: RequestOptions): Promise<OperationResponse<"CreateWorkflow">> {
+    return this.transport.execute("CreateWorkflow", input, options);
+  }
+
+  /** Delete a workflow and its stages. The threads on it are left alone. Returns no content. */
+  deleteWorkflow(input: OperationInput<"DeleteWorkflow">, options?: RequestOptions): Promise<OperationResponse<"DeleteWorkflow">> {
+    return this.transport.execute("DeleteWorkflow", input, options);
   }
 
   /** A workflow with its stages */
@@ -5512,8 +5833,45 @@ export class GeneratedOperations {
     return this.transport.execute("GetWorkflow", input, options);
   }
 
+  /** Rename a workflow. Returns no content. */
+  updateWorkflow(input: OperationInput<"UpdateWorkflow">, options?: RequestOptions): Promise<OperationResponse<"UpdateWorkflow">> {
+    return this.transport.execute("UpdateWorkflow", input, options);
+  }
+
+  /** Move a stage to a position among the workflow's stages, counting from 0. Returns no content. */
+  moveWorkflowStage(input: OperationInput<"MoveWorkflowStage">, options?: RequestOptions): Promise<OperationResponse<"MoveWorkflowStage">> {
+    return this.transport.execute("MoveWorkflowStage", input, options);
+  }
+
+  /** Add a stage at the end of a workflow. Without a name, HEY names it Untitled. */
+  createWorkflowStage(input: OperationInput<"CreateWorkflowStage">, options?: RequestOptions): Promise<OperationResponse<"CreateWorkflowStage">> {
+    return this.transport.execute("CreateWorkflowStage", input, options);
+  }
+
+  /** Delete a workflow stage. The threads on it leave the workflow. Returns no content. */
+  deleteWorkflowStage(input: OperationInput<"DeleteWorkflowStage">, options?: RequestOptions): Promise<OperationResponse<"DeleteWorkflowStage">> {
+    return this.transport.execute("DeleteWorkflowStage", input, options);
+  }
+
   /** A workflow stage and the threads on it, in the order the stage shows them. */
   getWorkflowStage(input: OperationInput<"GetWorkflowStage">, options?: RequestOptions): Promise<OperationResponse<"GetWorkflowStage">> {
     return this.transport.execute("GetWorkflowStage", input, options);
+  }
+
+  /** Rename a workflow stage. Returns no content. */
+  updateWorkflowStage(input: OperationInput<"UpdateWorkflowStage">, options?: RequestOptions): Promise<OperationResponse<"UpdateWorkflowStage">> {
+    return this.transport.execute("UpdateWorkflowStage", input, options);
+  }
+
+  /** Move a staged topic to a position on a stage, counting from 0. The stage may be another
+   * of the workflow's stages. Returns no content. */
+  repositionWorkflowStaging(input: OperationInput<"RepositionWorkflowStaging">, options?: RequestOptions): Promise<OperationResponse<"RepositionWorkflowStaging">> {
+    return this.transport.execute("RepositionWorkflowStaging", input, options);
+  }
+
+  /** Take every thread you can reach off a workflow stage. Threads you can't reach stay.
+   * Returns no content. */
+  clearWorkflowStage(input: OperationInput<"ClearWorkflowStage">, options?: RequestOptions): Promise<OperationResponse<"ClearWorkflowStage">> {
+    return this.transport.execute("ClearWorkflowStage", input, options);
   }
 }

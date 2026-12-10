@@ -198,7 +198,7 @@ if changes.full_sync_required {
 
 ### Form-backed writes
 
-Workflows, collections, snippets, clips, publications and HEY World have no JSON surface: HEY
+Collections, snippets, clips, publications and HEY World have no JSON surface: HEY
 serves them only as browser forms, most of which answer a redirect. The calendar event writes
 and the extenzion writes take a form-encoded body too, but on their `.json` routes, and HEY
 answers those with the JSON record. The services cover both, so a caller does not have to know:
@@ -206,8 +206,6 @@ answers those with the JSON record. The services cover both, so a caller does no
 ```rust
 use hey_sdk::services::CreateCollectionParams;
 
-client.workflows().create("Launch", None).await?;
-client.workflows().stage_topic(topic_id, workflow_id, stage_id).await?;
 client.collections().create(&CreateCollectionParams {
     name: "Launch".into(),
     ..Default::default()
@@ -241,8 +239,7 @@ if path != Some("/workflows") {
 }
 ```
 
-(`client.workflows().create` does this for you; the raw form is for an endpoint the SDK does not
-cover.)
+(The raw form is for an endpoint the SDK does not cover.)
 
 The model describes none of these paths, so `write_info` is what the call tells the hooks it
 is; without it they only hear that something raw went out.
