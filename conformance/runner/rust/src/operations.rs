@@ -1097,6 +1097,13 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 .update(int64_param(path, "stickyId"), &sticky_body(body))
                 .await?,
         ),
+        "DeleteCollection" => {
+            client
+                .collections()
+                .delete(int64_param(path, "collectionId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "DeleteSticky" => {
             client
                 .stickies()
@@ -1226,13 +1233,6 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
             client
                 .bulk_replies()
                 .undo(int64_param(path, "bulkReplyId"))
-                .await?;
-            Ok(Outcome::Unit)
-        }
-        "DeleteCollection" => {
-            client
-                .collections()
-                .delete(int64_param(path, "collectionId"))
                 .await?;
             Ok(Outcome::Unit)
         }

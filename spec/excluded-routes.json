@@ -1300,11 +1300,6 @@
     "reason": "phase-2: collections"
   },
   {
-    "method": "DELETE",
-    "path": "/collections/{id}",
-    "reason": "phase-2: collections"
-  },
-  {
     "method": "PUT",
     "path": "/collections/{id}",
     "reason": "phase-2: collections"

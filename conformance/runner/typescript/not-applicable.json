@@ -115,24 +115,6 @@
   },
   {
     "file": "form-success.json",
-    "name": "DeleteCollection succeeds on its redirect to /collections",
-    "operation": "DeleteCollection",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "DeleteCollection redirected to an account page is an API error",
-    "operation": "DeleteCollection",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "DeleteCollection answered with a 200 is an API error",
-    "operation": "DeleteCollection",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
     "name": "UpdateWorkflow succeeds on its redirect to /workflows/8801",
     "operation": "UpdateWorkflow",
     "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."

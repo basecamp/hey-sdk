@@ -23,6 +23,16 @@ data class GetCollectionOptions(
  */
 open class CollectionsService(client: HeyClient) : BaseService(client) {
     /**
+     * Delete a collection. The threads in it are left alone. Returns no content.
+     * @param collectionId The collection ID
+     */
+    suspend fun delete(collectionId: Long): Unit {
+        val operation = client.operation(Routes.DELETE_COLLECTION, listOf(collectionId))
+        operation.resourceId(collectionId)
+        return client.sendUnit(operation)
+    }
+
+    /**
      * Get a collection and one page of its active, accessible threads
      * @param collectionId The collection ID
      * @param options Optional query parameters

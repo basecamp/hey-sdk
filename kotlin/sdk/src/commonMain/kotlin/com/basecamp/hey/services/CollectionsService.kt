@@ -64,19 +64,6 @@ class CollectionsService(client: HeyClient) : GeneratedCollectionsService(client
     }
 
     /**
-     * Removes a collection. The threads in it are left alone. HEY answers it with a redirect
-     * to the collections index, `/collections`, which is the success.
-     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
-     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
-     * request id, and is not followed.
-     */
-    suspend fun delete(collectionId: Long) {
-        val operation = client.form(Method.DELETE, "/collections/$collectionId")
-        operation.info(writeInfo("Collections", "DeleteCollection", "collection", collectionId))
-        client.submitForm(operation, FormSuccess.redirectsTo("/collections"))
-    }
-
-    /**
      * Files a topic into a collection. HEY answers it with a redirect to the topic,
      * `/topics/{topicId}`, which is the success.
      * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a

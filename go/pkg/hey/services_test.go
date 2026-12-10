@@ -3522,7 +3522,7 @@ func TestCollectionsService_Create(t *testing.T) {
 }
 
 func TestCollectionsService_Delete(t *testing.T) {
-	client := newFormTestClient(t, "DELETE", "/collections/%s", nil, "/collections")
+	client := newRequestTestClient(t, "DELETE", "/collections/%s.json", nil, 204, "")
 	if err := client.Collections().Delete(context.Background(), 55); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

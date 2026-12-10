@@ -3496,6 +3496,39 @@
     ]
   },
   {
+    "name": "DeleteCollection uses /collections/{collectionId} path",
+    "description": "Verifies that DeleteCollection sends DELETE /collections/{collectionId} and takes the 204 No Content HEY answers as success",
+    "operation": "DeleteCollection",
+    "method": "DELETE",
+    "path": "/collections/{collectionId}",
+    "pathParams": {
+      "collectionId": 42
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/collections/42"
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "DELETE"
+      }
+    ],
+    "tags": [
+      "path",
+      "collections"
+    ]
+  },
+  {
     "name": "DeleteSticky uses /stickies/{stickyId} path",
     "description": "Verifies that DeleteSticky constructs the URL path /stickies/{stickyId}",
     "operation": "DeleteSticky",

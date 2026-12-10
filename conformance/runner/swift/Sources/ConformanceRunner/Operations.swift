@@ -451,6 +451,9 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
         return try asJSON(try await client.stickies.list(options: ListStickiesOptions(limit: query.gatedInt("limit").map { Int32($0) })))
     case "CreateSticky": return try asJSON(try await client.stickies.create(body: stickyBody(body)))
     case "UpdateSticky": return try asJSON(try await client.stickies.update(stickyId: path.int("stickyId"), body: stickyBody(body)))
+    case "DeleteCollection":
+        try await client.collections.delete(collectionId: path.int("collectionId"))
+        return .unit
     case "DeleteSticky":
         try await client.stickies.delete(stickyId: path.int("stickyId"))
         return .unit
@@ -568,9 +571,6 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
         return .unit
     case "UndoBulkReplySend":
         try await client.bulkReplies.undo(bulkReplyId: path.int("bulkReplyId"))
-        return .unit
-    case "DeleteCollection":
-        try await client.collections.delete(collectionId: path.int("collectionId"))
         return .unit
     case "CreateTopicCollecting":
         try await client.collections.addTopic(topicId: path.int("topicId"), collectionId: path.int("collectionId"))

@@ -1705,6 +1705,8 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 	case "UpdateSticky":
 		stickyId := getInt64Param(tc.PathParams, "stickyId")
 		return client.UpdateSticky(ctx, stickyId, stickyBody(tc))
+	case "DeleteCollection":
+		return client.DeleteCollection(ctx, getInt64Param(tc.PathParams, "collectionId"))
 	case "DeleteSticky":
 		stickyId := getInt64Param(tc.PathParams, "stickyId")
 		return client.DeleteSticky(ctx, stickyId)
@@ -1853,8 +1855,6 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.Snippets().Create(ctx, getStringParam(tc.RequestBody, "name"), getStringParam(tc.RequestBody, "content"))
 	case "UndoBulkReplySend":
 		return nil, client.BulkReplies().Undo(ctx, getInt64Param(tc.PathParams, "bulkReplyId"))
-	case "DeleteCollection":
-		return nil, client.Collections().Delete(ctx, getInt64Param(tc.PathParams, "collectionId"))
 	case "CreateTopicCollecting":
 		return nil, client.Collections().AddTopic(ctx, getInt64Param(tc.PathParams, "topicId"), getInt64Param(tc.PathParams, "collectionId"))
 	case "UpdateWorkflow":

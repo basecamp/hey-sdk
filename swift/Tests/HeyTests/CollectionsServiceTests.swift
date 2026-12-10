@@ -33,12 +33,12 @@ final class CollectionsServiceTests: XCTestCase {
     }
 
     func testACollectionIsDeletedByItsPath() async throws {
-        let hey = mockHey(status(302, nil, [("Location", "/collections")]))
+        let hey = mockHey(status(204))
         let log = OperationLog()
         try await hey.client(hooks: log).collections.delete(collectionId: 55)
         XCTAssertEqual(hey.requests.count, 1)
         XCTAssertEqual(hey.requests[0].method, "DELETE")
-        XCTAssertEqual(hey.requests[0].path, "/collections/55")
+        XCTAssertEqual(hey.requests[0].path, "/collections/55.json")
         XCTAssertEqual(hey.requests[0].body, "")
         XCTAssertEqual(log.started, ["Collections.DeleteCollection:collection:true:55"])
     }

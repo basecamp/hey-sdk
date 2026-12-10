@@ -606,6 +606,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `DELETE /collections/{collectionId}` */
+    val DELETE_COLLECTION: Route = Route(
+        id = "DeleteCollection",
+        service = "Collections",
+        method = Method.DELETE,
+        path = "/collections/{collectionId}",
+        pattern = "/collections/{collectionId}",
+        resource = "Collections",
+        resourceType = "collection",
+        params = listOf(
+            RouteParam("collectionId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `DELETE /contacts/{contactId}/uploaded_avatar.json` */
     val DELETE_CONTACT_AVATAR: Route = Route(
         id = "DeleteContactAvatar",
@@ -3419,6 +3440,7 @@ object Routes {
         DELETE_CALENDAR_EVENT,
         DELETE_CALENDAR_EVENT_OCCURRENCE,
         DELETE_CALENDAR_TODO,
+        DELETE_COLLECTION,
         DELETE_CONTACT_AVATAR,
         DELETE_CONTACT_GROUP,
         DELETE_CONTACT_NOTE,

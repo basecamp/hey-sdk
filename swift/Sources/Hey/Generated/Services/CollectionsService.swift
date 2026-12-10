@@ -11,6 +11,16 @@ public struct GetCollectionOptions: Sendable, Equatable {
 
 /// Service for Collections operations.
 public final class CollectionsService: BaseService, @unchecked Sendable {
+    /// Delete a collection. The threads in it are left alone. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - collectionId: The collection ID
+    public func delete(collectionId: Int) async throws {
+        var operation = try client.operation(Routes.deleteCollection, [collectionId])
+        operation.resourceId(collectionId)
+        return try await client.sendVoid(operation)
+    }
+
     /// Get a collection and one page of its active, accessible threads
     ///
     /// - Parameters:

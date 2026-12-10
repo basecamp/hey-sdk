@@ -28,6 +28,15 @@ impl<'a> Collections<'a> {
         self.client
     }
 
+    /// Delete a collection. The threads in it are left alone. Returns no content.
+    pub async fn delete(&self, collection_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::DELETE_COLLECTION, &[&collection_id]);
+        operation.resource_id(collection_id);
+        self.client.send_unit(operation).await
+    }
+
     /// Get a collection and one page of its active, accessible threads
     pub async fn get(
         &self,

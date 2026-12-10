@@ -513,6 +513,7 @@
       "pattern": "/collections/{collectionId}",
       "resource": "Collections",
       "operations": {
+        "DELETE": "DeleteCollection",
         "GET": "GetCollection",
         "PATCH": "UpdateCollection"
       },
