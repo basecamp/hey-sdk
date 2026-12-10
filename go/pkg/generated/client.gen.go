@@ -1450,15 +1450,23 @@ type Message struct {
 
 	// AddressedSender AddressedSender — sender context
 	AddressedSender AddressedSender `json:"addressed_sender,omitempty"`
-	Content         string          `json:"content,omitempty"`
+
+	// Content The body as HEY's editor takes it: the sender's style sheets and the class and style on
+	// its images are dropped.
+	Content string `json:"content,omitempty"`
 
 	// CreatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	CreatedAt time.Time `json:"created_at,omitempty,omitzero"`
 
 	// Creator Contact — the identity of someone in HEY
 	Creator Contact `json:"creator,omitempty"`
-	Id      int64   `json:"id"`
-	IsReply bool    `json:"is_reply,omitempty"`
+
+	// DisplayContent The body as HEY displays it, what the web's message frame holds: the sender's style
+	// sheets and the class and style on its images kept, attachment URLs needing no session.
+	// Present on GetMessage.
+	DisplayContent string `json:"display_content,omitempty"`
+	Id             int64  `json:"id"`
+	IsReply        bool   `json:"is_reply,omitempty"`
 
 	// Posting MessagePostingContext — posting context for a message
 	Posting MessagePostingContext `json:"posting,omitempty"`

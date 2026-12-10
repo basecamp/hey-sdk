@@ -633,7 +633,7 @@
   },
   {
     "name": "GetMessage uses /messages/{messageId} path",
-    "description": "Verifies that GetMessage constructs the URL path /messages/{messageId} and retains the addresses HEY received the message through, its thread, and whether the caller has screened that thread in",
+    "description": "Verifies that GetMessage constructs the URL path /messages/{messageId} and retains the addresses HEY received the message through, its thread, whether the caller has screened that thread in, and both the editing and the display body",
     "operation": "GetMessage",
     "method": "GET",
     "path": "/messages/{messageId}",
@@ -646,6 +646,8 @@
         "body": {
           "id": 456,
           "subject": "Hello",
+          "content": "<p>Hello</p>",
+          "display_content": "<style>p { color: #333; }</style><p>Hello</p>",
           "received_via": [
             {
               "email_address": "david+receipts@example.com",
@@ -688,6 +690,16 @@
         "type": "responseBody",
         "path": "topic_id",
         "expected": 321
+      },
+      {
+        "type": "responseBody",
+        "path": "content",
+        "expected": "<p>Hello</p>"
+      },
+      {
+        "type": "responseBody",
+        "path": "display_content",
+        "expected": "<style>p { color: #333; }</style><p>Hello</p>"
       },
       {
         "type": "responseBody",

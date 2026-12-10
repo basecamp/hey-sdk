@@ -988,7 +988,15 @@ structure Message {
     sender: Contact
     is_reply: Boolean
     subject: String
+
+    /// The body as HEY's editor takes it: the sender's style sheets and the class and style on
+    /// its images are dropped.
     content: String
+
+    /// The body as HEY displays it, what the web's message frame holds: the sender's style
+    /// sheets and the class and style on its images kept, attachment URLs needing no session.
+    /// Present on GetMessage.
+    display_content: String
     addressed: Addressed
     show_addressed_selector: Boolean
     scheduled_delivery_at: DateTime
