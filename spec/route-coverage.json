@@ -440,6 +440,16 @@
     "path": "/contacts/{contactId}"
   },
   {
+    "method": "POST",
+    "operationId": "JoinSpamCorps",
+    "path": "/my/spam_spotter.json"
+  },
+  {
+    "method": "DELETE",
+    "operationId": "LeaveSpamCorps",
+    "path": "/my/spam_spotter.json"
+  },
+  {
     "method": "GET",
     "operationId": "ListAddressableContacts",
     "path": "/autocompletable/contacts/addressable.json"

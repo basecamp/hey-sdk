@@ -1813,6 +1813,44 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `POST /my/spam_spotter.json` */
+    val JOIN_SPAM_CORPS: Route = Route(
+        id = "JoinSpamCorps",
+        service = "Identity",
+        method = Method.POST,
+        path = "/my/spam_spotter.json",
+        pattern = "/my/spam_spotter",
+        resource = "Identity",
+        resourceType = "identity",
+        params = emptyList(),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `DELETE /my/spam_spotter.json` */
+    val LEAVE_SPAM_CORPS: Route = Route(
+        id = "LeaveSpamCorps",
+        service = "Identity",
+        method = Method.DELETE,
+        path = "/my/spam_spotter.json",
+        pattern = "/my/spam_spotter",
+        resource = "Identity",
+        resourceType = "identity",
+        params = emptyList(),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /autocompletable/contacts/addressable.json` */
     val LIST_ADDRESSABLE_CONTACTS: Route = Route(
         id = "ListAddressableContacts",
@@ -3500,6 +3538,8 @@ object Routes {
         GET_WORKFLOW,
         GET_WORKFLOW_STAGE,
         HIDE_CONTACT,
+        JOIN_SPAM_CORPS,
+        LEAVE_SPAM_CORPS,
         LIST_ADDRESSABLE_CONTACTS,
         LIST_AUTO_RESPONDERS,
         LIST_BOX_GROUPS,

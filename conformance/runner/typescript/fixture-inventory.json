@@ -1063,6 +1063,20 @@
       "operation": "CreateReply"
     }
   ],
+  "spam-corps.json": [
+    {
+      "name": "Joining the Spam Corps answers 204 and reads no body",
+      "operation": "JoinSpamCorps"
+    },
+    {
+      "name": "Leaving the Spam Corps answers 204 and reads no body",
+      "operation": "LeaveSpamCorps"
+    },
+    {
+      "name": "The identity says whether you're in the Spam Corps",
+      "operation": "GetIdentity"
+    }
+  ],
   "status-codes.json": [
     {
       "name": "GET returns 200 OK on success",

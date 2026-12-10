@@ -334,6 +334,12 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "EmptySpam":
         try await client.topics.emptySpam()
         return .unit
+    case "JoinSpamCorps":
+        try await client.identity.joinSpamCorps()
+        return .unit
+    case "LeaveSpamCorps":
+        try await client.identity.leaveSpamCorps()
+        return .unit
     case "MoveTopic":
         try await client.topics.moveTopic(topicId: path.int("topicId"), body: MoveTopicRequestContent(boxId: body.int("box_id")))
         return .unit

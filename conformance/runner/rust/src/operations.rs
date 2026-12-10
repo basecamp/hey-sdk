@@ -773,6 +773,14 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             client.topics().empty_spam().await?;
             Ok(Outcome::Unit)
         }
+        "JoinSpamCorps" => {
+            client.identity().join_spam_corps().await?;
+            Ok(Outcome::Unit)
+        }
+        "LeaveSpamCorps" => {
+            client.identity().leave_spam_corps().await?;
+            Ok(Outcome::Unit)
+        }
         "MoveTopic" => {
             let request = models::MoveTopicRequestContent {
                 box_id: int64_param(body, "box_id"),

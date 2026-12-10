@@ -109,6 +109,19 @@ impl<'a> Identity<'a> {
         self.client.send(operation).await
     }
 
+    /// Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
+    /// serves membership as `spam_spotter`.
+    pub async fn join_spam_corps(&self) -> Result<(), Error> {
+        let operation = self.client.operation(&routes::JOIN_SPAM_CORPS, &[]);
+        self.client.send_unit(operation).await
+    }
+
+    /// Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
+    pub async fn leave_spam_corps(&self) -> Result<(), Error> {
+        let operation = self.client.operation(&routes::LEAVE_SPAM_CORPS, &[]);
+        self.client.send_unit(operation).await
+    }
+
     /// List the auto responder of every account the identity can reach, newest account first.
     pub async fn list_auto_responders(
         &self,

@@ -146,6 +146,8 @@ service HEY {
         UpdateFirstWeekDay
         UpdateTimeFormat
         UpdateUndoSend
+        JoinSpamCorps
+        LeaveSpamCorps
         UpdateDefaultSender
         UpdateAutoTimeZone
 
@@ -1416,6 +1418,9 @@ structure Identity {
     first_week_day: Integer
     time_format: TimeFormat
     undo_send: Boolean
+    /// Whether you're in the HEY Spam Corps. Its members get a Spam button in the Screener and
+    /// a way to mark everything waiting there as spam.
+    spam_spotter: Boolean
     primary_contact: Contact
     all_users: UserList
     accounts: AccountList
@@ -1546,6 +1551,31 @@ structure UpdateUndoSendInput {
 structure UpdateUndoSendRequestContent {
     @required
     undo_send_enabled: Boolean
+}
+
+/// Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
+/// serves membership as `spam_spotter`.
+@idempotent
+@http(method: "POST", uri: "/my/spam_spotter.json", code: 204)
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation JoinSpamCorps {
+    errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
+}
+
+/// Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/my/spam_spotter.json", code: 204)
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation LeaveSpamCorps {
+    errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
 }
 
 /// Choose the address new mail is sent from. A contact_id names one of the

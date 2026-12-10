@@ -1801,6 +1801,44 @@ public enum Routes {
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `POST /my/spam_spotter.json`
+    public static let joinSpamCorps = Route(
+        id: "JoinSpamCorps",
+        service: "Identity",
+        method: .post,
+        path: "/my/spam_spotter.json",
+        pattern: "/my/spam_spotter",
+        resource: "Identity",
+        resourceType: "identity",
+        params: [],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `DELETE /my/spam_spotter.json`
+    public static let leaveSpamCorps = Route(
+        id: "LeaveSpamCorps",
+        service: "Identity",
+        method: .delete,
+        path: "/my/spam_spotter.json",
+        pattern: "/my/spam_spotter",
+        resource: "Identity",
+        resourceType: "identity",
+        params: [],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `GET /autocompletable/contacts/addressable.json`
     public static let listAddressableContacts = Route(
         id: "ListAddressableContacts",
@@ -3488,6 +3526,8 @@ public enum Routes {
         getWorkflow,
         getWorkflowStage,
         hideContact,
+        joinSpamCorps,
+        leaveSpamCorps,
         listAddressableContacts,
         listAutoResponders,
         listBoxGroups,

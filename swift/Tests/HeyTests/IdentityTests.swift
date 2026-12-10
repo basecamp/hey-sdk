@@ -62,4 +62,13 @@ final class IdentityTests: XCTestCase {
             "end:UpdateFirstWeekDay:validation",
         ])
     }
+
+    func testJoiningAndLeavingTheSpamCorpsAnswerNoContent() async throws {
+        let hey = mockHey(status(204), status(204))
+        let client = try hey.client()
+        try await client.identity.joinSpamCorps()
+        try await client.identity.leaveSpamCorps()
+        XCTAssertEqual(hey.requests.map { "\($0.method) \($0.path)" }, ["POST /my/spam_spotter.json", "DELETE /my/spam_spotter.json"])
+        XCTAssertEqual(hey.requests.map(\.body), ["", ""])
+    }
 }

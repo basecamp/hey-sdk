@@ -292,6 +292,30 @@ func TestIdentityService_UpdateUndoSend(t *testing.T) {
 	}
 }
 
+func TestIdentityService_JoinAndLeaveSpamCorps(t *testing.T) {
+	joiner := newRequestTestClient(t, "POST", "/my/spam_spotter.json", nil, 204, "")
+	if err := joiner.Identity().JoinSpamCorps(context.Background()); err != nil {
+		t.Fatalf("unexpected error joining: %v", err)
+	}
+	leaver := newRequestTestClient(t, "DELETE", "/my/spam_spotter.json", nil, 204, "")
+	if err := leaver.Identity().LeaveSpamCorps(context.Background()); err != nil {
+		t.Fatalf("unexpected error leaving: %v", err)
+	}
+}
+
+func TestIdentityService_GetSaysWhetherYoureInTheSpamCorps(t *testing.T) {
+	client := newServiceTestClient(t, map[string]string{
+		"/identity.json": `{"id":1,"name":"David","spam_spotter":true}`,
+	})
+	identity, err := client.Identity().GetIdentity(context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !identity.SpamSpotter {
+		t.Errorf("SpamSpotter = false, want true")
+	}
+}
+
 func TestIdentityService_UpdateDefaultSender(t *testing.T) {
 	contactID := int64(42)
 	chosen := newMutationTestClientWithValidation(t, "PUT", "/identity/default_sender.json",

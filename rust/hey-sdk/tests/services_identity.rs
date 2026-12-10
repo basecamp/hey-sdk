@@ -94,3 +94,36 @@ async fn sent_json(server: &MockServer, index: usize) -> Value {
     let requests = server.received_requests().await.unwrap();
     serde_json::from_slice(&requests[index].body).unwrap()
 }
+
+// Joining and leaving the Spam Corps send nothing and read nothing back: HEY answers 204.
+#[tokio::test]
+async fn joining_and_leaving_the_spam_corps_answer_no_content() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/my/spam_spotter.json"))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
+        .await;
+    Mock::given(method("DELETE"))
+        .and(path("/my/spam_spotter.json"))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
+        .await;
+
+    client(&server).identity().join_spam_corps().await.unwrap();
+    client(&server).identity().leave_spam_corps().await.unwrap();
+
+    let requests = server.received_requests().await.unwrap();
+    let sent: Vec<String> = requests
+        .iter()
+        .map(|r| format!("{} {}", r.method, r.url.path()))
+        .collect();
+    assert_eq!(
+        sent,
+        vec![
+            "POST /my/spam_spotter.json".to_string(),
+            "DELETE /my/spam_spotter.json".to_string()
+        ]
+    );
+    assert!(requests.iter().all(|r| r.body.is_empty()));
+}

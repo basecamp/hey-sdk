@@ -2127,6 +2127,10 @@ pub struct Identity {
     pub time_format: Option<TimeFormat>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub undo_send: Option<bool>,
+    /// Whether you're in the HEY Spam Corps. Its members get a Spam button in the Screener and
+    /// a way to mark everything waiting there as spam.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spam_spotter: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub primary_contact: Option<Contact>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

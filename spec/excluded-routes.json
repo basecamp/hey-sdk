@@ -2475,22 +2475,12 @@
     "reason": "phase-2: personal settings and preferences"
   },
   {
-    "method": "DELETE",
-    "path": "/my/spam_spotter",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
     "method": "GET",
     "path": "/my/spam_spotter",
     "reason": "phase-2: personal settings and preferences"
   },
   {
     "method": "PATCH",
-    "path": "/my/spam_spotter",
-    "reason": "phase-2: personal settings and preferences"
-  },
-  {
-    "method": "POST",
     "path": "/my/spam_spotter",
     "reason": "phase-2: personal settings and preferences"
   },

@@ -432,6 +432,14 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             client.topics.emptySpam()
             Outcome.Unit
         }
+        "JoinSpamCorps" -> {
+            client.identity.joinSpamCorps()
+            Outcome.Unit
+        }
+        "LeaveSpamCorps" -> {
+            client.identity.leaveSpamCorps()
+            Outcome.Unit
+        }
         "MoveTopic" -> {
             client.topics.moveTopic(path.int64("topicId"), MoveTopicRequestContent(boxId = body.int64("box_id")))
             Outcome.Unit

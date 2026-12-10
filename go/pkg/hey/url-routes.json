@@ -1034,6 +1034,15 @@
       }
     },
     {
+      "pattern": "/my/spam_spotter",
+      "resource": "Identity",
+      "operations": {
+        "DELETE": "LeaveSpamCorps",
+        "POST": "JoinSpamCorps"
+      },
+      "params": {}
+    },
+    {
       "pattern": "/my/users/{userId}/auto_responder",
       "resource": "Identity",
       "operations": {

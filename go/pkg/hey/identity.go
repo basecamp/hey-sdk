@@ -117,6 +117,36 @@ func (s *IdentityService) UpdateUndoSend(ctx context.Context, enabled bool) erro
 	})
 }
 
+// JoinSpamCorps enlists you in the HEY Spam Corps. Get serves membership as SpamSpotter.
+func (s *IdentityService) JoinSpamCorps(ctx context.Context) error {
+	op := OperationInfo{
+		Service: "Identity", Operation: "JoinSpamCorps",
+		ResourceType: "identity", IsMutation: true,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().JoinSpamCorpsWithResponse(ctx)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
+// LeaveSpamCorps takes you out of the HEY Spam Corps.
+func (s *IdentityService) LeaveSpamCorps(ctx context.Context) error {
+	op := OperationInfo{
+		Service: "Identity", Operation: "LeaveSpamCorps",
+		ResourceType: "identity", IsMutation: true,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().LeaveSpamCorpsWithResponse(ctx)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
 // UpdateDefaultSender chooses the address new mail is sent from: contactID names one of
 // the identity's senders, and nil sends from the address last used.
 func (s *IdentityService) UpdateDefaultSender(ctx context.Context, contactID *int64) error {

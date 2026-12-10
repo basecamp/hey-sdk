@@ -1539,6 +1539,10 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.EmptyTrash(ctx)
 	case "EmptySpam":
 		return client.EmptySpam(ctx)
+	case "JoinSpamCorps":
+		return client.JoinSpamCorps(ctx)
+	case "LeaveSpamCorps":
+		return client.LeaveSpamCorps(ctx)
 	case "MoveTopic":
 		topicId := getInt64Param(tc.PathParams, "topicId")
 		body := generated.MoveTopicJSONRequestBody{BoxId: getInt64Param(tc.RequestBody, "box_id")}

@@ -44,4 +44,14 @@ class IdentityServiceTest {
         assertEquals("Identity.UpdateTimeFormat:api_error", log.ended.last())
         assertFailsWith<HeyException.Usage> { TimeFormat.parse("decimal") }
     }
+
+    @Test
+    fun joiningAndLeavingTheSpamCorpsAnswerNoContent() = runTest {
+        val hey = mockHey(status(204), status(204))
+        val client = hey.client()
+        client.identity.joinSpamCorps()
+        client.identity.leaveSpamCorps()
+        assertEquals(listOf("POST /my/spam_spotter.json", "DELETE /my/spam_spotter.json"), hey.requests.map { "${it.method} ${it.path}" })
+        assertEquals(listOf("", ""), hey.requests.map { it.body })
+    }
 }

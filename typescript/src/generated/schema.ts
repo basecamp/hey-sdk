@@ -1847,6 +1847,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/my/spam_spotter.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
+         *     serves membership as `spam_spotter`.
+         */
+        post: operations["JoinSpamCorps"];
+        /** @description Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content. */
+        delete: operations["LeaveSpamCorps"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/my/users/{userId}/auto_responder": {
         parameters: {
             query?: never;
@@ -3632,6 +3653,11 @@ export interface components {
             first_week_day?: number;
             time_format?: components["schemas"]["TimeFormat"];
             undo_send?: boolean;
+            /**
+             * @description Whether you're in the HEY Spam Corps. Its members get a Spam button in the Screener and
+             *     a way to mark everything waiting there as spam.
+             */
+            spam_spotter?: boolean;
             primary_contact?: components["schemas"]["Contact"];
             all_users?: components["schemas"]["User"][];
             accounts?: components["schemas"]["Account"][];
@@ -11568,6 +11594,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    JoinSpamCorps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JoinSpamCorps 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    LeaveSpamCorps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description LeaveSpamCorps 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */
