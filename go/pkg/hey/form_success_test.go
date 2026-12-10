@@ -51,6 +51,7 @@ func formWrites() []formWrite {
 		{"Collections.Create", func(c *Client) error {
 			return c.Collections().Create(ctx, CreateCollectionParams{Name: "Kitchen"})
 		}, 303, "/collections", []string{"/collections/12"}, false},
+		{"Collections.Delete", func(c *Client) error { return c.Collections().Delete(ctx, 12) }, 303, "/collections", []string{"/collections/12"}, false},
 		{"Collections.AddTopic", func(c *Client) error { return c.Collections().AddTopic(ctx, 41, 12) }, 303, "/topics/41", []string{"/topics/42", "/topics/41/collecting/new"}, false},
 		{"Collections.RemoveTopic", func(c *Client) error { return c.Collections().RemoveTopic(ctx, 41, 12) }, 303, "/topics/41", []string{"/topics/42"}, false},
 		{"Clips.Create", func(c *Client) error { return c.Clips().Create(ctx, 5512, "Tuesday") }, 200, "", []string{"/clips"}, false},

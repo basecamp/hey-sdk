@@ -146,6 +146,24 @@ func (s *CollectionsService) Create(ctx context.Context, params CreateCollection
 	})
 }
 
+// Delete removes a collection. The threads in it are left alone.
+//
+// HEY has no JSON endpoint for this — the form post answers with a redirect to the collections
+// index, /collections, which is the success. Any other redirect or 2xx, including a redirect
+// anywhere else (HEY's account guards send a write to an account page before it runs), is an
+// API error carrying the status and request id, and is not followed.
+func (s *CollectionsService) Delete(ctx context.Context, collectionID int64) error {
+	op := OperationInfo{
+		Service: "Collections", Operation: "DeleteCollection",
+		ResourceType: "collection", IsMutation: true, ResourceID: collectionID,
+	}
+
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		_, err := s.client.submitForm(ctx, "DELETE", fmt.Sprintf("/collections/%d", collectionID), nil, redirectsTo("/collections"))
+		return err
+	})
+}
+
 // AddTopic files a topic into a collection.
 //
 // HEY has no JSON endpoint for this — the form post answers with a redirect to the topic,

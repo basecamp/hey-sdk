@@ -141,6 +141,23 @@ async fn filing_a_topic_names_the_collection_in_the_query_and_posts_an_empty_for
 }
 
 #[tokio::test]
+async fn deleting_a_collection_deletes_its_path() {
+    let server = MockServer::start().await;
+    Mock::given(method("DELETE"))
+        .and(path("/collections/55"))
+        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/collections"))
+        .mount(&server)
+        .await;
+
+    client(&server).collections().delete(55).await.unwrap();
+
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].url.path(), "/collections/55");
+    assert!(requests[0].body.is_empty());
+}
+
+#[tokio::test]
 async fn taking_a_topic_back_out_deletes_the_same_path() {
     let server = MockServer::start().await;
     Mock::given(method("DELETE"))
