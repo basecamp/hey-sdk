@@ -317,6 +317,164 @@
     ]
   },
   {
+    "name": "DeleteCollection succeeds on its redirect to /collections",
+    "description": "CollectionsController#destroy deletes the collection and redirects to collections_url, for JSON requests too, since it has no JSON answer (haystack 839c7dc0). Its success answer is /collections. The convenience takes that answer as success and does not follow the redirect.",
+    "operation": "DeleteCollection",
+    "method": "DELETE",
+    "path": "/collections/12",
+    "pathParams": {
+      "collectionId": 12
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/collections"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestMethod",
+        "expected": "DELETE"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/collections/12"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "DeleteCollection redirected to an account page is an API error",
+    "description": "HEY's account guards (RequireAccessibleAccount, AccountScoped) answer a write with a 303 to an account page before the action runs, so the collection was not deleted. The convenience takes everything but its own success answer as an api_error with the status and request id, not retryable, and follows nothing.",
+    "operation": "DeleteCollection",
+    "method": "DELETE",
+    "path": "/collections/12",
+    "pathParams": {
+      "collectionId": 12
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/reactivation/new",
+          "X-Request-Id": "req-guard-DeleteCollection"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-DeleteCollection"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "DeleteCollection answered with a 200 is an API error",
+    "description": "CollectionsController#destroy only ever redirects. A 2xx is some other page answering, not the delete, so the convenience takes it as an api_error rather than as success.",
+    "operation": "DeleteCollection",
+    "method": "DELETE",
+    "path": "/collections/12",
+    "pathParams": {
+      "collectionId": 12
+    },
+    "requestBody": {},
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "X-Request-Id": "req-200-DeleteCollection"
+        },
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 200
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-200-DeleteCollection"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "form-success",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
     "name": "UpdateWorkflow succeeds on its redirect to /workflows/8801",
     "description": "WorkflowsController#update redirects to the workflow (haystack 733975a5); its success answer is the workflow the write names, /workflows/{id}. The convenience takes that answer as success and does not follow the redirect.",
     "operation": "UpdateWorkflow",

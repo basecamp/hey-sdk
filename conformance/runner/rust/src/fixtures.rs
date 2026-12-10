@@ -80,6 +80,7 @@ pub struct Assertion {
 const FORM_CONVENIENCES: &[&str] = &[
     "CreateSnippet",
     "UndoBulkReplySend",
+    "DeleteCollection",
     "CreateTopicCollecting",
     "UpdateWorkflow",
     "UpdateWorkflowStage",

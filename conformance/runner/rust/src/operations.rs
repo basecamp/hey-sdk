@@ -1229,6 +1229,13 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
                 .await?;
             Ok(Outcome::Unit)
         }
+        "DeleteCollection" => {
+            client
+                .collections()
+                .delete(int64_param(path, "collectionId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "CreateTopicCollecting" => {
             client
                 .collections()
