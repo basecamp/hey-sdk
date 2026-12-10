@@ -1413,7 +1413,18 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 			ctx,
 			getInt64Param(tc.PathParams, "topicId"),
 			getInt64Param(tc.PathParams, "workflowId"),
+			generated.CreateWorkflowStagingJSONRequestBody{},
 		)
+	case "UpdateWorkflow":
+		body := generated.UpdateWorkflowJSONRequestBody{Workflow: generated.WorkflowParams{Name: getStringParam(tc.RequestBody, "name")}}
+		return client.UpdateWorkflow(ctx, getInt64Param(tc.PathParams, "workflowId"), body)
+	case "UpdateWorkflowStage":
+		body := generated.UpdateWorkflowStageJSONRequestBody{WorkflowStage: generated.WorkflowStageParams{Name: getStringParam(tc.RequestBody, "name")}}
+		return client.UpdateWorkflowStage(ctx, getInt64Param(tc.PathParams, "workflowId"), getInt64Param(tc.PathParams, "stageId"), body)
+	case "CreateWorkflowStage":
+		return client.CreateWorkflowStage(ctx, getInt64Param(tc.PathParams, "workflowId"), generated.CreateWorkflowStageJSONRequestBody{})
+	case "DeleteWorkflowStaging":
+		return client.DeleteWorkflowStaging(ctx, getInt64Param(tc.PathParams, "topicId"), getInt64Param(tc.PathParams, "workflowId"))
 	case "MoveWorkflowStaging":
 		body := generated.MoveWorkflowStagingJSONRequestBody{
 			WorkflowStaging: generated.WorkflowStagingPayload{
@@ -1767,6 +1778,8 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.Topics().Rename(ctx, getInt64Param(tc.PathParams, "topicId"), getStringParam(tc.RequestBody, "name"))
 	case "DeleteCollection":
 		return nil, client.Collections().Delete(ctx, getInt64Param(tc.PathParams, "collectionId"))
+	case "UpdateWorkflow":
+		return nil, client.Workflows().Update(ctx, getInt64Param(tc.PathParams, "workflowId"), getStringParam(tc.RequestBody, "name"))
 	case "UndoSend":
 		// The entry HEY called back, as the other runners answer it: null when the redirect
 		// named none, which Go's wrapper answers as 0.
@@ -1867,15 +1880,6 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.BulkReplies().Undo(ctx, getInt64Param(tc.PathParams, "bulkReplyId"))
 	case "CreateTopicCollecting":
 		return nil, client.Collections().AddTopic(ctx, getInt64Param(tc.PathParams, "topicId"), getInt64Param(tc.PathParams, "collectionId"))
-	case "UpdateWorkflow":
-		return nil, client.Workflows().Update(ctx, getInt64Param(tc.PathParams, "workflowId"), getStringParam(tc.RequestBody, "name"))
-	case "UpdateWorkflowStage":
-		return nil, client.Workflows().UpdateStage(ctx, getInt64Param(tc.PathParams, "workflowId"),
-			getInt64Param(tc.PathParams, "stageId"), getStringParam(tc.RequestBody, "name"))
-	case "DeleteWorkflowStaging":
-		return nil, client.Workflows().UnstageTopic(ctx, getInt64Param(tc.PathParams, "topicId"), getInt64Param(tc.PathParams, "workflowId"))
-	case "CreateWorkflowStage":
-		return nil, client.Workflows().CreateStage(ctx, getInt64Param(tc.PathParams, "workflowId"))
 	case "UpdateTimeTrackCategory":
 		return nil, client.TimeTracks().UpdateCategory(ctx, getInt64Param(tc.PathParams, "categoryId"), getStringParam(tc.RequestBody, "title"))
 	case "UpdateWorldPost":

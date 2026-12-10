@@ -12,7 +12,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -4304,18 +4303,23 @@ func TestSnippetsService_Writes(t *testing.T) {
 
 func TestWorkflowsService_List(t *testing.T) {
 	client := newServiceTestClient(t, map[string]string{
-		"/autocompletable/accounts/%s/workflows": `[["8801","Hiring","Example Co"],["8802","Sales pipeline","Example Co"]]`,
+		"/workflows.json": `[{"id":8801,"account_id":77,"name":"Hiring"},{"id":8802,"account_id":78,"name":"Sales pipeline"}]`,
 	})
 
 	workflows, err := client.Workflows().List(context.Background(), 77)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(workflows) != 2 {
-		t.Fatalf("expected 2 workflows, got %d", len(workflows))
+	if len(workflows) != 1 || workflows[0].Id != 8801 || workflows[0].Name != "Hiring" || workflows[0].AccountId != 77 {
+		t.Errorf("expected only Hiring on account 77, got %+v", workflows)
 	}
-	if workflows[0].ID != 8801 || workflows[0].Name != "Hiring" || workflows[0].AccountName != "Example Co" {
-		t.Errorf("expected Hiring at Example Co with id 8801, got %+v", workflows[0])
+
+	everywhere, err := client.Workflows().List(context.Background(), 0)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(everywhere) != 2 {
+		t.Errorf("expected the workflows on every account, got %+v", everywhere)
 	}
 }
 
@@ -4381,182 +4385,200 @@ func TestWorkflowsService_GetStageRefusesAnAnswerThatIsNotJSON(t *testing.T) {
 	}
 }
 
-func TestWorkflowsService_Writes(t *testing.T) {
-	creator := newFormTestClient(t, "POST", "/workflows", func(t *testing.T, values url.Values) {
-		t.Helper()
-		if values.Get("workflow[name]") != "Hiring" {
-			t.Errorf("expected the workflow name, got %q", values.Get("workflow[name]"))
-		}
-		if values.Get("account_id") != "77" {
-			t.Errorf("expected account_id 77, got %q", values.Get("account_id"))
-		}
-	}, "/workflows")
-	if err := creator.Workflows().Create(context.Background(), "Hiring", 77); err != nil {
-		t.Fatalf("unexpected error creating: %v", err)
-	}
-
-	stager := newFormTestClient(t, "POST", "/workflows/%s/stages", nil, "")
-	if err := stager.Workflows().CreateStage(context.Background(), 8801); err != nil {
-		t.Fatalf("unexpected error adding a stage: %v", err)
-	}
-
-	renamer := newFormTestClient(t, "PATCH", "/workflows/%s/stages/%s", func(t *testing.T, values url.Values) {
-		t.Helper()
-		if values.Get("workflow_stage[name]") != "Applied" {
-			t.Errorf("expected the stage name, got %q", values.Get("workflow_stage[name]"))
-		}
-	}, "/workflows/8801/stages/5512")
-	if err := renamer.Workflows().UpdateStage(context.Background(), 8801, 5512, "Applied"); err != nil {
-		t.Fatalf("unexpected error renaming a stage: %v", err)
-	}
-
-	mover := newFormTestClient(t, "PATCH", "/topics/%s/workflows/%s/stagings", func(t *testing.T, values url.Values) {
-		t.Helper()
-		if values.Get("workflow_staging[workflow_stage_id]") != "5513" {
-			t.Errorf("expected the destination stage id, got %q", values.Get("workflow_staging[workflow_stage_id]"))
-		}
-	}, "/topics/4471829/workflows")
-	if err := mover.Workflows().MoveTopic(context.Background(), 4471829, 8801, 5513); err != nil {
-		t.Fatalf("unexpected error moving a staged topic: %v", err)
-	}
+type recordedWorkflowRequest struct {
+	method string
+	path   string
+	body   map[string]any
 }
 
-func TestWorkflowsService_StageTopicMovesToRequestedStage(t *testing.T) {
-	const stagingPath = "/topics/4471829/workflows/8801/stagings"
-	requestCount := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requestCount++
-		if r.URL.Path != stagingPath {
-			t.Errorf("expected path %s, got %s", stagingPath, r.URL.Path)
-		}
-		if got := r.Header.Get("Accept"); got != "*/*" {
-			t.Errorf("expected the form representation, got Accept %q", got)
-		}
-		if err := r.ParseForm(); err != nil {
-			t.Fatalf("failed to parse form: %v", err)
-		}
-
-		switch requestCount {
-		case 1:
-			if r.Method != http.MethodPost {
-				t.Errorf("expected the staging request to use POST, got %s", r.Method)
+func newWorkflowWriteClient(t *testing.T, status int, answer string) (*Client, *recordedWorkflowRequest) {
+	t.Helper()
+	recorded := &recordedWorkflowRequest{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		recorded.method = r.Method
+		recorded.path = r.URL.Path
+		recorded.body = nil
+		if raw, _ := io.ReadAll(r.Body); len(raw) > 0 {
+			if err := json.Unmarshal(raw, &recorded.body); err != nil {
+				t.Errorf("expected a JSON body, got %q", raw)
 			}
-			if len(r.PostForm) != 0 {
-				t.Errorf("expected the staging request body to be empty, got %v", r.PostForm)
-			}
-		case 2:
-			if r.Method != http.MethodPatch {
-				t.Errorf("expected the move request to use PATCH, got %s", r.Method)
-			}
-			if got := r.PostForm.Get("workflow_staging[workflow_stage_id]"); got != "5512" {
-				t.Errorf("expected the destination stage id, got %q", got)
-			}
-		default:
-			t.Errorf("unexpected request %d", requestCount)
 		}
-
-		w.Header().Set("Location", "/topics/4471829/workflows")
-		w.WriteHeader(http.StatusSeeOther)
+		if answer != "" {
+			w.Header().Set("Content-Type", "application/json")
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(answer))
 	}))
-	t.Cleanup(server.Close)
-
-	client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"}, WithMaxRetries(0))
-	if err := client.Workflows().StageTopic(context.Background(), 4471829, 8801, 5512); err != nil {
-		t.Fatalf("unexpected error staging a topic: %v", err)
-	}
-	if requestCount != 2 {
-		t.Fatalf("expected staging and move requests, got %d requests", requestCount)
-	}
+	t.Cleanup(srv.Close)
+	return NewClient(&Config{BaseURL: srv.URL}, &StaticTokenProvider{Token: "t"}, WithMaxRetries(0)), recorded
 }
 
-// The filing's redirect body is closed before the move goes out. On a transport allowed one
-// connection per host, a move sent while the filing's body is still open waits for that
-// connection until the context gives up.
-func TestWorkflowsService_StageTopicFreesTheFilingsConnectionBeforeTheMove(t *testing.T) {
-	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests.Add(1)
-		w.Header().Set("Location", "/topics/41/workflows")
-		w.WriteHeader(http.StatusSeeOther)
-		_, _ = w.Write([]byte(strings.Repeat("redirecting ", 16384)))
-	}))
-	t.Cleanup(server.Close)
-	transport := &http.Transport{MaxConnsPerHost: 1}
-	t.Cleanup(transport.CloseIdleConnections)
-
-	client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"}, WithMaxRetries(0), WithTransport(transport))
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := client.Workflows().StageTopic(ctx, 41, 8801, 5512); err != nil {
-		t.Fatalf("expected the move to go out once the filing was read, got %v", err)
+func assertWorkflowRequest(t *testing.T, recorded *recordedWorkflowRequest, method, path, body string) {
+	t.Helper()
+	if recorded.method != method || recorded.path != path {
+		t.Errorf("expected %s %s, got %s %s", method, path, recorded.method, recorded.path)
 	}
-	if got := requests.Load(); got != 2 {
-		t.Fatalf("expected the filing and the move, got %d requests", got)
-	}
-}
-
-func TestWorkflowsService_StageTopicSurfacesStageSelectionError(t *testing.T) {
-	requestCount := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requestCount++
-		if requestCount == 1 {
-			w.Header().Set("Location", "/topics/4471829/workflows")
-			w.WriteHeader(http.StatusSeeOther)
-			return
+	var want map[string]any
+	if body != "" {
+		if err := json.Unmarshal([]byte(body), &want); err != nil {
+			t.Fatalf("bad expected body %q: %v", body, err)
 		}
-		w.WriteHeader(http.StatusUnprocessableEntity)
-	}))
-	t.Cleanup(server.Close)
-
-	client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"}, WithMaxRetries(0))
-	if err := client.Workflows().StageTopic(context.Background(), 4471829, 8801, 9999); err == nil {
-		t.Fatal("expected the stage-selection error to surface")
 	}
-	if requestCount != 2 {
-		t.Fatalf("expected staging and move requests, got %d requests", requestCount)
+	if !reflect.DeepEqual(recorded.body, want) {
+		t.Errorf("expected body %v, got %v", want, recorded.body)
 	}
 }
 
-func TestWorkflowsService_UpdateAndDelete(t *testing.T) {
-	renamer := newFormTestClient(t, "PATCH", "/workflows/%s", func(t *testing.T, values url.Values) {
-		t.Helper()
-		if values.Get("workflow[name]") != "Recruiting" {
-			t.Errorf("expected the workflow name, got %q", values.Get("workflow[name]"))
+func TestWorkflowsService_Create(t *testing.T) {
+	client, recorded := newWorkflowWriteClient(t, http.StatusCreated,
+		`{"id":8801,"account_id":77,"name":"Hiring","stages":[{"id":5512,"name":"Untitled"}]}`)
+
+	workflow, err := client.Workflows().Create(context.Background(), "Hiring", 77)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	assertWorkflowRequest(t, recorded, "POST", "/workflows.json", `{"account_id":77,"workflow":{"name":"Hiring"}}`)
+	if workflow.Id != 8801 || workflow.AccountId != 77 || len(workflow.Stages) != 1 || workflow.Stages[0].Name != "Untitled" {
+		t.Errorf("unexpected workflow %+v", workflow)
+	}
+
+	if _, err := client.Workflows().Create(context.Background(), "Hiring", 0); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	assertWorkflowRequest(t, recorded, "POST", "/workflows.json", `{"workflow":{"name":"Hiring"}}`)
+}
+
+func TestWorkflowsService_CreateStage(t *testing.T) {
+	client, recorded := newWorkflowWriteClient(t, http.StatusCreated, `{"id":5514,"name":"Shortlist","workflow_id":8801}`)
+
+	stage, err := client.Workflows().CreateStage(context.Background(), 8801, "Shortlist")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	assertWorkflowRequest(t, recorded, "POST", "/workflows/8801/stages.json", `{"workflow_stage":{"name":"Shortlist"}}`)
+	if stage.Id != 5514 || stage.Name != "Shortlist" || stage.WorkflowId != 8801 {
+		t.Errorf("unexpected stage %+v", stage)
+	}
+
+	if _, err := client.Workflows().CreateStage(context.Background(), 8801, ""); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	assertWorkflowRequest(t, recorded, "POST", "/workflows/8801/stages.json", `{}`)
+}
+
+func TestWorkflowsService_WritesWithNoContent(t *testing.T) {
+	client, recorded := newWorkflowWriteClient(t, http.StatusNoContent, "")
+	ctx := context.Background()
+
+	cases := []struct {
+		name   string
+		call   func() error
+		method string
+		path   string
+		body   string
+	}{
+		{"Update", func() error { return client.Workflows().Update(ctx, 8801, "Jobs") },
+			"PATCH", "/workflows/8801.json", `{"workflow":{"name":"Jobs"}}`},
+		{"Delete", func() error { return client.Workflows().Delete(ctx, 8801) },
+			"DELETE", "/workflows/8801.json", ""},
+		{"UpdateStage", func() error { return client.Workflows().UpdateStage(ctx, 8801, 5512, "Applied") },
+			"PATCH", "/workflows/8801/stages/5512.json", `{"workflow_stage":{"name":"Applied"}}`},
+		{"DeleteStage", func() error { return client.Workflows().DeleteStage(ctx, 8801, 5512) },
+			"DELETE", "/workflows/8801/stages/5512.json", ""},
+		{"MoveStage", func() error { return client.Workflows().MoveStage(ctx, 8801, 5512, 2) },
+			"POST", "/workflows/8801/stage_moves.json", `{"id":5512,"position":2}`},
+		{"ClearStage", func() error { return client.Workflows().ClearStage(ctx, 8801, 5512) },
+			"DELETE", "/workflows/8801/stages/5512/stagings/destroy_all.json", ""},
+		{"StageTopic into a stage", func() error { return client.Workflows().StageTopic(ctx, 41, 8801, 5513) },
+			"POST", "/topics/41/workflows/8801/stagings.json", `{"workflow_staging":{"workflow_stage_id":5513}}`},
+		{"StageTopic into the first stage", func() error { return client.Workflows().StageTopic(ctx, 41, 8801, 0) },
+			"POST", "/topics/41/workflows/8801/stagings.json", `{}`},
+		{"MoveTopic", func() error { return client.Workflows().MoveTopic(ctx, 41, 8801, 5513) },
+			"PATCH", "/topics/41/workflows/8801/stagings.json", `{"workflow_staging":{"workflow_stage_id":5513}}`},
+		{"RepositionTopic", func() error { return client.Workflows().RepositionTopic(ctx, 8801, 5513, 9901, 0) },
+			"POST", "/workflows/8801/stages/5513/staging_moves.json", `{"id":9901,"position":0}`},
+		{"UnstageTopic", func() error { return client.Workflows().UnstageTopic(ctx, 41, 8801) },
+			"DELETE", "/topics/41/workflows/8801/stagings.json", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.call(); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			assertWorkflowRequest(t, recorded, tc.method, tc.path, tc.body)
+		})
+	}
+}
+
+func TestWorkflowsService_GetStageDetail(t *testing.T) {
+	client := newServiceTestClient(t, map[string]string{
+		"/workflows/%s/stages/%s.json": `{"id":5512,"name":"Applied","workflow_id":8801,"topics":[{"id":41,"name":"Offer","staging_id":9901,"emails_count":3,"creator":{"id":7,"name":"Ada"}}]}`,
+	})
+
+	stage, err := client.Workflows().GetStageDetail(context.Background(), 8801, 5512)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if stage.Name != "Applied" || len(stage.Topics) != 1 || stage.Topics[0].Creator.Name != "Ada" || stage.Topics[0].EmailsCount != 3 {
+		t.Errorf("unexpected stage %+v", stage)
+	}
+}
+
+func TestWorkflowsService_TopicWorkflows(t *testing.T) {
+	client := newServiceTestClient(t, map[string]string{
+		"/topics/%s/workflows.json": `[{"id":8801,"account_id":77,"name":"Hiring","staging_id":9901,"stage":{"id":5513,"name":"Interviewing","workflow_id":8801}}]`,
+	})
+
+	workflows, err := client.Workflows().TopicWorkflows(context.Background(), 41)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(workflows) != 1 || workflows[0].Id != 8801 || workflows[0].StagingId != 9901 || workflows[0].Stage.Name != "Interviewing" {
+		t.Errorf("unexpected topic workflows %+v", workflows)
+	}
+}
+
+func TestWorkflowsService_WritesFollowNoRedirect(t *testing.T) {
+	client, _ := newWorkflowWriteClient(t, http.StatusSeeOther, "")
+
+	if _, err := client.Workflows().Create(context.Background(), "Hiring", 77); err == nil {
+		t.Error("expected a redirect answering a create to surface as an error")
+	}
+	if err := client.Workflows().Delete(context.Background(), 8801); err == nil {
+		t.Error("expected a redirect answering a delete to surface as an error")
+	}
+	if err := client.Workflows().StageTopic(context.Background(), 41, 8801, 0); err == nil {
+		t.Error("expected a redirect answering a staging to surface as an error")
+	}
+}
+
+func TestWorkflowsService_PositionsOutOfRangeAreRefusedBeforeSending(t *testing.T) {
+	client, recorded := newWorkflowWriteClient(t, http.StatusNoContent, "")
+	ctx := context.Background()
+
+	for _, position := range []int{-1, MaxWorkflowPosition + 1} {
+		if err := client.Workflows().MoveStage(ctx, 8801, 5512, position); err == nil {
+			t.Errorf("expected MoveStage to refuse position %d", position)
 		}
-	}, "/workflows/8801")
-	if err := renamer.Workflows().Update(context.Background(), 8801, "Recruiting"); err != nil {
-		t.Fatalf("unexpected error renaming: %v", err)
+		if err := client.Workflows().RepositionTopic(ctx, 8801, 5513, 9901, position); err == nil {
+			t.Errorf("expected RepositionTopic to refuse position %d", position)
+		}
 	}
-
-	deleter := newFormTestClient(t, "DELETE", "/workflows/%s", nil, "/workflows")
-	if err := deleter.Workflows().Delete(context.Background(), 8801); err != nil {
-		t.Fatalf("unexpected error deleting: %v", err)
-	}
-
-	stageDeleter := newFormTestClient(t, "DELETE", "/workflows/%s/stages/%s", nil, "")
-	if err := stageDeleter.Workflows().DeleteStage(context.Background(), 8801, 5512); err != nil {
-		t.Fatalf("unexpected error deleting a stage: %v", err)
-	}
-
-	unfiler := newFormTestClient(t, "DELETE", "/topics/%s/workflows/%s/stagings", nil, "/topics/4471829")
-	if err := unfiler.Workflows().UnstageTopic(context.Background(), 4471829, 8801); err != nil {
-		t.Fatalf("unexpected error unstaging a topic: %v", err)
+	if recorded.method != "" {
+		t.Errorf("a refused position reached HEY: %s %s", recorded.method, recorded.path)
 	}
 }
 
 func TestWorkflowsService_WriteErrorsSurface(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-	}))
-	t.Cleanup(srv.Close)
-	c := NewClient(&Config{BaseURL: srv.URL}, &StaticTokenProvider{Token: "t"}, WithMaxRetries(0))
-	if err := c.Workflows().Delete(context.Background(), 8801); err == nil {
+	client, _ := newWorkflowWriteClient(t, http.StatusForbidden, "")
+
+	if err := client.Workflows().Delete(context.Background(), 8801); err == nil {
 		t.Fatal("expected a 403 to surface as an error")
 	}
-	if err := c.Workflows().MoveTopic(context.Background(), 4471829, 8801, 5513); err == nil {
+	if err := client.Workflows().MoveTopic(context.Background(), 4471829, 8801, 5513); err == nil {
 		t.Fatal("expected a 403 moving a staged topic to surface as an error")
 	}
-	if err := c.Workflows().UnstageTopic(context.Background(), 4471829, 8801); err == nil {
+	if err := client.Workflows().UnstageTopic(context.Background(), 4471829, 8801); err == nil {
 		t.Fatal("expected a 403 to surface as an error")
 	}
 }

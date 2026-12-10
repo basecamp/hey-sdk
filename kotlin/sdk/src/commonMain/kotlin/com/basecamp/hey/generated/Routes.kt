@@ -132,6 +132,29 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `DELETE /workflows/{workflowId}/stages/{stageId}/stagings/destroy_all` */
+    val CLEAR_WORKFLOW_STAGE: Route = Route(
+        id = "ClearWorkflowStage",
+        service = "Workflows",
+        method = Method.DELETE,
+        path = "/workflows/{workflowId}/stages/{stageId}/stagings/destroy_all",
+        pattern = "/workflows/{workflowId}/stages/{stageId}/stagings/destroy_all",
+        resource = "Workflows",
+        resourceType = "workflow",
+        params = listOf(
+            RouteParam("workflowId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("stageId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
     /** `POST /calendar/todos/{todoId}/completions` */
     val COMPLETE_CALENDAR_TODO: Route = Route(
         id = "CompleteCalendarTodo",
@@ -476,6 +499,48 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `POST /workflows` */
+    val CREATE_WORKFLOW: Route = Route(
+        id = "CreateWorkflow",
+        service = "Workflows",
+        method = Method.POST,
+        path = "/workflows",
+        pattern = "/workflows",
+        resource = "Workflows",
+        resourceType = "workflow",
+        params = emptyList(),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
+    )
+
+    /** `POST /workflows/{workflowId}/stages` */
+    val CREATE_WORKFLOW_STAGE: Route = Route(
+        id = "CreateWorkflowStage",
+        service = "Workflows",
+        method = Method.POST,
+        path = "/workflows/{workflowId}/stages",
+        pattern = "/workflows/{workflowId}/stages",
+        resource = "Workflows",
+        resourceType = "workflow_stage",
+        params = listOf(
+            RouteParam("workflowId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
+    )
+
     /** `POST /topics/{topicId}/workflows/{workflowId}/stagings` */
     val CREATE_WORKFLOW_STAGING: Route = Route(
         id = "CreateWorkflowStaging",
@@ -496,6 +561,7 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
     )
 
     /** `DELETE /boxes/{boxId}/designations/{designationId}` */
@@ -861,6 +927,74 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `DELETE /workflows/{workflowId}` */
+    val DELETE_WORKFLOW: Route = Route(
+        id = "DeleteWorkflow",
+        service = "Workflows",
+        method = Method.DELETE,
+        path = "/workflows/{workflowId}",
+        pattern = "/workflows/{workflowId}",
+        resource = "Workflows",
+        resourceType = "workflow",
+        params = listOf(
+            RouteParam("workflowId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
+    /** `DELETE /workflows/{workflowId}/stages/{stageId}` */
+    val DELETE_WORKFLOW_STAGE: Route = Route(
+        id = "DeleteWorkflowStage",
+        service = "Workflows",
+        method = Method.DELETE,
+        path = "/workflows/{workflowId}/stages/{stageId}",
+        pattern = "/workflows/{workflowId}/stages/{stageId}",
+        resource = "Workflows",
+        resourceType = "workflow_stage",
+        params = listOf(
+            RouteParam("workflowId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("stageId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
+    /** `DELETE /topics/{topicId}/workflows/{workflowId}/stagings` */
+    val DELETE_WORKFLOW_STAGING: Route = Route(
+        id = "DeleteWorkflowStaging",
+        service = "Workflows",
+        method = Method.DELETE,
+        path = "/topics/{topicId}/workflows/{workflowId}/stagings",
+        pattern = "/topics/{topicId}/workflows/{workflowId}/stagings",
+        resource = "Workflows",
+        resourceType = "workflow_staging",
+        params = listOf(
+            RouteParam("topicId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("workflowId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
     )
 
     /** `DELETE /my/notification_bells/{notifiableSgid}` */
@@ -2299,6 +2433,46 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /topics/{topicId}/workflows` */
+    val LIST_TOPIC_WORKFLOWS: Route = Route(
+        id = "ListTopicWorkflows",
+        service = "Workflows",
+        method = Method.GET,
+        path = "/topics/{topicId}/workflows",
+        pattern = "/topics/{topicId}/workflows",
+        resource = "Workflows",
+        resourceType = "workflow",
+        params = listOf(
+            RouteParam("topicId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /workflows` */
+    val LIST_WORKFLOWS: Route = Route(
+        id = "ListWorkflows",
+        service = "Workflows",
+        method = Method.GET,
+        path = "/workflows",
+        pattern = "/workflows",
+        resource = "Workflows",
+        resourceType = "workflow",
+        params = emptyList(),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `POST /boxes/{boxId}/observation.json` */
     val MARK_BOX_SEEN: Route = Route(
         id = "MarkBoxSeen",
@@ -2479,6 +2653,28 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `POST /workflows/{workflowId}/stage_moves` */
+    val MOVE_WORKFLOW_STAGE: Route = Route(
+        id = "MoveWorkflowStage",
+        service = "Workflows",
+        method = Method.POST,
+        path = "/workflows/{workflowId}/stage_moves",
+        pattern = "/workflows/{workflowId}/stage_moves",
+        resource = "Workflows",
+        resourceType = "workflow",
+        params = listOf(
+            RouteParam("workflowId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
+    )
+
     /** `PATCH /topics/{topicId}/workflows/{workflowId}/stagings` */
     val MOVE_WORKFLOW_STAGING: Route = Route(
         id = "MoveWorkflowStaging",
@@ -2492,13 +2688,14 @@ object Routes {
             RouteParam("topicId", ParamRole.PARENT, ParamKind.INT64),
             RouteParam("workflowId", ParamRole.PARENT, ParamKind.INT64),
         ),
-        idempotent = false,
+        idempotent = true,
         readonly = false,
         html = false,
         emptyOn = emptyList(),
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
     )
 
     /** `POST /postings/mutings.json` */
@@ -2638,6 +2835,29 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
+    /** `POST /workflows/{workflowId}/stages/{stageId}/staging_moves` */
+    val REPOSITION_WORKFLOW_STAGING: Route = Route(
+        id = "RepositionWorkflowStaging",
+        service = "Workflows",
+        method = Method.POST,
+        path = "/workflows/{workflowId}/stages/{stageId}/staging_moves",
+        pattern = "/workflows/{workflowId}/stages/{stageId}/staging_moves",
+        resource = "Workflows",
+        resourceType = "workflow",
+        params = listOf(
+            RouteParam("workflowId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("stageId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
     )
 
@@ -3467,6 +3687,51 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `PATCH /workflows/{workflowId}` */
+    val UPDATE_WORKFLOW: Route = Route(
+        id = "UpdateWorkflow",
+        service = "Workflows",
+        method = Method.PATCH,
+        path = "/workflows/{workflowId}",
+        pattern = "/workflows/{workflowId}",
+        resource = "Workflows",
+        resourceType = "workflow",
+        params = listOf(
+            RouteParam("workflowId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
+    /** `PATCH /workflows/{workflowId}/stages/{stageId}` */
+    val UPDATE_WORKFLOW_STAGE: Route = Route(
+        id = "UpdateWorkflowStage",
+        service = "Workflows",
+        method = Method.PATCH,
+        path = "/workflows/{workflowId}/stages/{stageId}",
+        pattern = "/workflows/{workflowId}/stages/{stageId}",
+        resource = "Workflows",
+        resourceType = "workflow_stage",
+        params = listOf(
+            RouteParam("workflowId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("stageId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
     /** Every route, in operation id order. */
     val ALL: List<Route> = listOf(
         ADD_POSTINGS_TO_BOX_GROUP,
@@ -3475,6 +3740,7 @@ object Routes {
         BULK_UPDATE_CLEARANCES,
         BUNDLE_CONTACT,
         CANCEL_POSTINGS_BUBBLE_UP,
+        CLEAR_WORKFLOW_STAGE,
         COMPLETE_CALENDAR_TODO,
         COMPLETE_HABIT,
         CREATE_BOX_DESIGNATION,
@@ -3492,6 +3758,8 @@ object Routes {
         CREATE_TIME_TRACK,
         CREATE_TOKEN,
         CREATE_TOPIC_COMMENT,
+        CREATE_WORKFLOW,
+        CREATE_WORKFLOW_STAGE,
         CREATE_WORKFLOW_STAGING,
         DELETE_BOX_DESIGNATION,
         DELETE_BOX_GROUP,
@@ -3510,6 +3778,9 @@ object Routes {
         DELETE_RECYCLER,
         DELETE_STICKY,
         DELETE_TIME_TRACK,
+        DELETE_WORKFLOW,
+        DELETE_WORKFLOW_STAGE,
+        DELETE_WORKFLOW_STAGING,
         DISABLE_NOTIFICATION_BELL,
         EMPTY_SPAM,
         EMPTY_TRASH,
@@ -3582,6 +3853,8 @@ object Routes {
         LIST_STICKIES,
         LIST_TIME_TRACK_CATEGORIES,
         LIST_TIME_TRACKS,
+        LIST_TOPIC_WORKFLOWS,
+        LIST_WORKFLOWS,
         MARK_BOX_SEEN,
         MARK_ENTRY_SPAM,
         MARK_POSTINGS_SEEN,
@@ -3591,6 +3864,7 @@ object Routes {
         MOVE_POSTINGS,
         MOVE_STICKY,
         MOVE_TOPIC,
+        MOVE_WORKFLOW_STAGE,
         MOVE_WORKFLOW_STAGING,
         MUTE_POSTINGS,
         NEW_BULK_REPLY,
@@ -3599,6 +3873,7 @@ object Routes {
         PUNT_CLEARANCES,
         REMOVE_POSTINGS_FROM_BOX_GROUP,
         RENAME_TOPIC,
+        REPOSITION_WORKFLOW_STAGING,
         RESTORE_ENTRY,
         RESTORE_TOPIC,
         RESUME_HABIT,
@@ -3639,5 +3914,7 @@ object Routes {
         UPDATE_TIME_FORMAT,
         UPDATE_TIME_TRACK,
         UPDATE_UNDO_SEND,
+        UPDATE_WORKFLOW,
+        UPDATE_WORKFLOW_STAGE,
     )
 }

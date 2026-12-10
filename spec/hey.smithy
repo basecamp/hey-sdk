@@ -367,10 +367,22 @@ service HEY {
         // Clips, Snippets, Workflows, Publications — reads
         ListClips
         ListSnippets
+        ListWorkflows
         GetWorkflow
+        CreateWorkflow
+        UpdateWorkflow
+        DeleteWorkflow
         GetWorkflowStage
+        CreateWorkflowStage
+        UpdateWorkflowStage
+        DeleteWorkflowStage
+        MoveWorkflowStage
+        ClearWorkflowStage
+        ListTopicWorkflows
         CreateWorkflowStaging
         MoveWorkflowStaging
+        RepositionWorkflowStaging
+        DeleteWorkflowStaging
         GetTopicPublication
 
         // Calendar Events
@@ -579,6 +591,8 @@ list FolderList {
 structure Workflow {
     @required
     id: Long
+    /// The account the workflow belongs to.
+    account_id: Long
     name: String
     created_at: DateTime
     updated_at: DateTime
@@ -6561,9 +6575,11 @@ structure GetWorkflowOutput {
     workflow: Workflow
 }
 
-/// Add a topic to a workflow. HEY places it in the first stage.
-@http(method: "POST", uri: "/topics/{topicId}/workflows/{workflowId}/stagings")
+/// Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
+/// topic already in the workflow leaves it where it is.
+@http(method: "POST", uri: "/topics/{topicId}/workflows/{workflowId}/stagings", code: 204)
 @tags(["Workflows"])
+@heyNoRedirect
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
@@ -6580,11 +6596,26 @@ structure CreateWorkflowStagingInput {
     @httpLabel
     @required
     workflowId: Long
+
+    @httpPayload
+    body: CreateWorkflowStagingRequestContent
+}
+
+/// Wire format: {workflow_staging: {workflow_stage_id}}, all optional.
+structure CreateWorkflowStagingRequestContent {
+    workflow_staging: OptionalWorkflowStagingPayload
+}
+
+structure OptionalWorkflowStagingPayload {
+    /// The stage to add the topic to. It must be one of the workflow's stages.
+    workflow_stage_id: Long
 }
 
 /// Move a staged topic to a workflow stage.
-@http(method: "PATCH", uri: "/topics/{topicId}/workflows/{workflowId}/stagings")
+@idempotent
+@http(method: "PATCH", uri: "/topics/{topicId}/workflows/{workflowId}/stagings", code: 204)
 @tags(["Workflows"])
+@heyNoRedirect
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
@@ -6615,6 +6646,376 @@ structure MoveWorkflowStagingRequestContent {
 structure WorkflowStagingPayload {
     @required
     workflow_stage_id: Long
+}
+
+/// The workflows on every account you can reach, alphabetically. Each carries its account_id.
+@readonly
+@http(method: "GET", uri: "/workflows")
+@tags(["Workflows"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation ListWorkflows {
+    output: ListWorkflowsOutput
+    errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListWorkflowsOutput {
+    @required
+    workflows: WorkflowList
+}
+
+/// Create a workflow with one Untitled stage. Without an account_id, HEY uses your first account.
+///
+/// HEY's account guards answer a write for an account that needs attention with a 303 to an
+/// account page; this follows no redirect, so the 3xx is an error carrying its status.
+@http(method: "POST", uri: "/workflows", code: 201)
+@tags(["Workflows"])
+@heyNoRedirect
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateWorkflow {
+    input: CreateWorkflowInput
+    output: WorkflowWriteOutput
+    errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateWorkflowInput {
+    @httpPayload
+    @required
+    body: CreateWorkflowRequestContent
+}
+
+/// Wire format: {account_id, workflow: {name}}
+structure CreateWorkflowRequestContent {
+    account_id: Long
+
+    @required
+    workflow: WorkflowParams
+}
+
+structure WorkflowParams {
+    @required
+    name: String
+}
+
+/// The written workflow, with its stages.
+structure WorkflowWriteOutput {
+    @required
+    workflow: Workflow
+}
+
+/// Rename a workflow. Returns no content.
+@idempotent
+@http(method: "PATCH", uri: "/workflows/{workflowId}", code: 204)
+@tags(["Workflows"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation UpdateWorkflow {
+    input: UpdateWorkflowInput
+    errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateWorkflowInput {
+    @httpLabel
+    @required
+    workflowId: Long
+
+    @httpPayload
+    @required
+    body: UpdateWorkflowRequestContent
+}
+
+/// Wire format: {workflow: {name}}
+structure UpdateWorkflowRequestContent {
+    @required
+    workflow: WorkflowParams
+}
+
+/// Delete a workflow and its stages. The threads on it are left alone. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/workflows/{workflowId}", code: 204)
+@tags(["Workflows"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteWorkflow {
+    input: DeleteWorkflowInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteWorkflowInput {
+    @httpLabel
+    @required
+    workflowId: Long
+}
+
+/// Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+@http(method: "POST", uri: "/workflows/{workflowId}/stages", code: 201)
+@tags(["Workflows"])
+@heyNoRedirect
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateWorkflowStage {
+    input: CreateWorkflowStageInput
+    output: WorkflowStageWriteOutput
+    errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateWorkflowStageInput {
+    @httpLabel
+    @required
+    workflowId: Long
+
+    @httpPayload
+    body: CreateWorkflowStageRequestContent
+}
+
+/// Wire format: {workflow_stage: {name}}, all optional.
+structure CreateWorkflowStageRequestContent {
+    workflow_stage: OptionalWorkflowStageParams
+}
+
+structure OptionalWorkflowStageParams {
+    name: String
+}
+
+/// The written stage, without its threads.
+structure WorkflowStageWriteOutput {
+    @required
+    stage: WorkflowStageDetail
+}
+
+/// Rename a workflow stage. Returns no content.
+@idempotent
+@http(method: "PATCH", uri: "/workflows/{workflowId}/stages/{stageId}", code: 204)
+@tags(["Workflows"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation UpdateWorkflowStage {
+    input: UpdateWorkflowStageInput
+    errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateWorkflowStageInput {
+    @httpLabel
+    @required
+    workflowId: Long
+
+    @httpLabel
+    @required
+    stageId: Long
+
+    @httpPayload
+    @required
+    body: UpdateWorkflowStageRequestContent
+}
+
+/// Wire format: {workflow_stage: {name}}
+structure UpdateWorkflowStageRequestContent {
+    @required
+    workflow_stage: WorkflowStageParams
+}
+
+structure WorkflowStageParams {
+    @required
+    name: String
+}
+
+/// Delete a workflow stage. The threads on it leave the workflow. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/workflows/{workflowId}/stages/{stageId}", code: 204)
+@tags(["Workflows"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteWorkflowStage {
+    input: DeleteWorkflowStageInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteWorkflowStageInput {
+    @httpLabel
+    @required
+    workflowId: Long
+
+    @httpLabel
+    @required
+    stageId: Long
+}
+
+/// Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+@idempotent
+@http(method: "POST", uri: "/workflows/{workflowId}/stage_moves", code: 204)
+@tags(["Workflows"])
+@heyNoRedirect
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation MoveWorkflowStage {
+    input: MoveWorkflowStageInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure MoveWorkflowStageInput {
+    @httpLabel
+    @required
+    workflowId: Long
+
+    @httpPayload
+    @required
+    body: MoveWorkflowStageRequestContent
+}
+
+/// Wire format: {id, position}, id being the stage's.
+structure MoveWorkflowStageRequestContent {
+    @required
+    id: Long
+
+    @required
+    position: Integer
+}
+
+/// Take every thread you can reach off a workflow stage. Threads you can't reach stay.
+/// Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/workflows/{workflowId}/stages/{stageId}/stagings/destroy_all", code: 204)
+@tags(["Workflows"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation ClearWorkflowStage {
+    input: ClearWorkflowStageInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ClearWorkflowStageInput {
+    @httpLabel
+    @required
+    workflowId: Long
+
+    @httpLabel
+    @required
+    stageId: Long
+}
+
+/// The workflows a topic is on, most recently added first, each with the stage the topic is on.
+@readonly
+@http(method: "GET", uri: "/topics/{topicId}/workflows")
+@tags(["Workflows"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation ListTopicWorkflows {
+    input: ListTopicWorkflowsInput
+    output: ListTopicWorkflowsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListTopicWorkflowsInput {
+    @httpLabel
+    @required
+    topicId: Long
+}
+
+structure ListTopicWorkflowsOutput {
+    @required
+    workflows: TopicWorkflowList
+}
+
+/// A workflow a topic is on, with the staging that puts it there and its stage.
+structure TopicWorkflow {
+    @required
+    id: Long
+    account_id: Long
+    name: String
+    created_at: DateTime
+    updated_at: DateTime
+    app_url: String
+
+    @required
+    staging_id: Long
+
+    @required
+    stage: WorkflowStageDetail
+}
+
+list TopicWorkflowList {
+    member: TopicWorkflow
+}
+
+/// Move a staged topic to a position on a stage, counting from 0. The stage may be another
+/// of the workflow's stages. Returns no content.
+@idempotent
+@http(method: "POST", uri: "/workflows/{workflowId}/stages/{stageId}/staging_moves", code: 204)
+@tags(["Workflows"])
+@heyNoRedirect
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation RepositionWorkflowStaging {
+    input: RepositionWorkflowStagingInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure RepositionWorkflowStagingInput {
+    @httpLabel
+    @required
+    workflowId: Long
+
+    /// The stage to put the topic on.
+    @httpLabel
+    @required
+    stageId: Long
+
+    @httpPayload
+    @required
+    body: RepositionWorkflowStagingRequestContent
+}
+
+/// Wire format: {id, position}, id being the staging's (StagedTopic.staging_id).
+structure RepositionWorkflowStagingRequestContent {
+    @required
+    id: Long
+
+    @required
+    position: Integer
+}
+
+/// Take a topic off a workflow. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/topics/{topicId}/workflows/{workflowId}/stagings", code: 204)
+@tags(["Workflows"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteWorkflowStaging {
+    input: DeleteWorkflowStagingInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteWorkflowStagingInput {
+    @httpLabel
+    @required
+    topicId: Long
+
+    @httpLabel
+    @required
+    workflowId: Long
 }
 
 /// Whether a thread is shared with a public link, and the link

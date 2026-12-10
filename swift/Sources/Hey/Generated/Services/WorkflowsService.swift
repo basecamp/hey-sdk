@@ -2,13 +2,85 @@
 
 /// Service for Workflows operations.
 public final class WorkflowsService: BaseService, @unchecked Sendable {
-    /// Add a topic to a workflow. HEY places it in the first stage.
+    /// Take every thread you can reach off a workflow stage. Threads you can't reach stay.
+    /// Returns no content.
+    ///
+    /// - Parameters:
+    ///   - workflowId: The workflow ID
+    ///   - stageId: The stage ID
+    public func clearStage(workflowId: Int, stageId: Int) async throws {
+        var operation = try client.operation(Routes.clearWorkflowStage, [workflowId, stageId])
+        operation.resourceId(workflowId)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Create a workflow with one Untitled stage. Without an account_id, HEY uses your first account.
+    ///
+    /// HEY's account guards answer a write for an account that needs attention with a 303 to an
+    /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    ///
+    /// - Parameters:
+    ///   - body: Request body
+    public func create(body: CreateWorkflowRequestContent) async throws -> CreateWorkflowResponseContent {
+        var operation = try client.operation(Routes.createWorkflow, [])
+        try operation.json(body)
+        return try await client.send(operation)
+    }
+
+    /// Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+    ///
+    /// - Parameters:
+    ///   - workflowId: The workflow ID
+    ///   - body: Request body
+    public func createStage(workflowId: Int, body: CreateWorkflowStageRequestContent) async throws -> CreateWorkflowStageResponseContent {
+        var operation = try client.operation(Routes.createWorkflowStage, [workflowId])
+        operation.resourceId(workflowId)
+        try operation.json(body)
+        return try await client.send(operation)
+    }
+
+    /// Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
+    /// topic already in the workflow leaves it where it is.
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - workflowId: The workflow ID
-    public func createStaging(topicId: Int, workflowId: Int) async throws {
+    ///   - body: Request body
+    public func createStaging(topicId: Int, workflowId: Int, body: CreateWorkflowStagingRequestContent) async throws {
         var operation = try client.operation(Routes.createWorkflowStaging, [topicId, workflowId])
+        operation.resourceId(topicId)
+        try operation.json(body)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Delete a workflow and its stages. The threads on it are left alone. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - workflowId: The workflow ID
+    public func delete(workflowId: Int) async throws {
+        var operation = try client.operation(Routes.deleteWorkflow, [workflowId])
+        operation.resourceId(workflowId)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Delete a workflow stage. The threads on it leave the workflow. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - workflowId: The workflow ID
+    ///   - stageId: The stage ID
+    public func deleteStage(workflowId: Int, stageId: Int) async throws {
+        var operation = try client.operation(Routes.deleteWorkflowStage, [workflowId, stageId])
+        operation.resourceId(stageId)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Take a topic off a workflow. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - topicId: The topic ID
+    ///   - workflowId: The workflow ID
+    public func deleteStaging(topicId: Int, workflowId: Int) async throws {
+        var operation = try client.operation(Routes.deleteWorkflowStaging, [topicId, workflowId])
         operation.resourceId(topicId)
         return try await client.sendVoid(operation)
     }
@@ -34,6 +106,34 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// The workflows on every account you can reach, alphabetically. Each carries its account_id.
+    public func list() async throws -> ListWorkflowsResponseContent {
+        let operation = try client.operation(Routes.listWorkflows, [])
+        return try await client.send(operation)
+    }
+
+    /// The workflows a topic is on, most recently added first, each with the stage the topic is on.
+    ///
+    /// - Parameters:
+    ///   - topicId: The topic ID
+    public func listTopic(topicId: Int) async throws -> ListTopicWorkflowsResponseContent {
+        var operation = try client.operation(Routes.listTopicWorkflows, [topicId])
+        operation.resourceId(topicId)
+        return try await client.send(operation)
+    }
+
+    /// Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - workflowId: The workflow ID
+    ///   - body: Request body
+    public func moveStage(workflowId: Int, body: MoveWorkflowStageRequestContent) async throws {
+        var operation = try client.operation(Routes.moveWorkflowStage, [workflowId])
+        operation.resourceId(workflowId)
+        try operation.json(body)
+        return try await client.sendVoid(operation)
+    }
+
     /// Move a staged topic to a workflow stage.
     ///
     /// - Parameters:
@@ -43,6 +143,45 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     public func moveStaging(topicId: Int, workflowId: Int, body: MoveWorkflowStagingRequestContent) async throws {
         var operation = try client.operation(Routes.moveWorkflowStaging, [topicId, workflowId])
         operation.resourceId(topicId)
+        try operation.json(body)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Move a staged topic to a position on a stage, counting from 0. The stage may be another
+    /// of the workflow's stages. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - workflowId: The workflow ID
+    ///   - stageId: The stage ID
+    ///   - body: Request body
+    public func repositionStaging(workflowId: Int, stageId: Int, body: RepositionWorkflowStagingRequestContent) async throws {
+        var operation = try client.operation(Routes.repositionWorkflowStaging, [workflowId, stageId])
+        operation.resourceId(workflowId)
+        try operation.json(body)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Rename a workflow. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - workflowId: The workflow ID
+    ///   - body: Request body
+    public func update(workflowId: Int, body: UpdateWorkflowRequestContent) async throws {
+        var operation = try client.operation(Routes.updateWorkflow, [workflowId])
+        operation.resourceId(workflowId)
+        try operation.json(body)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Rename a workflow stage. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - workflowId: The workflow ID
+    ///   - stageId: The stage ID
+    ///   - body: Request body
+    public func updateStage(workflowId: Int, stageId: Int, body: UpdateWorkflowStageRequestContent) async throws {
+        var operation = try client.operation(Routes.updateWorkflowStage, [workflowId, stageId])
+        operation.resourceId(stageId)
         try operation.json(body)
         return try await client.sendVoid(operation)
     }

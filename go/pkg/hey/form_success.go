@@ -179,22 +179,6 @@ func (c *Client) submitMultipart(ctx context.Context, path, contentType string, 
 	return checkFormAnswer(resp, want)
 }
 
-// checkRedirectAnswer is checkFormAnswer for a generated write sent with
-// contextWithRedirectAsAnswer and the form representation, whose redirect is its answer
-// rather than a hop to take. An error status maps as CheckResponse maps it. The caller closes
-// the body.
-func checkRedirectAnswer(resp *http.Response, want formSuccess) error {
-	if resp.StatusCode < 200 || resp.StatusCode >= 400 {
-		return CheckResponse(resp)
-	}
-	_, err := checkFormAnswer(&FormResponse{
-		Location:   resp.Header.Get("Location"),
-		StatusCode: resp.StatusCode,
-		RequestID:  resp.Header.Get("X-Request-Id"),
-	}, want)
-	return err
-}
-
 func isLowerHex(segment string) bool {
 	if segment == "" {
 		return false

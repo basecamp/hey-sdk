@@ -30,6 +30,11 @@
     "path": "/postings/bubble_up.json"
   },
   {
+    "method": "DELETE",
+    "operationId": "ClearWorkflowStage",
+    "path": "/workflows/{workflowId}/stages/{stageId}/stagings/destroy_all"
+  },
+  {
     "method": "POST",
     "operationId": "CompleteCalendarTodo",
     "path": "/calendar/todos/{todoId}/completions"
@@ -113,6 +118,16 @@
     "method": "POST",
     "operationId": "CreateTopicComment",
     "path": "/topics/{topicId}/comments.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "CreateWorkflow",
+    "path": "/workflows"
+  },
+  {
+    "method": "POST",
+    "operationId": "CreateWorkflowStage",
+    "path": "/workflows/{workflowId}/stages"
   },
   {
     "method": "POST",
@@ -203,6 +218,21 @@
     "method": "DELETE",
     "operationId": "DeleteTimeTrack",
     "path": "/calendar/time_tracks/{timeTrackId}"
+  },
+  {
+    "method": "DELETE",
+    "operationId": "DeleteWorkflow",
+    "path": "/workflows/{workflowId}"
+  },
+  {
+    "method": "DELETE",
+    "operationId": "DeleteWorkflowStage",
+    "path": "/workflows/{workflowId}/stages/{stageId}"
+  },
+  {
+    "method": "DELETE",
+    "operationId": "DeleteWorkflowStaging",
+    "path": "/topics/{topicId}/workflows/{workflowId}/stagings"
   },
   {
     "method": "DELETE",
@@ -565,6 +595,16 @@
     "path": "/calendar/time_tracks.json"
   },
   {
+    "method": "GET",
+    "operationId": "ListTopicWorkflows",
+    "path": "/topics/{topicId}/workflows"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListWorkflows",
+    "path": "/workflows"
+  },
+  {
     "method": "POST",
     "operationId": "MarkBoxSeen",
     "path": "/boxes/{boxId}/observation.json"
@@ -610,6 +650,11 @@
     "path": "/topics/{topicId}/moves.json"
   },
   {
+    "method": "POST",
+    "operationId": "MoveWorkflowStage",
+    "path": "/workflows/{workflowId}/stage_moves"
+  },
+  {
     "method": "PATCH",
     "operationId": "MoveWorkflowStaging",
     "path": "/topics/{topicId}/workflows/{workflowId}/stagings"
@@ -648,6 +693,11 @@
     "method": "PATCH",
     "operationId": "RenameTopic",
     "path": "/topics/{topicId}"
+  },
+  {
+    "method": "POST",
+    "operationId": "RepositionWorkflowStaging",
+    "path": "/workflows/{workflowId}/stages/{stageId}/staging_moves"
   },
   {
     "method": "PUT",
@@ -848,5 +898,15 @@
     "method": "PUT",
     "operationId": "UpdateUndoSend",
     "path": "/identity/undo_send"
+  },
+  {
+    "method": "PATCH",
+    "operationId": "UpdateWorkflow",
+    "path": "/workflows/{workflowId}"
+  },
+  {
+    "method": "PATCH",
+    "operationId": "UpdateWorkflowStage",
+    "path": "/workflows/{workflowId}/stages/{stageId}"
   }
 ]

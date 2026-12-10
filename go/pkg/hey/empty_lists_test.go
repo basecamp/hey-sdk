@@ -158,7 +158,7 @@ func TestConvertersKeepEmptyLists(t *testing.T) {
 
 	t.Run("Workflows.List", func(t *testing.T) {
 		client := newServiceTestClient(t, map[string]string{
-			"/autocompletable/accounts/%s/workflows": `[]`,
+			"/workflows.json": `[]`,
 		})
 		workflows, err := client.Workflows().List(ctx, 77)
 		if err != nil {

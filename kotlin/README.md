@@ -159,7 +159,7 @@ services, one for every service the Go and Rust SDKs write conveniences for — 
 `stickies`, `timeTracks`, `topics` and `workflows`, plus `WorldService` — which the accessors
 hand out, so their conveniences sit beside the generated methods without a further import.
 They take the arguments a caller has rather than a request body, and cover the parts of HEY
-the model cannot describe: the browser forms that create a calendar event or a workflow,
+the model cannot describe: the browser forms that create a calendar event,
 publish a topic, upload an attachment, or post to HEY World, and the change feeds a sync
 walks (`postings.changes`, `calendars.recordingChanges`), which answer a cursor to resume
 from and say when HEY wants the box read in full. A hand-written method keeps the plain name
@@ -195,8 +195,8 @@ check(answer.status in 302..303 && path == "/workflows") {
 }
 ```
 
-(`client.workflows.create` does this for you; the raw form is for an endpoint the SDK does not
-cover.)
+(`client.workflows.create` sends HEY's JSON API instead; the raw form is for an endpoint the SDK
+does not cover.)
 
 The model describes none of those paths, so say what the call means with `writeInfo` before
 sending it, or the hooks only hear that something raw went out.

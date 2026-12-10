@@ -1429,9 +1429,23 @@
       }
     },
     {
+      "pattern": "/topics/{topicId}/workflows",
+      "resource": "Workflows",
+      "operations": {
+        "GET": "ListTopicWorkflows"
+      },
+      "params": {
+        "topicId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/topics/{topicId}/workflows/{workflowId}/stagings",
       "resource": "Workflows",
       "operations": {
+        "DELETE": "DeleteWorkflowStaging",
         "PATCH": "MoveWorkflowStaging",
         "POST": "CreateWorkflowStaging"
       },
@@ -1447,10 +1461,21 @@
       }
     },
     {
+      "pattern": "/workflows",
+      "resource": "Workflows",
+      "operations": {
+        "GET": "ListWorkflows",
+        "POST": "CreateWorkflow"
+      },
+      "params": {}
+    },
+    {
       "pattern": "/workflows/{workflowId}",
       "resource": "Workflows",
       "operations": {
-        "GET": "GetWorkflow"
+        "DELETE": "DeleteWorkflow",
+        "GET": "GetWorkflow",
+        "PATCH": "UpdateWorkflow"
       },
       "params": {
         "workflowId": {
@@ -1460,14 +1485,76 @@
       }
     },
     {
+      "pattern": "/workflows/{workflowId}/stage_moves",
+      "resource": "Workflows",
+      "operations": {
+        "POST": "MoveWorkflowStage"
+      },
+      "params": {
+        "workflowId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/workflows/{workflowId}/stages",
+      "resource": "Workflows",
+      "operations": {
+        "POST": "CreateWorkflowStage"
+      },
+      "params": {
+        "workflowId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/workflows/{workflowId}/stages/{stageId}",
       "resource": "Workflows",
       "operations": {
-        "GET": "GetWorkflowStage"
+        "DELETE": "DeleteWorkflowStage",
+        "GET": "GetWorkflowStage",
+        "PATCH": "UpdateWorkflowStage"
       },
       "params": {
         "stageId": {
           "role": "recording",
+          "type": "int64"
+        },
+        "workflowId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/workflows/{workflowId}/stages/{stageId}/staging_moves",
+      "resource": "Workflows",
+      "operations": {
+        "POST": "RepositionWorkflowStaging"
+      },
+      "params": {
+        "stageId": {
+          "role": "parent",
+          "type": "int64"
+        },
+        "workflowId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/workflows/{workflowId}/stages/{stageId}/stagings/destroy_all",
+      "resource": "Workflows",
+      "operations": {
+        "DELETE": "ClearWorkflowStage"
+      },
+      "params": {
+        "stageId": {
+          "role": "parent",
           "type": "int64"
         },
         "workflowId": {

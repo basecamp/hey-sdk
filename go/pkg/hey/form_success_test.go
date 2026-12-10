@@ -57,15 +57,6 @@ func formWrites() []formWrite {
 		{"Clips.Delete", func(c *Client) error { return c.Clips().Delete(ctx, 9182) }, 200, "", []string{"/clips"}, false},
 		{"BulkReplies.Undo", func(c *Client) error { return c.BulkReplies().Undo(ctx, 77) }, 303, "/bulk_replies/77?notice=Undone&native_undo=true", []string{"/", "/bulk_replies/78"}, false},
 		{"Publications.Delete", func(c *Client) error { return c.Publications().Delete(ctx, 41) }, 303, "/topics/41", []string{"/topics/42"}, false},
-		{"Workflows.Create", func(c *Client) error { return c.Workflows().Create(ctx, "Hiring", 0) }, 303, "/workflows", nil, false},
-		{"Workflows.Update", func(c *Client) error { return c.Workflows().Update(ctx, 8801, "Hiring") }, 303, "/workflows/8801", []string{"/workflows/8802", "/workflows"}, false},
-		{"Workflows.Delete", func(c *Client) error { return c.Workflows().Delete(ctx, 8801) }, 303, "/workflows", nil, false},
-		{"Workflows.CreateStage", func(c *Client) error { return c.Workflows().CreateStage(ctx, 8801) }, 204, "", []string{"/workflows/8801"}, false},
-		{"Workflows.UpdateStage", func(c *Client) error { return c.Workflows().UpdateStage(ctx, 8801, 5512, "Applied") }, 303, "/workflows/8801/stages/5512", []string{"/workflows/8801/stages/5513", "/workflows/8802/stages/5512"}, false},
-		{"Workflows.DeleteStage", func(c *Client) error { return c.Workflows().DeleteStage(ctx, 8801, 5512) }, 204, "", []string{"/workflows/8801"}, false},
-		{"Workflows.MoveTopic", func(c *Client) error { return c.Workflows().MoveTopic(ctx, 41, 8801, 5512) }, 303, "/topics/41/workflows", []string{"/topics/42/workflows"}, false},
-		{"Workflows.UnstageTopic", func(c *Client) error { return c.Workflows().UnstageTopic(ctx, 41, 8801) }, 303, "/topics/41/workflows", []string{"/topics/42/workflows", "/topics/42"}, false},
-		{"Workflows.UnstageTopic on a mobile app", func(c *Client) error { return c.Workflows().UnstageTopic(ctx, 41, 8801) }, 303, "/topics/41", nil, false},
 		{"TimeTracks.CreateCategory", func(c *Client) error { return c.TimeTracks().CreateCategory(ctx, "Deep work") }, 303, "/calendar/time_tracks/categories", nil, false},
 		{"TimeTracks.UpdateCategory", func(c *Client) error { return c.TimeTracks().UpdateCategory(ctx, 31, "Deep work") }, 303, "/calendar/time_tracks/categories/31", []string{"/calendar/time_tracks/categories/32", "/calendar/time_tracks/categories"}, false},
 		{"TimeTracks.DeleteCategory", func(c *Client) error { return c.TimeTracks().DeleteCategory(ctx, 31) }, 303, "/calendar/time_tracks/categories", nil, false},
@@ -103,7 +94,6 @@ func formWrites() []formWrite {
 			_, err := c.Publications().Create(ctx, 41)
 			return err
 		}, 303, "/topics/41/publication/edit", []string{"/topics/41", "/topics/42/publication/edit"}, true},
-		{"Workflows.StageTopic", func(c *Client) error { return c.Workflows().StageTopic(ctx, 41, 8801, 5512) }, 303, "/topics/41/workflows", []string{"/topics/42/workflows"}, true},
 	}
 }
 

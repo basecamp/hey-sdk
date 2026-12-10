@@ -9,6 +9,12 @@ import com.basecamp.hey.TokenProvider
 import com.basecamp.hey.generated.models.AddPostingsToBoxGroupRequestContent
 import com.basecamp.hey.generated.models.BulkReplyMessagePayload
 import com.basecamp.hey.generated.models.BulkReplyRequestContent
+import com.basecamp.hey.generated.models.CreateWorkflowStageRequestContent
+import com.basecamp.hey.generated.models.CreateWorkflowStagingRequestContent
+import com.basecamp.hey.generated.models.UpdateWorkflowRequestContent
+import com.basecamp.hey.generated.models.UpdateWorkflowStageRequestContent
+import com.basecamp.hey.generated.models.WorkflowParams
+import com.basecamp.hey.generated.models.WorkflowStageParams
 import com.basecamp.hey.generated.models.BulkUpdateClearancesRequestContent
 import com.basecamp.hey.generated.models.CalendarTodoPayload
 import com.basecamp.hey.generated.models.CollectionPayload
@@ -327,7 +333,23 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "ListSnippets" -> asJson(client.snippets.list())
         "GetWorkflow" -> asJson(client.workflows.get(path.int64("workflowId")))
         "CreateWorkflowStaging" -> {
-            client.workflows.createStaging(path.int64("topicId"), path.int64("workflowId"))
+            client.workflows.createStaging(path.int64("topicId"), path.int64("workflowId"), CreateWorkflowStagingRequestContent())
+            Outcome.Unit
+        }
+        "UpdateWorkflow" -> {
+            client.workflows.update(path.int64("workflowId"), UpdateWorkflowRequestContent(WorkflowParams(body.string("name"))))
+            Outcome.Unit
+        }
+        "UpdateWorkflowStage" -> {
+            client.workflows.updateStage(path.int64("workflowId"), path.int64("stageId"), UpdateWorkflowStageRequestContent(WorkflowStageParams(body.string("name"))))
+            Outcome.Unit
+        }
+        "CreateWorkflowStage" -> {
+            client.workflows.createStage(path.int64("workflowId"), CreateWorkflowStageRequestContent())
+            Outcome.Unit
+        }
+        "DeleteWorkflowStaging" -> {
+            client.workflows.deleteStaging(path.int64("topicId"), path.int64("workflowId"))
             Outcome.Unit
         }
         "MoveWorkflowStaging" -> {
@@ -591,7 +613,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
     val body = case.requestBody
     return when (case.operation) {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection" -> executeOperation(client, case)
+        "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow" -> executeOperation(client, case)
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" -> {
@@ -664,22 +686,6 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
         }
         "CreateTopicCollecting" -> {
             client.collections.addTopic(path.int64("topicId"), path.int64("collectionId"))
-            Outcome.Unit
-        }
-        "UpdateWorkflow" -> {
-            client.workflows.update(path.int64("workflowId"), body.string("name"))
-            Outcome.Unit
-        }
-        "UpdateWorkflowStage" -> {
-            client.workflows.updateStage(path.int64("workflowId"), path.int64("stageId"), body.string("name"))
-            Outcome.Unit
-        }
-        "DeleteWorkflowStaging" -> {
-            client.workflows.unstageTopic(path.int64("topicId"), path.int64("workflowId"))
-            Outcome.Unit
-        }
-        "CreateWorkflowStage" -> {
-            client.workflows.createStage(path.int64("workflowId"))
             Outcome.Unit
         }
         "UpdateTimeTrackCategory" -> {

@@ -21,11 +21,82 @@ impl<'a> Workflows<'a> {
         self.client
     }
 
-    /// Add a topic to a workflow. HEY places it in the first stage.
-    pub async fn create_staging(&self, topic_id: i64, workflow_id: i64) -> Result<(), Error> {
+    /// Take every thread you can reach off a workflow stage. Threads you can't reach stay.
+    /// Returns no content.
+    pub async fn clear_stage(&self, workflow_id: i64, stage_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::CLEAR_WORKFLOW_STAGE, &[&workflow_id, &stage_id]);
+        operation.resource_id(workflow_id);
+        self.client.send_unit(operation).await
+    }
+
+    /// Create a workflow with one Untitled stage. Without an account_id, HEY uses your first account.
+    ///
+    /// HEY's account guards answer a write for an account that needs attention with a 303 to an
+    /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    pub async fn create(
+        &self,
+        body: &CreateWorkflowRequestContent,
+    ) -> Result<CreateWorkflowResponseContent, Error> {
+        let mut operation = self.client.operation(&routes::CREATE_WORKFLOW, &[]);
+        operation.json(body)?;
+        self.client.send(operation).await
+    }
+
+    /// Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+    pub async fn create_stage(
+        &self,
+        workflow_id: i64,
+        body: &CreateWorkflowStageRequestContent,
+    ) -> Result<CreateWorkflowStageResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::CREATE_WORKFLOW_STAGE, &[&workflow_id]);
+        operation.resource_id(workflow_id);
+        operation.json(body)?;
+        self.client.send(operation).await
+    }
+
+    /// Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
+    /// topic already in the workflow leaves it where it is.
+    pub async fn create_staging(
+        &self,
+        topic_id: i64,
+        workflow_id: i64,
+        body: &CreateWorkflowStagingRequestContent,
+    ) -> Result<(), Error> {
         let mut operation = self
             .client
             .operation(&routes::CREATE_WORKFLOW_STAGING, &[&topic_id, &workflow_id]);
+        operation.resource_id(topic_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
+    /// Delete a workflow and its stages. The threads on it are left alone. Returns no content.
+    pub async fn delete(&self, workflow_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::DELETE_WORKFLOW, &[&workflow_id]);
+        operation.resource_id(workflow_id);
+        self.client.send_unit(operation).await
+    }
+
+    /// Delete a workflow stage. The threads on it leave the workflow. Returns no content.
+    pub async fn delete_stage(&self, workflow_id: i64, stage_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::DELETE_WORKFLOW_STAGE, &[&workflow_id, &stage_id]);
+        operation.resource_id(stage_id);
+        self.client.send_unit(operation).await
+    }
+
+    /// Take a topic off a workflow. Returns no content.
+    pub async fn delete_staging(&self, topic_id: i64, workflow_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::DELETE_WORKFLOW_STAGING, &[&topic_id, &workflow_id]);
         operation.resource_id(topic_id);
         self.client.send_unit(operation).await
     }
@@ -52,6 +123,38 @@ impl<'a> Workflows<'a> {
         self.client.send(operation).await
     }
 
+    /// The workflows on every account you can reach, alphabetically. Each carries its account_id.
+    pub async fn list(&self) -> Result<ListWorkflowsResponseContent, Error> {
+        let operation = self.client.operation(&routes::LIST_WORKFLOWS, &[]);
+        self.client.send(operation).await
+    }
+
+    /// The workflows a topic is on, most recently added first, each with the stage the topic is on.
+    pub async fn list_topic(
+        &self,
+        topic_id: i64,
+    ) -> Result<ListTopicWorkflowsResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::LIST_TOPIC_WORKFLOWS, &[&topic_id]);
+        operation.resource_id(topic_id);
+        self.client.send(operation).await
+    }
+
+    /// Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+    pub async fn move_stage(
+        &self,
+        workflow_id: i64,
+        body: &MoveWorkflowStageRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::MOVE_WORKFLOW_STAGE, &[&workflow_id]);
+        operation.resource_id(workflow_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
     /// Move a staged topic to a workflow stage.
     pub async fn move_staging(
         &self,
@@ -63,6 +166,52 @@ impl<'a> Workflows<'a> {
             .client
             .operation(&routes::MOVE_WORKFLOW_STAGING, &[&topic_id, &workflow_id]);
         operation.resource_id(topic_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
+    /// Move a staged topic to a position on a stage, counting from 0. The stage may be another
+    /// of the workflow's stages. Returns no content.
+    pub async fn reposition_staging(
+        &self,
+        workflow_id: i64,
+        stage_id: i64,
+        body: &RepositionWorkflowStagingRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self.client.operation(
+            &routes::REPOSITION_WORKFLOW_STAGING,
+            &[&workflow_id, &stage_id],
+        );
+        operation.resource_id(workflow_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
+    /// Rename a workflow. Returns no content.
+    pub async fn update(
+        &self,
+        workflow_id: i64,
+        body: &UpdateWorkflowRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::UPDATE_WORKFLOW, &[&workflow_id]);
+        operation.resource_id(workflow_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
+    /// Rename a workflow stage. Returns no content.
+    pub async fn update_stage(
+        &self,
+        workflow_id: i64,
+        stage_id: i64,
+        body: &UpdateWorkflowStageRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::UPDATE_WORKFLOW_STAGE, &[&workflow_id, &stage_id]);
+        operation.resource_id(stage_id);
         operation.json(body)?;
         self.client.send_unit(operation).await
     }

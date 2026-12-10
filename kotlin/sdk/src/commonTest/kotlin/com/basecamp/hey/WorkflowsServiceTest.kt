@@ -3,6 +3,7 @@ package com.basecamp.hey
 import com.basecamp.hey.generated.workflows
 import com.basecamp.hey.services.WorkflowStageTopic
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -11,16 +12,16 @@ class WorkflowsServiceTest {
     private val stagings = "/topics/4471829/workflows/8801/stagings"
 
     @Test
-    fun theListReadsTheRowsTheAutocompleteEndpointAnswersFromTheBarePath() = runTest {
-        val hey = mockHey(ok("""[["8801","Hiring","Example Co"],["8802","Sales pipeline"],["not-an-id","Ignored","Example Co"],["8804"],[]]"""))
+    fun theListIsEveryAccountsWorkflowsOrOneAccounts() = runTest {
+        val workflows = """[{"id":8801,"account_id":77,"name":"Hiring"},{"id":8802,"account_id":78,"name":"Sales pipeline"}]"""
+        val hey = mockHey(ok(workflows), ok(workflows))
         val log = OperationLog()
-        val workflows = hey.client { hooks = log }.workflows.list(77)
-        assertEquals(listOf(Triple(8801L, "Hiring", "Example Co"), Triple(8802L, "Sales pipeline", "")), workflows.map { Triple(it.id, it.name, it.accountName) })
-        val request = hey.requests.single()
-        assertEquals("GET", request.method)
-        assertEquals("/autocompletable/accounts/77/workflows", request.path, "the autocomplete endpoint answers JSON only under its bare path")
-        assertEquals("application/json", request.header("Accept"))
-        assertEquals(listOf("Workflows.ListWorkflows:workflow:false:77"), log.started)
+        val client = hey.client { hooks = log }
+        assertEquals(listOf(8801L), client.workflows.list(77).map { it.id })
+        assertEquals(listOf(8801L, 8802L), client.workflows.list(null).map { it.id })
+        assertEquals("GET", hey.requests[0].method)
+        assertEquals("/workflows.json", hey.requests[0].path)
+        assertEquals("Workflows.ListWorkflows:workflow:false:null", log.started[0])
     }
 
     @Test
@@ -67,117 +68,90 @@ class WorkflowsServiceTest {
 
     @Test
     fun aWorkflowIsMadeOnTheAccountItNamesOrOnTheOneHeyPicks() = runTest {
-        val redirect = status(302, headers = mapOf("Location" to "/workflows"))
-        val hey = mockHey(redirect, redirect, redirect)
-        val log = OperationLog()
-        val client = hey.client { hooks = log }
-        client.workflows.create("Hiring", 77)
+        val made = status(201, """{"id":8801,"account_id":77,"name":"Hiring","stages":[{"id":5512,"name":"Untitled"}]}""")
+        val hey = mockHey(made, made)
+        val client = hey.client()
+        val workflow = client.workflows.create("Hiring", 77)
         client.workflows.create("Hiring", 0)
-        client.workflows.create("Hiring")
-        val request = hey.requests[0]
-        assertEquals("POST", request.method)
-        assertEquals("/workflows", request.path)
-        assertEquals("application/x-www-form-urlencoded", request.header("Content-Type"))
-        assertEquals(BROWSER_ACCEPT_HEADER, request.header("Accept"))
-        assertEquals(listOf("workflow[name]" to "Hiring", "account_id" to "77"), formPairs(request.body))
-        assertEquals(listOf("workflow[name]" to "Hiring"), formPairs(hey.requests[1].body), "a zero account id is no account")
-        assertEquals(listOf("workflow[name]" to "Hiring"), formPairs(hey.requests[2].body))
-        assertEquals("Workflows.CreateWorkflow:workflow:true:null", log.started[0])
-    }
-
-    @Test
-    fun renamingAndThrowingAwayAWorkflow() = runTest {
-        val hey = mockHey(status(302, headers = mapOf("Location" to "/workflows/8801")), status(302, headers = mapOf("Location" to "/workflows")))
-        val log = OperationLog()
-        val client = hey.client { hooks = log }
-        client.workflows.update(8801, "Recruiting")
-        client.workflows.delete(8801)
-        assertEquals("PATCH", hey.requests[0].method)
-        assertEquals("/workflows/8801", hey.requests[0].path)
-        assertEquals(listOf("workflow[name]" to "Recruiting"), formPairs(hey.requests[0].body))
-        assertEquals("DELETE", hey.requests[1].method)
-        assertEquals("/workflows/8801", hey.requests[1].path)
-        assertEquals("", hey.requests[1].body)
-        assertEquals(listOf("Workflows.UpdateWorkflow:workflow:true:8801", "Workflows.DeleteWorkflow:workflow:true:8801"), log.started)
-    }
-
-    @Test
-    fun aStageIsMadeWithAnEmptyFormThenRenamedAndRemoved() = runTest {
-        val hey = mockHey(status(204), status(303, headers = mapOf("Location" to "/workflows/8801/stages/5512")), status(204))
-        val log = OperationLog()
-        val client = hey.client { hooks = log }
-        client.workflows.createStage(8801)
-        client.workflows.updateStage(8801, 5512, "Phone screen")
-        client.workflows.deleteStage(8801, 5512)
+        assertEquals(8801L, workflow.id)
+        assertEquals(listOf("Untitled"), workflow.stages.orEmpty().map { it.name })
         assertEquals("POST", hey.requests[0].method)
-        assertEquals("/workflows/8801/stages", hey.requests[0].path)
-        assertEquals("application/x-www-form-urlencoded", hey.requests[0].header("Content-Type"), "an empty form is still a form")
-        assertEquals("", hey.requests[0].body)
-        assertEquals("*/*", hey.requests[0].header("Accept"), "a browser's Accept gets a 406: the stage create answers JSON or a Turbo Stream")
-        assertEquals("PATCH", hey.requests[1].method)
-        assertEquals("/workflows/8801/stages/5512", hey.requests[1].path)
-        assertEquals(listOf("workflow_stage[name]" to "Phone screen"), formPairs(hey.requests[1].body))
-        assertEquals("DELETE", hey.requests[2].method)
-        assertEquals("/workflows/8801/stages/5512", hey.requests[2].path)
-        assertEquals("*/*", hey.requests[2].header("Accept"))
+        assertEquals("/workflows.json", hey.requests[0].path)
+        assertJsonEquals("""{"workflow":{"name":"Hiring"},"account_id":77}""", hey.requests[0].body)
+        assertJsonEquals("""{"workflow":{"name":"Hiring"}}""", hey.requests[1].body, "a zero account id is no account")
+    }
+
+    @Test
+    fun aStageIsMadeNamedOrUntitled() = runTest {
+        val made = status(201, """{"id":5514,"name":"Shortlist","workflow_id":8801}""")
+        val hey = mockHey(made, made)
+        val client = hey.client()
+        assertEquals(5514L, client.workflows.createStage(8801, "Shortlist").id)
+        client.workflows.createStage(8801)
+        assertEquals("/workflows/8801/stages.json", hey.requests[0].path)
+        assertJsonEquals("""{"workflow_stage":{"name":"Shortlist"}}""", hey.requests[0].body)
+        assertJsonEquals("""{}""", hey.requests[1].body)
+    }
+
+    @Test
+    fun theWritesWithNoContentSendTheirJson() = runTest {
+        val hey = mockHey(*Array(10) { status(204) })
+        val client = hey.client()
+        client.workflows.update(8801, "Jobs")
+        client.workflows.delete(8801)
+        client.workflows.updateStage(8801, 5512, "Applied")
+        client.workflows.deleteStage(8801, 5512)
+        client.workflows.moveStage(8801, 5512, 2)
+        client.workflows.clearStage(8801, 5512)
+        client.workflows.stageTopic(4471829, 8801, 5513)
+        client.workflows.moveTopicToStage(4471829, 8801, 5513)
+        client.workflows.repositionTopic(8801, 5513, 9901, 0)
+        client.workflows.unstageTopic(4471829, 8801)
         assertEquals(
             listOf(
-                "Workflows.CreateWorkflowStage:workflow_stage:true:8801",
-                "Workflows.UpdateWorkflowStage:workflow_stage:true:5512",
-                "Workflows.DeleteWorkflowStage:workflow_stage:true:5512",
+                "PATCH /workflows/8801.json",
+                "DELETE /workflows/8801.json",
+                "PATCH /workflows/8801/stages/5512.json",
+                "DELETE /workflows/8801/stages/5512.json",
+                "POST /workflows/8801/stage_moves.json",
+                "DELETE /workflows/8801/stages/5512/stagings/destroy_all.json",
+                "POST $stagings.json",
+                "PATCH $stagings.json",
+                "POST /workflows/8801/stages/5513/staging_moves.json",
+                "DELETE $stagings.json",
             ),
-            log.started,
+            hey.requests.map { "${it.method} ${it.path}" },
         )
+        assertJsonEquals("""{"workflow":{"name":"Jobs"}}""", hey.requests[0].body)
+        assertJsonEquals("""{"workflow_stage":{"name":"Applied"}}""", hey.requests[2].body)
+        assertJsonEquals("""{"id":5512,"position":2}""", hey.requests[4].body)
+        assertJsonEquals("""{"workflow_staging":{"workflow_stage_id":5513}}""", hey.requests[6].body)
+        assertJsonEquals("""{"workflow_staging":{"workflow_stage_id":5513}}""", hey.requests[7].body)
+        assertJsonEquals("""{"id":9901,"position":0}""", hey.requests[8].body)
     }
 
     @Test
-    fun stagingATopicFilesItThenMovesItToTheStageAskedForAsOneOperation() = runTest {
-        val workflows = status(303, headers = mapOf("Location" to "/topics/4471829/workflows"))
-        val hey = mockHey(workflows, workflows)
-        val log = OperationLog()
-        hey.client { hooks = log }.workflows.stageTopic(4471829, 8801, 5512)
-        assertEquals(listOf("Workflows.CreateWorkflowStaging:workflow_staging:true:4471829"), log.started, "the stage selection is quiet, so this is one operation however many requests it takes")
-        assertEquals(2, hey.requests.size)
-        assertEquals("POST", hey.requests[0].method)
-        assertEquals(stagings, hey.requests[0].path)
-        assertEquals(BROWSER_ACCEPT_HEADER, hey.requests[0].header("Accept"))
-        assertEquals("", hey.requests[0].body)
-        assertEquals("PATCH", hey.requests[1].method)
-        assertEquals(stagings, hey.requests[1].path)
-        assertEquals(listOf("workflow_staging[workflow_stage_id]" to "5512"), formPairs(hey.requests[1].body))
+    fun aTopicIsStagedInTheFirstStageWhenNoneIsNamed() = runTest {
+        val hey = mockHey(status(204))
+        hey.client().workflows.stageTopic(4471829, 8801)
+        assertJsonEquals("""{}""", hey.requests.single().body)
     }
 
     @Test
-    fun aStageThatWillNotTakeTheTopicSurfacesAfterTheTopicIsFiled() = runTest {
-        val hey = mockHey(status(303, headers = mapOf("Location" to "/topics/4471829/workflows")), status(422, """{"error":"stage is not part of this workflow"}"""))
-        val refused = assertFailsWith<HeyException> { hey.client().workflows.stageTopic(4471829, 8801, 5512) }
-        assertEquals(422, refused.httpStatus)
-        assertEquals(2, hey.requests.size, "the topic was filed before the stage was refused")
+    fun aTopicsWorkflowsComeWithTheStageItIsOn() = runTest {
+        val hey = mockHey(ok("""[{"id":8801,"name":"Hiring","staging_id":9901,"stage":{"id":5513,"name":"Interviewing"}}]"""))
+        val workflows = hey.client().workflows.listTopic(4471829)
+        assertEquals("/topics/4471829/workflows.json", hey.requests.single().path)
+        assertEquals(listOf(Triple(8801L, 9901L, "Interviewing")), workflows.map { Triple(it.id, it.stagingId, it.stage.name) })
     }
 
     @Test
-    fun movingAStagedTopicSendsTheStageAsAForm() = runTest {
-        val hey = mockHey(status(303, headers = mapOf("Location" to "/topics/4471829/workflows")))
-        val log = OperationLog()
-        hey.client { hooks = log }.workflows.moveTopicToStage(4471829, 8801, 5512)
-        val request = hey.requests.single()
-        assertEquals("PATCH", request.method)
-        assertEquals(stagings, request.path)
-        assertEquals(BROWSER_ACCEPT_HEADER, request.header("Accept"))
-        assertEquals("application/x-www-form-urlencoded", request.header("Content-Type"))
-        assertEquals(listOf("workflow_staging[workflow_stage_id]" to "5512"), formPairs(request.body))
-        assertEquals(listOf("Workflows.MoveWorkflowStaging:workflow_staging:true:4471829"), log.started)
+    fun aRedirectAnsweringAWriteIsAnErrorAndIsNotFollowed() = runTest {
+        val hey = mockHey(status(303, headers = mapOf("Location" to "/account/billing")))
+        assertFailsWith<HeyException.Api> { hey.client().workflows.delete(8801) }
+        assertEquals(1, hey.requests.size)
     }
 
-    @Test
-    fun unstagingATopicTakesItOffTheWorkflow() = runTest {
-        val hey = mockHey(status(302, headers = mapOf("Location" to "/topics/4471829")))
-        val log = OperationLog()
-        hey.client { hooks = log }.workflows.unstageTopic(4471829, 8801)
-        val request = hey.requests.single()
-        assertEquals("DELETE", request.method)
-        assertEquals(stagings, request.path)
-        assertEquals("", request.body)
-        assertEquals(listOf("Workflows.DeleteWorkflowStaging:workflow_staging:true:4471829"), log.started)
-    }
+    private fun assertJsonEquals(expected: String, actual: String, message: String? = null) =
+        assertEquals(Json.parseToJsonElement(expected), Json.parseToJsonElement(actual), message)
 }

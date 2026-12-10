@@ -1674,6 +1674,33 @@ pub struct CreateTopicCommentRequestContent {
 
 pub type CreateTopicCommentResponseContent = Entry;
 
+/// Wire format: {account_id, workflow: {name}}
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateWorkflowRequestContent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<i64>,
+    #[serde(default)]
+    pub workflow: WorkflowParams,
+}
+
+pub type CreateWorkflowResponseContent = Workflow;
+
+/// Wire format: {workflow_stage: {name}}, all optional.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateWorkflowStageRequestContent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow_stage: Option<OptionalWorkflowStageParams>,
+}
+
+pub type CreateWorkflowStageResponseContent = WorkflowStageDetail;
+
+/// Wire format: {workflow_staging: {workflow_stage_id}}, all optional.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateWorkflowStagingRequestContent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow_staging: Option<OptionalWorkflowStagingPayload>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DefaultSenderParams {
     /// One of the identity's sender contacts, or null for the last used address.
@@ -2268,6 +2295,10 @@ pub type ListTimeTrackCategoriesResponseContent = Vec<TimeTrackCategory>;
 
 pub type ListTimeTracksResponseContent = TrackedTime;
 
+pub type ListTopicWorkflowsResponseContent = Vec<TopicWorkflow>;
+
+pub type ListWorkflowsResponseContent = Vec<Workflow>;
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MarkPostingsRequestContent {
     #[serde(
@@ -2508,6 +2539,21 @@ pub struct MoveTopicRequestContent {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub box_id: i64,
+}
+
+/// Wire format: {id, position}, id being the stage's.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MoveWorkflowStageRequestContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub position: i32,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2787,6 +2833,19 @@ pub struct OAuthUnauthorizedErrorResponseContent {
     pub error: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_description: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OptionalWorkflowStageParams {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OptionalWorkflowStagingPayload {
+    /// The stage to add the topic to. It must be one of the workflow's stages.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow_stage_id: Option<i64>,
 }
 
 /// Organizer — calendar event organizer
@@ -3310,6 +3369,21 @@ pub struct ReplyMessagePayload {
     pub content: String,
 }
 
+/// Wire format: {id, position}, id being the staging's (StagedTopic.staging_id).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RepositionWorkflowStagingRequestContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub position: i32,
+}
+
 pub type RevealContactResponseContent = Contact;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -3793,6 +3867,36 @@ pub struct TopicPublication {
     pub url: Option<String>,
 }
 
+/// A workflow a topic is on, with the staging that puts it there and its stage.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct TopicWorkflow {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<DateTime>,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<DateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_url: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub staging_id: i64,
+    #[serde(default)]
+    pub stage: WorkflowStageDetail,
+}
+
 /// The tracked-time index: a page of completed tracks, and every category they can be
 /// filed under.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -4033,6 +4137,20 @@ pub struct UpdateUndoSendRequestContent {
     pub undo_send_enabled: bool,
 }
 
+/// Wire format: {workflow: {name}}
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateWorkflowRequestContent {
+    #[serde(default)]
+    pub workflow: WorkflowParams,
+}
+
+/// Wire format: {workflow_stage: {name}}
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateWorkflowStageRequestContent {
+    #[serde(default)]
+    pub workflow_stage: WorkflowStageParams,
+}
+
 /// UpdatesChannel — streaming channel for a box
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -4071,6 +4189,9 @@ pub struct Workflow {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub id: i64,
+    /// The account the workflow belongs to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
@@ -4084,6 +4205,15 @@ pub struct Workflow {
     /// The workflow's stages in position order. Present on GetWorkflow.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stages: Option<Vec<WorkflowStage>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WorkflowParams {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub name: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -4122,6 +4252,15 @@ pub struct WorkflowStageDetail {
     /// The threads on the stage, in the order the stage shows them. Not paginated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub topics: Option<Vec<StagedTopic>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WorkflowStageParams {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub name: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

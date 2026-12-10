@@ -3,6 +3,35 @@
 Breaking changes to the SDKs' public surface, by release, with what to change. Wire behavior
 is not versioned here; the conformance fixtures under `conformance/tests/` hold that.
 
+## Every SDK: the first release after 0.39.1
+
+### Workflows are written through HEY's JSON API
+
+Every workflow write is now a generated operation answered with JSON (`201` with the record for
+a create, `204` otherwise), not a browser form whose redirect was read as success. A `3xx` from
+any of them is an error carrying its status. The SDKs also gain `ListWorkflows`,
+`ListTopicWorkflows` (a thread's workflows, each with its stage), `MoveWorkflowStage`,
+`ClearWorkflowStage` and `RepositionWorkflowStaging` (a thread to a position on a stage).
+
+**What breaks:**
+
+- **Listing.** The list comes from `GET /workflows`, not the account autocomplete. Go's
+  `Workflows().List(ctx, accountID)` returns `[]generated.Workflow` (an `accountID` of zero lists
+  every account's); Kotlin's `list(accountId)` and Swift's `list(accountId:)` return `Workflow`
+  and take null/nil for every account. `WorkflowSummary` and its `account_name` are gone in
+  Kotlin, Rust and Swift; a workflow carries `account_id` instead. Rust's `list()` is the
+  generated call, with no account argument.
+- **Creating.** Go's `Create` returns `(*generated.Workflow, error)`, Kotlin's and Swift's
+  `create` return the `Workflow`. Go's `CreateStage(ctx, workflowID, name)` takes a name (empty
+  for Untitled) and returns the stage; Kotlin's and Swift's `createStage` take an optional name
+  and return it.
+- **Staging a thread.** `StageTopic` / `stageTopic` is one request now. In Go, a `stageID` of
+  zero puts the thread in the first stage; in Kotlin and Swift the stage is optional.
+- **Rust.** The hand-written `create`, `update`, `delete`, `create_stage`, `update_stage`,
+  `delete_stage`, `stage_topic`, `move_topic_to_stage` and `unstage_topic` are gone; call the
+  generated `create`, `update`, `delete`, `create_stage`, `update_stage`, `delete_stage`,
+  `create_staging`, `move_staging` and `delete_staging` with their request bodies.
+
 ## TypeScript: the first release after 0.38.0
 
 ### The attachment upload goes around the client's `fetch`

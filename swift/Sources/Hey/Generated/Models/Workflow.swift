@@ -5,6 +5,8 @@ import Foundation
 /// Workflow — email workflow/label
 public struct Workflow: Codable, Sendable, Equatable {
     public var id: Int
+    /// The account the workflow belongs to.
+    public var accountId: Int?
     public var name: String?
     /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
     public var createdAt: Date?
@@ -16,6 +18,7 @@ public struct Workflow: Codable, Sendable, Equatable {
 
     public init(
         id: Int,
+        accountId: Int? = nil,
         name: String? = nil,
         createdAt: Date? = nil,
         updatedAt: Date? = nil,
@@ -23,6 +26,7 @@ public struct Workflow: Codable, Sendable, Equatable {
         stages: [WorkflowStage]? = nil
     ) {
         self.id = id
+        self.accountId = accountId
         self.name = name
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -32,6 +36,7 @@ public struct Workflow: Codable, Sendable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case id
+        case accountId = "account_id"
         case name
         case createdAt = "created_at"
         case updatedAt = "updated_at"
@@ -42,6 +47,7 @@ public struct Workflow: Codable, Sendable, Equatable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(Int.self, forKey: .id)
+        self.accountId = try container.decodeIfPresent(Int.self, forKey: .accountId)
         self.name = try container.decodeIfPresent(String.self, forKey: .name)
         self.createdAt = try container.decodeWireInstantIfPresent(forKey: .createdAt)
         self.updatedAt = try container.decodeWireInstantIfPresent(forKey: .updatedAt)
@@ -52,6 +58,7 @@ public struct Workflow: Codable, Sendable, Equatable {
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.id, forKey: .id)
+        try container.encodeIfPresent(self.accountId, forKey: .accountId)
         try container.encodeIfPresent(self.name, forKey: .name)
         try container.encodeWireInstantIfPresent(self.createdAt, forKey: .createdAt)
         try container.encodeWireInstantIfPresent(self.updatedAt, forKey: .updatedAt)

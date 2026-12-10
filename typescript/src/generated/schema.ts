@@ -2688,6 +2688,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/topics/{topicId}/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The workflows a topic is on, most recently added first, each with the stage the topic is on. */
+        get: operations["ListTopicWorkflows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/topics/{topicId}/workflows/{workflowId}/stagings": {
         parameters: {
             query?: never;
@@ -2697,13 +2714,40 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Add a topic to a workflow. HEY places it in the first stage. */
+        /**
+         * @description Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
+         *     topic already in the workflow leaves it where it is.
+         */
         post: operations["CreateWorkflowStaging"];
-        delete?: never;
+        /** @description Take a topic off a workflow. Returns no content. */
+        delete: operations["DeleteWorkflowStaging"];
         options?: never;
         head?: never;
         /** @description Move a staged topic to a workflow stage. */
         patch: operations["MoveWorkflowStaging"];
+        trace?: never;
+    };
+    "/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The workflows on every account you can reach, alphabetically. Each carries its account_id. */
+        get: operations["ListWorkflows"];
+        put?: never;
+        /**
+         * @description Create a workflow with one Untitled stage. Without an account_id, HEY uses your first account.
+         *
+         *     HEY's account guards answer a write for an account that needs attention with a 303 to an
+         *     account page; this follows no redirect, so the 3xx is an error carrying its status.
+         */
+        post: operations["CreateWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/workflows/{workflowId}": {
@@ -2717,6 +2761,42 @@ export interface paths {
         get: operations["GetWorkflow"];
         put?: never;
         post?: never;
+        /** @description Delete a workflow and its stages. The threads on it are left alone. Returns no content. */
+        delete: operations["DeleteWorkflow"];
+        options?: never;
+        head?: never;
+        /** @description Rename a workflow. Returns no content. */
+        patch: operations["UpdateWorkflow"];
+        trace?: never;
+    };
+    "/workflows/{workflowId}/stage_moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Move a stage to a position among the workflow's stages, counting from 0. Returns no content. */
+        post: operations["MoveWorkflowStage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{workflowId}/stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Add a stage at the end of a workflow. Without a name, HEY names it Untitled. */
+        post: operations["CreateWorkflowStage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2734,7 +2814,49 @@ export interface paths {
         get: operations["GetWorkflowStage"];
         put?: never;
         post?: never;
+        /** @description Delete a workflow stage. The threads on it leave the workflow. Returns no content. */
+        delete: operations["DeleteWorkflowStage"];
+        options?: never;
+        head?: never;
+        /** @description Rename a workflow stage. Returns no content. */
+        patch: operations["UpdateWorkflowStage"];
+        trace?: never;
+    };
+    "/workflows/{workflowId}/stages/{stageId}/staging_moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Move a staged topic to a position on a stage, counting from 0. The stage may be another
+         *     of the workflow's stages. Returns no content.
+         */
+        post: operations["RepositionWorkflowStaging"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{workflowId}/stages/{stageId}/stagings/destroy_all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * @description Take every thread you can reach off a workflow stage. Threads you can't reach stay.
+         *     Returns no content.
+         */
+        delete: operations["ClearWorkflowStage"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3418,6 +3540,22 @@ export interface components {
             comment: components["schemas"]["TopicCommentPayload"];
         };
         CreateTopicCommentResponseContent: components["schemas"]["Entry"];
+        /** @description Wire format: {account_id, workflow: {name}} */
+        CreateWorkflowRequestContent: {
+            /** Format: int64 */
+            account_id?: number | bigint;
+            workflow: components["schemas"]["WorkflowParams"];
+        };
+        CreateWorkflowResponseContent: components["schemas"]["Workflow"];
+        /** @description Wire format: {workflow_stage: {name}}, all optional. */
+        CreateWorkflowStageRequestContent: {
+            workflow_stage?: components["schemas"]["OptionalWorkflowStageParams"];
+        };
+        CreateWorkflowStageResponseContent: components["schemas"]["WorkflowStageDetail"];
+        /** @description Wire format: {workflow_staging: {workflow_stage_id}}, all optional. */
+        CreateWorkflowStagingRequestContent: {
+            workflow_staging?: components["schemas"]["OptionalWorkflowStagingPayload"];
+        };
         DefaultSenderParams: {
             /**
              * Format: int64
@@ -3747,6 +3885,8 @@ export interface components {
         ListStickiesResponseContent: components["schemas"]["Sticky"][];
         ListTimeTrackCategoriesResponseContent: components["schemas"]["TimeTrackCategory"][];
         ListTimeTracksResponseContent: components["schemas"]["TrackedTime"];
+        ListTopicWorkflowsResponseContent: components["schemas"]["TopicWorkflow"][];
+        ListWorkflowsResponseContent: components["schemas"]["Workflow"][];
         MarkPostingsRequestContent: {
             posting_ids: (number | bigint)[];
         };
@@ -3911,6 +4051,13 @@ export interface components {
             /** Format: int64 */
             box_id: number | bigint;
         };
+        /** @description Wire format: {id, position}, id being the stage's. */
+        MoveWorkflowStageRequestContent: {
+            /** Format: int64 */
+            id: number | bigint;
+            /** Format: int32 */
+            position: number;
+        };
         MoveWorkflowStagingRequestContent: {
             workflow_staging: components["schemas"]["WorkflowStagingPayload"];
         };
@@ -4061,6 +4208,16 @@ export interface components {
         OAuthUnauthorizedErrorResponseContent: {
             error: string;
             error_description?: string;
+        };
+        OptionalWorkflowStageParams: {
+            name?: string;
+        };
+        OptionalWorkflowStagingPayload: {
+            /**
+             * Format: int64
+             * @description The stage to add the topic to. It must be one of the workflow's stages.
+             */
+            workflow_stage_id?: number | bigint;
         };
         /** @description Organizer — calendar event organizer */
         Organizer: {
@@ -4302,6 +4459,13 @@ export interface components {
         ReplyMessagePayload: {
             subject?: string;
             content: string;
+        };
+        /** @description Wire format: {id, position}, id being the staging's (StagedTopic.staging_id). */
+        RepositionWorkflowStagingRequestContent: {
+            /** Format: int64 */
+            id: number | bigint;
+            /** Format: int32 */
+            position: number;
         };
         RevealContactResponseContent: components["schemas"]["Contact"];
         RevokeTokenRequestContent: {
@@ -4593,6 +4757,28 @@ export interface components {
             /** @description The public link, when published */
             url?: string;
         };
+        /** @description A workflow a topic is on, with the staging that puts it there and its stage. */
+        TopicWorkflow: {
+            /** Format: int64 */
+            id: number | bigint;
+            /** Format: int64 */
+            account_id?: number | bigint;
+            name?: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            created_at?: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            updated_at?: string;
+            app_url?: string;
+            /** Format: int64 */
+            staging_id: number | bigint;
+            stage: components["schemas"]["WorkflowStageDetail"];
+        };
         /**
          * @description The tracked-time index: a page of completed tracks, and every category they can be
          *     filed under.
@@ -4741,6 +4927,14 @@ export interface components {
         UpdateUndoSendRequestContent: {
             undo_send_enabled: boolean;
         };
+        /** @description Wire format: {workflow: {name}} */
+        UpdateWorkflowRequestContent: {
+            workflow: components["schemas"]["WorkflowParams"];
+        };
+        /** @description Wire format: {workflow_stage: {name}} */
+        UpdateWorkflowStageRequestContent: {
+            workflow_stage: components["schemas"]["WorkflowStageParams"];
+        };
         /** @description UpdatesChannel — streaming channel for a box */
         UpdatesChannel: {
             signed_stream_name?: string;
@@ -4760,6 +4954,11 @@ export interface components {
         Workflow: {
             /** Format: int64 */
             id: number | bigint;
+            /**
+             * Format: int64
+             * @description The account the workflow belongs to.
+             */
+            account_id?: number | bigint;
             name?: string;
             /**
              * Format: date-time
@@ -4774,6 +4973,9 @@ export interface components {
             app_url?: string;
             /** @description The workflow's stages in position order. Present on GetWorkflow. */
             stages?: components["schemas"]["WorkflowStage"][];
+        };
+        WorkflowParams: {
+            name: string;
         };
         WorkflowStage: {
             /** Format: int64 */
@@ -4800,6 +5002,9 @@ export interface components {
             app_url?: string;
             /** @description The threads on the stage, in the order the stage shows them. Not paginated. */
             topics?: components["schemas"]["StagedTopic"][];
+        };
+        WorkflowStageParams: {
+            name: string;
         };
         WorkflowStagingPayload: {
             /** Format: int64 */
@@ -14554,6 +14759,64 @@ export interface operations {
             };
         };
     };
+    ListTopicWorkflows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListTopicWorkflows 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTopicWorkflowsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     CreateWorkflowStaging: {
         parameters: {
             query?: never;
@@ -14564,10 +14827,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkflowStagingRequestContent"];
+            };
+        };
         responses: {
-            /** @description CreateWorkflowStaging 200 response */
-            200: {
+            /** @description CreateWorkflowStaging 204 response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14629,6 +14896,63 @@ export interface operations {
             };
         };
     };
+    DeleteWorkflowStaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: number | bigint;
+                workflowId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteWorkflowStaging 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     MoveWorkflowStaging: {
         parameters: {
             query?: never;
@@ -14645,8 +14969,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description MoveWorkflowStaging 200 response */
-            200: {
+            /** @description MoveWorkflowStaging 204 response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14668,6 +14992,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    ListWorkflows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListWorkflows 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListWorkflowsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkflowRequestContent"];
+            };
+        };
+        responses: {
+            /** @description CreateWorkflow 201 response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateWorkflowResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
                 };
             };
             /** @description NotFoundError 404 response */
@@ -14766,6 +15206,262 @@ export interface operations {
             };
         };
     };
+    DeleteWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteWorkflow 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    UpdateWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkflowRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateWorkflow 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    MoveWorkflowStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveWorkflowStageRequestContent"];
+            };
+        };
+        responses: {
+            /** @description MoveWorkflowStage 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateWorkflowStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkflowStageRequestContent"];
+            };
+        };
+        responses: {
+            /** @description CreateWorkflowStage 201 response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateWorkflowStageResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     GetWorkflowStage: {
         parameters: {
             query?: never;
@@ -14786,6 +15482,252 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GetWorkflowStageResponseContent"];
                 };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeleteWorkflowStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: number | bigint;
+                stageId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteWorkflowStage 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    UpdateWorkflowStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: number | bigint;
+                stageId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkflowStageRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateWorkflowStage 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    RepositionWorkflowStaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: number | bigint;
+                /** @description The stage to put the topic on. */
+                stageId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositionWorkflowStagingRequestContent"];
+            };
+        };
+        responses: {
+            /** @description RepositionWorkflowStaging 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    ClearWorkflowStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: number | bigint;
+                stageId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ClearWorkflowStage 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description UnauthorizedError 401 response */
             401: {

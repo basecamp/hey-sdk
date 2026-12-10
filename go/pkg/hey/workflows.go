@@ -2,18 +2,13 @@ package hey
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"net/url"
-	"strconv"
-	"strings"
+	"math"
 
 	"github.com/basecamp/hey-sdk/go/pkg/generated"
 )
 
 // WorkflowsService handles workflows — kanban-style boards of threads.
-//
-// Workflows, their stages and the threads on a stage are read as JSON; writes are form posts.
 type WorkflowsService struct {
 	client *Client
 }
@@ -21,13 +16,6 @@ type WorkflowsService struct {
 // NewWorkflowsService creates a new WorkflowsService.
 func NewWorkflowsService(client *Client) *WorkflowsService {
 	return &WorkflowsService{client: client}
-}
-
-// Workflow is a board of threads.
-type Workflow struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	AccountName string `json:"account_name"`
 }
 
 // WorkflowStageTopic is a thread on a workflow stage.
@@ -46,43 +34,29 @@ type WorkflowStageView struct {
 	Topics []WorkflowStageTopic `json:"topics"`
 }
 
-// List returns the workflows on an account.
-//
-// The autocomplete endpoint answers bare [id, name, account name] arrays, and answers 304 to
-// a conditional request — the SDK never sends one, so this always comes back populated.
-func (s *WorkflowsService) List(ctx context.Context, accountID int64) (result []Workflow, err error) {
+// List returns the workflows on an account, alphabetically. An accountID of zero returns the
+// workflows on every account you can reach.
+func (s *WorkflowsService) List(ctx context.Context, accountID int64) (result []generated.Workflow, err error) {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "ListWorkflows",
 		ResourceType: "workflow", IsMutation: false, ResourceID: accountID,
 	}
-
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, rerr := s.client.Get(ctx, fmt.Sprintf("/autocompletable/accounts/%d/workflows", accountID))
+		resp, rerr := s.client.genClient().ListWorkflowsWithResponse(ctx)
 		if rerr != nil {
 			return rerr
 		}
-
-		var rows [][]string
-		if derr := json.Unmarshal(resp.Data, &rows); derr != nil {
-			return fmt.Errorf("failed to decode the workflow list: %w", derr)
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
 		}
-
-		if rows != nil {
-			result = make([]Workflow, 0, len(rows))
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without a workflow list", resp.StatusCode()))
 		}
-		for _, row := range rows {
-			if len(row) < 2 {
-				continue
+		result = make([]generated.Workflow, 0, len(*resp.JSON200))
+		for _, workflow := range *resp.JSON200 {
+			if accountID == 0 || workflow.AccountId == accountID {
+				result = append(result, workflow)
 			}
-			id, perr := strconv.ParseInt(row[0], 10, 64)
-			if perr != nil {
-				continue
-			}
-			workflow := Workflow{ID: id, Name: row[1]}
-			if len(row) > 2 {
-				workflow.AccountName = row[2]
-			}
-			result = append(result, workflow)
 		}
 		return nil
 	})
@@ -139,6 +113,27 @@ func (s *WorkflowsService) GetStage(ctx context.Context, workflowID, stageID int
 	return result, err
 }
 
+// GetStageDetail reads one workflow stage and its threads as HEY answers them: each thread
+// with its creator, contacts, latest entry and counts, in the order the stage shows them.
+func (s *WorkflowsService) GetStageDetail(ctx context.Context, workflowID, stageID int64) (result *generated.WorkflowStageDetail, err error) {
+	op := OperationInfo{Service: "Workflows", Operation: "GetWorkflowStage", ResourceType: "workflow_stage", IsMutation: false, ResourceID: stageID}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().GetWorkflowStageWithResponse(ctx, workflowID, stageID)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without workflow stage %d", resp.StatusCode(), stageID))
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
 func workflowStageView(stage *generated.WorkflowStageDetail) *WorkflowStageView {
 	return &WorkflowStageView{
 		ID:   stage.Id,
@@ -154,190 +149,253 @@ func workflowStageView(stage *generated.WorkflowStageDetail) *WorkflowStageView 
 	}
 }
 
-// Create adds a workflow. accountID of zero leaves the server to pick your first account. HEY
-// answers it with a redirect to /workflows, which is the success. Any other redirect or 2xx, including a
-// redirect anywhere else (HEY's account guards send a write to an account page before it runs),
-// is an API error carrying the status and request id, and is not followed.
-func (s *WorkflowsService) Create(ctx context.Context, name string, accountID int64) error {
+// Create adds a workflow with one Untitled stage and returns it. An accountID of zero leaves
+// the server to pick your first account.
+func (s *WorkflowsService) Create(ctx context.Context, name string, accountID int64) (result *generated.Workflow, err error) {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "CreateWorkflow",
-		ResourceType: "workflow", IsMutation: true,
+		ResourceType: "workflow", IsMutation: true, ResourceID: accountID,
 	}
-
-	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		values := url.Values{}
-		values.Set("workflow[name]", name)
-		if accountID != 0 {
-			values.Set("account_id", strconv.FormatInt(accountID, 10))
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.CreateWorkflowJSONRequestBody{AccountId: accountID, Workflow: generated.WorkflowParams{Name: name}}
+		resp, rerr := s.client.genClient().CreateWorkflowWithResponse(ctx, body)
+		if rerr != nil {
+			return rerr
 		}
-
-		_, err := s.client.submitForm(ctx, "POST", "/workflows", values, redirectsTo("/workflows"))
-		return err
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON201 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the new workflow", resp.StatusCode()))
+		}
+		result = resp.JSON201
+		return nil
 	})
+	return result, err
 }
 
-// Update renames a workflow. HEY answers it with a redirect to the workflow,
-// /workflows/{workflowID}, which is the success. Any other redirect or 2xx, including a redirect
-// anywhere else (HEY's account guards send a write to an account page before it runs), is an
-// API error carrying the status and request id, and is not followed.
+// Update renames a workflow.
 func (s *WorkflowsService) Update(ctx context.Context, workflowID int64, name string) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "UpdateWorkflow",
 		ResourceType: "workflow", IsMutation: true, ResourceID: workflowID,
 	}
-
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		values := url.Values{}
-		values.Set("workflow[name]", name)
-
-		_, err := s.client.submitForm(ctx, "PATCH", fmt.Sprintf("/workflows/%d", workflowID), values, redirectsTo(fmt.Sprintf("/workflows/%d", workflowID)))
-		return err
+		body := generated.UpdateWorkflowJSONRequestBody{Workflow: generated.WorkflowParams{Name: name}}
+		resp, err := s.client.genClient().UpdateWorkflowWithResponse(ctx, workflowID, body)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
 	})
 }
 
-// Delete throws a workflow away. HEY answers it with a redirect to /workflows, which is the
-// success. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// Delete throws a workflow and its stages away. The threads on it are left alone.
 func (s *WorkflowsService) Delete(ctx context.Context, workflowID int64) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "DeleteWorkflow",
 		ResourceType: "workflow", IsMutation: true, ResourceID: workflowID,
 	}
-
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.submitForm(ctx, "DELETE", fmt.Sprintf("/workflows/%d", workflowID), nil, redirectsTo("/workflows"))
-		return err
+		resp, err := s.client.genClient().DeleteWorkflowWithResponse(ctx, workflowID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
 	})
 }
 
-// CreateStage adds a column to a workflow. The server names it "Untitled"; rename it with
-// UpdateStage. HEY answers it with a 2xx (a 204), which is the success; any redirect is an
-// API error carrying the status and request id, and is not followed.
-func (s *WorkflowsService) CreateStage(ctx context.Context, workflowID int64) error {
+// CreateStage adds a stage at the end of a workflow and returns it. An empty name leaves the
+// server to name it Untitled.
+func (s *WorkflowsService) CreateStage(ctx context.Context, workflowID int64, name string) (result *generated.WorkflowStageDetail, err error) {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "CreateWorkflowStage",
 		ResourceType: "workflow_stage", IsMutation: true, ResourceID: workflowID,
 	}
-
-	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.submitForm(ctx, "POST", fmt.Sprintf("/workflows/%d/stages", workflowID), url.Values{}, answersDocument())
-		return err
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		var body generated.CreateWorkflowStageJSONRequestBody
+		if name != "" {
+			body.WorkflowStage = &generated.OptionalWorkflowStageParams{Name: name}
+		}
+		resp, rerr := s.client.genClient().CreateWorkflowStageWithResponse(ctx, workflowID, body)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON201 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the new stage", resp.StatusCode()))
+		}
+		result = resp.JSON201
+		return nil
 	})
+	return result, err
 }
 
-// UpdateStage renames a workflow column. HEY answers it with a redirect to the column,
-// /workflows/{workflowID}/stages/{stageID}, which is the success. Any other redirect or 2xx, including a
-// redirect anywhere else (HEY's account guards send a write to an account page before it runs),
-// is an API error carrying the status and request id, and is not followed.
+// UpdateStage renames a workflow stage.
 func (s *WorkflowsService) UpdateStage(ctx context.Context, workflowID, stageID int64, name string) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "UpdateWorkflowStage",
 		ResourceType: "workflow_stage", IsMutation: true, ResourceID: stageID,
 	}
-
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		values := url.Values{}
-		values.Set("workflow_stage[name]", name)
-
-		_, err := s.client.submitForm(ctx, "PATCH", fmt.Sprintf("/workflows/%d/stages/%d", workflowID, stageID), values, redirectsTo(fmt.Sprintf("/workflows/%d/stages/%d", workflowID, stageID)))
-		return err
+		body := generated.UpdateWorkflowStageJSONRequestBody{WorkflowStage: generated.WorkflowStageParams{Name: name}}
+		resp, err := s.client.genClient().UpdateWorkflowStageWithResponse(ctx, workflowID, stageID, body)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
 	})
 }
 
-// DeleteStage removes a workflow column. HEY answers it with a 2xx (a 204), which is the
-// success; any redirect is an API error carrying the status and request id, and is not
-// followed.
+// DeleteStage removes a workflow stage. The threads on it leave the workflow.
 func (s *WorkflowsService) DeleteStage(ctx context.Context, workflowID, stageID int64) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "DeleteWorkflowStage",
 		ResourceType: "workflow_stage", IsMutation: true, ResourceID: stageID,
 	}
-
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.submitForm(ctx, "DELETE", fmt.Sprintf("/workflows/%d/stages/%d", workflowID, stageID), nil, answersDocument())
-		return err
+		resp, err := s.client.genClient().DeleteWorkflowStageWithResponse(ctx, workflowID, stageID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
 	})
 }
 
-// StageTopic adds a topic to a workflow in the selected stage. HEY creates the workflow
-// membership before selecting the stage, so a stage-selection error leaves the topic in the
-// workflow's first stage. Each request succeeds on its own redirect, not followed: adding the
-// topic on one to /topics/{topicID}/workflows (or /topics/{topicID}, HEY's mobile answer),
-// selecting the stage on one to /topics/{topicID}/workflows. Any other redirect or 2xx, including a
-// redirect anywhere else (HEY's account guards send a write to an account page before it runs),
-// is an API error carrying the status and request id, and is not followed.
+// MaxWorkflowPosition is the furthest position a stage or a staged topic can be moved to.
+const MaxWorkflowPosition = math.MaxInt32
+
+// MoveStage moves a stage to a position among the workflow's stages, counting from 0 up to
+// MaxWorkflowPosition.
+func (s *WorkflowsService) MoveStage(ctx context.Context, workflowID, stageID int64, position int) error {
+	op := OperationInfo{
+		Service: "Workflows", Operation: "MoveWorkflowStage",
+		ResourceType: "workflow_stage", IsMutation: true, ResourceID: stageID,
+	}
+	if position < 0 || position > MaxWorkflowPosition {
+		return ErrUsage(fmt.Sprintf("stage position must be between 0 and %d, got %d", MaxWorkflowPosition, position))
+	}
+	wirePosition := int32(position)
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.MoveWorkflowStageJSONRequestBody{Id: stageID, Position: wirePosition}
+		resp, err := s.client.genClient().MoveWorkflowStageWithResponse(ctx, workflowID, body)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
+// ClearStage takes every thread you can reach off a workflow stage.
+func (s *WorkflowsService) ClearStage(ctx context.Context, workflowID, stageID int64) error {
+	op := OperationInfo{
+		Service: "Workflows", Operation: "ClearWorkflowStage",
+		ResourceType: "workflow_stage", IsMutation: true, ResourceID: stageID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().ClearWorkflowStageWithResponse(ctx, workflowID, stageID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
+// TopicWorkflows returns the workflows a topic is on, most recently added first, each with the
+// stage the topic is on.
+func (s *WorkflowsService) TopicWorkflows(ctx context.Context, topicID int64) (result []generated.TopicWorkflow, err error) {
+	op := OperationInfo{
+		Service: "Workflows", Operation: "ListTopicWorkflows",
+		ResourceType: "workflow", IsMutation: false, ResourceID: topicID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().ListTopicWorkflowsWithResponse(ctx, topicID)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without topic %d's workflows", resp.StatusCode(), topicID))
+		}
+		result = *resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
+// StageTopic adds a topic to a workflow, in the given stage or, with a stageID of zero, the
+// first stage. A topic already in the workflow stays where it is.
 func (s *WorkflowsService) StageTopic(ctx context.Context, topicID, workflowID, stageID int64) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "CreateWorkflowStaging",
 		ResourceType: "workflow_staging", IsMutation: true, ResourceID: topicID,
 	}
-
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, err := s.client.genClient().CreateWorkflowStaging(contextWithRedirectAsAnswer(ctx), topicID, workflowID, useFormRepresentation)
+		var body generated.CreateWorkflowStagingJSONRequestBody
+		if stageID != 0 {
+			body.WorkflowStaging = &generated.OptionalWorkflowStagingPayload{WorkflowStageId: stageID}
+		}
+		resp, err := s.client.genClient().CreateWorkflowStagingWithResponse(ctx, topicID, workflowID, body)
 		if err != nil {
 			return err
 		}
-		// The filing's body is closed before the move goes out, so the move never waits on a
-		// connection the filing still holds (a transport capped at one connection per host).
-		err = checkRedirectAnswer(resp, topicWorkflowsAnswer(topicID))
-		_ = resp.Body.Close()
-		if err != nil {
-			return err
-		}
-		return s.moveTopic(ctx, topicID, workflowID, stageID)
+		return CheckResponse(resp.HTTPResponse)
 	})
 }
 
-// MoveTopic moves a staged topic to another workflow stage. HEY answers it with a redirect to
-// /topics/{topicID}/workflows, which is the success, and it is not followed. Any other
-// answer, including a redirect anywhere else (HEY's account guards send a write to an account
-// page before it runs), is an API error carrying the status and request id, and is not
-// followed.
+// MoveTopic moves a staged topic to another stage of its workflow.
 func (s *WorkflowsService) MoveTopic(ctx context.Context, topicID, workflowID, stageID int64) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "MoveWorkflowStaging",
 		ResourceType: "workflow_staging", IsMutation: true, ResourceID: topicID,
 	}
-
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		return s.moveTopic(ctx, topicID, workflowID, stageID)
+		body := generated.MoveWorkflowStagingJSONRequestBody{WorkflowStaging: generated.WorkflowStagingPayload{WorkflowStageId: stageID}}
+		resp, err := s.client.genClient().MoveWorkflowStagingWithResponse(ctx, topicID, workflowID, body)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
 	})
 }
 
-func (s *WorkflowsService) moveTopic(ctx context.Context, topicID, workflowID, stageID int64) error {
-	values := url.Values{}
-	values.Set("workflow_staging[workflow_stage_id]", strconv.FormatInt(stageID, 10))
-
-	resp, err := s.client.genClient().MoveWorkflowStagingWithBody(
-		contextWithRedirectAsAnswer(ctx), topicID, workflowID, "application/x-www-form-urlencoded", strings.NewReader(values.Encode()), useFormRepresentation,
-	)
-	if err != nil {
-		return err
+// RepositionTopic moves a staged topic to a position on a stage, counting from 0 up to
+// MaxWorkflowPosition. The stage may be another of the workflow's stages. stagingID is the
+// thread's StagingID on its stage.
+func (s *WorkflowsService) RepositionTopic(ctx context.Context, workflowID, stageID, stagingID int64, position int) error {
+	op := OperationInfo{
+		Service: "Workflows", Operation: "RepositionWorkflowStaging",
+		ResourceType: "workflow_staging", IsMutation: true, ResourceID: stagingID,
 	}
-	defer func() { _ = resp.Body.Close() }()
-	return checkRedirectAnswer(resp, redirectsTo(fmt.Sprintf("/topics/%d/workflows", topicID)))
+	if position < 0 || position > MaxWorkflowPosition {
+		return ErrUsage(fmt.Sprintf("thread position must be between 0 and %d, got %d", MaxWorkflowPosition, position))
+	}
+	wirePosition := int32(position)
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.RepositionWorkflowStagingJSONRequestBody{Id: stagingID, Position: wirePosition}
+		resp, err := s.client.genClient().RepositionWorkflowStagingWithResponse(ctx, workflowID, stageID, body)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
 }
 
-// topicWorkflowsAnswer is what adding a topic to a workflow, or taking it off, succeeds with:
-// a redirect to the topic's workflows, or to the topic itself for HEY's mobile apps.
-func topicWorkflowsAnswer(topicID int64) formSuccess {
-	return redirectsTo(fmt.Sprintf("/topics/%d/workflows", topicID), fmt.Sprintf("/topics/%d", topicID))
-}
-
-// UnstageTopic takes a topic back off a workflow. HEY answers it with a redirect to
-// /topics/{topicID}/workflows (or /topics/{topicID}, HEY's mobile answer), which is the
-// success. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// UnstageTopic takes a topic off a workflow.
 func (s *WorkflowsService) UnstageTopic(ctx context.Context, topicID, workflowID int64) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "DeleteWorkflowStaging",
 		ResourceType: "workflow_staging", IsMutation: true, ResourceID: topicID,
 	}
-
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.submitForm(ctx, "DELETE", fmt.Sprintf("/topics/%d/workflows/%d/stagings", topicID, workflowID), nil, topicWorkflowsAnswer(topicID))
-		return err
+		resp, err := s.client.genClient().DeleteWorkflowStagingWithResponse(ctx, topicID, workflowID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
 	})
 }

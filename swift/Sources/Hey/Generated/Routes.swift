@@ -120,6 +120,29 @@ public enum Routes {
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `DELETE /workflows/{workflowId}/stages/{stageId}/stagings/destroy_all`
+    public static let clearWorkflowStage = Route(
+        id: "ClearWorkflowStage",
+        service: "Workflows",
+        method: .delete,
+        path: "/workflows/{workflowId}/stages/{stageId}/stagings/destroy_all",
+        pattern: "/workflows/{workflowId}/stages/{stageId}/stagings/destroy_all",
+        resource: "Workflows",
+        resourceType: "workflow",
+        params: [
+            RouteParam(name: "workflowId", role: .parent, kind: .int64),
+            RouteParam(name: "stageId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
     /// `POST /calendar/todos/{todoId}/completions`
     public static let completeCalendarTodo = Route(
         id: "CompleteCalendarTodo",
@@ -464,6 +487,48 @@ public enum Routes {
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `POST /workflows`
+    public static let createWorkflow = Route(
+        id: "CreateWorkflow",
+        service: "Workflows",
+        method: .post,
+        path: "/workflows",
+        pattern: "/workflows",
+        resource: "Workflows",
+        resourceType: "workflow",
+        params: [],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
+    )
+
+    /// `POST /workflows/{workflowId}/stages`
+    public static let createWorkflowStage = Route(
+        id: "CreateWorkflowStage",
+        service: "Workflows",
+        method: .post,
+        path: "/workflows/{workflowId}/stages",
+        pattern: "/workflows/{workflowId}/stages",
+        resource: "Workflows",
+        resourceType: "workflow_stage",
+        params: [
+            RouteParam(name: "workflowId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
+    )
+
     /// `POST /topics/{topicId}/workflows/{workflowId}/stagings`
     public static let createWorkflowStaging = Route(
         id: "CreateWorkflowStaging",
@@ -483,7 +548,8 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
     )
 
     /// `DELETE /boxes/{boxId}/designations/{designationId}`
@@ -849,6 +915,74 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `DELETE /workflows/{workflowId}`
+    public static let deleteWorkflow = Route(
+        id: "DeleteWorkflow",
+        service: "Workflows",
+        method: .delete,
+        path: "/workflows/{workflowId}",
+        pattern: "/workflows/{workflowId}",
+        resource: "Workflows",
+        resourceType: "workflow",
+        params: [
+            RouteParam(name: "workflowId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
+    /// `DELETE /workflows/{workflowId}/stages/{stageId}`
+    public static let deleteWorkflowStage = Route(
+        id: "DeleteWorkflowStage",
+        service: "Workflows",
+        method: .delete,
+        path: "/workflows/{workflowId}/stages/{stageId}",
+        pattern: "/workflows/{workflowId}/stages/{stageId}",
+        resource: "Workflows",
+        resourceType: "workflow_stage",
+        params: [
+            RouteParam(name: "workflowId", role: .parent, kind: .int64),
+            RouteParam(name: "stageId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
+    /// `DELETE /topics/{topicId}/workflows/{workflowId}/stagings`
+    public static let deleteWorkflowStaging = Route(
+        id: "DeleteWorkflowStaging",
+        service: "Workflows",
+        method: .delete,
+        path: "/topics/{topicId}/workflows/{workflowId}/stagings",
+        pattern: "/topics/{topicId}/workflows/{workflowId}/stagings",
+        resource: "Workflows",
+        resourceType: "workflow_staging",
+        params: [
+            RouteParam(name: "topicId", role: .parent, kind: .int64),
+            RouteParam(name: "workflowId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
     )
 
     /// `DELETE /my/notification_bells/{notifiableSgid}`
@@ -2287,6 +2421,46 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /topics/{topicId}/workflows`
+    public static let listTopicWorkflows = Route(
+        id: "ListTopicWorkflows",
+        service: "Workflows",
+        method: .get,
+        path: "/topics/{topicId}/workflows",
+        pattern: "/topics/{topicId}/workflows",
+        resource: "Workflows",
+        resourceType: "workflow",
+        params: [
+            RouteParam(name: "topicId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /workflows`
+    public static let listWorkflows = Route(
+        id: "ListWorkflows",
+        service: "Workflows",
+        method: .get,
+        path: "/workflows",
+        pattern: "/workflows",
+        resource: "Workflows",
+        resourceType: "workflow",
+        params: [],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `POST /boxes/{boxId}/observation.json`
     public static let markBoxSeen = Route(
         id: "MarkBoxSeen",
@@ -2467,6 +2641,28 @@ public enum Routes {
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `POST /workflows/{workflowId}/stage_moves`
+    public static let moveWorkflowStage = Route(
+        id: "MoveWorkflowStage",
+        service: "Workflows",
+        method: .post,
+        path: "/workflows/{workflowId}/stage_moves",
+        pattern: "/workflows/{workflowId}/stage_moves",
+        resource: "Workflows",
+        resourceType: "workflow",
+        params: [
+            RouteParam(name: "workflowId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
+    )
+
     /// `PATCH /topics/{topicId}/workflows/{workflowId}/stagings`
     public static let moveWorkflowStaging = Route(
         id: "MoveWorkflowStaging",
@@ -2480,13 +2676,14 @@ public enum Routes {
             RouteParam(name: "topicId", role: .parent, kind: .int64),
             RouteParam(name: "workflowId", role: .parent, kind: .int64),
         ],
-        idempotent: false,
+        idempotent: true,
         readonly: false,
         html: false,
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
     )
 
     /// `POST /postings/mutings.json`
@@ -2626,6 +2823,29 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
+    /// `POST /workflows/{workflowId}/stages/{stageId}/staging_moves`
+    public static let repositionWorkflowStaging = Route(
+        id: "RepositionWorkflowStaging",
+        service: "Workflows",
+        method: .post,
+        path: "/workflows/{workflowId}/stages/{stageId}/staging_moves",
+        pattern: "/workflows/{workflowId}/stages/{stageId}/staging_moves",
+        resource: "Workflows",
+        resourceType: "workflow",
+        params: [
+            RouteParam(name: "workflowId", role: .parent, kind: .int64),
+            RouteParam(name: "stageId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
         noRedirect: true
     )
 
@@ -3455,6 +3675,51 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `PATCH /workflows/{workflowId}`
+    public static let updateWorkflow = Route(
+        id: "UpdateWorkflow",
+        service: "Workflows",
+        method: .patch,
+        path: "/workflows/{workflowId}",
+        pattern: "/workflows/{workflowId}",
+        resource: "Workflows",
+        resourceType: "workflow",
+        params: [
+            RouteParam(name: "workflowId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
+    /// `PATCH /workflows/{workflowId}/stages/{stageId}`
+    public static let updateWorkflowStage = Route(
+        id: "UpdateWorkflowStage",
+        service: "Workflows",
+        method: .patch,
+        path: "/workflows/{workflowId}/stages/{stageId}",
+        pattern: "/workflows/{workflowId}/stages/{stageId}",
+        resource: "Workflows",
+        resourceType: "workflow_stage",
+        params: [
+            RouteParam(name: "workflowId", role: .parent, kind: .int64),
+            RouteParam(name: "stageId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
     /// Every route, in operation id order.
     public static let all: [Route] = [
         addPostingsToBoxGroup,
@@ -3463,6 +3728,7 @@ public enum Routes {
         bulkUpdateClearances,
         bundleContact,
         cancelPostingsBubbleUp,
+        clearWorkflowStage,
         completeCalendarTodo,
         completeHabit,
         createBoxDesignation,
@@ -3480,6 +3746,8 @@ public enum Routes {
         createTimeTrack,
         createToken,
         createTopicComment,
+        createWorkflow,
+        createWorkflowStage,
         createWorkflowStaging,
         deleteBoxDesignation,
         deleteBoxGroup,
@@ -3498,6 +3766,9 @@ public enum Routes {
         deleteRecycler,
         deleteSticky,
         deleteTimeTrack,
+        deleteWorkflow,
+        deleteWorkflowStage,
+        deleteWorkflowStaging,
         disableNotificationBell,
         emptySpam,
         emptyTrash,
@@ -3570,6 +3841,8 @@ public enum Routes {
         listStickies,
         listTimeTrackCategories,
         listTimeTracks,
+        listTopicWorkflows,
+        listWorkflows,
         markBoxSeen,
         markEntrySpam,
         markPostingsSeen,
@@ -3579,6 +3852,7 @@ public enum Routes {
         movePostings,
         moveSticky,
         moveTopic,
+        moveWorkflowStage,
         moveWorkflowStaging,
         mutePostings,
         newBulkReply,
@@ -3587,6 +3861,7 @@ public enum Routes {
         puntClearances,
         removePostingsFromBoxGroup,
         renameTopic,
+        repositionWorkflowStaging,
         restoreEntry,
         restoreTopic,
         resumeHabit,
@@ -3627,5 +3902,7 @@ public enum Routes {
         updateTimeFormat,
         updateTimeTrack,
         updateUndoSend,
+        updateWorkflow,
+        updateWorkflowStage,
     ]
 }

@@ -115,42 +115,6 @@
   },
   {
     "file": "form-success.json",
-    "name": "UpdateWorkflow succeeds on its redirect to /workflows/8801",
-    "operation": "UpdateWorkflow",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "UpdateWorkflow redirected to an account page is an API error",
-    "operation": "UpdateWorkflow",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "UpdateWorkflowStage succeeds on its redirect to /workflows/8801/stages/5512",
-    "operation": "UpdateWorkflowStage",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "UpdateWorkflowStage redirected to an account page is an API error",
-    "operation": "UpdateWorkflowStage",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "DeleteWorkflowStaging succeeds on its redirect to /topics/41/workflows",
-    "operation": "DeleteWorkflowStaging",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "DeleteWorkflowStaging redirected to an account page is an API error",
-    "operation": "DeleteWorkflowStaging",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
     "name": "UpdateTimeTrackCategory succeeds on its redirect to /calendar/time_tracks/categories/31",
     "operation": "UpdateTimeTrackCategory",
     "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
@@ -199,32 +163,8 @@
   },
   {
     "file": "form-success.json",
-    "name": "CreateWorkflowStage succeeds on its 204",
-    "operation": "CreateWorkflowStage",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "CreateWorkflowStage redirected to an account page is an API error",
-    "operation": "CreateWorkflowStage",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
     "name": "UndoBulkReplySend after the replies went out is an API error",
     "operation": "UndoBulkReplySend",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "UpdateWorkflow redirected to another workflow is an API error",
-    "operation": "UpdateWorkflow",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "DeleteWorkflowStaging succeeds on its mobile-app redirect to the topic",
-    "operation": "DeleteWorkflowStaging",
     "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
   },
   {
