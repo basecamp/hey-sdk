@@ -20,6 +20,12 @@ pub struct GetEverythingTopicsParams {
     pub page: Option<String>,
 }
 
+/// Optional query parameters for `GetTopicNettings`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct GetTopicNettingsParams {
+    pub after: Option<String>,
+}
+
 /// Optional query parameters for `GetSentTopics`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GetSentTopicsParams {
@@ -133,6 +139,19 @@ impl<'a> Topics<'a> {
         let mut operation = self.client.operation(&routes::GET_EVERYTHING_TOPICS, &[]);
         operation.query_optional("page", params.page.as_ref());
         self.client.send_page(operation).await
+    }
+
+    /// Get the Catch-all: threads sent to addresses on your own domain that nobody has
+    /// (Topics::NettingsController#index). Only an account owner with Catch-all turned on can
+    /// read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
+    /// passed back as `after`.
+    pub async fn get_nettings(
+        &self,
+        params: &GetTopicNettingsParams,
+    ) -> Result<GetTopicNettingsResponseContent, Error> {
+        let mut operation = self.client.operation(&routes::GET_TOPIC_NETTINGS, &[]);
+        operation.query_optional("after", params.after.as_ref());
+        self.client.send(operation).await
     }
 
     /// Get sent topics

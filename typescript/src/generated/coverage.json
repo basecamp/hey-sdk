@@ -83,6 +83,7 @@
     "GetTopic",
     "GetTopicCommentAudience",
     "GetTopicEntries",
+    "GetTopicNettings",
     "GetTopicPublication",
     "GetTrailbox",
     "GetTrashTopics",

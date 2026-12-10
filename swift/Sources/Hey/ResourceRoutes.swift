@@ -56,6 +56,8 @@ public enum ResourceKind: String, Sendable, CaseIterable {
     case spamTopics = "SpamTopics"
     /// The kind `GetTopic` reads.
     case topic = "Topic"
+    /// The kind `GetTopicNettings` reads.
+    case topicNettings = "TopicNettings"
     /// The kind `GetTopicPublication` reads.
     case topicPublication = "TopicPublication"
     /// The kind `GetTrailbox` reads.
@@ -107,6 +109,7 @@ let resourceRoutes: [ResourceRoute] = [
     ResourceRoute(kind: .sentTopics, operation: "GetSentTopics", labels: [], paths: ["/topics/sent"]),
     ResourceRoute(kind: .spamTopics, operation: "GetSpamTopics", labels: [], paths: ["/topics/spam"]),
     ResourceRoute(kind: .topic, operation: "GetTopic", labels: [ResourceLabel(name: "topicId", date: false)], paths: ["/topics/{topicId}"]),
+    ResourceRoute(kind: .topicNettings, operation: "GetTopicNettings", labels: [], paths: ["/topics/nettings"]),
     ResourceRoute(kind: .topicPublication, operation: "GetTopicPublication", labels: [ResourceLabel(name: "topicId", date: false)], paths: ["/topics/{topicId}/publication"]),
     ResourceRoute(kind: .trailbox, operation: "GetTrailbox", labels: [], paths: ["/paper_trail"]),
     ResourceRoute(kind: .trashTopics, operation: "GetTrashTopics", labels: [], paths: ["/topics/trash"]),

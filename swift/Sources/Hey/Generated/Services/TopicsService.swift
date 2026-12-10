@@ -18,6 +18,15 @@ public struct GetEverythingTopicsOptions: Sendable, Equatable {
     }
 }
 
+/// Options for GetTopicNettings.
+public struct GetTopicNettingsOptions: Sendable, Equatable {
+    public var after: String?
+
+    public init(after: String? = nil) {
+        self.after = after
+    }
+}
+
 /// Options for GetSentTopics.
 public struct GetSentTopicsOptions: Sendable, Equatable {
     public var page: String?
@@ -128,6 +137,19 @@ public final class TopicsService: BaseService, @unchecked Sendable {
         var operation = try client.operation(Routes.getEverythingTopics, [])
         operation.queryOptional("page", options?.page)
         return try await client.sendPage(operation)
+    }
+
+    /// Get the Catch-all: threads sent to addresses on your own domain that nobody has
+    /// (Topics::NettingsController#index). Only an account owner with Catch-all turned on can
+    /// read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
+    /// passed back as `after`.
+    ///
+    /// - Parameters:
+    ///   - options: Optional query parameters
+    public func getNettings(options: GetTopicNettingsOptions? = nil) async throws -> GetTopicNettingsResponseContent {
+        var operation = try client.operation(Routes.getTopicNettings, [])
+        operation.queryOptional("after", options?.after)
+        return try await client.send(operation)
     }
 
     /// Get sent topics

@@ -1149,6 +1149,20 @@
       "operation": "CreateMessage"
     }
   ],
+  "topic-nettings.json": [
+    {
+      "name": "Catch-all pages by the cursor in next, passed back as after",
+      "operation": "GetTopicNettings"
+    },
+    {
+      "name": "Catch-all's last page names no next",
+      "operation": "GetTopicNettings"
+    },
+    {
+      "name": "Catch-all without Catch-all on is forbidden",
+      "operation": "GetTopicNettings"
+    }
+  ],
   "topic-rename.json": [
     {
       "name": "Rename a topic asks for JSON and succeeds without a body or read-back",

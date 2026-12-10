@@ -83,6 +83,9 @@ const (
 	// ResourceKindTopic is the kind GetTopic reads.
 	ResourceKindTopic ResourceKind = "Topic"
 
+	// ResourceKindTopicNettings is the kind GetTopicNettings reads.
+	ResourceKindTopicNettings ResourceKind = "TopicNettings"
+
 	// ResourceKindTopicPublication is the kind GetTopicPublication reads.
 	ResourceKindTopicPublication ResourceKind = "TopicPublication"
 
@@ -126,6 +129,7 @@ var resourceRoutes = []resourceRoute{
 	{kind: ResourceKindSentTopics, operation: "GetSentTopics", labels: []resourceLabel{}, paths: []string{"/topics/sent"}},
 	{kind: ResourceKindSpamTopics, operation: "GetSpamTopics", labels: []resourceLabel{}, paths: []string{"/topics/spam"}},
 	{kind: ResourceKindTopic, operation: "GetTopic", labels: []resourceLabel{{name: "topicId", date: false}}, paths: []string{"/topics/{topicId}"}},
+	{kind: ResourceKindTopicNettings, operation: "GetTopicNettings", labels: []resourceLabel{}, paths: []string{"/topics/nettings"}},
 	{kind: ResourceKindTopicPublication, operation: "GetTopicPublication", labels: []resourceLabel{{name: "topicId", date: false}}, paths: []string{"/topics/{topicId}/publication"}},
 	{kind: ResourceKindTrailbox, operation: "GetTrailbox", labels: []resourceLabel{}, paths: []string{"/paper_trail"}},
 	{kind: ResourceKindTrashTopics, operation: "GetTrashTopics", labels: []resourceLabel{}, paths: []string{"/topics/trash"}},

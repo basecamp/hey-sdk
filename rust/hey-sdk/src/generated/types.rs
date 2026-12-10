@@ -2069,6 +2069,8 @@ pub type GetTopicCommentAudienceResponseContent = TopicCommentAudience;
 
 pub type GetTopicEntriesResponseContent = Vec<Entry>;
 
+pub type GetTopicNettingsResponseContent = TopicNettingsResponse;
+
 pub type GetTopicPublicationResponseContent = TopicPublication;
 
 pub type GetTopicResponseContent = Topic;
@@ -2579,6 +2581,63 @@ pub struct NavigationResponse {
     pub items: Option<Vec<NavigationItem>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hotkeys: Option<Vec<NavigationItem>>,
+}
+
+/// Netting — a thread the Catch-all caught, by its latest message
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Netting {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub account_id: i64,
+    #[serde(default)]
+    pub topic: NettingTopic,
+    #[serde(default)]
+    pub entry: NettingEntry,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sender: Option<Contact>,
+    /// The address on your domain the message was sent to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipient: Option<String>,
+}
+
+/// NettingEntry — the caught thread's latest message
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct NettingEntry {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<DateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+}
+
+/// NettingTopic — the caught thread
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct NettingTopic {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_at: Option<DateTime>,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<DateTime>,
 }
 
 pub type NewBulkReplyResponseContent = BulkReplyDraft;
@@ -3705,6 +3764,20 @@ pub struct TopicNamePayload {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub name: String,
+}
+
+/// TopicNettingsResponse — one page of the Catch-all
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct TopicNettingsResponse {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub nettings: Vec<Netting>,
+    /// The cursor for the next page, or null on the last one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

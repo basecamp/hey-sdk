@@ -194,6 +194,7 @@ service HEY {
         GetSpamTopics
         GetTrashTopics
         GetEverythingTopics
+        GetTopicNettings
 
         // Topics — notes
         GetTopicCommentAudience
@@ -2884,6 +2885,84 @@ operation GetEverythingTopics {
 structure GetEverythingTopicsOutput {
     @required
     response: TopicListResponse
+}
+
+/// Get the Catch-all: threads sent to addresses on your own domain that nobody has
+/// (Topics::NettingsController#index). Only an account owner with Catch-all turned on can
+/// read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
+/// passed back as `after`.
+@readonly
+@http(method: "GET", uri: "/topics/nettings.json")
+@tags(["Topics"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+@heyResourceRoute(kind: "TopicNettings")
+operation GetTopicNettings {
+    input: GetTopicNettingsInput
+    output: GetTopicNettingsOutput
+    errors: [UnauthorizedError, ForbiddenError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetTopicNettingsInput {
+    /// The `next` cursor of the page before, to read the page after it.
+    @httpQuery("after")
+    after: String
+}
+
+structure GetTopicNettingsOutput {
+    @required
+    response: TopicNettingsResponse
+}
+
+/// TopicNettingsResponse — one page of the Catch-all
+structure TopicNettingsResponse {
+    @required
+    nettings: NettingList
+
+    /// The cursor for the next page, or null on the last one.
+    @heyNullable
+    next: String
+}
+
+list NettingList {
+    member: Netting
+}
+
+/// Netting — a thread the Catch-all caught, by its latest message
+structure Netting {
+    @required
+    account_id: Long
+
+    @required
+    topic: NettingTopic
+
+    @required
+    entry: NettingEntry
+
+    sender: Contact
+
+    /// The address on your domain the message was sent to.
+    recipient: String
+}
+
+/// NettingTopic — the caught thread
+structure NettingTopic {
+    @required
+    id: Long
+
+    name: String
+    active_at: DateTime
+    updated_at: DateTime
+}
+
+/// NettingEntry — the caught thread's latest message
+structure NettingEntry {
+    @required
+    id: Long
+
+    created_at: DateTime
+    subject: String
+    summary: String
 }
 
 // =============================================================================

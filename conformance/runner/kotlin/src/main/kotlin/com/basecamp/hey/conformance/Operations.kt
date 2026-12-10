@@ -66,6 +66,7 @@ import com.basecamp.hey.services.DraftContent
 import com.basecamp.hey.services.MessageContent
 import com.basecamp.hey.generated.services.GetBoxPostingChangesOptions
 import com.basecamp.hey.generated.services.GetBundleUnseenPostingsOptions
+import com.basecamp.hey.generated.services.GetTopicNettingsOptions
 import com.basecamp.hey.generated.services.GetCalendarRecordingsOptions
 import com.basecamp.hey.generated.services.GetCollectionOptions
 import com.basecamp.hey.generated.services.GetContactOptions
@@ -222,6 +223,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "CreateTopicComment" -> asJson(client.topics.createComment(path.int64("topicId"), CreateTopicCommentRequestContent(comment = TopicCommentPayload(content = body.string("content")))))
         "GetSentTopics" -> page(client, client.topics.getSent(), follow)
         "GetSpamTopics" -> page(client, client.topics.getSpam(), follow)
+        "GetTopicNettings" -> asJson(client.topics.getNettings(GetTopicNettingsOptions(after = query.stringOrNull("after"))))
         "GetTrashTopics" -> page(client, client.topics.getTrash(), follow)
         "GetEverythingTopics" -> page(client, client.topics.getEverything(), follow)
 

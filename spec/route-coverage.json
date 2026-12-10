@@ -411,6 +411,11 @@
   },
   {
     "method": "GET",
+    "operationId": "GetTopicNettings",
+    "path": "/topics/nettings.json"
+  },
+  {
+    "method": "GET",
     "operationId": "GetTopicPublication",
     "path": "/topics/{topicId}/publication.json"
   },

@@ -1678,6 +1678,25 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /topics/nettings.json`
+    public static let getTopicNettings = Route(
+        id: "GetTopicNettings",
+        service: "Topics",
+        method: .get,
+        path: "/topics/nettings.json",
+        pattern: "/topics/nettings",
+        resource: "Topics",
+        resourceType: "topic",
+        params: [],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `GET /topics/{topicId}/publication.json`
     public static let getTopicPublication = Route(
         id: "GetTopicPublication",
@@ -3520,6 +3539,7 @@ public enum Routes {
         getTopic,
         getTopicCommentAudience,
         getTopicEntries,
+        getTopicNettings,
         getTopicPublication,
         getTrailbox,
         getTrashTopics,

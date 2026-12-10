@@ -12,6 +12,7 @@ import com.basecamp.hey.generated.models.GetSentTopicsResponseContent
 import com.basecamp.hey.generated.models.GetSpamTopicsResponseContent
 import com.basecamp.hey.generated.models.GetTopicCommentAudienceResponseContent
 import com.basecamp.hey.generated.models.GetTopicEntriesResponseContent
+import com.basecamp.hey.generated.models.GetTopicNettingsResponseContent
 import com.basecamp.hey.generated.models.GetTopicResponseContent
 import com.basecamp.hey.generated.models.GetTrashTopicsResponseContent
 import com.basecamp.hey.generated.models.MoveTopicRequestContent
@@ -27,6 +28,11 @@ data class GetTopicEntriesOptions(
 /** Options for GetEverythingTopics. */
 data class GetEverythingTopicsOptions(
     val page: String? = null,
+)
+
+/** Options for GetTopicNettings. */
+data class GetTopicNettingsOptions(
+    val after: String? = null,
 )
 
 /** Options for GetSentTopics. */
@@ -131,6 +137,19 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
         val operation = client.operation(Routes.GET_EVERYTHING_TOPICS, listOf())
         operation.queryOptional("page", options?.page)
         return client.sendPage(operation)
+    }
+
+    /**
+     * Get the Catch-all: threads sent to addresses on your own domain that nobody has
+     * (Topics::NettingsController#index). Only an account owner with Catch-all turned on can
+     * read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
+     * passed back as `after`.
+     * @param options Optional query parameters
+     */
+    suspend fun getNettings(options: GetTopicNettingsOptions? = null): GetTopicNettingsResponseContent {
+        val operation = client.operation(Routes.GET_TOPIC_NETTINGS, listOf())
+        operation.queryOptional("after", options?.after)
+        return client.send(operation)
     }
 
     /**

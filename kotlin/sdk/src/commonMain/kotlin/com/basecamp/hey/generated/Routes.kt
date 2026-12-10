@@ -1690,6 +1690,25 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /topics/nettings.json` */
+    val GET_TOPIC_NETTINGS: Route = Route(
+        id = "GetTopicNettings",
+        service = "Topics",
+        method = Method.GET,
+        path = "/topics/nettings.json",
+        pattern = "/topics/nettings",
+        resource = "Topics",
+        resourceType = "topic",
+        params = emptyList(),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /topics/{topicId}/publication.json` */
     val GET_TOPIC_PUBLICATION: Route = Route(
         id = "GetTopicPublication",
@@ -3532,6 +3551,7 @@ object Routes {
         GET_TOPIC,
         GET_TOPIC_COMMENT_AUDIENCE,
         GET_TOPIC_ENTRIES,
+        GET_TOPIC_NETTINGS,
         GET_TOPIC_PUBLICATION,
         GET_TRAILBOX,
         GET_TRASH_TOPICS,

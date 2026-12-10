@@ -58,6 +58,8 @@ pub enum ResourceKind {
     SpamTopics,
     /// The kind `GetTopic` reads.
     Topic,
+    /// The kind `GetTopicNettings` reads.
+    TopicNettings,
     /// The kind `GetTopicPublication` reads.
     TopicPublication,
     /// The kind `GetTrailbox` reads.
@@ -101,6 +103,7 @@ impl ResourceKind {
             Self::SentTopics => "SentTopics",
             Self::SpamTopics => "SpamTopics",
             Self::Topic => "Topic",
+            Self::TopicNettings => "TopicNettings",
             Self::TopicPublication => "TopicPublication",
             Self::Trailbox => "Trailbox",
             Self::TrashTopics => "TrashTopics",
@@ -278,6 +281,12 @@ pub(crate) static RESOURCE_ROUTES: &[ResourceRoute] = &[
         operation: "GetTopic",
         labels: &[ResourceLabel { name: "topicId", date: false }],
         paths: &["/topics/{topicId}"],
+    },
+    ResourceRoute {
+        kind: ResourceKind::TopicNettings,
+        operation: "GetTopicNettings",
+        labels: &[],
+        paths: &["/topics/nettings"],
     },
     ResourceRoute {
         kind: ResourceKind::TopicPublication,

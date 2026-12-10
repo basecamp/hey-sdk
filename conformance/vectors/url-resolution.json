@@ -962,6 +962,36 @@
       }
     },
     {
+      "name": "table /topics/nettings",
+      "url": "https://app.hey.com/topics/nettings",
+      "expect": {
+        "outcome": "resource",
+        "kind": "TopicNettings",
+        "operation": "GetTopicNettings",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/nettings.json",
+      "url": "https://app.hey.com/topics/nettings.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "TopicNettings",
+        "operation": "GetTopicNettings",
+        "params": []
+      }
+    },
+    {
+      "name": "table /topics/nettings/",
+      "url": "https://app.hey.com/topics/nettings/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "TopicNettings",
+        "operation": "GetTopicNettings",
+        "params": []
+      }
+    },
+    {
       "name": "table /topics/1000008",
       "url": "https://app.hey.com/topics/1000008",
       "expect": {

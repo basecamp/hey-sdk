@@ -342,6 +342,58 @@ func (s *TopicsService) getSpam(ctx context.Context, params *generated.GetSpamTo
 	return result, header, err
 }
 
+// NettingPage is one page of the Catch-all, newest first.
+type NettingPage struct {
+	Nettings []generated.Netting `json:"nettings"`
+	// NextPage is the cursor for the page after this one, empty on the last page.
+	NextPage string `json:"next_page"`
+}
+
+// GetNettings returns a page of the Catch-all: threads sent to addresses on your own domain
+// that nobody has. Only an account owner with Catch-all turned on can read it; anyone else
+// gets a forbidden error.
+func (s *TopicsService) GetNettings(ctx context.Context, params *generated.GetTopicNettingsParams) (result *generated.TopicNettingsResponse, err error) {
+	op := OperationInfo{
+		Service: "Topics", Operation: "GetTopicNettings",
+		ResourceType: "topic", IsMutation: false,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().GetTopicNettingsWithResponse(ctx, params)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
+// GetNettingsPage reads one page of the Catch-all. page is the NextPage of the page before,
+// or empty for the first page.
+func (s *TopicsService) GetNettingsPage(ctx context.Context, page string) (*NettingPage, error) {
+	params := &generated.GetTopicNettingsParams{}
+	if page != "" {
+		params.After = &page
+	}
+	response, err := s.GetNettings(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	result := &NettingPage{Nettings: []generated.Netting{}}
+	if response != nil {
+		if response.Nettings != nil {
+			result.Nettings = response.Nettings
+		}
+		if response.Next != nil {
+			result.NextPage = *response.Next
+		}
+	}
+	return result, nil
+}
+
 // GetTrash returns trash topics.
 func (s *TopicsService) GetTrash(ctx context.Context, params *generated.GetTrashTopicsParams) (*generated.TopicListResponse, error) {
 	response, _, err := s.getTrash(ctx, params)

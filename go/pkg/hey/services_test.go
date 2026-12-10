@@ -616,6 +616,50 @@ func TestTopicsService_GetSpam(t *testing.T) {
 	}
 }
 
+func TestTopicsService_GetNettingsPage(t *testing.T) {
+	var afters []string
+	client := newRequestTestClient(t, "GET", "/topics/nettings.json", func(t *testing.T, r *http.Request) {
+		t.Helper()
+		afters = append(afters, r.URL.Query().Get("after"))
+	}, 200, `{"nettings":[{"account_id":7,"topic":{"id":501,"name":"Hello","active_at":"2026-12-03T10:00:00Z"},`+
+		`"entry":{"id":9001,"subject":"Hello","summary":"Is anyone there?"},`+
+		`"sender":{"id":77,"name":"Grace Hopper","email_address":"grace@example.com"},"recipient":"sales@example.com"}],"next":"cursor-2"}`)
+
+	first, err := client.Topics().GetNettingsPage(context.Background(), "")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(first.Nettings) != 1 || first.NextPage != "cursor-2" {
+		t.Fatalf("first page = %+v", first)
+	}
+	caught := first.Nettings[0]
+	if caught.AccountId != 7 || caught.Topic.Id != 501 || caught.Entry.Summary != "Is anyone there?" ||
+		caught.Sender.EmailAddress != "grace@example.com" || caught.Recipient != "sales@example.com" {
+		t.Errorf("netting = %+v", caught)
+	}
+
+	if _, err := client.Topics().GetNettingsPage(context.Background(), "cursor-2"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if strings.Join(afters, ",") != ",cursor-2" {
+		t.Errorf("after params = %q", afters)
+	}
+}
+
+func TestTopicsService_GetNettingsPageEndsOnANullNext(t *testing.T) {
+	client := newServiceTestClient(t, map[string]string{
+		"/topics/nettings.json": `{"nettings":[],"next":null}`,
+	})
+
+	page, err := client.Topics().GetNettingsPage(context.Background(), "")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if page.NextPage != "" || len(page.Nettings) != 0 || page.Nettings == nil {
+		t.Errorf("page = %+v", page)
+	}
+}
+
 func TestTopicsService_GetTrash(t *testing.T) {
 	client := newServiceTestClient(t, map[string]string{
 		"/topics/trash.json": `{"title":"Trash","topics":[{"id":1}]}`,

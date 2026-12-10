@@ -1248,6 +1248,10 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.GetTrashTopics(ctx, nil)
 	case "GetEverythingTopics":
 		return client.GetEverythingTopics(ctx, nil)
+	case "GetTopicNettings":
+		return client.GetTopicNettings(ctx, &generated.GetTopicNettingsParams{
+			After: getStringPtrParam(tc.QueryParams, "after"),
+		})
 
 	// Messages
 	case "GetMessage":
