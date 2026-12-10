@@ -4151,7 +4151,7 @@ func TestTimeTracksService_Export(t *testing.T) {
 
 func TestClipsService_List(t *testing.T) {
 	client := newServiceTestClient(t, map[string]string{
-		"/clips.json": `[{"id":41,"content":"Remember the wire transfer","entry_id":5512,"topic":{"id":331,"name":"Wire transfer snafu","app_url":"https://app.hey.com/topics/331"}}]`,
+		"/clips.json": `[{"id":41,"content":"Remember the wire transfer","entry_id":5512,"creator":{"id":7,"name":"Jason Fried","email_address":"jason@example.com"},"topic":{"id":331,"name":"Wire transfer snafu","app_url":"https://app.hey.com/topics/331"}}]`,
 	})
 
 	clips, err := client.Clips().List(context.Background())
@@ -4160,6 +4160,33 @@ func TestClipsService_List(t *testing.T) {
 	}
 	if len(clips) != 1 || clips[0].Id != 41 || clips[0].Content != "Remember the wire transfer" || clips[0].Topic.Id != 331 {
 		t.Errorf("unexpected clips %+v", clips)
+	}
+	if clips[0].Creator.Name != "Jason Fried" || clips[0].Creator.EmailAddress != "jason@example.com" {
+		t.Errorf("expected the entry's sender, got %+v", clips[0].Creator)
+	}
+}
+
+func TestClipsService_ListPage(t *testing.T) {
+	client, pages := newTwoPageTestClient(t, "/clips.json",
+		`[{"id":41,"content":"Remember the wire transfer","entry_id":5512}]`, `[]`)
+
+	first, err := client.Clips().ListPage(context.Background(), "")
+	if err != nil {
+		t.Fatalf("first page: %v", err)
+	}
+	last, err := client.Clips().ListPage(context.Background(), first.NextPage)
+	if err != nil {
+		t.Fatalf("last page: %v", err)
+	}
+
+	if len(first.Clips) != 1 || first.Clips[0].Id != 41 || first.NextPage != "2" {
+		t.Errorf("first page = %+v", *first)
+	}
+	if len(last.Clips) != 0 || last.NextPage != "" {
+		t.Errorf("last page = %+v", *last)
+	}
+	if !reflect.DeepEqual(*pages, []string{"", "2"}) {
+		t.Errorf("pages read = %v", *pages)
 	}
 }
 

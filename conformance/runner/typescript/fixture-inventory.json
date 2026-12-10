@@ -47,6 +47,16 @@
       "operation": "DeleteCalendarEventOccurrence"
     }
   ],
+  "clips.json": [
+    {
+      "name": "ListClips decodes the clipped entry's creator",
+      "operation": "ListClips"
+    },
+    {
+      "name": "ListClips decodes a clip without a creator",
+      "operation": "ListClips"
+    }
+  ],
   "credential-refresh.json": [
     {
       "name": "A 401 on a generated read is answered by a refresh and one resend",

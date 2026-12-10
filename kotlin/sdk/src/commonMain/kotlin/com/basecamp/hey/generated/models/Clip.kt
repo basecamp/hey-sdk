@@ -26,5 +26,6 @@ data class Clip(
     val updatedAt: Instant? = null,
     @SerialName("entry_id")
     val entryId: Long? = null,
+    val creator: Contact? = null,
     val topic: ClipTopic? = null,
 )

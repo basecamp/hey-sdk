@@ -6382,6 +6382,8 @@ structure Clip {
     created_at: DateTime
     updated_at: DateTime
     entry_id: Long
+    /// Who wrote the clipped entry
+    creator: Contact
     topic: ClipTopic
 }
 

@@ -11,8 +11,7 @@ import (
 
 // ClipsService handles clips — snippets of a message you saved for later.
 //
-// Clips have no JSON surface: writes answer with a Turbo Stream and the list is HTML, so the
-// list is read off the page.
+// The list is JSON; writes answer with a Turbo Stream.
 type ClipsService struct {
 	client *Client
 }
@@ -22,32 +21,51 @@ func NewClipsService(client *Client) *ClipsService {
 	return &ClipsService{client: client}
 }
 
-// List returns the clips, newest first, as HEY renders them (content, the entry
-// they were taken from, and the topic).
-func (s *ClipsService) List(ctx context.Context) (result []generated.Clip, err error) {
+// ClipsPage is one page of clips, newest first, and the opaque cursor for the next page
+// (empty on the last page).
+type ClipsPage struct {
+	Clips    []generated.Clip `json:"clips"`
+	NextPage string           `json:"next_page"`
+}
+
+// List returns the newest page of clips (content, who wrote the entry they were taken
+// from, and the topic). Use ListPage to read past it.
+func (s *ClipsService) List(ctx context.Context) ([]generated.Clip, error) {
+	page, err := s.ListPage(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	return page.Clips, nil
+}
+
+// ListPage returns one page of clips, newest first. An empty page argument reads the
+// first page.
+func (s *ClipsService) ListPage(ctx context.Context, page string) (result *ClipsPage, err error) {
 	op := OperationInfo{
 		Service: "Clips", Operation: "ListClips",
 		ResourceType: "clip", IsMutation: false,
 	}
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, rerr := s.client.genClient().ListClipsWithResponse(ctx, nil)
+		params := &generated.ListClipsParams{}
+		if page != "" {
+			params.Page = &page
+		}
+		resp, rerr := s.client.genClient().ListClipsWithResponse(ctx, params)
 		if rerr != nil {
 			return rerr
 		}
 		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
 			return cerr
 		}
+		result = &ClipsPage{NextPage: gearedPageFromLink(resp.HTTPResponse.Header.Get("Link"))}
 		if resp.JSON200 != nil {
-			result = *resp.JSON200
+			result.Clips = *resp.JSON200
 		}
 		return nil
 	})
 	return result, err
 }
 
-// Create clips a piece of an entry. HEY answers it with a 2xx Turbo Stream, which is the
-// success; any redirect is an API error carrying the status and request id, and is not
-// followed (HEY's account guards send a write to an account page before it runs).
 func (s *ClipsService) Create(ctx context.Context, entryID int64, content string) error {
 	op := OperationInfo{
 		Service: "Clips", Operation: "CreateClip",

@@ -1,0 +1,98 @@
+[
+  {
+    "name": "ListClips decodes the clipped entry's creator",
+    "description": "A clip carries the sender of the entry it was taken from",
+    "operation": "ListClips",
+    "method": "GET",
+    "path": "/clips.json",
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 41,
+            "content": "The cabinets arrive on Tuesday",
+            "entry_id": 5512,
+            "creator": {
+              "id": 7,
+              "name": "Grace Hopper",
+              "email_address": "grace@example.com"
+            },
+            "topic": {
+              "id": 331,
+              "name": "Kitchen renovation",
+              "app_url": "https://app.hey.com/topics/331"
+            }
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "0.id",
+        "expected": 41
+      },
+      {
+        "type": "responseBody",
+        "path": "0.creator.name",
+        "expected": "Grace Hopper"
+      },
+      {
+        "type": "responseBody",
+        "path": "0.creator.email_address",
+        "expected": "grace@example.com"
+      }
+    ],
+    "tags": [
+      "reads",
+      "type-fidelity"
+    ]
+  },
+  {
+    "name": "ListClips decodes a clip without a creator",
+    "description": "Responses from before HEY sent the creator still decode",
+    "operation": "ListClips",
+    "method": "GET",
+    "path": "/clips.json",
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 40,
+            "content": "Wire the deposit by Friday",
+            "entry_id": 5480,
+            "topic": {
+              "id": 330,
+              "name": "Deposit",
+              "app_url": "https://app.hey.com/topics/330"
+            }
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "0.id",
+        "expected": 40
+      },
+      {
+        "type": "responseBody",
+        "path": "0.content",
+        "expected": "Wire the deposit by Friday"
+      }
+    ],
+    "tags": [
+      "reads",
+      "type-fidelity"
+    ]
+  }
+]
