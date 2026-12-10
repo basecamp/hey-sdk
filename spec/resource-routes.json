@@ -286,6 +286,14 @@
       ]
     },
     {
+      "kind": "TopicNettings",
+      "operation": "GetTopicNettings",
+      "labels": [],
+      "paths": [
+        "/topics/nettings"
+      ]
+    },
+    {
       "kind": "TopicPublication",
       "operation": "GetTopicPublication",
       "labels": [

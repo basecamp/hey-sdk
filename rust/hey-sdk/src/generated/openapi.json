@@ -14414,6 +14414,9 @@
         "tags": [
           "Topics"
         ],
+        "x-hey-resource-route": {
+          "kind": "TopicNettings"
+        },
         "x-hey-retry": {
           "maxAttempts": 3,
           "baseDelayMs": 1000,

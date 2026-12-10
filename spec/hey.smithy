@@ -2896,6 +2896,7 @@ structure GetEverythingTopicsOutput {
 @tags(["Topics"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyResourceRoute(kind: "TopicNettings")
 operation GetTopicNettings {
     input: GetTopicNettingsInput
     output: GetTopicNettingsOutput

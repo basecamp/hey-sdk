@@ -30,6 +30,7 @@ export type ResourceKind =
   | "SentTopics"
   | "SpamTopics"
   | "Topic"
+  | "TopicNettings"
   | "TopicPublication"
   | "Trailbox"
   | "TrashTopics"
@@ -72,6 +73,7 @@ export const RESOURCE_ROUTES: readonly ResourceRoute[] = [
   { kind: "SentTopics", operation: "GetSentTopics", labels: [], paths: ["/topics/sent"] },
   { kind: "SpamTopics", operation: "GetSpamTopics", labels: [], paths: ["/topics/spam"] },
   { kind: "Topic", operation: "GetTopic", labels: [{ name: "topicId", date: false }], paths: ["/topics/{topicId}"] },
+  { kind: "TopicNettings", operation: "GetTopicNettings", labels: [], paths: ["/topics/nettings"] },
   { kind: "TopicPublication", operation: "GetTopicPublication", labels: [{ name: "topicId", date: false }], paths: ["/topics/{topicId}/publication"] },
   { kind: "Trailbox", operation: "GetTrailbox", labels: [], paths: ["/paper_trail"] },
   { kind: "TrashTopics", operation: "GetTrashTopics", labels: [], paths: ["/topics/trash"] },

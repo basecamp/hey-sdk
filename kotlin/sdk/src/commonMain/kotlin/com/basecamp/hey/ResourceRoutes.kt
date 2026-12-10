@@ -58,6 +58,8 @@ public enum class ResourceKind(public val value: String) {
     SPAM_TOPICS("SpamTopics"),
     /** The kind `GetTopic` reads. */
     TOPIC("Topic"),
+    /** The kind `GetTopicNettings` reads. */
+    TOPIC_NETTINGS("TopicNettings"),
     /** The kind `GetTopicPublication` reads. */
     TOPIC_PUBLICATION("TopicPublication"),
     /** The kind `GetTrailbox` reads. */
@@ -106,6 +108,7 @@ internal val RESOURCE_ROUTES: List<ResourceRoute> = listOf(
     ResourceRoute(ResourceKind.SENT_TOPICS, "GetSentTopics", listOf(), listOf("/topics/sent")),
     ResourceRoute(ResourceKind.SPAM_TOPICS, "GetSpamTopics", listOf(), listOf("/topics/spam")),
     ResourceRoute(ResourceKind.TOPIC, "GetTopic", listOf(ResourceLabel("topicId", false)), listOf("/topics/{topicId}")),
+    ResourceRoute(ResourceKind.TOPIC_NETTINGS, "GetTopicNettings", listOf(), listOf("/topics/nettings")),
     ResourceRoute(ResourceKind.TOPIC_PUBLICATION, "GetTopicPublication", listOf(ResourceLabel("topicId", false)), listOf("/topics/{topicId}/publication")),
     ResourceRoute(ResourceKind.TRAILBOX, "GetTrailbox", listOf(), listOf("/paper_trail")),
     ResourceRoute(ResourceKind.TRASH_TOPICS, "GetTrashTopics", listOf(), listOf("/topics/trash")),
