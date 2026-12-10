@@ -3,6 +3,7 @@ package hey
 import (
 	"context"
 	"fmt"
+	"math"
 
 	"github.com/basecamp/hey-sdk/go/pkg/generated"
 )
@@ -263,14 +264,22 @@ func (s *WorkflowsService) DeleteStage(ctx context.Context, workflowID, stageID 
 	})
 }
 
-// MoveStage moves a stage to a position among the workflow's stages, counting from 0.
+// MaxWorkflowPosition is the furthest position a stage or a staged topic can be moved to.
+const MaxWorkflowPosition = math.MaxInt32
+
+// MoveStage moves a stage to a position among the workflow's stages, counting from 0 up to
+// MaxWorkflowPosition.
 func (s *WorkflowsService) MoveStage(ctx context.Context, workflowID, stageID int64, position int) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "MoveWorkflowStage",
 		ResourceType: "workflow_stage", IsMutation: true, ResourceID: stageID,
 	}
+	if position < 0 || position > MaxWorkflowPosition {
+		return ErrUsage(fmt.Sprintf("stage position must be between 0 and %d, got %d", MaxWorkflowPosition, position))
+	}
+	wirePosition := int32(position)
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		body := generated.MoveWorkflowStageJSONRequestBody{Id: stageID, Position: int32(position)}
+		body := generated.MoveWorkflowStageJSONRequestBody{Id: stageID, Position: wirePosition}
 		resp, err := s.client.genClient().MoveWorkflowStageWithResponse(ctx, workflowID, body)
 		if err != nil {
 			return err
@@ -354,15 +363,20 @@ func (s *WorkflowsService) MoveTopic(ctx context.Context, topicID, workflowID, s
 	})
 }
 
-// RepositionTopic moves a staged topic to a position on a stage, counting from 0. The stage may
-// be another of the workflow's stages. stagingID is the thread's StagingID on its stage.
+// RepositionTopic moves a staged topic to a position on a stage, counting from 0 up to
+// MaxWorkflowPosition. The stage may be another of the workflow's stages. stagingID is the
+// thread's StagingID on its stage.
 func (s *WorkflowsService) RepositionTopic(ctx context.Context, workflowID, stageID, stagingID int64, position int) error {
 	op := OperationInfo{
 		Service: "Workflows", Operation: "RepositionWorkflowStaging",
 		ResourceType: "workflow_staging", IsMutation: true, ResourceID: stagingID,
 	}
+	if position < 0 || position > MaxWorkflowPosition {
+		return ErrUsage(fmt.Sprintf("thread position must be between 0 and %d, got %d", MaxWorkflowPosition, position))
+	}
+	wirePosition := int32(position)
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		body := generated.RepositionWorkflowStagingJSONRequestBody{Id: stagingID, Position: int32(position)}
+		body := generated.RepositionWorkflowStagingJSONRequestBody{Id: stagingID, Position: wirePosition}
 		resp, err := s.client.genClient().RepositionWorkflowStagingWithResponse(ctx, workflowID, stageID, body)
 		if err != nil {
 			return err

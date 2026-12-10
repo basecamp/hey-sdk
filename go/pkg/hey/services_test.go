@@ -4552,6 +4552,23 @@ func TestWorkflowsService_WritesFollowNoRedirect(t *testing.T) {
 	}
 }
 
+func TestWorkflowsService_PositionsOutOfRangeAreRefusedBeforeSending(t *testing.T) {
+	client, recorded := newWorkflowWriteClient(t, http.StatusNoContent, "")
+	ctx := context.Background()
+
+	for _, position := range []int{-1, MaxWorkflowPosition + 1} {
+		if err := client.Workflows().MoveStage(ctx, 8801, 5512, position); err == nil {
+			t.Errorf("expected MoveStage to refuse position %d", position)
+		}
+		if err := client.Workflows().RepositionTopic(ctx, 8801, 5513, 9901, position); err == nil {
+			t.Errorf("expected RepositionTopic to refuse position %d", position)
+		}
+	}
+	if recorded.method != "" {
+		t.Errorf("a refused position reached HEY: %s %s", recorded.method, recorded.path)
+	}
+}
+
 func TestWorkflowsService_WriteErrorsSurface(t *testing.T) {
 	client, _ := newWorkflowWriteClient(t, http.StatusForbidden, "")
 
