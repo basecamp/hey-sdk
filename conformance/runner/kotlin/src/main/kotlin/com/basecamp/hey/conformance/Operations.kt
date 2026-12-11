@@ -38,6 +38,7 @@ import com.basecamp.hey.generated.models.CreateCalendarTodoRequestContent
 import com.basecamp.hey.generated.models.CreateContactRequestContent
 import com.basecamp.hey.generated.models.CreateDirectUploadRequestContent
 import com.basecamp.hey.generated.models.CreateFolderForPostingsRequestContent
+import com.basecamp.hey.generated.models.CreateFolderRequestContent
 import com.basecamp.hey.generated.models.CreateMessageRequestContent
 import com.basecamp.hey.generated.models.CreateReplyRequestContent
 import com.basecamp.hey.generated.models.CreateTokenRequestContent
@@ -45,6 +46,7 @@ import com.basecamp.hey.generated.models.CreateSudoSessionRequestContent
 import com.basecamp.hey.generated.models.CreateTopicCommentRequestContent
 import com.basecamp.hey.generated.models.DirectUploadBlob
 import com.basecamp.hey.generated.models.FilePostingsRequestContent
+import com.basecamp.hey.generated.models.FolderParams
 import com.basecamp.hey.generated.models.FolderPayload
 import com.basecamp.hey.generated.models.HabitPayload
 import com.basecamp.hey.generated.models.HabitRequestContent
@@ -347,6 +349,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "ListClips" -> page(client, client.clips.list(), follow)
         "ListSnippets" -> asJson(client.snippets.list())
         "GetWorkflow" -> asJson(client.workflows.get(path.int64("workflowId")))
+        "CreateFolder" -> asJson(client.folders.create(CreateFolderRequestContent(folder = FolderParams(name = body.string("name")))))
         "CreateCollection" -> asJson(
             client.collections.create(
                 CreateCollectionRequestContent(accountId = body.int64("account_id").takeIf { it != 0L }, collection = CollectionParams(name = body.string("name"))),
@@ -671,7 +674,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
         // Generated operations, sent through the client a HEY-layer case configures.
         "DeleteMessage", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow",
         "CreateSnippet", "CreateTopicCollecting", "CreateClip",
-        "CreateCollection", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip" -> executeOperation(client, case)
+        "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip" -> executeOperation(client, case)
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" -> {

@@ -1,0 +1,144 @@
+[
+  {
+    "name": "CreateFolder uses /folders and answers the new label",
+    "description": "Verifies that CreateFolder sends POST /folders with the name nested under folder, and reads the 201 HEY answers with the new label",
+    "operation": "CreateFolder",
+    "method": "POST",
+    "path": "/folders",
+    "requestBody": {
+      "name": "Receipts"
+    },
+    "mockResponses": [
+      {
+        "status": 201,
+        "body": {
+          "id": 31,
+          "name": "Receipts",
+          "app_url": "https://app.hey.com/folders/31"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/folders"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "folder.name": "Receipts"
+        }
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "id",
+        "expected": 31
+      },
+      {
+        "type": "responseBody",
+        "path": "name",
+        "expected": "Receipts"
+      }
+    ],
+    "tags": [
+      "path",
+      "folders"
+    ]
+  },
+  {
+    "name": "CreateFolder with a name that's taken answers the existing label",
+    "description": "Verifies that the 200 HEY answers for a name that's already a label is read as that label, not an error",
+    "operation": "CreateFolder",
+    "method": "POST",
+    "path": "/folders",
+    "requestBody": {
+      "name": "Receipts"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "id": 7,
+          "name": "Receipts"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/folders"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "id",
+        "expected": 7
+      }
+    ],
+    "tags": [
+      "path",
+      "folders"
+    ]
+  },
+  {
+    "name": "CreateFolder past the label limit is a validation error",
+    "description": "Verifies that HEY's 422 for the label limit or a name that's too long is a validation error that isn't retried",
+    "operation": "CreateFolder",
+    "method": "POST",
+    "path": "/folders",
+    "requestBody": {
+      "name": "Receipts"
+    },
+    "mockResponses": [
+      {
+        "status": 422,
+        "body": {
+          "errors": [
+            "You can’t have more than 2,000 labels"
+          ]
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/folders"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "errorCode",
+        "expected": "validation"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 422
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "path",
+      "folders"
+    ]
+  }
+]

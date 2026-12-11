@@ -806,6 +806,14 @@
       "params": {}
     },
     {
+      "pattern": "/folders",
+      "resource": "Folders",
+      "operations": {
+        "POST": "CreateFolder"
+      },
+      "params": {}
+    },
+    {
       "pattern": "/folders/{folderId}",
       "resource": "Folders",
       "operations": {

@@ -317,6 +317,18 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "CreateFolder": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "CreateFolderForPostings": {
       "destructive": false,
       "idempotent": false,

@@ -398,6 +398,25 @@ object Routes {
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
     )
 
+    /** `POST /folders` */
+    val CREATE_FOLDER: Route = Route(
+        id = "CreateFolder",
+        service = "Folders",
+        method = Method.POST,
+        path = "/folders",
+        pattern = "/folders",
+        resource = "Folders",
+        resourceType = "folder",
+        params = emptyList(),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+    )
+
     /** `POST /postings/folders.json` */
     val CREATE_FOLDER_FOR_POSTINGS: Route = Route(
         id = "CreateFolderForPostings",
@@ -4112,6 +4131,7 @@ object Routes {
         CREATE_CONTACT,
         CREATE_CONTACT_GROUP,
         CREATE_DIRECT_UPLOAD,
+        CREATE_FOLDER,
         CREATE_FOLDER_FOR_POSTINGS,
         CREATE_HABIT,
         CREATE_MESSAGE,

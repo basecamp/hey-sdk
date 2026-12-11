@@ -386,6 +386,25 @@ public enum Routes {
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
     )
 
+    /// `POST /folders`
+    public static let createFolder = Route(
+        id: "CreateFolder",
+        service: "Folders",
+        method: .post,
+        path: "/folders",
+        pattern: "/folders",
+        resource: "Folders",
+        resourceType: "folder",
+        params: [],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+    )
+
     /// `POST /postings/folders.json`
     public static let createFolderForPostings = Route(
         id: "CreateFolderForPostings",
@@ -4100,6 +4119,7 @@ public enum Routes {
         createContact,
         createContactGroup,
         createDirectUpload,
+        createFolder,
         createFolderForPostings,
         createHabit,
         createMessage,

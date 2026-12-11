@@ -345,6 +345,7 @@ service HEY {
 
         // Folders
         GetFolder
+        CreateFolder
 
         // Collections
         ListCollections
@@ -6449,6 +6450,43 @@ structure GetFolderInput {
 structure GetFolderOutput {
     @required
     folder: FolderWithPostings
+}
+
+/// Create a folder (label) on its own, with no postings filed in it. A name that's already a
+/// label answers that label (200) rather than making a second; a new one answers 201. Both
+/// return the label.
+@http(method: "POST", uri: "/folders", code: 201)
+@tags(["Folders"])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateFolder {
+    input: CreateFolderInput
+    output: FolderWriteOutput
+    errors: [UnauthorizedError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateFolderInput {
+    @httpPayload
+    @required
+    body: CreateFolderRequestContent
+}
+
+/// Wire format: {folder: {name}}
+structure CreateFolderRequestContent {
+    @required
+    folder: FolderParams
+}
+
+structure FolderParams {
+    @required
+    name: String
+}
+
+/// The written folder.
+structure FolderWriteOutput {
+    @required
+    folder: Folder
 }
 
 // =============================================================================

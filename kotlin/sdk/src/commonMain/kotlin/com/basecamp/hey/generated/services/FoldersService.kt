@@ -5,7 +5,10 @@ package com.basecamp.hey.generated.services
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
 import com.basecamp.hey.generated.Routes
+import com.basecamp.hey.generated.models.CreateFolderRequestContent
+import com.basecamp.hey.generated.models.CreateFolderResponseContent
 import com.basecamp.hey.generated.models.GetFolderResponseContent
+import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
 
 /** Options for GetFolder. */
@@ -19,6 +22,18 @@ data class GetFolderOptions(
  * @generated from OpenAPI spec — do not edit directly
  */
 class FoldersService(client: HeyClient) : BaseService(client) {
+    /**
+     * Create a folder (label) on its own, with no postings filed in it. A name that's already a
+     * label answers that label (200) rather than making a second; a new one answers 201. Both
+     * return the label.
+     * @param body Request body
+     */
+    suspend fun create(body: CreateFolderRequestContent): CreateFolderResponseContent {
+        val operation = client.operation(Routes.CREATE_FOLDER, listOf())
+        operation.json(body)
+        return client.send(operation)
+    }
+
     /**
      * Get a folder (label) and the postings filed in it
      * @param folderId The folder ID

@@ -2,6 +2,9 @@ package hey
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
 	"strconv"
 
 	"github.com/basecamp/hey-sdk/go/pkg/generated"
@@ -25,9 +28,6 @@ type FolderPage struct {
 }
 
 // Get returns a folder and the postings filed in its requested page.
-//
-// Creating and deleting folders has no JSON surface; use PostingsService.CreateFolder to
-// make one while filing a selection into it.
 func (s *FoldersService) Get(ctx context.Context, folderID int64, params *generated.GetFolderParams) (*generated.FolderWithPostings, error) {
 	page, err := s.GetPage(ctx, folderID, params)
 	if err != nil || page == nil {
@@ -56,6 +56,35 @@ func (s *FoldersService) GetPage(ctx context.Context, folderID int64, params *ge
 			result.TotalCount, _ = strconv.Atoi(resp.HTTPResponse.Header.Get("X-Total-Count"))
 			result.NextPage = gearedPageFromLink(resp.HTTPResponse.Header.Get("Link"))
 		}
+		return nil
+	})
+	return result, err
+}
+
+// Create makes a folder (label) on its own, with nothing filed in it, and returns it. A name
+// that's already a label returns that label rather than making a second.
+func (s *FoldersService) Create(ctx context.Context, name string) (result *generated.Folder, err error) {
+	op := OperationInfo{
+		Service: "Folders", Operation: "CreateFolder",
+		ResourceType: "folder", IsMutation: true,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.CreateFolderJSONRequestBody{Folder: generated.FolderParams{Name: name}}
+		resp, rerr := s.client.genClient().CreateFolderWithResponse(ctx, body)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		// HEY answers 201 with a new label and 200 with the one a taken name already names; the
+		// generated client decodes only the 201, so both are read from the body here.
+		var folder generated.Folder
+		status := resp.StatusCode()
+		if (status != http.StatusCreated && status != http.StatusOK) || json.Unmarshal(resp.Body, &folder) != nil || folder.Id == 0 {
+			return ErrAPI(status, fmt.Sprintf("HEY answered HTTP %d without the label", status))
+		}
+		result = &folder
 		return nil
 	})
 	return result, err
