@@ -7,7 +7,7 @@ kotlinx.serialization.
 
 ```kotlin
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.39.1")
+    implementation("com.basecamp:hey-sdk:0.40.0")
 }
 ```
 
@@ -334,7 +334,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.39.1")
+    implementation("com.basecamp:hey-sdk:0.40.0")
 }
 ```
 
@@ -357,7 +357,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.39.1")
+    implementation("com.basecamp:hey-sdk:0.40.0")
 }
 ```
 
