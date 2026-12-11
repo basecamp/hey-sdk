@@ -1035,6 +1035,10 @@
     {
       "name": "DeleteClip redirected to an account page is an API error, not a write",
       "operation": "DeleteClip"
+    },
+    {
+      "name": "DeleteSpamTopic uses /topics/{topicId}/spam_deletion.json path",
+      "operation": "DeleteSpamTopic"
     }
   ],
   "replies.json": [

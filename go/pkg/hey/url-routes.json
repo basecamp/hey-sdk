@@ -1495,6 +1495,19 @@
       }
     },
     {
+      "pattern": "/topics/{topicId}/spam_deletion",
+      "resource": "Topics",
+      "operations": {
+        "POST": "DeleteSpamTopic"
+      },
+      "params": {
+        "topicId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/topics/{topicId}/status/active",
       "resource": "Topics",
       "operations": {

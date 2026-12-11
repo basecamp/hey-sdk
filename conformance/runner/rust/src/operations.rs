@@ -922,6 +922,13 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             client.topics().empty_trash().await?;
             Ok(Outcome::Unit)
         }
+        "DeleteSpamTopic" => {
+            client
+                .topics()
+                .delete_spam(int64_param(path, "topicId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "EmptySpam" => {
             client.topics().empty_spam().await?;
             Ok(Outcome::Unit)

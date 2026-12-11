@@ -53,6 +53,7 @@
     "DeletePublication",
     "DeleteRecycler",
     "DeleteSnippet",
+    "DeleteSpamTopic",
     "DeleteSticky",
     "DeleteTimeTrack",
     "DeleteTopicCollecting",

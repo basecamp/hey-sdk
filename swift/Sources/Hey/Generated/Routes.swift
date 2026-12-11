@@ -1083,6 +1083,28 @@ public enum Routes {
         noRedirect: true
     )
 
+    /// `POST /topics/{topicId}/spam_deletion.json`
+    public static let deleteSpamTopic = Route(
+        id: "DeleteSpamTopic",
+        service: "Topics",
+        method: .post,
+        path: "/topics/{topicId}/spam_deletion.json",
+        pattern: "/topics/{topicId}/spam_deletion",
+        resource: "Topics",
+        resourceType: "topic",
+        params: [
+            RouteParam(name: "topicId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
     /// `DELETE /stickies/{stickyId}`
     public static let deleteSticky = Route(
         id: "DeleteSticky",
@@ -4111,6 +4133,7 @@ public enum Routes {
         deletePublication,
         deleteRecycler,
         deleteSnippet,
+        deleteSpamTopic,
         deleteSticky,
         deleteTimeTrack,
         deleteTopicCollecting,

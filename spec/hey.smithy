@@ -297,6 +297,7 @@ service HEY {
         MarkTopicHam
         EmptyTrash
         EmptySpam
+        DeleteSpamTopic
         MoveTopic
 
         // Entries
@@ -5669,6 +5670,28 @@ operation EmptyTrash {
 @heyUntrustedContent(false)
 operation EmptySpam {
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
+}
+
+/// Delete one thread from Spam, as emptying Spam does for each of its threads. A thread that has
+/// left Spam since (marked not spam, say) is left alone, and the call still succeeds, so a
+/// client can delete exactly the threads the person saw in Spam and nothing that arrived later.
+@idempotent
+@http(method: "POST", uri: "/topics/{topicId}/spam_deletion.json", code: 204)
+@tags(["Topics"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteSpamTopic {
+    input: DeleteSpamTopicInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteSpamTopicInput {
+    @httpLabel
+    @required
+    topicId: Long
 }
 
 /// Move a topic to another box.

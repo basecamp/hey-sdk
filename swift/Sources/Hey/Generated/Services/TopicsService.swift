@@ -84,6 +84,18 @@ public final class TopicsService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// Delete one thread from Spam, as emptying Spam does for each of its threads. A thread that has
+    /// left Spam since (marked not spam, say) is left alone, and the call still succeeds, so a
+    /// client can delete exactly the threads the person saw in Spam and nothing that arrived later.
+    ///
+    /// - Parameters:
+    ///   - topicId: The topic ID
+    public func deleteSpam(topicId: Int) async throws {
+        var operation = try client.operation(Routes.deleteSpamTopic, [topicId])
+        operation.resourceId(topicId)
+        return try await client.sendVoid(operation)
+    }
+
     /// Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
     public func emptySpam() async throws {
         let operation = try client.operation(Routes.emptySpam, [])

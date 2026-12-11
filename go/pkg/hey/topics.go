@@ -675,6 +675,23 @@ func (s *TopicsService) EmptySpam(ctx context.Context) error {
 	})
 }
 
+// DeleteSpam deletes one thread from the spam box, as EmptySpam does for each of its threads. A
+// thread that has left Spam since is left alone, and the call still succeeds.
+func (s *TopicsService) DeleteSpam(ctx context.Context, topicID int64) error {
+	op := OperationInfo{
+		Service: "Topics", Operation: "DeleteSpamTopic",
+		ResourceType: "topic", IsMutation: true, ResourceID: topicID,
+	}
+
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().DeleteSpamTopicWithResponse(ctx, topicID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
 // Move moves a topic to another box.
 //
 // The server answers 204 without moving anything when the acting user has no posting for

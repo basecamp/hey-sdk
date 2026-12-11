@@ -5960,6 +5960,10 @@
     "path": "/topics/{topic_id}/roster"
   },
   {
+    "method": "POST",
+    "path": "/topics/{topic_id}/spam_deletion"
+  },
+  {
     "method": "PUT",
     "path": "/topics/{topic_id}/status/active"
   },

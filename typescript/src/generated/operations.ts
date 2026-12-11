@@ -4509,6 +4509,32 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "DeleteSpamTopic": {
+    "method": "POST",
+    "path": "/topics/{topicId}/spam_deletion.json",
+    "parameters": [
+      {
+        "name": "topicId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
   "RestoreTopic": {
     "method": "PUT",
     "path": "/topics/{topicId}/status/active.json",
@@ -6195,6 +6221,13 @@ export class GeneratedOperations {
   /** Whether a thread is shared with a public link, and the link */
   getTopicPublication(input: OperationInput<"GetTopicPublication">, options?: RequestOptions): Promise<OperationResponse<"GetTopicPublication">> {
     return this.transport.execute("GetTopicPublication", input, options);
+  }
+
+  /** Delete one thread from Spam, as emptying Spam does for each of its threads. A thread that has
+   * left Spam since (marked not spam, say) is left alone, and the call still succeeds, so a
+   * client can delete exactly the threads the person saw in Spam and nothing that arrived later. */
+  deleteSpamTopic(input: OperationInput<"DeleteSpamTopic">, options?: RequestOptions): Promise<OperationResponse<"DeleteSpamTopic">> {
+    return this.transport.execute("DeleteSpamTopic", input, options);
   }
 
   /** Restore a topic from the trash or the catch-all. The entries trashed with it come back

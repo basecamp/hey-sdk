@@ -3676,6 +3676,7 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"GetTopicEntries":               {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"MoveTopic":                     {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetTopicPublication":           {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"DeleteSpamTopic":               {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"RestoreTopic":                  {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"MarkTopicHam":                  {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"TrashTopic":                    {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -4759,6 +4760,9 @@ type ClientInterface interface {
 
 	// GetTopicPublication request
 	GetTopicPublication(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteSpamTopic request
+	DeleteSpamTopic(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RestoreTopic request
 	RestoreTopic(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6886,6 +6890,14 @@ func (c *Client) GetTopicPublication(ctx context.Context, topicId int64, reqEdit
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetTopicPublicationRequest(c.Server, topicId)
 	}, true, "GetTopicPublication", reqEditors...)
+}
+
+// DeleteSpamTopic is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DeleteSpamTopic(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDeleteSpamTopicRequest(c.Server, topicId)
+	}, true, "DeleteSpamTopic", reqEditors...)
 }
 
 // RestoreTopic executes the RestoreTopic operation.
@@ -14866,6 +14878,40 @@ func NewGetTopicPublicationRequest(server string, topicId int64) (*http.Request,
 	return req, nil
 }
 
+// NewDeleteSpamTopicRequest generates requests for DeleteSpamTopic
+func NewDeleteSpamTopicRequest(server string, topicId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "topicId", runtime.ParamLocationPath, topicId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/topics/%s/spam_deletion.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewRestoreTopicRequest generates requests for RestoreTopic
 func NewRestoreTopicRequest(server string, topicId int64) (*http.Request, error) {
 	var err error
@@ -15932,6 +15978,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"GetTopicEntries":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"MoveTopic":                     {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetTopicPublication":           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"DeleteSpamTopic":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"RestoreTopic":                  {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"MarkTopicHam":                  {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"TrashTopic":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -18661,6 +18708,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetTopicPublicationWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*GetTopicPublicationResponse, error)
+
+	// DeleteSpamTopicWithResponse performs a POST /topics/{topicId}/spam_deletion.json (the `DeleteSpamTopic` operationId) request.
+	//
+	// Delete one thread from Spam, as emptying Spam does for each of its threads. A thread that has
+	// left Spam since (marked not spam, say) is left alone, and the call still succeeds, so a
+	// client can delete exactly the threads the person saw in Spam and nothing that arrived later.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteSpamTopicWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*DeleteSpamTopicResponse, error)
 
 	// RestoreTopicWithResponse performs a PUT /topics/{topicId}/status/active.json (the `RestoreTopic` operationId) request.
 	//
@@ -30762,6 +30818,68 @@ func (r GetTopicPublicationResponse) ContentType() string {
 	return ""
 }
 
+type DeleteSpamTopicResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteSpamTopicResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteSpamTopicResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteSpamTopicResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteSpamTopicResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteSpamTopicResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteSpamTopicResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteSpamTopicResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteSpamTopicResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RestoreTopicResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35619,6 +35737,21 @@ func (c *ClientWithResponses) GetTopicPublicationWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseGetTopicPublicationResponse(rsp)
+}
+
+// DeleteSpamTopicWithResponse performs a POST /topics/{topicId}/spam_deletion.json (the `DeleteSpamTopic` operationId) request.
+//
+// Delete one thread from Spam, as emptying Spam does for each of its threads. A thread that has
+// left Spam since (marked not spam, say) is left alone, and the call still succeeds, so a
+// client can delete exactly the threads the person saw in Spam and nothing that arrived later.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteSpamTopicWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*DeleteSpamTopicResponse, error) {
+	rsp, err := c.DeleteSpamTopic(ctx, topicId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteSpamTopicResponse(rsp)
 }
 
 // RestoreTopicWithResponse performs a PUT /topics/{topicId}/status/active.json (the `RestoreTopic` operationId) request.
@@ -47483,6 +47616,73 @@ func ParseGetTopicPublicationResponse(rsp *http.Response) (*GetTopicPublicationR
 				return nil, err
 			}
 			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseDeleteSpamTopicResponse parses an HTTP response from a DeleteSpamTopicWithResponse call
+func ParseDeleteSpamTopicResponse(rsp *http.Response) (*DeleteSpamTopicResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &DeleteSpamTopicResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteSpamTopicResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DeleteSpamTopicResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 			var dest NotFoundErrorResponseContent
