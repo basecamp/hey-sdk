@@ -96,6 +96,11 @@
   },
   {
     "method": "POST",
+    "operationId": "CreateFolder",
+    "path": "/folders"
+  },
+  {
+    "method": "POST",
     "operationId": "CreateFolderForPostings",
     "path": "/postings/folders.json"
   },

@@ -1468,6 +1468,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Create a folder (label) on its own, with no postings filed in it. A name that's already a
+         *     label answers that label (200) rather than making a second; a new one answers 201. Both
+         *     return the label.
+         */
+        post: operations["CreateFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/folders/{folderId}": {
         parameters: {
             query?: never;
@@ -3882,6 +3903,11 @@ export interface components {
             posting_ids: (number | bigint)[];
             folder: components["schemas"]["FolderPayload"];
         };
+        /** @description Wire format: {folder: {name}} */
+        CreateFolderRequestContent: {
+            folder: components["schemas"]["FolderParams"];
+        };
+        CreateFolderResponseContent: components["schemas"]["Folder"];
         CreateHabitResponseContent: components["schemas"]["Recording"];
         /** @description Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: "..."}}} */
         CreateMessageRequestContent: {
@@ -4118,6 +4144,9 @@ export interface components {
              */
             updated_at?: string;
             app_url?: string;
+        };
+        FolderParams: {
+            name: string;
         };
         FolderPayload: {
             name: string;
@@ -10975,6 +11004,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFolderRequestContent"];
+            };
+        };
+        responses: {
+            /** @description CreateFolder 201 response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateFolderResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */

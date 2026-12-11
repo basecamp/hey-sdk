@@ -593,6 +593,16 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 .get(int64_param(path, "workflowId"))
                 .await?,
         ),
+        "CreateFolder" => json(
+            client
+                .folders()
+                .create(&models::CreateFolderRequestContent {
+                    folder: models::FolderParams {
+                        name: string_param(body, "name"),
+                    },
+                })
+                .await?,
+        ),
         "CreateCollection" => json(
             client
                 .collections()
@@ -1403,6 +1413,7 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
         | "CreateTopicCollecting"
         | "CreateClip"
         | "CreateCollection"
+        | "CreateFolder"
         | "UpdateSnippet"
         | "DeleteSnippet"
         | "DeleteTopicCollecting"

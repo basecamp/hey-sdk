@@ -1640,11 +1640,6 @@
     "reason": "phase-2: folder management"
   },
   {
-    "method": "POST",
-    "path": "/folders",
-    "reason": "phase-2: folder management"
-  },
-  {
     "method": "GET",
     "path": "/folders/{folder_id}/attachments",
     "reason": "phase-2: folder management"

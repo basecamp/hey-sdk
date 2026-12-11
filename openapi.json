@@ -9035,6 +9035,93 @@
         "x-hey-untrusted-content": true
       }
     },
+    "/folders": {
+      "post": {
+        "description": "Create a folder (label) on its own, with no postings filed in it. A name that's already a\nlabel answers that label (200) rather than making a second; a new one answers 201. Both\nreturn the label.",
+        "operationId": "CreateFolder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFolderRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "CreateFolder 201 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateFolderResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "UnprocessableEntityError 422 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Folders"
+        ],
+        "x-hey-destructive": false,
+        "x-hey-open-world": false,
+        "x-hey-untrusted-content": false,
+        "parameters": [
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ]
+      }
+    },
     "/folders/{folderId}": {
       "get": {
         "description": "Get a folder (label) and the postings filed in it",
@@ -21193,6 +21280,21 @@
           "posting_ids"
         ]
       },
+      "CreateFolderRequestContent": {
+        "type": "object",
+        "description": "Wire format: {folder: {name}}",
+        "properties": {
+          "folder": {
+            "$ref": "#/components/schemas/FolderParams"
+          }
+        },
+        "required": [
+          "folder"
+        ]
+      },
+      "CreateFolderResponseContent": {
+        "$ref": "#/components/schemas/Folder"
+      },
       "CreateHabitResponseContent": {
         "$ref": "#/components/schemas/Recording"
       },
@@ -21790,6 +21892,17 @@
         },
         "required": [
           "id"
+        ]
+      },
+      "FolderParams": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "FolderPayload": {

@@ -3606,6 +3606,58 @@ func TestCollectionsService_CreateWithoutTheCollection(t *testing.T) {
 	}
 }
 
+func TestFoldersService_Create(t *testing.T) {
+	var body string
+	client := newRequestTestClient(t, "POST", "/folders.json", func(t *testing.T, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		body = string(raw)
+	}, 201, `{"id":31,"name":"Receipts","app_url":"https://app.hey.com/folders/31"}`)
+
+	folder, err := client.Folders().Create(context.Background(), "Receipts")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if body != `{"folder":{"name":"Receipts"}}` {
+		t.Errorf("unexpected body %s", body)
+	}
+	if folder.Id != 31 || folder.Name != "Receipts" {
+		t.Errorf("unexpected folder %+v", folder)
+	}
+}
+
+func TestFoldersService_CreateWithANameThatsTaken(t *testing.T) {
+	client := newRequestTestClient(t, "POST", "/folders.json", nil, 200, `{"id":7,"name":"Important"}`)
+
+	folder, err := client.Folders().Create(context.Background(), "Important")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if folder.Id != 7 || folder.Name != "Important" {
+		t.Errorf("unexpected folder %+v", folder)
+	}
+}
+
+func TestFoldersService_CreateRefused(t *testing.T) {
+	client := newRequestTestClient(t, "POST", "/folders.json", nil, 422, `{"errors":["The label’s name is too long"]}`)
+
+	if _, err := client.Folders().Create(context.Background(), strings.Repeat("a", 194)); err == nil {
+		t.Fatal("expected HEY's refusal to be an error")
+	}
+}
+
+func TestFoldersService_CreateWithoutTheFolder(t *testing.T) {
+	for _, answer := range []struct {
+		status int
+		body   string
+	}{{204, ""}, {201, "{}"}, {201, "null"}, {200, "{}"}} {
+		client := newRequestTestClient(t, "POST", "/folders.json", nil, answer.status, answer.body)
+
+		if _, err := client.Folders().Create(context.Background(), "Receipts"); err == nil {
+			t.Errorf("expected an error when HEY answers %d %q without the label", answer.status, answer.body)
+		}
+	}
+}
+
 func TestCollectionsService_Delete(t *testing.T) {
 	client := newRequestTestClient(t, "DELETE", "/collections/%s.json", nil, 204, "")
 	if err := client.Collections().Delete(context.Background(), 55); err != nil {

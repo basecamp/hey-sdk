@@ -2034,6 +2034,15 @@ pub struct CreateFolderForPostingsRequestContent {
     pub folder: FolderPayload,
 }
 
+/// Wire format: {folder: {name}}
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateFolderRequestContent {
+    #[serde(default)]
+    pub folder: FolderParams,
+}
+
+pub type CreateFolderResponseContent = Folder;
+
 pub type CreateHabitResponseContent = Recording;
 
 /// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: "..."}}}
@@ -2432,6 +2441,15 @@ pub struct Folder {
     pub updated_at: Option<DateTime>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FolderParams {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub name: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

@@ -2426,6 +2426,15 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "CreateFolder": {
+    "method": "POST",
+    "path": "/folders",
+    "parameters": [],
+    "bodyRequired": true,
+    "safe": false,
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetFolder": {
     "method": "GET",
     "path": "/folders/{folderId}",
@@ -5657,6 +5666,13 @@ export class GeneratedOperations {
   /** Get The Feed */
   getFeedbox(input: OperationInput<"GetFeedbox"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetFeedbox">> {
     return this.transport.execute("GetFeedbox", input, options);
+  }
+
+  /** Create a folder (label) on its own, with no postings filed in it. A name that's already a
+   * label answers that label (200) rather than making a second; a new one answers 201. Both
+   * return the label. */
+  createFolder(input: OperationInput<"CreateFolder">, options?: RequestOptions): Promise<OperationResponse<"CreateFolder">> {
+    return this.transport.execute("CreateFolder", input, options);
   }
 
   /** Get a folder (label) and the postings filed in it */

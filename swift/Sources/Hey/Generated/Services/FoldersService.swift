@@ -11,6 +11,18 @@ public struct GetFolderOptions: Sendable, Equatable {
 
 /// Service for Folders operations.
 public final class FoldersService: BaseService, @unchecked Sendable {
+    /// Create a folder (label) on its own, with no postings filed in it. A name that's already a
+    /// label answers that label (200) rather than making a second; a new one answers 201. Both
+    /// return the label.
+    ///
+    /// - Parameters:
+    ///   - body: Request body
+    public func create(body: CreateFolderRequestContent) async throws -> CreateFolderResponseContent {
+        var operation = try client.operation(Routes.createFolder, [])
+        try operation.json(body)
+        return try await client.send(operation)
+    }
+
     /// Get a folder (label) and the postings filed in it
     ///
     /// - Parameters:

@@ -271,6 +271,20 @@
       "operation": "DeleteExtenzion"
     }
   ],
+  "folders.json": [
+    {
+      "name": "CreateFolder uses /folders and answers the new label",
+      "operation": "CreateFolder"
+    },
+    {
+      "name": "CreateFolder with a name that's taken answers the existing label",
+      "operation": "CreateFolder"
+    },
+    {
+      "name": "CreateFolder past the label limit is a validation error",
+      "operation": "CreateFolder"
+    }
+  ],
   "form-success.json": [
     {
       "name": "UndoBulkReplySend succeeds on its redirect to /bulk_replies/77",

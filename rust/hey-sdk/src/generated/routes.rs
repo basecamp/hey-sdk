@@ -507,6 +507,30 @@ pub static CREATE_DIRECT_UPLOAD: Route = Route {
     },
 };
 
+pub static CREATE_FOLDER: Route = Route {
+    id: "CreateFolder",
+    service: "Folders",
+    method: Method::POST,
+    path: "/folders",
+    pattern: "/folders",
+    resource: "Folders",
+    resource_type: "folder",
+    params: &[],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static CREATE_FOLDER_FOR_POSTINGS: Route = Route {
     id: "CreateFolderForPostings",
     service: "Postings",
@@ -5431,6 +5455,7 @@ pub static ROUTES: &[&Route] = &[
     &CREATE_CONTACT,
     &CREATE_CONTACT_GROUP,
     &CREATE_DIRECT_UPLOAD,
+    &CREATE_FOLDER,
     &CREATE_FOLDER_FOR_POSTINGS,
     &CREATE_HABIT,
     &CREATE_MESSAGE,

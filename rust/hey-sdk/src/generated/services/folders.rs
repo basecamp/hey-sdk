@@ -28,6 +28,18 @@ impl<'a> Folders<'a> {
         self.client
     }
 
+    /// Create a folder (label) on its own, with no postings filed in it. A name that's already a
+    /// label answers that label (200) rather than making a second; a new one answers 201. Both
+    /// return the label.
+    pub async fn create(
+        &self,
+        body: &CreateFolderRequestContent,
+    ) -> Result<CreateFolderResponseContent, Error> {
+        let mut operation = self.client.operation(&routes::CREATE_FOLDER, &[]);
+        operation.json(body)?;
+        self.client.send(operation).await
+    }
+
     /// Get a folder (label) and the postings filed in it
     pub async fn get(
         &self,
