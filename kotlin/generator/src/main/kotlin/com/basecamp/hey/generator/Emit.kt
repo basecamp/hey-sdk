@@ -143,6 +143,7 @@ fun kotlinType(kind: FieldType): String = when (kind) {
     FieldType.Bool -> "Boolean"
     FieldType.Int32 -> "Int"
     FieldType.Int64 -> "Long"
+    FieldType.Float64 -> "Double"
     FieldType.Json -> "JsonElement"
     is FieldType.Named -> kind.name
     is FieldType.ListOf -> "List<${kotlinType(kind.inner)}>"

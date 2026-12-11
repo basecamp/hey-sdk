@@ -42,6 +42,9 @@ const (
 	CodeValidation = "validation"
 	CodeAmbiguous  = "ambiguous"
 	CodeConflict   = "conflict"
+	// CodeSudoRequired is a 403 {"error": "sudo_required"}: the page is behind sudo and the
+	// session is out of it. IdentityService.CreateSudoSession opens it.
+	CodeSudoRequired = "sudo_required"
 )
 
 // Exit codes for CLI tools.
@@ -140,7 +143,7 @@ func ExitCodeFor(code string) int {
 		return ExitNotFound
 	case CodeAuth:
 		return ExitAuth
-	case CodeForbidden:
+	case CodeForbidden, CodeSudoRequired:
 		return ExitForbidden
 	case CodeRateLimit:
 		return ExitRateLimit

@@ -42,6 +42,7 @@ func TestOnlyTheTokenOperationsAreUnsignedOrFollowNoRedirect(t *testing.T) {
 		"CreateMessage",
 		"CreateReply",
 		"CreateSnippet",
+		"CreateSudoSession",
 		"CreateToken",
 		"CreateTopicCollecting",
 		"CreateWorkflow",

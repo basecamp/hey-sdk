@@ -46,6 +46,20 @@ impl<'a> Identity<'a> {
         self.client
     }
 
+    /// Enter sudo with the person's password, which a 403 {"error": "sudo_required"} asks for;
+    /// it answers 204, and the refused call is made again. A wrong password is a 422
+    /// {"error": "invalid_password"}, a right one that has been breached a 422
+    /// {"error": "password_change_required"} with no sudo, and too many tries a 429
+    /// {"error": "rate_limited"}. Never retried: each try counts against the limit.
+    pub async fn create_sudo_session(
+        &self,
+        body: &CreateSudoSessionRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self.client.operation(&routes::CREATE_SUDO_SESSION, &[]);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
     /// Stop redelivering a sender's mail. Returns no content.
     pub async fn delete_inbound_redelivery(&self, inbound_redelivery_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(

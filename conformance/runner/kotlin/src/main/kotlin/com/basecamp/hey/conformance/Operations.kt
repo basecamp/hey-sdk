@@ -41,6 +41,7 @@ import com.basecamp.hey.generated.models.CreateFolderForPostingsRequestContent
 import com.basecamp.hey.generated.models.CreateMessageRequestContent
 import com.basecamp.hey.generated.models.CreateReplyRequestContent
 import com.basecamp.hey.generated.models.CreateTokenRequestContent
+import com.basecamp.hey.generated.models.CreateSudoSessionRequestContent
 import com.basecamp.hey.generated.models.CreateTopicCommentRequestContent
 import com.basecamp.hey.generated.models.DirectUploadBlob
 import com.basecamp.hey.generated.models.FilePostingsRequestContent
@@ -501,6 +502,16 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             client.identity.joinSpamCorps()
             Outcome.Unit
         }
+        "GetAccountBilling" -> asJson(client.accounts.getBilling(path.int64("accountId")))
+        "GetAccountInvoice" -> asJson(client.accounts.getInvoice(path.int64("accountId"), path.int64("invoiceId")))
+        "CreateAccountCancellation" -> {
+            client.accounts.createCancellation(path.int64("accountId"))
+            Outcome.Unit
+        }
+        "CreateSudoSession" -> {
+            client.identity.createSudoSession(CreateSudoSessionRequestContent(SensitiveString(body.string("password"))))
+            Outcome.Unit
+        }
         "LeaveSpamCorps" -> {
             client.identity.leaveSpamCorps()
             Outcome.Unit
@@ -654,7 +665,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
     val body = case.requestBody
     return when (case.operation) {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "DeleteMessage", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow",
+        "DeleteMessage", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow",
         "CreateSnippet", "CreateTopicCollecting", "CreateClip",
         "CreateCollection", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip" -> executeOperation(client, case)
         // The restore convenience answers the thread; Go's answers nothing, so the cases read

@@ -5,6 +5,7 @@ package com.basecamp.hey.generated.services
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
 import com.basecamp.hey.generated.Routes
+import com.basecamp.hey.generated.models.CreateSudoSessionRequestContent
 import com.basecamp.hey.generated.models.GetAutoResponderResponseContent
 import com.basecamp.hey.generated.models.GetIdentityResponseContent
 import com.basecamp.hey.generated.models.GetNavigationResponseContent
@@ -50,6 +51,20 @@ data class ListRecyclablesOptions(
  * @generated from OpenAPI spec — do not edit directly
  */
 open class IdentityService(client: HeyClient) : BaseService(client) {
+    /**
+     * Enter sudo with the person's password, which a 403 {"error": "sudo_required"} asks for;
+     * it answers 204, and the refused call is made again. A wrong password is a 422
+     * {"error": "invalid_password"}, a right one that has been breached a 422
+     * {"error": "password_change_required"} with no sudo, and too many tries a 429
+     * {"error": "rate_limited"}. Never retried: each try counts against the limit.
+     * @param body Request body
+     */
+    suspend fun createSudoSession(body: CreateSudoSessionRequestContent): Unit {
+        val operation = client.operation(Routes.CREATE_SUDO_SESSION, listOf())
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
     /**
      * Stop redelivering a sender's mail. Returns no content.
      * @param inboundRedeliveryId The inbound redelivery ID

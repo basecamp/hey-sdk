@@ -167,6 +167,18 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "CreateAccountCancellation": {
+      "destructive": true,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "CreateBoxDesignation": {
       "destructive": false,
       "idempotent": false,
@@ -423,6 +435,18 @@
           429,
           503
         ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "CreateSudoSession": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": true,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1046,6 +1070,42 @@
         "backoff": "exponential",
         "base_delay_ms": 1000,
         "max": 2,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "GetAccountBilling": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
+    "GetAccountInvoice": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
         "retry_on": [
           429,
           503

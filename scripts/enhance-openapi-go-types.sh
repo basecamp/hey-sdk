@@ -230,17 +230,28 @@ jq '
 
 # A @heyNullable member that names another schema reaches the document as a bare $ref:
 # Smithy drops the member's extension along with its other member traits. The model says
-# which members they are, so each gets x-hey-nullable back here.
+# which members they are, so each gets x-hey-nullable back here. An operation's output
+# structure is its <Operation>ResponseContent in the document, so its members are found there.
 MODEL_FILE="$(dirname "$0")/../spec/build/smithy/source/model/model.json"
 jq --slurpfile model "$MODEL_FILE" '
-  [ $model[0].shapes | to_entries[] | select(.value.type == "structure")
-    | (.key | split("#")[1]) as $schema
+  ( [ $model[0].shapes | to_entries[] | select(.value.type == "operation" and .value.output != null)
+      | { key: .value.output.target, value: ((.key | split("#")[1]) + "ResponseContent") } ]
+    | from_entries ) as $outputs
+  | [ $model[0].shapes | to_entries[] | select(.value.type == "structure")
+    | ($outputs[.key] // (.key | split("#")[1])) as $schema
     | .value.members // {} | to_entries[]
     | select(.value.traits["hey.traits#heyNullable"] != null)
     | [$schema, .key] ] as $nullable
   | reduce $nullable[] as [$schema, $member] (.;
       if .components.schemas[$schema].properties[$member] then
         .components.schemas[$schema].properties[$member]["x-hey-nullable"] //= {}
+        # Pass 1 ran before this mark was back, so a null object is asked for as a pointer
+        # here, or Go reads it as a zero struct. A null enum keeps its value type: its empty
+        # string already says unknown.
+        | (.components.schemas[$schema].properties[$member]["$ref"] // "" | ltrimstr("#/components/schemas/")) as $target
+        | if $target != "" and .components.schemas[$target].type == "object" then
+            .components.schemas[$schema].properties[$member]["x-go-type-skip-optional-pointer"] = false
+          else . end
       else . end
     )
 ' "$OPENAPI_FILE" > "${OPENAPI_FILE}.tmp" && mv "${OPENAPI_FILE}.tmp" "$OPENAPI_FILE"

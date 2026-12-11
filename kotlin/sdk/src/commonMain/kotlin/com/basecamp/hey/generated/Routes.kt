@@ -198,6 +198,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `POST /accounts/{accountId}/cancellation.json` */
+    val CREATE_ACCOUNT_CANCELLATION: Route = Route(
+        id = "CreateAccountCancellation",
+        service = "Accounts",
+        method = Method.POST,
+        path = "/accounts/{accountId}/cancellation.json",
+        pattern = "/accounts/{accountId}/cancellation",
+        resource = "Accounts",
+        resourceType = "cancellation",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+    )
+
     /** `POST /boxes/{boxId}/designations.json` */
     val CREATE_BOX_DESIGNATION: Route = Route(
         id = "CreateBoxDesignation",
@@ -496,6 +517,26 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `POST /sessions/sudo.json` */
+    val CREATE_SUDO_SESSION: Route = Route(
+        id = "CreateSudoSession",
+        service = "Identity",
+        method = Method.POST,
+        path = "/sessions/sudo.json",
+        pattern = "/sessions/sudo",
+        resource = "Identity",
+        resourceType = "sudo_session",
+        params = emptyList(),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
     )
 
     /** `POST /calendar/time_tracks.json` */
@@ -1264,6 +1305,49 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /accounts/{accountId}/billing.json` */
+    val GET_ACCOUNT_BILLING: Route = Route(
+        id = "GetAccountBilling",
+        service = "Accounts",
+        method = Method.GET,
+        path = "/accounts/{accountId}/billing.json",
+        pattern = "/accounts/{accountId}/billing",
+        resource = "Accounts",
+        resourceType = "billing",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /accounts/{accountId}/invoices/{invoiceId}` */
+    val GET_ACCOUNT_INVOICE: Route = Route(
+        id = "GetAccountInvoice",
+        service = "Accounts",
+        method = Method.GET,
+        path = "/accounts/{accountId}/invoices/{invoiceId}",
+        pattern = "/accounts/{accountId}/invoices/{invoiceId}",
+        resource = "Accounts",
+        resourceType = "invoice",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("invoiceId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
     /** `GET /advanced_search_filters.json` */
@@ -3977,6 +4061,7 @@ object Routes {
         CLEAR_WORKFLOW_STAGE,
         COMPLETE_CALENDAR_TODO,
         COMPLETE_HABIT,
+        CREATE_ACCOUNT_CANCELLATION,
         CREATE_BOX_DESIGNATION,
         CREATE_BOX_GROUP,
         CREATE_BULK_REPLY,
@@ -3992,6 +4077,7 @@ object Routes {
         CREATE_REPLY,
         CREATE_SNIPPET,
         CREATE_STICKY,
+        CREATE_SUDO_SESSION,
         CREATE_TIME_TRACK,
         CREATE_TOKEN,
         CREATE_TOPIC_COLLECTING,
@@ -4028,6 +4114,8 @@ object Routes {
         EMPTY_TRASH,
         ENABLE_NOTIFICATION_BELL,
         FILE_POSTINGS,
+        GET_ACCOUNT_BILLING,
+        GET_ACCOUNT_INVOICE,
         GET_ADVANCED_SEARCH_FILTERS,
         GET_ASIDEBOX,
         GET_AUTO_RESPONDER,

@@ -1590,6 +1590,14 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.EmptySpam(ctx)
 	case "JoinSpamCorps":
 		return client.JoinSpamCorps(ctx)
+	case "GetAccountBilling":
+		return client.GetAccountBilling(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "GetAccountInvoice":
+		return client.GetAccountInvoice(ctx, getInt64Param(tc.PathParams, "accountId"), getInt64Param(tc.PathParams, "invoiceId"))
+	case "CreateAccountCancellation":
+		return client.CreateAccountCancellation(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "CreateSudoSession":
+		return client.CreateSudoSession(ctx, generated.CreateSudoSessionJSONRequestBody{Password: getStringParam(tc.RequestBody, "password")})
 	case "LeaveSpamCorps":
 		return client.LeaveSpamCorps(ctx)
 	case "MoveTopic":
@@ -1810,6 +1818,8 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 	switch tc.Operation {
 	case "DeleteMessage":
 		return nil, client.Messages().Delete(ctx, getInt64Param(tc.PathParams, "messageId"))
+	case "GetAccountInvoice":
+		return client.Accounts().GetInvoiceURL(ctx, getInt64Param(tc.PathParams, "accountId"), getInt64Param(tc.PathParams, "invoiceId"))
 	case "RenameTopic":
 		return nil, client.Topics().Rename(ctx, getInt64Param(tc.PathParams, "topicId"), getStringParam(tc.RequestBody, "name"))
 	case "DeleteCollection":

@@ -115,6 +115,69 @@ func (e AutoResponderAudience) Valid() bool {
 	}
 }
 
+// Defines values for BillingClose.
+const (
+	BillingCloseCancellation BillingClose = "cancellation"
+	BillingCloseRenewal      BillingClose = "renewal"
+)
+
+// Valid indicates whether the value is a known member of the BillingClose enum.
+func (e BillingClose) Valid() bool {
+	switch e {
+	case BillingCloseCancellation:
+		return true
+	case BillingCloseRenewal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BillingFrequency.
+const (
+	BillingFrequencyMonthly BillingFrequency = "monthly"
+	BillingFrequencyYearly  BillingFrequency = "yearly"
+)
+
+// Valid indicates whether the value is a known member of the BillingFrequency enum.
+func (e BillingFrequency) Valid() bool {
+	switch e {
+	case BillingFrequencyMonthly:
+		return true
+	case BillingFrequencyYearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BillingState.
+const (
+	BillingStateComped          BillingState = "comped"
+	BillingStateFamilyDependent BillingState = "family_dependent"
+	BillingStatePaid            BillingState = "paid"
+	BillingStateRenewalCanceled BillingState = "renewal_canceled"
+	BillingStateTrial           BillingState = "trial"
+)
+
+// Valid indicates whether the value is a known member of the BillingState enum.
+func (e BillingState) Valid() bool {
+	switch e {
+	case BillingStateComped:
+		return true
+	case BillingStateFamilyDependent:
+		return true
+	case BillingStatePaid:
+		return true
+	case BillingStateRenewalCanceled:
+		return true
+	case BillingStateTrial:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarKind.
 const (
 	CalendarKindMaybe  CalendarKind = "maybe"
@@ -334,6 +397,85 @@ type AutoRespondersResponse struct {
 // BadRequestErrorResponseContent defines model for BadRequestErrorResponseContent.
 type BadRequestErrorResponseContent struct {
 	Message string `json:"message"`
+}
+
+// BillingAccount defines model for BillingAccount.
+type BillingAccount struct {
+	Id   int64  `json:"id"`
+	Name string `json:"name"`
+
+	// Purpose What an account is for (haystack app/models/account.rb, `enum :purpose`). HEY
+	// writes "work" for a "domains" account until the apps read "domains"
+	// (app/views/accounts/_account.json.jbuilder), so all three can arrive.
+	Purpose AccountPurpose `json:"purpose"`
+}
+
+// BillingClose Where the billing page's close link goes (haystack app/views/accounts/billing/show.json.jbuilder,
+// `close`): "cancellation", closed on the web, or "renewal", a running renewal to cancel first.
+type BillingClose string
+
+// BillingCreditCard defines model for BillingCreditCard.
+type BillingCreditCard struct {
+	Brand string `json:"brand"`
+
+	// Expires "MM/YY". Null when the billing system has no date for the card.
+	Expires *string `json:"expires,omitempty"`
+	Last4   string  `json:"last4"`
+}
+
+// BillingFamily defines model for BillingFamily.
+type BillingFamily struct {
+	// CanSwitch Whether the account may switch to organizing one.
+	CanSwitch bool `json:"can_switch"`
+
+	// Organizer Whether the account organizes a HEY for Families plan.
+	Organizer         bool                      `json:"organizer"`
+	OrganizingAccount *BillingOrganizingAccount `json:"organizing_account,omitempty"`
+}
+
+// BillingFrequency How often a subscription renews (haystack lib/queenbee/subscriptions.rb, `frequency`).
+type BillingFrequency string
+
+// BillingInvoice defines model for BillingInvoice.
+type BillingInvoice struct {
+	// CreatedOn A calendar day, RFC 3339 full-date (`YYYY-MM-DD`), with no time or zone.
+	CreatedOn types.Date `json:"created_on"`
+
+	// Id What GetAccountInvoice is asked with.
+	Id int64 `json:"id"`
+}
+
+// BillingOrganizingAccount defines model for BillingOrganizingAccount.
+type BillingOrganizingAccount struct {
+	EmailAddress string `json:"email_address"`
+	Name         string `json:"name"`
+}
+
+// BillingState What the billing page shows an account as (haystack app/helpers/accounts/billing_helper.rb,
+// `billing_state`).
+type BillingState string
+
+// BillingSubscription defines model for BillingSubscription.
+type BillingSubscription struct {
+	Free      bool             `json:"free"`
+	Frequency BillingFrequency `json:"frequency,omitempty"`
+	Name      string           `json:"name"`
+	Premium   bool             `json:"premium"`
+
+	// Price Dollars.
+	Price float64 `json:"price"`
+}
+
+// BillingUrls Absolute web addresses of haystack's pages, for what is changed on the web.
+type BillingUrls struct {
+	CreditCard string `json:"credit_card"`
+	Families   string `json:"families"`
+
+	// FamilyMembership A family dependent's membership page; null otherwise.
+	FamilyMembership *string `json:"family_membership,omitempty"`
+
+	// Renewal The renewal's edit page, or its new page where there is no renewal to edit.
+	Renewal string `json:"renewal"`
 }
 
 // Box Box — a HEY mailbox
@@ -963,6 +1105,11 @@ type CreateSnippetResponseContent = Snippet
 // CreateStickyResponseContent Sticky — a note on the stickies board
 type CreateStickyResponseContent = Sticky
 
+// CreateSudoSessionRequestContent defines model for CreateSudoSessionRequestContent.
+type CreateSudoSessionRequestContent struct {
+	Password string `json:"password"`
+}
+
 // CreateTimeTrackResponseContent Recording — polymorphic by `type`, with direct and namespaced calendar wire values
 type CreateTimeTrackResponseContent = Recording
 
@@ -1194,6 +1341,40 @@ type FolderWithPostings struct {
 // ForbiddenErrorResponseContent defines model for ForbiddenErrorResponseContent.
 type ForbiddenErrorResponseContent struct {
 	Message string `json:"message"`
+}
+
+// GetAccountBillingResponseContent defines model for GetAccountBillingResponseContent.
+type GetAccountBillingResponseContent struct {
+	Account BillingAccount `json:"account"`
+
+	// Close Where the billing page's close link goes (haystack app/views/accounts/billing/show.json.jbuilder,
+	// `close`): "cancellation", closed on the web, or "renewal", a running renewal to cancel first.
+	Close      BillingClose       `json:"close"`
+	CreditCard *BillingCreditCard `json:"credit_card,omitempty"`
+	Family     BillingFamily      `json:"family"`
+	Invoices   []BillingInvoice   `json:"invoices"`
+
+	// Price The account's own price in dollars, a domains account's total; null for a home account.
+	Price *float64 `json:"price,omitempty"`
+
+	// RenewsOn The next renewal; a trial's end; when a canceled renewal closes the account.
+	// Null for a comped account and a family dependent.
+	RenewsOn *types.Date `json:"renews_on,omitempty,omitzero"`
+
+	// State What the billing page shows an account as (haystack app/helpers/accounts/billing_helper.rb,
+	// `billing_state`).
+	State        BillingState         `json:"state"`
+	Subscription *BillingSubscription `json:"subscription,omitempty"`
+
+	// Urls Absolute web addresses of haystack's pages, for what is changed on the web.
+	Urls       BillingUrls `json:"urls"`
+	UsersCount int32       `json:"users_count"`
+}
+
+// GetAccountInvoiceResponseContent defines model for GetAccountInvoiceResponseContent.
+type GetAccountInvoiceResponseContent struct {
+	// Url Signed: whoever holds it reads the invoice.
+	Url string `json:"url"`
 }
 
 // GetAdvancedSearchFiltersResponseContent AdvancedSearchFilters — the options the advanced search refine form offers
@@ -2308,6 +2489,34 @@ type StickyRequestContent struct {
 	Sticky StickyPayload `json:"sticky"`
 }
 
+// SudoForbiddenErrorResponseContent A 403 from a page behind sudo. Out of sudo, a client acting in a session of its own reads
+// {"error": "sudo_required", "sudo_url": "..."}: CreateSudoSession with the person's password
+// opens sudo, and the call is made again. Anyone else (not the account's owner, or a client on
+// the browser's session) gets a bare 403 with no body.
+type SudoForbiddenErrorResponseContent struct {
+	// Error "sudo_required" when the password is what's missing.
+	Error string `json:"error,omitempty"`
+
+	// SudoUrl HEY web's sudo page, for a client that sends the person there instead.
+	SudoUrl string `json:"sudo_url,omitempty"`
+}
+
+// SudoPasswordRefusedErrorResponseContent A password sudo refused: 422 {"error": "invalid_password"} for a wrong one, or
+// {"error": "password_change_required"} for a right one that has been breached, which
+// enters no sudo until the password is changed (haystack
+// app/controllers/sessions/sudo_controller.rb). A string, not an enum: an error whose one
+// member names another shape is unwrapped to that shape, and the reason has to stay in its
+// object.
+type SudoPasswordRefusedErrorResponseContent struct {
+	Error string `json:"error"`
+}
+
+// SudoRateLimitedErrorResponseContent Too many wrong passwords: 429 {"error": "rate_limited"}. Not retried: every try counts
+// against the limit.
+type SudoRateLimitedErrorResponseContent struct {
+	Error string `json:"error"`
+}
+
 // TimeFormat How an identity reads clock times (haystack
 // app/models/identity/preference/time_formats.rb, `enum :time_format`).
 type TimeFormat string
@@ -3180,6 +3389,9 @@ type MarkPostingsUnseenJSONRequestBody = MarkPostingsRequestContent
 // CreateDirectUploadJSONRequestBody defines body for CreateDirectUpload for application/json ContentType.
 type CreateDirectUploadJSONRequestBody = CreateDirectUploadRequestContent
 
+// CreateSudoSessionJSONRequestBody defines body for CreateSudoSession for application/json ContentType.
+type CreateSudoSessionJSONRequestBody = CreateSudoSessionRequestContent
+
 // CreateSnippetJSONRequestBody defines body for CreateSnippet for application/json ContentType.
 type CreateSnippetJSONRequestBody = CreateSnippetRequestContent
 
@@ -3285,9 +3497,11 @@ type RetryPolicy struct {
 // operationRetryPolicies is each operation's policy as the API contract declares it,
 // before the client's RetryConfig has its say.
 var operationRetryPolicies = map[string]RetryPolicy{
+	"GetAccountBilling":             {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetCatchall":                   {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ToggleCatchall":                {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteExtenzion":               {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"GetAccountInvoice":             {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"AdvancedSearch":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetAdvancedSearchFilters":      {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListAddressableContacts":       {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -3889,6 +4103,12 @@ func (c *Client) nextDelay(delay time.Duration) time.Duration {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+	// GetAccountBilling request
+	GetAccountBilling(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAccountCancellation request
+	CreateAccountCancellation(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetCatchall request
 	GetCatchall(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -3897,6 +4117,9 @@ type ClientInterface interface {
 
 	// DeleteExtenzion request
 	DeleteExtenzion(ctx context.Context, accountId int64, extenzionId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAccountInvoice request
+	GetAccountInvoice(ctx context.Context, accountId int64, invoiceId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AdvancedSearch request
 	AdvancedSearch(ctx context.Context, params *AdvancedSearchParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4426,6 +4649,11 @@ type ClientInterface interface {
 	// GetLaterbox request
 	GetLaterbox(ctx context.Context, params *GetLaterboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateSudoSessionWithBody request with any body
+	CreateSudoSessionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateSudoSession(ctx context.Context, body CreateSudoSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAsidebox request
 	GetAsidebox(ctx context.Context, params *GetAsideboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4597,6 +4825,22 @@ type ClientInterface interface {
 	ClearWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
+// GetAccountBilling is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetAccountBilling(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetAccountBillingRequest(c.Server, accountId)
+	}, true, "GetAccountBilling", reqEditors...)
+}
+
+// CreateAccountCancellation executes the CreateAccountCancellation operation.
+
+func (c *Client) CreateAccountCancellation(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewCreateAccountCancellationRequest(c.Server, accountId)
+	}, false, "CreateAccountCancellation", reqEditors...)
+}
+
 // GetCatchall is marked as idempotent and will be retried on transient failures.
 
 func (c *Client) GetCatchall(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4619,6 +4863,14 @@ func (c *Client) DeleteExtenzion(ctx context.Context, accountId int64, extenzion
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteExtenzionRequest(c.Server, accountId, extenzionId)
 	}, true, "DeleteExtenzion", reqEditors...)
+}
+
+// GetAccountInvoice is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetAccountInvoice(ctx context.Context, accountId int64, invoiceId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetAccountInvoiceRequest(c.Server, accountId, invoiceId)
+	}, true, "GetAccountInvoice", reqEditors...)
 }
 
 // AdvancedSearch is marked as idempotent and will be retried on transient failures.
@@ -6301,6 +6553,25 @@ func (c *Client) GetLaterbox(ctx context.Context, params *GetLaterboxParams, req
 	}, true, "GetLaterbox", reqEditors...)
 }
 
+// CreateSudoSessionWithBody executes the CreateSudoSession operation.
+
+func (c *Client) CreateSudoSessionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewCreateSudoSessionRequestWithBody(c.Server, contentType, body)
+	}, false, "CreateSudoSession", reqEditors...)
+}
+
+func (c *Client) CreateSudoSession(ctx context.Context, body CreateSudoSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewCreateSudoSessionRequest(c.Server, body)
+	}, false, "CreateSudoSession", reqEditors...)
+}
+
 // GetAsidebox is marked as idempotent and will be retried on transient failures.
 
 func (c *Client) GetAsidebox(ctx context.Context, params *GetAsideboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -6845,6 +7116,74 @@ func (c *Client) ClearWorkflowStage(ctx context.Context, workflowId int64, stage
 	}, true, "ClearWorkflowStage", reqEditors...)
 }
 
+// NewGetAccountBillingRequest generates requests for GetAccountBilling
+func NewGetAccountBillingRequest(server string, accountId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "accountId", runtime.ParamLocationPath, accountId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/accounts/%s/billing.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateAccountCancellationRequest generates requests for CreateAccountCancellation
+func NewCreateAccountCancellationRequest(server string, accountId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "accountId", runtime.ParamLocationPath, accountId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/accounts/%s/cancellation.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetCatchallRequest generates requests for GetCatchall
 func NewGetCatchallRequest(server string, accountId int64) (*http.Request, error) {
 	var err error
@@ -6947,6 +7286,47 @@ func NewDeleteExtenzionRequest(server string, accountId int64, extenzionId int64
 	}
 
 	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAccountInvoiceRequest generates requests for GetAccountInvoice
+func NewGetAccountInvoiceRequest(server string, accountId int64, invoiceId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "accountId", runtime.ParamLocationPath, accountId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "invoiceId", runtime.ParamLocationPath, invoiceId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/accounts/%s/invoices/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -13290,6 +13670,46 @@ func NewGetLaterboxRequest(server string, params *GetLaterboxParams) (*http.Requ
 	return req, nil
 }
 
+// NewCreateSudoSessionRequest calls the generic CreateSudoSession builder with application/json body
+func NewCreateSudoSessionRequest(server string, body CreateSudoSessionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateSudoSessionRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateSudoSessionRequestWithBody generates requests for CreateSudoSession with any type of body
+func NewCreateSudoSessionRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/sessions/sudo.json")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetAsideboxRequest generates requests for GetAsidebox
 func NewGetAsideboxRequest(server string, params *GetAsideboxParams) (*http.Request, error) {
 	var err error
@@ -15287,9 +15707,12 @@ type OperationMetadata struct {
 // Idempotent is the same judgement the operation's method makes when it decides whether
 // to spend its retry policy or send once.
 var operationMetadata = map[string]OperationMetadata{
+	"GetAccountBilling":             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"CreateAccountCancellation":     {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetCatchall":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ToggleCatchall":                {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteExtenzion":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"GetAccountInvoice":             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"AdvancedSearch":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetAdvancedSearchFilters":      {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListAddressableContacts":       {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -15434,6 +15857,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"GetBundleUnseenPostings":       {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateDirectUpload":            {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetLaterbox":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"CreateSudoSession":             {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"GetAsidebox":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateSnippet":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"ListSnippets":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -16093,6 +16517,25 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetAccountBillingWithResponse performs a GET /accounts/{accountId}/billing.json (the `GetAccountBilling` operationId) request.
+	//
+	// The plan an account is on, as haystack's billing page shows it: the subscription, the
+	// card on file, HEY for Families, the invoices and the web pages a change of any of them is
+	// made on. Account owner, in sudo; Queenbee is asked for the invoices.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetAccountBillingWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*GetAccountBillingResponse, error)
+
+	// CreateAccountCancellationWithResponse performs a POST /accounts/{accountId}/cancellation.json (the `CreateAccountCancellation` operationId) request.
+	//
+	// Close the account, as HEY web's cancellation page does; it answers 204. Account owner, in
+	// sudo. A paid account whose HEY renewal is running is a 409 {"error": "renewal_active"} with
+	// nothing written: that renewal is canceled on the web first, at GetAccountBilling's
+	// urls.renewal. Never retried.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateAccountCancellationWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*CreateAccountCancellationResponse, error)
+
 	// GetCatchallWithResponse performs a GET /accounts/{accountId}/catchall.json (the `GetCatchall` operationId) request.
 	//
 	// Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
@@ -16119,6 +16562,14 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	DeleteExtenzionWithResponse(ctx context.Context, accountId int64, extenzionId int64, reqEditors ...RequestEditorFn) (*DeleteExtenzionResponse, error)
+
+	// GetAccountInvoiceWithResponse performs a GET /accounts/{accountId}/invoices/{invoiceId} (the `GetAccountInvoice` operationId) request.
+	//
+	// Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
+	// Account owner; no sudo.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetAccountInvoiceWithResponse(ctx context.Context, accountId int64, invoiceId int64, reqEditors ...RequestEditorFn) (*GetAccountInvoiceResponse, error)
 
 	// AdvancedSearchWithResponse performs a GET /advanced_search.json (the `AdvancedSearch` operationId) request.
 	//
@@ -17854,6 +18305,28 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	GetLaterboxWithResponse(ctx context.Context, params *GetLaterboxParams, reqEditors ...RequestEditorFn) (*GetLaterboxResponse, error)
 
+	// CreateSudoSessionWithBodyWithResponse performs a POST /sessions/sudo.json (the `CreateSudoSession` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Enter sudo with the person's password, which a 403 {"error": "sudo_required"} asks for;
+	// it answers 204, and the refused call is made again. A wrong password is a 422
+	// {"error": "invalid_password"}, a right one that has been breached a 422
+	// {"error": "password_change_required"} with no sudo, and too many tries a 429
+	// {"error": "rate_limited"}. Never retried: each try counts against the limit.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateSudoSessionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSudoSessionResponse, error)
+
+	// CreateSudoSessionWithResponse performs a POST /sessions/sudo.json (the `CreateSudoSession` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Enter sudo with the person's password, which a 403 {"error": "sudo_required"} asks for;
+	// it answers 204, and the refused call is made again. A wrong password is a 422
+	// {"error": "invalid_password"}, a right one that has been breached a 422
+	// {"error": "password_change_required"} with no sudo, and too many tries a 429
+	// {"error": "rate_limited"}. Never retried: each try counts against the limit.
+	CreateSudoSessionWithResponse(ctx context.Context, body CreateSudoSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSudoSessionResponse, error)
+
 	// GetAsideboxWithResponse performs a GET /set_aside.json (the `GetAsidebox` operationId) request.
 	//
 	// Get the Set Aside box.
@@ -18378,6 +18851,158 @@ type ClientWithResponsesInterface interface {
 	ClearWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*ClearWorkflowStageResponse, error)
 }
 
+type GetAccountBillingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetAccountBillingResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *SudoForbiddenErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAccountBillingResponse) GetJSON200() *GetAccountBillingResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetAccountBillingResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetAccountBillingResponse) GetJSON403() *SudoForbiddenErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetAccountBillingResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetAccountBillingResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetAccountBillingResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAccountBillingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAccountBillingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAccountBillingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAccountBillingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateAccountCancellationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *SudoForbiddenErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ConflictErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateAccountCancellationResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateAccountCancellationResponse) GetJSON403() *SudoForbiddenErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateAccountCancellationResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateAccountCancellationResponse) GetJSON409() *ConflictErrorResponseContent {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CreateAccountCancellationResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateAccountCancellationResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateAccountCancellationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateAccountCancellationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateAccountCancellationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateAccountCancellationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetCatchallResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -18593,6 +19218,82 @@ func (r DeleteExtenzionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteExtenzionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAccountInvoiceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetAccountInvoiceResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAccountInvoiceResponse) GetJSON200() *GetAccountInvoiceResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetAccountInvoiceResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetAccountInvoiceResponse) GetJSON403() *ForbiddenErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetAccountInvoiceResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetAccountInvoiceResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetAccountInvoiceResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAccountInvoiceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAccountInvoiceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAccountInvoiceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAccountInvoiceResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28178,6 +28879,82 @@ func (r GetLaterboxResponse) ContentType() string {
 	return ""
 }
 
+type CreateSudoSessionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *SudoPasswordRefusedErrorResponseContent
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *SudoRateLimitedErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateSudoSessionResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateSudoSessionResponse) GetJSON403() *ForbiddenErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateSudoSessionResponse) GetJSON422() *SudoPasswordRefusedErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateSudoSessionResponse) GetJSON429() *SudoRateLimitedErrorResponseContent {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CreateSudoSessionResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateSudoSessionResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateSudoSessionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateSudoSessionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateSudoSessionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateSudoSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetAsideboxResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31226,6 +32003,37 @@ func (r ClearWorkflowStageResponse) ContentType() string {
 	return ""
 }
 
+// GetAccountBillingWithResponse performs a GET /accounts/{accountId}/billing.json (the `GetAccountBilling` operationId) request.
+//
+// The plan an account is on, as haystack's billing page shows it: the subscription, the
+// card on file, HEY for Families, the invoices and the web pages a change of any of them is
+// made on. Account owner, in sudo; Queenbee is asked for the invoices.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetAccountBillingWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*GetAccountBillingResponse, error) {
+	rsp, err := c.GetAccountBilling(ctx, accountId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAccountBillingResponse(rsp)
+}
+
+// CreateAccountCancellationWithResponse performs a POST /accounts/{accountId}/cancellation.json (the `CreateAccountCancellation` operationId) request.
+//
+// Close the account, as HEY web's cancellation page does; it answers 204. Account owner, in
+// sudo. A paid account whose HEY renewal is running is a 409 {"error": "renewal_active"} with
+// nothing written: that renewal is canceled on the web first, at GetAccountBilling's
+// urls.renewal. Never retried.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateAccountCancellationWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*CreateAccountCancellationResponse, error) {
+	rsp, err := c.CreateAccountCancellation(ctx, accountId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAccountCancellationResponse(rsp)
+}
+
 // GetCatchallWithResponse performs a GET /accounts/{accountId}/catchall.json (the `GetCatchall` operationId) request.
 //
 // Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
@@ -31269,6 +32077,20 @@ func (c *ClientWithResponses) DeleteExtenzionWithResponse(ctx context.Context, a
 		return nil, err
 	}
 	return ParseDeleteExtenzionResponse(rsp)
+}
+
+// GetAccountInvoiceWithResponse performs a GET /accounts/{accountId}/invoices/{invoiceId} (the `GetAccountInvoice` operationId) request.
+//
+// Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
+// Account owner; no sudo.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetAccountInvoiceWithResponse(ctx context.Context, accountId int64, invoiceId int64, reqEditors ...RequestEditorFn) (*GetAccountInvoiceResponse, error) {
+	rsp, err := c.GetAccountInvoice(ctx, accountId, invoiceId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAccountInvoiceResponse(rsp)
 }
 
 // AdvancedSearchWithResponse performs a GET /advanced_search.json (the `AdvancedSearch` operationId) request.
@@ -34157,6 +34979,40 @@ func (c *ClientWithResponses) GetLaterboxWithResponse(ctx context.Context, param
 	return ParseGetLaterboxResponse(rsp)
 }
 
+// CreateSudoSessionWithBodyWithResponse performs a POST /sessions/sudo.json (the `CreateSudoSession` operationId) request,
+// with any type of body and a specified content type.
+//
+// Enter sudo with the person's password, which a 403 {"error": "sudo_required"} asks for;
+// it answers 204, and the refused call is made again. A wrong password is a 422
+// {"error": "invalid_password"}, a right one that has been breached a 422
+// {"error": "password_change_required"} with no sudo, and too many tries a 429
+// {"error": "rate_limited"}. Never retried: each try counts against the limit.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateSudoSessionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSudoSessionResponse, error) {
+	rsp, err := c.CreateSudoSessionWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSudoSessionResponse(rsp)
+}
+
+// CreateSudoSessionWithResponse performs a POST /sessions/sudo.json (the `CreateSudoSession` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Enter sudo with the person's password, which a 403 {"error": "sudo_required"} asks for;
+// it answers 204, and the refused call is made again. A wrong password is a 422
+// {"error": "invalid_password"}, a right one that has been breached a 422
+// {"error": "password_change_required"} with no sudo, and too many tries a 429
+// {"error": "rate_limited"}. Never retried: each try counts against the limit.
+func (c *ClientWithResponses) CreateSudoSessionWithResponse(ctx context.Context, body CreateSudoSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSudoSessionResponse, error) {
+	rsp, err := c.CreateSudoSession(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSudoSessionResponse(rsp)
+}
+
 // GetAsideboxWithResponse performs a GET /set_aside.json (the `GetAsidebox` operationId) request.
 //
 // Get the Set Aside box.
@@ -35052,6 +35908,153 @@ func (c *ClientWithResponses) ClearWorkflowStageWithResponse(ctx context.Context
 	return ParseClearWorkflowStageResponse(rsp)
 }
 
+// ParseGetAccountBillingResponse parses an HTTP response from a GetAccountBillingWithResponse call
+func ParseGetAccountBillingResponse(rsp *http.Response) (*GetAccountBillingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAccountBillingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetAccountBillingResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest GetAccountBillingResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest SudoForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseCreateAccountCancellationResponse parses an HTTP response from a CreateAccountCancellationWithResponse call
+func ParseCreateAccountCancellationResponse(rsp *http.Response) (*CreateAccountCancellationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateAccountCancellationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*CreateAccountCancellationResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest SudoForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+			var dest ConflictErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON409 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
 // ParseGetCatchallResponse parses an HTTP response from a GetCatchallWithResponse call
 func ParseGetCatchallResponse(rsp *http.Response) (*GetCatchallResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -35218,6 +36221,78 @@ func ParseDeleteExtenzionResponse(rsp *http.Response) (*DeleteExtenzionResponse,
 		switch {
 		case rsp.StatusCode == 200:
 			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest ForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseGetAccountInvoiceResponse parses an HTTP response from a GetAccountInvoiceWithResponse call
+func ParseGetAccountInvoiceResponse(rsp *http.Response) (*GetAccountInvoiceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAccountInvoiceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetAccountInvoiceResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest GetAccountInvoiceResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 			var dest UnauthorizedErrorResponseContent
@@ -44497,6 +45572,87 @@ func ParseGetLaterboxResponse(rsp *http.Response) (*GetLaterboxResponse, error) 
 				return nil, err
 			}
 			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseCreateSudoSessionResponse parses an HTTP response from a CreateSudoSessionWithResponse call
+func ParseCreateSudoSessionResponse(rsp *http.Response) (*CreateSudoSessionResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &CreateSudoSessionResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateSudoSessionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*CreateSudoSessionResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest ForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest SudoPasswordRefusedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+			var dest SudoRateLimitedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON429 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent

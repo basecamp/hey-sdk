@@ -14,6 +14,211 @@
     }
   },
   "paths": {
+    "/accounts/{accountId}/billing.json": {
+      "get": {
+        "description": "The plan an account is on, as haystack's billing page shows it: the subscription, the\ncard on file, HEY for Families, the invoices and the web pages a change of any of them is\nmade on. Account owner, in sudo; Queenbee is asked for the invoices.",
+        "operationId": "GetAccountBilling",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GetAccountBilling 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAccountBillingResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SudoForbiddenError 403 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SudoForbiddenErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Accounts"
+        ],
+        "x-hey-resource-route": {
+          "kind": "Billing"
+        },
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
+      }
+    },
+    "/accounts/{accountId}/cancellation.json": {
+      "post": {
+        "description": "Close the account, as HEY web's cancellation page does; it answers 204. Account owner, in\nsudo. A paid account whose HEY renewal is running is a 409 {\"error\": \"renewal_active\"} with\nnothing written: that renewal is canceled on the web first, at GetAccountBilling's\nurls.renewal. Never retried.",
+        "operationId": "CreateAccountCancellation",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "CreateAccountCancellation 204 response"
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SudoForbiddenError 403 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SudoForbiddenErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ConflictError 409 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Accounts"
+        ],
+        "x-hey-destructive": true,
+        "x-hey-open-world": false,
+        "x-hey-untrusted-content": false
+      }
+    },
     "/accounts/{accountId}/catchall.json": {
       "get": {
         "description": "Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the\naccount's owner can read it, and only on an account that can have one (on its own domain)\nor that still has one on; anyone else is refused with a 403.",
@@ -320,6 +525,118 @@
         "x-hey-open-world": false,
         "x-hey-retry": {
           "maxAttempts": 2,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": false
+      }
+    },
+    "/accounts/{accountId}/invoices/{invoiceId}": {
+      "get": {
+        "description": "Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.\nAccount owner; no sudo.",
+        "operationId": "GetAccountInvoice",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GetAccountInvoice 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAccountInvoiceResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ForbiddenError 403 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Accounts"
+        ],
+        "x-hey-retry": {
+          "maxAttempts": 3,
           "baseDelayMs": 1000,
           "backoff": "exponential",
           "retryOn": [
@@ -14196,6 +14513,107 @@
         "x-hey-untrusted-content": true
       }
     },
+    "/sessions/sudo.json": {
+      "post": {
+        "description": "Enter sudo with the person's password, which a 403 {\"error\": \"sudo_required\"} asks for;\nit answers 204, and the refused call is made again. A wrong password is a 422\n{\"error\": \"invalid_password\"}, a right one that has been breached a 422\n{\"error\": \"password_change_required\"} with no sudo, and too many tries a 429\n{\"error\": \"rate_limited\"}. Never retried: each try counts against the limit.",
+        "operationId": "CreateSudoSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSudoSessionRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "CreateSudoSession 204 response"
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ForbiddenError 403 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SudoPasswordRefusedError 422 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SudoPasswordRefusedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "SudoRateLimitedError 429 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SudoRateLimitedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-hey-destructive": false,
+        "x-hey-no-redirect": {},
+        "x-hey-open-world": false,
+        "x-hey-untrusted-content": false,
+        "parameters": [
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ]
+      }
+    },
     "/set_aside.json": {
       "get": {
         "description": "Get the Set Aside box",
@@ -18949,6 +19367,237 @@
           "message"
         ]
       },
+      "BillingAccount": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/AccountPurpose"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "purpose"
+        ]
+      },
+      "BillingClose": {
+        "description": "Where the billing page's close link goes (haystack app/views/accounts/billing/show.json.jbuilder,\n`close`): \"cancellation\", closed on the web, or \"renewal\", a running renewal to cancel first.",
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "cancellation",
+              "renewal"
+            ]
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "x-hey-open-enum": true
+      },
+      "BillingCreditCard": {
+        "type": "object",
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "last4": {
+            "type": "string"
+          },
+          "expires": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "\"MM/YY\". Null when the billing system has no date for the card.",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          }
+        },
+        "required": [
+          "brand",
+          "last4"
+        ]
+      },
+      "BillingFamily": {
+        "type": "object",
+        "properties": {
+          "organizer": {
+            "type": "boolean",
+            "description": "Whether the account organizes a HEY for Families plan."
+          },
+          "can_switch": {
+            "type": "boolean",
+            "description": "Whether the account may switch to organizing one."
+          },
+          "organizing_account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingOrganizingAccount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          }
+        },
+        "required": [
+          "can_switch",
+          "organizer"
+        ]
+      },
+      "BillingFrequency": {
+        "description": "How often a subscription renews (haystack lib/queenbee/subscriptions.rb, `frequency`).",
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "yearly",
+              "monthly"
+            ]
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "x-hey-open-enum": true
+      },
+      "BillingInvoice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "What GetAccountInvoice is asked with.",
+            "format": "int64"
+          },
+          "created_on": {
+            "type": "string",
+            "description": "A calendar day, RFC 3339 full-date (`YYYY-MM-DD`), with no time or zone.",
+            "format": "date",
+            "x-go-type": "types.Date",
+            "x-go-type-import": {
+              "path": "github.com/basecamp/hey-sdk/go/pkg/types"
+            }
+          }
+        },
+        "required": [
+          "created_on",
+          "id"
+        ]
+      },
+      "BillingOrganizingAccount": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email_address": {
+            "type": "string",
+            "x-hey-sensitive": {
+              "category": "pii"
+            }
+          }
+        },
+        "required": [
+          "email_address",
+          "name"
+        ]
+      },
+      "BillingState": {
+        "description": "What the billing page shows an account as (haystack app/helpers/accounts/billing_helper.rb,\n`billing_state`).",
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "comped",
+              "paid",
+              "trial",
+              "renewal_canceled",
+              "family_dependent"
+            ]
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "x-hey-open-enum": true
+      },
+      "BillingSubscription": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number",
+            "description": "Dollars.",
+            "format": "double"
+          },
+          "frequency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingFrequency"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-hey-nullable": {}
+          },
+          "free": {
+            "type": "boolean"
+          },
+          "premium": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "free",
+          "name",
+          "premium",
+          "price"
+        ]
+      },
+      "BillingUrls": {
+        "type": "object",
+        "description": "Absolute web addresses of haystack's pages, for what is changed on the web.",
+        "properties": {
+          "credit_card": {
+            "type": "string"
+          },
+          "renewal": {
+            "type": "string",
+            "description": "The renewal's edit page, or its new page where there is no renewal to edit."
+          },
+          "families": {
+            "type": "string"
+          },
+          "family_membership": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A family dependent's membership page; null otherwise.",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          }
+        },
+        "required": [
+          "credit_card",
+          "families",
+          "renewal"
+        ]
+      },
       "Box": {
         "type": "object",
         "description": "Box — a HEY mailbox",
@@ -20455,6 +21104,20 @@
       "CreateStickyResponseContent": {
         "$ref": "#/components/schemas/Sticky"
       },
+      "CreateSudoSessionRequestContent": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "x-hey-sensitive": {
+              "category": "credential"
+            }
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
       "CreateTimeTrackResponseContent": {
         "$ref": "#/components/schemas/Recording"
       },
@@ -21025,6 +21688,109 @@
         },
         "required": [
           "message"
+        ]
+      },
+      "GetAccountBillingResponseContent": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/BillingAccount"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BillingState"
+          },
+          "subscription": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingSubscription"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "price": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The account's own price in dollars, a domains account's total; null for a home account.",
+            "format": "double",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "users_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "renews_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The next renewal; a trial's end; when a canceled renewal closes the account.\nNull for a comped account and a family dependent.",
+            "format": "date",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false,
+            "x-go-type": "types.Date",
+            "x-go-type-import": {
+              "path": "github.com/basecamp/hey-sdk/go/pkg/types"
+            },
+            "x-omitzero": true
+          },
+          "credit_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingCreditCard"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "family": {
+            "$ref": "#/components/schemas/BillingFamily"
+          },
+          "close": {
+            "$ref": "#/components/schemas/BillingClose"
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingInvoice"
+            }
+          },
+          "urls": {
+            "$ref": "#/components/schemas/BillingUrls"
+          }
+        },
+        "required": [
+          "account",
+          "close",
+          "family",
+          "invoices",
+          "state",
+          "urls",
+          "users_count"
+        ]
+      },
+      "GetAccountInvoiceResponseContent": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Signed: whoever holds it reads the invoice.",
+            "x-hey-sensitive": {
+              "category": "credential"
+            }
+          }
+        },
+        "required": [
+          "url"
         ]
       },
       "GetAdvancedSearchFiltersResponseContent": {
@@ -23438,6 +24204,44 @@
         },
         "required": [
           "sticky"
+        ]
+      },
+      "SudoForbiddenErrorResponseContent": {
+        "type": "object",
+        "description": "A 403 from a page behind sudo. Out of sudo, a client acting in a session of its own reads\n{\"error\": \"sudo_required\", \"sudo_url\": \"...\"}: CreateSudoSession with the person's password\nopens sudo, and the call is made again. Anyone else (not the account's owner, or a client on\nthe browser's session) gets a bare 403 with no body.",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "\"sudo_required\" when the password is what's missing."
+          },
+          "sudo_url": {
+            "type": "string",
+            "description": "HEY web's sudo page, for a client that sends the person there instead."
+          }
+        }
+      },
+      "SudoPasswordRefusedErrorResponseContent": {
+        "type": "object",
+        "description": "A password sudo refused: 422 {\"error\": \"invalid_password\"} for a wrong one, or\n{\"error\": \"password_change_required\"} for a right one that has been breached, which\nenters no sudo until the password is changed (haystack\napp/controllers/sessions/sudo_controller.rb). A string, not an enum: an error whose one\nmember names another shape is unwrapped to that shape, and the reason has to stay in its\nobject.",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "SudoRateLimitedErrorResponseContent": {
+        "type": "object",
+        "description": "Too many wrong passwords: 429 {\"error\": \"rate_limited\"}. Not retried: every try counts\nagainst the limit.",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
         ]
       },
       "TimeFormat": {

@@ -38,6 +38,20 @@ public struct ListRecyclablesOptions: Sendable, Equatable {
 
 /// Service for Identity operations.
 public final class IdentityService: BaseService, @unchecked Sendable {
+    /// Enter sudo with the person's password, which a 403 {"error": "sudo_required"} asks for;
+    /// it answers 204, and the refused call is made again. A wrong password is a 422
+    /// {"error": "invalid_password"}, a right one that has been breached a 422
+    /// {"error": "password_change_required"} with no sudo, and too many tries a 429
+    /// {"error": "rate_limited"}. Never retried: each try counts against the limit.
+    ///
+    /// - Parameters:
+    ///   - body: Request body
+    public func createSudoSession(body: CreateSudoSessionRequestContent) async throws {
+        var operation = try client.operation(Routes.createSudoSession, [])
+        try operation.json(body)
+        return try await client.sendVoid(operation)
+    }
+
     /// Stop redelivering a sender's mail. Returns no content.
     ///
     /// - Parameters:

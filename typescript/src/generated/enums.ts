@@ -56,6 +56,41 @@ export const AutoResponderAudience = {
 export type AutoResponderAudience = components["schemas"]["AutoResponderAudience"];
 
 /**
+ * Where the billing page's close link goes (haystack app/views/accounts/billing/show.json.jbuilder,
+ * `close`): "cancellation", closed on the web, or "renewal", a running renewal to cancel first.
+ */
+export const BillingClose = {
+  Cancellation: "cancellation",
+  Renewal: "renewal",
+} as const;
+/** A known BillingClose value, or one HEY added since: any string. */
+export type BillingClose = components["schemas"]["BillingClose"];
+
+/**
+ * How often a subscription renews (haystack lib/queenbee/subscriptions.rb, `frequency`).
+ */
+export const BillingFrequency = {
+  Yearly: "yearly",
+  Monthly: "monthly",
+} as const;
+/** A known BillingFrequency value, or one HEY added since: any string. */
+export type BillingFrequency = components["schemas"]["BillingFrequency"];
+
+/**
+ * What the billing page shows an account as (haystack app/helpers/accounts/billing_helper.rb,
+ * `billing_state`).
+ */
+export const BillingState = {
+  Comped: "comped",
+  Paid: "paid",
+  Trial: "trial",
+  RenewalCanceled: "renewal_canceled",
+  FamilyDependent: "family_dependent",
+} as const;
+/** A known BillingState value, or one HEY added since: any string. */
+export type BillingState = components["schemas"]["BillingState"];
+
+/**
  * A calendar's kind (haystack app/models/calendar.rb, `enum :kind`).
  */
 export const CalendarKind = {

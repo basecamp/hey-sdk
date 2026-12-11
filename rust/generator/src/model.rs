@@ -91,6 +91,7 @@ pub(crate) enum FieldType {
     Bool,
     Int32,
     Int64,
+    Float64,
     Json,
     Named(String),
     List(Box<FieldType>),
@@ -397,6 +398,7 @@ fn field_type(name: &str, property: &Value, naming: &Naming) -> Result<FieldType
             Some("int32") => Ok(FieldType::Int32),
             _ => Ok(FieldType::Int64),
         },
+        Some("number") => Ok(FieldType::Float64),
         Some("array") => Ok(FieldType::List(Box::new(field_type(
             name,
             &property["items"],

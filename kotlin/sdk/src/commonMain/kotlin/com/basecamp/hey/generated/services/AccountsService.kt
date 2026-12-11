@@ -5,6 +5,8 @@ package com.basecamp.hey.generated.services
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CatchallSetting
+import com.basecamp.hey.generated.models.GetAccountBillingResponseContent
+import com.basecamp.hey.generated.models.GetAccountInvoiceResponseContent
 import com.basecamp.hey.services.BaseService
 
 /**
@@ -14,6 +16,31 @@ import com.basecamp.hey.services.BaseService
  */
 class AccountsService(client: HeyClient) : BaseService(client) {
     /**
+     * Close the account, as HEY web's cancellation page does; it answers 204. Account owner, in
+     * sudo. A paid account whose HEY renewal is running is a 409 {"error": "renewal_active"} with
+     * nothing written: that renewal is canceled on the web first, at GetAccountBilling's
+     * urls.renewal. Never retried.
+     * @param accountId The account ID
+     */
+    suspend fun createCancellation(accountId: Long): Unit {
+        val operation = client.operation(Routes.CREATE_ACCOUNT_CANCELLATION, listOf(accountId))
+        operation.resourceId(accountId)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * The plan an account is on, as haystack's billing page shows it: the subscription, the
+     * card on file, HEY for Families, the invoices and the web pages a change of any of them is
+     * made on. Account owner, in sudo; Queenbee is asked for the invoices.
+     * @param accountId The account ID
+     */
+    suspend fun getBilling(accountId: Long): GetAccountBillingResponseContent {
+        val operation = client.operation(Routes.GET_ACCOUNT_BILLING, listOf(accountId))
+        operation.resourceId(accountId)
+        return client.send(operation)
+    }
+
+    /**
      * Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
      * account's owner can read it, and only on an account that can have one (on its own domain)
      * or that still has one on; anyone else is refused with a 403.
@@ -22,6 +49,18 @@ class AccountsService(client: HeyClient) : BaseService(client) {
     suspend fun getCatchall(accountId: Long): CatchallSetting {
         val operation = client.operation(Routes.GET_CATCHALL, listOf(accountId))
         operation.resourceId(accountId)
+        return client.send(operation)
+    }
+
+    /**
+     * Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
+     * Account owner; no sudo.
+     * @param accountId The account ID
+     * @param invoiceId The invoice ID
+     */
+    suspend fun getInvoice(accountId: Long, invoiceId: Long): GetAccountInvoiceResponseContent {
+        val operation = client.operation(Routes.GET_ACCOUNT_INVOICE, listOf(accountId, invoiceId))
+        operation.resourceId(invoiceId)
         return client.send(operation)
     }
 

@@ -251,6 +251,34 @@ pub static COMPLETE_HABIT: Route = Route {
     },
 };
 
+pub static CREATE_ACCOUNT_CANCELLATION: Route = Route {
+    id: "CreateAccountCancellation",
+    service: "Accounts",
+    method: Method::POST,
+    path: "/accounts/{accountId}/cancellation.json",
+    pattern: "/accounts/{accountId}/cancellation",
+    resource: "Accounts",
+    resource_type: "cancellation",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static CREATE_BOX_DESIGNATION: Route = Route {
     id: "CreateBoxDesignation",
     service: "Designations",
@@ -624,6 +652,30 @@ pub static CREATE_STICKY: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+};
+
+pub static CREATE_SUDO_SESSION: Route = Route {
+    id: "CreateSudoSession",
+    service: "Identity",
+    method: Method::POST,
+    path: "/sessions/sudo.json",
+    pattern: "/sessions/sudo",
+    resource: "Identity",
+    resource_type: "sudo_session",
+    params: &[],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
     },
 };
 
@@ -1676,6 +1728,69 @@ pub static FILE_POSTINGS: Route = Route {
     pagination: Pagination::None,
     retry: Retry {
         max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_ACCOUNT_BILLING: Route = Route {
+    id: "GetAccountBilling",
+    service: "Accounts",
+    method: Method::GET,
+    path: "/accounts/{accountId}/billing.json",
+    pattern: "/accounts/{accountId}/billing",
+    resource: "Accounts",
+    resource_type: "billing",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_ACCOUNT_INVOICE: Route = Route {
+    id: "GetAccountInvoice",
+    service: "Accounts",
+    method: Method::GET,
+    path: "/accounts/{accountId}/invoices/{invoiceId}",
+    pattern: "/accounts/{accountId}/invoices/{invoiceId}",
+    resource: "Accounts",
+    resource_type: "invoice",
+    params: &[
+        RouteParam {
+            name: "accountId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "invoiceId",
+            role: ParamRole::Recording,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
@@ -5254,6 +5369,7 @@ pub static ROUTES: &[&Route] = &[
     &CLEAR_WORKFLOW_STAGE,
     &COMPLETE_CALENDAR_TODO,
     &COMPLETE_HABIT,
+    &CREATE_ACCOUNT_CANCELLATION,
     &CREATE_BOX_DESIGNATION,
     &CREATE_BOX_GROUP,
     &CREATE_BULK_REPLY,
@@ -5269,6 +5385,7 @@ pub static ROUTES: &[&Route] = &[
     &CREATE_REPLY,
     &CREATE_SNIPPET,
     &CREATE_STICKY,
+    &CREATE_SUDO_SESSION,
     &CREATE_TIME_TRACK,
     &CREATE_TOKEN,
     &CREATE_TOPIC_COLLECTING,
@@ -5305,6 +5422,8 @@ pub static ROUTES: &[&Route] = &[
     &EMPTY_TRASH,
     &ENABLE_NOTIFICATION_BELL,
     &FILE_POSTINGS,
+    &GET_ACCOUNT_BILLING,
+    &GET_ACCOUNT_INVOICE,
     &GET_ADVANCED_SEARCH_FILTERS,
     &GET_ASIDEBOX,
     &GET_AUTO_RESPONDER,

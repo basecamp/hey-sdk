@@ -4,6 +4,32 @@
   "generated": true,
   "routes": [
     {
+      "pattern": "/accounts/{accountId}/billing",
+      "resource": "Accounts",
+      "operations": {
+        "GET": "GetAccountBilling"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/accounts/{accountId}/cancellation",
+      "resource": "Accounts",
+      "operations": {
+        "POST": "CreateAccountCancellation"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/accounts/{accountId}/catchall",
       "resource": "Accounts",
       "operations": {
@@ -29,6 +55,23 @@
           "type": "int64"
         },
         "extenzionId": {
+          "role": "recording",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/accounts/{accountId}/invoices/{invoiceId}",
+      "resource": "Accounts",
+      "operations": {
+        "GET": "GetAccountInvoice"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        },
+        "invoiceId": {
           "role": "recording",
           "type": "int64"
         }
@@ -1221,6 +1264,14 @@
       "resource": "Boxes",
       "operations": {
         "GET": "GetLaterbox"
+      },
+      "params": {}
+    },
+    {
+      "pattern": "/sessions/sudo",
+      "resource": "Identity",
+      "operations": {
+        "POST": "CreateSudoSession"
       },
       "params": {}
     },
