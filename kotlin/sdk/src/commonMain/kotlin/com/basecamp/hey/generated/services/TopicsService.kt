@@ -81,6 +81,18 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Delete one thread from Spam, as emptying Spam does for each of its threads. A thread that has
+     * left Spam since (marked not spam, say) is left alone, and the call still succeeds, so a
+     * client can delete exactly the threads the person saw in Spam and nothing that arrived later.
+     * @param topicId The topic ID
+     */
+    suspend fun deleteSpam(topicId: Long): Unit {
+        val operation = client.operation(Routes.DELETE_SPAM_TOPIC, listOf(topicId))
+        operation.resourceId(topicId)
+        return client.sendUnit(operation)
+    }
+
+    /**
      * Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
      */
     suspend fun emptySpam(): Unit {

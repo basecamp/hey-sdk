@@ -3191,6 +3191,11 @@ func TestTopicsService_EmptyTrashAndSpam(t *testing.T) {
 	if err := spam.Topics().EmptySpam(context.Background()); err != nil {
 		t.Fatalf("unexpected error emptying spam: %v", err)
 	}
+
+	one := newRequestTestClient(t, "POST", "/topics/%s/spam_deletion.json", nil, 204, "")
+	if err := one.Topics().DeleteSpam(context.Background(), 1); err != nil {
+		t.Fatalf("unexpected error deleting a spam thread: %v", err)
+	}
 }
 
 func TestTopicsService_Move(t *testing.T) {

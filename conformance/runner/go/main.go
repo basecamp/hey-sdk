@@ -1586,6 +1586,8 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.MarkTopicHam(ctx, topicId)
 	case "EmptyTrash":
 		return client.EmptyTrash(ctx)
+	case "DeleteSpamTopic":
+		return client.DeleteSpamTopic(ctx, getInt64Param(tc.PathParams, "topicId"))
 	case "EmptySpam":
 		return client.EmptySpam(ctx)
 	case "JoinSpamCorps":

@@ -85,6 +85,17 @@ impl<'a> Topics<'a> {
         self.client.send(operation).await
     }
 
+    /// Delete one thread from Spam, as emptying Spam does for each of its threads. A thread that has
+    /// left Spam since (marked not spam, say) is left alone, and the call still succeeds, so a
+    /// client can delete exactly the threads the person saw in Spam and nothing that arrived later.
+    pub async fn delete_spam(&self, topic_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::DELETE_SPAM_TOPIC, &[&topic_id]);
+        operation.resource_id(topic_id);
+        self.client.send_unit(operation).await
+    }
+
     /// Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
     pub async fn empty_spam(&self) -> Result<(), Error> {
         let operation = self.client.operation(&routes::EMPTY_SPAM, &[]);

@@ -5687,5 +5687,37 @@
       "redirect",
       "mutation"
     ]
+  },
+  {
+    "name": "DeleteSpamTopic uses /topics/{topicId}/spam_deletion.json path",
+    "description": "Verifies that DeleteSpamTopic posts to /topics/{topicId}/spam_deletion.json",
+    "operation": "DeleteSpamTopic",
+    "method": "POST",
+    "path": "/topics/7/spam_deletion.json",
+    "pathParams": {
+      "topicId": 7
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/topics/7/spam_deletion.json"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "topics"
+    ]
   }
 ]

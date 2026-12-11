@@ -494,6 +494,10 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             client.topics.emptyTrash()
             Outcome.Unit
         }
+        "DeleteSpamTopic" -> {
+            client.topics.deleteSpam(path.int64("topicId"))
+            Outcome.Unit
+        }
         "EmptySpam" -> {
             client.topics.emptySpam()
             Outcome.Unit

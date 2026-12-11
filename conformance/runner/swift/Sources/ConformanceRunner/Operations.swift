@@ -383,6 +383,9 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "EmptyTrash":
         try await client.topics.emptyTrash()
         return .unit
+    case "DeleteSpamTopic":
+        try await client.topics.deleteSpam(topicId: path.int("topicId"))
+        return .unit
     case "EmptySpam":
         try await client.topics.emptySpam()
         return .unit

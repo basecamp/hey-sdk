@@ -1095,6 +1095,28 @@ object Routes {
         noRedirect = true,
     )
 
+    /** `POST /topics/{topicId}/spam_deletion.json` */
+    val DELETE_SPAM_TOPIC: Route = Route(
+        id = "DeleteSpamTopic",
+        service = "Topics",
+        method = Method.POST,
+        path = "/topics/{topicId}/spam_deletion.json",
+        pattern = "/topics/{topicId}/spam_deletion",
+        resource = "Topics",
+        resourceType = "topic",
+        params = listOf(
+            RouteParam("topicId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
     /** `DELETE /stickies/{stickyId}` */
     val DELETE_STICKY: Route = Route(
         id = "DeleteSticky",
@@ -4123,6 +4145,7 @@ object Routes {
         DELETE_PUBLICATION,
         DELETE_RECYCLER,
         DELETE_SNIPPET,
+        DELETE_SPAM_TOPIC,
         DELETE_STICKY,
         DELETE_TIME_TRACK,
         DELETE_TOPIC_COLLECTING,

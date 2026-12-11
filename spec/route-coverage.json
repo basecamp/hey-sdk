@@ -260,6 +260,11 @@
     "path": "/snippets/{snippetId}"
   },
   {
+    "method": "POST",
+    "operationId": "DeleteSpamTopic",
+    "path": "/topics/{topicId}/spam_deletion.json"
+  },
+  {
     "method": "DELETE",
     "operationId": "DeleteSticky",
     "path": "/stickies/{stickyId}"

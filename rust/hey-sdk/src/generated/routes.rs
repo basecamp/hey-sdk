@@ -1447,6 +1447,34 @@ pub static DELETE_SNIPPET: Route = Route {
     },
 };
 
+pub static DELETE_SPAM_TOPIC: Route = Route {
+    id: "DeleteSpamTopic",
+    service: "Topics",
+    method: Method::POST,
+    path: "/topics/{topicId}/spam_deletion.json",
+    pattern: "/topics/{topicId}/spam_deletion",
+    resource: "Topics",
+    resource_type: "topic",
+    params: &[RouteParam {
+        name: "topicId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static DELETE_STICKY: Route = Route {
     id: "DeleteSticky",
     service: "Stickies",
@@ -5436,6 +5464,7 @@ pub static ROUTES: &[&Route] = &[
     &DELETE_PUBLICATION,
     &DELETE_RECYCLER,
     &DELETE_SNIPPET,
+    &DELETE_SPAM_TOPIC,
     &DELETE_STICKY,
     &DELETE_TIME_TRACK,
     &DELETE_TOPIC_COLLECTING,
