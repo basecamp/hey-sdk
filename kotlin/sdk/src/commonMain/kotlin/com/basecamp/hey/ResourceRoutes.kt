@@ -22,6 +22,8 @@ public enum class ResourceKind(public val value: String) {
     CALENDAR_WEEK("CalendarWeek"),
     /** The kind `GetCalendarYear` reads. */
     CALENDAR_YEAR("CalendarYear"),
+    /** The kind `GetCatchall` reads. */
+    CATCHALL("Catchall"),
     /** The kind `GetClearances` reads. */
     CLEARANCES("Clearances"),
     /** The kind `GetCollection` reads. */
@@ -90,6 +92,7 @@ internal val RESOURCE_ROUTES: List<ResourceRoute> = listOf(
     ResourceRoute(ResourceKind.CALENDAR_DAY, "GetCalendarDay", listOf(ResourceLabel("day", true)), listOf("/calendar/days/{day}")),
     ResourceRoute(ResourceKind.CALENDAR_WEEK, "GetCalendarWeek", listOf(ResourceLabel("week", true)), listOf("/calendar/weeks/{week}")),
     ResourceRoute(ResourceKind.CALENDAR_YEAR, "GetCalendarYear", listOf(ResourceLabel("year", true)), listOf("/calendar/years/{year}")),
+    ResourceRoute(ResourceKind.CATCHALL, "GetCatchall", listOf(ResourceLabel("accountId", false)), listOf("/accounts/{accountId}/catchall")),
     ResourceRoute(ResourceKind.CLEARANCES, "GetClearances", listOf(), listOf("/clearances")),
     ResourceRoute(ResourceKind.COLLECTION, "GetCollection", listOf(ResourceLabel("collectionId", false)), listOf("/collections/{collectionId}")),
     ResourceRoute(ResourceKind.CONTACT, "GetContact", listOf(ResourceLabel("contactId", false)), listOf("/contacts/{contactId}")),

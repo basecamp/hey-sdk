@@ -195,6 +195,8 @@ service HEY {
         GetTrashTopics
         GetEverythingTopics
         GetTopicNettings
+        GetCatchall
+        ToggleCatchall
 
         // Topics — notes
         GetTopicCommentAudience
@@ -2937,6 +2939,58 @@ structure TopicNettingsResponse {
     /// The cursor for the next page, or null on the last one.
     @heyNullable
     next: String
+}
+
+/// Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
+/// account's owner can read it, and only on an account that can have one (on its own domain)
+/// or that still has one on; anyone else is refused with a 403.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/catchall.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+@heyResourceRoute(kind: "Catchall")
+operation GetCatchall {
+    input: CatchallInput
+    output: CatchallOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+/// Flip an account's Catch-all, exactly as HEY web's toggle does, answering its state after
+/// (Accounts::CatchallsController#update). Owner-only, and turning it on needs an account on its
+/// own domain; both are refused with a 403. Turning it off hides what it caught until it is
+/// turned back on; HEY deletes caught mail 90 days on.
+@http(method: "PATCH", uri: "/accounts/{accountId}/catchall.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation ToggleCatchall {
+    input: CatchallInput
+    output: CatchallOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CatchallInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+structure CatchallOutput {
+    @httpPayload
+    @required
+    setting: CatchallSetting
+}
+
+/// CatchallSetting — whether an account's Catch-all is on
+structure CatchallSetting {
+    @required
+    account_id: Long
+
+    @required
+    enabled: Boolean
 }
 
 list NettingList {

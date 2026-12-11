@@ -229,6 +229,8 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "CreateTopicComment" -> asJson(client.topics.createComment(path.int64("topicId"), CreateTopicCommentRequestContent(comment = TopicCommentPayload(content = body.string("content")))))
         "GetSentTopics" -> page(client, client.topics.getSent(), follow)
         "GetSpamTopics" -> page(client, client.topics.getSpam(), follow)
+        "GetCatchall" -> asJson(client.accounts.getCatchall(path.int64("accountId")))
+        "ToggleCatchall" -> asJson(client.accounts.toggleCatchall(path.int64("accountId")))
         "GetTopicNettings" -> asJson(client.topics.getNettings(GetTopicNettingsOptions(after = query.stringOrNull("after"))))
         "GetTrashTopics" -> page(client, client.topics.getTrash(), follow)
         "GetEverythingTopics" -> page(client, client.topics.getEverything(), follow)

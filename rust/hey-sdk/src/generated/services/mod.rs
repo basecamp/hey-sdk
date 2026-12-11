@@ -2,6 +2,7 @@
 
 #![allow(missing_docs, unreachable_pub, clippy::all, clippy::pedantic)]
 
+pub mod accounts;
 pub mod attachments;
 pub mod boxes;
 pub mod bulk_replies;
@@ -34,6 +35,10 @@ pub mod workflows;
 use crate::client::Client;
 
 impl Client {
+    pub fn accounts(&self) -> accounts::Accounts<'_> {
+        accounts::Accounts::new(self)
+    }
+
     pub fn attachments(&self) -> attachments::Attachments<'_> {
         attachments::Attachments::new(self)
     }

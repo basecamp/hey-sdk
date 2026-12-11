@@ -992,6 +992,51 @@
       }
     },
     {
+      "name": "table /accounts/1000009/catchall",
+      "url": "https://app.hey.com/accounts/1000009/catchall",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Catchall",
+        "operation": "GetCatchall",
+        "params": [
+          {
+            "name": "accountId",
+            "value": 1000009
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /accounts/1000009/catchall.json",
+      "url": "https://app.hey.com/accounts/1000009/catchall.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Catchall",
+        "operation": "GetCatchall",
+        "params": [
+          {
+            "name": "accountId",
+            "value": 1000009
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /accounts/1000009/catchall/",
+      "url": "https://app.hey.com/accounts/1000009/catchall/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Catchall",
+        "operation": "GetCatchall",
+        "params": [
+          {
+            "name": "accountId",
+            "value": 1000009
+          }
+        ]
+      }
+    },
+    {
       "name": "table /topics/1000008",
       "url": "https://app.hey.com/topics/1000008",
       "expect": {

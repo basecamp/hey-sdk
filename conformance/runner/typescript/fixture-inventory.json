@@ -47,6 +47,20 @@
       "operation": "DeleteCalendarEventOccurrence"
     }
   ],
+  "catchall.json": [
+    {
+      "name": "GetCatchall reads whether an account's Catch-all is on",
+      "operation": "GetCatchall"
+    },
+    {
+      "name": "ToggleCatchall flips it with no body and answers the state after",
+      "operation": "ToggleCatchall"
+    },
+    {
+      "name": "ToggleCatchall refused to anyone but the owner is a forbidden error",
+      "operation": "ToggleCatchall"
+    }
+  ],
   "clips.json": [
     {
       "name": "ListClips decodes the clipped entry's creator",

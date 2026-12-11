@@ -309,6 +309,18 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             )
             .await
         }
+        "GetCatchall" => json(
+            client
+                .accounts()
+                .get_catchall(int64_param(path, "accountId"))
+                .await?,
+        ),
+        "ToggleCatchall" => json(
+            client
+                .accounts()
+                .toggle_catchall(int64_param(path, "accountId"))
+                .await?,
+        ),
         "GetTopicNettings" => {
             let params = topics::GetTopicNettingsParams {
                 after: string_ptr_param(query, "after"),

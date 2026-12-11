@@ -4,6 +4,20 @@
   "generated": true,
   "routes": [
     {
+      "pattern": "/accounts/{accountId}/catchall",
+      "resource": "Accounts",
+      "operations": {
+        "GET": "GetCatchall",
+        "PATCH": "ToggleCatchall"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/accounts/{accountId}/domains/extenzions/{extenzionId}",
       "resource": "Extenzions",
       "operations": {

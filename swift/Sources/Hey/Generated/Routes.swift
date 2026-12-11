@@ -1353,6 +1353,27 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /accounts/{accountId}/catchall.json`
+    public static let getCatchall = Route(
+        id: "GetCatchall",
+        service: "Accounts",
+        method: .get,
+        path: "/accounts/{accountId}/catchall.json",
+        pattern: "/accounts/{accountId}/catchall",
+        resource: "Accounts",
+        resourceType: "catchall",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `GET /clearances.json`
     public static let getClearances = Route(
         id: "GetClearances",
@@ -3057,6 +3078,27 @@ public enum Routes {
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `PATCH /accounts/{accountId}/catchall.json`
+    public static let toggleCatchall = Route(
+        id: "ToggleCatchall",
+        service: "Accounts",
+        method: .patch,
+        path: "/accounts/{accountId}/catchall.json",
+        pattern: "/accounts/{accountId}/catchall",
+        resource: "Accounts",
+        resourceType: "catchall",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `POST /my/notification_bells/{notifiableSgid}/toggle`
     public static let toggleNotificationBell = Route(
         id: "ToggleNotificationBell",
@@ -3809,6 +3851,7 @@ public enum Routes {
         getCalendarRecordings,
         getCalendarWeek,
         getCalendarYear,
+        getCatchall,
         getClearances,
         getCollection,
         getContact,
@@ -3894,6 +3937,7 @@ public enum Routes {
         startTimeTrack,
         stopHabit,
         toggleCalendar,
+        toggleCatchall,
         toggleNotificationBell,
         trashPostings,
         trashTopic,

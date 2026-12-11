@@ -147,6 +147,10 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
                 body: CreateTopicCommentRequestContent(comment: TopicCommentPayload(content: body.string("content")))))
     case "GetSentTopics": return try await page(client, try await client.topics.getSent(), follow)
     case "GetSpamTopics": return try await page(client, try await client.topics.getSpam(), follow)
+    case "GetCatchall":
+        return try asJSON(try await client.accounts.getCatchall(accountId: path.int("accountId")))
+    case "ToggleCatchall":
+        return try asJSON(try await client.accounts.toggleCatchall(accountId: path.int("accountId")))
     case "GetTopicNettings":
         return try asJSON(try await client.topics.getNettings(options: GetTopicNettingsOptions(after: query.stringOrNil("after"))))
     case "GetTrashTopics": return try await page(client, try await client.topics.getTrash(), follow)

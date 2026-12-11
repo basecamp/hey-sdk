@@ -22,6 +22,8 @@ pub enum ResourceKind {
     CalendarWeek,
     /// The kind `GetCalendarYear` reads.
     CalendarYear,
+    /// The kind `GetCatchall` reads.
+    Catchall,
     /// The kind `GetClearances` reads.
     Clearances,
     /// The kind `GetCollection` reads.
@@ -85,6 +87,7 @@ impl ResourceKind {
             Self::CalendarDay => "CalendarDay",
             Self::CalendarWeek => "CalendarWeek",
             Self::CalendarYear => "CalendarYear",
+            Self::Catchall => "Catchall",
             Self::Clearances => "Clearances",
             Self::Collection => "Collection",
             Self::Contact => "Contact",
@@ -173,6 +176,12 @@ pub(crate) static RESOURCE_ROUTES: &[ResourceRoute] = &[
         operation: "GetCalendarYear",
         labels: &[ResourceLabel { name: "year", date: true }],
         paths: &["/calendar/years/{year}"],
+    },
+    ResourceRoute {
+        kind: ResourceKind::Catchall,
+        operation: "GetCatchall",
+        labels: &[ResourceLabel { name: "accountId", date: false }],
+        paths: &["/accounts/{accountId}/catchall"],
     },
     ResourceRoute {
         kind: ResourceKind::Clearances,

@@ -56,6 +56,7 @@ NewBulkReply = "newBulkReply"
 # says it, and every HEY SDK has to name it the same way, so it is written down here. The
 # generator fails when a service has no entry.
 [resource_types]
+accounts = "catchall"
 attachments = "attachment"
 boxes = "box"
 bulk_replies = "bulk_reply"

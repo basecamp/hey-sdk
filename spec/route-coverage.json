@@ -326,6 +326,11 @@
   },
   {
     "method": "GET",
+    "operationId": "GetCatchall",
+    "path": "/accounts/{accountId}/catchall.json"
+  },
+  {
+    "method": "GET",
     "operationId": "GetClearances",
     "path": "/clearances.json"
   },
@@ -748,6 +753,11 @@
     "method": "POST",
     "operationId": "ToggleCalendar",
     "path": "/calendars/{calendarId}/toggle"
+  },
+  {
+    "method": "PATCH",
+    "operationId": "ToggleCatchall",
+    "path": "/accounts/{accountId}/catchall.json"
   },
   {
     "method": "POST",
