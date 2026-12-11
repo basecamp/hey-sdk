@@ -3881,6 +3881,8 @@ pub struct Topic {
     pub is_forged_sender: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latest_entry: Option<Entry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub posting: Option<Posting>,
     /// The topic's first page of entries (summaries, no bodies). Present on GetTopic; use
     /// GetTopicEntries for the rest and GetMessage for a body.
     #[serde(default, skip_serializing_if = "Option::is_none")]

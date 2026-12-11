@@ -4918,6 +4918,7 @@ export interface components {
             collections?: components["schemas"]["Collection"][];
             is_forged_sender?: boolean;
             latest_entry?: components["schemas"]["Entry"];
+            posting?: components["schemas"]["Posting"];
             /**
              * @description The topic's first page of entries (summaries, no bodies). Present on GetTopic; use
              *     GetTopicEntries for the rest and GetMessage for a body.

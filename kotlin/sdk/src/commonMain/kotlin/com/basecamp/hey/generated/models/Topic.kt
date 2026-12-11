@@ -45,6 +45,7 @@ data class Topic(
     val isForgedSender: Boolean? = null,
     @SerialName("latest_entry")
     val latestEntry: Entry? = null,
+    val posting: Posting? = null,
     /**
      * The topic's first page of entries (summaries, no bodies). Present on GetTopic; use
      * GetTopicEntries for the rest and GetMessage for a body.

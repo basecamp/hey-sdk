@@ -21,6 +21,7 @@ public struct Topic: Codable, Sendable, Equatable {
     public var collections: [HeyCollection]?
     public var isForgedSender: Bool?
     public var latestEntry: Entry?
+    public var posting: Posting?
     /// The topic's first page of entries (summaries, no bodies). Present on GetTopic; use
     /// GetTopicEntries for the rest and GetMessage for a body.
     public var entries: [Entry]?
@@ -44,6 +45,7 @@ public struct Topic: Codable, Sendable, Equatable {
         collections: [HeyCollection]? = nil,
         isForgedSender: Bool? = nil,
         latestEntry: Entry? = nil,
+        posting: Posting? = nil,
         entries: [Entry]? = nil,
         screenedIn: Bool? = nil
     ) {
@@ -61,6 +63,7 @@ public struct Topic: Codable, Sendable, Equatable {
         self.collections = collections
         self.isForgedSender = isForgedSender
         self.latestEntry = latestEntry
+        self.posting = posting
         self.entries = entries
         self.screenedIn = screenedIn
     }
@@ -80,6 +83,7 @@ public struct Topic: Codable, Sendable, Equatable {
         case collections
         case isForgedSender = "is_forged_sender"
         case latestEntry = "latest_entry"
+        case posting
         case entries
         case screenedIn = "screened_in"
     }
@@ -100,6 +104,7 @@ public struct Topic: Codable, Sendable, Equatable {
         self.collections = try container.decodeIfPresent([HeyCollection].self, forKey: .collections)
         self.isForgedSender = try container.decodeIfPresent(Bool.self, forKey: .isForgedSender)
         self.latestEntry = try container.decodeIfPresent(Entry.self, forKey: .latestEntry)
+        self.posting = try container.decodeIfPresent(Posting.self, forKey: .posting)
         self.entries = try container.decodeIfPresent([Entry].self, forKey: .entries)
         self.screenedIn = try container.decodeIfPresent(Bool.self, forKey: .screenedIn)
     }
@@ -120,6 +125,7 @@ public struct Topic: Codable, Sendable, Equatable {
         try container.encodeIfPresent(self.collections, forKey: .collections)
         try container.encodeIfPresent(self.isForgedSender, forKey: .isForgedSender)
         try container.encodeIfPresent(self.latestEntry, forKey: .latestEntry)
+        try container.encodeIfPresent(self.posting, forKey: .posting)
         try container.encodeIfPresent(self.entries, forKey: .entries)
         try container.encodeIfPresent(self.screenedIn, forKey: .screenedIn)
     }

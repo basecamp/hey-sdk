@@ -23619,6 +23619,9 @@
           "latest_entry": {
             "$ref": "#/components/schemas/Entry"
           },
+          "posting": {
+            "$ref": "#/components/schemas/Posting"
+          },
           "entries": {
             "type": "array",
             "items": {
