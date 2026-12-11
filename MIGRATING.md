@@ -3,6 +3,34 @@
 Breaking changes to the SDKs' public surface, by release, with what to change. Wire behavior
 is not versioned here; the conformance fixtures under `conformance/tests/` hold that.
 
+## Every SDK: the first release after 0.40.0
+
+### Snippets, collections and clips are written through HEY's JSON API
+
+Creating, editing and deleting a snippet, creating a collection, filing a thread into a
+collection or taking it back out, and creating or deleting a clip are now generated operations
+answered with JSON (`201` with the record for a create, `204` otherwise). They are no longer
+browser forms whose redirect or Turbo Stream was read as success. A `3xx` from any of them is an
+error carrying its status.
+
+**What breaks:**
+
+- **Creating.** A create returns the new record. In Go, `Snippets().Create`,
+  `Collections().Create` and `Clips().Create` return `(*generated.Snippet, error)`,
+  `(*generated.Collection, error)` and `(*generated.Clip, error)`. In Kotlin and Swift, `create`
+  returns the `Snippet`, `Collection` (Swift: `HeyCollection`) or `Clip`; Swift's are
+  `@discardableResult`.
+- **Rust.** The generated `create` and `update` on `snippets()`, `create` on `collections()`
+  and `create` on `clips()` take the request body. The conveniences that took plain arguments
+  are `create_snippet(name, content)`, `update_snippet(id, name, content)`,
+  `create_collection(&CreateCollectionParams)` and `create_clip(entry_id, content)`, and they
+  return the record where the call makes one. `snippets().delete(id)` and `clips().delete(id)`
+  are called as before. `add_topic` and `remove_topic` keep their names and call the generated
+  `create_topic_collecting` and `delete_topic_collecting`.
+- **TypeScript.** `CreateSnippet`, `UpdateSnippet`, `DeleteSnippet`, `CreateCollection`,
+  `CreateTopicCollecting`, `DeleteTopicCollecting`, `CreateClip` and `DeleteClip` are new
+  operations.
+
 ## Every SDK: 0.40.0
 
 ### Workflows are written through HEY's JSON API

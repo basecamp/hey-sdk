@@ -2,61 +2,61 @@
 
 mod support;
 
+use serde_json::{Value, json};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use support::client;
 
 #[tokio::test]
-async fn saving_a_snippet_carries_its_name_and_content() {
+async fn saving_a_snippet_carries_its_name_and_content_and_answers_the_snippet() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/snippets"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/snippets"))
+        .and(path("/snippets.json"))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+            "id": 44,
+            "name": "Scheduling reply",
+            "content": "Does Tuesday work?",
+            "content_html": "<div>Does Tuesday work?</div>"
+        })))
         .mount(&server)
         .await;
 
-    client(&server)
+    let snippet = client(&server)
         .snippets()
-        .create("Scheduling reply", "<div>Does Tuesday work?</div>")
+        .create_snippet("Scheduling reply", "<div>Does Tuesday work?</div>")
         .await
         .unwrap();
 
+    assert_eq!(snippet.id, 44);
+    assert_eq!(snippet.name.as_deref(), Some("Scheduling reply"));
     let requests = server.received_requests().await.unwrap();
-    assert_eq!(requests[0].url.path(), "/snippets");
     assert_eq!(
-        form(&requests[0].body),
-        [
-            ("snippet[name]".to_string(), "Scheduling reply".to_string()),
-            (
-                "snippet[content]".to_string(),
-                "<div>Does Tuesday work?</div>".to_string()
-            ),
-        ]
+        body(&requests[0].body),
+        json!({"snippet": {"name": "Scheduling reply", "content": "<div>Does Tuesday work?</div>"}})
     );
 }
 
-/// An empty field is left out of the form, so HEY leaves what it names alone.
+/// An empty field is left off the wire, so HEY leaves what it names alone.
 #[tokio::test]
 async fn a_revision_that_names_only_the_name_sends_only_the_name() {
     let server = MockServer::start().await;
     Mock::given(method("PATCH"))
-        .and(path("/snippets/44"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/snippets"))
+        .and(path("/snippets/44.json"))
+        .respond_with(ResponseTemplate::new(204))
         .mount(&server)
         .await;
 
     client(&server)
         .snippets()
-        .update(44, "Scheduling", "")
+        .update_snippet(44, "Scheduling", "")
         .await
         .unwrap();
 
     let requests = server.received_requests().await.unwrap();
-    assert_eq!(requests[0].url.path(), "/snippets/44");
     assert_eq!(
-        form(&requests[0].body),
-        [("snippet[name]".to_string(), "Scheduling".to_string())]
+        body(&requests[0].body),
+        json!({"snippet": {"name": "Scheduling"}})
     );
 }
 
@@ -64,18 +64,17 @@ async fn a_revision_that_names_only_the_name_sends_only_the_name() {
 async fn throwing_a_snippet_away_deletes_it_by_id() {
     let server = MockServer::start().await;
     Mock::given(method("DELETE"))
-        .and(path("/snippets/44"))
-        .respond_with(ResponseTemplate::new(303).insert_header("Location", "/snippets"))
+        .and(path("/snippets/44.json"))
+        .respond_with(ResponseTemplate::new(204))
         .mount(&server)
         .await;
 
     client(&server).snippets().delete(44).await.unwrap();
 
     let requests = server.received_requests().await.unwrap();
-    assert_eq!(requests[0].url.path(), "/snippets/44");
-    assert!(requests[0].body.is_empty());
+    assert_eq!(requests[0].url.path(), "/snippets/44.json");
 }
 
-fn form(body: &[u8]) -> Vec<(String, String)> {
-    url::form_urlencoded::parse(body).into_owned().collect()
+fn body(raw: &[u8]) -> Value {
+    serde_json::from_slice(raw).unwrap()
 }

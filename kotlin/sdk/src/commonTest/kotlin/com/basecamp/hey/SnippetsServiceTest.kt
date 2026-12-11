@@ -2,30 +2,35 @@ package com.basecamp.hey
 
 import com.basecamp.hey.generated.snippets
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SnippetsServiceTest {
     @Test
-    fun aSnippetIsSavedEditedAndThrownAwayAsForms() = runTest {
-        val redirect = status(302, headers = mapOf("Location" to "/snippets"))
-        val hey = mockHey(redirect, redirect, redirect)
+    fun aSnippetIsSavedEditedAndThrownAwayInJson() = runTest {
+        val created = status(201, """{"id":12,"name":"Sign-off","content":"Cheers, Jane","content_html":"<div>Cheers, Jane</div>"}""")
+        val hey = mockHey(created, status(204), status(204))
         val log = OperationLog()
         val client = hey.client { hooks = log }
-        client.snippets.create("Sign-off", "<div>Cheers, Jane</div>")
+        val snippet = client.snippets.create("Sign-off", "<div>Cheers, Jane</div>")
         client.snippets.update(12, "", "<div>Best, Jane</div>")
         client.snippets.delete(12)
+        assertEquals(12, snippet.id)
         assertEquals("POST", hey.requests[0].method)
-        assertEquals("/snippets", hey.requests[0].path)
-        assertEquals("application/x-www-form-urlencoded", hey.requests[0].header("Content-Type"))
-        assertEquals(BROWSER_ACCEPT_HEADER, hey.requests[0].header("Accept"))
-        assertEquals(listOf("snippet[name]" to "Sign-off", "snippet[content]" to "<div>Cheers, Jane</div>"), formPairs(hey.requests[0].body))
+        assertEquals("/snippets.json", hey.requests[0].path)
+        val sent = Json.parseToJsonElement(hey.requests[0].body).jsonObject.getValue("snippet").jsonObject
+        assertEquals("Sign-off", sent.getValue("name").jsonPrimitive.content)
+        assertEquals("<div>Cheers, Jane</div>", sent.getValue("content").jsonPrimitive.content)
         assertEquals("PATCH", hey.requests[1].method)
-        assertEquals("/snippets/12", hey.requests[1].path)
-        assertEquals(listOf("snippet[content]" to "<div>Best, Jane</div>"), formPairs(hey.requests[1].body), "an empty field is left out, and so left as it was")
+        assertEquals("/snippets/12.json", hey.requests[1].path)
+        val revised = Json.parseToJsonElement(hey.requests[1].body).jsonObject.getValue("snippet") as JsonObject
+        assertEquals(setOf("content"), revised.keys, "an empty field is left off the wire, and so left as it was")
         assertEquals("DELETE", hey.requests[2].method)
-        assertEquals("/snippets/12", hey.requests[2].path)
-        assertEquals("", hey.requests[2].body)
+        assertEquals("/snippets/12.json", hey.requests[2].path)
         assertEquals(
             listOf("Snippets.CreateSnippet:snippet:true:null", "Snippets.UpdateSnippet:snippet:true:12", "Snippets.DeleteSnippet:snippet:true:12"),
             log.started,

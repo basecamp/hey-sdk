@@ -58,14 +58,6 @@ class FormWritesTest {
     private val turboStream = Answer(200, "<turbo-stream></turbo-stream>", headers = mapOf("Content-Type" to "text/vnd.turbo-stream.html"))
 
     private val writes = listOf(
-        FormWrite("Snippets.create", "Snippets.CreateSnippet", see("/snippets")) { it.snippets.create("Sig", "Thanks") },
-        FormWrite("Snippets.update", "Snippets.UpdateSnippet", see("/snippets"), listOf("/snippets/7")) { it.snippets.update(7, "Sig", "") },
-        FormWrite("Snippets.delete", "Snippets.DeleteSnippet", see("/snippets"), listOf("/snippets/7")) { it.snippets.delete(7) },
-        FormWrite("Collections.create", "Collections.CreateCollection", see("/collections"), listOf("/collections/12")) { it.collections.create(CreateCollectionParams("Kitchen")) },
-        FormWrite("Collections.addTopic", "Collections.CreateTopicCollecting", see("/topics/41"), listOf("/topics/42", "/topics/41/collecting/new")) { it.collections.addTopic(41, 12) },
-        FormWrite("Collections.removeTopic", "Collections.DeleteTopicCollecting", see("/topics/41"), listOf("/topics/42")) { it.collections.removeTopic(41, 12) },
-        FormWrite("Clips.create", "Clips.CreateClip", turboStream, listOf("/clips")) { it.clips.create(5512, "Tuesday") },
-        FormWrite("Clips.delete", "Clips.DeleteClip", turboStream, listOf("/clips")) { it.clips.delete(9182) },
         FormWrite("BulkReplies.undo", "BulkReplies.UndoBulkReplySend", see("/bulk_replies/77?notice=Undone&native_undo=true"), listOf("/", "/bulk_replies/78")) { it.bulkReplies.undo(77) },
         FormWrite(
             "Publications.publish", "Publications.CreateTopicPublication", see("/topics/41/publication/edit"), listOf("/topics/41", "/topics/42/publication/edit"),

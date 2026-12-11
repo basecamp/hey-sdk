@@ -78,13 +78,10 @@ pub struct Assertion {
 /// The hand-written form conveniences the HEY layer runs (`execute_hey_operation`). Each
 /// sends to HEY's browser path as written, with no `.json` suffix.
 const FORM_CONVENIENCES: &[&str] = &[
-    "CreateSnippet",
     "UndoBulkReplySend",
-    "CreateTopicCollecting",
     "UpdateTimeTrackCategory",
     "UpdateWorldPost",
     "DeleteWorldPost",
-    "CreateClip",
 ];
 
 impl TestCase {

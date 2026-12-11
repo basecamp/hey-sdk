@@ -593,6 +593,86 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 .get(int64_param(path, "workflowId"))
                 .await?,
         ),
+        "CreateCollection" => json(
+            client
+                .collections()
+                .create(&models::CreateCollectionRequestContent {
+                    account_id: Some(int64_param(body, "account_id")).filter(|id| *id != 0),
+                    collection: models::CollectionParams {
+                        name: string_param(body, "name"),
+                        summary: None,
+                    },
+                })
+                .await?,
+        ),
+        "UpdateSnippet" => {
+            client
+                .snippets()
+                .update(
+                    int64_param(path, "snippetId"),
+                    &models::UpdateSnippetRequestContent {
+                        snippet: models::OptionalSnippetParams {
+                            name: Some(string_param(body, "name")),
+                            content: None,
+                        },
+                    },
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "DeleteSnippet" => {
+            client
+                .snippets()
+                .delete(int64_param(path, "snippetId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "DeleteTopicCollecting" => {
+            client
+                .collections()
+                .delete_topic_collecting(
+                    int64_param(path, "topicId"),
+                    int64_param(query, "collection_id"),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "DeleteClip" => {
+            client.clips().delete(int64_param(path, "clipId")).await?;
+            Ok(Outcome::Unit)
+        }
+        "CreateSnippet" => json(
+            client
+                .snippets()
+                .create(&models::CreateSnippetRequestContent {
+                    snippet: models::SnippetParams {
+                        name: string_param(body, "name"),
+                        content: string_param(body, "content"),
+                    },
+                })
+                .await?,
+        ),
+        "CreateTopicCollecting" => {
+            client
+                .collections()
+                .create_topic_collecting(
+                    int64_param(path, "topicId"),
+                    int64_param(query, "collection_id"),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "CreateClip" => json(
+            client
+                .clips()
+                .create(&models::CreateClipRequestContent {
+                    clip: models::ClipParams {
+                        entry_id: int64_param(body, "entry_id"),
+                        content: string_param(body, "content"),
+                    },
+                })
+                .await?,
+        ),
         "CreateWorkflowStaging" => {
             client
                 .workflows()
@@ -1276,8 +1356,20 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
 
     match case.operation.as_str() {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "DeleteMessage" | "RenameTopic" | "GetCollection" | "CreateCalendarTodo"
-        | "DeleteCollection" | "UpdateWorkflow" => execute_operation(client, case).await,
+        "DeleteMessage"
+        | "RenameTopic"
+        | "GetCollection"
+        | "CreateCalendarTodo"
+        | "DeleteCollection"
+        | "UpdateWorkflow"
+        | "CreateSnippet"
+        | "CreateTopicCollecting"
+        | "CreateClip"
+        | "CreateCollection"
+        | "UpdateSnippet"
+        | "DeleteSnippet"
+        | "DeleteTopicCollecting"
+        | "DeleteClip" => execute_operation(client, case).await,
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" => {
@@ -1302,27 +1394,10 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
             .await
         }
         // The form conveniences, each taking only its own success answer (form-success.json).
-        "CreateSnippet" => {
-            client
-                .snippets()
-                .create(&string_param(body, "name"), &string_param(body, "content"))
-                .await?;
-            Ok(Outcome::Unit)
-        }
         "UndoBulkReplySend" => {
             client
                 .bulk_replies()
                 .undo(int64_param(path, "bulkReplyId"))
-                .await?;
-            Ok(Outcome::Unit)
-        }
-        "CreateTopicCollecting" => {
-            client
-                .collections()
-                .add_topic(
-                    int64_param(path, "topicId"),
-                    int64_param(path, "collectionId"),
-                )
                 .await?;
             Ok(Outcome::Unit)
         }
@@ -1351,16 +1426,6 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
             client
                 .world()
                 .delete_post(&string_param(body, "token"))
-                .await?;
-            Ok(Outcome::Unit)
-        }
-        "CreateClip" => {
-            client
-                .clips()
-                .create(
-                    int64_param(body, "entry_id"),
-                    &string_param(body, "content"),
-                )
                 .await?;
             Ok(Outcome::Unit)
         }

@@ -4,20 +4,23 @@ import XCTest
 @testable import Hey
 
 final class CollectionsServiceTests: XCTestCase {
-    func testACollectionIsMadeWithWhatItWasGiven() async throws {
-        let redirect = status(302, nil, [("Location", "/collections")])
-        let hey = mockHey(redirect, redirect)
+    func testACollectionIsMadeWithWhatItWasGivenAndAnswered() async throws {
+        let json = [("Content-Type", "application/json")]
+        let hey = mockHey(status(201, #"{"id":12,"name":"Reading"}"#, json), status(201, #"{"id":13,"name":"Reading"}"#, json))
         let log = OperationLog()
         let client = try hey.client(hooks: log)
-        try await client.collections.create(params: CreateCollectionParams(name: "Reading", summary: "Long reads for the weekend", accountId: 77))
+        let collection = try await client.collections.create(params: CreateCollectionParams(name: "Reading", summary: "Long reads for the weekend", accountId: 77))
         try await client.collections.create(params: CreateCollectionParams(name: "Reading", summary: ""))
+        XCTAssertEqual(collection.id, 12)
         let request = hey.requests[0]
         XCTAssertEqual(request.method, "POST")
-        XCTAssertEqual(request.path, "/collections")
-        XCTAssertEqual(request.header("Content-Type"), "application/x-www-form-urlencoded")
-        XCTAssertEqual(request.header("Accept"), browserAcceptHeader)
-        XCTAssertEqual(fields(request.body), ["collection[name]=Reading", "collection[summary]=Long reads for the weekend", "account_id=77"])
-        XCTAssertEqual(fields(hey.requests[1].body), ["collection[name]=Reading"], "an empty summary and no account are left off the wire")
+        XCTAssertEqual(request.path, "/collections.json")
+        let sent = try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: Any]
+        XCTAssertEqual(sent?["account_id"] as? Int, 77)
+        XCTAssertEqual((sent?["collection"] as? [String: String]), ["name": "Reading", "summary": "Long reads for the weekend"])
+        let bare = try JSONSerialization.jsonObject(with: Data(hey.requests[1].body.utf8)) as? [String: Any]
+        XCTAssertEqual(bare?.keys.sorted(), ["collection"], "no account is left off the wire")
+        XCTAssertEqual((bare?["collection"] as? [String: String]), ["name": "Reading"], "an empty summary is left off the wire")
         XCTAssertEqual(log.started[0], "Collections.CreateCollection:collection:true:nil")
     }
 
@@ -44,27 +47,20 @@ final class CollectionsServiceTests: XCTestCase {
     }
 
     func testATopicIsFiledIntoAndTakenOutOfACollectionByTheQuery() async throws {
-        let hey = mockHey(status(302, nil, [("Location", "/topics/4471829")]), status(302, nil, [("Location", "/topics/4471829")]))
+        let hey = mockHey(status(204), status(204))
         let log = OperationLog()
         let client = try hey.client(hooks: log)
         try await client.collections.addTopic(topicId: 4471829, collectionId: 5)
         try await client.collections.removeTopic(topicId: 4471829, collectionId: 5)
         XCTAssertEqual(hey.requests[0].method, "POST")
-        XCTAssertEqual(hey.requests[0].path, "/topics/4471829/collecting")
+        XCTAssertEqual(hey.requests[0].path, "/topics/4471829/collecting.json")
         XCTAssertEqual(hey.requests[0].query("collection_id"), "5")
-        XCTAssertEqual(hey.requests[0].header("Content-Type"), "application/x-www-form-urlencoded", "an empty form is still a form")
-        XCTAssertEqual(hey.requests[0].body, "")
         XCTAssertEqual(hey.requests[1].method, "DELETE")
-        XCTAssertEqual(hey.requests[1].path, "/topics/4471829/collecting")
+        XCTAssertEqual(hey.requests[1].path, "/topics/4471829/collecting.json")
         XCTAssertEqual(hey.requests[1].query("collection_id"), "5")
         XCTAssertEqual(log.started, [
             "Collections.CreateTopicCollecting:collecting:true:4471829",
             "Collections.DeleteTopicCollecting:collecting:true:4471829",
         ])
     }
-}
-
-/// A form body's pairs as `name=value` lines, in order, so they compare.
-private func fields(_ body: String) -> [String] {
-    formPairs(body).map { "\($0.0)=\($0.1)" }
 }

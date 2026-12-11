@@ -4932,5 +4932,738 @@
       "path",
       "entries"
     ]
+  },
+  {
+    "name": "CreateSnippet uses /snippets and answers the new snippet",
+    "description": "Verifies that CreateSnippet sends POST /snippets with the snippet nested under snippet, and reads the 201 HEY answers with the new snippet",
+    "operation": "CreateSnippet",
+    "method": "POST",
+    "path": "/snippets",
+    "requestBody": {
+      "name": "Signature",
+      "content": "Thanks, Jane"
+    },
+    "mockResponses": [
+      {
+        "status": 201,
+        "body": {
+          "id": 44,
+          "name": "Signature",
+          "content": "Thanks, Jane",
+          "content_html": "<div>Thanks, Jane</div>"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/snippets"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "id",
+        "expected": 44
+      }
+    ],
+    "tags": [
+      "path",
+      "snippets"
+    ]
+  },
+  {
+    "name": "CreateSnippet redirected to an account page is an API error, not a write",
+    "description": "HEY's account guards answer a write for an account that needs attention with a 303 to an account page before the action runs. Followed, that page read as success. The 303 is an error carrying its status and request id, the only request sent.",
+    "operation": "CreateSnippet",
+    "method": "POST",
+    "path": "/snippets",
+    "requestBody": {
+      "name": "Signature",
+      "content": "Thanks, Jane"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/edit",
+          "X-Request-Id": "req-guard-CreateSnippet"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-CreateSnippet"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "snippets",
+      "redirect",
+      "mutation"
+    ]
+  },
+  {
+    "name": "CreateTopicCollecting uses /topics/{topicId}/collecting with the collection in the query",
+    "description": "Verifies that CreateTopicCollecting sends POST /topics/{topicId}/collecting?collection_id= and takes the 204 No Content HEY answers as success",
+    "operation": "CreateTopicCollecting",
+    "method": "POST",
+    "path": "/topics/{topicId}/collecting",
+    "pathParams": {
+      "topicId": 41
+    },
+    "queryParams": {
+      "collection_id": 12
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/topics/41/collecting"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "path",
+      "collections"
+    ]
+  },
+  {
+    "name": "CreateTopicCollecting redirected to an account page is an API error, not a write",
+    "description": "HEY's account guards answer a write for an account that needs attention with a 303 to an account page before the action runs. Followed, that page read as success. The 303 is an error carrying its status and request id, the only request sent.",
+    "operation": "CreateTopicCollecting",
+    "method": "POST",
+    "path": "/topics/{topicId}/collecting",
+    "pathParams": {
+      "topicId": 41
+    },
+    "queryParams": {
+      "collection_id": 12
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/edit",
+          "X-Request-Id": "req-guard-CreateTopicCollecting"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-CreateTopicCollecting"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "collections",
+      "redirect",
+      "mutation"
+    ]
+  },
+  {
+    "name": "CreateClip uses /clips and answers the new clip",
+    "description": "Verifies that CreateClip sends POST /clips with the clip nested under clip, and reads the 201 HEY answers with the new clip",
+    "operation": "CreateClip",
+    "method": "POST",
+    "path": "/clips",
+    "requestBody": {
+      "entry_id": 5512,
+      "content": "The cabinets arrive on Tuesday"
+    },
+    "mockResponses": [
+      {
+        "status": 201,
+        "body": {
+          "id": 9182,
+          "content": "The cabinets arrive on Tuesday",
+          "entry_id": 5512,
+          "topic": {
+            "id": 41,
+            "name": "Kitchen"
+          }
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/clips"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "id",
+        "expected": 9182
+      }
+    ],
+    "tags": [
+      "path",
+      "clips"
+    ]
+  },
+  {
+    "name": "CreateClip redirected to an account page is an API error, not a write",
+    "description": "HEY's account guards answer a write for an account that needs attention with a 303 to an account page before the action runs. Followed, that page read as success. The 303 is an error carrying its status and request id, the only request sent.",
+    "operation": "CreateClip",
+    "method": "POST",
+    "path": "/clips",
+    "requestBody": {
+      "entry_id": 5512,
+      "content": "The cabinets arrive on Tuesday"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/edit",
+          "X-Request-Id": "req-guard-CreateClip"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-CreateClip"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "clips",
+      "redirect",
+      "mutation"
+    ]
+  },
+  {
+    "name": "CreateCollection uses /collections and answers the new collection",
+    "description": "Verifies that CreateCollection sends POST /collections with the account and the collection nested under collection, and reads the 201 HEY answers with the new collection",
+    "operation": "CreateCollection",
+    "method": "POST",
+    "path": "/collections",
+    "requestBody": {
+      "name": "Kitchen remodel",
+      "account_id": 77
+    },
+    "mockResponses": [
+      {
+        "status": 201,
+        "body": {
+          "id": 12,
+          "name": "Kitchen remodel",
+          "app_url": "https://app.hey.com/collections/12"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/collections"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "id",
+        "expected": 12
+      },
+      {
+        "type": "responseBody",
+        "path": "name",
+        "expected": "Kitchen remodel"
+      }
+    ],
+    "tags": [
+      "path",
+      "collections"
+    ]
+  },
+  {
+    "name": "CreateCollection redirected to an account page is an API error, not a write",
+    "description": "HEY's account guards answer a write for an account that needs attention with a 303 to an account page before the action runs. Followed, that page read as success. The 303 is an error carrying its status and request id, the only request sent.",
+    "operation": "CreateCollection",
+    "method": "POST",
+    "path": "/collections",
+    "requestBody": {
+      "name": "Kitchen remodel",
+      "account_id": 77
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/edit",
+          "X-Request-Id": "req-guard-CreateCollection"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-CreateCollection"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "collections",
+      "redirect",
+      "mutation"
+    ]
+  },
+  {
+    "name": "UpdateSnippet uses /snippets/{snippetId} and takes HEY's 204 as success",
+    "description": "Verifies that UpdateSnippet sends PATCH /snippets/{snippetId} with the fields it changes and takes the 204 No Content HEY answers as success",
+    "operation": "UpdateSnippet",
+    "method": "PATCH",
+    "path": "/snippets/{snippetId}",
+    "pathParams": {
+      "snippetId": 44
+    },
+    "requestBody": {
+      "name": "Scheduling"
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/snippets/44"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "path",
+      "snippets"
+    ]
+  },
+  {
+    "name": "UpdateSnippet redirected to an account page is an API error, not a write",
+    "description": "HEY's account guards answer a write for an account that needs attention with a 303 to an account page before the action runs. Followed, that page read as success. The 303 is an error carrying its status and request id, the only request sent.",
+    "operation": "UpdateSnippet",
+    "method": "PATCH",
+    "path": "/snippets/{snippetId}",
+    "pathParams": {
+      "snippetId": 44
+    },
+    "requestBody": {
+      "name": "Scheduling"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/edit",
+          "X-Request-Id": "req-guard-UpdateSnippet"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-UpdateSnippet"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "snippets",
+      "redirect",
+      "mutation"
+    ]
+  },
+  {
+    "name": "DeleteSnippet uses /snippets/{snippetId} and takes HEY's 204 as success",
+    "description": "Verifies that DeleteSnippet sends DELETE /snippets/{snippetId} and takes the 204 No Content HEY answers as success",
+    "operation": "DeleteSnippet",
+    "method": "DELETE",
+    "path": "/snippets/{snippetId}",
+    "pathParams": {
+      "snippetId": 44
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/snippets/44"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "DELETE"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "path",
+      "snippets"
+    ]
+  },
+  {
+    "name": "DeleteSnippet redirected to an account page is an API error, not a write",
+    "description": "HEY's account guards answer a write for an account that needs attention with a 303 to an account page before the action runs. Followed, that page read as success. The 303 is an error carrying its status and request id, the only request sent.",
+    "operation": "DeleteSnippet",
+    "method": "DELETE",
+    "path": "/snippets/{snippetId}",
+    "pathParams": {
+      "snippetId": 44
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/edit",
+          "X-Request-Id": "req-guard-DeleteSnippet"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-DeleteSnippet"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "snippets",
+      "redirect",
+      "mutation"
+    ]
+  },
+  {
+    "name": "DeleteTopicCollecting uses /topics/{topicId}/collecting and takes HEY's 204 as success",
+    "description": "Verifies that DeleteTopicCollecting sends DELETE /topics/{topicId}/collecting?collection_id= and takes the 204 No Content HEY answers as success",
+    "operation": "DeleteTopicCollecting",
+    "method": "DELETE",
+    "path": "/topics/{topicId}/collecting",
+    "pathParams": {
+      "topicId": 41
+    },
+    "queryParams": {
+      "collection_id": 12
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/topics/41/collecting"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "DELETE"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "path",
+      "collections"
+    ]
+  },
+  {
+    "name": "DeleteTopicCollecting redirected to an account page is an API error, not a write",
+    "description": "HEY's account guards answer a write for an account that needs attention with a 303 to an account page before the action runs. Followed, that page read as success. The 303 is an error carrying its status and request id, the only request sent.",
+    "operation": "DeleteTopicCollecting",
+    "method": "DELETE",
+    "path": "/topics/{topicId}/collecting",
+    "pathParams": {
+      "topicId": 41
+    },
+    "queryParams": {
+      "collection_id": 12
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/edit",
+          "X-Request-Id": "req-guard-DeleteTopicCollecting"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-DeleteTopicCollecting"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "collections",
+      "redirect",
+      "mutation"
+    ]
+  },
+  {
+    "name": "DeleteClip uses /clips/{clipId} and takes HEY's 204 as success",
+    "description": "Verifies that DeleteClip sends DELETE /clips/{clipId} and takes the 204 No Content HEY answers as success",
+    "operation": "DeleteClip",
+    "method": "DELETE",
+    "path": "/clips/{clipId}",
+    "pathParams": {
+      "clipId": 9182
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/clips/9182"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "DELETE"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "path",
+      "clips"
+    ]
+  },
+  {
+    "name": "DeleteClip redirected to an account page is an API error, not a write",
+    "description": "HEY's account guards answer a write for an account that needs attention with a 303 to an account page before the action runs. Followed, that page read as success. The 303 is an error carrying its status and request id, the only request sent.",
+    "operation": "DeleteClip",
+    "method": "DELETE",
+    "path": "/clips/{clipId}",
+    "pathParams": {
+      "clipId": 9182
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/1/edit",
+          "X-Request-Id": "req-guard-DeleteClip"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-guard-DeleteClip"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "clips",
+      "redirect",
+      "mutation"
+    ]
   }
 ]

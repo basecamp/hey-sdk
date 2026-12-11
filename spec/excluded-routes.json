@@ -1230,16 +1230,6 @@
     "reason": "phase-2: calendar year view"
   },
   {
-    "method": "POST",
-    "path": "/clips",
-    "reason": "phase-2: clip management"
-  },
-  {
-    "method": "DELETE",
-    "path": "/clips/{id}",
-    "reason": "phase-2: clip management"
-  },
-  {
     "method": "GET",
     "path": "/clips/{id}",
     "reason": "phase-2: clip management"
@@ -1253,11 +1243,6 @@
     "method": "PUT",
     "path": "/clips/{id}",
     "reason": "phase-2: clip management"
-  },
-  {
-    "method": "POST",
-    "path": "/collections",
-    "reason": "phase-2: collections"
   },
   {
     "method": "GET",
@@ -2945,22 +2930,7 @@
     "reason": "phase-2: stickies"
   },
   {
-    "method": "POST",
-    "path": "/snippets",
-    "reason": "phase-2: text snippets"
-  },
-  {
-    "method": "DELETE",
-    "path": "/snippets/{id}",
-    "reason": "phase-2: text snippets"
-  },
-  {
     "method": "GET",
-    "path": "/snippets/{id}",
-    "reason": "phase-2: text snippets"
-  },
-  {
-    "method": "PATCH",
     "path": "/snippets/{id}",
     "reason": "phase-2: text snippets"
   },
@@ -3038,16 +3008,6 @@
     "method": "PUT",
     "path": "/topics/{topic_id}/bubble_up_now",
     "reason": "phase-2: topic bubble up"
-  },
-  {
-    "method": "DELETE",
-    "path": "/topics/{topic_id}/collecting",
-    "reason": "phase-2: topic collecting"
-  },
-  {
-    "method": "POST",
-    "path": "/topics/{topic_id}/collecting",
-    "reason": "phase-2: topic collecting"
   },
   {
     "method": "DELETE",

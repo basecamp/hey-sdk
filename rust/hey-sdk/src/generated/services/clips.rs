@@ -28,6 +28,26 @@ impl<'a> Clips<'a> {
         self.client
     }
 
+    /// Clip part of an entry. Returns the new clip.
+    ///
+    /// HEY's account guards answer a write for an account that needs attention with a 303 to an
+    /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    pub async fn create(
+        &self,
+        body: &CreateClipRequestContent,
+    ) -> Result<CreateClipResponseContent, Error> {
+        let mut operation = self.client.operation(&routes::CREATE_CLIP, &[]);
+        operation.json(body)?;
+        self.client.send(operation).await
+    }
+
+    /// Delete a clip. Returns no content.
+    pub async fn delete(&self, clip_id: i64) -> Result<(), Error> {
+        let mut operation = self.client.operation(&routes::DELETE_CLIP, &[&clip_id]);
+        operation.resource_id(clip_id);
+        self.client.send_unit(operation).await
+    }
+
     /// List clips, newest first
     pub async fn list(
         &self,

@@ -511,14 +511,29 @@
       "pattern": "/clips",
       "resource": "Clips",
       "operations": {
+        "POST": "CreateClip",
         "GET": "ListClips"
       },
       "params": {}
     },
     {
+      "pattern": "/clips/{clipId}",
+      "resource": "Clips",
+      "operations": {
+        "DELETE": "DeleteClip"
+      },
+      "params": {
+        "clipId": {
+          "role": "recording",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/collections",
       "resource": "Collections",
       "operations": {
+        "POST": "CreateCollection",
         "GET": "ListCollections"
       },
       "params": {}
@@ -1221,9 +1236,24 @@
       "pattern": "/snippets",
       "resource": "Snippets",
       "operations": {
+        "POST": "CreateSnippet",
         "GET": "ListSnippets"
       },
       "params": {}
+    },
+    {
+      "pattern": "/snippets/{snippetId}",
+      "resource": "Snippets",
+      "operations": {
+        "DELETE": "DeleteSnippet",
+        "PATCH": "UpdateSnippet"
+      },
+      "params": {
+        "snippetId": {
+          "role": "recording",
+          "type": "int64"
+        }
+      }
     },
     {
       "pattern": "/stickies",
@@ -1322,6 +1352,20 @@
       "params": {
         "topicId": {
           "role": "recording",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/topics/{topicId}/collecting",
+      "resource": "Collections",
+      "operations": {
+        "DELETE": "DeleteTopicCollecting",
+        "POST": "CreateTopicCollecting"
+      },
+      "params": {
+        "topicId": {
+          "role": "parent",
           "type": "int64"
         }
       }

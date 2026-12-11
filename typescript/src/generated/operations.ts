@@ -1536,6 +1536,16 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "CreateClip": {
+    "method": "POST",
+    "path": "/clips",
+    "parameters": [],
+    "bodyRequired": true,
+    "safe": false,
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
   "ListClips": {
     "method": "GET",
     "path": "/clips.json",
@@ -1562,6 +1572,42 @@ export const operationMetadata = {
       "style": "link",
       "totalCountHeader": "X-Total-Count"
     },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DeleteClip": {
+    "method": "DELETE",
+    "path": "/clips/{clipId}",
+    "parameters": [
+      {
+        "name": "clipId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "CreateCollection": {
+    "method": "POST",
+    "path": "/collections",
+    "parameters": [],
+    "bodyRequired": true,
+    "safe": false,
+    "noRedirect": true,
     "actingSender": false,
     "actingUser": false
   },
@@ -3745,6 +3791,16 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "CreateSnippet": {
+    "method": "POST",
+    "path": "/snippets",
+    "parameters": [],
+    "bodyRequired": true,
+    "safe": false,
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
   "ListSnippets": {
     "method": "GET",
     "path": "/snippets.json",
@@ -3760,6 +3816,58 @@ export const operationMetadata = {
         503
       ]
     },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DeleteSnippet": {
+    "method": "DELETE",
+    "path": "/snippets/{snippetId}",
+    "parameters": [
+      {
+        "name": "snippetId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "UpdateSnippet": {
+    "method": "PATCH",
+    "path": "/snippets/{snippetId}",
+    "parameters": [
+      {
+        "name": "snippetId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
     "actingSender": false,
     "actingUser": false
   },
@@ -4091,6 +4199,70 @@ export const operationMetadata = {
     "safe": true,
     "retry": {
       "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DeleteTopicCollecting": {
+    "method": "DELETE",
+    "path": "/topics/{topicId}/collecting",
+    "parameters": [
+      {
+        "name": "topicId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "collection_id",
+        "in": "query",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "CreateTopicCollecting": {
+    "method": "POST",
+    "path": "/topics/{topicId}/collecting",
+    "parameters": [
+      {
+        "name": "topicId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "collection_id",
+        "in": "query",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
       "baseDelayMs": 1000,
       "backoff": "exponential",
       "retryOn": [
@@ -5093,9 +5265,31 @@ export class GeneratedOperations {
     return this.transport.execute("UpdateClearance", input, options);
   }
 
+  /** Clip part of an entry. Returns the new clip.
+   *
+   * HEY's account guards answer a write for an account that needs attention with a 303 to an
+   * account page; this follows no redirect, so the 3xx is an error carrying its status. */
+  createClip(input: OperationInput<"CreateClip">, options?: RequestOptions): Promise<OperationResponse<"CreateClip">> {
+    return this.transport.execute("CreateClip", input, options);
+  }
+
   /** List clips, newest first */
   listClips(input: OperationInput<"ListClips"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListClips">> {
     return this.transport.execute("ListClips", input, options);
+  }
+
+  /** Delete a clip. Returns no content. */
+  deleteClip(input: OperationInput<"DeleteClip">, options?: RequestOptions): Promise<OperationResponse<"DeleteClip">> {
+    return this.transport.execute("DeleteClip", input, options);
+  }
+
+  /** Create a collection. Without an account_id, HEY uses your first account. Returns the new
+   * collection.
+   *
+   * HEY's account guards answer a write for an account that needs attention with a 303 to an
+   * account page; this follows no redirect, so the 3xx is an error carrying its status. */
+  createCollection(input: OperationInput<"CreateCollection">, options?: RequestOptions): Promise<OperationResponse<"CreateCollection">> {
+    return this.transport.execute("CreateCollection", input, options);
   }
 
   /** List collections */
@@ -5718,9 +5912,27 @@ export class GeneratedOperations {
     return this.transport.execute("GetAsidebox", input, options);
   }
 
+  /** Create a snippet. Returns the new snippet.
+   *
+   * HEY's account guards answer a write for an account that needs attention with a 303 to an
+   * account page; this follows no redirect, so the 3xx is an error carrying its status. */
+  createSnippet(input: OperationInput<"CreateSnippet">, options?: RequestOptions): Promise<OperationResponse<"CreateSnippet">> {
+    return this.transport.execute("CreateSnippet", input, options);
+  }
+
   /** List snippets, alphabetically */
   listSnippets(input: OperationInput<"ListSnippets"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListSnippets">> {
     return this.transport.execute("ListSnippets", input, options);
+  }
+
+  /** Delete a snippet. Returns no content. */
+  deleteSnippet(input: OperationInput<"DeleteSnippet">, options?: RequestOptions): Promise<OperationResponse<"DeleteSnippet">> {
+    return this.transport.execute("DeleteSnippet", input, options);
+  }
+
+  /** Rename a snippet or change its content. Fields left out are left alone. Returns no content. */
+  updateSnippet(input: OperationInput<"UpdateSnippet">, options?: RequestOptions): Promise<OperationResponse<"UpdateSnippet">> {
+    return this.transport.execute("UpdateSnippet", input, options);
   }
 
   /** List stickies, newest position first */
@@ -5799,6 +6011,19 @@ export class GeneratedOperations {
    * is an error carrying its status. */
   renameTopic(input: OperationInput<"RenameTopic">, options?: RequestOptions): Promise<OperationResponse<"RenameTopic">> {
     return this.transport.execute("RenameTopic", input, options);
+  }
+
+  /** Take a topic back out of a collection. A shadowed topic is left alone. Returns no content. */
+  deleteTopicCollecting(input: OperationInput<"DeleteTopicCollecting">, options?: RequestOptions): Promise<OperationResponse<"DeleteTopicCollecting">> {
+    return this.transport.execute("DeleteTopicCollecting", input, options);
+  }
+
+  /** File a topic into a collection. Returns no content.
+   *
+   * HEY's account guards answer a write for an account that needs attention with a 303 to an
+   * account page; this follows no redirect, so the 3xx is an error carrying its status. */
+  createTopicCollecting(input: OperationInput<"CreateTopicCollecting">, options?: RequestOptions): Promise<OperationResponse<"CreateTopicCollecting">> {
+    return this.transport.execute("CreateTopicCollecting", input, options);
   }
 
   /** Add a note to a topic: a comment entry everyone with access to the thread sees,

@@ -233,6 +233,30 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "CreateClip": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": true,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
+    "CreateCollection": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": true,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "CreateContact": {
       "destructive": false,
       "idempotent": false,
@@ -373,6 +397,18 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "CreateSnippet": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": true,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "CreateSticky": {
       "destructive": false,
       "idempotent": false,
@@ -422,6 +458,24 @@
         "retry_on": []
       },
       "unsigned": true,
+      "untrusted_content": false
+    },
+    "CreateTopicCollecting": {
+      "destructive": false,
+      "idempotent": true,
+      "no_redirect": true,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
       "untrusted_content": false
     },
     "CreateTopicComment": {
@@ -554,6 +608,24 @@
       "destructive": true,
       "idempotent": true,
       "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "DeleteClip": {
+      "destructive": true,
+      "idempotent": true,
+      "no_redirect": true,
       "open_world": false,
       "readonly": false,
       "retry": {
@@ -766,6 +838,24 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "DeleteSnippet": {
+      "destructive": true,
+      "idempotent": true,
+      "no_redirect": true,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "DeleteSticky": {
       "destructive": true,
       "idempotent": true,
@@ -794,6 +884,24 @@
         "backoff": "exponential",
         "base_delay_ms": 1000,
         "max": 2,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "DeleteTopicCollecting": {
+      "destructive": false,
+      "idempotent": true,
+      "no_redirect": true,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
         "retry_on": [
           429,
           503
@@ -3295,6 +3403,24 @@
       "destructive": false,
       "idempotent": true,
       "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "UpdateSnippet": {
+      "destructive": false,
+      "idempotent": true,
+      "no_redirect": true,
       "open_world": false,
       "readonly": false,
       "retry": {

@@ -629,6 +629,13 @@ type Clip struct {
 	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
 }
 
+// ClipParams defines model for ClipParams.
+type ClipParams struct {
+	// Content The clipped text, as HTML
+	Content string `json:"content"`
+	EntryId int64  `json:"entry_id"`
+}
+
 // ClipTopic The topic a clip was taken from
 type ClipTopic struct {
 	AppUrl string `json:"app_url,omitempty"`
@@ -647,6 +654,12 @@ type Collection struct {
 
 	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
+}
+
+// CollectionParams defines model for CollectionParams.
+type CollectionParams struct {
+	Name    string `json:"name"`
+	Summary string `json:"summary,omitempty"`
 }
 
 // CollectionPayload defines model for CollectionPayload.
@@ -860,6 +873,23 @@ type CreateCalendarTodoRequestContent struct {
 // CreateCalendarTodoResponseContent Recording — polymorphic by `type`, with direct and namespaced calendar wire values
 type CreateCalendarTodoResponseContent = Recording
 
+// CreateClipRequestContent Wire format: {clip: {entry_id, content}}
+type CreateClipRequestContent struct {
+	Clip ClipParams `json:"clip"`
+}
+
+// CreateClipResponseContent defines model for CreateClipResponseContent.
+type CreateClipResponseContent = Clip
+
+// CreateCollectionRequestContent Wire format: {account_id, collection: {name, summary}}
+type CreateCollectionRequestContent struct {
+	AccountId  int64            `json:"account_id,omitempty"`
+	Collection CollectionParams `json:"collection"`
+}
+
+// CreateCollectionResponseContent Collection — email collection/label
+type CreateCollectionResponseContent = Collection
+
 // CreateContactGroupResponseContent defines model for CreateContactGroupResponseContent.
 type CreateContactGroupResponseContent = ContactGroupResponse
 
@@ -921,6 +951,14 @@ type CreateReplyRequestContent struct {
 // delivered (entries/_sent.jbuilder). Every member is optional: a HEY that predates
 // the ids answers {} — or only the undo members, while the delivery is delayed.
 type CreateReplyResponseContent = SentMessage
+
+// CreateSnippetRequestContent Wire format: {snippet: {name, content}}
+type CreateSnippetRequestContent struct {
+	Snippet SnippetParams `json:"snippet"`
+}
+
+// CreateSnippetResponseContent defines model for CreateSnippetResponseContent.
+type CreateSnippetResponseContent = Snippet
 
 // CreateStickyResponseContent Sticky — a note on the stickies board
 type CreateStickyResponseContent = Sticky
@@ -1838,6 +1876,13 @@ type OAuthUnauthorizedErrorResponseContent struct {
 	ErrorDescription string `json:"error_description,omitempty"`
 }
 
+// OptionalSnippetParams defines model for OptionalSnippetParams.
+type OptionalSnippetParams struct {
+	// Content Rich-text HTML or plain text
+	Content string `json:"content,omitempty"`
+	Name    string `json:"name,omitempty"`
+}
+
 // OptionalWorkflowStageParams defines model for OptionalWorkflowStageParams.
 type OptionalWorkflowStageParams struct {
 	Name string `json:"name,omitempty"`
@@ -2191,6 +2236,13 @@ type Snippet struct {
 	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
 }
 
+// SnippetParams defines model for SnippetParams.
+type SnippetParams struct {
+	// Content Rich-text HTML or plain text
+	Content string `json:"content"`
+	Name    string `json:"name"`
+}
+
 // StagedTopic A thread on a workflow stage: the topic as GetTopic answers it (without its entries),
 // with the staging that puts it on the stage and the counts its card shows.
 type StagedTopic struct {
@@ -2533,6 +2585,11 @@ type UpdateMyClearanceResponseContent = Clearance
 type UpdateRecyclerRequestContent struct {
 	// Period 1_hour, 1_day, 30_days, 60_days, 90_days or 2_years.
 	Period string `json:"period"`
+}
+
+// UpdateSnippetRequestContent Wire format: {snippet: {name, content}}
+type UpdateSnippetRequestContent struct {
+	Snippet OptionalSnippetParams `json:"snippet"`
 }
 
 // UpdateStickyResponseContent Sticky — a note on the stickies board
@@ -2956,6 +3013,16 @@ type GetTrashTopicsParams struct {
 	Page *string `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// DeleteTopicCollectingParams defines parameters for DeleteTopicCollecting.
+type DeleteTopicCollectingParams struct {
+	CollectionId int64 `form:"collection_id" json:"collection_id"`
+}
+
+// CreateTopicCollectingParams defines parameters for CreateTopicCollecting.
+type CreateTopicCollectingParams struct {
+	CollectionId int64 `form:"collection_id" json:"collection_id"`
+}
+
 // GetTopicEntriesParams defines parameters for GetTopicEntries.
 type GetTopicEntriesParams struct {
 	Page *string `form:"page,omitempty" json:"page,omitempty"`
@@ -3004,6 +3071,12 @@ type BulkUpdateClearancesJSONRequestBody = BulkUpdateClearancesRequestContent
 
 // UpdateClearanceJSONRequestBody defines body for UpdateClearance for application/json ContentType.
 type UpdateClearanceJSONRequestBody = UpdateClearanceRequestContent
+
+// CreateClipJSONRequestBody defines body for CreateClip for application/json ContentType.
+type CreateClipJSONRequestBody = CreateClipRequestContent
+
+// CreateCollectionJSONRequestBody defines body for CreateCollection for application/json ContentType.
+type CreateCollectionJSONRequestBody = CreateCollectionRequestContent
 
 // UpdateCollectionJSONRequestBody defines body for UpdateCollection for application/json ContentType.
 type UpdateCollectionJSONRequestBody = UpdateCollectionRequestContent
@@ -3103,6 +3176,12 @@ type MarkPostingsUnseenJSONRequestBody = MarkPostingsRequestContent
 
 // CreateDirectUploadJSONRequestBody defines body for CreateDirectUpload for application/json ContentType.
 type CreateDirectUploadJSONRequestBody = CreateDirectUploadRequestContent
+
+// CreateSnippetJSONRequestBody defines body for CreateSnippet for application/json ContentType.
+type CreateSnippetJSONRequestBody = CreateSnippetRequestContent
+
+// UpdateSnippetJSONRequestBody defines body for UpdateSnippet for application/json ContentType.
+type UpdateSnippetJSONRequestBody = UpdateSnippetRequestContent
 
 // CreateStickyJSONRequestBody defines body for CreateSticky for application/json ContentType.
 type CreateStickyJSONRequestBody = StickyRequestContent
@@ -3259,6 +3338,7 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"PuntClearances":                {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateClearance":               {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListClips":                     {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"DeleteClip":                    {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListCollections":               {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteCollection":              {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetCollection":                 {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -3347,6 +3427,8 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"GetLaterbox":                   {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetAsidebox":                   {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListSnippets":                  {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"DeleteSnippet":                 {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"UpdateSnippet":                 {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListStickies":                  {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"CreateSticky":                  {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"MoveSticky":                    {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -3361,6 +3443,8 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"EmptyTrash":                    {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetTopic":                      {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"RenameTopic":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"DeleteTopicCollecting":         {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"CreateTopicCollecting":         {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"CreateTopicComment":            {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetTopicCommentAudience":       {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetTopicEntries":               {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -3996,8 +4080,21 @@ type ClientInterface interface {
 
 	UpdateClearance(ctx context.Context, clearanceId int64, body UpdateClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateClipWithBody request with any body
+	CreateClipWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateClip(ctx context.Context, body CreateClipJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListClips request
 	ListClips(ctx context.Context, params *ListClipsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteClip request
+	DeleteClip(ctx context.Context, clipId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCollectionWithBody request with any body
+	CreateCollectionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateCollection(ctx context.Context, body CreateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCollections request
 	ListCollections(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4329,8 +4426,21 @@ type ClientInterface interface {
 	// GetAsidebox request
 	GetAsidebox(ctx context.Context, params *GetAsideboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateSnippetWithBody request with any body
+	CreateSnippetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateSnippet(ctx context.Context, body CreateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListSnippets request
 	ListSnippets(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteSnippet request
+	DeleteSnippet(ctx context.Context, snippetId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateSnippetWithBody request with any body
+	UpdateSnippetWithBody(ctx context.Context, snippetId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateSnippet(ctx context.Context, snippetId int64, body UpdateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListStickies request
 	ListStickies(ctx context.Context, params *ListStickiesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4381,6 +4491,12 @@ type ClientInterface interface {
 	RenameTopicWithBody(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	RenameTopic(ctx context.Context, topicId int64, body RenameTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteTopicCollecting request
+	DeleteTopicCollecting(ctx context.Context, topicId int64, params *DeleteTopicCollectingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateTopicCollecting request
+	CreateTopicCollecting(ctx context.Context, topicId int64, params *CreateTopicCollectingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateTopicCommentWithBody request with any body
 	CreateTopicCommentWithBody(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5069,12 +5185,58 @@ func (c *Client) UpdateClearance(ctx context.Context, clearanceId int64, body Up
 	}, true, "UpdateClearance", reqEditors...)
 }
 
+// CreateClipWithBody executes the CreateClip operation.
+
+func (c *Client) CreateClipWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewCreateClipRequestWithBody(c.Server, contentType, body)
+	}, false, "CreateClip", reqEditors...)
+}
+
+func (c *Client) CreateClip(ctx context.Context, body CreateClipJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewCreateClipRequest(c.Server, body)
+	}, false, "CreateClip", reqEditors...)
+}
+
 // ListClips is marked as idempotent and will be retried on transient failures.
 
 func (c *Client) ListClips(ctx context.Context, params *ListClipsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListClipsRequest(c.Server, params)
 	}, true, "ListClips", reqEditors...)
+}
+
+// DeleteClip is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DeleteClip(ctx context.Context, clipId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDeleteClipRequest(c.Server, clipId)
+	}, true, "DeleteClip", reqEditors...)
+}
+
+// CreateCollectionWithBody executes the CreateCollection operation.
+
+func (c *Client) CreateCollectionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewCreateCollectionRequestWithBody(c.Server, contentType, body)
+	}, false, "CreateCollection", reqEditors...)
+}
+
+func (c *Client) CreateCollection(ctx context.Context, body CreateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewCreateCollectionRequest(c.Server, body)
+	}, false, "CreateCollection", reqEditors...)
 }
 
 // ListCollections is marked as idempotent and will be retried on transient failures.
@@ -6144,12 +6306,58 @@ func (c *Client) GetAsidebox(ctx context.Context, params *GetAsideboxParams, req
 	}, true, "GetAsidebox", reqEditors...)
 }
 
+// CreateSnippetWithBody executes the CreateSnippet operation.
+
+func (c *Client) CreateSnippetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewCreateSnippetRequestWithBody(c.Server, contentType, body)
+	}, false, "CreateSnippet", reqEditors...)
+}
+
+func (c *Client) CreateSnippet(ctx context.Context, body CreateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewCreateSnippetRequest(c.Server, body)
+	}, false, "CreateSnippet", reqEditors...)
+}
+
 // ListSnippets is marked as idempotent and will be retried on transient failures.
 
 func (c *Client) ListSnippets(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListSnippetsRequest(c.Server)
 	}, true, "ListSnippets", reqEditors...)
+}
+
+// DeleteSnippet is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DeleteSnippet(ctx context.Context, snippetId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDeleteSnippetRequest(c.Server, snippetId)
+	}, true, "DeleteSnippet", reqEditors...)
+}
+
+// UpdateSnippetWithBody is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) UpdateSnippetWithBody(ctx context.Context, snippetId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewUpdateSnippetRequestWithBody(c.Server, snippetId, contentType, body)
+	}, true, "UpdateSnippet", reqEditors...)
+}
+
+func (c *Client) UpdateSnippet(ctx context.Context, snippetId int64, body UpdateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewUpdateSnippetRequest(c.Server, snippetId, body)
+	}, true, "UpdateSnippet", reqEditors...)
 }
 
 // ListStickies is marked as idempotent and will be retried on transient failures.
@@ -6306,6 +6514,22 @@ func (c *Client) RenameTopic(ctx context.Context, topicId int64, body RenameTopi
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewRenameTopicRequest(c.Server, topicId, body)
 	}, true, "RenameTopic", reqEditors...)
+}
+
+// DeleteTopicCollecting is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DeleteTopicCollecting(ctx context.Context, topicId int64, params *DeleteTopicCollectingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDeleteTopicCollectingRequest(c.Server, topicId, params)
+	}, true, "DeleteTopicCollecting", reqEditors...)
+}
+
+// CreateTopicCollecting is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) CreateTopicCollecting(ctx context.Context, topicId int64, params *CreateTopicCollectingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewCreateTopicCollectingRequest(c.Server, topicId, params)
+	}, true, "CreateTopicCollecting", reqEditors...)
 }
 
 // CreateTopicCommentWithBody executes the CreateTopicComment operation.
@@ -9222,6 +9446,46 @@ func NewUpdateClearanceRequestWithBody(server string, clearanceId int64, content
 	return req, nil
 }
 
+// NewCreateClipRequest calls the generic CreateClip builder with application/json body
+func NewCreateClipRequest(server string, body CreateClipJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateClipRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateClipRequestWithBody generates requests for CreateClip with any type of body
+func NewCreateClipRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/clips")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListClipsRequest generates requests for ListClips
 func NewListClipsRequest(server string, params *ListClipsParams) (*http.Request, error) {
 	var err error
@@ -9267,6 +9531,80 @@ func NewListClipsRequest(server string, params *ListClipsParams) (*http.Request,
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewDeleteClipRequest generates requests for DeleteClip
+func NewDeleteClipRequest(server string, clipId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "clipId", runtime.ParamLocationPath, clipId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/clips/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateCollectionRequest calls the generic CreateCollection builder with application/json body
+func NewCreateCollectionRequest(server string, body CreateCollectionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateCollectionRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateCollectionRequestWithBody generates requests for CreateCollection with any type of body
+func NewCreateCollectionRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/collections")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -12998,6 +13336,46 @@ func NewGetAsideboxRequest(server string, params *GetAsideboxParams) (*http.Requ
 	return req, nil
 }
 
+// NewCreateSnippetRequest calls the generic CreateSnippet builder with application/json body
+func NewCreateSnippetRequest(server string, body CreateSnippetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateSnippetRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateSnippetRequestWithBody generates requests for CreateSnippet with any type of body
+func NewCreateSnippetRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/snippets")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListSnippetsRequest generates requests for ListSnippets
 func NewListSnippetsRequest(server string) (*http.Request, error) {
 	var err error
@@ -13021,6 +13399,87 @@ func NewListSnippetsRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewDeleteSnippetRequest generates requests for DeleteSnippet
+func NewDeleteSnippetRequest(server string, snippetId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "snippetId", runtime.ParamLocationPath, snippetId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/snippets/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateSnippetRequest calls the generic UpdateSnippet builder with application/json body
+func NewUpdateSnippetRequest(server string, snippetId int64, body UpdateSnippetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateSnippetRequestWithBody(server, snippetId, "application/json", bodyReader)
+}
+
+// NewUpdateSnippetRequestWithBody generates requests for UpdateSnippet with any type of body
+func NewUpdateSnippetRequestWithBody(server string, snippetId int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "snippetId", runtime.ParamLocationPath, snippetId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/snippets/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -13611,6 +14070,110 @@ func NewRenameTopicRequestWithBody(server string, topicId int64, contentType str
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteTopicCollectingRequest generates requests for DeleteTopicCollecting
+func NewDeleteTopicCollectingRequest(server string, topicId int64, params *DeleteTopicCollectingParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "topicId", runtime.ParamLocationPath, topicId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/topics/%s/collecting", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if queryFrag, err := runtime.StyleParamWithLocation("form", true, "collection_id", runtime.ParamLocationQuery, params.CollectionId); err != nil {
+			return nil, err
+		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+			return nil, err
+		} else {
+			for k, v := range parsed {
+				for _, v2 := range v {
+					queryValues.Add(k, v2)
+				}
+			}
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateTopicCollectingRequest generates requests for CreateTopicCollecting
+func NewCreateTopicCollectingRequest(server string, topicId int64, params *CreateTopicCollectingParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "topicId", runtime.ParamLocationPath, topicId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/topics/%s/collecting", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if queryFrag, err := runtime.StyleParamWithLocation("form", true, "collection_id", runtime.ParamLocationQuery, params.CollectionId); err != nil {
+			return nil, err
+		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+			return nil, err
+		} else {
+			for k, v := range parsed {
+				for _, v2 := range v {
+					queryValues.Add(k, v2)
+				}
+			}
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -14777,7 +15340,10 @@ var operationMetadata = map[string]OperationMetadata{
 	"BulkUpdateClearances":          {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"PuntClearances":                {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateClearance":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"CreateClip":                    {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"ListClips":                     {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"DeleteClip":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"CreateCollection":              {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"ListCollections":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteCollection":              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"GetCollection":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -14866,7 +15432,10 @@ var operationMetadata = map[string]OperationMetadata{
 	"CreateDirectUpload":            {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetLaterbox":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetAsidebox":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"CreateSnippet":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"ListSnippets":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"DeleteSnippet":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"UpdateSnippet":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"ListStickies":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateSticky":                  {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"MoveSticky":                    {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -14881,6 +15450,8 @@ var operationMetadata = map[string]OperationMetadata{
 	"EmptyTrash":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetTopic":                      {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"RenameTopic":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"DeleteTopicCollecting":         {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"CreateTopicCollecting":         {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"CreateTopicComment":            {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetTopicCommentAudience":       {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetTopicEntries":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -16099,12 +16670,61 @@ type ClientWithResponsesInterface interface {
 	// spam marks what is already waiting as spam and trains the filter on it.
 	UpdateClearanceWithResponse(ctx context.Context, clearanceId int64, body UpdateClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateClearanceResponse, error)
 
+	// CreateClipWithBodyWithResponse performs a POST /clips (the `CreateClip` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Clip part of an entry. Returns the new clip.
+	//
+	// HEY's account guards answer a write for an account that needs attention with a 303 to an
+	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateClipWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateClipResponse, error)
+
+	// CreateClipWithResponse performs a POST /clips (the `CreateClip` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Clip part of an entry. Returns the new clip.
+	//
+	// HEY's account guards answer a write for an account that needs attention with a 303 to an
+	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	CreateClipWithResponse(ctx context.Context, body CreateClipJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateClipResponse, error)
+
 	// ListClipsWithResponse performs a GET /clips.json (the `ListClips` operationId) request.
 	//
 	// List clips, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ListClipsWithResponse(ctx context.Context, params *ListClipsParams, reqEditors ...RequestEditorFn) (*ListClipsResponse, error)
+
+	// DeleteClipWithResponse performs a DELETE /clips/{clipId} (the `DeleteClip` operationId) request.
+	//
+	// Delete a clip. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteClipWithResponse(ctx context.Context, clipId int64, reqEditors ...RequestEditorFn) (*DeleteClipResponse, error)
+
+	// CreateCollectionWithBodyWithResponse performs a POST /collections (the `CreateCollection` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Create a collection. Without an account_id, HEY uses your first account. Returns the new
+	// collection.
+	//
+	// HEY's account guards answer a write for an account that needs attention with a 303 to an
+	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateCollectionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCollectionResponse, error)
+
+	// CreateCollectionWithResponse performs a POST /collections (the `CreateCollection` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Create a collection. Without an account_id, HEY uses your first account. Returns the new
+	// collection.
+	//
+	// HEY's account guards answer a write for an account that needs attention with a 303 to an
+	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	CreateCollectionWithResponse(ctx context.Context, body CreateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCollectionResponse, error)
 
 	// ListCollectionsWithResponse performs a GET /collections.json (the `ListCollections` operationId) request.
 	//
@@ -17238,12 +17858,53 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	GetAsideboxWithResponse(ctx context.Context, params *GetAsideboxParams, reqEditors ...RequestEditorFn) (*GetAsideboxResponse, error)
 
+	// CreateSnippetWithBodyWithResponse performs a POST /snippets (the `CreateSnippet` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Create a snippet. Returns the new snippet.
+	//
+	// HEY's account guards answer a write for an account that needs attention with a 303 to an
+	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateSnippetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSnippetResponse, error)
+
+	// CreateSnippetWithResponse performs a POST /snippets (the `CreateSnippet` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Create a snippet. Returns the new snippet.
+	//
+	// HEY's account guards answer a write for an account that needs attention with a 303 to an
+	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	CreateSnippetWithResponse(ctx context.Context, body CreateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSnippetResponse, error)
+
 	// ListSnippetsWithResponse performs a GET /snippets.json (the `ListSnippets` operationId) request.
 	//
 	// List snippets, alphabetically
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ListSnippetsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSnippetsResponse, error)
+
+	// DeleteSnippetWithResponse performs a DELETE /snippets/{snippetId} (the `DeleteSnippet` operationId) request.
+	//
+	// Delete a snippet. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteSnippetWithResponse(ctx context.Context, snippetId int64, reqEditors ...RequestEditorFn) (*DeleteSnippetResponse, error)
+
+	// UpdateSnippetWithBodyWithResponse performs a PATCH /snippets/{snippetId} (the `UpdateSnippet` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	UpdateSnippetWithBodyWithResponse(ctx context.Context, snippetId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSnippetResponse, error)
+
+	// UpdateSnippetWithResponse performs a PATCH /snippets/{snippetId} (the `UpdateSnippet` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+	UpdateSnippetWithResponse(ctx context.Context, snippetId int64, body UpdateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSnippetResponse, error)
 
 	// ListStickiesWithResponse performs a GET /stickies.json (the `ListStickies` operationId) request.
 	//
@@ -17383,6 +18044,23 @@ type ClientWithResponsesInterface interface {
 	// merged into, whose page would read as a success, so this follows no redirect and the 3xx
 	// is an error carrying its status.
 	RenameTopicWithResponse(ctx context.Context, topicId int64, body RenameTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameTopicResponse, error)
+
+	// DeleteTopicCollectingWithResponse performs a DELETE /topics/{topicId}/collecting (the `DeleteTopicCollecting` operationId) request.
+	//
+	// Take a topic back out of a collection. A shadowed topic is left alone. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteTopicCollectingWithResponse(ctx context.Context, topicId int64, params *DeleteTopicCollectingParams, reqEditors ...RequestEditorFn) (*DeleteTopicCollectingResponse, error)
+
+	// CreateTopicCollectingWithResponse performs a POST /topics/{topicId}/collecting (the `CreateTopicCollecting` operationId) request.
+	//
+	// File a topic into a collection. Returns no content.
+	//
+	// HEY's account guards answer a write for an account that needs attention with a 303 to an
+	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateTopicCollectingWithResponse(ctx context.Context, topicId int64, params *CreateTopicCollectingParams, reqEditors ...RequestEditorFn) (*CreateTopicCollectingResponse, error)
 
 	// CreateTopicCommentWithBodyWithResponse performs a POST /topics/{topicId}/comments.json (the `CreateTopicComment` operationId) request,
 	// with any type of body and a specified content type.
@@ -21470,6 +22148,82 @@ func (r UpdateClearanceResponse) ContentType() string {
 	return ""
 }
 
+type CreateClipResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CreateClipResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateClipResponse) GetJSON201() *CreateClipResponseContent {
+	return r.JSON201
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateClipResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateClipResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateClipResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CreateClipResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateClipResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateClipResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateClipResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateClipResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateClipResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListClipsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21526,6 +22280,137 @@ func (r ListClipsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListClipsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteClipResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteClipResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteClipResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteClipResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteClipResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteClipResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteClipResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteClipResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteClipResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateCollectionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CreateCollectionResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateCollectionResponse) GetJSON201() *CreateCollectionResponseContent {
+	return r.JSON201
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateCollectionResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateCollectionResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CreateCollectionResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateCollectionResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateCollectionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateCollectionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateCollectionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateCollectionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27352,6 +28237,75 @@ func (r GetAsideboxResponse) ContentType() string {
 	return ""
 }
 
+type CreateSnippetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CreateSnippetResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateSnippetResponse) GetJSON201() *CreateSnippetResponseContent {
+	return r.JSON201
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateSnippetResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateSnippetResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CreateSnippetResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateSnippetResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateSnippetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateSnippetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateSnippetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateSnippetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListSnippetsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -27408,6 +28362,137 @@ func (r ListSnippetsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListSnippetsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteSnippetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteSnippetResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteSnippetResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteSnippetResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteSnippetResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteSnippetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteSnippetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteSnippetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteSnippetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateSnippetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateSnippetResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateSnippetResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r UpdateSnippetResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r UpdateSnippetResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UpdateSnippetResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateSnippetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateSnippetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateSnippetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateSnippetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28304,6 +29389,130 @@ func (r RenameTopicResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RenameTopicResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteTopicCollectingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteTopicCollectingResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteTopicCollectingResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteTopicCollectingResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteTopicCollectingResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteTopicCollectingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteTopicCollectingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteTopicCollectingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteTopicCollectingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateTopicCollectingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateTopicCollectingResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateTopicCollectingResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CreateTopicCollectingResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateTopicCollectingResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateTopicCollectingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateTopicCollectingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateTopicCollectingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateTopicCollectingResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31008,6 +32217,38 @@ func (c *ClientWithResponses) UpdateClearanceWithResponse(ctx context.Context, c
 	return ParseUpdateClearanceResponse(rsp)
 }
 
+// CreateClipWithBodyWithResponse performs a POST /clips (the `CreateClip` operationId) request,
+// with any type of body and a specified content type.
+//
+// Clip part of an entry. Returns the new clip.
+//
+// HEY's account guards answer a write for an account that needs attention with a 303 to an
+// account page; this follows no redirect, so the 3xx is an error carrying its status.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateClipWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateClipResponse, error) {
+	rsp, err := c.CreateClipWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateClipResponse(rsp)
+}
+
+// CreateClipWithResponse performs a POST /clips (the `CreateClip` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Clip part of an entry. Returns the new clip.
+//
+// HEY's account guards answer a write for an account that needs attention with a 303 to an
+// account page; this follows no redirect, so the 3xx is an error carrying its status.
+func (c *ClientWithResponses) CreateClipWithResponse(ctx context.Context, body CreateClipJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateClipResponse, error) {
+	rsp, err := c.CreateClip(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateClipResponse(rsp)
+}
+
 // ListClipsWithResponse performs a GET /clips.json (the `ListClips` operationId) request.
 //
 // # List clips, newest first
@@ -31019,6 +32260,53 @@ func (c *ClientWithResponses) ListClipsWithResponse(ctx context.Context, params 
 		return nil, err
 	}
 	return ParseListClipsResponse(rsp)
+}
+
+// DeleteClipWithResponse performs a DELETE /clips/{clipId} (the `DeleteClip` operationId) request.
+//
+// Delete a clip. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteClipWithResponse(ctx context.Context, clipId int64, reqEditors ...RequestEditorFn) (*DeleteClipResponse, error) {
+	rsp, err := c.DeleteClip(ctx, clipId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteClipResponse(rsp)
+}
+
+// CreateCollectionWithBodyWithResponse performs a POST /collections (the `CreateCollection` operationId) request,
+// with any type of body and a specified content type.
+//
+// Create a collection. Without an account_id, HEY uses your first account. Returns the new
+// collection.
+//
+// HEY's account guards answer a write for an account that needs attention with a 303 to an
+// account page; this follows no redirect, so the 3xx is an error carrying its status.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateCollectionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCollectionResponse, error) {
+	rsp, err := c.CreateCollectionWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCollectionResponse(rsp)
+}
+
+// CreateCollectionWithResponse performs a POST /collections (the `CreateCollection` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Create a collection. Without an account_id, HEY uses your first account. Returns the new
+// collection.
+//
+// HEY's account guards answer a write for an account that needs attention with a 303 to an
+// account page; this follows no redirect, so the 3xx is an error carrying its status.
+func (c *ClientWithResponses) CreateCollectionWithResponse(ctx context.Context, body CreateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCollectionResponse, error) {
+	rsp, err := c.CreateCollection(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCollectionResponse(rsp)
 }
 
 // ListCollectionsWithResponse performs a GET /collections.json (the `ListCollections` operationId) request.
@@ -32879,6 +34167,38 @@ func (c *ClientWithResponses) GetAsideboxWithResponse(ctx context.Context, param
 	return ParseGetAsideboxResponse(rsp)
 }
 
+// CreateSnippetWithBodyWithResponse performs a POST /snippets (the `CreateSnippet` operationId) request,
+// with any type of body and a specified content type.
+//
+// Create a snippet. Returns the new snippet.
+//
+// HEY's account guards answer a write for an account that needs attention with a 303 to an
+// account page; this follows no redirect, so the 3xx is an error carrying its status.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateSnippetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSnippetResponse, error) {
+	rsp, err := c.CreateSnippetWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSnippetResponse(rsp)
+}
+
+// CreateSnippetWithResponse performs a POST /snippets (the `CreateSnippet` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Create a snippet. Returns the new snippet.
+//
+// HEY's account guards answer a write for an account that needs attention with a 303 to an
+// account page; this follows no redirect, so the 3xx is an error carrying its status.
+func (c *ClientWithResponses) CreateSnippetWithResponse(ctx context.Context, body CreateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSnippetResponse, error) {
+	rsp, err := c.CreateSnippet(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSnippetResponse(rsp)
+}
+
 // ListSnippetsWithResponse performs a GET /snippets.json (the `ListSnippets` operationId) request.
 //
 // # List snippets, alphabetically
@@ -32890,6 +34210,45 @@ func (c *ClientWithResponses) ListSnippetsWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseListSnippetsResponse(rsp)
+}
+
+// DeleteSnippetWithResponse performs a DELETE /snippets/{snippetId} (the `DeleteSnippet` operationId) request.
+//
+// Delete a snippet. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteSnippetWithResponse(ctx context.Context, snippetId int64, reqEditors ...RequestEditorFn) (*DeleteSnippetResponse, error) {
+	rsp, err := c.DeleteSnippet(ctx, snippetId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteSnippetResponse(rsp)
+}
+
+// UpdateSnippetWithBodyWithResponse performs a PATCH /snippets/{snippetId} (the `UpdateSnippet` operationId) request,
+// with any type of body and a specified content type.
+//
+// Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) UpdateSnippetWithBodyWithResponse(ctx context.Context, snippetId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSnippetResponse, error) {
+	rsp, err := c.UpdateSnippetWithBody(ctx, snippetId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSnippetResponse(rsp)
+}
+
+// UpdateSnippetWithResponse performs a PATCH /snippets/{snippetId} (the `UpdateSnippet` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+func (c *ClientWithResponses) UpdateSnippetWithResponse(ctx context.Context, snippetId int64, body UpdateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSnippetResponse, error) {
+	rsp, err := c.UpdateSnippet(ctx, snippetId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSnippetResponse(rsp)
 }
 
 // ListStickiesWithResponse performs a GET /stickies.json (the `ListStickies` operationId) request.
@@ -33137,6 +34496,35 @@ func (c *ClientWithResponses) RenameTopicWithResponse(ctx context.Context, topic
 		return nil, err
 	}
 	return ParseRenameTopicResponse(rsp)
+}
+
+// DeleteTopicCollectingWithResponse performs a DELETE /topics/{topicId}/collecting (the `DeleteTopicCollecting` operationId) request.
+//
+// Take a topic back out of a collection. A shadowed topic is left alone. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteTopicCollectingWithResponse(ctx context.Context, topicId int64, params *DeleteTopicCollectingParams, reqEditors ...RequestEditorFn) (*DeleteTopicCollectingResponse, error) {
+	rsp, err := c.DeleteTopicCollecting(ctx, topicId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteTopicCollectingResponse(rsp)
+}
+
+// CreateTopicCollectingWithResponse performs a POST /topics/{topicId}/collecting (the `CreateTopicCollecting` operationId) request.
+//
+// File a topic into a collection. Returns no content.
+//
+// HEY's account guards answer a write for an account that needs attention with a 303 to an
+// account page; this follows no redirect, so the 3xx is an error carrying its status.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateTopicCollectingWithResponse(ctx context.Context, topicId int64, params *CreateTopicCollectingParams, reqEditors ...RequestEditorFn) (*CreateTopicCollectingResponse, error) {
+	rsp, err := c.CreateTopicCollecting(ctx, topicId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTopicCollectingResponse(rsp)
 }
 
 // CreateTopicCommentWithBodyWithResponse performs a POST /topics/{topicId}/comments.json (the `CreateTopicComment` operationId) request,
@@ -37249,6 +38637,84 @@ func ParseUpdateClearanceResponse(rsp *http.Response) (*UpdateClearanceResponse,
 	return response, nil
 }
 
+// ParseCreateClipResponse parses an HTTP response from a CreateClipWithResponse call
+func ParseCreateClipResponse(rsp *http.Response) (*CreateClipResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &CreateClipResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateClipResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*CreateClipResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+			var dest CreateClipResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON201 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
 // ParseListClipsResponse parses an HTTP response from a ListClipsWithResponse call
 func ParseListClipsResponse(rsp *http.Response) (*ListClipsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -37282,6 +38748,144 @@ func ParseListClipsResponse(rsp *http.Response) (*ListClipsResponse, error) {
 				return nil, err
 			}
 			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseDeleteClipResponse parses an HTTP response from a DeleteClipWithResponse call
+func ParseDeleteClipResponse(rsp *http.Response) (*DeleteClipResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &DeleteClipResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteClipResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DeleteClipResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseCreateCollectionResponse parses an HTTP response from a CreateCollectionWithResponse call
+func ParseCreateCollectionResponse(rsp *http.Response) (*CreateCollectionResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &CreateCollectionResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateCollectionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*CreateCollectionResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+			var dest CreateCollectionResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON201 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent
@@ -42973,6 +44577,77 @@ func ParseGetAsideboxResponse(rsp *http.Response) (*GetAsideboxResponse, error) 
 	return response, nil
 }
 
+// ParseCreateSnippetResponse parses an HTTP response from a CreateSnippetWithResponse call
+func ParseCreateSnippetResponse(rsp *http.Response) (*CreateSnippetResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &CreateSnippetResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateSnippetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*CreateSnippetResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+			var dest CreateSnippetResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON201 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
 // ParseListSnippetsResponse parses an HTTP response from a ListSnippetsWithResponse call
 func ParseListSnippetsResponse(rsp *http.Response) (*ListSnippetsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -43006,6 +44681,147 @@ func ParseListSnippetsResponse(rsp *http.Response) (*ListSnippetsResponse, error
 				return nil, err
 			}
 			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseDeleteSnippetResponse parses an HTTP response from a DeleteSnippetWithResponse call
+func ParseDeleteSnippetResponse(rsp *http.Response) (*DeleteSnippetResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &DeleteSnippetResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteSnippetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DeleteSnippetResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseUpdateSnippetResponse parses an HTTP response from a UpdateSnippetWithResponse call
+func ParseUpdateSnippetResponse(rsp *http.Response) (*UpdateSnippetResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &UpdateSnippetResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateSnippetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*UpdateSnippetResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent
@@ -43867,6 +45683,140 @@ func ParseRenameTopicResponse(rsp *http.Response) (*RenameTopicResponse, error) 
 				return nil, err
 			}
 			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseDeleteTopicCollectingResponse parses an HTTP response from a DeleteTopicCollectingWithResponse call
+func ParseDeleteTopicCollectingResponse(rsp *http.Response) (*DeleteTopicCollectingResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &DeleteTopicCollectingResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteTopicCollectingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DeleteTopicCollectingResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseCreateTopicCollectingResponse parses an HTTP response from a CreateTopicCollectingWithResponse call
+func ParseCreateTopicCollectingResponse(rsp *http.Response) (*CreateTopicCollectingResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &CreateTopicCollectingResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateTopicCollectingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*CreateTopicCollectingResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent

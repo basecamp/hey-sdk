@@ -339,7 +339,8 @@ final class OAuthTests: XCTestCase {
         XCTAssertEqual(
             Set(Routes.all.filter(\.noRedirect).map(\.id)),
             Set(["CreateToken", "RevokeToken", "CreateMessage", "CreateReply", "DeleteCollection", "DeleteMessage", "MarkEntrySpam", "RenameTopic", "RestoreEntry", "UpdateMessage"])
-                .union(workflowWrites))
+                .union(workflowWrites)
+                .union(["CreateClip", "CreateCollection", "CreateSnippet", "CreateTopicCollecting", "DeleteClip", "DeleteSnippet", "DeleteTopicCollecting", "UpdateSnippet"]))
         XCTAssertEqual(Routes.createToken.service, "OAuth")
         XCTAssertEqual(Routes.revokeToken.resourceType, "token")
     }

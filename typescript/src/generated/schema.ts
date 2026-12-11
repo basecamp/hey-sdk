@@ -880,6 +880,28 @@ export interface paths {
         patch: operations["UpdateClearance"];
         trace?: never;
     };
+    "/clips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Clip part of an entry. Returns the new clip.
+         *
+         *     HEY's account guards answer a write for an account that needs attention with a 303 to an
+         *     account page; this follows no redirect, so the 3xx is an error carrying its status.
+         */
+        post: operations["CreateClip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clips.json": {
         parameters: {
             query?: never;
@@ -891,6 +913,46 @@ export interface paths {
         get: operations["ListClips"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clips/{clipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Delete a clip. Returns no content. */
+        delete: operations["DeleteClip"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Create a collection. Without an account_id, HEY uses your first account. Returns the new
+         *     collection.
+         *
+         *     HEY's account guards answer a write for an account that needs attention with a 303 to an
+         *     account page; this follows no redirect, so the 3xx is an error carrying its status.
+         */
+        post: operations["CreateCollection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2293,6 +2355,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/snippets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Create a snippet. Returns the new snippet.
+         *
+         *     HEY's account guards answer a write for an account that needs attention with a 303 to an
+         *     account page; this follows no redirect, so the 3xx is an error carrying its status.
+         */
+        post: operations["CreateSnippet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/snippets.json": {
         parameters: {
             query?: never;
@@ -2308,6 +2392,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/snippets/{snippetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Delete a snippet. Returns no content. */
+        delete: operations["DeleteSnippet"];
+        options?: never;
+        head?: never;
+        /** @description Rename a snippet or change its content. Fields left out are left alone. Returns no content. */
+        patch: operations["UpdateSnippet"];
         trace?: never;
     };
     "/stickies.json": {
@@ -2510,6 +2612,29 @@ export interface paths {
          *     is an error carrying its status.
          */
         patch: operations["RenameTopic"];
+        trace?: never;
+    };
+    "/topics/{topicId}/collecting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description File a topic into a collection. Returns no content.
+         *
+         *     HEY's account guards answer a write for an account that needs attention with a 303 to an
+         *     account page; this follows no redirect, so the 3xx is an error carrying its status.
+         */
+        post: operations["CreateTopicCollecting"];
+        /** @description Take a topic back out of a collection. A shadowed topic is left alone. Returns no content. */
+        delete: operations["DeleteTopicCollecting"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/topics/{topicId}/comments.json": {
@@ -3318,6 +3443,12 @@ export interface components {
             creator?: components["schemas"]["Contact"];
             topic?: components["schemas"]["ClipTopic"];
         };
+        ClipParams: {
+            /** Format: int64 */
+            entry_id: number | bigint;
+            /** @description The clipped text, as HTML */
+            content: string;
+        };
         /** @description The topic a clip was taken from */
         ClipTopic: {
             /** Format: int64 */
@@ -3341,6 +3472,10 @@ export interface components {
              */
             updated_at?: string;
             app_url?: string;
+        };
+        CollectionParams: {
+            name: string;
+            summary?: string;
         };
         CollectionPayload: {
             name?: string;
@@ -3513,6 +3648,18 @@ export interface components {
             calendar_todo: components["schemas"]["CalendarTodoPayload"];
         };
         CreateCalendarTodoResponseContent: components["schemas"]["Recording"];
+        /** @description Wire format: {clip: {entry_id, content}} */
+        CreateClipRequestContent: {
+            clip: components["schemas"]["ClipParams"];
+        };
+        CreateClipResponseContent: components["schemas"]["Clip"];
+        /** @description Wire format: {account_id, collection: {name, summary}} */
+        CreateCollectionRequestContent: {
+            /** Format: int64 */
+            account_id?: number | bigint;
+            collection: components["schemas"]["CollectionParams"];
+        };
+        CreateCollectionResponseContent: components["schemas"]["Collection"];
         CreateContactGroupResponseContent: components["schemas"]["ContactGroupResponse"];
         /**
          * @description Wire format: {acting_user_id, contact: {...}} — creating also has to say which account
@@ -3558,6 +3705,11 @@ export interface components {
             entry?: components["schemas"]["MessageEntryPayload"];
         };
         CreateReplyResponseContent: components["schemas"]["SentMessage"];
+        /** @description Wire format: {snippet: {name, content}} */
+        CreateSnippetRequestContent: {
+            snippet: components["schemas"]["SnippetParams"];
+        };
+        CreateSnippetResponseContent: components["schemas"]["Snippet"];
         CreateStickyResponseContent: components["schemas"]["Sticky"];
         CreateTimeTrackResponseContent: components["schemas"]["Recording"];
         CreateTokenRequestContent: {
@@ -4253,6 +4405,11 @@ export interface components {
             error: string;
             error_description?: string;
         };
+        OptionalSnippetParams: {
+            name?: string;
+            /** @description Rich-text HTML or plain text */
+            content?: string;
+        };
         OptionalWorkflowStageParams: {
             name?: string;
         };
@@ -4611,6 +4768,11 @@ export interface components {
              */
             updated_at?: string;
         };
+        SnippetParams: {
+            name: string;
+            /** @description Rich-text HTML or plain text */
+            content: string;
+        };
         /**
          * @description A thread on a workflow stage: the topic as GetTopic answers it (without its entries),
          *     with the staging that puts it on the stage and the counts its card shows.
@@ -4926,6 +5088,10 @@ export interface components {
         UpdateRecyclerRequestContent: {
             /** @description 1_hour, 1_day, 30_days, 60_days, 90_days or 2_years. */
             period: string;
+        };
+        /** @description Wire format: {snippet: {name, content}} */
+        UpdateSnippetRequestContent: {
+            snippet: components["schemas"]["OptionalSnippetParams"];
         };
         UpdateStickyResponseContent: components["schemas"]["Sticky"];
         UpdateTimeFormatRequestContent: {
@@ -8368,6 +8534,75 @@ export interface operations {
             };
         };
     };
+    CreateClip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateClipRequestContent"];
+            };
+        };
+        responses: {
+            /** @description CreateClip 201 response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateClipResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     ListClips: {
         parameters: {
             query?: {
@@ -8395,6 +8630,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeleteClip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clipId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteClip 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCollectionRequestContent"];
+            };
+        };
+        responses: {
+            /** @description CreateCollection 201 response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateCollectionResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */
@@ -13619,6 +13970,66 @@ export interface operations {
             };
         };
     };
+    CreateSnippet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSnippetRequestContent"];
+            };
+        };
+        responses: {
+            /** @description CreateSnippet 201 response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateSnippetResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     ListSnippets: {
         parameters: {
             query?: never;
@@ -13644,6 +14055,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeleteSnippet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snippetId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteSnippet 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    UpdateSnippet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snippetId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSnippetRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateSnippet 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */
@@ -14411,6 +14947,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateTopicCollecting: {
+        parameters: {
+            query: {
+                collection_id: number | bigint;
+            };
+            header?: never;
+            path: {
+                topicId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CreateTopicCollecting 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeleteTopicCollecting: {
+        parameters: {
+            query: {
+                collection_id: number | bigint;
+            };
+            header?: never;
+            path: {
+                topicId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteTopicCollecting 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */

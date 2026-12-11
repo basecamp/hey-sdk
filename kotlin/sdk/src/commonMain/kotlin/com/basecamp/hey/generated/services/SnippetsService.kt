@@ -4,7 +4,11 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.generated.Routes
+import com.basecamp.hey.generated.models.CreateSnippetRequestContent
+import com.basecamp.hey.generated.models.CreateSnippetResponseContent
 import com.basecamp.hey.generated.models.ListSnippetsResponseContent
+import com.basecamp.hey.generated.models.UpdateSnippetRequestContent
+import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
 
 /**
@@ -14,10 +18,45 @@ import com.basecamp.hey.services.BaseService
  */
 open class SnippetsService(client: HeyClient) : BaseService(client) {
     /**
+     * Create a snippet. Returns the new snippet.
+     *
+     * HEY's account guards answer a write for an account that needs attention with a 303 to an
+     * account page; this follows no redirect, so the 3xx is an error carrying its status.
+     * @param body Request body
+     */
+    suspend fun create(body: CreateSnippetRequestContent): CreateSnippetResponseContent {
+        val operation = client.operation(Routes.CREATE_SNIPPET, listOf())
+        operation.json(body)
+        return client.send(operation)
+    }
+
+    /**
+     * Delete a snippet. Returns no content.
+     * @param snippetId The snippet ID
+     */
+    suspend fun delete(snippetId: Long): Unit {
+        val operation = client.operation(Routes.DELETE_SNIPPET, listOf(snippetId))
+        operation.resourceId(snippetId)
+        return client.sendUnit(operation)
+    }
+
+    /**
      * List snippets, alphabetically
      */
     suspend fun list(): ListSnippetsResponseContent {
         val operation = client.operation(Routes.LIST_SNIPPETS, listOf())
         return client.send(operation)
+    }
+
+    /**
+     * Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+     * @param snippetId The snippet ID
+     * @param body Request body
+     */
+    suspend fun update(snippetId: Long, body: UpdateSnippetRequestContent): Unit {
+        val operation = client.operation(Routes.UPDATE_SNIPPET, listOf(snippetId))
+        operation.resourceId(snippetId)
+        operation.json(body)
+        return client.sendUnit(operation)
     }
 }

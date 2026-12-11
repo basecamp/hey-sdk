@@ -198,18 +198,12 @@ if changes.full_sync_required {
 
 ### Form-backed writes
 
-Collections, snippets, clips, publications and HEY World have no JSON surface: HEY
-serves them only as browser forms, most of which answer a redirect. The calendar event writes
-and the extenzion writes take a form-encoded body too, but on their `.json` routes, and HEY
-answers those with the JSON record. The services cover both, so a caller does not have to know:
+Publications and HEY World have no JSON surface: HEY serves them only as browser forms, most
+of which answer a redirect. The calendar event writes and the extenzion writes take a
+form-encoded body too, but on their `.json` routes, and HEY answers those with the JSON record.
+The services cover both, so a caller does not have to know:
 
 ```rust
-use hey_sdk::services::CreateCollectionParams;
-
-client.collections().create(&CreateCollectionParams {
-    name: "Launch".into(),
-    ..Default::default()
-}).await?;
 let publication = client.publications().publish(topic_id).await?;   // .url is the public link
 let token = client.world().publish("Subject", "<div>Body</div>").await?;
 ```

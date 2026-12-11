@@ -253,13 +253,20 @@ it("reads x-hey-unsigned and x-hey-no-redirect into route metadata, not the oper
   // Writes whose redirect says what they did or did not do follow none either, signed.
   const writesReadByTheirRedirect = [
     "ClearWorkflowStage",
+    "CreateClip",
+    "CreateCollection",
     "CreateMessage",
     "CreateReply",
+    "CreateSnippet",
+    "CreateTopicCollecting",
     "CreateWorkflow",
     "CreateWorkflowStage",
     "CreateWorkflowStaging",
+    "DeleteClip",
     "DeleteCollection",
     "DeleteMessage",
+    "DeleteSnippet",
+    "DeleteTopicCollecting",
     "DeleteWorkflow",
     "DeleteWorkflowStage",
     "DeleteWorkflowStaging",
@@ -270,6 +277,7 @@ it("reads x-hey-unsigned and x-hey-no-redirect into route metadata, not the oper
     "RepositionWorkflowStaging",
     "RestoreEntry",
     "UpdateMessage",
+    "UpdateSnippet",
     "UpdateWorkflow",
     "UpdateWorkflowStage",
   ];

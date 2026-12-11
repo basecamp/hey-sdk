@@ -250,6 +250,35 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "ListClips": return try await page(client, try await client.clips.list(), follow)
     case "ListSnippets": return try asJSON(try await client.snippets.list())
     case "GetWorkflow": return try asJSON(try await client.workflows.get(workflowId: path.int("workflowId")))
+    case "CreateCollection":
+        let accountId = body.int("account_id")
+        return try asJSON(
+            try await client.collections.create(
+                body: CreateCollectionRequestContent(collection: CollectionParams(name: body.string("name")), accountId: accountId == 0 ? nil : accountId)))
+    case "UpdateSnippet":
+        try await client.snippets.update(
+            snippetId: path.int("snippetId"), body: UpdateSnippetRequestContent(snippet: OptionalSnippetParams(name: body.string("name"))))
+        return .unit
+    case "DeleteSnippet":
+        try await client.snippets.delete(snippetId: path.int("snippetId"))
+        return .unit
+    case "DeleteTopicCollecting":
+        try await client.collections.deleteTopicCollecting(topicId: path.int("topicId"), collectionId: query.int("collection_id"))
+        return .unit
+    case "DeleteClip":
+        try await client.clips.delete(clipId: path.int("clipId"))
+        return .unit
+    case "CreateSnippet":
+        return try asJSON(
+            try await client.snippets.create(
+                body: CreateSnippetRequestContent(snippet: SnippetParams(name: body.string("name"), content: body.string("content")))))
+    case "CreateTopicCollecting":
+        try await client.collections.createTopicCollecting(topicId: path.int("topicId"), collectionId: query.int("collection_id"))
+        return .unit
+    case "CreateClip":
+        return try asJSON(
+            try await client.clips.create(
+                body: CreateClipRequestContent(clip: ClipParams(entryId: body.int("entry_id"), content: body.string("content")))))
     case "CreateWorkflowStaging":
         try await client.workflows.createStaging(topicId: path.int("topicId"), workflowId: path.int("workflowId"), body: CreateWorkflowStagingRequestContent())
         return .unit
@@ -540,7 +569,9 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     let body = testCase.requestBody
     switch testCase.operation {
     // Generated operations, sent through the client a HEY-layer case configures.
-    case "DeleteMessage", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow": return try await executeOperation(client, testCase)
+    case "DeleteMessage", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow", "CreateSnippet",
+        "CreateTopicCollecting", "CreateClip", "CreateCollection", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip":
+        return try await executeOperation(client, testCase)
     // The restore convenience answers the thread; Go's answers nothing, so the cases read only
     // whether it went through.
     case "RestoreEntry":
@@ -595,14 +626,8 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
             csv: Data(body.string("csv").utf8))
         return .unit
     // The form conveniences, each taking only its own success answer as success.
-    case "CreateSnippet":
-        try await client.snippets.create(name: body.string("name"), content: body.string("content"))
-        return .unit
     case "UndoBulkReplySend":
         try await client.bulkReplies.undo(bulkReplyId: path.int("bulkReplyId"))
-        return .unit
-    case "CreateTopicCollecting":
-        try await client.collections.addTopic(topicId: path.int("topicId"), collectionId: path.int("collectionId"))
         return .unit
     case "UpdateTimeTrackCategory":
         try await client.timeTracks.updateCategory(categoryId: path.int("categoryId"), title: body.string("title"))
@@ -612,9 +637,6 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
         return .unit
     case "DeleteWorldPost":
         try await client.world.deletePost(token: body.string("token"))
-        return .unit
-    case "CreateClip":
-        try await client.clips.create(entryId: body.int("entry_id"), content: body.string("content"))
         return .unit
     default:
         throw unknown(testCase.operation)

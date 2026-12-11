@@ -1213,6 +1213,21 @@ pub struct Clip {
     pub topic: Option<ClipTopic>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ClipParams {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub entry_id: i64,
+    /// The clipped text, as HTML
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub content: String,
+}
+
 /// The topic a clip was taken from
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -1247,6 +1262,17 @@ pub struct Collection {
     pub updated_at: Option<DateTime>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CollectionParams {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -1571,6 +1597,26 @@ pub struct CreateCalendarTodoRequestContent {
 
 pub type CreateCalendarTodoResponseContent = Recording;
 
+/// Wire format: {clip: {entry_id, content}}
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateClipRequestContent {
+    #[serde(default)]
+    pub clip: ClipParams,
+}
+
+pub type CreateClipResponseContent = Clip;
+
+/// Wire format: {account_id, collection: {name, summary}}
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateCollectionRequestContent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<i64>,
+    #[serde(default)]
+    pub collection: CollectionParams,
+}
+
+pub type CreateCollectionResponseContent = Collection;
+
 pub type CreateContactGroupResponseContent = ContactGroupResponse;
 
 /// Wire format: {acting_user_id, contact: {...}} — creating also has to say which account
@@ -1641,6 +1687,15 @@ pub struct CreateReplyRequestContent {
 }
 
 pub type CreateReplyResponseContent = SentMessage;
+
+/// Wire format: {snippet: {name, content}}
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateSnippetRequestContent {
+    #[serde(default)]
+    pub snippet: SnippetParams,
+}
+
+pub type CreateSnippetResponseContent = Snippet;
 
 pub type CreateStickyResponseContent = Sticky;
 
@@ -2852,6 +2907,15 @@ pub struct OAuthUnauthorizedErrorResponseContent {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OptionalSnippetParams {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Rich-text HTML or plain text
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct OptionalWorkflowStageParams {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -3553,6 +3617,21 @@ pub struct Snippet {
     pub updated_at: Option<DateTime>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SnippetParams {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub name: String,
+    /// Rich-text HTML or plain text
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub content: String,
+}
+
 /// A thread on a workflow stage: the topic as GetTopic answers it (without its entries),
 /// with the staging that puts it on the stage and the counts its card shows.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -4093,6 +4172,13 @@ pub struct UpdateRecyclerRequestContent {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub period: String,
+}
+
+/// Wire format: {snippet: {name, content}}
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateSnippetRequestContent {
+    #[serde(default)]
+    pub snippet: OptionalSnippetParams,
 }
 
 pub type UpdateStickyResponseContent = Sticky;

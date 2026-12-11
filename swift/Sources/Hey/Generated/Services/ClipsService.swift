@@ -11,6 +11,29 @@ public struct ListClipsOptions: Sendable, Equatable {
 
 /// Service for Clips operations.
 public final class ClipsService: BaseService, @unchecked Sendable {
+    /// Clip part of an entry. Returns the new clip.
+    ///
+    /// HEY's account guards answer a write for an account that needs attention with a 303 to an
+    /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    ///
+    /// - Parameters:
+    ///   - body: Request body
+    public func create(body: CreateClipRequestContent) async throws -> CreateClipResponseContent {
+        var operation = try client.operation(Routes.createClip, [])
+        try operation.json(body)
+        return try await client.send(operation)
+    }
+
+    /// Delete a clip. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - clipId: The clip ID
+    public func delete(clipId: Int) async throws {
+        var operation = try client.operation(Routes.deleteClip, [clipId])
+        operation.resourceId(clipId)
+        return try await client.sendVoid(operation)
+    }
+
     /// List clips, newest first
     ///
     /// - Parameters:

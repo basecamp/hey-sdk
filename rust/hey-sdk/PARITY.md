@@ -104,12 +104,12 @@ form write's error status, but for a 401, is an `api_error` carrying it.
 | Attachments.CreateDirectUpload / Upload | CreateDirectUpload, storage PUT | gen `create_direct_upload` / `upload` | Go refuses an empty reservation at the single call; Rust inside `upload` |
 | BulkReplies.Draft / Send / Undo | NewBulkReply / CreateBulkReply, form | `draft` / `send` / `undo` | Undo takes only the redirect to its own bulk reply as success in both; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one, the one to `/` once the replies went out among them |
 | Collections.List / Get / GetPage | ListCollections / GetCollection | gen | |
-| Collections.Update / Create / AddTopic / RemoveTopic | UpdateCollection, forms | `update_collection` / `create` / `add_topic` / `remove_topic` | Create takes only the redirect to `/collections`, AddTopic and RemoveTopic only the one to the topic, in both; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one |
+| Collections.Update / Create / AddTopic / RemoveTopic | UpdateCollection, CreateCollection, CreateTopicCollecting, DeleteTopicCollecting | `update_collection` / `create_collection` / `add_topic` / `remove_topic` | Create answers the new collection in both; a `3xx` from any of them is an error carrying its status, and neither follows one |
 | Collections.Delete | DeleteCollection | `delete` | HEY answers 204 No Content, in both |
 | Folders.Get / GetPage | GetFolder | gen `get` → `Page` | |
-| Clips.List / Create / Delete | ListClips, forms | gen `list` → `Page` / `create` / `delete` | Create and Delete take only a 2xx (HEY's Turbo Stream) as success in both; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one |
+| Clips.List / Create / Delete | ListClips, CreateClip, DeleteClip | gen `list` → `Page` / `create_clip` / gen `delete` | Create answers the new clip in both; a `3xx` from either write is an error carrying its status, and neither follows one |
 | Designations.Create / Destroy | CreateBoxDesignation / DeleteBoxDesignation | `create_box_designation` / gen `delete` | |
-| Snippets.List / Create / Update / Delete | ListSnippets, forms | gen `list` / `create` / `update` / `delete` | each takes only the redirect to `/snippets` as success in both; any other redirect or 2xx, an account guard's redirect included, is an API error carrying its status and request id, and neither follows one |
+| Snippets.List / Create / Update / Delete | ListSnippets, CreateSnippet, UpdateSnippet, DeleteSnippet | gen `list` / `create_snippet` / `update_snippet` / gen `delete` | Create answers the new snippet in both; a `3xx` from any write is an error carrying its status, and neither follows one |
 | Stickies.List(limit) / Create / Update / Delete / Move | ListStickies … MoveSticky | `list_up_to` / `create_sticky` / `update_sticky` / gen `delete` / `move_to` | both clamp the limit to 100 |
 
 ## Rust-only

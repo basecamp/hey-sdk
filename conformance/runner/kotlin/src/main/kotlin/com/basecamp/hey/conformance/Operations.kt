@@ -7,6 +7,14 @@ import com.basecamp.hey.Page
 import com.basecamp.hey.SensitiveString
 import com.basecamp.hey.TokenProvider
 import com.basecamp.hey.generated.models.AddPostingsToBoxGroupRequestContent
+import com.basecamp.hey.generated.models.UpdateSnippetRequestContent
+import com.basecamp.hey.generated.models.OptionalSnippetParams
+import com.basecamp.hey.generated.models.CreateCollectionRequestContent
+import com.basecamp.hey.generated.models.CollectionParams
+import com.basecamp.hey.generated.models.SnippetParams
+import com.basecamp.hey.generated.models.CreateSnippetRequestContent
+import com.basecamp.hey.generated.models.CreateClipRequestContent
+import com.basecamp.hey.generated.models.ClipParams
 import com.basecamp.hey.generated.models.BulkReplyMessagePayload
 import com.basecamp.hey.generated.models.BulkReplyRequestContent
 import com.basecamp.hey.generated.models.CreateWorkflowStageRequestContent
@@ -338,6 +346,33 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "ListClips" -> page(client, client.clips.list(), follow)
         "ListSnippets" -> asJson(client.snippets.list())
         "GetWorkflow" -> asJson(client.workflows.get(path.int64("workflowId")))
+        "CreateCollection" -> asJson(
+            client.collections.create(
+                CreateCollectionRequestContent(accountId = body.int64("account_id").takeIf { it != 0L }, collection = CollectionParams(name = body.string("name"))),
+            ),
+        )
+        "UpdateSnippet" -> {
+            client.snippets.update(path.int64("snippetId"), UpdateSnippetRequestContent(OptionalSnippetParams(name = body.string("name"))))
+            Outcome.Unit
+        }
+        "DeleteSnippet" -> {
+            client.snippets.delete(path.int64("snippetId"))
+            Outcome.Unit
+        }
+        "DeleteTopicCollecting" -> {
+            client.collections.deleteTopicCollecting(path.int64("topicId"), query.int64("collection_id"))
+            Outcome.Unit
+        }
+        "DeleteClip" -> {
+            client.clips.delete(path.int64("clipId"))
+            Outcome.Unit
+        }
+        "CreateSnippet" -> asJson(client.snippets.create(CreateSnippetRequestContent(SnippetParams(name = body.string("name"), content = body.string("content")))))
+        "CreateTopicCollecting" -> {
+            client.collections.createTopicCollecting(path.int64("topicId"), query.int64("collection_id"))
+            Outcome.Unit
+        }
+        "CreateClip" -> asJson(client.clips.create(CreateClipRequestContent(ClipParams(entryId = body.int64("entry_id"), content = body.string("content")))))
         "CreateWorkflowStaging" -> {
             client.workflows.createStaging(path.int64("topicId"), path.int64("workflowId"), CreateWorkflowStagingRequestContent())
             Outcome.Unit
@@ -619,7 +654,9 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
     val body = case.requestBody
     return when (case.operation) {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "DeleteMessage", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow" -> executeOperation(client, case)
+        "DeleteMessage", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow",
+        "CreateSnippet", "CreateTopicCollecting", "CreateClip",
+        "CreateCollection", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip" -> executeOperation(client, case)
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" -> {
@@ -682,16 +719,8 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
             Outcome.Unit
         }
         // The form writes, each taking only its own success answer (form-success.json).
-        "CreateSnippet" -> {
-            client.snippets.create(body.string("name"), body.string("content"))
-            Outcome.Unit
-        }
         "UndoBulkReplySend" -> {
             client.bulkReplies.undo(path.int64("bulkReplyId"))
-            Outcome.Unit
-        }
-        "CreateTopicCollecting" -> {
-            client.collections.addTopic(path.int64("topicId"), path.int64("collectionId"))
             Outcome.Unit
         }
         "UpdateTimeTrackCategory" -> {
@@ -704,10 +733,6 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
         }
         "DeleteWorldPost" -> {
             client.world.deletePost(body.string("token"))
-            Outcome.Unit
-        }
-        "CreateClip" -> {
-            client.clips.create(body.int64("entry_id"), body.string("content"))
             Outcome.Unit
         }
         else -> unknown(case.operation)

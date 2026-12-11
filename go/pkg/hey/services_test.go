@@ -3575,19 +3575,29 @@ func TestCollectionsService_Update(t *testing.T) {
 }
 
 func TestCollectionsService_Create(t *testing.T) {
-	client := newFormTestClient(t, "POST", "/collections", func(t *testing.T, values url.Values) {
-		t.Helper()
-		if values.Get("collection[name]") != "Kitchen remodel" {
-			t.Errorf("expected the collection name, got %q", values.Get("collection[name]"))
-		}
-		if values.Get("account_id") != "77" {
-			t.Errorf("expected account_id 77, got %q", values.Get("account_id"))
-		}
-	}, "/collections")
+	var body string
+	client := newRequestTestClient(t, "POST", "/collections.json", func(t *testing.T, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		body = string(raw)
+	}, 201, `{"id":12,"name":"Kitchen remodel","app_url":"https://app.hey.com/collections/12"}`)
 
-	err := client.Collections().Create(context.Background(), CreateCollectionParams{Name: "Kitchen remodel", AccountID: 77})
+	collection, err := client.Collections().Create(context.Background(), CreateCollectionParams{Name: "Kitchen remodel", AccountID: 77})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if body != `{"account_id":77,"collection":{"name":"Kitchen remodel"}}` {
+		t.Errorf("unexpected body %s", body)
+	}
+	if collection.Id != 12 || collection.Name != "Kitchen remodel" {
+		t.Errorf("unexpected collection %+v", collection)
+	}
+}
+
+func TestCollectionsService_CreateWithoutTheCollection(t *testing.T) {
+	client := newRequestTestClient(t, "POST", "/collections.json", nil, 204, "")
+
+	if _, err := client.Collections().Create(context.Background(), CreateCollectionParams{Name: "Kitchen remodel"}); err == nil {
+		t.Fatal("expected an error when HEY answers without the new collection")
 	}
 }
 
@@ -3599,12 +3609,18 @@ func TestCollectionsService_Delete(t *testing.T) {
 }
 
 func TestCollectionsService_AddAndRemoveTopic(t *testing.T) {
-	adder := newFormTestClient(t, "POST", "/topics/%s/collecting", nil, "/topics/4471829")
+	collectionQuery := func(t *testing.T, r *http.Request) {
+		if r.URL.Query().Get("collection_id") != "3" {
+			t.Errorf("expected collection_id 3, got %q", r.URL.RawQuery)
+		}
+	}
+
+	adder := newRequestTestClient(t, "POST", "/topics/%s/collecting.json", collectionQuery, 204, "")
 	if err := adder.Collections().AddTopic(context.Background(), 4471829, 3); err != nil {
 		t.Fatalf("unexpected error adding: %v", err)
 	}
 
-	remover := newFormTestClient(t, "DELETE", "/topics/%s/collecting", nil, "/topics/4471829")
+	remover := newRequestTestClient(t, "DELETE", "/topics/%s/collecting.json", collectionQuery, 204, "")
 	if err := remover.Collections().RemoveTopic(context.Background(), 4471829, 3); err != nil {
 		t.Fatalf("unexpected error removing: %v", err)
 	}
@@ -4234,20 +4250,23 @@ func TestClipsService_ListPage(t *testing.T) {
 }
 
 func TestClipsService_CreateAndDelete(t *testing.T) {
-	creator := newFormTestClient(t, "POST", "/clips", func(t *testing.T, values url.Values) {
-		t.Helper()
-		if values.Get("clip[entry_id]") != "5512" {
-			t.Errorf("expected entry_id 5512, got %q", values.Get("clip[entry_id]"))
-		}
-		if values.Get("clip[content]") != "The cabinets arrive on Tuesday" {
-			t.Errorf("expected the clipped text, got %q", values.Get("clip[content]"))
-		}
-	}, "")
-	if err := creator.Clips().Create(context.Background(), 5512, "The cabinets arrive on Tuesday"); err != nil {
+	var body string
+	creator := newRequestTestClient(t, "POST", "/clips.json", func(t *testing.T, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		body = string(raw)
+	}, 201, `{"id":9182,"content":"The cabinets arrive on Tuesday","entry_id":5512,"topic":{"id":41,"name":"Kitchen"}}`)
+	clip, err := creator.Clips().Create(context.Background(), 5512, "The cabinets arrive on Tuesday")
+	if err != nil {
 		t.Fatalf("unexpected error creating: %v", err)
 	}
+	if body != `{"clip":{"content":"The cabinets arrive on Tuesday","entry_id":5512}}` {
+		t.Errorf("unexpected create body %s", body)
+	}
+	if clip.Id != 9182 || clip.EntryId != 5512 {
+		t.Errorf("unexpected clip %+v", clip)
+	}
 
-	deleter := newFormTestClient(t, "DELETE", "/clips/%s", nil, "")
+	deleter := newRequestTestClient(t, "DELETE", "/clips/%s.json", nil, 204, "")
 	if err := deleter.Clips().Delete(context.Background(), 9182); err != nil {
 		t.Fatalf("unexpected error deleting: %v", err)
 	}
@@ -4273,29 +4292,44 @@ func TestSnippetsService_List(t *testing.T) {
 }
 
 func TestSnippetsService_Writes(t *testing.T) {
-	creator := newFormTestClient(t, "POST", "/snippets", func(t *testing.T, values url.Values) {
-		t.Helper()
-		if values.Get("snippet[name]") != "Scheduling reply" {
-			t.Errorf("expected the snippet name, got %q", values.Get("snippet[name]"))
-		}
-	}, "/snippets")
-	if err := creator.Snippets().Create(context.Background(), "Scheduling reply", "<div>Does Tuesday work?</div>"); err != nil {
-		t.Fatalf("unexpected error creating: %v", err)
+	var body string
+	readBody := func(t *testing.T, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		body = string(raw)
 	}
 
-	updater := newFormTestClient(t, "PATCH", "/snippets/%s", func(t *testing.T, values url.Values) {
-		t.Helper()
-		if values.Has("snippet[content]") {
-			t.Error("expected content to be left out when unset")
-		}
-	}, "/snippets")
+	creator := newRequestTestClient(t, "POST", "/snippets.json", readBody, 201,
+		`{"id":44,"name":"Scheduling reply","content":"Does Tuesday work?","content_html":"<div>Does Tuesday work?</div>"}`)
+	snippet, err := creator.Snippets().Create(context.Background(), "Scheduling reply", "<div>Does Tuesday work?</div>")
+	if err != nil {
+		t.Fatalf("unexpected error creating: %v", err)
+	}
+	if body != `{"snippet":{"content":"\u003cdiv\u003eDoes Tuesday work?\u003c/div\u003e","name":"Scheduling reply"}}` {
+		t.Errorf("unexpected create body %s", body)
+	}
+	if snippet.Id != 44 || snippet.Name != "Scheduling reply" {
+		t.Errorf("unexpected snippet %+v", snippet)
+	}
+
+	updater := newRequestTestClient(t, "PATCH", "/snippets/%s.json", readBody, 204, "")
 	if err := updater.Snippets().Update(context.Background(), 44, "Scheduling", ""); err != nil {
 		t.Fatalf("unexpected error updating: %v", err)
 	}
+	if body != `{"snippet":{"name":"Scheduling"}}` {
+		t.Errorf("unexpected update body %s", body)
+	}
 
-	deleter := newFormTestClient(t, "DELETE", "/snippets/%s", nil, "/snippets")
+	deleter := newRequestTestClient(t, "DELETE", "/snippets/%s.json", nil, 204, "")
 	if err := deleter.Snippets().Delete(context.Background(), 44); err != nil {
 		t.Fatalf("unexpected error deleting: %v", err)
+	}
+}
+
+func TestSnippetsService_CreateWithoutTheSnippet(t *testing.T) {
+	client := newRequestTestClient(t, "POST", "/snippets.json", nil, 204, "")
+
+	if _, err := client.Snippets().Create(context.Background(), "Scheduling reply", "Tuesday?"); err == nil {
+		t.Fatal("expected an error when HEY answers without the new snippet")
 	}
 }
 
