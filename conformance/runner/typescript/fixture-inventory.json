@@ -345,28 +345,8 @@
       "operation": "UpdateTimeTrackCategory"
     },
     {
-      "name": "UpdateWorldPost succeeds on its redirect to /world/posts/a1b2c3d4",
-      "operation": "UpdateWorldPost"
-    },
-    {
-      "name": "UpdateWorldPost redirected to an account page is an API error",
-      "operation": "UpdateWorldPost"
-    },
-    {
-      "name": "DeleteWorldPost succeeds on its redirect to /world/lists/david",
-      "operation": "DeleteWorldPost"
-    },
-    {
-      "name": "DeleteWorldPost redirected to an account page is an API error",
-      "operation": "DeleteWorldPost"
-    },
-    {
       "name": "UndoBulkReplySend after the replies went out is an API error",
       "operation": "UndoBulkReplySend"
-    },
-    {
-      "name": "DeleteWorldPost succeeds on a native app's recede redirect",
-      "operation": "DeleteWorldPost"
     },
     {
       "name": "UpdateCalendarEventOccurrence succeeds on a 200 whose occurrence HEY never saved",
@@ -1095,6 +1075,38 @@
     {
       "name": "DeleteSpamTopic uses /topics/{topicId}/spam_deletion.json path",
       "operation": "DeleteSpamTopic"
+    },
+    {
+      "name": "UpdateWorldPost uses /world/posts/{postToken} path",
+      "operation": "UpdateWorldPost"
+    },
+    {
+      "name": "DeleteWorldPost uses /world/posts/{postToken} path",
+      "operation": "DeleteWorldPost"
+    },
+    {
+      "name": "CreateWorldPostPin uses /world/posts/{postToken}/pins.json path",
+      "operation": "CreateWorldPostPin"
+    },
+    {
+      "name": "DeleteWorldPostPin uses /world/posts/{postToken}/pins.json path",
+      "operation": "DeleteWorldPostPin"
+    },
+    {
+      "name": "ListWorldLists reads every list with its counts",
+      "operation": "ListWorldLists"
+    },
+    {
+      "name": "GetWorldList reads the pinned posts and a page of the rest, and names the next page",
+      "operation": "GetWorldList"
+    },
+    {
+      "name": "GetWorldPost reads a post by its token, a null subject included",
+      "operation": "GetWorldPost"
+    },
+    {
+      "name": "GetWorldPostEdit reads the subject and editor content",
+      "operation": "GetWorldPostEdit"
     }
   ],
   "replies.json": [

@@ -9,6 +9,7 @@ import com.basecamp.hey.generated.publications
 import com.basecamp.hey.generated.snippets
 import com.basecamp.hey.generated.timeTracks
 import com.basecamp.hey.generated.workflows
+import com.basecamp.hey.generated.world
 import com.basecamp.hey.services.CalendarEventUpdate
 import com.basecamp.hey.services.CreateCalendarEventParams
 import com.basecamp.hey.services.CreateCollectionParams
@@ -17,13 +18,12 @@ import com.basecamp.hey.services.OccurrenceId
 import com.basecamp.hey.services.OccurrenceScope
 import com.basecamp.hey.services.UpdateCalendarEventParams
 import com.basecamp.hey.services.UpdateExtenzionParams
-import com.basecamp.hey.services.world
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 /**
  * Every hand-written form write takes only its own success answer as success. HEY's account
@@ -74,11 +74,6 @@ class FormWritesTest {
             "World.publish", "World.PublishWorldPost", see("/world/posts/a1b2c3d4"), listOf("/world/posts", "/messages/12/edit", "/world/posts/new", "/world/posts/A1B2C3D4"),
             before = listOf(ok(IDENTITY)),
         ) { it.world.publish("Hello", "World") },
-        FormWrite("World.updatePost", "World.UpdateWorldPost", see("/world/posts/a1b2c3d4"), listOf("/world/posts/ffffffff")) { it.world.updatePost("a1b2c3d4", "Hello", "") },
-        FormWrite("World.deletePost", "World.DeleteWorldPost", see("/world/lists/david"), listOf("/world/lists", "/world/posts/a1b2c3d4")) { it.world.deletePost("a1b2c3d4") },
-        FormWrite("World.deletePost on a native app", "World.DeleteWorldPost", see("/recede_historical_location"), listOf("/recede_historical_location/1", "/resume_historical_location")) {
-            it.world.deletePost("a1b2c3d4")
-        },
         FormWrite(
             "World.importSubscribers", "World.ImportWorldSubscribers", see("/world/lists/david@example.com/imports/12"),
             listOf("/world/lists/david@example.com/imports/new", "/world/lists/david@example.com/imports"),
@@ -257,15 +252,6 @@ class FormWritesTest {
     }
 
     @Test
-    fun aCallersValueIsMatchedLiterally() {
-        for (token in listOf("*", "#", "{hex}")) {
-            val exact = FormSuccess.redirectsToExactly("world", "posts", token)
-            assertFalse(exact.matches(303, "/world/posts/a1b2c3d4"), "a token of $token matches only itself")
-            assertTrue(exact.matches(303, "/world/posts/" + encodePathSegment(token)), "a token of $token matches itself")
-        }
-    }
-
-    @Test
     fun theMatcherComparesThePathAsDecoded() {
         val imports = FormSuccess.redirectsTo("/world/lists/*/imports/#")
         mapOf(
@@ -277,7 +263,7 @@ class FormWritesTest {
             "/world/lists/david/imports/new" to false,
             "/world/lists/david/imports/%zz" to false,
         ).forEach { (location, ok) -> assertEquals(ok, imports.matches(302, location), location) }
-        assertTrue(FormSuccess.redirectsToExactly("world", "posts", "a+b").matches(303, "/world/posts/a+b"), "a plus in a path is a plus, not a space")
+        assertTrue(FormSuccess.redirectsTo("/world/posts/a+b").matches(303, "/world/posts/a+b"), "a plus in a path is a plus, not a space")
         assertFalse(FormSuccess.redirectsTo("/world/posts/*").matches(303, "/world/posts/%zz"), "an escape that will not decode is no match")
         assertTrue(FormSuccess.redirectsTo("/bulk_replies/#").matches(303, "/bulk_replies/77?notice=100%"), "the query is not read, so a stray % there does not matter")
     }

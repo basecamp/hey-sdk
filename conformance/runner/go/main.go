@@ -1426,6 +1426,29 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.UpdateSnippet(ctx, getInt64Param(tc.PathParams, "snippetId"), generated.UpdateSnippetJSONRequestBody{
 			Snippet: generated.OptionalSnippetParams{Name: getStringParam(tc.RequestBody, "name")},
 		})
+	case "ListWorldLists":
+		return client.ListWorldLists(ctx)
+	case "GetWorldList":
+		params := &generated.GetWorldListParams{}
+		if _, ok := tc.QueryParams["page"]; ok {
+			page := getStringParam(tc.QueryParams, "page")
+			params.Page = &page
+		}
+		return client.GetWorldList(ctx, getStringParam(tc.PathParams, "listId"), params)
+	case "GetWorldPost":
+		return client.GetWorldPost(ctx, getStringParam(tc.PathParams, "postToken"))
+	case "GetWorldPostEdit":
+		return client.GetWorldPostEdit(ctx, getStringParam(tc.PathParams, "postToken"))
+	case "UpdateWorldPost":
+		return client.UpdateWorldPost(ctx, getStringParam(tc.PathParams, "postToken"), generated.UpdateWorldPostJSONRequestBody{
+			WorldPost: generated.WorldPostParams{Subject: getStringParam(tc.RequestBody, "subject")},
+		})
+	case "DeleteWorldPost":
+		return client.DeleteWorldPost(ctx, getStringParam(tc.PathParams, "postToken"))
+	case "CreateWorldPostPin":
+		return client.CreateWorldPostPin(ctx, getStringParam(tc.PathParams, "postToken"))
+	case "DeleteWorldPostPin":
+		return client.DeleteWorldPostPin(ctx, getStringParam(tc.PathParams, "postToken"))
 	case "DeleteSnippet":
 		return client.DeleteSnippet(ctx, getInt64Param(tc.PathParams, "snippetId"))
 	case "DeleteTopicCollecting":
@@ -1958,11 +1981,6 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.BulkReplies().Undo(ctx, getInt64Param(tc.PathParams, "bulkReplyId"))
 	case "UpdateTimeTrackCategory":
 		return nil, client.TimeTracks().UpdateCategory(ctx, getInt64Param(tc.PathParams, "categoryId"), getStringParam(tc.RequestBody, "title"))
-	case "UpdateWorldPost":
-		return nil, client.World().Update(ctx, getStringParam(tc.RequestBody, "token"),
-			getStringParam(tc.RequestBody, "subject"), getStringParam(tc.RequestBody, "content"))
-	case "DeleteWorldPost":
-		return nil, client.World().Delete(ctx, getStringParam(tc.RequestBody, "token"))
 	case "CreateToken":
 		return client.OAuth().CreateToken(ctx, generated.CreateTokenRequestContent{
 			GrantType:    getStringParam(tc.RequestBody, "grant_type"),

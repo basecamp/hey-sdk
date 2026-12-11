@@ -791,8 +791,38 @@ fn reasons(body: &[u8]) -> Vec<FieldError> {
 
 /// The entries of a body's `errors` list: a message, or an object naming the field and the
 /// message. An entry that is neither is skipped, so one malformed entry costs the caller none
-/// of the rest; an `errors` member that is not a list has no entries.
+/// of the rest. Errors given as a map of field to its messages, as Rails renders a record's,
+/// are read field by field in name order; any other `errors` member has no entries.
+fn reasons_by_field(by_field: &serde_json::Map<String, serde_json::Value>) -> Vec<FieldError> {
+    let Some(messages) = by_field
+        .iter()
+        .map(|(field, messages)| {
+            let messages = messages.as_array()?;
+            messages
+                .iter()
+                .map(|message| Some((field.clone(), message.as_str()?.to_string())))
+                .collect::<Option<Vec<_>>>()
+        })
+        .collect::<Option<Vec<_>>>()
+    else {
+        return Vec::new();
+    };
+    let mut reasons: Vec<(String, String)> = messages.into_iter().flatten().collect();
+    reasons.sort_by(|a, b| a.0.cmp(&b.0));
+    reasons
+        .into_iter()
+        .filter(|(_, message)| !message.trim().is_empty())
+        .map(|(field, message)| FieldError {
+            field: Some(field),
+            message,
+        })
+        .collect()
+}
+
 fn listed_reasons(value: &serde_json::Value) -> Vec<FieldError> {
+    if let Some(by_field) = value.get("errors").and_then(serde_json::Value::as_object) {
+        return reasons_by_field(by_field);
+    }
     let Some(entries) = value.get("errors").and_then(serde_json::Value::as_array) else {
         return Vec::new();
     };

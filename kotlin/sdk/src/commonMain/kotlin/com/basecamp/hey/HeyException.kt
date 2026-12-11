@@ -339,9 +339,12 @@ sealed class HeyException(
         /**
          * The entries of a body's `errors` list: a message, or an object naming the field and
          * the message. An entry that is neither is skipped, so one malformed entry costs the
-         * caller none of the rest; an `errors` member that is not a list has no entries.
+         * caller none of the rest. Errors given as a map of field to its messages, as Rails
+         * renders a record's, are read field by field in name order; any other `errors` member
+         * has no entries.
          */
         private fun listedReasons(fields: JsonObject): List<FieldError> {
+            (fields["errors"] as? JsonObject)?.let { return reasonsByField(it) }
             val errors = fields["errors"] as? JsonArray ?: return emptyList()
             return errors.mapNotNull { entry ->
                 when (entry) {
@@ -352,6 +355,17 @@ sealed class HeyException(
                     else -> null
                 }
             }
+        }
+
+        private fun reasonsByField(byField: JsonObject): List<FieldError> {
+            val reasons = byField.entries.sortedBy { it.key }.map { (field, messages) ->
+                val listed = messages as? JsonArray ?: return emptyList()
+                listed.map { message ->
+                    val text = (message as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return emptyList()
+                    FieldError(field, text)
+                }
+            }
+            return reasons.flatten().filter { it.message.isNotBlank() }
         }
 
         private fun jsonObject(body: ByteArray): JsonObject? {

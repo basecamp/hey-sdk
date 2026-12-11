@@ -130,7 +130,7 @@ async fn a_refused_contact_note_keeps_its_reasons_and_request_id() {
 
 #[test]
 fn every_shape_of_reason_reads() {
-    let cases: [(&[u8], Vec<Reason>); 8] = [
+    let cases: [(&[u8], Vec<Reason>); 9] = [
         (
             br#"{"errors":[{"field":"subject","message":"is too long"},{"attribute":"content","message":"can't be blank"}]}"#,
             vec![
@@ -147,7 +147,15 @@ fn every_shape_of_reason_reads() {
             vec![reason(None, "Subject can't be blank")],
         ),
         (
-            br#"{"errors":{"subject":["is too long"]},"message":"Invalid message"}"#,
+            br#"{"errors":{"subject":["is too long","is reserved"],"content":["can't be blank"]},"message":"Invalid message"}"#,
+            vec![
+                reason(Some("content"), "can't be blank"),
+                reason(Some("subject"), "is too long"),
+                reason(Some("subject"), "is reserved"),
+            ],
+        ),
+        (
+            br#"{"errors":{"subject":"is too long"},"message":"Invalid message"}"#,
             vec![reason(None, "Invalid message")],
         ),
         (b"", vec![]),

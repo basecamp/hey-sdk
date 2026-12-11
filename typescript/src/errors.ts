@@ -76,7 +76,20 @@ function fieldError(entry: unknown): FieldError | undefined {
   return field === undefined ? { message: e.message } : { field, message: e.message };
 }
 /**
- * The reasons a failure body gives: the `errors` list, or RFC 6749's `error` with its
+ * Errors given as a map of field to its messages, as Rails renders a record's, field by field
+ * in name order. A map holding anything else gives no reasons.
+ */
+function reasonsByField(byField: Record<string, unknown>): FieldError[] {
+  const reasons: FieldError[] = [];
+  for (const field of Object.keys(byField).sort()) {
+    const messages = byField[field];
+    if (!Array.isArray(messages) || !messages.every((m) => typeof m === "string")) return [];
+    for (const message of messages) if (text(message)) reasons.push({ field, message });
+  }
+  return reasons;
+}
+/**
+ * The reasons a failure body gives: the `errors` list or map, or RFC 6749's `error` with its
  * `error_description`, or its single `error` or `message`.
  */
 function reasonsIn(body: unknown): FieldError[] {
@@ -85,6 +98,9 @@ function reasonsIn(body: unknown): FieldError[] {
   if (Array.isArray(b.errors)) {
     const listed = b.errors.flatMap((entry) => fieldError(entry) ?? []);
     if (listed.length > 0) return listed;
+  } else if (b.errors && typeof b.errors === "object") {
+    const byField = reasonsByField(b.errors as Record<string, unknown>);
+    if (byField.length > 0) return byField;
   }
   // The description is the sentence for a person ("install_id doesn't identify this
   // install. Upgrade your client."); the code alone would leave them nothing to act on.

@@ -31,6 +31,7 @@ pub mod stickies;
 pub mod time_tracks;
 pub mod topics;
 pub mod workflows;
+pub mod world;
 
 use crate::client::Client;
 
@@ -149,5 +150,9 @@ impl Client {
 
     pub fn workflows(&self) -> workflows::Workflows<'_> {
         workflows::Workflows::new(self)
+    }
+
+    pub fn world(&self) -> world::World<'_> {
+        world::World::new(self)
     }
 }

@@ -23,7 +23,8 @@ import java.util.logging.Logger;
  * to bare {@code $ref}, matching the HEY API's actual response format.
  *
  * <p>Transforms ALL {@code *ResponseContent} schemas that have exactly one
- * property with a {@code $ref}. Schemas with inline primitives (e.g.,
+ * property with a {@code $ref}, except error bodies ({@code *ErrorResponseContent}), which
+ * keep their envelope. Schemas with inline primitives (e.g.,
  * {@code { type: "string" }}) are NOT transformed to avoid losing the
  * property name.
  */
@@ -78,6 +79,11 @@ public final class BareObjectResponseMapper implements OpenApiMapper {
 
     boolean shouldTransform(String name, Node schema) {
         if (!name.endsWith("ResponseContent")) {
+            return false;
+        }
+
+        // An error's body is HEY's envelope, {"errors": {...}}, even when it has one member.
+        if (name.endsWith("ErrorResponseContent")) {
             return false;
         }
 
