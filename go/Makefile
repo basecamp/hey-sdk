@@ -17,7 +17,7 @@ all: check
 # cryptic compile errors.
 #
 # go.mod's `toolchain` line makes an older local Go switch to the pinned
-# release: a `go1.26.11` on PATH (golang.org/dl) if there is one, else a
+# release: a `go1.26.12` on PATH (golang.org/dl) if there is one, else a
 # download under $(GOMODCACHE)/golang.org/toolchain@*. The switched command
 # sets GOROOT to that release, so PATH go and GOROOT go differ while being
 # coherent. So when the paths differ, accept GOROOT's go if, run without

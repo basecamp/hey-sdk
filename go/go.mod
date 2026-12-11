@@ -2,7 +2,7 @@ module github.com/basecamp/hey-sdk/go
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/oapi-codegen/runtime v1.9.1
