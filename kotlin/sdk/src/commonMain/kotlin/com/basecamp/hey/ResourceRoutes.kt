@@ -8,6 +8,8 @@ package com.basecamp.hey
 public enum class ResourceKind(public val value: String) {
     /** The kind `GetAsidebox` reads. */
     ASIDEBOX("Asidebox"),
+    /** The kind `GetAccountBilling` reads. */
+    BILLING("Billing"),
     /** The kind `GetBox` reads. */
     BOX("Box"),
     /** The kind `GetBoxGroup` reads. */
@@ -85,6 +87,7 @@ internal class ResourceRoute(
 
 internal val RESOURCE_ROUTES: List<ResourceRoute> = listOf(
     ResourceRoute(ResourceKind.ASIDEBOX, "GetAsidebox", listOf(), listOf("/set_aside")),
+    ResourceRoute(ResourceKind.BILLING, "GetAccountBilling", listOf(ResourceLabel("accountId", false)), listOf("/accounts/{accountId}/billing")),
     ResourceRoute(ResourceKind.BOX, "GetBox", listOf(ResourceLabel("boxId", false)), listOf("/boxes/{boxId}")),
     ResourceRoute(ResourceKind.BOX_GROUP, "GetBoxGroup", listOf(ResourceLabel("boxId", false), ResourceLabel("groupId", false)), listOf("/boxes/{boxId}/groups/{groupId}")),
     ResourceRoute(ResourceKind.BUBBLEBOX, "GetBubblebox", listOf(), listOf("/bubble_up")),

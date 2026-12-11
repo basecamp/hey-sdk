@@ -186,6 +186,27 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `POST /accounts/{accountId}/cancellation.json`
+    public static let createAccountCancellation = Route(
+        id: "CreateAccountCancellation",
+        service: "Accounts",
+        method: .post,
+        path: "/accounts/{accountId}/cancellation.json",
+        pattern: "/accounts/{accountId}/cancellation",
+        resource: "Accounts",
+        resourceType: "cancellation",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+    )
+
     /// `POST /boxes/{boxId}/designations.json`
     public static let createBoxDesignation = Route(
         id: "CreateBoxDesignation",
@@ -484,6 +505,26 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `POST /sessions/sudo.json`
+    public static let createSudoSession = Route(
+        id: "CreateSudoSession",
+        service: "Identity",
+        method: .post,
+        path: "/sessions/sudo.json",
+        pattern: "/sessions/sudo",
+        resource: "Identity",
+        resourceType: "sudo_session",
+        params: [],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
     )
 
     /// `POST /calendar/time_tracks.json`
@@ -1252,6 +1293,49 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /accounts/{accountId}/billing.json`
+    public static let getAccountBilling = Route(
+        id: "GetAccountBilling",
+        service: "Accounts",
+        method: .get,
+        path: "/accounts/{accountId}/billing.json",
+        pattern: "/accounts/{accountId}/billing",
+        resource: "Accounts",
+        resourceType: "billing",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /accounts/{accountId}/invoices/{invoiceId}`
+    public static let getAccountInvoice = Route(
+        id: "GetAccountInvoice",
+        service: "Accounts",
+        method: .get,
+        path: "/accounts/{accountId}/invoices/{invoiceId}",
+        pattern: "/accounts/{accountId}/invoices/{invoiceId}",
+        resource: "Accounts",
+        resourceType: "invoice",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+            RouteParam(name: "invoiceId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
     /// `GET /advanced_search_filters.json`
@@ -3965,6 +4049,7 @@ public enum Routes {
         clearWorkflowStage,
         completeCalendarTodo,
         completeHabit,
+        createAccountCancellation,
         createBoxDesignation,
         createBoxGroup,
         createBulkReply,
@@ -3980,6 +4065,7 @@ public enum Routes {
         createReply,
         createSnippet,
         createSticky,
+        createSudoSession,
         createTimeTrack,
         createToken,
         createTopicCollecting,
@@ -4016,6 +4102,8 @@ public enum Routes {
         emptyTrash,
         enableNotificationBell,
         filePostings,
+        getAccountBilling,
+        getAccountInvoice,
         getAdvancedSearchFilters,
         getAsidebox,
         getAutoResponder,

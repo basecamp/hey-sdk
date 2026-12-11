@@ -1,5 +1,48 @@
 // Generated from openapi.json and behavior-model.json. Do not edit.
 export interface paths {
+    "/accounts/{accountId}/billing.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The plan an account is on, as haystack's billing page shows it: the subscription, the
+         *     card on file, HEY for Families, the invoices and the web pages a change of any of them is
+         *     made on. Account owner, in sudo; Queenbee is asked for the invoices.
+         */
+        get: operations["GetAccountBilling"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{accountId}/cancellation.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Close the account, as HEY web's cancellation page does; it answers 204. Account owner, in
+         *     sudo. A paid account whose HEY renewal is running is a 409 {"error": "renewal_active"} with
+         *     nothing written: that renewal is canceled on the web first, at GetAccountBilling's
+         *     urls.renewal. Never retried.
+         */
+        post: operations["CreateAccountCancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{accountId}/catchall.json": {
         parameters: {
             query?: never;
@@ -42,6 +85,26 @@ export interface paths {
          *     carries. Answers 204; forbidden when the caller cannot edit the extenzion.
          */
         delete: operations["DeleteExtenzion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{accountId}/invoices/{invoiceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
+         *     Account owner; no sudo.
+         */
+        get: operations["GetAccountInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2338,6 +2401,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/sudo.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Enter sudo with the person's password, which a 403 {"error": "sudo_required"} asks for;
+         *     it answers 204, and the refused call is made again. A wrong password is a 422
+         *     {"error": "invalid_password"}, a right one that has been breached a 422
+         *     {"error": "password_change_required"} with no sudo, and too many tries a 429
+         *     {"error": "rate_limited"}. Never retried: each try counts against the limit.
+         */
+        post: operations["CreateSudoSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/set_aside.json": {
         parameters: {
             query?: never;
@@ -3144,6 +3230,78 @@ export interface components {
         BadRequestErrorResponseContent: {
             message: string;
         };
+        BillingAccount: {
+            /** Format: int64 */
+            id: number | bigint;
+            name: string;
+            purpose: components["schemas"]["AccountPurpose"];
+        };
+        /**
+         * @description Where the billing page's close link goes (haystack app/views/accounts/billing/show.json.jbuilder,
+         *     `close`): "cancellation", closed on the web, or "renewal", a running renewal to cancel first.
+         * @enum {string}
+         */
+        BillingClose: "cancellation" | "renewal" | (string & {});
+        BillingCreditCard: {
+            brand: string;
+            last4: string;
+            /** @description "MM/YY". Null when the billing system has no date for the card. */
+            expires?: string | null;
+        };
+        BillingFamily: {
+            /** @description Whether the account organizes a HEY for Families plan. */
+            organizer: boolean;
+            /** @description Whether the account may switch to organizing one. */
+            can_switch: boolean;
+            organizing_account?: components["schemas"]["BillingOrganizingAccount"] | null;
+        };
+        /**
+         * @description How often a subscription renews (haystack lib/queenbee/subscriptions.rb, `frequency`).
+         * @enum {string}
+         */
+        BillingFrequency: "yearly" | "monthly" | (string & {});
+        BillingInvoice: {
+            /**
+             * Format: int64
+             * @description What GetAccountInvoice is asked with.
+             */
+            id: number | bigint;
+            /**
+             * Format: date
+             * @description A calendar day, RFC 3339 full-date (`YYYY-MM-DD`), with no time or zone.
+             */
+            created_on: string;
+        };
+        BillingOrganizingAccount: {
+            name: string;
+            email_address: string;
+        };
+        /**
+         * @description What the billing page shows an account as (haystack app/helpers/accounts/billing_helper.rb,
+         *     `billing_state`).
+         * @enum {string}
+         */
+        BillingState: "comped" | "paid" | "trial" | "renewal_canceled" | "family_dependent" | (string & {});
+        BillingSubscription: {
+            name: string;
+            /**
+             * Format: double
+             * @description Dollars.
+             */
+            price: number;
+            frequency?: components["schemas"]["BillingFrequency"] | null;
+            free: boolean;
+            premium: boolean;
+        };
+        /** @description Absolute web addresses of haystack's pages, for what is changed on the web. */
+        BillingUrls: {
+            credit_card: string;
+            /** @description The renewal's edit page, or its new page where there is no renewal to edit. */
+            renewal: string;
+            families: string;
+            /** @description A family dependent's membership page; null otherwise. */
+            family_membership?: string | null;
+        };
         /** @description Box — a HEY mailbox */
         Box: {
             /** Format: int64 */
@@ -3711,6 +3869,9 @@ export interface components {
         };
         CreateSnippetResponseContent: components["schemas"]["Snippet"];
         CreateStickyResponseContent: components["schemas"]["Sticky"];
+        CreateSudoSessionRequestContent: {
+            password: string;
+        };
         CreateTimeTrackResponseContent: components["schemas"]["Recording"];
         CreateTokenRequestContent: {
             /** @description "authorization_code" or "refresh_token". */
@@ -3935,6 +4096,33 @@ export interface components {
         };
         ForbiddenErrorResponseContent: {
             message: string;
+        };
+        GetAccountBillingResponseContent: {
+            account: components["schemas"]["BillingAccount"];
+            state: components["schemas"]["BillingState"];
+            subscription?: components["schemas"]["BillingSubscription"] | null;
+            /**
+             * Format: double
+             * @description The account's own price in dollars, a domains account's total; null for a home account.
+             */
+            price?: number | null;
+            /** Format: int32 */
+            users_count: number;
+            /**
+             * Format: date
+             * @description The next renewal; a trial's end; when a canceled renewal closes the account.
+             *     Null for a comped account and a family dependent.
+             */
+            renews_on?: string | null;
+            credit_card?: components["schemas"]["BillingCreditCard"] | null;
+            family: components["schemas"]["BillingFamily"];
+            close: components["schemas"]["BillingClose"];
+            invoices: components["schemas"]["BillingInvoice"][];
+            urls: components["schemas"]["BillingUrls"];
+        };
+        GetAccountInvoiceResponseContent: {
+            /** @description Signed: whoever holds it reads the invoice. */
+            url: string;
         };
         GetAdvancedSearchFiltersResponseContent: components["schemas"]["AdvancedSearchFilters"];
         GetAsideboxResponseContent: components["schemas"]["BoxShowResponse"];
@@ -4849,6 +5037,36 @@ export interface components {
             sticky: components["schemas"]["StickyPayload"];
         };
         /**
+         * @description A 403 from a page behind sudo. Out of sudo, a client acting in a session of its own reads
+         *     {"error": "sudo_required", "sudo_url": "..."}: CreateSudoSession with the person's password
+         *     opens sudo, and the call is made again. Anyone else (not the account's owner, or a client on
+         *     the browser's session) gets a bare 403 with no body.
+         */
+        SudoForbiddenErrorResponseContent: {
+            /** @description "sudo_required" when the password is what's missing. */
+            error?: string;
+            /** @description HEY web's sudo page, for a client that sends the person there instead. */
+            sudo_url?: string;
+        };
+        /**
+         * @description A password sudo refused: 422 {"error": "invalid_password"} for a wrong one, or
+         *     {"error": "password_change_required"} for a right one that has been breached, which
+         *     enters no sudo until the password is changed (haystack
+         *     app/controllers/sessions/sudo_controller.rb). A string, not an enum: an error whose one
+         *     member names another shape is unwrapped to that shape, and the reason has to stay in its
+         *     object.
+         */
+        SudoPasswordRefusedErrorResponseContent: {
+            error: string;
+        };
+        /**
+         * @description Too many wrong passwords: 429 {"error": "rate_limited"}. Not retried: every try counts
+         *     against the limit.
+         */
+        SudoRateLimitedErrorResponseContent: {
+            error: string;
+        };
+        /**
          * @description How an identity reads clock times (haystack
          *     app/models/identity/preference/time_formats.rb, `enum :time_format`).
          * @enum {string}
@@ -5230,6 +5448,147 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    GetAccountBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetAccountBilling 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetAccountBillingResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description SudoForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SudoForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateAccountCancellation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CreateAccountCancellation 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description SudoForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SudoForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description ConflictError 409 response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConflictErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     GetCatchall: {
         parameters: {
             query?: never;
@@ -5382,6 +5741,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetAccountInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+                invoiceId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetAccountInvoice 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetAccountInvoiceResponseContent"];
+                };
             };
             /** @description UnauthorizedError 401 response */
             401: {
@@ -13900,6 +14327,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateSudoSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSudoSessionRequestContent"];
+            };
+        };
+        responses: {
+            /** @description CreateSudoSession 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description SudoPasswordRefusedError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SudoPasswordRefusedErrorResponseContent"];
+                };
+            };
+            /** @description SudoRateLimitedError 429 response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SudoRateLimitedErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */

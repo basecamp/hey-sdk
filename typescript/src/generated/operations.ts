@@ -2,6 +2,47 @@
 import type { OperationInput, OperationResponse, RequestOptions, Transport } from '../protocol.js';
 
 export const operationMetadata = {
+  "GetAccountBilling": {
+    "method": "GET",
+    "path": "/accounts/{accountId}/billing.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "CreateAccountCancellation": {
+    "method": "POST",
+    "path": "/accounts/{accountId}/cancellation.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": false,
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetCatchall": {
     "method": "GET",
     "path": "/accounts/{accountId}/catchall.json",
@@ -73,6 +114,37 @@ export const operationMetadata = {
     "safe": true,
     "retry": {
       "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "GetAccountInvoice": {
+    "method": "GET",
+    "path": "/accounts/{accountId}/invoices/{invoiceId}",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "invoiceId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
       "baseDelayMs": 1000,
       "backoff": "exponential",
       "retryOn": [
@@ -3766,6 +3838,16 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "CreateSudoSession": {
+    "method": "POST",
+    "path": "/sessions/sudo.json",
+    "parameters": [],
+    "bodyRequired": true,
+    "safe": false,
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetAsidebox": {
     "method": "GET",
     "path": "/set_aside.json",
@@ -4909,6 +4991,21 @@ export type OperationName = keyof typeof operationMetadata;
 
 export class GeneratedOperations {
   constructor(protected transport: Transport) {}
+  /** The plan an account is on, as haystack's billing page shows it: the subscription, the
+   * card on file, HEY for Families, the invoices and the web pages a change of any of them is
+   * made on. Account owner, in sudo; Queenbee is asked for the invoices. */
+  getAccountBilling(input: OperationInput<"GetAccountBilling">, options?: RequestOptions): Promise<OperationResponse<"GetAccountBilling">> {
+    return this.transport.execute("GetAccountBilling", input, options);
+  }
+
+  /** Close the account, as HEY web's cancellation page does; it answers 204. Account owner, in
+   * sudo. A paid account whose HEY renewal is running is a 409 {"error": "renewal_active"} with
+   * nothing written: that renewal is canceled on the web first, at GetAccountBilling's
+   * urls.renewal. Never retried. */
+  createAccountCancellation(input: OperationInput<"CreateAccountCancellation">, options?: RequestOptions): Promise<OperationResponse<"CreateAccountCancellation">> {
+    return this.transport.execute("CreateAccountCancellation", input, options);
+  }
+
   /** Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
    * account's owner can read it, and only on an account that can have one (on its own domain)
    * or that still has one on; anyone else is refused with a 403. */
@@ -4928,6 +5025,12 @@ export class GeneratedOperations {
    * carries. Answers 204; forbidden when the caller cannot edit the extenzion. */
   deleteExtenzion(input: OperationInput<"DeleteExtenzion">, options?: RequestOptions): Promise<OperationResponse<"DeleteExtenzion">> {
     return this.transport.execute("DeleteExtenzion", input, options);
+  }
+
+  /** Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
+   * Account owner; no sudo. */
+  getAccountInvoice(input: OperationInput<"GetAccountInvoice">, options?: RequestOptions): Promise<OperationResponse<"GetAccountInvoice">> {
+    return this.transport.execute("GetAccountInvoice", input, options);
   }
 
   /** Get the options the advanced search refine form offers.
@@ -5905,6 +6008,15 @@ export class GeneratedOperations {
   /** Get the Reply Later box */
   getLaterbox(input: OperationInput<"GetLaterbox"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetLaterbox">> {
     return this.transport.execute("GetLaterbox", input, options);
+  }
+
+  /** Enter sudo with the person's password, which a 403 {"error": "sudo_required"} asks for;
+   * it answers 204, and the refused call is made again. A wrong password is a 422
+   * {"error": "invalid_password"}, a right one that has been breached a 422
+   * {"error": "password_change_required"} with no sudo, and too many tries a 429
+   * {"error": "rate_limited"}. Never retried: each try counts against the limit. */
+  createSudoSession(input: OperationInput<"CreateSudoSession">, options?: RequestOptions): Promise<OperationResponse<"CreateSudoSession">> {
+    return this.transport.execute("CreateSudoSession", input, options);
   }
 
   /** Get the Set Aside box */

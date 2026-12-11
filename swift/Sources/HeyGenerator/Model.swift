@@ -68,6 +68,7 @@ indirect enum FieldType: Equatable {
     case bool
     case int32
     case int64
+    case double
     case json
     case named(String)
     case list(FieldType)
@@ -258,6 +259,8 @@ private func fieldType(_ name: String, _ property: JSON, _ naming: Naming) throw
         return .bool
     case "integer":
         return format == "int32" ? .int32 : .int64
+    case "number":
+        return .double
     case "array":
         return .list(try fieldType(name, property["items"] ?? .object([]), naming))
     case "object":

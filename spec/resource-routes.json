@@ -11,6 +11,19 @@
       ]
     },
     {
+      "kind": "Billing",
+      "operation": "GetAccountBilling",
+      "labels": [
+        {
+          "name": "accountId",
+          "type": "integer"
+        }
+      ],
+      "paths": [
+        "/accounts/{accountId}/billing"
+      ]
+    },
+    {
       "kind": "Box",
       "operation": "GetBox",
       "labels": [

@@ -31,6 +31,42 @@ function mock(responses: Response[]) {
   return { fetch, requests };
 }
 describe("HEY transport", () => {
+  it("reads an account's billing with its prices and invoices", async () => {
+    const m = mock([json({
+      account: { id: 7, name: "Basecamp", purpose: "domains" }, state: "paid",
+      subscription: { name: "HEY for Domains", price: 12, frequency: "monthly", free: false, premium: false },
+      price: 99.5, users_count: 3, renews_on: "2027-01-01", credit_card: null,
+      family: { organizer: false, can_switch: false, organizing_account: null }, close: "renewal",
+      invoices: [{ id: 42, created_on: "2026-10-01" }],
+      urls: { credit_card: "https://app.hey.com/c", renewal: "https://app.hey.com/r", families: "https://app.hey.com/f", family_membership: null },
+    })]);
+    const result = await new HeyClient({ token: "secret", fetch: m.fetch }).getAccountBilling({ path: { accountId: 7 } });
+    expect(m.requests[0]!.url).toBe("https://app.hey.com/accounts/7/billing.json");
+    expect(result.data?.state).toBe("paid");
+    expect(result.data?.price).toBe(99.5);
+    expect(result.data?.invoices[0]!.id).toBe(42);
+  });
+  it("closes the account once and reads no body", async () => {
+    const m = mock([new Response(null, { status: 204 })]);
+    const result = await new HeyClient({ token: "secret", fetch: m.fetch }).createAccountCancellation({ path: { accountId: 7 } });
+    expect(result.status).toBe(204);
+    expect(m.requests).toHaveLength(1);
+    expect(m.requests[0]!.method).toBe("POST");
+    expect(m.requests[0]!.url).toBe("https://app.hey.com/accounts/7/cancellation.json");
+  });
+  it("enters sudo with the password once, never retrying a refusal", async () => {
+    const ok = mock([new Response(null, { status: 204 })]);
+    const result = await new HeyClient({ token: "secret", fetch: ok.fetch }).createSudoSession({ body: { password: "secret123456" } });
+    expect(result.status).toBe(204);
+    expect(ok.requests[0]!.url).toBe("https://app.hey.com/sessions/sudo.json");
+    expect(await ok.requests[0]!.json()).toEqual({ password: "secret123456" });
+
+    const limited = mock([json({ error: "rate_limited" }, 429)]);
+    await expect(new HeyClient({ token: "secret", fetch: limited.fetch }).createSudoSession({
+      body: { password: "wrong" },
+    })).rejects.toMatchObject({ code: "rate_limit" });
+    expect(limited.requests).toHaveLength(1);
+  });
   it("deletes one message without a draft-only filter or thread mutation", async () => {
     const m = mock([new Response(null, { status: 204 })]);
     const result = await new HeyClient({ token: "secret", fetch: m.fetch }).deleteMessage({

@@ -139,6 +139,7 @@ fn required_default(kind: &FieldType, enums: &BTreeSet<String>) -> RequiredDefau
         | FieldType::Bool
         | FieldType::Int32
         | FieldType::Int64
+        | FieldType::Float64
         | FieldType::List(_)
         | FieldType::Map(_) => RequiredDefault::NullOrMissing,
         FieldType::DateTime | FieldType::Date => RequiredDefault::None,
@@ -240,6 +241,7 @@ pub(crate) fn rust_type(kind: &FieldType, recursive: bool) -> String {
         FieldType::Bool => "bool".into(),
         FieldType::Int32 => "i32".into(),
         FieldType::Int64 => "i64".into(),
+        FieldType::Float64 => "f64".into(),
         FieldType::Json => "serde_json::Value".into(),
         FieldType::Named(name) if recursive => format!("::std::boxed::Box<{name}>"),
         FieldType::Named(name) => name.clone(),

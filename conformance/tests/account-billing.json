@@ -1,0 +1,446 @@
+[
+  {
+    "name": "GetAccountBilling reads a paid plan with its card, float prices and invoices",
+    "description": "Accounts::BillingController#show answers JSON (haystack #9787); a domains account's total arrives as a float.",
+    "operation": "GetAccountBilling",
+    "method": "GET",
+    "path": "/accounts/{accountId}/billing.json",
+    "pathParams": {
+      "accountId": 7
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "account": {
+            "id": 7,
+            "name": "Basecamp",
+            "purpose": "domains"
+          },
+          "state": "paid",
+          "subscription": {
+            "name": "HEY for Domains",
+            "price": 12,
+            "frequency": "monthly",
+            "free": false,
+            "premium": false
+          },
+          "price": 99.5,
+          "users_count": 3,
+          "renews_on": "2027-01-01",
+          "credit_card": {
+            "brand": "Visa",
+            "last4": "4242",
+            "expires": "03/28"
+          },
+          "family": {
+            "organizer": false,
+            "can_switch": false,
+            "organizing_account": null
+          },
+          "close": "renewal",
+          "invoices": [
+            {
+              "id": 42,
+              "created_on": "2026-10-01"
+            }
+          ],
+          "urls": {
+            "credit_card": "https://app.hey.com/accounts/7/credit_card/edit",
+            "renewal": "https://app.hey.com/accounts/7/renewal/new",
+            "families": "https://app.hey.com/accounts/7/families/new",
+            "family_membership": null
+          }
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "GET"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/accounts/7/billing.json"
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "accounts",
+      "billing"
+    ]
+  },
+  {
+    "name": "GetAccountBilling reads null subscription, card, price and renewal",
+    "description": "A comped account has no subscription, card, price or renewal day; each arrives as null.",
+    "operation": "GetAccountBilling",
+    "method": "GET",
+    "path": "/accounts/{accountId}/billing.json",
+    "pathParams": {
+      "accountId": 7
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "account": {
+            "id": 7,
+            "name": "Basecamp",
+            "purpose": "domains"
+          },
+          "state": "comped",
+          "subscription": null,
+          "price": null,
+          "users_count": 3,
+          "renews_on": null,
+          "credit_card": null,
+          "family": {
+            "organizer": false,
+            "can_switch": false,
+            "organizing_account": null
+          },
+          "close": "cancellation",
+          "invoices": [],
+          "urls": {
+            "credit_card": "https://app.hey.com/accounts/7/credit_card/edit",
+            "renewal": "https://app.hey.com/accounts/7/renewal/new",
+            "families": "https://app.hey.com/accounts/7/families/new",
+            "family_membership": null
+          }
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "accounts",
+      "billing",
+      "nullable"
+    ]
+  },
+  {
+    "name": "GetAccountBilling out of sudo is a 403 and is not retried",
+    "description": "RequireSudo answers JSON {\"error\": \"sudo_required\"}; the caller gives the password with CreateSudoSession and asks again.",
+    "operation": "GetAccountBilling",
+    "method": "GET",
+    "path": "/accounts/{accountId}/billing.json",
+    "pathParams": {
+      "accountId": 7
+    },
+    "mockResponses": [
+      {
+        "status": 403,
+        "body": {
+          "error": "sudo_required",
+          "sudo_url": "https://app.hey.com/sessions/sudo/new"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "account": {
+            "id": 7,
+            "name": "Basecamp",
+            "purpose": "domains"
+          },
+          "state": "paid",
+          "subscription": {
+            "name": "HEY for Domains",
+            "price": 12,
+            "frequency": "monthly",
+            "free": false,
+            "premium": false
+          },
+          "price": 99.5,
+          "users_count": 3,
+          "renews_on": "2027-01-01",
+          "credit_card": {
+            "brand": "Visa",
+            "last4": "4242",
+            "expires": "03/28"
+          },
+          "family": {
+            "organizer": false,
+            "can_switch": false,
+            "organizing_account": null
+          },
+          "close": "renewal",
+          "invoices": [
+            {
+              "id": 42,
+              "created_on": "2026-10-01"
+            }
+          ],
+          "urls": {
+            "credit_card": "https://app.hey.com/accounts/7/credit_card/edit",
+            "renewal": "https://app.hey.com/accounts/7/renewal/new",
+            "families": "https://app.hey.com/accounts/7/families/new",
+            "family_membership": null
+          }
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "statusCode",
+        "expected": 403
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      }
+    ],
+    "tags": [
+      "accounts",
+      "billing",
+      "sudo"
+    ]
+  },
+  {
+    "name": "GetAccountInvoice reads the invoice's signed address",
+    "description": "Accounts::InvoicesController#show answers {url} in JSON. The path ends in its id; the JSON Accept header is what asks for JSON, with or without .json on the path.",
+    "operation": "GetAccountInvoice",
+    "method": "GET",
+    "path": "/accounts/{accountId}/invoices/{invoiceId}",
+    "pathParams": {
+      "accountId": 7,
+      "invoiceId": 42
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "url": "https://queenbee.example.com/invoices/42?signature=x"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "GET"
+      },
+      {
+        "type": "lastRequestHeader",
+        "path": "Accept",
+        "expected": "application/json"
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "accounts",
+      "billing"
+    ]
+  },
+  {
+    "name": "CreateSudoSession sends only the password and reads no body",
+    "description": "Sessions::SudoController#create answers a JSON request with 204.",
+    "operation": "CreateSudoSession",
+    "method": "POST",
+    "path": "/sessions/sudo.json",
+    "requestBody": {
+      "password": "secret123456"
+    },
+    "mockResponses": [
+      {
+        "status": 204
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/sessions/sudo.json"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "password": "secret123456",
+          "proceed_to_url": null
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "identity",
+      "sudo",
+      "mutation"
+    ]
+  },
+  {
+    "name": "CreateSudoSession with a wrong password is a validation error",
+    "description": "A wrong password answers 422 {\"error\": \"invalid_password\"}.",
+    "operation": "CreateSudoSession",
+    "method": "POST",
+    "path": "/sessions/sudo.json",
+    "requestBody": {
+      "password": "wrong"
+    },
+    "mockResponses": [
+      {
+        "status": 422,
+        "body": {
+          "error": "invalid_password"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "errorCode",
+        "expected": "validation"
+      },
+      {
+        "type": "statusCode",
+        "expected": 422
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      }
+    ],
+    "tags": [
+      "identity",
+      "sudo",
+      "mutation"
+    ]
+  },
+  {
+    "name": "CreateSudoSession rate limited is not retried",
+    "description": "Too many tries answer 429 {\"error\": \"rate_limited\"}; every try counts against the limit, so the client never sends the password again on its own.",
+    "operation": "CreateSudoSession",
+    "method": "POST",
+    "path": "/sessions/sudo.json",
+    "requestBody": {
+      "password": "wrong"
+    },
+    "mockResponses": [
+      {
+        "status": 429,
+        "body": {
+          "error": "rate_limited"
+        }
+      },
+      {
+        "status": 204
+      }
+    ],
+    "assertions": [
+      {
+        "type": "errorCode",
+        "expected": "rate_limit"
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      }
+    ],
+    "tags": [
+      "identity",
+      "sudo",
+      "mutation"
+    ]
+  },
+  {
+    "name": "CreateAccountCancellation closes the account once and reads no body",
+    "description": "Accounts::CancellationsController#create answers a JSON request with 204. A close is never sent twice by the client on its own.",
+    "operation": "CreateAccountCancellation",
+    "method": "POST",
+    "path": "/accounts/{accountId}/cancellation.json",
+    "pathParams": {
+      "accountId": 7
+    },
+    "mockResponses": [
+      {
+        "status": 204
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/accounts/7/cancellation.json"
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "accounts",
+      "cancellation",
+      "mutation"
+    ]
+  },
+  {
+    "name": "CreateAccountCancellation while HEY's renewal runs is a 409, not sent again",
+    "description": "A paid account whose renewal is running answers 409 {\"error\": \"renewal_active\"} with nothing written.",
+    "operation": "CreateAccountCancellation",
+    "method": "POST",
+    "path": "/accounts/{accountId}/cancellation.json",
+    "pathParams": {
+      "accountId": 7
+    },
+    "mockResponses": [
+      {
+        "status": 409,
+        "body": {
+          "error": "renewal_active"
+        }
+      },
+      {
+        "status": 204
+      }
+    ],
+    "assertions": [
+      {
+        "type": "statusCode",
+        "expected": 409
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      }
+    ],
+    "tags": [
+      "accounts",
+      "cancellation",
+      "mutation"
+    ]
+  }
+]

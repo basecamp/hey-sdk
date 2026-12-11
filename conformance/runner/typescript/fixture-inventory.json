@@ -1,4 +1,42 @@
 {
+  "account-billing.json": [
+    {
+      "name": "GetAccountBilling reads a paid plan with its card, float prices and invoices",
+      "operation": "GetAccountBilling"
+    },
+    {
+      "name": "GetAccountBilling reads null subscription, card, price and renewal",
+      "operation": "GetAccountBilling"
+    },
+    {
+      "name": "GetAccountBilling out of sudo is a 403 and is not retried",
+      "operation": "GetAccountBilling"
+    },
+    {
+      "name": "GetAccountInvoice reads the invoice's signed address",
+      "operation": "GetAccountInvoice"
+    },
+    {
+      "name": "CreateSudoSession sends only the password and reads no body",
+      "operation": "CreateSudoSession"
+    },
+    {
+      "name": "CreateSudoSession with a wrong password is a validation error",
+      "operation": "CreateSudoSession"
+    },
+    {
+      "name": "CreateSudoSession rate limited is not retried",
+      "operation": "CreateSudoSession"
+    },
+    {
+      "name": "CreateAccountCancellation closes the account once and reads no body",
+      "operation": "CreateAccountCancellation"
+    },
+    {
+      "name": "CreateAccountCancellation while HEY's renewal runs is a 409, not sent again",
+      "operation": "CreateAccountCancellation"
+    }
+  ],
   "account-scope.json": [
     {
       "name": "Account-scoped client filters generated operations",

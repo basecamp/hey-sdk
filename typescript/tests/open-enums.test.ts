@@ -49,12 +49,15 @@ describe("open-enum collapse (spec/open-enum-collapse.json)", () => {
 });
 
 describe("open enum constants", () => {
-  it("covers the eight open enums the spec declares", () => {
+  it("covers the eleven open enums the spec declares", () => {
     expect(specEnums.map(([name]) => name).sort()).toEqual([
       "AccountPurpose",
       "AccountStatus",
       "AttendanceStatus",
       "AutoResponderAudience",
+      "BillingClose",
+      "BillingFrequency",
+      "BillingState",
       "CalendarKind",
       "ClearanceStatus",
       "RecyclerPeriod",

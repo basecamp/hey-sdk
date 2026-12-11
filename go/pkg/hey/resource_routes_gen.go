@@ -8,6 +8,9 @@ const (
 	// ResourceKindAsidebox is the kind GetAsidebox reads.
 	ResourceKindAsidebox ResourceKind = "Asidebox"
 
+	// ResourceKindBilling is the kind GetAccountBilling reads.
+	ResourceKindBilling ResourceKind = "Billing"
+
 	// ResourceKindBox is the kind GetBox reads.
 	ResourceKindBox ResourceKind = "Box"
 
@@ -107,6 +110,7 @@ const (
 
 var resourceRoutes = []resourceRoute{
 	{kind: ResourceKindAsidebox, operation: "GetAsidebox", labels: []resourceLabel{}, paths: []string{"/set_aside"}},
+	{kind: ResourceKindBilling, operation: "GetAccountBilling", labels: []resourceLabel{{name: "accountId", date: false}}, paths: []string{"/accounts/{accountId}/billing"}},
 	{kind: ResourceKindBox, operation: "GetBox", labels: []resourceLabel{{name: "boxId", date: false}}, paths: []string{"/boxes/{boxId}"}},
 	{kind: ResourceKindBoxGroup, operation: "GetBoxGroup", labels: []resourceLabel{{name: "boxId", date: false}, {name: "groupId", date: false}}, paths: []string{"/boxes/{boxId}/groups/{groupId}"}},
 	{kind: ResourceKindBubblebox, operation: "GetBubblebox", labels: []resourceLabel{}, paths: []string{"/bubble_up"}},

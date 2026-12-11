@@ -6,6 +6,8 @@
 public enum ResourceKind: String, Sendable, CaseIterable {
     /// The kind `GetAsidebox` reads.
     case asidebox = "Asidebox"
+    /// The kind `GetAccountBilling` reads.
+    case billing = "Billing"
     /// The kind `GetBox` reads.
     case box = "Box"
     /// The kind `GetBoxGroup` reads.
@@ -86,6 +88,7 @@ struct ResourceRoute: Sendable {
 
 let resourceRoutes: [ResourceRoute] = [
     ResourceRoute(kind: .asidebox, operation: "GetAsidebox", labels: [], paths: ["/set_aside"]),
+    ResourceRoute(kind: .billing, operation: "GetAccountBilling", labels: [ResourceLabel(name: "accountId", date: false)], paths: ["/accounts/{accountId}/billing"]),
     ResourceRoute(kind: .box, operation: "GetBox", labels: [ResourceLabel(name: "boxId", date: false)], paths: ["/boxes/{boxId}"]),
     ResourceRoute(kind: .boxGroup, operation: "GetBoxGroup", labels: [ResourceLabel(name: "boxId", date: false), ResourceLabel(name: "groupId", date: false)], paths: ["/boxes/{boxId}/groups/{groupId}"]),
     ResourceRoute(kind: .bubblebox, operation: "GetBubblebox", labels: [], paths: ["/bubble_up"]),

@@ -389,6 +389,16 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "JoinSpamCorps":
         try await client.identity.joinSpamCorps()
         return .unit
+    case "GetAccountBilling":
+        return try asJSON(try await client.accounts.getBilling(accountId: path.int("accountId")))
+    case "GetAccountInvoice":
+        return try asJSON(try await client.accounts.getInvoice(accountId: path.int("accountId"), invoiceId: path.int("invoiceId")))
+    case "CreateAccountCancellation":
+        try await client.accounts.createCancellation(accountId: path.int("accountId"))
+        return .unit
+    case "CreateSudoSession":
+        try await client.identity.createSudoSession(body: CreateSudoSessionRequestContent(password: SensitiveString(body.string("password"))))
+        return .unit
     case "LeaveSpamCorps":
         try await client.identity.leaveSpamCorps()
         return .unit
@@ -569,7 +579,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     let body = testCase.requestBody
     switch testCase.operation {
     // Generated operations, sent through the client a HEY-layer case configures.
-    case "DeleteMessage", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow", "CreateSnippet",
+    case "DeleteMessage", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow", "CreateSnippet",
         "CreateTopicCollecting", "CreateClip", "CreateCollection", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip":
         return try await executeOperation(client, testCase)
     // The restore convenience answers the thread; Go's answers nothing, so the cases read only

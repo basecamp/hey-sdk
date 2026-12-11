@@ -8,6 +8,8 @@
 pub enum ResourceKind {
     /// The kind `GetAsidebox` reads.
     Asidebox,
+    /// The kind `GetAccountBilling` reads.
+    Billing,
     /// The kind `GetBox` reads.
     Box,
     /// The kind `GetBoxGroup` reads.
@@ -80,6 +82,7 @@ impl ResourceKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Asidebox => "Asidebox",
+            Self::Billing => "Billing",
             Self::Box => "Box",
             Self::BoxGroup => "BoxGroup",
             Self::Bubblebox => "Bubblebox",
@@ -134,6 +137,12 @@ pub(crate) static RESOURCE_ROUTES: &[ResourceRoute] = &[
         operation: "GetAsidebox",
         labels: &[],
         paths: &["/set_aside"],
+    },
+    ResourceRoute {
+        kind: ResourceKind::Billing,
+        operation: "GetAccountBilling",
+        labels: &[ResourceLabel { name: "accountId", date: false }],
+        paths: &["/accounts/{accountId}/billing"],
     },
     ResourceRoute {
         kind: ResourceKind::Box,

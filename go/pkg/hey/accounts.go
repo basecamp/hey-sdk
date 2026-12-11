@@ -2,11 +2,18 @@ package hey
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/basecamp/hey-sdk/go/pkg/generated"
 )
 
-// AccountsService reads and changes an account's own settings, such as its Catch-all.
+// AccountsService reads and changes an account's own settings, such as its Catch-all, reads its
+// plan and invoices, and closes it.
+//
+// Billing is behind HEY's sudo. Out of it, calls fail with an *Error whose Code is
+// CodeSudoRequired; IdentityService.CreateSudoSession with the person's password opens it,
+// and the call is made again. A client that doesn't act in a session of its own (an old CLI
+// token riding the browser's session) gets a plain CodeForbidden instead.
 type AccountsService struct {
 	client *Client
 }
@@ -60,4 +67,68 @@ func (s *AccountsService) ToggleCatchall(ctx context.Context, accountID int64) (
 		return nil
 	})
 	return result, err
+}
+
+// GetBilling returns the plan an account is on, its card, HEY for Families and its invoices.
+// Account owner, in sudo.
+func (s *AccountsService) GetBilling(ctx context.Context, accountID int64) (result *generated.GetAccountBillingResponseContent, err error) {
+	op := OperationInfo{
+		Service: "Accounts", Operation: "GetAccountBilling",
+		ResourceType: "billing", IsMutation: false, ResourceID: accountID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().GetAccountBillingWithResponse(ctx, accountID)
+		if err != nil {
+			return err
+		}
+		if err := CheckResponse(resp.HTTPResponse); err != nil {
+			return err
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the billing", resp.StatusCode()))
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
+// GetInvoiceURL returns the signed address an invoice is read at. Account owner.
+func (s *AccountsService) GetInvoiceURL(ctx context.Context, accountID, invoiceID int64) (result string, err error) {
+	op := OperationInfo{
+		Service: "Accounts", Operation: "GetAccountInvoice",
+		ResourceType: "invoice", IsMutation: false, ResourceID: invoiceID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().GetAccountInvoiceWithResponse(ctx, accountID, invoiceID)
+		if err != nil {
+			return err
+		}
+		if err := CheckResponse(resp.HTTPResponse); err != nil {
+			return err
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the invoice's address", resp.StatusCode()))
+		}
+		result = resp.JSON200.Url
+		return nil
+	})
+	return result, err
+}
+
+// Close closes the account, as HEY web's cancellation page does. A paid account whose HEY
+// renewal is running is an error with HTTPStatus 409 and nothing changed: the renewal is
+// canceled on the web first, at GetBilling's Urls.Renewal. Account owner, in sudo.
+func (s *AccountsService) Close(ctx context.Context, accountID int64) error {
+	op := OperationInfo{
+		Service: "Accounts", Operation: "CreateAccountCancellation",
+		ResourceType: "cancellation", IsMutation: true, ResourceID: accountID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().CreateAccountCancellationWithResponse(ctx, accountID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
 }

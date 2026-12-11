@@ -722,6 +722,51 @@
       }
     },
     {
+      "name": "table /accounts/1000007/billing",
+      "url": "https://app.hey.com/accounts/1000007/billing",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Billing",
+        "operation": "GetAccountBilling",
+        "params": [
+          {
+            "name": "accountId",
+            "value": 1000007
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /accounts/1000007/billing.json",
+      "url": "https://app.hey.com/accounts/1000007/billing.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Billing",
+        "operation": "GetAccountBilling",
+        "params": [
+          {
+            "name": "accountId",
+            "value": 1000007
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /accounts/1000007/billing/",
+      "url": "https://app.hey.com/accounts/1000007/billing/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Billing",
+        "operation": "GetAccountBilling",
+        "params": [
+          {
+            "name": "accountId",
+            "value": 1000007
+          }
+        ]
+      }
+    },
+    {
       "name": "table /imbox",
       "url": "https://app.hey.com/imbox",
       "expect": {

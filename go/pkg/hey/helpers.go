@@ -17,8 +17,8 @@ import (
 // CheckResponse converts HTTP response errors to SDK errors for non-2xx responses.
 // It is exported for use by conformance testing and consumers using the raw generated client.
 //
-// A 422's error carries the reasons HEY gave (Error.FieldErrors), read from the body. Any
-// other error status's body is read for an RFC 6749 refusal, which HEY's token endpoint
+// A 422's error carries the reasons HEY gave (Error.FieldErrors), read from the body. A 403
+// whose body is {"error": "sudo_required"} is CodeSudoRequired. Any other error status's body is read for an RFC 6749 refusal, which HEY's token endpoint
 // answers with: its error_description becomes the message and its error the OAuthCode, while
 // the error's code, status and retryability stay the status's. Either way the body is left
 // for the caller to read again. A response from anywhere but HEY — a redirect's hop, the
@@ -39,11 +39,26 @@ func CheckResponse(resp *http.Response) error {
 		e.RequestID = resp.Header.Get("X-Request-Id")
 		return e
 	}
+	if resp != nil && resp.StatusCode == http.StatusForbidden && asksForSudo(peekErrorBody(resp)) {
+		return &Error{
+			Code: CodeSudoRequired, Message: "HEY needs your password for this", HTTPStatus: http.StatusForbidden,
+			RequestID: resp.Header.Get("X-Request-Id"),
+		}
+	}
 	err := statusError(resp)
 	if e, ok := err.(*Error); ok {
 		describeRefusal(e, peekErrorBody(resp))
 	}
 	return err
+}
+
+// asksForSudo reports a 403 body that is HEY's {"error": "sudo_required"}: the page is
+// behind sudo and the session is out of it, rather than the person not being allowed.
+func asksForSudo(body []byte) bool {
+	var refusal struct {
+		Error string `json:"error"`
+	}
+	return json.Unmarshal(body, &refusal) == nil && refusal.Error == "sudo_required"
 }
 
 // answeredByHEY reports a response to a request the SDK built for HEY, whose body is

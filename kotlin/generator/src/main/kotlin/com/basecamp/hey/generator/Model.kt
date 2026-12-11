@@ -75,6 +75,7 @@ sealed class FieldType {
     object Bool : FieldType()
     object Int32 : FieldType()
     object Int64 : FieldType()
+    object Float64 : FieldType()
     object Json : FieldType()
     data class Named(val name: String) : FieldType()
     data class ListOf(val inner: FieldType) : FieldType()
@@ -239,6 +240,7 @@ private fun fieldType(name: String, property: JsonObject, naming: Naming): Field
         "string" -> stringType(property, format)
         "boolean" -> FieldType.Bool
         "integer" -> if (format == "int32") FieldType.Int32 else FieldType.Int64
+        "number" -> FieldType.Float64
         "array" -> FieldType.ListOf(fieldType(name, property.obj("items") ?: JsonObject(emptyMap()), naming))
         "object" -> property.obj("additionalProperties")
             ?.let { FieldType.MapOf(fieldType(name, it, naming)) }

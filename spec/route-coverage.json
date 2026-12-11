@@ -46,6 +46,11 @@
   },
   {
     "method": "POST",
+    "operationId": "CreateAccountCancellation",
+    "path": "/accounts/{accountId}/cancellation.json"
+  },
+  {
+    "method": "POST",
     "operationId": "CreateBoxDesignation",
     "path": "/boxes/{boxId}/designations.json"
   },
@@ -118,6 +123,11 @@
     "method": "POST",
     "operationId": "CreateSticky",
     "path": "/stickies.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "CreateSudoSession",
+    "path": "/sessions/sudo.json"
   },
   {
     "method": "POST",
@@ -298,6 +308,16 @@
     "method": "POST",
     "operationId": "FilePostings",
     "path": "/postings/filings.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetAccountBilling",
+    "path": "/accounts/{accountId}/billing.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetAccountInvoice",
+    "path": "/accounts/{accountId}/invoices/{invoiceId}"
   },
   {
     "method": "GET",

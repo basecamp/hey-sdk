@@ -5,6 +5,7 @@
 /** A resource the URL resolver can address, one per read operation. */
 export type ResourceKind =
   | "Asidebox"
+  | "Billing"
   | "Box"
   | "BoxGroup"
   | "Bubblebox"
@@ -49,6 +50,7 @@ export interface ResourceRoute {
 /** @internal */
 export const RESOURCE_ROUTES: readonly ResourceRoute[] = [
   { kind: "Asidebox", operation: "GetAsidebox", labels: [], paths: ["/set_aside"] },
+  { kind: "Billing", operation: "GetAccountBilling", labels: [{ name: "accountId", date: false }], paths: ["/accounts/{accountId}/billing"] },
   { kind: "Box", operation: "GetBox", labels: [{ name: "boxId", date: false }], paths: ["/boxes/{boxId}"] },
   { kind: "BoxGroup", operation: "GetBoxGroup", labels: [{ name: "boxId", date: false }, { name: "groupId", date: false }], paths: ["/boxes/{boxId}/groups/{groupId}"] },
   { kind: "Bubblebox", operation: "GetBubblebox", labels: [], paths: ["/bubble_up"] },

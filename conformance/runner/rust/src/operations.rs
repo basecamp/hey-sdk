@@ -930,6 +930,35 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             client.identity().join_spam_corps().await?;
             Ok(Outcome::Unit)
         }
+        "GetAccountBilling" => json(
+            client
+                .accounts()
+                .get_billing(int64_param(path, "accountId"))
+                .await?,
+        ),
+        "GetAccountInvoice" => json(
+            client
+                .accounts()
+                .get_invoice(
+                    int64_param(path, "accountId"),
+                    int64_param(path, "invoiceId"),
+                )
+                .await?,
+        ),
+        "CreateAccountCancellation" => {
+            client
+                .accounts()
+                .create_cancellation(int64_param(path, "accountId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "CreateSudoSession" => {
+            let request = models::CreateSudoSessionRequestContent {
+                password: string_param(body, "password").into(),
+            };
+            client.identity().create_sudo_session(&request).await?;
+            Ok(Outcome::Unit)
+        }
         "LeaveSpamCorps" => {
             client.identity().leave_spam_corps().await?;
             Ok(Outcome::Unit)
@@ -1357,6 +1386,7 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
     match case.operation.as_str() {
         // Generated operations, sent through the client a HEY-layer case configures.
         "DeleteMessage"
+        | "GetAccountInvoice"
         | "RenameTopic"
         | "GetCollection"
         | "CreateCalendarTodo"

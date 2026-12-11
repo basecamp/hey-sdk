@@ -117,6 +117,25 @@ func (s *IdentityService) UpdateUndoSend(ctx context.Context, enabled bool) erro
 	})
 }
 
+// CreateSudoSession puts the session in sudo with the person's password, which a
+// CodeSudoRequired error asks for; the refused call is then made again. A wrong password,
+// or a right one that has been breached, is a CodeValidation error whose FieldErrors name
+// invalid_password or password_change_required; too many tries is CodeRateLimit. It is
+// never retried, since every try counts against that limit.
+func (s *IdentityService) CreateSudoSession(ctx context.Context, password string) error {
+	op := OperationInfo{
+		Service: "Identity", Operation: "CreateSudoSession",
+		ResourceType: "sudo_session", IsMutation: true,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().CreateSudoSessionWithResponse(ctx, generated.CreateSudoSessionJSONRequestBody{Password: password})
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
 // JoinSpamCorps enlists you in the HEY Spam Corps. Get serves membership as SpamSpotter.
 func (s *IdentityService) JoinSpamCorps(ctx context.Context) error {
 	op := OperationInfo{

@@ -245,6 +245,7 @@ func swiftType(_ kind: FieldType) -> String {
     case .bool: return "Bool"
     case .int32: return "Int32"
     case .int64: return "Int"
+    case .double: return "Double"
     case .json: return "JSONValue"
     case let .named(name): return name
     case let .list(inner): return "[\(swiftType(inner))]"

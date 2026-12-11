@@ -21,12 +21,52 @@ impl<'a> Accounts<'a> {
         self.client
     }
 
+    /// Close the account, as HEY web's cancellation page does; it answers 204. Account owner, in
+    /// sudo. A paid account whose HEY renewal is running is a 409 {"error": "renewal_active"} with
+    /// nothing written: that renewal is canceled on the web first, at GetAccountBilling's
+    /// urls.renewal. Never retried.
+    pub async fn create_cancellation(&self, account_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::CREATE_ACCOUNT_CANCELLATION, &[&account_id]);
+        operation.resource_id(account_id);
+        self.client.send_unit(operation).await
+    }
+
+    /// The plan an account is on, as haystack's billing page shows it: the subscription, the
+    /// card on file, HEY for Families, the invoices and the web pages a change of any of them is
+    /// made on. Account owner, in sudo; Queenbee is asked for the invoices.
+    pub async fn get_billing(
+        &self,
+        account_id: i64,
+    ) -> Result<GetAccountBillingResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::GET_ACCOUNT_BILLING, &[&account_id]);
+        operation.resource_id(account_id);
+        self.client.send(operation).await
+    }
+
     /// Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
     /// account's owner can read it, and only on an account that can have one (on its own domain)
     /// or that still has one on; anyone else is refused with a 403.
     pub async fn get_catchall(&self, account_id: i64) -> Result<CatchallSetting, Error> {
         let mut operation = self.client.operation(&routes::GET_CATCHALL, &[&account_id]);
         operation.resource_id(account_id);
+        self.client.send(operation).await
+    }
+
+    /// Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
+    /// Account owner; no sudo.
+    pub async fn get_invoice(
+        &self,
+        account_id: i64,
+        invoice_id: i64,
+    ) -> Result<GetAccountInvoiceResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::GET_ACCOUNT_INVOICE, &[&account_id, &invoice_id]);
+        operation.resource_id(invoice_id);
         self.client.send(operation).await
     }
 

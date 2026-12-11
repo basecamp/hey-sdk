@@ -403,6 +403,12 @@ service HEY {
         // Extenzions
         DeleteExtenzion
 
+        // Account billing
+        GetAccountBilling
+        GetAccountInvoice
+        CreateAccountCancellation
+        CreateSudoSession
+
         // OAuth
         CreateToken
         RevokeToken
@@ -3938,6 +3944,309 @@ structure DeleteExtenzionInput {
     @httpLabel
     @required
     extenzionId: Long
+}
+
+// =============================================================================
+// ACCOUNT BILLING OPERATIONS
+// =============================================================================
+// The plan and its invoices, each the `.json` form of the haystack page at the same path,
+// with that controller's guards: the owner alone reads the plan and its invoices (403
+// otherwise), and Queenbee's being down is a 503.
+//
+// Billing is behind sudo. Out of it, it answers 403 {"error": "sudo_required"};
+// CreateSudoSession with the person's password opens it, and the call is made again.
+// A client that doesn't act in a session of its own (an old CLI token on the browser's
+// session) gets a bare 403 instead, and can only send the person to the web page.
+
+/// A 403 from a page behind sudo. Out of sudo, a client acting in a session of its own reads
+/// {"error": "sudo_required", "sudo_url": "..."}: CreateSudoSession with the person's password
+/// opens sudo, and the call is made again. Anyone else (not the account's owner, or a client on
+/// the browser's session) gets a bare 403 with no body.
+@error("client")
+@httpError(403)
+structure SudoForbiddenError {
+    /// "sudo_required" when the password is what's missing.
+    error: String
+
+    /// HEY web's sudo page, for a client that sends the person there instead.
+    sudo_url: String
+}
+
+/// The plan an account is on, as haystack's billing page shows it: the subscription, the
+/// card on file, HEY for Families, the invoices and the web pages a change of any of them is
+/// made on. Account owner, in sudo; Queenbee is asked for the invoices.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/billing.json")
+@tags(["Accounts"])
+@heyResourceRoute(kind: "Billing")
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation GetAccountBilling {
+    input: GetAccountBillingInput
+    output: GetAccountBillingOutput
+    errors: [UnauthorizedError, SudoForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetAccountBillingInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+structure GetAccountBillingOutput {
+    @required
+    account: BillingAccount
+
+    @required
+    state: BillingState
+
+    @heyNullable
+    subscription: BillingSubscription
+
+    /// The account's own price in dollars, a domains account's total; null for a home account.
+    @heyNullable
+    price: Double
+
+    @required
+    users_count: Integer
+
+    /// The next renewal; a trial's end; when a canceled renewal closes the account.
+    /// Null for a comped account and a family dependent.
+    @heyNullable
+    renews_on: ISO8601Date
+
+    /// The card on file, null when there is none.
+    @heyNullable
+    credit_card: BillingCreditCard
+
+    @required
+    family: BillingFamily
+
+    @required
+    close: BillingClose
+
+    @required
+    invoices: BillingInvoiceList
+
+    @required
+    urls: BillingUrls
+}
+
+structure BillingAccount {
+    @required
+    id: Long
+
+    @required
+    name: String
+
+    @required
+    purpose: AccountPurpose
+}
+
+structure BillingSubscription {
+    @required
+    name: String
+
+    /// Dollars.
+    @required
+    price: Double
+
+    @heyNullable
+    frequency: BillingFrequency
+
+    @required
+    free: Boolean
+
+    @required
+    premium: Boolean
+}
+
+structure BillingCreditCard {
+    @required
+    brand: String
+
+    @required
+    last4: String
+
+    /// "MM/YY". Null when the billing system has no date for the card.
+    @heyNullable
+    expires: String
+}
+
+structure BillingFamily {
+    /// Whether the account organizes a HEY for Families plan.
+    @required
+    organizer: Boolean
+
+    /// Whether the account may switch to organizing one.
+    @required
+    can_switch: Boolean
+
+    /// The account that pays for this one, for a family dependent; null otherwise.
+    @heyNullable
+    organizing_account: BillingOrganizingAccount
+}
+
+structure BillingOrganizingAccount {
+    @required
+    name: String
+
+    @required
+    @heySensitive(category: "pii")
+    email_address: String
+}
+
+list BillingInvoiceList {
+    member: BillingInvoice
+}
+
+structure BillingInvoice {
+    /// What GetAccountInvoice is asked with.
+    @required
+    id: Long
+
+    @required
+    created_on: ISO8601Date
+}
+
+/// Absolute web addresses of haystack's pages, for what is changed on the web.
+structure BillingUrls {
+    @required
+    credit_card: String
+
+    /// The renewal's edit page, or its new page where there is no renewal to edit.
+    @required
+    renewal: String
+
+    @required
+    families: String
+
+    /// A family dependent's membership page; null otherwise.
+    @heyNullable
+    family_membership: String
+}
+
+/// What the billing page shows an account as (haystack app/helpers/accounts/billing_helper.rb,
+/// `billing_state`).
+enum BillingState {
+    COMPED = "comped"
+    PAID = "paid"
+    TRIAL = "trial"
+    RENEWAL_CANCELED = "renewal_canceled"
+    FAMILY_DEPENDENT = "family_dependent"
+}
+
+/// Where the billing page's close link goes (haystack app/views/accounts/billing/show.json.jbuilder,
+/// `close`): "cancellation", closed on the web, or "renewal", a running renewal to cancel first.
+enum BillingClose {
+    CANCELLATION = "cancellation"
+    RENEWAL = "renewal"
+}
+
+/// How often a subscription renews (haystack lib/queenbee/subscriptions.rb, `frequency`).
+enum BillingFrequency {
+    YEARLY = "yearly"
+    MONTHLY = "monthly"
+}
+
+/// Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
+/// Account owner; no sudo.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/invoices/{invoiceId}")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetAccountInvoice {
+    input: GetAccountInvoiceInput
+    output: GetAccountInvoiceOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetAccountInvoiceInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpLabel
+    @required
+    invoiceId: Long
+}
+
+structure GetAccountInvoiceOutput {
+    /// Signed: whoever holds it reads the invoice.
+    @required
+    @heySensitive(category: "credential")
+    url: String
+}
+
+/// Close the account, as HEY web's cancellation page does; it answers 204. Account owner, in
+/// sudo. A paid account whose HEY renewal is running is a 409 {"error": "renewal_active"} with
+/// nothing written: that renewal is canceled on the web first, at GetAccountBilling's
+/// urls.renewal. Never retried.
+@http(method: "POST", uri: "/accounts/{accountId}/cancellation.json", code: 204)
+@tags(["Accounts"])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateAccountCancellation {
+    input: CreateAccountCancellationInput
+    errors: [UnauthorizedError, SudoForbiddenError, NotFoundError, ConflictError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateAccountCancellationInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+/// Enter sudo with the person's password, which a 403 {"error": "sudo_required"} asks for;
+/// it answers 204, and the refused call is made again. A wrong password is a 422
+/// {"error": "invalid_password"}, a right one that has been breached a 422
+/// {"error": "password_change_required"} with no sudo, and too many tries a 429
+/// {"error": "rate_limited"}. Never retried: each try counts against the limit.
+@http(method: "POST", uri: "/sessions/sudo.json", code: 204)
+@tags(["Identity"])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+@heyNoRedirect
+operation CreateSudoSession {
+    input: CreateSudoSessionInput
+    errors: [UnauthorizedError, ForbiddenError, SudoPasswordRefusedError, SudoRateLimitedError, InternalServerError, ServiceUnavailableError]
+}
+
+/// A password sudo refused: 422 {"error": "invalid_password"} for a wrong one, or
+/// {"error": "password_change_required"} for a right one that has been breached, which
+/// enters no sudo until the password is changed (haystack
+/// app/controllers/sessions/sudo_controller.rb). A string, not an enum: an error whose one
+/// member names another shape is unwrapped to that shape, and the reason has to stay in its
+/// object.
+@error("client")
+@httpError(422)
+structure SudoPasswordRefusedError {
+    @required
+    error: String
+}
+
+/// Too many wrong passwords: 429 {"error": "rate_limited"}. Not retried: every try counts
+/// against the limit.
+@error("client")
+@httpError(429)
+structure SudoRateLimitedError {
+    @required
+    error: String
+}
+
+structure CreateSudoSessionInput {
+    @httpPayload
+    @required
+    body: CreateSudoSessionRequestContent
+}
+
+structure CreateSudoSessionRequestContent {
+    @required
+    @heySensitive(category: "credential")
+    password: String
 }
 
 // =============================================================================

@@ -543,6 +543,389 @@ pub struct BadRequestErrorResponseContent {
     pub message: String,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct BillingAccount {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub name: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub purpose: AccountPurpose,
+}
+
+/// Where the billing page's close link goes (haystack app/views/accounts/billing/show.json.jbuilder,
+/// `close`): "cancellation", closed on the web, or "renewal", a running renewal to cancel first.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum BillingClose {
+    /// `cancellation`.
+    Cancellation,
+    /// `renewal`.
+    Renewal,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl BillingClose {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            BillingClose::Cancellation => "cancellation",
+            BillingClose::Renewal => "renewal",
+            BillingClose::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, BillingClose::Unknown(_))
+    }
+}
+
+impl From<&str> for BillingClose {
+    fn from(value: &str) -> Self {
+        match value {
+            "cancellation" => BillingClose::Cancellation,
+            "renewal" => BillingClose::Renewal,
+            other => BillingClose::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for BillingClose {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "cancellation" => BillingClose::Cancellation,
+            "renewal" => BillingClose::Renewal,
+            _ => BillingClose::Unknown(value),
+        }
+    }
+}
+
+impl Default for BillingClose {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for BillingClose {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for BillingClose {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for BillingClose {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct BillingCreditCard {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub brand: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub last4: String,
+    /// "MM/YY". Null when the billing system has no date for the card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct BillingFamily {
+    /// Whether the account organizes a HEY for Families plan.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub organizer: bool,
+    /// Whether the account may switch to organizing one.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub can_switch: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organizing_account: Option<BillingOrganizingAccount>,
+}
+
+/// How often a subscription renews (haystack lib/queenbee/subscriptions.rb, `frequency`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum BillingFrequency {
+    /// `yearly`.
+    Yearly,
+    /// `monthly`.
+    Monthly,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl BillingFrequency {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            BillingFrequency::Yearly => "yearly",
+            BillingFrequency::Monthly => "monthly",
+            BillingFrequency::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, BillingFrequency::Unknown(_))
+    }
+}
+
+impl From<&str> for BillingFrequency {
+    fn from(value: &str) -> Self {
+        match value {
+            "yearly" => BillingFrequency::Yearly,
+            "monthly" => BillingFrequency::Monthly,
+            other => BillingFrequency::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for BillingFrequency {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "yearly" => BillingFrequency::Yearly,
+            "monthly" => BillingFrequency::Monthly,
+            _ => BillingFrequency::Unknown(value),
+        }
+    }
+}
+
+impl Default for BillingFrequency {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for BillingFrequency {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for BillingFrequency {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for BillingFrequency {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct BillingInvoice {
+    /// What GetAccountInvoice is asked with.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    /// A calendar day, RFC 3339 full-date (`YYYY-MM-DD`), with no time or zone.
+    pub created_on: Date,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct BillingOrganizingAccount {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub name: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub email_address: SensitiveString,
+}
+
+/// What the billing page shows an account as (haystack app/helpers/accounts/billing_helper.rb,
+/// `billing_state`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum BillingState {
+    /// `comped`.
+    Comped,
+    /// `paid`.
+    Paid,
+    /// `trial`.
+    Trial,
+    /// `renewal_canceled`.
+    RenewalCanceled,
+    /// `family_dependent`.
+    FamilyDependent,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl BillingState {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            BillingState::Comped => "comped",
+            BillingState::Paid => "paid",
+            BillingState::Trial => "trial",
+            BillingState::RenewalCanceled => "renewal_canceled",
+            BillingState::FamilyDependent => "family_dependent",
+            BillingState::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, BillingState::Unknown(_))
+    }
+}
+
+impl From<&str> for BillingState {
+    fn from(value: &str) -> Self {
+        match value {
+            "comped" => BillingState::Comped,
+            "paid" => BillingState::Paid,
+            "trial" => BillingState::Trial,
+            "renewal_canceled" => BillingState::RenewalCanceled,
+            "family_dependent" => BillingState::FamilyDependent,
+            other => BillingState::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for BillingState {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "comped" => BillingState::Comped,
+            "paid" => BillingState::Paid,
+            "trial" => BillingState::Trial,
+            "renewal_canceled" => BillingState::RenewalCanceled,
+            "family_dependent" => BillingState::FamilyDependent,
+            _ => BillingState::Unknown(value),
+        }
+    }
+}
+
+impl Default for BillingState {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for BillingState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for BillingState {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for BillingState {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct BillingSubscription {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub name: String,
+    /// Dollars.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub price: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frequency: Option<BillingFrequency>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub free: bool,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub premium: bool,
+}
+
+/// Absolute web addresses of haystack's pages, for what is changed on the web.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct BillingUrls {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub credit_card: String,
+    /// The renewal's edit page, or its new page where there is no renewal to edit.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub renewal: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub families: String,
+    /// A family dependent's membership page; null otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family_membership: Option<String>,
+}
+
 /// Box — a HEY mailbox
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -1699,6 +2082,15 @@ pub type CreateSnippetResponseContent = Snippet;
 
 pub type CreateStickyResponseContent = Sticky;
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateSudoSessionRequestContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub password: SensitiveString,
+}
+
 pub type CreateTimeTrackResponseContent = Recording;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2076,6 +2468,63 @@ pub struct ForbiddenErrorResponseContent {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub message: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetAccountBillingResponseContent {
+    #[serde(default)]
+    pub account: BillingAccount,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub state: BillingState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subscription: Option<BillingSubscription>,
+    /// The account's own price in dollars, a domains account's total; null for a home account.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub users_count: i32,
+    /// The next renewal; a trial's end; when a canceled renewal closes the account.
+    /// Null for a comped account and a family dependent.
+    #[serde(
+        default,
+        with = "crate::types::optional_date",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub renews_on: Option<Date>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credit_card: Option<BillingCreditCard>,
+    #[serde(default)]
+    pub family: BillingFamily,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub close: BillingClose,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub invoices: Vec<BillingInvoice>,
+    #[serde(default)]
+    pub urls: BillingUrls,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetAccountInvoiceResponseContent {
+    /// Signed: whoever holds it reads the invoice.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub url: SensitiveString,
 }
 
 pub type GetAdvancedSearchFiltersResponseContent = AdvancedSearchFilters;
@@ -3721,6 +4170,49 @@ pub struct StickyPayload {
 pub struct StickyRequestContent {
     #[serde(default)]
     pub sticky: StickyPayload,
+}
+
+/// A 403 from a page behind sudo. Out of sudo, a client acting in a session of its own reads
+/// {"error": "sudo_required", "sudo_url": "..."}: CreateSudoSession with the person's password
+/// opens sudo, and the call is made again. Anyone else (not the account's owner, or a client on
+/// the browser's session) gets a bare 403 with no body.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SudoForbiddenErrorResponseContent {
+    /// "sudo_required" when the password is what's missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// HEY web's sudo page, for a client that sends the person there instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sudo_url: Option<String>,
+}
+
+/// A password sudo refused: 422 {"error": "invalid_password"} for a wrong one, or
+/// {"error": "password_change_required"} for a right one that has been breached, which
+/// enters no sudo until the password is changed (haystack
+/// app/controllers/sessions/sudo_controller.rb). A string, not an enum: an error whose one
+/// member names another shape is unwrapped to that shape, and the reason has to stay in its
+/// object.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SudoPasswordRefusedErrorResponseContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub error: String,
+}
+
+/// Too many wrong passwords: 429 {"error": "rate_limited"}. Not retried: every try counts
+/// against the limit.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SudoRateLimitedErrorResponseContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub error: String,
 }
 
 /// How an identity reads clock times (haystack

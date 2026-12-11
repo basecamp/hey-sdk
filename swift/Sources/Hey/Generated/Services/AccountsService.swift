@@ -2,6 +2,31 @@
 
 /// Service for Accounts operations.
 public final class AccountsService: BaseService, @unchecked Sendable {
+    /// Close the account, as HEY web's cancellation page does; it answers 204. Account owner, in
+    /// sudo. A paid account whose HEY renewal is running is a 409 {"error": "renewal_active"} with
+    /// nothing written: that renewal is canceled on the web first, at GetAccountBilling's
+    /// urls.renewal. Never retried.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    public func createCancellation(accountId: Int) async throws {
+        var operation = try client.operation(Routes.createAccountCancellation, [accountId])
+        operation.resourceId(accountId)
+        return try await client.sendVoid(operation)
+    }
+
+    /// The plan an account is on, as haystack's billing page shows it: the subscription, the
+    /// card on file, HEY for Families, the invoices and the web pages a change of any of them is
+    /// made on. Account owner, in sudo; Queenbee is asked for the invoices.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    public func getBilling(accountId: Int) async throws -> GetAccountBillingResponseContent {
+        var operation = try client.operation(Routes.getAccountBilling, [accountId])
+        operation.resourceId(accountId)
+        return try await client.send(operation)
+    }
+
     /// Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
     /// account's owner can read it, and only on an account that can have one (on its own domain)
     /// or that still has one on; anyone else is refused with a 403.
@@ -11,6 +36,18 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     public func getCatchall(accountId: Int) async throws -> CatchallSetting {
         var operation = try client.operation(Routes.getCatchall, [accountId])
         operation.resourceId(accountId)
+        return try await client.send(operation)
+    }
+
+    /// Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
+    /// Account owner; no sudo.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - invoiceId: The invoice ID
+    public func getInvoice(accountId: Int, invoiceId: Int) async throws -> GetAccountInvoiceResponseContent {
+        var operation = try client.operation(Routes.getAccountInvoice, [accountId, invoiceId])
+        operation.resourceId(invoiceId)
         return try await client.send(operation)
     }
 
