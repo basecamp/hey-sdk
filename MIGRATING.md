@@ -20,12 +20,13 @@ error carrying its status.
   `(*generated.Collection, error)` and `(*generated.Clip, error)`. In Kotlin and Swift, `create`
   returns the `Snippet`, `Collection` (Swift: `HeyCollection`) or `Clip`; Swift's are
   `@discardableResult`.
-- **Rust.** The generated `create`, `update` and `delete` on `snippets()`, `create` on
-  `collections()` and `create` on `clips()` take the request body. The conveniences that took
-  plain arguments are `create_snippet(name, content)`, `update_snippet(id, name, content)`,
+- **Rust.** The generated `create` and `update` on `snippets()`, `create` on `collections()`
+  and `create` on `clips()` take the request body. The conveniences that took plain arguments
+  are `create_snippet(name, content)`, `update_snippet(id, name, content)`,
   `create_collection(&CreateCollectionParams)` and `create_clip(entry_id, content)`, and they
-  return the record where the call makes one. `add_topic` and `remove_topic` keep their names and
-  call the generated `create_topic_collecting` and `delete_topic_collecting`.
+  return the record where the call makes one. `snippets().delete(id)` and `clips().delete(id)`
+  are called as before. `add_topic` and `remove_topic` keep their names and call the generated
+  `create_topic_collecting` and `delete_topic_collecting`.
 - **TypeScript.** `CreateSnippet`, `UpdateSnippet`, `DeleteSnippet`, `CreateCollection`,
   `CreateTopicCollecting`, `DeleteTopicCollecting`, `CreateClip` and `DeleteClip` are new
   operations.
