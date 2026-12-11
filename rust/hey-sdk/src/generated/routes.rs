@@ -355,6 +355,54 @@ pub static CREATE_CALENDAR_TODO: Route = Route {
     },
 };
 
+pub static CREATE_CLIP: Route = Route {
+    id: "CreateClip",
+    service: "Clips",
+    method: Method::POST,
+    path: "/clips",
+    pattern: "/clips",
+    resource: "Clips",
+    resource_type: "clip",
+    params: &[],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
+pub static CREATE_COLLECTION: Route = Route {
+    id: "CreateCollection",
+    service: "Collections",
+    method: Method::POST,
+    path: "/collections",
+    pattern: "/collections",
+    resource: "Collections",
+    resource_type: "collection",
+    params: &[],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static CREATE_CONTACT: Route = Route {
     id: "CreateContact",
     service: "Contacts",
@@ -531,6 +579,30 @@ pub static CREATE_REPLY: Route = Route {
     },
 };
 
+pub static CREATE_SNIPPET: Route = Route {
+    id: "CreateSnippet",
+    service: "Snippets",
+    method: Method::POST,
+    path: "/snippets",
+    pattern: "/snippets",
+    resource: "Snippets",
+    resource_type: "snippet",
+    params: &[],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static CREATE_STICKY: Route = Route {
     id: "CreateSticky",
     service: "Stickies",
@@ -600,6 +672,34 @@ pub static CREATE_TOKEN: Route = Route {
         max: 1,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+};
+
+pub static CREATE_TOPIC_COLLECTING: Route = Route {
+    id: "CreateTopicCollecting",
+    service: "Collections",
+    method: Method::POST,
+    path: "/topics/{topicId}/collecting",
+    pattern: "/topics/{topicId}/collecting",
+    resource: "Collections",
+    resource_type: "collecting",
+    params: &[RouteParam {
+        name: "topicId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
     },
 };
 
@@ -871,6 +971,34 @@ pub static DELETE_CALENDAR_TODO: Route = Route {
     lenient_success: false,
     unsigned: false,
     no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static DELETE_CLIP: Route = Route {
+    id: "DeleteClip",
+    service: "Clips",
+    method: Method::DELETE,
+    path: "/clips/{clipId}",
+    pattern: "/clips/{clipId}",
+    resource: "Clips",
+    resource_type: "clip",
+    params: &[RouteParam {
+        name: "clipId",
+        role: ParamRole::Recording,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
     pagination: Pagination::None,
     retry: Retry {
         max: 3,
@@ -1215,6 +1343,34 @@ pub static DELETE_RECYCLER: Route = Route {
     },
 };
 
+pub static DELETE_SNIPPET: Route = Route {
+    id: "DeleteSnippet",
+    service: "Snippets",
+    method: Method::DELETE,
+    path: "/snippets/{snippetId}",
+    pattern: "/snippets/{snippetId}",
+    resource: "Snippets",
+    resource_type: "snippet",
+    params: &[RouteParam {
+        name: "snippetId",
+        role: ParamRole::Recording,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static DELETE_STICKY: Route = Route {
     id: "DeleteSticky",
     service: "Stickies",
@@ -1266,6 +1422,34 @@ pub static DELETE_TIME_TRACK: Route = Route {
     pagination: Pagination::None,
     retry: Retry {
         max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static DELETE_TOPIC_COLLECTING: Route = Route {
+    id: "DeleteTopicCollecting",
+    service: "Collections",
+    method: Method::DELETE,
+    path: "/topics/{topicId}/collecting",
+    pattern: "/topics/{topicId}/collecting",
+    resource: "Collections",
+    resource_type: "collecting",
+    params: &[RouteParam {
+        name: "topicId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
@@ -4864,6 +5048,34 @@ pub static UPDATE_RECYCLER: Route = Route {
     },
 };
 
+pub static UPDATE_SNIPPET: Route = Route {
+    id: "UpdateSnippet",
+    service: "Snippets",
+    method: Method::PATCH,
+    path: "/snippets/{snippetId}",
+    pattern: "/snippets/{snippetId}",
+    resource: "Snippets",
+    resource_type: "snippet",
+    params: &[RouteParam {
+        name: "snippetId",
+        role: ParamRole::Recording,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static UPDATE_STICKY: Route = Route {
     id: "UpdateSticky",
     service: "Stickies",
@@ -5046,6 +5258,8 @@ pub static ROUTES: &[&Route] = &[
     &CREATE_BOX_GROUP,
     &CREATE_BULK_REPLY,
     &CREATE_CALENDAR_TODO,
+    &CREATE_CLIP,
+    &CREATE_COLLECTION,
     &CREATE_CONTACT,
     &CREATE_CONTACT_GROUP,
     &CREATE_DIRECT_UPLOAD,
@@ -5053,9 +5267,11 @@ pub static ROUTES: &[&Route] = &[
     &CREATE_HABIT,
     &CREATE_MESSAGE,
     &CREATE_REPLY,
+    &CREATE_SNIPPET,
     &CREATE_STICKY,
     &CREATE_TIME_TRACK,
     &CREATE_TOKEN,
+    &CREATE_TOPIC_COLLECTING,
     &CREATE_TOPIC_COMMENT,
     &CREATE_WORKFLOW,
     &CREATE_WORKFLOW_STAGE,
@@ -5065,6 +5281,7 @@ pub static ROUTES: &[&Route] = &[
     &DELETE_CALENDAR_EVENT,
     &DELETE_CALENDAR_EVENT_OCCURRENCE,
     &DELETE_CALENDAR_TODO,
+    &DELETE_CLIP,
     &DELETE_COLLECTION,
     &DELETE_CONTACT_AVATAR,
     &DELETE_CONTACT_GROUP,
@@ -5076,8 +5293,10 @@ pub static ROUTES: &[&Route] = &[
     &DELETE_MESSAGE,
     &DELETE_PUBLICATION,
     &DELETE_RECYCLER,
+    &DELETE_SNIPPET,
     &DELETE_STICKY,
     &DELETE_TIME_TRACK,
+    &DELETE_TOPIC_COLLECTING,
     &DELETE_WORKFLOW,
     &DELETE_WORKFLOW_STAGE,
     &DELETE_WORKFLOW_STAGING,
@@ -5212,6 +5431,7 @@ pub static ROUTES: &[&Route] = &[
     &UPDATE_MESSAGE,
     &UPDATE_MY_CLEARANCE,
     &UPDATE_RECYCLER,
+    &UPDATE_SNIPPET,
     &UPDATE_STICKY,
     &UPDATE_TIME_FORMAT,
     &UPDATE_TIME_TRACK,

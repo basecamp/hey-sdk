@@ -11,6 +11,35 @@ public struct GetCollectionOptions: Sendable, Equatable {
 
 /// Service for Collections operations.
 public final class CollectionsService: BaseService, @unchecked Sendable {
+    /// Create a collection. Without an account_id, HEY uses your first account. Returns the new
+    /// collection.
+    ///
+    /// HEY's account guards answer a write for an account that needs attention with a 303 to an
+    /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    ///
+    /// - Parameters:
+    ///   - body: Request body
+    public func create(body: CreateCollectionRequestContent) async throws -> CreateCollectionResponseContent {
+        var operation = try client.operation(Routes.createCollection, [])
+        try operation.json(body)
+        return try await client.send(operation)
+    }
+
+    /// File a topic into a collection. Returns no content.
+    ///
+    /// HEY's account guards answer a write for an account that needs attention with a 303 to an
+    /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    ///
+    /// - Parameters:
+    ///   - topicId: The topic ID
+    ///   - collectionId: The `collection_id` query parameter
+    public func createTopicCollecting(topicId: Int, collectionId: Int) async throws {
+        var operation = try client.operation(Routes.createTopicCollecting, [topicId])
+        operation.resourceId(topicId)
+        operation.query("collection_id", collectionId)
+        return try await client.sendVoid(operation)
+    }
+
     /// Delete a collection. The threads in it are left alone. Returns no content.
     ///
     /// HEY's account guards answer a write for an account that needs attention with a 303 to an
@@ -22,6 +51,18 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
     public func delete(collectionId: Int) async throws {
         var operation = try client.operation(Routes.deleteCollection, [collectionId])
         operation.resourceId(collectionId)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Take a topic back out of a collection. A shadowed topic is left alone. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - topicId: The topic ID
+    ///   - collectionId: The `collection_id` query parameter
+    public func deleteTopicCollecting(topicId: Int, collectionId: Int) async throws {
+        var operation = try client.operation(Routes.deleteTopicCollecting, [topicId])
+        operation.resourceId(topicId)
+        operation.query("collection_id", collectionId)
         return try await client.sendVoid(operation)
     }
 

@@ -28,6 +28,37 @@ impl<'a> Collections<'a> {
         self.client
     }
 
+    /// Create a collection. Without an account_id, HEY uses your first account. Returns the new
+    /// collection.
+    ///
+    /// HEY's account guards answer a write for an account that needs attention with a 303 to an
+    /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    pub async fn create(
+        &self,
+        body: &CreateCollectionRequestContent,
+    ) -> Result<CreateCollectionResponseContent, Error> {
+        let mut operation = self.client.operation(&routes::CREATE_COLLECTION, &[]);
+        operation.json(body)?;
+        self.client.send(operation).await
+    }
+
+    /// File a topic into a collection. Returns no content.
+    ///
+    /// HEY's account guards answer a write for an account that needs attention with a 303 to an
+    /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    pub async fn create_topic_collecting(
+        &self,
+        topic_id: i64,
+        collection_id: i64,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::CREATE_TOPIC_COLLECTING, &[&topic_id]);
+        operation.resource_id(topic_id);
+        operation.query("collection_id", collection_id);
+        self.client.send_unit(operation).await
+    }
+
     /// Delete a collection. The threads in it are left alone. Returns no content.
     ///
     /// HEY's account guards answer a write for an account that needs attention with a 303 to an
@@ -38,6 +69,20 @@ impl<'a> Collections<'a> {
             .client
             .operation(&routes::DELETE_COLLECTION, &[&collection_id]);
         operation.resource_id(collection_id);
+        self.client.send_unit(operation).await
+    }
+
+    /// Take a topic back out of a collection. A shadowed topic is left alone. Returns no content.
+    pub async fn delete_topic_collecting(
+        &self,
+        topic_id: i64,
+        collection_id: i64,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::DELETE_TOPIC_COLLECTING, &[&topic_id]);
+        operation.resource_id(topic_id);
+        operation.query("collection_id", collection_id);
         self.client.send_unit(operation).await
     }
 

@@ -1415,6 +1415,33 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.GetWorkflow(ctx, getInt64Param(tc.PathParams, "workflowId"))
 	case "GetWorkflowStage":
 		return client.GetWorkflowStage(ctx, getInt64Param(tc.PathParams, "workflowId"), getInt64Param(tc.PathParams, "stageId"))
+	case "CreateCollection":
+		return client.CreateCollection(ctx, generated.CreateCollectionJSONRequestBody{
+			AccountId:  getInt64Param(tc.RequestBody, "account_id"),
+			Collection: generated.CollectionParams{Name: getStringParam(tc.RequestBody, "name")},
+		})
+	case "UpdateSnippet":
+		return client.UpdateSnippet(ctx, getInt64Param(tc.PathParams, "snippetId"), generated.UpdateSnippetJSONRequestBody{
+			Snippet: generated.OptionalSnippetParams{Name: getStringParam(tc.RequestBody, "name")},
+		})
+	case "DeleteSnippet":
+		return client.DeleteSnippet(ctx, getInt64Param(tc.PathParams, "snippetId"))
+	case "DeleteTopicCollecting":
+		return client.DeleteTopicCollecting(ctx, getInt64Param(tc.PathParams, "topicId"),
+			&generated.DeleteTopicCollectingParams{CollectionId: getInt64Param(tc.QueryParams, "collection_id")})
+	case "DeleteClip":
+		return client.DeleteClip(ctx, getInt64Param(tc.PathParams, "clipId"))
+	case "CreateSnippet":
+		return client.CreateSnippet(ctx, generated.CreateSnippetJSONRequestBody{Snippet: generated.SnippetParams{
+			Name: getStringParam(tc.RequestBody, "name"), Content: getStringParam(tc.RequestBody, "content"),
+		}})
+	case "CreateTopicCollecting":
+		return client.CreateTopicCollecting(ctx, getInt64Param(tc.PathParams, "topicId"),
+			&generated.CreateTopicCollectingParams{CollectionId: getInt64Param(tc.QueryParams, "collection_id")})
+	case "CreateClip":
+		return client.CreateClip(ctx, generated.CreateClipJSONRequestBody{Clip: generated.ClipParams{
+			EntryId: getInt64Param(tc.RequestBody, "entry_id"), Content: getStringParam(tc.RequestBody, "content"),
+		}})
 	case "CreateWorkflowStaging":
 		return client.CreateWorkflowStaging(
 			ctx,
@@ -1787,6 +1814,24 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.Topics().Rename(ctx, getInt64Param(tc.PathParams, "topicId"), getStringParam(tc.RequestBody, "name"))
 	case "DeleteCollection":
 		return nil, client.Collections().Delete(ctx, getInt64Param(tc.PathParams, "collectionId"))
+	case "CreateCollection":
+		return client.Collections().Create(ctx, hey.CreateCollectionParams{
+			Name: getStringParam(tc.RequestBody, "name"), AccountID: getInt64Param(tc.RequestBody, "account_id"),
+		})
+	case "UpdateSnippet":
+		return nil, client.Snippets().Update(ctx, getInt64Param(tc.PathParams, "snippetId"), getStringParam(tc.RequestBody, "name"), "")
+	case "DeleteSnippet":
+		return nil, client.Snippets().Delete(ctx, getInt64Param(tc.PathParams, "snippetId"))
+	case "DeleteTopicCollecting":
+		return nil, client.Collections().RemoveTopic(ctx, getInt64Param(tc.PathParams, "topicId"), getInt64Param(tc.QueryParams, "collection_id"))
+	case "DeleteClip":
+		return nil, client.Clips().Delete(ctx, getInt64Param(tc.PathParams, "clipId"))
+	case "CreateSnippet":
+		return client.Snippets().Create(ctx, getStringParam(tc.RequestBody, "name"), getStringParam(tc.RequestBody, "content"))
+	case "CreateTopicCollecting":
+		return nil, client.Collections().AddTopic(ctx, getInt64Param(tc.PathParams, "topicId"), getInt64Param(tc.QueryParams, "collection_id"))
+	case "CreateClip":
+		return client.Clips().Create(ctx, getInt64Param(tc.RequestBody, "entry_id"), getStringParam(tc.RequestBody, "content"))
 	case "UpdateWorkflow":
 		return nil, client.Workflows().Update(ctx, getInt64Param(tc.PathParams, "workflowId"), getStringParam(tc.RequestBody, "name"))
 	case "UndoSend":
@@ -1883,12 +1928,8 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 	case "ImportWorldSubscribers":
 		return nil, client.World().ImportSubscribers(ctx, getStringParam(tc.RequestBody, "list_email_address"),
 			getStringParam(tc.RequestBody, "filename"), []byte(getStringParam(tc.RequestBody, "csv")))
-	case "CreateSnippet":
-		return nil, client.Snippets().Create(ctx, getStringParam(tc.RequestBody, "name"), getStringParam(tc.RequestBody, "content"))
 	case "UndoBulkReplySend":
 		return nil, client.BulkReplies().Undo(ctx, getInt64Param(tc.PathParams, "bulkReplyId"))
-	case "CreateTopicCollecting":
-		return nil, client.Collections().AddTopic(ctx, getInt64Param(tc.PathParams, "topicId"), getInt64Param(tc.PathParams, "collectionId"))
 	case "UpdateTimeTrackCategory":
 		return nil, client.TimeTracks().UpdateCategory(ctx, getInt64Param(tc.PathParams, "categoryId"), getStringParam(tc.RequestBody, "title"))
 	case "UpdateWorldPost":
@@ -1896,8 +1937,6 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 			getStringParam(tc.RequestBody, "subject"), getStringParam(tc.RequestBody, "content"))
 	case "DeleteWorldPost":
 		return nil, client.World().Delete(ctx, getStringParam(tc.RequestBody, "token"))
-	case "CreateClip":
-		return nil, client.Clips().Create(ctx, getInt64Param(tc.RequestBody, "entry_id"), getStringParam(tc.RequestBody, "content"))
 	case "CreateToken":
 		return client.OAuth().CreateToken(ctx, generated.CreateTokenRequestContent{
 			GrantType:    getStringParam(tc.RequestBody, "grant_type"),

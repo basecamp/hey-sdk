@@ -10,11 +10,15 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use support::client;
 
 #[tokio::test]
-async fn a_collection_carries_its_name_summary_and_account() {
+async fn a_collection_carries_its_name_summary_and_account_and_answers_the_collection() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/collections"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/collections"))
+        .and(path("/collections.json"))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+            "id": 12,
+            "name": "Kitchen remodel",
+            "app_url": "https://app.hey.com/collections/12"
+        })))
         .mount(&server)
         .await;
     let params = CreateCollectionParams {
@@ -23,23 +27,20 @@ async fn a_collection_carries_its_name_summary_and_account() {
         account_id: Some(77),
     };
 
-    client(&server).collections().create(&params).await.unwrap();
+    let collection = client(&server)
+        .collections()
+        .create_collection(&params)
+        .await
+        .unwrap();
 
+    assert_eq!(collection.id, 12);
     let requests = server.received_requests().await.unwrap();
-    assert_eq!(requests[0].url.path(), "/collections");
     assert_eq!(
-        form(&requests[0].body),
-        [
-            (
-                "collection[name]".to_string(),
-                "Kitchen remodel".to_string()
-            ),
-            (
-                "collection[summary]".to_string(),
-                "Quotes, drawings and the schedule".to_string()
-            ),
-            ("account_id".to_string(), "77".to_string()),
-        ]
+        serde_json::from_slice::<serde_json::Value>(&requests[0].body).unwrap(),
+        json!({
+            "account_id": 77,
+            "collection": {"name": "Kitchen remodel", "summary": "Quotes, drawings and the schedule"}
+        })
     );
 }
 
@@ -47,8 +48,10 @@ async fn a_collection_carries_its_name_summary_and_account() {
 async fn a_collection_with_nothing_but_a_name_sends_nothing_but_the_name() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/collections"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/collections"))
+        .and(path("/collections.json"))
+        .respond_with(
+            ResponseTemplate::new(201).set_body_json(json!({"id": 12, "name": "Kitchen remodel"})),
+        )
         .mount(&server)
         .await;
     let params = CreateCollectionParams {
@@ -56,15 +59,16 @@ async fn a_collection_with_nothing_but_a_name_sends_nothing_but_the_name() {
         ..CreateCollectionParams::default()
     };
 
-    client(&server).collections().create(&params).await.unwrap();
+    client(&server)
+        .collections()
+        .create_collection(&params)
+        .await
+        .unwrap();
 
     let requests = server.received_requests().await.unwrap();
     assert_eq!(
-        form(&requests[0].body),
-        [(
-            "collection[name]".to_string(),
-            "Kitchen remodel".to_string()
-        )]
+        serde_json::from_slice::<serde_json::Value>(&requests[0].body).unwrap(),
+        json!({"collection": {"name": "Kitchen remodel"}})
     );
 }
 
@@ -115,12 +119,12 @@ async fn an_edit_sends_only_the_fields_it_names() {
 }
 
 #[tokio::test]
-async fn filing_a_topic_names_the_collection_in_the_query_and_posts_an_empty_form() {
+async fn filing_a_topic_names_the_collection_in_the_query() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/topics/4471829/collecting"))
+        .and(path("/topics/4471829/collecting.json"))
         .and(query_param("collection_id", "3"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/topics/4471829"))
+        .respond_with(ResponseTemplate::new(204))
         .mount(&server)
         .await;
 
@@ -131,13 +135,8 @@ async fn filing_a_topic_names_the_collection_in_the_query_and_posts_an_empty_for
         .unwrap();
 
     let requests = server.received_requests().await.unwrap();
-    assert_eq!(requests[0].url.path(), "/topics/4471829/collecting");
+    assert_eq!(requests[0].url.path(), "/topics/4471829/collecting.json");
     assert_eq!(requests[0].url.query(), Some("collection_id=3"));
-    assert_eq!(
-        requests[0].headers["content-type"],
-        "application/x-www-form-urlencoded"
-    );
-    assert!(requests[0].body.is_empty());
 }
 
 #[tokio::test]
@@ -161,9 +160,9 @@ async fn deleting_a_collection_deletes_its_path() {
 async fn taking_a_topic_back_out_deletes_the_same_path() {
     let server = MockServer::start().await;
     Mock::given(method("DELETE"))
-        .and(path("/topics/4471829/collecting"))
+        .and(path("/topics/4471829/collecting.json"))
         .and(query_param("collection_id", "3"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/topics/4471829"))
+        .respond_with(ResponseTemplate::new(204))
         .mount(&server)
         .await;
 
@@ -174,11 +173,6 @@ async fn taking_a_topic_back_out_deletes_the_same_path() {
         .unwrap();
 
     let requests = server.received_requests().await.unwrap();
-    assert_eq!(requests[0].url.path(), "/topics/4471829/collecting");
+    assert_eq!(requests[0].url.path(), "/topics/4471829/collecting.json");
     assert_eq!(requests[0].url.query(), Some("collection_id=3"));
-    assert!(requests[0].body.is_empty());
-}
-
-fn form(body: &[u8]) -> Vec<(String, String)> {
-    url::form_urlencoded::parse(body).into_owned().collect()
 }

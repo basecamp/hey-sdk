@@ -3,7 +3,6 @@ package hey
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"strconv"
 
 	"github.com/basecamp/hey-sdk/go/pkg/generated"
@@ -118,32 +117,32 @@ func (s *CollectionsService) Update(ctx context.Context, collectionID int64, par
 	})
 }
 
-// Create makes a new collection.
-//
-// HEY has no JSON endpoint for this — the form post answers with a redirect to the collections
-// index rather than the new collection, so the id is not returned. List afterwards to find it.
-// That redirect to /collections is the success. Any other redirect or 2xx, including a redirect anywhere
-// else (HEY's account guards send a write to an account page before it runs), is an API error
-// carrying the status and request id, and is not followed.
-func (s *CollectionsService) Create(ctx context.Context, params CreateCollectionParams) error {
+// Create makes a new collection and returns it. Without an AccountID, HEY uses your first
+// account.
+func (s *CollectionsService) Create(ctx context.Context, params CreateCollectionParams) (result *generated.Collection, err error) {
 	op := OperationInfo{
 		Service: "Collections", Operation: "CreateCollection",
 		ResourceType: "collection", IsMutation: true,
 	}
-
-	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		values := url.Values{}
-		values.Set("collection[name]", params.Name)
-		if params.Summary != "" {
-			values.Set("collection[summary]", params.Summary)
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.CreateCollectionJSONRequestBody{
+			AccountId:  params.AccountID,
+			Collection: generated.CollectionParams{Name: params.Name, Summary: params.Summary},
 		}
-		if params.AccountID != 0 {
-			values.Set("account_id", fmt.Sprintf("%d", params.AccountID))
+		resp, rerr := s.client.genClient().CreateCollectionWithResponse(ctx, body)
+		if rerr != nil {
+			return rerr
 		}
-
-		_, err := s.client.submitForm(ctx, "POST", "/collections", values, redirectsTo("/collections"))
-		return err
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON201 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the new collection", resp.StatusCode()))
+		}
+		result = resp.JSON201
+		return nil
 	})
+	return result, err
 }
 
 // Delete removes a collection. The threads in it are left alone.
@@ -162,38 +161,33 @@ func (s *CollectionsService) Delete(ctx context.Context, collectionID int64) err
 }
 
 // AddTopic files a topic into a collection.
-//
-// HEY has no JSON endpoint for this — the form post answers with a redirect to the topic,
-// /topics/{topicID}, which is the success. Any other redirect or 2xx, including a redirect anywhere else
-// (HEY's account guards send a write to an account page before it runs), is an API error
-// carrying the status and request id, and is not followed.
 func (s *CollectionsService) AddTopic(ctx context.Context, topicID int64, collectionID int64) error {
 	op := OperationInfo{
 		Service: "Collections", Operation: "CreateTopicCollecting",
 		ResourceType: "collecting", IsMutation: true, ResourceID: topicID,
 	}
-
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.submitForm(ctx, "POST", fmt.Sprintf("/topics/%d/collecting?collection_id=%d", topicID, collectionID), url.Values{}, redirectsTo(fmt.Sprintf("/topics/%d", topicID)))
-		return err
+		params := &generated.CreateTopicCollectingParams{CollectionId: collectionID}
+		resp, err := s.client.genClient().CreateTopicCollectingWithResponse(ctx, topicID, params)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
 	})
 }
 
-// RemoveTopic takes a topic back out of a collection.
-//
-// HEY has no JSON endpoint for this — the form post answers with a redirect to the topic,
-// /topics/{topicID}, which is the success. Shadowed topics are silently left alone, with the
-// same redirect. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// RemoveTopic takes a topic back out of a collection. A shadowed topic is left alone.
 func (s *CollectionsService) RemoveTopic(ctx context.Context, topicID int64, collectionID int64) error {
 	op := OperationInfo{
 		Service: "Collections", Operation: "DeleteTopicCollecting",
 		ResourceType: "collecting", IsMutation: true, ResourceID: topicID,
 	}
-
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.submitForm(ctx, "DELETE", fmt.Sprintf("/topics/%d/collecting?collection_id=%d", topicID, collectionID), nil, redirectsTo(fmt.Sprintf("/topics/%d", topicID)))
-		return err
+		params := &generated.DeleteTopicCollectingParams{CollectionId: collectionID}
+		resp, err := s.client.genClient().DeleteTopicCollectingWithResponse(ctx, topicID, params)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
 	})
 }

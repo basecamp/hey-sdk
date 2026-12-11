@@ -235,28 +235,12 @@
   ],
   "form-success.json": [
     {
-      "name": "CreateSnippet succeeds on its redirect to /snippets",
-      "operation": "CreateSnippet"
-    },
-    {
-      "name": "CreateSnippet redirected to an account page is an API error",
-      "operation": "CreateSnippet"
-    },
-    {
       "name": "UndoBulkReplySend succeeds on its redirect to /bulk_replies/77",
       "operation": "UndoBulkReplySend"
     },
     {
       "name": "UndoBulkReplySend redirected to an account page is an API error",
       "operation": "UndoBulkReplySend"
-    },
-    {
-      "name": "CreateTopicCollecting succeeds on its redirect to /topics/41",
-      "operation": "CreateTopicCollecting"
-    },
-    {
-      "name": "CreateTopicCollecting redirected to an account page is an API error",
-      "operation": "CreateTopicCollecting"
     },
     {
       "name": "UpdateTimeTrackCategory succeeds on its redirect to /calendar/time_tracks/categories/31",
@@ -281,14 +265,6 @@
     {
       "name": "DeleteWorldPost redirected to an account page is an API error",
       "operation": "DeleteWorldPost"
-    },
-    {
-      "name": "CreateClip succeeds on its 200",
-      "operation": "CreateClip"
-    },
-    {
-      "name": "CreateClip redirected to an account page is an API error",
-      "operation": "CreateClip"
     },
     {
       "name": "UndoBulkReplySend after the replies went out is an API error",
@@ -957,6 +933,70 @@
     {
       "name": "NewEntryReply uses /entries/{entryId}/replies/new.json path",
       "operation": "NewEntryReply"
+    },
+    {
+      "name": "CreateSnippet uses /snippets and answers the new snippet",
+      "operation": "CreateSnippet"
+    },
+    {
+      "name": "CreateSnippet redirected to an account page is an API error, not a write",
+      "operation": "CreateSnippet"
+    },
+    {
+      "name": "CreateTopicCollecting uses /topics/{topicId}/collecting with the collection in the query",
+      "operation": "CreateTopicCollecting"
+    },
+    {
+      "name": "CreateTopicCollecting redirected to an account page is an API error, not a write",
+      "operation": "CreateTopicCollecting"
+    },
+    {
+      "name": "CreateClip uses /clips and answers the new clip",
+      "operation": "CreateClip"
+    },
+    {
+      "name": "CreateClip redirected to an account page is an API error, not a write",
+      "operation": "CreateClip"
+    },
+    {
+      "name": "CreateCollection uses /collections and answers the new collection",
+      "operation": "CreateCollection"
+    },
+    {
+      "name": "CreateCollection redirected to an account page is an API error, not a write",
+      "operation": "CreateCollection"
+    },
+    {
+      "name": "UpdateSnippet uses /snippets/{snippetId} and takes HEY's 204 as success",
+      "operation": "UpdateSnippet"
+    },
+    {
+      "name": "UpdateSnippet redirected to an account page is an API error, not a write",
+      "operation": "UpdateSnippet"
+    },
+    {
+      "name": "DeleteSnippet uses /snippets/{snippetId} and takes HEY's 204 as success",
+      "operation": "DeleteSnippet"
+    },
+    {
+      "name": "DeleteSnippet redirected to an account page is an API error, not a write",
+      "operation": "DeleteSnippet"
+    },
+    {
+      "name": "DeleteTopicCollecting uses /topics/{topicId}/collecting and takes HEY's 204 as success",
+      "operation": "DeleteTopicCollecting"
+    },
+    {
+      "name": "DeleteTopicCollecting redirected to an account page is an API error, not a write",
+      "operation": "DeleteTopicCollecting"
+    },
+    {
+      "name": "DeleteClip uses /clips/{clipId} and takes HEY's 204 as success",
+      "operation": "DeleteClip"
+    },
+    {
+      "name": "DeleteClip redirected to an account page is an API error, not a write",
+      "operation": "DeleteClip"
     }
   ],
   "replies.json": [

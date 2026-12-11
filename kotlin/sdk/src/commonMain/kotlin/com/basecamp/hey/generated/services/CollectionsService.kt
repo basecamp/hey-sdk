@@ -5,6 +5,8 @@ package com.basecamp.hey.generated.services
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
 import com.basecamp.hey.generated.Routes
+import com.basecamp.hey.generated.models.CreateCollectionRequestContent
+import com.basecamp.hey.generated.models.CreateCollectionResponseContent
 import com.basecamp.hey.generated.models.GetCollectionResponseContent
 import com.basecamp.hey.generated.models.ListCollectionsResponseContent
 import com.basecamp.hey.generated.models.UpdateCollectionRequestContent
@@ -23,6 +25,35 @@ data class GetCollectionOptions(
  */
 open class CollectionsService(client: HeyClient) : BaseService(client) {
     /**
+     * Create a collection. Without an account_id, HEY uses your first account. Returns the new
+     * collection.
+     *
+     * HEY's account guards answer a write for an account that needs attention with a 303 to an
+     * account page; this follows no redirect, so the 3xx is an error carrying its status.
+     * @param body Request body
+     */
+    suspend fun create(body: CreateCollectionRequestContent): CreateCollectionResponseContent {
+        val operation = client.operation(Routes.CREATE_COLLECTION, listOf())
+        operation.json(body)
+        return client.send(operation)
+    }
+
+    /**
+     * File a topic into a collection. Returns no content.
+     *
+     * HEY's account guards answer a write for an account that needs attention with a 303 to an
+     * account page; this follows no redirect, so the 3xx is an error carrying its status.
+     * @param topicId The topic ID
+     * @param collectionId The `collection_id` query parameter
+     */
+    suspend fun createTopicCollecting(topicId: Long, collectionId: Long): Unit {
+        val operation = client.operation(Routes.CREATE_TOPIC_COLLECTING, listOf(topicId))
+        operation.resourceId(topicId)
+        operation.query("collection_id", collectionId)
+        return client.sendUnit(operation)
+    }
+
+    /**
      * Delete a collection. The threads in it are left alone. Returns no content.
      *
      * HEY's account guards answer a write for an account that needs attention with a 303 to an
@@ -33,6 +64,18 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
     suspend fun delete(collectionId: Long): Unit {
         val operation = client.operation(Routes.DELETE_COLLECTION, listOf(collectionId))
         operation.resourceId(collectionId)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Take a topic back out of a collection. A shadowed topic is left alone. Returns no content.
+     * @param topicId The topic ID
+     * @param collectionId The `collection_id` query parameter
+     */
+    suspend fun deleteTopicCollecting(topicId: Long, collectionId: Long): Unit {
+        val operation = client.operation(Routes.DELETE_TOPIC_COLLECTING, listOf(topicId))
+        operation.resourceId(topicId)
+        operation.query("collection_id", collectionId)
         return client.sendUnit(operation)
     }
 

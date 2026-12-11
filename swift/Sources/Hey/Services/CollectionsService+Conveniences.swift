@@ -30,24 +30,16 @@ public struct UpdateCollectionParams: Sendable, Equatable {
     }
 }
 
-/// The writes on top of the generated surface (`get`, `list`, `update`). HEY serves no JSON
-/// endpoint for making a collection or filing a thread into one, so each of those is a browser
-/// form post.
+/// Parameter conveniences on top of the generated surface.
 extension CollectionsService {
-    /// Makes a collection. The form post answers with a redirect to the collections index rather
-    /// than to the collection it made, so the new collection's id does not come back; ``list()``
-    /// afterwards is how to find it. That redirect, to `/collections`, is the success.
-    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
-    /// account page before it runs), is an API error carrying the status and request id, and is not
-    /// followed.
-    public func create(params: CreateCollectionParams) async throws {
-        var fields = [("collection[name]", params.name)]
-        if let summary = params.summary, !summary.isEmpty { fields.append(("collection[summary]", summary)) }
-        if let accountId = params.accountId { fields.append(("account_id", String(accountId))) }
-        var operation = client.form(.post, "/collections", success: .redirectsTo("/collections"))
-        operation.info = writeInfo(service: "Collections", operation: "CreateCollection", resourceType: "collection")
-        operation.form(fields)
-        try await client.sendVoid(operation)
+    /// Makes a collection and returns it. The generated ``create(body:)`` takes the same request as
+    /// a body.
+    @discardableResult
+    public func create(params: CreateCollectionParams) async throws -> HeyCollection {
+        let body = CreateCollectionRequestContent(
+            collection: CollectionParams(name: params.name, summary: present(params.summary)),
+            accountId: params.accountId)
+        return try await create(body: body)
     }
 
     /// Renames a collection or changes its summary. The generated
@@ -58,29 +50,16 @@ extension CollectionsService {
         try await update(collectionId: collectionId, body: body)
     }
 
-    /// Files a topic into a collection. HEY answers it with a redirect to the topic,
-    /// `/topics/{topicId}`, which is the success.
-    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
-    /// account page before it runs), is an API error carrying the status and request id, and is not
-    /// followed.
+    /// Files a topic into a collection. The generated ``createTopicCollecting(topicId:collectionId:)``
+    /// is the same call.
     public func addTopic(topicId: Int, collectionId: Int) async throws {
-        var operation = client.form(.post, "/topics/\(topicId)/collecting", success: .redirectsTo("/topics/\(topicId)"))
-        operation.info = writeInfo(service: "Collections", operation: "CreateTopicCollecting", resourceType: "collecting", resourceId: topicId)
-        operation.query("collection_id", collectionId)
-        operation.form([])
-        try await client.sendVoid(operation)
+        try await createTopicCollecting(topicId: topicId, collectionId: collectionId)
     }
 
-    /// Takes a topic back out of a collection. A shadowed topic is silently left alone. HEY answers
-    /// it with a redirect to the topic, `/topics/{topicId}`, which is the success.
-    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
-    /// account page before it runs), is an API error carrying the status and request id, and is not
-    /// followed.
+    /// Takes a topic back out of a collection. A shadowed topic is left alone. The generated
+    /// ``deleteTopicCollecting(topicId:collectionId:)`` is the same call.
     public func removeTopic(topicId: Int, collectionId: Int) async throws {
-        var operation = client.form(.delete, "/topics/\(topicId)/collecting", success: .redirectsTo("/topics/\(topicId)"))
-        operation.info = writeInfo(service: "Collections", operation: "DeleteTopicCollecting", resourceType: "collecting", resourceId: topicId)
-        operation.query("collection_id", collectionId)
-        try await client.sendVoid(operation)
+        try await deleteTopicCollecting(topicId: topicId, collectionId: collectionId)
     }
 }
 

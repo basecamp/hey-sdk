@@ -5,7 +5,10 @@ package com.basecamp.hey.generated.services
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
 import com.basecamp.hey.generated.Routes
+import com.basecamp.hey.generated.models.CreateClipRequestContent
+import com.basecamp.hey.generated.models.CreateClipResponseContent
 import com.basecamp.hey.generated.models.ListClipsResponseContent
+import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
 
 /** Options for ListClips. */
@@ -19,6 +22,29 @@ data class ListClipsOptions(
  * @generated from OpenAPI spec — do not edit directly
  */
 open class ClipsService(client: HeyClient) : BaseService(client) {
+    /**
+     * Clip part of an entry. Returns the new clip.
+     *
+     * HEY's account guards answer a write for an account that needs attention with a 303 to an
+     * account page; this follows no redirect, so the 3xx is an error carrying its status.
+     * @param body Request body
+     */
+    suspend fun create(body: CreateClipRequestContent): CreateClipResponseContent {
+        val operation = client.operation(Routes.CREATE_CLIP, listOf())
+        operation.json(body)
+        return client.send(operation)
+    }
+
+    /**
+     * Delete a clip. Returns no content.
+     * @param clipId The clip ID
+     */
+    suspend fun delete(clipId: Long): Unit {
+        val operation = client.operation(Routes.DELETE_CLIP, listOf(clipId))
+        operation.resourceId(clipId)
+        return client.sendUnit(operation)
+    }
+
     /**
      * List clips, newest first
      * @param options Optional query parameters

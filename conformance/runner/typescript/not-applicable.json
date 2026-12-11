@@ -79,18 +79,6 @@
   },
   {
     "file": "form-success.json",
-    "name": "CreateSnippet succeeds on its redirect to /snippets",
-    "operation": "CreateSnippet",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "CreateSnippet redirected to an account page is an API error",
-    "operation": "CreateSnippet",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
     "name": "UndoBulkReplySend succeeds on its redirect to /bulk_replies/77",
     "operation": "UndoBulkReplySend",
     "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
@@ -99,18 +87,6 @@
     "file": "form-success.json",
     "name": "UndoBulkReplySend redirected to an account page is an API error",
     "operation": "UndoBulkReplySend",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "CreateTopicCollecting succeeds on its redirect to /topics/41",
-    "operation": "CreateTopicCollecting",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "CreateTopicCollecting redirected to an account page is an API error",
-    "operation": "CreateTopicCollecting",
     "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
   },
   {
@@ -147,18 +123,6 @@
     "file": "form-success.json",
     "name": "DeleteWorldPost redirected to an account page is an API error",
     "operation": "DeleteWorldPost",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "CreateClip succeeds on its 200",
-    "operation": "CreateClip",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "CreateClip redirected to an account page is an API error",
-    "operation": "CreateClip",
     "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
   },
   {

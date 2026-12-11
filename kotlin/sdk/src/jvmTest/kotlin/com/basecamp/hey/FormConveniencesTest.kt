@@ -38,7 +38,7 @@ class FormConveniencesTest {
                 if (!body.contains("submitForm(")) undeclared += "${file.name}: fun ${body.substringBefore('(')} builds a form request but does not send it through submitForm"
             }
         }
-        assertTrue(forms >= 20, "every form convenience was found, not none of them: $forms")
+        assertTrue(forms >= 12, "every form convenience was found, not none of them: $forms")
         assertTrue(undeclared.isEmpty(), undeclared.joinToString("\n"))
     }
 }

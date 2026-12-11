@@ -22,24 +22,6 @@ private struct FormWrite: Sendable {
 private let createParams = CreateCalendarEventParams(calendarId: 1, title: "Standup", startsAt: "2026-04-06", allDay: true)
 
 private let formWrites: [FormWrite] = [
-    FormWrite(name: "Snippets.create", call: { try await $0.snippets.create(name: "Sig", content: "Thanks") }, successStatus: 303, success: "/snippets"),
-    FormWrite(
-        name: "Snippets.update", call: { try await $0.snippets.update(snippetId: 7, name: "Sig", content: "") }, successStatus: 303,
-        success: "/snippets", elsewhere: ["/snippets/7"]),
-    FormWrite(name: "Snippets.delete", call: { try await $0.snippets.delete(snippetId: 7) }, successStatus: 303, success: "/snippets"),
-    FormWrite(
-        name: "Collections.create", call: { try await $0.collections.create(params: CreateCollectionParams(name: "Kitchen")) },
-        successStatus: 303, success: "/collections", elsewhere: ["/collections/12"]),
-    FormWrite(
-        name: "Collections.addTopic", call: { try await $0.collections.addTopic(topicId: 41, collectionId: 12) }, successStatus: 303,
-        success: "/topics/41", elsewhere: ["/topics/42", "/topics/41/collecting/new"]),
-    FormWrite(
-        name: "Collections.removeTopic", call: { try await $0.collections.removeTopic(topicId: 41, collectionId: 12) }, successStatus: 303,
-        success: "/topics/41", elsewhere: ["/topics/42"]),
-    FormWrite(
-        name: "Clips.create", call: { try await $0.clips.create(entryId: 5512, content: "Tuesday") }, successStatus: 200, success: nil,
-        elsewhere: ["/clips"]),
-    FormWrite(name: "Clips.delete", call: { try await $0.clips.delete(clipId: 9182) }, successStatus: 200, success: nil, elsewhere: ["/clips"]),
     FormWrite(
         name: "BulkReplies.undo", call: { try await $0.bulkReplies.undo(bulkReplyId: 77) }, successStatus: 303,
         success: "/bulk_replies/77?notice=Undone&native_undo=true", elsewhere: ["/", "/bulk_replies/78"]),
@@ -200,18 +182,18 @@ final class FormSuccessTests: XCTestCase {
     func testTheRequestHookHearsTheRefusalToo() async throws {
         let hey = formMock(formAnswer(303, "/accounts/1/closed"))
         let transcript = Transcript()
-        await assertThrows(HeyError.codeAPI, try await hey.client(hooks: transcript).snippets.create(name: "Sig", content: "Thanks"))
+        await assertThrows(HeyError.codeAPI, try await hey.client(hooks: transcript).timeTracks.createCategory(title: "Deep work"))
         XCTAssertEqual(transcript.log, [
-            "start:Snippets.CreateSnippet:snippet:true:nil",
+            "start:TimeTracks.CreateTimeTrackCategory:category:true:nil",
             "request:POST:1",
             "response:303:api_error",
-            "end:CreateSnippet:api_error",
+            "end:CreateTimeTrackCategory:api_error",
         ])
     }
 
     func testTheMessageNamesWhereHEYSentTheWriteWithoutItsQuery() async throws {
         let hey = formMock(formAnswer(303, "https://app.hey.com/accounts/1/reactivation/new?token=secret"))
-        let refused = await assertThrows(HeyError.codeAPI, try await hey.client().snippets.delete(snippetId: 7))
+        let refused = await assertThrows(HeyError.codeAPI, try await hey.client().publications.unpublish(topicId: 41))
         XCTAssertEqual(
             refused?.message,
             "HEY answered HTTP 303 to https://app.hey.com/accounts/1/reactivation/new, not this write's success answer, so the write is not confirmed")
@@ -228,18 +210,6 @@ final class FormSuccessTests: XCTestCase {
         let refused = mockHey(formAnswer(303, "/accounts/1/suspension"))
         await assertThrows(HeyError.codeAPI, try await refused.client().publications.publish(topicId: 41))
         XCTAssertEqual(refused.requests.count, 1, "nothing is read back after a refusal")
-    }
-
-    func testTheDocumentWritesAskForAnyRepresentation() async throws {
-        let calls: [(String, @Sendable (HeyClient) async throws -> Void, Int)] = [
-            ("Clips.create", { try await $0.clips.create(entryId: 1, content: "x") }, 200),
-            ("Clips.delete", { try await $0.clips.delete(clipId: 1) }, 200),
-        ]
-        for (name, call, code) in calls {
-            let hey = mockHey(formAnswer(code, nil))
-            try await call(try hey.client())
-            XCTAssertEqual(hey.requests.first?.header("Accept"), "*/*", "\(name): a browser Accept gets a 406 or a redirect")
-        }
     }
 
     func testACalendarWriteWithNoRecordingIsAnAPIErrorAndAnExtenzionWithNoBodyIsNil() async throws {
@@ -349,7 +319,7 @@ final class FormSuccessTests: XCTestCase {
                 XCTFail("\(file.lastPathComponent) sends a form through \(raw), which declares no success; use submitsForm or client.form(_:_:success:)")
             }
         }
-        XCTAssertGreaterThan(forms, 20, "the scan found the form conveniences")
+        XCTAssertGreaterThan(forms, 12, "the scan found the form conveniences")
     }
 }
 

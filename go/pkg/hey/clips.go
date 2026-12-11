@@ -3,15 +3,11 @@ package hey
 import (
 	"context"
 	"fmt"
-	"net/url"
-	"strconv"
 
 	"github.com/basecamp/hey-sdk/go/pkg/generated"
 )
 
 // ClipsService handles clips — snippets of a message you saved for later.
-//
-// The list is JSON; writes answer with a Turbo Stream.
 type ClipsService struct {
 	client *Client
 }
@@ -66,34 +62,41 @@ func (s *ClipsService) ListPage(ctx context.Context, page string) (result *Clips
 	return result, err
 }
 
-func (s *ClipsService) Create(ctx context.Context, entryID int64, content string) error {
+// Create clips part of an entry and returns the clip.
+func (s *ClipsService) Create(ctx context.Context, entryID int64, content string) (result *generated.Clip, err error) {
 	op := OperationInfo{
 		Service: "Clips", Operation: "CreateClip",
 		ResourceType: "clip", IsMutation: true, ResourceID: entryID,
 	}
-
-	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		values := url.Values{}
-		values.Set("clip[entry_id]", strconv.FormatInt(entryID, 10))
-		values.Set("clip[content]", content)
-
-		_, err := s.client.submitForm(ctx, "POST", "/clips", values, answersDocument())
-		return err
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.CreateClipJSONRequestBody{Clip: generated.ClipParams{EntryId: entryID, Content: content}}
+		resp, rerr := s.client.genClient().CreateClipWithResponse(ctx, body)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON201 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the new clip", resp.StatusCode()))
+		}
+		result = resp.JSON201
+		return nil
 	})
+	return result, err
 }
 
-// Delete throws a clip away. HEY answers it with a 2xx Turbo Stream, which is the success;
-// any redirect is an API error carrying the status and request id, and is not followed.
+// Delete throws a clip away.
 func (s *ClipsService) Delete(ctx context.Context, clipID int64) error {
 	op := OperationInfo{
 		Service: "Clips", Operation: "DeleteClip",
 		ResourceType: "clip", IsMutation: true, ResourceID: clipID,
 	}
-
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.submitForm(ctx, "DELETE", fmt.Sprintf("/clips/%d", clipID), nil, answersDocument())
-		return err
+		resp, err := s.client.genClient().DeleteClipWithResponse(ctx, clipID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
 	})
 }
-
-// clipIDRe pulls the clip id out of the article id the clips page stamps, e.g. clip_9182.

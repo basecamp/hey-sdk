@@ -14,9 +14,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use hey_sdk::services::{
-    CalendarEventUpdate, CreateCalendarEventParams, CreateCollectionParams, CreateExtenzionParams,
-    OccurrenceId, OccurrenceScope, UpdateCalendarEventParams, UpdateExtenzionParams,
-    UpdateOccurrenceParams,
+    CalendarEventUpdate, CreateCalendarEventParams, CreateExtenzionParams, OccurrenceId,
+    OccurrenceScope, UpdateCalendarEventParams, UpdateExtenzionParams, UpdateOccurrenceParams,
 };
 use hey_sdk::{Client, Error, ErrorCode};
 use serde_json::json;
@@ -57,76 +56,6 @@ macro_rules! call {
 #[allow(clippy::too_many_lines)] // one row per convenience, as Go's table has
 fn form_writes() -> Vec<FormWrite> {
     vec![
-        FormWrite {
-            name: "Snippets.create",
-            call: call!(|c| c.snippets().create("Sig", "Thanks").await),
-            success_status: 303,
-            success: Some("/snippets"),
-            elsewhere: &[],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Snippets.update",
-            call: call!(|c| c.snippets().update(7, "Sig", "").await),
-            success_status: 303,
-            success: Some("/snippets"),
-            elsewhere: &["/snippets/7"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Snippets.delete",
-            call: call!(|c| c.snippets().delete(7).await),
-            success_status: 303,
-            success: Some("/snippets"),
-            elsewhere: &[],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Collections.create",
-            call: call!(|c| c
-                .collections()
-                .create(&CreateCollectionParams {
-                    name: "Kitchen".to_string(),
-                    ..CreateCollectionParams::default()
-                })
-                .await),
-            success_status: 303,
-            success: Some("/collections"),
-            elsewhere: &["/collections/12"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Collections.add_topic",
-            call: call!(|c| c.collections().add_topic(41, 12).await),
-            success_status: 303,
-            success: Some("/topics/41"),
-            elsewhere: &["/topics/42", "/topics/41/collecting/new"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Collections.remove_topic",
-            call: call!(|c| c.collections().remove_topic(41, 12).await),
-            success_status: 303,
-            success: Some("/topics/41"),
-            elsewhere: &["/topics/42"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Clips.create",
-            call: call!(|c| c.clips().create(5512, "Tuesday").await),
-            success_status: 200,
-            success: None,
-            elsewhere: &["/clips"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "Clips.delete",
-            call: call!(|c| c.clips().delete(9182).await),
-            success_status: 200,
-            success: None,
-            elsewhere: &["/clips"],
-            refusals_only: false,
-        },
         FormWrite {
             name: "BulkReplies.undo",
             call: call!(|c| c.bulk_replies().undo(77).await),
@@ -544,7 +473,11 @@ async fn a_refusal_names_only_the_path_it_was_sent_to() {
         Some("https://user:secret@app.hey.com/accounts/1/reactivation/new?token=abc#top"),
     )
     .await;
-    let error = client(&server).snippets().delete(7).await.unwrap_err();
+    let error = client(&server)
+        .publications()
+        .unpublish(41)
+        .await
+        .unwrap_err();
     let message = error.message();
     assert!(
         message.contains(" to /accounts/1/reactivation/new,"),
@@ -667,7 +600,7 @@ fn form_conveniences_declare_their_success() {
             }
         }
     }
-    // The 22 form-sending functions there are today (the calendar's create and its two
+    // The 14 form-sending functions there are today (the calendar's create and its two
     // revisions share one); fewer means the scan stopped seeing some.
-    assert!(checked >= 22, "only {checked} form-sending functions found");
+    assert!(checked >= 14, "only {checked} form-sending functions found");
 }

@@ -278,6 +278,46 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `POST /clips` */
+    val CREATE_CLIP: Route = Route(
+        id = "CreateClip",
+        service = "Clips",
+        method = Method.POST,
+        path = "/clips",
+        pattern = "/clips",
+        resource = "Clips",
+        resourceType = "clip",
+        params = emptyList(),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
+    )
+
+    /** `POST /collections` */
+    val CREATE_COLLECTION: Route = Route(
+        id = "CreateCollection",
+        service = "Collections",
+        method = Method.POST,
+        path = "/collections",
+        pattern = "/collections",
+        resource = "Collections",
+        resourceType = "collection",
+        params = emptyList(),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
+    )
+
     /** `POST /contacts.json` */
     val CREATE_CONTACT: Route = Route(
         id = "CreateContact",
@@ -419,6 +459,26 @@ object Routes {
         noRedirect = true,
     )
 
+    /** `POST /snippets` */
+    val CREATE_SNIPPET: Route = Route(
+        id = "CreateSnippet",
+        service = "Snippets",
+        method = Method.POST,
+        path = "/snippets",
+        pattern = "/snippets",
+        resource = "Snippets",
+        resourceType = "snippet",
+        params = emptyList(),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
+    )
+
     /** `POST /stickies.json` */
     val CREATE_STICKY: Route = Route(
         id = "CreateSticky",
@@ -475,6 +535,28 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 1, baseDelayMs = 1000L, retryOn = emptyList()),
         unsigned = true,
+        noRedirect = true,
+    )
+
+    /** `POST /topics/{topicId}/collecting` */
+    val CREATE_TOPIC_COLLECTING: Route = Route(
+        id = "CreateTopicCollecting",
+        service = "Collections",
+        method = Method.POST,
+        path = "/topics/{topicId}/collecting",
+        pattern = "/topics/{topicId}/collecting",
+        resource = "Collections",
+        resourceType = "collecting",
+        params = listOf(
+            RouteParam("topicId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
     )
 
@@ -670,6 +752,28 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `DELETE /clips/{clipId}` */
+    val DELETE_CLIP: Route = Route(
+        id = "DeleteClip",
+        service = "Clips",
+        method = Method.DELETE,
+        path = "/clips/{clipId}",
+        pattern = "/clips/{clipId}",
+        resource = "Clips",
+        resourceType = "clip",
+        params = listOf(
+            RouteParam("clipId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
     )
 
     /** `DELETE /collections/{collectionId}` */
@@ -909,6 +1013,28 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `DELETE /snippets/{snippetId}` */
+    val DELETE_SNIPPET: Route = Route(
+        id = "DeleteSnippet",
+        service = "Snippets",
+        method = Method.DELETE,
+        path = "/snippets/{snippetId}",
+        pattern = "/snippets/{snippetId}",
+        resource = "Snippets",
+        resourceType = "snippet",
+        params = listOf(
+            RouteParam("snippetId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
     /** `DELETE /stickies/{stickyId}` */
     val DELETE_STICKY: Route = Route(
         id = "DeleteSticky",
@@ -949,6 +1075,28 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `DELETE /topics/{topicId}/collecting` */
+    val DELETE_TOPIC_COLLECTING: Route = Route(
+        id = "DeleteTopicCollecting",
+        service = "Collections",
+        method = Method.DELETE,
+        path = "/topics/{topicId}/collecting",
+        pattern = "/topics/{topicId}/collecting",
+        resource = "Collections",
+        resourceType = "collecting",
+        params = listOf(
+            RouteParam("topicId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
     )
 
     /** `DELETE /workflows/{workflowId}` */
@@ -3671,6 +3819,28 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `PATCH /snippets/{snippetId}` */
+    val UPDATE_SNIPPET: Route = Route(
+        id = "UpdateSnippet",
+        service = "Snippets",
+        method = Method.PATCH,
+        path = "/snippets/{snippetId}",
+        pattern = "/snippets/{snippetId}",
+        resource = "Snippets",
+        resourceType = "snippet",
+        params = listOf(
+            RouteParam("snippetId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
     /** `PATCH /stickies/{stickyId}` */
     val UPDATE_STICKY: Route = Route(
         id = "UpdateSticky",
@@ -3811,6 +3981,8 @@ object Routes {
         CREATE_BOX_GROUP,
         CREATE_BULK_REPLY,
         CREATE_CALENDAR_TODO,
+        CREATE_CLIP,
+        CREATE_COLLECTION,
         CREATE_CONTACT,
         CREATE_CONTACT_GROUP,
         CREATE_DIRECT_UPLOAD,
@@ -3818,9 +3990,11 @@ object Routes {
         CREATE_HABIT,
         CREATE_MESSAGE,
         CREATE_REPLY,
+        CREATE_SNIPPET,
         CREATE_STICKY,
         CREATE_TIME_TRACK,
         CREATE_TOKEN,
+        CREATE_TOPIC_COLLECTING,
         CREATE_TOPIC_COMMENT,
         CREATE_WORKFLOW,
         CREATE_WORKFLOW_STAGE,
@@ -3830,6 +4004,7 @@ object Routes {
         DELETE_CALENDAR_EVENT,
         DELETE_CALENDAR_EVENT_OCCURRENCE,
         DELETE_CALENDAR_TODO,
+        DELETE_CLIP,
         DELETE_COLLECTION,
         DELETE_CONTACT_AVATAR,
         DELETE_CONTACT_GROUP,
@@ -3841,8 +4016,10 @@ object Routes {
         DELETE_MESSAGE,
         DELETE_PUBLICATION,
         DELETE_RECYCLER,
+        DELETE_SNIPPET,
         DELETE_STICKY,
         DELETE_TIME_TRACK,
+        DELETE_TOPIC_COLLECTING,
         DELETE_WORKFLOW,
         DELETE_WORKFLOW_STAGE,
         DELETE_WORKFLOW_STAGING,
@@ -3977,6 +4154,7 @@ object Routes {
         UPDATE_MESSAGE,
         UPDATE_MY_CLEARANCE,
         UPDATE_RECYCLER,
+        UPDATE_SNIPPET,
         UPDATE_STICKY,
         UPDATE_TIME_FORMAT,
         UPDATE_TIME_TRACK,

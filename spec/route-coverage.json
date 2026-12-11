@@ -66,6 +66,16 @@
   },
   {
     "method": "POST",
+    "operationId": "CreateClip",
+    "path": "/clips"
+  },
+  {
+    "method": "POST",
+    "operationId": "CreateCollection",
+    "path": "/collections"
+  },
+  {
+    "method": "POST",
     "operationId": "CreateContact",
     "path": "/contacts.json"
   },
@@ -101,6 +111,11 @@
   },
   {
     "method": "POST",
+    "operationId": "CreateSnippet",
+    "path": "/snippets"
+  },
+  {
+    "method": "POST",
     "operationId": "CreateSticky",
     "path": "/stickies.json"
   },
@@ -113,6 +128,11 @@
     "method": "POST",
     "operationId": "CreateToken",
     "path": "/oauth/tokens.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "CreateTopicCollecting",
+    "path": "/topics/{topicId}/collecting"
   },
   {
     "method": "POST",
@@ -158,6 +178,11 @@
     "method": "DELETE",
     "operationId": "DeleteCalendarTodo",
     "path": "/calendar/todos/{todoId}"
+  },
+  {
+    "method": "DELETE",
+    "operationId": "DeleteClip",
+    "path": "/clips/{clipId}"
   },
   {
     "method": "DELETE",
@@ -216,6 +241,11 @@
   },
   {
     "method": "DELETE",
+    "operationId": "DeleteSnippet",
+    "path": "/snippets/{snippetId}"
+  },
+  {
+    "method": "DELETE",
     "operationId": "DeleteSticky",
     "path": "/stickies/{stickyId}"
   },
@@ -223,6 +253,11 @@
     "method": "DELETE",
     "operationId": "DeleteTimeTrack",
     "path": "/calendar/time_tracks/{timeTrackId}"
+  },
+  {
+    "method": "DELETE",
+    "operationId": "DeleteTopicCollecting",
+    "path": "/topics/{topicId}/collecting"
   },
   {
     "method": "DELETE",
@@ -893,6 +928,11 @@
     "method": "PUT",
     "operationId": "UpdateRecycler",
     "path": "/my/accounts/{accountId}/recyclables/{recyclableSgid}"
+  },
+  {
+    "method": "PATCH",
+    "operationId": "UpdateSnippet",
+    "path": "/snippets/{snippetId}"
   },
   {
     "method": "PATCH",

@@ -14,23 +14,23 @@ import kotlin.test.assertTrue
 
 class CollectionsServiceTest {
     @Test
-    fun aCollectionIsMadeWithWhatItWasGiven() = runTest {
-        val redirect = status(302, headers = mapOf("Location" to "/collections"))
-        val hey = mockHey(redirect, redirect)
+    fun aCollectionIsMadeWithWhatItWasGivenAndAnswered() = runTest {
+        val created = status(201, """{"id":12,"name":"Reading","app_url":"https://app.hey.com/collections/12"}""")
+        val hey = mockHey(created, status(201, """{"id":13,"name":"Reading"}"""))
         val log = OperationLog()
         val client = hey.client { hooks = log }
-        client.collections.create(CreateCollectionParams("Reading", summary = "Long reads for the weekend", accountId = 77))
+        val collection = client.collections.create(CreateCollectionParams("Reading", summary = "Long reads for the weekend", accountId = 77))
         client.collections.create(CreateCollectionParams("Reading", summary = ""))
+        assertEquals(12, collection.id)
         val request = hey.requests[0]
         assertEquals("POST", request.method)
-        assertEquals("/collections", request.path)
-        assertEquals("application/x-www-form-urlencoded", request.header("Content-Type"))
-        assertEquals(BROWSER_ACCEPT_HEADER, request.header("Accept"))
-        assertEquals(
-            listOf("collection[name]" to "Reading", "collection[summary]" to "Long reads for the weekend", "account_id" to "77"),
-            formPairs(request.body),
-        )
-        assertEquals(listOf("collection[name]" to "Reading"), formPairs(hey.requests[1].body), "an empty summary and no account are left off the wire")
+        assertEquals("/collections.json", request.path)
+        val sent = Json.parseToJsonElement(request.body).jsonObject
+        assertEquals(77, sent.getValue("account_id").jsonPrimitive.content.toLong())
+        assertEquals("Long reads for the weekend", sent.getValue("collection").jsonObject.getValue("summary").jsonPrimitive.content)
+        val bare = Json.parseToJsonElement(hey.requests[1].body).jsonObject
+        assertEquals(setOf("collection"), bare.keys, "no account is left off the wire")
+        assertEquals(setOf("name"), bare.getValue("collection").jsonObject.keys, "an empty summary is left off the wire")
         assertEquals("Collections.CreateCollection:collection:true:null", log.started[0])
     }
 
@@ -59,18 +59,16 @@ class CollectionsServiceTest {
 
     @Test
     fun aTopicIsFiledIntoAndTakenOutOfACollectionByTheQuery() = runTest {
-        val hey = mockHey(status(302, headers = mapOf("Location" to "/topics/4471829")), status(302, headers = mapOf("Location" to "/topics/4471829")))
+        val hey = mockHey(status(204), status(204))
         val log = OperationLog()
         val client = hey.client { hooks = log }
         client.collections.addTopic(4471829, 5)
         client.collections.removeTopic(4471829, 5)
         assertEquals("POST", hey.requests[0].method)
-        assertEquals("/topics/4471829/collecting", hey.requests[0].path)
+        assertEquals("/topics/4471829/collecting.json", hey.requests[0].path)
         assertEquals("5", hey.requests[0].query("collection_id"))
-        assertEquals("application/x-www-form-urlencoded", hey.requests[0].header("Content-Type"), "an empty form is still a form")
-        assertEquals("", hey.requests[0].body)
         assertEquals("DELETE", hey.requests[1].method)
-        assertEquals("/topics/4471829/collecting", hey.requests[1].path)
+        assertEquals("/topics/4471829/collecting.json", hey.requests[1].path)
         assertEquals("5", hey.requests[1].query("collection_id"))
         assertEquals(
             listOf("Collections.CreateTopicCollecting:collecting:true:4471829", "Collections.DeleteTopicCollecting:collecting:true:4471829"),

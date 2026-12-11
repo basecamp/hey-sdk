@@ -347,6 +347,9 @@ service HEY {
         // Collections
         ListCollections
         GetCollection
+        CreateCollection
+        CreateTopicCollecting
+        DeleteTopicCollecting
         UpdateCollection
         DeleteCollection
 
@@ -369,7 +372,12 @@ service HEY {
 
         // Clips, Snippets, Workflows, Publications — reads
         ListClips
+        CreateClip
+        DeleteClip
         ListSnippets
+        CreateSnippet
+        UpdateSnippet
+        DeleteSnippet
         ListWorkflows
         GetWorkflow
         CreateWorkflow
@@ -6134,6 +6142,90 @@ structure GetCollectionOutput {
     collection: CollectionWithPostings
 }
 
+/// Create a collection. Without an account_id, HEY uses your first account. Returns the new
+/// collection.
+///
+/// HEY's account guards answer a write for an account that needs attention with a 303 to an
+/// account page; this follows no redirect, so the 3xx is an error carrying its status.
+@http(method: "POST", uri: "/collections", code: 201)
+@tags(["Collections"])
+@heyNoRedirect
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateCollection {
+    input: CreateCollectionInput
+    output: CollectionWriteOutput
+    errors: [UnauthorizedError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateCollectionInput {
+    @httpPayload
+    @required
+    body: CreateCollectionRequestContent
+}
+
+/// Wire format: {account_id, collection: {name, summary}}
+structure CreateCollectionRequestContent {
+    account_id: Long
+
+    @required
+    collection: CollectionParams
+}
+
+structure CollectionParams {
+    @required
+    name: String
+    summary: String
+}
+
+/// The written collection.
+structure CollectionWriteOutput {
+    @required
+    collection: Collection
+}
+
+/// File a topic into a collection. Returns no content.
+///
+/// HEY's account guards answer a write for an account that needs attention with a 303 to an
+/// account page; this follows no redirect, so the 3xx is an error carrying its status.
+@idempotent
+@http(method: "POST", uri: "/topics/{topicId}/collecting", code: 204)
+@tags(["Collections"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateTopicCollecting {
+    input: TopicCollectingInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+/// Take a topic back out of a collection. A shadowed topic is left alone. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/topics/{topicId}/collecting", code: 204)
+@tags(["Collections"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteTopicCollecting {
+    input: TopicCollectingInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure TopicCollectingInput {
+    @httpLabel
+    @required
+    topicId: Long
+
+    @httpQuery("collection_id")
+    @required
+    collectionId: Long
+}
+
 /// Rename a collection or change its summary
 @idempotent
 @http(method: "PATCH", uri: "/collections/{collectionId}")
@@ -6575,6 +6667,69 @@ list ClipList {
     member: Clip
 }
 
+/// Clip part of an entry. Returns the new clip.
+///
+/// HEY's account guards answer a write for an account that needs attention with a 303 to an
+/// account page; this follows no redirect, so the 3xx is an error carrying its status.
+@http(method: "POST", uri: "/clips", code: 201)
+@tags(["Clips"])
+@heyNoRedirect
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(true)
+operation CreateClip {
+    input: CreateClipInput
+    output: ClipWriteOutput
+    errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateClipInput {
+    @httpPayload
+    @required
+    body: CreateClipRequestContent
+}
+
+/// Wire format: {clip: {entry_id, content}}
+structure CreateClipRequestContent {
+    @required
+    clip: ClipParams
+}
+
+structure ClipParams {
+    @required
+    entry_id: Long
+
+    /// The clipped text, as HTML
+    @required
+    content: String
+}
+
+/// The written clip.
+structure ClipWriteOutput {
+    @required
+    clip: Clip
+}
+
+/// Delete a clip. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/clips/{clipId}", code: 204)
+@tags(["Clips"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteClip {
+    input: DeleteClipInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteClipInput {
+    @httpLabel
+    @required
+    clipId: Long
+}
+
 /// List snippets, alphabetically
 @readonly
 @http(method: "GET", uri: "/snippets.json")
@@ -6605,6 +6760,106 @@ structure Snippet {
 
 list SnippetList {
     member: Snippet
+}
+
+/// Create a snippet. Returns the new snippet.
+///
+/// HEY's account guards answer a write for an account that needs attention with a 303 to an
+/// account page; this follows no redirect, so the 3xx is an error carrying its status.
+@http(method: "POST", uri: "/snippets", code: 201)
+@tags(["Snippets"])
+@heyNoRedirect
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateSnippet {
+    input: CreateSnippetInput
+    output: SnippetWriteOutput
+    errors: [UnauthorizedError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateSnippetInput {
+    @httpPayload
+    @required
+    body: CreateSnippetRequestContent
+}
+
+/// Wire format: {snippet: {name, content}}
+structure CreateSnippetRequestContent {
+    @required
+    snippet: SnippetParams
+}
+
+structure SnippetParams {
+    @required
+    name: String
+
+    /// Rich-text HTML or plain text
+    @required
+    content: String
+}
+
+/// The written snippet.
+structure SnippetWriteOutput {
+    @required
+    snippet: Snippet
+}
+
+/// Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+@idempotent
+@http(method: "PATCH", uri: "/snippets/{snippetId}", code: 204)
+@tags(["Snippets"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation UpdateSnippet {
+    input: UpdateSnippetInput
+    errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateSnippetInput {
+    @httpLabel
+    @required
+    snippetId: Long
+
+    @httpPayload
+    @required
+    body: UpdateSnippetRequestContent
+}
+
+/// Wire format: {snippet: {name, content}}
+structure UpdateSnippetRequestContent {
+    @required
+    snippet: OptionalSnippetParams
+}
+
+structure OptionalSnippetParams {
+    name: String
+
+    /// Rich-text HTML or plain text
+    content: String
+}
+
+/// Delete a snippet. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/snippets/{snippetId}", code: 204)
+@tags(["Snippets"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteSnippet {
+    input: DeleteSnippetInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteSnippetInput {
+    @httpLabel
+    @required
+    snippetId: Long
 }
 
 /// A workflow with its stages

@@ -36,7 +36,7 @@ final class AssertionTests: XCTestCase {
         let cases = try TestCase.load(
             #"""
             [{"name":"route","operation":"GetBox","mockResponses":[],"assertions":[]},
-             {"name":"convenience","operation":"CreateSnippet","mockResponses":[],"assertions":[]}]
+             {"name":"convenience","operation":"UndoBulkReplySend","mockResponses":[],"assertions":[]}]
             """#)
         XCTAssertTrue(cases[0].isGeneratedRoute)
         XCTAssertFalse(cases[1].isGeneratedRoute, "a hand-written convenience's fixture names the path it sends, so it is compared as written")

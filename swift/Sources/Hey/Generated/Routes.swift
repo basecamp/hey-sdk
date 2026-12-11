@@ -266,6 +266,46 @@ public enum Routes {
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `POST /clips`
+    public static let createClip = Route(
+        id: "CreateClip",
+        service: "Clips",
+        method: .post,
+        path: "/clips",
+        pattern: "/clips",
+        resource: "Clips",
+        resourceType: "clip",
+        params: [],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
+    )
+
+    /// `POST /collections`
+    public static let createCollection = Route(
+        id: "CreateCollection",
+        service: "Collections",
+        method: .post,
+        path: "/collections",
+        pattern: "/collections",
+        resource: "Collections",
+        resourceType: "collection",
+        params: [],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
+    )
+
     /// `POST /contacts.json`
     public static let createContact = Route(
         id: "CreateContact",
@@ -407,6 +447,26 @@ public enum Routes {
         noRedirect: true
     )
 
+    /// `POST /snippets`
+    public static let createSnippet = Route(
+        id: "CreateSnippet",
+        service: "Snippets",
+        method: .post,
+        path: "/snippets",
+        pattern: "/snippets",
+        resource: "Snippets",
+        resourceType: "snippet",
+        params: [],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
+    )
+
     /// `POST /stickies.json`
     public static let createSticky = Route(
         id: "CreateSticky",
@@ -463,6 +523,28 @@ public enum Routes {
         pageParameter: nil,
         retry: RetryPolicy(max: 1, baseDelayMs: 1000, retryOn: []),
         unsigned: true,
+        noRedirect: true
+    )
+
+    /// `POST /topics/{topicId}/collecting`
+    public static let createTopicCollecting = Route(
+        id: "CreateTopicCollecting",
+        service: "Collections",
+        method: .post,
+        path: "/topics/{topicId}/collecting",
+        pattern: "/topics/{topicId}/collecting",
+        resource: "Collections",
+        resourceType: "collecting",
+        params: [
+            RouteParam(name: "topicId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
         noRedirect: true
     )
 
@@ -658,6 +740,28 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `DELETE /clips/{clipId}`
+    public static let deleteClip = Route(
+        id: "DeleteClip",
+        service: "Clips",
+        method: .delete,
+        path: "/clips/{clipId}",
+        pattern: "/clips/{clipId}",
+        resource: "Clips",
+        resourceType: "clip",
+        params: [
+            RouteParam(name: "clipId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
     )
 
     /// `DELETE /collections/{collectionId}`
@@ -897,6 +1001,28 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `DELETE /snippets/{snippetId}`
+    public static let deleteSnippet = Route(
+        id: "DeleteSnippet",
+        service: "Snippets",
+        method: .delete,
+        path: "/snippets/{snippetId}",
+        pattern: "/snippets/{snippetId}",
+        resource: "Snippets",
+        resourceType: "snippet",
+        params: [
+            RouteParam(name: "snippetId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
     /// `DELETE /stickies/{stickyId}`
     public static let deleteSticky = Route(
         id: "DeleteSticky",
@@ -937,6 +1063,28 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `DELETE /topics/{topicId}/collecting`
+    public static let deleteTopicCollecting = Route(
+        id: "DeleteTopicCollecting",
+        service: "Collections",
+        method: .delete,
+        path: "/topics/{topicId}/collecting",
+        pattern: "/topics/{topicId}/collecting",
+        resource: "Collections",
+        resourceType: "collecting",
+        params: [
+            RouteParam(name: "topicId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
     )
 
     /// `DELETE /workflows/{workflowId}`
@@ -3659,6 +3807,28 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `PATCH /snippets/{snippetId}`
+    public static let updateSnippet = Route(
+        id: "UpdateSnippet",
+        service: "Snippets",
+        method: .patch,
+        path: "/snippets/{snippetId}",
+        pattern: "/snippets/{snippetId}",
+        resource: "Snippets",
+        resourceType: "snippet",
+        params: [
+            RouteParam(name: "snippetId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
     /// `PATCH /stickies/{stickyId}`
     public static let updateSticky = Route(
         id: "UpdateSticky",
@@ -3799,6 +3969,8 @@ public enum Routes {
         createBoxGroup,
         createBulkReply,
         createCalendarTodo,
+        createClip,
+        createCollection,
         createContact,
         createContactGroup,
         createDirectUpload,
@@ -3806,9 +3978,11 @@ public enum Routes {
         createHabit,
         createMessage,
         createReply,
+        createSnippet,
         createSticky,
         createTimeTrack,
         createToken,
+        createTopicCollecting,
         createTopicComment,
         createWorkflow,
         createWorkflowStage,
@@ -3818,6 +3992,7 @@ public enum Routes {
         deleteCalendarEvent,
         deleteCalendarEventOccurrence,
         deleteCalendarTodo,
+        deleteClip,
         deleteCollection,
         deleteContactAvatar,
         deleteContactGroup,
@@ -3829,8 +4004,10 @@ public enum Routes {
         deleteMessage,
         deletePublication,
         deleteRecycler,
+        deleteSnippet,
         deleteSticky,
         deleteTimeTrack,
+        deleteTopicCollecting,
         deleteWorkflow,
         deleteWorkflowStage,
         deleteWorkflowStaging,
@@ -3965,6 +4142,7 @@ public enum Routes {
         updateMessage,
         updateMyClearance,
         updateRecycler,
+        updateSnippet,
         updateSticky,
         updateTimeFormat,
         updateTimeTrack,

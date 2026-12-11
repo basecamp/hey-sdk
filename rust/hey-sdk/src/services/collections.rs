@@ -1,13 +1,11 @@
 //! Making collections and filing threads into them, on top of the generated collection
 //! routes.
-//!
-//! HEY serves no JSON endpoint for any of these, so each one is a browser form post.
 
 use crate::error::Error;
-use crate::form_success::FormSuccess;
-use crate::generated::types::{CollectionPayload, UpdateCollectionRequestContent};
-use crate::http::Method;
-use crate::services::write_info;
+use crate::generated::types::{
+    Collection, CollectionParams, CollectionPayload, CreateCollectionRequestContent,
+    UpdateCollectionRequestContent,
+};
 
 pub use crate::generated::services::collections::*;
 
@@ -33,36 +31,20 @@ pub struct UpdateCollectionParams {
 }
 
 impl Collections<'_> {
-    /// Makes a collection.
-    ///
-    /// The form post answers with a redirect to the collections index, `/collections`, rather
-    /// than to the collection it made, so the new collection's id does not come back.
-    /// [`Collections::list`] afterwards is how to find it. That redirect is the success.
-    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
-    /// write to an account page before it runs), is an API error carrying the status and
-    /// request id, and is not followed.
-    pub async fn create(&self, params: &CreateCollectionParams) -> Result<(), Error> {
-        let account = params.account_id.map(|account_id| account_id.to_string());
-        let mut fields = vec![("collection[name]", params.name.as_str())];
-        if let Some(summary) = params.summary.as_deref().filter(|it| !it.is_empty()) {
-            fields.push(("collection[summary]", summary));
-        }
-        if let Some(account) = &account {
-            fields.push(("account_id", account.as_str()));
-        }
-
-        let mut operation = self.client().form(Method::POST, "/collections")?;
-        operation.info(write_info(
-            "Collections",
-            "CreateCollection",
-            "collection",
-            None,
-        ));
-        operation.form(&fields);
-        self.client()
-            .submit_form(operation, &FormSuccess::redirects_to(&["/collections"]))
-            .await
-            .map(|_| ())
+    /// Makes a collection and returns it. The generated [`Collections::create`] takes the same
+    /// request as a body.
+    pub async fn create_collection(
+        &self,
+        params: &CreateCollectionParams,
+    ) -> Result<Collection, Error> {
+        let body = CreateCollectionRequestContent {
+            account_id: params.account_id,
+            collection: CollectionParams {
+                name: params.name.clone(),
+                summary: present(params.summary.as_deref()),
+            },
+        };
+        self.create(&body).await
     }
 
     /// Renames a collection or changes its summary. The generated [`Collections::update`]
@@ -81,53 +63,17 @@ impl Collections<'_> {
         self.update(collection_id, &body).await
     }
 
-    /// Files a topic into a collection. HEY answers with a redirect to the topic,
-    /// `/topics/{topic_id}`, which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
-    /// write to an account page before it runs), is an API error carrying the status and
-    /// request id, and is not followed.
+    /// Files a topic into a collection. The generated [`Collections::create_topic_collecting`]
+    /// is the same call.
     pub async fn add_topic(&self, topic_id: i64, collection_id: i64) -> Result<(), Error> {
-        let mut operation = self
-            .client()
-            .form(Method::POST, &format!("/topics/{topic_id}/collecting"))?;
-        operation.info(write_info(
-            "Collections",
-            "CreateTopicCollecting",
-            "collecting",
-            Some(topic_id),
-        ));
-        operation.query("collection_id", collection_id).form(&[]);
-        self.client()
-            .submit_form(operation, &topic_page(topic_id))
-            .await
-            .map(|_| ())
+        self.create_topic_collecting(topic_id, collection_id).await
     }
 
-    /// Takes a topic back out of a collection. A shadowed topic is silently left alone. HEY
-    /// answers with a redirect to the topic, `/topics/{topic_id}`, which is the success.
-    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
-    /// write to an account page before it runs), is an API error carrying the status and
-    /// request id, and is not followed.
+    /// Takes a topic back out of a collection. A shadowed topic is left alone. The generated
+    /// [`Collections::delete_topic_collecting`] is the same call.
     pub async fn remove_topic(&self, topic_id: i64, collection_id: i64) -> Result<(), Error> {
-        let mut operation = self
-            .client()
-            .form(Method::DELETE, &format!("/topics/{topic_id}/collecting"))?;
-        operation.info(write_info(
-            "Collections",
-            "DeleteTopicCollecting",
-            "collecting",
-            Some(topic_id),
-        ));
-        operation.query("collection_id", collection_id);
-        self.client()
-            .submit_form(operation, &topic_page(topic_id))
-            .await
-            .map(|_| ())
+        self.delete_topic_collecting(topic_id, collection_id).await
     }
-}
-
-/// What filing a topic, or taking it back out, succeeds with: a redirect to the topic.
-fn topic_page(topic_id: i64) -> FormSuccess {
-    FormSuccess::redirects_to(&[&format!("/topics/{topic_id}")])
 }
 
 /// An empty string is no value, and is left off the wire like a `None` one — the omission

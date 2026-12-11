@@ -45,16 +45,6 @@ type formWrite struct {
 func formWrites() []formWrite {
 	ctx := context.Background()
 	return []formWrite{
-		{"Snippets.Create", func(c *Client) error { return c.Snippets().Create(ctx, "Sig", "Thanks") }, 303, "/snippets", nil, false},
-		{"Snippets.Update", func(c *Client) error { return c.Snippets().Update(ctx, 7, "Sig", "") }, 303, "/snippets", []string{"/snippets/7"}, false},
-		{"Snippets.Delete", func(c *Client) error { return c.Snippets().Delete(ctx, 7) }, 303, "/snippets", nil, false},
-		{"Collections.Create", func(c *Client) error {
-			return c.Collections().Create(ctx, CreateCollectionParams{Name: "Kitchen"})
-		}, 303, "/collections", []string{"/collections/12"}, false},
-		{"Collections.AddTopic", func(c *Client) error { return c.Collections().AddTopic(ctx, 41, 12) }, 303, "/topics/41", []string{"/topics/42", "/topics/41/collecting/new"}, false},
-		{"Collections.RemoveTopic", func(c *Client) error { return c.Collections().RemoveTopic(ctx, 41, 12) }, 303, "/topics/41", []string{"/topics/42"}, false},
-		{"Clips.Create", func(c *Client) error { return c.Clips().Create(ctx, 5512, "Tuesday") }, 200, "", []string{"/clips"}, false},
-		{"Clips.Delete", func(c *Client) error { return c.Clips().Delete(ctx, 9182) }, 200, "", []string{"/clips"}, false},
 		{"BulkReplies.Undo", func(c *Client) error { return c.BulkReplies().Undo(ctx, 77) }, 303, "/bulk_replies/77?notice=Undone&native_undo=true", []string{"/", "/bulk_replies/78"}, false},
 		{"Publications.Delete", func(c *Client) error { return c.Publications().Delete(ctx, 41) }, 303, "/topics/41", []string{"/topics/42"}, false},
 		{"TimeTracks.CreateCategory", func(c *Client) error { return c.TimeTracks().CreateCategory(ctx, "Deep work") }, 303, "/calendar/time_tracks/categories", nil, false},

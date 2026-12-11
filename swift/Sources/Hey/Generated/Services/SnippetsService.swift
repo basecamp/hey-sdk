@@ -2,9 +2,44 @@
 
 /// Service for Snippets operations.
 public final class SnippetsService: BaseService, @unchecked Sendable {
+    /// Create a snippet. Returns the new snippet.
+    ///
+    /// HEY's account guards answer a write for an account that needs attention with a 303 to an
+    /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    ///
+    /// - Parameters:
+    ///   - body: Request body
+    public func create(body: CreateSnippetRequestContent) async throws -> CreateSnippetResponseContent {
+        var operation = try client.operation(Routes.createSnippet, [])
+        try operation.json(body)
+        return try await client.send(operation)
+    }
+
+    /// Delete a snippet. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - snippetId: The snippet ID
+    public func delete(snippetId: Int) async throws {
+        var operation = try client.operation(Routes.deleteSnippet, [snippetId])
+        operation.resourceId(snippetId)
+        return try await client.sendVoid(operation)
+    }
+
     /// List snippets, alphabetically
     public func list() async throws -> ListSnippetsResponseContent {
         let operation = try client.operation(Routes.listSnippets, [])
         return try await client.send(operation)
+    }
+
+    /// Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - snippetId: The snippet ID
+    ///   - body: Request body
+    public func update(snippetId: Int, body: UpdateSnippetRequestContent) async throws {
+        var operation = try client.operation(Routes.updateSnippet, [snippetId])
+        operation.resourceId(snippetId)
+        try operation.json(body)
+        return try await client.sendVoid(operation)
     }
 }

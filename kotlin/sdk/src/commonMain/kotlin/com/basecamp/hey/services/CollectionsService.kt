@@ -1,13 +1,11 @@
 package com.basecamp.hey.services
 
-import com.basecamp.hey.FormSuccess
 import com.basecamp.hey.HeyClient
-import com.basecamp.hey.HeyException
-import com.basecamp.hey.Method
+import com.basecamp.hey.generated.models.Collection
+import com.basecamp.hey.generated.models.CollectionParams
 import com.basecamp.hey.generated.models.CollectionPayload
+import com.basecamp.hey.generated.models.CreateCollectionRequestContent
 import com.basecamp.hey.generated.models.UpdateCollectionRequestContent
-import com.basecamp.hey.submitForm
-import com.basecamp.hey.writeInfo
 import com.basecamp.hey.generated.services.CollectionsService as GeneratedCollectionsService
 
 /** What a new collection is made of. */
@@ -31,29 +29,16 @@ data class UpdateCollectionParams(
     val summary: String? = null,
 )
 
-/**
- * Collections service with the writes on top of the generated surface (`get`, `list`,
- * `update`). HEY serves no JSON endpoint for making a collection or filing a thread into
- * one, so each of those is a browser form post.
- */
+/** Collections service with parameter conveniences on top of the generated surface. */
 class CollectionsService(client: HeyClient) : GeneratedCollectionsService(client) {
-    /**
-     * Makes a collection. The form post answers with a redirect to the collections index
-     * rather than to the collection it made, so the new collection's id does not come back;
-     * [list] afterwards is how to find it. That redirect, `/collections`, is the success.
-     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
-     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
-     * request id, and is not followed.
-     */
-    suspend fun create(params: CreateCollectionParams) {
-        val fields = mutableListOf("collection[name]" to params.name)
-        params.summary?.takeIf { it.isNotEmpty() }?.let { fields += "collection[summary]" to it }
-        params.accountId?.let { fields += "account_id" to it.toString() }
-        val operation = client.form(Method.POST, "/collections")
-        operation.info(writeInfo("Collections", "CreateCollection", "collection"))
-        operation.form(fields)
-        client.submitForm(operation, FormSuccess.redirectsTo("/collections"))
-    }
+    /** Makes a collection and returns it. The generated [create] takes the same request as a body. */
+    suspend fun create(params: CreateCollectionParams): Collection =
+        create(
+            CreateCollectionRequestContent(
+                accountId = params.accountId,
+                collection = CollectionParams(name = params.name, summary = present(params.summary)),
+            ),
+        )
 
     /** Renames a collection or changes its summary. The generated [update] takes the same request as a body. */
     suspend fun updateCollection(collectionId: Long, params: UpdateCollectionParams) {
@@ -63,34 +48,14 @@ class CollectionsService(client: HeyClient) : GeneratedCollectionsService(client
         update(collectionId, body)
     }
 
-    /**
-     * Files a topic into a collection. HEY answers it with a redirect to the topic,
-     * `/topics/{topicId}`, which is the success.
-     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
-     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
-     * request id, and is not followed.
-     */
-    suspend fun addTopic(topicId: Long, collectionId: Long) {
-        val operation = client.form(Method.POST, "/topics/$topicId/collecting")
-        operation.info(writeInfo("Collections", "CreateTopicCollecting", "collecting", topicId))
-        operation.query("collection_id", collectionId)
-        operation.form(emptyList())
-        client.submitForm(operation, FormSuccess.redirectsTo("/topics/$topicId"))
-    }
+    /** Files a topic into a collection. The generated [createTopicCollecting] is the same call. */
+    suspend fun addTopic(topicId: Long, collectionId: Long) = createTopicCollecting(topicId, collectionId)
 
     /**
-     * Takes a topic back out of a collection. A shadowed topic is silently left alone. HEY
-     * answers it with a redirect to the topic, `/topics/{topicId}`, which is the success.
-     * Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
-     * write to an account page before it runs), is a [HeyException.Api] carrying the status and
-     * request id, and is not followed.
+     * Takes a topic back out of a collection. A shadowed topic is left alone. The generated
+     * [deleteTopicCollecting] is the same call.
      */
-    suspend fun removeTopic(topicId: Long, collectionId: Long) {
-        val operation = client.form(Method.DELETE, "/topics/$topicId/collecting")
-        operation.info(writeInfo("Collections", "DeleteTopicCollecting", "collecting", topicId))
-        operation.query("collection_id", collectionId)
-        client.submitForm(operation, FormSuccess.redirectsTo("/topics/$topicId"))
-    }
+    suspend fun removeTopic(topicId: Long, collectionId: Long) = deleteTopicCollecting(topicId, collectionId)
 }
 
 /** An empty string is no value, and is left off the wire like a null one — the omission is what tells HEY to leave the field as it is. */

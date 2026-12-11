@@ -21,9 +21,45 @@ impl<'a> Snippets<'a> {
         self.client
     }
 
+    /// Create a snippet. Returns the new snippet.
+    ///
+    /// HEY's account guards answer a write for an account that needs attention with a 303 to an
+    /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    pub async fn create(
+        &self,
+        body: &CreateSnippetRequestContent,
+    ) -> Result<CreateSnippetResponseContent, Error> {
+        let mut operation = self.client.operation(&routes::CREATE_SNIPPET, &[]);
+        operation.json(body)?;
+        self.client.send(operation).await
+    }
+
+    /// Delete a snippet. Returns no content.
+    pub async fn delete(&self, snippet_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::DELETE_SNIPPET, &[&snippet_id]);
+        operation.resource_id(snippet_id);
+        self.client.send_unit(operation).await
+    }
+
     /// List snippets, alphabetically
     pub async fn list(&self) -> Result<ListSnippetsResponseContent, Error> {
         let operation = self.client.operation(&routes::LIST_SNIPPETS, &[]);
         self.client.send(operation).await
+    }
+
+    /// Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+    pub async fn update(
+        &self,
+        snippet_id: i64,
+        body: &UpdateSnippetRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::UPDATE_SNIPPET, &[&snippet_id]);
+        operation.resource_id(snippet_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
     }
 }
