@@ -3288,6 +3288,7 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"GetImbox":                      {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetImboxSeen":                  {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"CreateMessage":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"DeleteMessage":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetMessage":                    {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateMessage":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetMessageEdit":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -4120,6 +4121,9 @@ type ClientInterface interface {
 	CreateMessageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	CreateMessage(ctx context.Context, body CreateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMessage request
+	DeleteMessage(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMessage request
 	GetMessage(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5480,6 +5484,14 @@ func (c *Client) CreateMessage(ctx context.Context, body CreateMessageJSONReques
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateMessageRequest(c.Server, body)
 	}, false, "CreateMessage", reqEditors...)
+}
+
+// DeleteMessage is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DeleteMessage(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDeleteMessageRequest(c.Server, messageId)
+	}, true, "DeleteMessage", reqEditors...)
 }
 
 // GetMessage is marked as idempotent and will be retried on transient failures.
@@ -10689,6 +10701,40 @@ func NewCreateMessageRequestWithBody(server string, contentType string, body io.
 	return req, nil
 }
 
+// NewDeleteMessageRequest generates requests for DeleteMessage
+func NewDeleteMessageRequest(server string, messageId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "messageId", runtime.ParamLocationPath, messageId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/messages/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetMessageRequest generates requests for GetMessage
 func NewGetMessageRequest(server string, messageId int64) (*http.Request, error) {
 	var err error
@@ -14669,6 +14715,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"GetImbox":                      {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetImboxSeen":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateMessage":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"DeleteMessage":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"GetMessage":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateMessage":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"GetMessageEdit":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -16447,6 +16494,21 @@ type ClientWithResponsesInterface interface {
 	// rest. A forward is a new message too: HEY's forward form posts to the same action, so a
 	// forward sent here is answered as any other new message is.
 	CreateMessageWithResponse(ctx context.Context, body CreateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error)
+
+	// DeleteMessageWithResponse performs a DELETE /messages/{messageId} (the `DeleteMessage` operationId) request.
+	//
+	// Trash one message (MessagesController#destroy), identified by its entry id from
+	// GetMessage or GetTopicEntries, not a topic or box item id. Other active messages
+	// stay in the thread; trashing its last active message also trashes the thread.
+	// On a shared thread the message is removed for everyone with access, not just the
+	// caller. This does not recall mail delivered to recipients.
+	//
+	// HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
+	// back when its thread remains active; RestoreTopic restores a trashed thread.
+	// Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteMessageWithResponse(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*DeleteMessageResponse, error)
 
 	// GetMessageWithResponse performs a GET /messages/{messageId} (the `GetMessage` operationId) request.
 	//
@@ -23683,6 +23745,75 @@ func (r CreateMessageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteMessageResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteMessageResponse) GetJSON403() *ForbiddenErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteMessageResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteMessageResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteMessageResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMessageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31394,6 +31525,27 @@ func (c *ClientWithResponses) CreateMessageWithResponse(ctx context.Context, bod
 		return nil, err
 	}
 	return ParseCreateMessageResponse(rsp)
+}
+
+// DeleteMessageWithResponse performs a DELETE /messages/{messageId} (the `DeleteMessage` operationId) request.
+//
+// Trash one message (MessagesController#destroy), identified by its entry id from
+// GetMessage or GetTopicEntries, not a topic or box item id. Other active messages
+// stay in the thread; trashing its last active message also trashes the thread.
+// On a shared thread the message is removed for everyone with access, not just the
+// caller. This does not recall mail delivered to recipients.
+//
+// HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
+// back when its thread remains active; RestoreTopic restores a trashed thread.
+// Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteMessageWithResponse(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*DeleteMessageResponse, error) {
+	rsp, err := c.DeleteMessage(ctx, messageId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMessageResponse(rsp)
 }
 
 // GetMessageWithResponse performs a GET /messages/{messageId} (the `GetMessage` operationId) request.
@@ -39130,6 +39282,80 @@ func ParseCreateMessageResponse(rsp *http.Response) (*CreateMessageResponse, err
 
 		return response, nil
 	}()
+
+	return response, nil
+}
+
+// ParseDeleteMessageResponse parses an HTTP response from a DeleteMessageWithResponse call
+func ParseDeleteMessageResponse(rsp *http.Response) (*DeleteMessageResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &DeleteMessageResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DeleteMessageResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest ForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
 
 	return response, nil
 }

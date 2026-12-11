@@ -4,6 +4,26 @@ import XCTest
 @testable import Hey
 
 final class MessagesTests: XCTestCase {
+    func testDeleteTrashesOneEntryWithoutADraftOnlyFilterOrReadBack() async throws {
+        let hey = mockHey(status(204))
+        let log = OperationLog()
+        try await hey.client(hooks: log).messages.delete(messageId: 42)
+        XCTAssertEqual(hey.requests.count, 1)
+        let request = hey.requests[0]
+        XCTAssertEqual(request.method, "DELETE")
+        XCTAssertEqual(request.path, "/messages/42.json")
+        XCTAssertEqual(request.header("Accept"), "application/json")
+        XCTAssertNil(request.query("status"))
+        XCTAssertEqual(request.body, "")
+        XCTAssertEqual(log.started, ["Messages.DeleteMessage:message:true:42"])
+        XCTAssertEqual(log.ended, ["Messages.DeleteMessage:nil"])
+    }
+
+    func testDeleteReportsAnInaccessibleMessage() async throws {
+        let hey = mockHey(status(404))
+        await assertThrows(HeyError.codeNotFound, try await hey.client().messages.delete(messageId: 42))
+    }
+
     private func entry(_ request: RecordedRequest) throws -> [String: Any] {
         try XCTUnwrap(try jsonObject(request.body)["entry"] as? [String: Any])
     }

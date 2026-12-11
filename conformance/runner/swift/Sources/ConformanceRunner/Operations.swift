@@ -156,6 +156,9 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "CreateMessage": return try asJSON(try await client.messages.create(body: messageBody(body)))
     case "UpdateMessage":
         return try asJSON(try await client.messages.update(messageId: path.int("messageId"), body: messageBody(body)))
+    case "DeleteMessage":
+        try await client.messages.delete(messageId: path.int("messageId"))
+        return .unit
     case "GetMessageEdit": return try asJSON(try await client.messages.getEdit(messageId: path.int("messageId")))
     case "CreateDirectUpload":
         return try asJSON(
@@ -533,7 +536,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     let body = testCase.requestBody
     switch testCase.operation {
     // Generated operations, sent through the client a HEY-layer case configures.
-    case "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow": return try await executeOperation(client, testCase)
+    case "DeleteMessage", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow": return try await executeOperation(client, testCase)
     // The restore convenience answers the thread; Go's answers nothing, so the cases read only
     // whether it went through.
     case "RestoreEntry":
@@ -616,6 +619,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
 
 private func executeAccountScopedOperation(_ client: HeyClient, _ testCase: TestCase) async throws -> Outcome {
     switch testCase.operation {
+    case "DeleteMessage": return try await executeOperation(client, testCase)
     case "ListBoxes": return try await page(client, try await client.boxes.list(), testCase.followsNextPage)
     default: throw unknown(testCase.operation)
     }

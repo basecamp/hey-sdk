@@ -41,6 +41,7 @@
     "DeleteExtenzion",
     "DeleteHabit",
     "DeleteInboundRedelivery",
+    "DeleteMessage",
     "DeletePublication",
     "DeleteRecycler",
     "DeleteSticky",

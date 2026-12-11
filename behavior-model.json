@@ -712,6 +712,24 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "DeleteMessage": {
+      "destructive": false,
+      "idempotent": true,
+      "no_redirect": true,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 2,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "DeletePublication": {
       "destructive": true,
       "idempotent": true,

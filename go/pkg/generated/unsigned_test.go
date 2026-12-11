@@ -44,6 +44,7 @@ func TestOnlyTheTokenOperationsAreUnsignedOrFollowNoRedirect(t *testing.T) {
 		"CreateWorkflowStage",
 		"CreateWorkflowStaging",
 		"DeleteCollection",
+		"DeleteMessage",
 		"DeleteWorkflow",
 		"DeleteWorkflowStage",
 		"DeleteWorkflowStaging",

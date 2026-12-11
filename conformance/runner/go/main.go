@@ -1274,6 +1274,8 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 			},
 		}
 		return client.UpdateMessage(ctx, messageId, body)
+	case "DeleteMessage":
+		return client.DeleteMessage(ctx, getInt64Param(tc.PathParams, "messageId"))
 	case "GetMessageEdit":
 		messageId := getInt64Param(tc.PathParams, "messageId")
 		return client.GetMessageEdit(ctx, messageId)
@@ -1774,6 +1776,8 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 // responseBody assertion can see it; a mutation hands back nil.
 func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (interface{}, error) {
 	switch tc.Operation {
+	case "DeleteMessage":
+		return nil, client.Messages().Delete(ctx, getInt64Param(tc.PathParams, "messageId"))
 	case "RenameTopic":
 		return nil, client.Topics().Rename(ctx, getInt64Param(tc.PathParams, "topicId"), getStringParam(tc.RequestBody, "name"))
 	case "DeleteCollection":
@@ -1924,6 +1928,8 @@ func draftContentParam(requestBody map[string]interface{}) hey.DraftContent {
 
 func executeAccountScopedOperation(client *hey.Client, ctx context.Context, tc TestCase) error {
 	switch tc.Operation {
+	case "DeleteMessage":
+		return client.Messages().Delete(ctx, getInt64Param(tc.PathParams, "messageId"))
 	case "ListBoxes":
 		_, err := client.Boxes().List(ctx)
 		return err

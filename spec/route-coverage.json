@@ -201,6 +201,11 @@
   },
   {
     "method": "DELETE",
+    "operationId": "DeleteMessage",
+    "path": "/messages/{messageId}"
+  },
+  {
+    "method": "DELETE",
     "operationId": "DeletePublication",
     "path": "/my/accounts/{accountId}/publications/{publicationId}"
   },

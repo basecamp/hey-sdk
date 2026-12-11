@@ -36,6 +36,24 @@ public final class MessagesService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// Trash one message (MessagesController#destroy), identified by its entry id from
+    /// GetMessage or GetTopicEntries, not a topic or box item id. Other active messages
+    /// stay in the thread; trashing its last active message also trashes the thread.
+    /// On a shared thread the message is removed for everyone with access, not just the
+    /// caller. This does not recall mail delivered to recipients.
+    ///
+    /// HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
+    /// back when its thread remains active; RestoreTopic restores a trashed thread.
+    /// Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
+    ///
+    /// - Parameters:
+    ///   - messageId: The message ID
+    public func delete(messageId: Int) async throws {
+        var operation = try client.operation(Routes.deleteMessage, [messageId])
+        operation.resourceId(messageId)
+        return try await client.sendVoid(operation)
+    }
+
     /// Get a message
     ///
     /// - Parameters:

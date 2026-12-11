@@ -55,6 +55,23 @@ impl<'a> Messages<'a> {
         self.client.send(operation).await
     }
 
+    /// Trash one message (MessagesController#destroy), identified by its entry id from
+    /// GetMessage or GetTopicEntries, not a topic or box item id. Other active messages
+    /// stay in the thread; trashing its last active message also trashes the thread.
+    /// On a shared thread the message is removed for everyone with access, not just the
+    /// caller. This does not recall mail delivered to recipients.
+    ///
+    /// HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
+    /// back when its thread remains active; RestoreTopic restores a trashed thread.
+    /// Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
+    pub async fn delete(&self, message_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::DELETE_MESSAGE, &[&message_id]);
+        operation.resource_id(message_id);
+        self.client.send_unit(operation).await
+    }
+
     /// Get a message
     pub async fn get(&self, message_id: i64) -> Result<GetMessageResponseContent, Error> {
         let mut operation = self.client.operation(&routes::GET_MESSAGE, &[&message_id]);

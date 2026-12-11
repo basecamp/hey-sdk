@@ -351,6 +351,13 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 .update(int64_param(path, "messageId"), &message_body(body))
                 .await?,
         ),
+        "DeleteMessage" => {
+            client
+                .messages()
+                .delete(int64_param(path, "messageId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "GetMessageEdit" => json(
             client
                 .messages()
@@ -1257,9 +1264,8 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
 
     match case.operation.as_str() {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "RenameTopic" | "GetCollection" | "CreateCalendarTodo" | "DeleteCollection" | "UpdateWorkflow" => {
-            execute_operation(client, case).await
-        }
+        "DeleteMessage" | "RenameTopic" | "GetCollection" | "CreateCalendarTodo"
+        | "DeleteCollection" | "UpdateWorkflow" => execute_operation(client, case).await,
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" => {
@@ -1471,6 +1477,7 @@ async fn execute_account_scoped_operation(
     case: &TestCase,
 ) -> Result<Outcome, Error> {
     match case.operation.as_str() {
+        "DeleteMessage" => execute_operation(client, case).await,
         "ListBoxes" => {
             page(
                 client,

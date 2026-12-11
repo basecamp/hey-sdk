@@ -259,6 +259,7 @@ it("reads x-hey-unsigned and x-hey-no-redirect into route metadata, not the oper
     "CreateWorkflowStage",
     "CreateWorkflowStaging",
     "DeleteCollection",
+    "DeleteMessage",
     "DeleteWorkflow",
     "DeleteWorkflowStage",
     "DeleteWorkflowStaging",

@@ -831,6 +831,28 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `DELETE /messages/{messageId}`
+    public static let deleteMessage = Route(
+        id: "DeleteMessage",
+        service: "Messages",
+        method: .delete,
+        path: "/messages/{messageId}",
+        pattern: "/messages/{messageId}",
+        resource: "Messages",
+        resourceType: "message",
+        params: [
+            RouteParam(name: "messageId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
     /// `DELETE /my/accounts/{accountId}/publications/{publicationId}`
     public static let deletePublication = Route(
         id: "DeletePublication",
@@ -3762,6 +3784,7 @@ public enum Routes {
         deleteExtenzion,
         deleteHabit,
         deleteInboundRedelivery,
+        deleteMessage,
         deletePublication,
         deleteRecycler,
         deleteSticky,

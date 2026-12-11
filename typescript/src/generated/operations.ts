@@ -2435,6 +2435,32 @@ export const operationMetadata = {
     "actingSender": true,
     "actingUser": false
   },
+  "DeleteMessage": {
+    "method": "DELETE",
+    "path": "/messages/{messageId}",
+    "parameters": [
+      {
+        "name": "messageId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetMessage": {
     "method": "GET",
     "path": "/messages/{messageId}",
@@ -5297,6 +5323,19 @@ export class GeneratedOperations {
    * forward sent here is answered as any other new message is. */
   createMessage(input: OperationInput<"CreateMessage">, options?: RequestOptions): Promise<OperationResponse<"CreateMessage">> {
     return this.transport.execute("CreateMessage", input, options);
+  }
+
+  /** Trash one message (MessagesController#destroy), identified by its entry id from
+   * GetMessage or GetTopicEntries, not a topic or box item id. Other active messages
+   * stay in the thread; trashing its last active message also trashes the thread.
+   * On a shared thread the message is removed for everyone with access, not just the
+   * caller. This does not recall mail delivered to recipients.
+   *
+   * HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
+   * back when its thread remains active; RestoreTopic restores a trashed thread.
+   * Unlike DeleteDraft, this accepts sent and received messages as well as drafts. */
+  deleteMessage(input: OperationInput<"DeleteMessage">, options?: RequestOptions): Promise<OperationResponse<"DeleteMessage">> {
+    return this.transport.execute("DeleteMessage", input, options);
   }
 
   /** Get a message */

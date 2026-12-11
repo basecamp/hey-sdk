@@ -806,6 +806,7 @@
       "pattern": "/messages/{messageId}",
       "resource": "Messages",
       "operations": {
+        "DELETE": "DeleteMessage",
         "GET": "GetMessage",
         "PUT": "UpdateMessage"
       },
