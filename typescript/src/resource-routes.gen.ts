@@ -12,6 +12,7 @@ export type ResourceKind =
   | "CalendarDay"
   | "CalendarWeek"
   | "CalendarYear"
+  | "Catchall"
   | "Clearances"
   | "Collection"
   | "Contact"
@@ -55,6 +56,7 @@ export const RESOURCE_ROUTES: readonly ResourceRoute[] = [
   { kind: "CalendarDay", operation: "GetCalendarDay", labels: [{ name: "day", date: true }], paths: ["/calendar/days/{day}"] },
   { kind: "CalendarWeek", operation: "GetCalendarWeek", labels: [{ name: "week", date: true }], paths: ["/calendar/weeks/{week}"] },
   { kind: "CalendarYear", operation: "GetCalendarYear", labels: [{ name: "year", date: true }], paths: ["/calendar/years/{year}"] },
+  { kind: "Catchall", operation: "GetCatchall", labels: [{ name: "accountId", date: false }], paths: ["/accounts/{accountId}/catchall"] },
   { kind: "Clearances", operation: "GetClearances", labels: [], paths: ["/clearances"] },
   { kind: "Collection", operation: "GetCollection", labels: [{ name: "collectionId", date: false }], paths: ["/collections/{collectionId}"] },
   { kind: "Contact", operation: "GetContact", labels: [{ name: "contactId", date: false }], paths: ["/contacts/{contactId}"] },

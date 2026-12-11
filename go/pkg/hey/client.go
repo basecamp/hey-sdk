@@ -103,6 +103,7 @@ type Client struct {
 	designations    *DesignationsService
 	extenzions      *ExtenzionsService
 	folders         *FoldersService
+	accounts        *AccountsService
 	collections     *CollectionsService
 	stickies        *StickiesService
 	clips           *ClipsService
@@ -1792,6 +1793,16 @@ func (c *Client) Folders() *FoldersService {
 		c.folders = NewFoldersService(c)
 	}
 	return c.folders
+}
+
+// Accounts returns the AccountsService.
+func (c *Client) Accounts() *AccountsService {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.accounts == nil {
+		c.accounts = NewAccountsService(c)
+	}
+	return c.accounts
 }
 
 // Collections returns the CollectionsService.

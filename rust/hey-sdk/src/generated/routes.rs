@@ -1828,6 +1828,34 @@ pub static GET_CALENDAR_YEAR: Route = Route {
     },
 };
 
+pub static GET_CATCHALL: Route = Route {
+    id: "GetCatchall",
+    service: "Accounts",
+    method: Method::GET,
+    path: "/accounts/{accountId}/catchall.json",
+    pattern: "/accounts/{accountId}/catchall",
+    resource: "Accounts",
+    resource_type: "catchall",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static GET_CLEARANCES: Route = Route {
     id: "GetClearances",
     service: "Clearances",
@@ -4055,6 +4083,34 @@ pub static TOGGLE_CALENDAR: Route = Route {
     },
 };
 
+pub static TOGGLE_CATCHALL: Route = Route {
+    id: "ToggleCatchall",
+    service: "Accounts",
+    method: Method::PATCH,
+    path: "/accounts/{accountId}/catchall.json",
+    pattern: "/accounts/{accountId}/catchall",
+    resource: "Accounts",
+    resource_type: "catchall",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static TOGGLE_NOTIFICATION_BELL: Route = Route {
     id: "ToggleNotificationBell",
     service: "Identity",
@@ -5042,6 +5098,7 @@ pub static ROUTES: &[&Route] = &[
     &GET_CALENDAR_RECORDINGS,
     &GET_CALENDAR_WEEK,
     &GET_CALENDAR_YEAR,
+    &GET_CATCHALL,
     &GET_CLEARANCES,
     &GET_COLLECTION,
     &GET_CONTACT,
@@ -5127,6 +5184,7 @@ pub static ROUTES: &[&Route] = &[
     &START_TIME_TRACK,
     &STOP_HABIT,
     &TOGGLE_CALENDAR,
+    &TOGGLE_CATCHALL,
     &TOGGLE_NOTIFICATION_BELL,
     &TRASH_POSTINGS,
     &TRASH_TOPIC,

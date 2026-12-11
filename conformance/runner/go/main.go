@@ -1248,6 +1248,11 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.GetTrashTopics(ctx, nil)
 	case "GetEverythingTopics":
 		return client.GetEverythingTopics(ctx, nil)
+	case "GetCatchall":
+		return client.GetCatchall(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "ToggleCatchall":
+		return client.ToggleCatchall(ctx, getInt64Param(tc.PathParams, "accountId"))
+
 	case "GetTopicNettings":
 		return client.GetTopicNettings(ctx, &generated.GetTopicNettingsParams{
 			After: getStringPtrParam(tc.QueryParams, "after"),

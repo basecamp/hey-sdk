@@ -20,6 +20,8 @@ public enum ResourceKind: String, Sendable, CaseIterable {
     case calendarWeek = "CalendarWeek"
     /// The kind `GetCalendarYear` reads.
     case calendarYear = "CalendarYear"
+    /// The kind `GetCatchall` reads.
+    case catchall = "Catchall"
     /// The kind `GetClearances` reads.
     case clearances = "Clearances"
     /// The kind `GetCollection` reads.
@@ -91,6 +93,7 @@ let resourceRoutes: [ResourceRoute] = [
     ResourceRoute(kind: .calendarDay, operation: "GetCalendarDay", labels: [ResourceLabel(name: "day", date: true)], paths: ["/calendar/days/{day}"]),
     ResourceRoute(kind: .calendarWeek, operation: "GetCalendarWeek", labels: [ResourceLabel(name: "week", date: true)], paths: ["/calendar/weeks/{week}"]),
     ResourceRoute(kind: .calendarYear, operation: "GetCalendarYear", labels: [ResourceLabel(name: "year", date: true)], paths: ["/calendar/years/{year}"]),
+    ResourceRoute(kind: .catchall, operation: "GetCatchall", labels: [ResourceLabel(name: "accountId", date: false)], paths: ["/accounts/{accountId}/catchall"]),
     ResourceRoute(kind: .clearances, operation: "GetClearances", labels: [], paths: ["/clearances"]),
     ResourceRoute(kind: .collection, operation: "GetCollection", labels: [ResourceLabel(name: "collectionId", date: false)], paths: ["/collections/{collectionId}"]),
     ResourceRoute(kind: .contact, operation: "GetContact", labels: [ResourceLabel(name: "contactId", date: false)], paths: ["/contacts/{contactId}"]),

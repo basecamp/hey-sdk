@@ -1365,6 +1365,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /accounts/{accountId}/catchall.json` */
+    val GET_CATCHALL: Route = Route(
+        id = "GetCatchall",
+        service = "Accounts",
+        method = Method.GET,
+        path = "/accounts/{accountId}/catchall.json",
+        pattern = "/accounts/{accountId}/catchall",
+        resource = "Accounts",
+        resourceType = "catchall",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /clearances.json` */
     val GET_CLEARANCES: Route = Route(
         id = "GetClearances",
@@ -3069,6 +3090,27 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `PATCH /accounts/{accountId}/catchall.json` */
+    val TOGGLE_CATCHALL: Route = Route(
+        id = "ToggleCatchall",
+        service = "Accounts",
+        method = Method.PATCH,
+        path = "/accounts/{accountId}/catchall.json",
+        pattern = "/accounts/{accountId}/catchall",
+        resource = "Accounts",
+        resourceType = "catchall",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `POST /my/notification_bells/{notifiableSgid}/toggle` */
     val TOGGLE_NOTIFICATION_BELL: Route = Route(
         id = "ToggleNotificationBell",
@@ -3821,6 +3863,7 @@ object Routes {
         GET_CALENDAR_RECORDINGS,
         GET_CALENDAR_WEEK,
         GET_CALENDAR_YEAR,
+        GET_CATCHALL,
         GET_CLEARANCES,
         GET_COLLECTION,
         GET_CONTACT,
@@ -3906,6 +3949,7 @@ object Routes {
         START_TIME_TRACK,
         STOP_HABIT,
         TOGGLE_CALENDAR,
+        TOGGLE_CATCHALL,
         TOGGLE_NOTIFICATION_BELL,
         TRASH_POSTINGS,
         TRASH_TOPIC,

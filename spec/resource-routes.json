@@ -101,6 +101,19 @@
       ]
     },
     {
+      "kind": "Catchall",
+      "operation": "GetCatchall",
+      "labels": [
+        {
+          "name": "accountId",
+          "type": "integer"
+        }
+      ],
+      "paths": [
+        "/accounts/{accountId}/catchall"
+      ]
+    },
+    {
       "kind": "Clearances",
       "operation": "GetClearances",
       "labels": [],

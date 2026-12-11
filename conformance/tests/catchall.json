@@ -1,0 +1,114 @@
+[
+  {
+    "name": "GetCatchall reads whether an account's Catch-all is on",
+    "description": "Accounts::CatchallsController#show answers {account_id, enabled} to the account's owner.",
+    "operation": "GetCatchall",
+    "method": "GET",
+    "path": "/accounts/{accountId}/catchall.json",
+    "pathParams": {
+      "accountId": 7
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "account_id": 7,
+          "enabled": true
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/accounts/7/catchall.json"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "GET"
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "enabled",
+        "expected": true
+      }
+    ],
+    "tags": [
+      "accounts",
+      "catchall"
+    ]
+  },
+  {
+    "name": "ToggleCatchall flips it with no body and answers the state after",
+    "description": "Accounts::CatchallsController#update flips the Catch-all, as HEY web's toggle does, and answers 200 with {account_id, enabled}, the same body show gives (haystack #9846).",
+    "operation": "ToggleCatchall",
+    "method": "PATCH",
+    "path": "/accounts/{accountId}/catchall.json",
+    "pathParams": {
+      "accountId": 7
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "account_id": 7,
+          "enabled": false
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/accounts/7/catchall.json"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "enabled",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "accounts",
+      "catchall"
+    ]
+  },
+  {
+    "name": "ToggleCatchall refused to anyone but the owner is a forbidden error",
+    "description": "Accounts::BaseController#require_account_owner answers 403, as does turning a Catch-all on for an account not on its own domain.",
+    "operation": "ToggleCatchall",
+    "method": "PATCH",
+    "path": "/accounts/{accountId}/catchall.json",
+    "pathParams": {
+      "accountId": 7
+    },
+    "mockResponses": [
+      {
+        "status": 403,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "forbidden"
+      }
+    ],
+    "tags": [
+      "accounts",
+      "catchall"
+    ]
+  }
+]

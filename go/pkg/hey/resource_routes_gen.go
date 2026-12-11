@@ -29,6 +29,9 @@ const (
 	// ResourceKindCalendarYear is the kind GetCalendarYear reads.
 	ResourceKindCalendarYear ResourceKind = "CalendarYear"
 
+	// ResourceKindCatchall is the kind GetCatchall reads.
+	ResourceKindCatchall ResourceKind = "Catchall"
+
 	// ResourceKindClearances is the kind GetClearances reads.
 	ResourceKindClearances ResourceKind = "Clearances"
 
@@ -111,6 +114,7 @@ var resourceRoutes = []resourceRoute{
 	{kind: ResourceKindCalendarDay, operation: "GetCalendarDay", labels: []resourceLabel{{name: "day", date: true}}, paths: []string{"/calendar/days/{day}"}},
 	{kind: ResourceKindCalendarWeek, operation: "GetCalendarWeek", labels: []resourceLabel{{name: "week", date: true}}, paths: []string{"/calendar/weeks/{week}"}},
 	{kind: ResourceKindCalendarYear, operation: "GetCalendarYear", labels: []resourceLabel{{name: "year", date: true}}, paths: []string{"/calendar/years/{year}"}},
+	{kind: ResourceKindCatchall, operation: "GetCatchall", labels: []resourceLabel{{name: "accountId", date: false}}, paths: []string{"/accounts/{accountId}/catchall"}},
 	{kind: ResourceKindClearances, operation: "GetClearances", labels: []resourceLabel{}, paths: []string{"/clearances"}},
 	{kind: ResourceKindCollection, operation: "GetCollection", labels: []resourceLabel{{name: "collectionId", date: false}}, paths: []string{"/collections/{collectionId}"}},
 	{kind: ResourceKindContact, operation: "GetContact", labels: []resourceLabel{{name: "contactId", date: false}}, paths: []string{"/contacts/{contactId}"}},

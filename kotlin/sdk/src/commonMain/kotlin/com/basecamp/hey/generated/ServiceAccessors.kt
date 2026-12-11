@@ -13,6 +13,10 @@ import com.basecamp.hey.generated.services.*
  * @generated from OpenAPI spec — do not edit directly
  */
 
+/** Accounts operations. */
+val HeyClient.accounts: AccountsService
+    get() = service("Accounts") { AccountsService(this) }
+
 /** Attachments operations. */
 val HeyClient.attachments: com.basecamp.hey.services.AttachmentsService
     get() = service("Attachments") { com.basecamp.hey.services.AttachmentsService(this) }

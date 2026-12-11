@@ -1032,6 +1032,22 @@ pub struct CalendarYearDay {
     pub backgrounded: bool,
 }
 
+/// CatchallSetting — whether an account's Catch-all is on
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CatchallSetting {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub account_id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub enabled: bool,
+}
+
 /// Clearance — screening status for a contact
 ///
 /// petitioner and most_recent_entry are only filled in by The Screener's reads. The

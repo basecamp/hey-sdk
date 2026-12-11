@@ -4796,3 +4796,42 @@ func TestUpdateEventValues_RemindersFollowTheAllDayFlagWhenSaid(t *testing.T) {
 		}
 	}
 }
+
+func TestAccountsService_Catchall(t *testing.T) {
+	client := newRequestTestClient(t, "GET", "/accounts/7/catchall.json", nil, 200, `{"account_id":7,"enabled":true}`)
+
+	setting, err := client.Accounts().Catchall(context.Background(), 7)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if setting.AccountId != 7 || !setting.Enabled {
+		t.Errorf("setting = %+v, want account 7 on", setting)
+	}
+}
+
+func TestAccountsService_ToggleCatchall(t *testing.T) {
+	client := newRequestTestClient(t, "PATCH", "/accounts/7/catchall.json", func(t *testing.T, r *http.Request) {
+		t.Helper()
+		if r.ContentLength > 0 {
+			t.Errorf("sent a %d-byte body, want none", r.ContentLength)
+		}
+	}, 200, `{"account_id":7,"enabled":false}`)
+
+	setting, err := client.Accounts().ToggleCatchall(context.Background(), 7)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if setting.AccountId != 7 || setting.Enabled {
+		t.Errorf("setting = %+v, want account 7 off", setting)
+	}
+}
+
+func TestAccountsService_ToggleCatchallForbidden(t *testing.T) {
+	client := newRequestTestClient(t, "PATCH", "/accounts/7/catchall.json", nil, 403, `{}`)
+
+	_, err := client.Accounts().ToggleCatchall(context.Background(), 7)
+	var apiErr *Error
+	if !errors.As(err, &apiErr) || apiErr.Code != CodeForbidden {
+		t.Fatalf("err = %v, want a forbidden error", err)
+	}
+}

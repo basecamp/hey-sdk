@@ -2,6 +2,56 @@
 import type { OperationInput, OperationResponse, RequestOptions, Transport } from '../protocol.js';
 
 export const operationMetadata = {
+  "GetCatchall": {
+    "method": "GET",
+    "path": "/accounts/{accountId}/catchall.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ToggleCatchall": {
+    "method": "PATCH",
+    "path": "/accounts/{accountId}/catchall.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": false,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "DeleteExtenzion": {
     "method": "DELETE",
     "path": "/accounts/{accountId}/domains/extenzions/{extenzionId}",
@@ -4687,6 +4737,21 @@ export type OperationName = keyof typeof operationMetadata;
 
 export class GeneratedOperations {
   constructor(protected transport: Transport) {}
+  /** Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
+   * account's owner can read it, and only on an account that can have one (on its own domain)
+   * or that still has one on; anyone else is refused with a 403. */
+  getCatchall(input: OperationInput<"GetCatchall">, options?: RequestOptions): Promise<OperationResponse<"GetCatchall">> {
+    return this.transport.execute("GetCatchall", input, options);
+  }
+
+  /** Flip an account's Catch-all, exactly as HEY web's toggle does, answering its state after
+   * (Accounts::CatchallsController#update). Owner-only, and turning it on needs an account on its
+   * own domain; both are refused with a 403. Turning it off hides what it caught until it is
+   * turned back on; HEY deletes caught mail 90 days on. */
+  toggleCatchall(input: OperationInput<"ToggleCatchall">, options?: RequestOptions): Promise<OperationResponse<"ToggleCatchall">> {
+    return this.transport.execute("ToggleCatchall", input, options);
+  }
+
   /** Delete an extenzion. The id is the extenzion's contact id, the one its app_url
    * carries. Answers 204; forbidden when the caller cannot edit the extenzion. */
   deleteExtenzion(input: OperationInput<"DeleteExtenzion">, options?: RequestOptions): Promise<OperationResponse<"DeleteExtenzion">> {

@@ -1,5 +1,32 @@
 // Generated from openapi.json and behavior-model.json. Do not edit.
 export interface paths {
+    "/accounts/{accountId}/catchall.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
+         *     account's owner can read it, and only on an account that can have one (on its own domain)
+         *     or that still has one on; anyone else is refused with a 403.
+         */
+        get: operations["GetCatchall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description Flip an account's Catch-all, exactly as HEY web's toggle does, answering its state after
+         *     (Accounts::CatchallsController#update). Owner-only, and turning it on needs an account on its
+         *     own domain; both are refused with a 403. Turning it off hides what it caught until it is
+         *     turned back on; HEY deletes caught mail 90 days on.
+         */
+        patch: operations["ToggleCatchall"];
+        trace?: never;
+    };
     "/accounts/{accountId}/domains/extenzions/{extenzionId}": {
         parameters: {
             query?: never;
@@ -3221,6 +3248,12 @@ export interface components {
             starts_at: string;
             backgrounded: boolean;
         };
+        /** @description CatchallSetting — whether an account's Catch-all is on */
+        CatchallSetting: {
+            /** Format: int64 */
+            account_id: number | bigint;
+            enabled: boolean;
+        };
         /**
          * @description Clearance — screening status for a contact
          *
@@ -5030,6 +5063,140 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    GetCatchall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetCatchall 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatchallSetting"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    ToggleCatchall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ToggleCatchall 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatchallSetting"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     DeleteExtenzion: {
         parameters: {
             query?: never;

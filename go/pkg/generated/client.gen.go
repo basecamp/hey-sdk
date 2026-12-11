@@ -562,6 +562,12 @@ type CalendarYearDay struct {
 	StartsAt time.Time `json:"starts_at"`
 }
 
+// CatchallSetting CatchallSetting — whether an account's Catch-all is on
+type CatchallSetting struct {
+	AccountId int64 `json:"account_id"`
+	Enabled   bool  `json:"enabled"`
+}
+
 // Clearance Clearance — screening status for a contact
 //
 // petitioner and most_recent_entry are only filled in by The Screener's reads. The
@@ -3197,6 +3203,8 @@ type RetryPolicy struct {
 // operationRetryPolicies is each operation's policy as the API contract declares it,
 // before the client's RetryConfig has its say.
 var operationRetryPolicies = map[string]RetryPolicy{
+	"GetCatchall":                   {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"ToggleCatchall":                {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteExtenzion":               {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"AdvancedSearch":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetAdvancedSearchFilters":      {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -3794,6 +3802,12 @@ func (c *Client) nextDelay(delay time.Duration) time.Duration {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+	// GetCatchall request
+	GetCatchall(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ToggleCatchall request
+	ToggleCatchall(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteExtenzion request
 	DeleteExtenzion(ctx context.Context, accountId int64, extenzionId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4462,6 +4476,22 @@ type ClientInterface interface {
 
 	// ClearWorkflowStage request
 	ClearWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetCatchall is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetCatchall(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetCatchallRequest(c.Server, accountId)
+	}, true, "GetCatchall", reqEditors...)
+}
+
+// ToggleCatchall executes the ToggleCatchall operation.
+
+func (c *Client) ToggleCatchall(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewToggleCatchallRequest(c.Server, accountId)
+	}, false, "ToggleCatchall", reqEditors...)
 }
 
 // DeleteExtenzion is marked as idempotent and will be retried on transient failures.
@@ -6586,6 +6616,74 @@ func (c *Client) ClearWorkflowStage(ctx context.Context, workflowId int64, stage
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewClearWorkflowStageRequest(c.Server, workflowId, stageId)
 	}, true, "ClearWorkflowStage", reqEditors...)
+}
+
+// NewGetCatchallRequest generates requests for GetCatchall
+func NewGetCatchallRequest(server string, accountId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "accountId", runtime.ParamLocationPath, accountId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/accounts/%s/catchall.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewToggleCatchallRequest generates requests for ToggleCatchall
+func NewToggleCatchallRequest(server string, accountId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "accountId", runtime.ParamLocationPath, accountId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/accounts/%s/catchall.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewDeleteExtenzionRequest generates requests for DeleteExtenzion
@@ -14623,6 +14721,8 @@ type OperationMetadata struct {
 // Idempotent is the same judgement the operation's method makes when it decides whether
 // to spend its retry policy or send once.
 var operationMetadata = map[string]OperationMetadata{
+	"GetCatchall":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"ToggleCatchall":                {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteExtenzion":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"AdvancedSearch":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetAdvancedSearchFilters":      {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -15418,6 +15518,25 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+
+	// GetCatchallWithResponse performs a GET /accounts/{accountId}/catchall.json (the `GetCatchall` operationId) request.
+	//
+	// Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
+	// account's owner can read it, and only on an account that can have one (on its own domain)
+	// or that still has one on; anyone else is refused with a 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetCatchallWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*GetCatchallResponse, error)
+
+	// ToggleCatchallWithResponse performs a PATCH /accounts/{accountId}/catchall.json (the `ToggleCatchall` operationId) request.
+	//
+	// Flip an account's Catch-all, exactly as HEY web's toggle does, answering its state after
+	// (Accounts::CatchallsController#update). Owner-only, and turning it on needs an account on its
+	// own domain; both are refused with a 403. Turning it off hides what it caught until it is
+	// turned back on; HEY deletes caught mail 90 days on.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ToggleCatchallWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*ToggleCatchallResponse, error)
 
 	// DeleteExtenzionWithResponse performs a DELETE /accounts/{accountId}/domains/extenzions/{extenzionId} (the `DeleteExtenzion` operationId) request.
 	//
@@ -17576,6 +17695,158 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ClearWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*ClearWorkflowStageResponse, error)
+}
+
+type GetCatchallResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CatchallSetting
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCatchallResponse) GetJSON200() *CatchallSetting {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCatchallResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCatchallResponse) GetJSON403() *ForbiddenErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCatchallResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetCatchallResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCatchallResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCatchallResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCatchallResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCatchallResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCatchallResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ToggleCatchallResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CatchallSetting
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ToggleCatchallResponse) GetJSON200() *CatchallSetting {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ToggleCatchallResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ToggleCatchallResponse) GetJSON403() *ForbiddenErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ToggleCatchallResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ToggleCatchallResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ToggleCatchallResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ToggleCatchallResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ToggleCatchallResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ToggleCatchallResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ToggleCatchallResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type DeleteExtenzionResponse struct {
@@ -29743,6 +30014,37 @@ func (r ClearWorkflowStageResponse) ContentType() string {
 	return ""
 }
 
+// GetCatchallWithResponse performs a GET /accounts/{accountId}/catchall.json (the `GetCatchall` operationId) request.
+//
+// Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
+// account's owner can read it, and only on an account that can have one (on its own domain)
+// or that still has one on; anyone else is refused with a 403.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetCatchallWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*GetCatchallResponse, error) {
+	rsp, err := c.GetCatchall(ctx, accountId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCatchallResponse(rsp)
+}
+
+// ToggleCatchallWithResponse performs a PATCH /accounts/{accountId}/catchall.json (the `ToggleCatchall` operationId) request.
+//
+// Flip an account's Catch-all, exactly as HEY web's toggle does, answering its state after
+// (Accounts::CatchallsController#update). Owner-only, and turning it on needs an account on its
+// own domain; both are refused with a 403. Turning it off hides what it caught until it is
+// turned back on; HEY deletes caught mail 90 days on.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ToggleCatchallWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*ToggleCatchallResponse, error) {
+	rsp, err := c.ToggleCatchall(ctx, accountId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseToggleCatchallResponse(rsp)
+}
+
 // DeleteExtenzionWithResponse performs a DELETE /accounts/{accountId}/domains/extenzions/{extenzionId} (the `DeleteExtenzion` operationId) request.
 //
 // Delete an extenzion. The id is the extenzion's contact id, the one its app_url
@@ -33357,6 +33659,150 @@ func (c *ClientWithResponses) ClearWorkflowStageWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseClearWorkflowStageResponse(rsp)
+}
+
+// ParseGetCatchallResponse parses an HTTP response from a GetCatchallWithResponse call
+func ParseGetCatchallResponse(rsp *http.Response) (*GetCatchallResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCatchallResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetCatchallResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest CatchallSetting
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest ForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseToggleCatchallResponse parses an HTTP response from a ToggleCatchallWithResponse call
+func ParseToggleCatchallResponse(rsp *http.Response) (*ToggleCatchallResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ToggleCatchallResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ToggleCatchallResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest CatchallSetting
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest ForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
 }
 
 // ParseDeleteExtenzionResponse parses an HTTP response from a DeleteExtenzionWithResponse call
