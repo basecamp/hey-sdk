@@ -958,6 +958,11 @@ structure Topic {
     is_forged_sender: Boolean
     latest_entry: Entry
 
+    /// Your posting on the thread, as its box lists it: the one posting you have on it, in
+    /// whichever box it sits. Present on GetSentTopics, so a client can show and act on Sent
+    /// threads by the posting it already keeps.
+    posting: Posting
+
     /// The topic's first page of entries (summaries, no bodies). Present on GetTopic; use
     /// GetTopicEntries for the rest and GetMessage for a body.
     entries: EntryList

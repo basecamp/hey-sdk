@@ -770,7 +770,7 @@
   },
   {
     "name": "GetSentTopics uses /topics/sent.json path",
-    "description": "Verifies that GetSentTopics constructs the URL path /topics/sent.json and decodes delivery metadata",
+    "description": "Verifies that GetSentTopics constructs the URL path /topics/sent.json and decodes delivery metadata and your posting on each thread",
     "operation": "GetSentTopics",
     "method": "GET",
     "path": "/topics/sent.json",
@@ -789,6 +789,13 @@
                   "copied": [{"id": 2, "email_address": "jamal@example.org"}],
                   "blindcopied": [{"id": 3, "email_address": "pat@example.com"}]
                 }
+              },
+              "posting": {
+                "id": 7,
+                "box_id": 3,
+                "account_id": 5,
+                "kind": "topic",
+                "seen": true
               }
             }
           ]
@@ -822,6 +829,21 @@
         "type": "responseBody",
         "path": "topics.0.latest_entry.addressed.blindcopied.0.email_address",
         "expected": "pat@example.com"
+      },
+      {
+        "type": "responseBody",
+        "path": "topics.0.posting.id",
+        "expected": 7
+      },
+      {
+        "type": "responseBody",
+        "path": "topics.0.posting.box_id",
+        "expected": 3
+      },
+      {
+        "type": "responseBody",
+        "path": "topics.0.posting.seen",
+        "expected": true
       }
     ],
     "tags": [

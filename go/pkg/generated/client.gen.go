@@ -2319,6 +2319,9 @@ type Topic struct {
 	LatestEntry Entry  `json:"latest_entry,omitempty"`
 	Name        string `json:"name,omitempty"`
 
+	// Posting Posting — polymorphic by `kind` (topic, bundle, entry)
+	Posting Posting `json:"posting,omitempty"`
+
 	// ScreenedIn False while the thread waits in the Screener for the caller, or after they screened
 	// its sender out; true once they screened it in. Tells an unscreened thread from a
 	// screened-in one that sits in the trash or spam. Present on GetTopic.
