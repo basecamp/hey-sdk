@@ -1222,14 +1222,20 @@ type DraftMessage struct {
 	AppUrl            string    `json:"app_url,omitempty"`
 
 	// Creator Contact — the identity of someone in HEY
-	Creator Contact `json:"creator,omitempty"`
-	EditUrl string  `json:"edit_url,omitempty"`
-	Id      int64   `json:"id"`
+	Creator        Contact `json:"creator,omitempty"`
+	EditUrl        string  `json:"edit_url,omitempty"`
+	Id             int64   `json:"id"`
+	IsReply        bool    `json:"is_reply,omitempty"`
+	RepliedEntryId int64   `json:"replied_entry_id,omitempty"`
 
 	// ScheduledDeliveryAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	ScheduledDeliveryAt time.Time `json:"scheduled_delivery_at,omitempty,omitzero"`
-	Subject             string    `json:"subject,omitempty"`
-	Summary             string    `json:"summary,omitempty"`
+
+	// Sender Contact — the identity of someone in HEY
+	Sender  Contact `json:"sender,omitempty"`
+	Subject string  `json:"subject,omitempty"`
+	Summary string  `json:"summary,omitempty"`
+	TopicId int64   `json:"topic_id,omitempty"`
 
 	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
@@ -1808,7 +1814,8 @@ type MessageEditState struct {
 	IsReply bool    `json:"is_reply,omitempty"`
 
 	// Posting MessagePostingContext — posting context for a message
-	Posting MessagePostingContext `json:"posting,omitempty"`
+	Posting        MessagePostingContext `json:"posting,omitempty"`
+	RepliedEntryId int64                 `json:"replied_entry_id,omitempty"`
 
 	// ScheduledDeliveryAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	ScheduledDeliveryAt time.Time `json:"scheduled_delivery_at,omitempty,omitzero"`
@@ -1817,6 +1824,7 @@ type MessageEditState struct {
 	Sender                Contact `json:"sender,omitempty"`
 	ShowAddressedSelector bool    `json:"show_addressed_selector,omitempty"`
 	Subject               string  `json:"subject,omitempty"`
+	TopicId               int64   `json:"topic_id,omitempty"`
 
 	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
@@ -3577,6 +3585,7 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"UpdateContactUser":             {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetContactUser":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListDrafts":                    {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"DeleteAllDrafts":               {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteDraft":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"NewEntryForward":               {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"CreateReply":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -4398,6 +4407,9 @@ type ClientInterface interface {
 
 	// ListDrafts request
 	ListDrafts(ctx context.Context, params *ListDraftsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteAllDrafts request
+	DeleteAllDrafts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteDraft request
 	DeleteDraft(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5737,6 +5749,14 @@ func (c *Client) ListDrafts(ctx context.Context, params *ListDraftsParams, reqEd
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListDraftsRequest(c.Server, params)
 	}, true, "ListDrafts", reqEditors...)
+}
+
+// DeleteAllDrafts is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DeleteAllDrafts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDeleteAllDraftsRequest(c.Server)
+	}, true, "DeleteAllDrafts", reqEditors...)
 }
 
 // DeleteDraft is marked as idempotent and will be retried on transient failures.
@@ -10873,6 +10893,33 @@ func NewListDraftsRequest(server string, params *ListDraftsParams) (*http.Reques
 	return req, nil
 }
 
+// NewDeleteAllDraftsRequest generates requests for DeleteAllDrafts
+func NewDeleteAllDraftsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/entries/drafts/all.json")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewDeleteDraftRequest generates requests for DeleteDraft
 func NewDeleteDraftRequest(server string, entryId int64) (*http.Request, error) {
 	var err error
@@ -15791,6 +15838,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"UpdateContactUser":             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetContactUser":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListDrafts":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"DeleteAllDrafts":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteDraft":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"NewEntryForward":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateReply":                   {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
@@ -17387,6 +17435,14 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ListDraftsWithResponse(ctx context.Context, params *ListDraftsParams, reqEditors ...RequestEditorFn) (*ListDraftsResponse, error)
+
+	// DeleteAllDraftsWithResponse performs a DELETE /entries/drafts/all.json (the `DeleteAllDrafts` operationId) request.
+	//
+	// Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
+	// Trashed drafts can be restored.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteAllDraftsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteAllDraftsResponse, error)
 
 	// DeleteDraftWithResponse performs a DELETE /entries/drafts/{entryId} (the `DeleteDraft` operationId) request.
 	//
@@ -24550,6 +24606,61 @@ func (r ListDraftsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListDraftsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteAllDraftsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteAllDraftsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteAllDraftsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteAllDraftsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteAllDraftsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteAllDraftsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteAllDraftsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteAllDraftsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -33510,6 +33621,20 @@ func (c *ClientWithResponses) ListDraftsWithResponse(ctx context.Context, params
 	return ParseListDraftsResponse(rsp)
 }
 
+// DeleteAllDraftsWithResponse performs a DELETE /entries/drafts/all.json (the `DeleteAllDrafts` operationId) request.
+//
+// Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
+// Trashed drafts can be restored.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteAllDraftsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteAllDraftsResponse, error) {
+	rsp, err := c.DeleteAllDrafts(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteAllDraftsResponse(rsp)
+}
+
 // DeleteDraftWithResponse performs a DELETE /entries/drafts/{entryId} (the `DeleteDraft` operationId) request.
 //
 // Trash a draft (Entries::DraftsController#destroy). The id is the draft's entry id,
@@ -41341,6 +41466,60 @@ func ParseListDraftsResponse(rsp *http.Response) (*ListDraftsResponse, error) {
 				return nil, err
 			}
 			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseDeleteAllDraftsResponse parses an HTTP response from a DeleteAllDraftsWithResponse call
+func ParseDeleteAllDraftsResponse(rsp *http.Response) (*DeleteAllDraftsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteAllDraftsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DeleteAllDraftsResponse, error) {
+		switch {
+		case rsp.StatusCode == 200:
+			break // No content-type
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 			var dest UnauthorizedErrorResponseContent

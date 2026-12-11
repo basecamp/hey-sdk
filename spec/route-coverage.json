@@ -166,6 +166,11 @@
   },
   {
     "method": "DELETE",
+    "operationId": "DeleteAllDrafts",
+    "path": "/entries/drafts/all.json"
+  },
+  {
+    "method": "DELETE",
     "operationId": "DeleteBoxDesignation",
     "path": "/boxes/{boxId}/designations/{designationId}"
   },

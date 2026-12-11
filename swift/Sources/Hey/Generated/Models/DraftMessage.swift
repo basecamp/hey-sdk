@@ -17,6 +17,10 @@ public struct DraftMessage: Codable, Sendable, Equatable {
     public var addressedContacts: [Contact]?
     /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
     public var scheduledDeliveryAt: Date?
+    public var topicId: Int?
+    public var isReply: Bool?
+    public var repliedEntryId: Int?
+    public var sender: Contact?
 
     public init(
         id: Int,
@@ -29,7 +33,11 @@ public struct DraftMessage: Codable, Sendable, Equatable {
         appUrl: String? = nil,
         editUrl: String? = nil,
         addressedContacts: [Contact]? = nil,
-        scheduledDeliveryAt: Date? = nil
+        scheduledDeliveryAt: Date? = nil,
+        topicId: Int? = nil,
+        isReply: Bool? = nil,
+        repliedEntryId: Int? = nil,
+        sender: Contact? = nil
     ) {
         self.id = id
         self.subject = subject
@@ -42,6 +50,10 @@ public struct DraftMessage: Codable, Sendable, Equatable {
         self.editUrl = editUrl
         self.addressedContacts = addressedContacts
         self.scheduledDeliveryAt = scheduledDeliveryAt
+        self.topicId = topicId
+        self.isReply = isReply
+        self.repliedEntryId = repliedEntryId
+        self.sender = sender
     }
 
     enum CodingKeys: String, CodingKey {
@@ -56,6 +68,10 @@ public struct DraftMessage: Codable, Sendable, Equatable {
         case editUrl = "edit_url"
         case addressedContacts = "addressed_contacts"
         case scheduledDeliveryAt = "scheduled_delivery_at"
+        case topicId = "topic_id"
+        case isReply = "is_reply"
+        case repliedEntryId = "replied_entry_id"
+        case sender
     }
 
     public init(from decoder: any Decoder) throws {
@@ -71,6 +87,10 @@ public struct DraftMessage: Codable, Sendable, Equatable {
         self.editUrl = try container.decodeIfPresent(String.self, forKey: .editUrl)
         self.addressedContacts = try container.decodeIfPresent([Contact].self, forKey: .addressedContacts)
         self.scheduledDeliveryAt = try container.decodeWireInstantIfPresent(forKey: .scheduledDeliveryAt)
+        self.topicId = try container.decodeIfPresent(Int.self, forKey: .topicId)
+        self.isReply = try container.decodeIfPresent(Bool.self, forKey: .isReply)
+        self.repliedEntryId = try container.decodeIfPresent(Int.self, forKey: .repliedEntryId)
+        self.sender = try container.decodeIfPresent(Contact.self, forKey: .sender)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -86,5 +106,9 @@ public struct DraftMessage: Codable, Sendable, Equatable {
         try container.encodeIfPresent(self.editUrl, forKey: .editUrl)
         try container.encodeIfPresent(self.addressedContacts, forKey: .addressedContacts)
         try container.encodeWireInstantIfPresent(self.scheduledDeliveryAt, forKey: .scheduledDeliveryAt)
+        try container.encodeIfPresent(self.topicId, forKey: .topicId)
+        try container.encodeIfPresent(self.isReply, forKey: .isReply)
+        try container.encodeIfPresent(self.repliedEntryId, forKey: .repliedEntryId)
+        try container.encodeIfPresent(self.sender, forKey: .sender)
     }
 }

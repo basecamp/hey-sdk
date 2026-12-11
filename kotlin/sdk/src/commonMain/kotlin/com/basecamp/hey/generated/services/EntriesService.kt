@@ -51,6 +51,15 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
+     * Trashed drafts can be restored.
+     */
+    suspend fun deleteAllDrafts(): Unit {
+        val operation = client.operation(Routes.DELETE_ALL_DRAFTS, listOf())
+        return client.sendUnit(operation)
+    }
+
+    /**
      * Trash a draft (Entries::DraftsController#destroy). The id is the draft's entry id,
      * as ListDrafts reports it.
      * @param entryId The entry ID

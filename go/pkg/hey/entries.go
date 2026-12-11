@@ -1,7 +1,9 @@
 package hey
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -344,6 +346,22 @@ func (s *EntriesService) DeleteDraft(ctx context.Context, entryID int64) error {
 	})
 }
 
+// DeleteAllDrafts trashes all unsent drafts in the account (DELETE /entries/drafts/all.json).
+func (s *EntriesService) DeleteAllDrafts(ctx context.Context) error {
+	op := OperationInfo{
+		Service: "Entries", Operation: "DeleteAllDrafts",
+		ResourceType: "draft", IsMutation: true,
+	}
+
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().DeleteAllDraftsWithResponse(ctx)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
 // CreateReplyDraft saves a reply to an entry as a draft instead of delivering it, and
 // answers the draft's entry id. Unlike CreateReply it needs no recipients — HEY keeps
 // whatever the draft carries.
@@ -359,28 +377,60 @@ func (s *EntriesService) DeleteDraft(ctx context.Context, entryID int64) error {
 // HEY answers a saved draft with a 204 and its Location. A redirect is no save it can
 // name, and is an API error whose HTTPStatus is the redirect's; it is not followed.
 func (s *EntriesService) CreateReplyDraft(ctx context.Context, entryID, actingSenderID int64, subject, content string, to, cc, bcc []string) (draftEntryID int64, err error) {
+	return s.CreateReplyDraftWithOptions(ctx, entryID, DraftContent{
+		Subject:        subject,
+		Content:        content,
+		To:             to,
+		CC:             cc,
+		BCC:            bcc,
+		ActingSenderID: actingSenderID,
+	})
+}
+
+// CreateReplyDraftWithOptions saves a reply to an entry as a draft with full
+// DraftContent options (including Schedule and Autodraft) and returns the draft's
+// entry id.
+func (s *EntriesService) CreateReplyDraftWithOptions(ctx context.Context, entryID int64, draft DraftContent) (draftEntryID int64, err error) {
 	op := OperationInfo{
 		Service: "Entries", Operation: "CreateReply",
 		ResourceType: "draft", IsMutation: true, ResourceID: entryID,
 	}
 
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		senderID, serr := s.client.resolveActingSenderID(ctx, actingSenderID)
+		senderID, serr := s.client.resolveDraftSenderID(ctx, draft)
 		if serr != nil {
 			return serr
 		}
 
-		entry := &generated.MessageEntryPayload{
-			Status:    entryStatusDrafted,
-			Addressed: &generated.MessageAddressed{Directly: to, Copied: cc, Blindcopied: bcc},
-		}
 		body := generated.CreateReplyRequestContent{
 			ActingSenderId: senderID,
-			Message:        generated.ReplyMessagePayload{Subject: subject, Content: content},
-			Entry:          entry,
+			Message:        generated.ReplyMessagePayload{Subject: draft.Subject, Content: draft.Content},
+			Entry:          draftEntryPayload(draft),
 		}
 
-		resp, rerr := s.client.genClient().CreateReplyWithResponse(ctx, entryID, body)
+		var (
+			resp *generated.CreateReplyResponse
+			rerr error
+		)
+		if draft.Autodraft {
+			data, merr := json.Marshal(struct {
+				ActingSenderID int64                          `json:"acting_sender_id,omitempty"`
+				Autodraft      string                         `json:"autodraft,omitempty"`
+				Entry          *generated.MessageEntryPayload `json:"entry,omitempty"`
+				Message        generated.ReplyMessagePayload  `json:"message"`
+			}{
+				ActingSenderID: body.ActingSenderId,
+				Autodraft:      "true",
+				Entry:          body.Entry,
+				Message:        body.Message,
+			})
+			if merr != nil {
+				return merr
+			}
+			resp, rerr = s.client.genClient().CreateReplyWithBodyWithResponse(ctx, entryID, "application/json", bytes.NewReader(data))
+		} else {
+			resp, rerr = s.client.genClient().CreateReplyWithResponse(ctx, entryID, body)
+		}
 		if rerr != nil {
 			return rerr
 		}

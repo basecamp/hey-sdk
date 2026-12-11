@@ -45,4 +45,8 @@ data class MessageEditState(
     val posting: MessagePostingContext? = null,
     @SerialName("addressed_sender")
     val addressedSender: AddressedSender? = null,
+    @SerialName("topic_id")
+    val topicId: Long? = null,
+    @SerialName("replied_entry_id")
+    val repliedEntryId: Long? = null,
 )

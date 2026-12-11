@@ -687,6 +687,25 @@ object Routes {
         noRedirect = true,
     )
 
+    /** `DELETE /entries/drafts/all.json` */
+    val DELETE_ALL_DRAFTS: Route = Route(
+        id = "DeleteAllDrafts",
+        service = "Entries",
+        method = Method.DELETE,
+        path = "/entries/drafts/all.json",
+        pattern = "/entries/drafts/all",
+        resource = "Entries",
+        resourceType = "entry",
+        params = emptyList(),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `DELETE /boxes/{boxId}/designations/{designationId}` */
     val DELETE_BOX_DESIGNATION: Route = Route(
         id = "DeleteBoxDesignation",
@@ -4085,6 +4104,7 @@ object Routes {
         CREATE_WORKFLOW,
         CREATE_WORKFLOW_STAGE,
         CREATE_WORKFLOW_STAGING,
+        DELETE_ALL_DRAFTS,
         DELETE_BOX_DESIGNATION,
         DELETE_BOX_GROUP,
         DELETE_CALENDAR_EVENT,

@@ -2293,6 +2293,14 @@ pub struct DraftMessage {
     /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scheduled_delivery_at: Option<DateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub topic_id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_reply: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replied_entry_id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sender: Option<Contact>,
 }
 
 /// Entry — a message entry within a topic
@@ -2963,6 +2971,10 @@ pub struct MessageEditState {
     pub posting: Option<MessagePostingContext>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub addressed_sender: Option<AddressedSender>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub topic_id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replied_entry_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

@@ -1,6 +1,7 @@
 package hey
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -253,6 +254,15 @@ type DraftContent struct {
 	// Schedule delivers the draft at an hour of a day. Nil means no scheduled
 	// delivery — and on an update, clears one already set.
 	Schedule *DraftSchedule
+
+	// Autodraft marks a draft save as an automatic revision so the server preserves
+	// existing embedded attachments and ignores stale delayed revisions.
+	//
+	// When Autodraft is true, omitted metadata is preserved on update rather than
+	// overwritten: a zero ActingSenderID omits acting_sender_id, and nil To/CC/BCC
+	// slices omit entry.addressed. Pass a non-nil empty slice (e.g. To: []string{})
+	// to explicitly clear recipients during an autosave.
+	Autodraft bool
 }
 
 // DraftSchedule names a delivery time to the hour, read in UTC: HEY's API reads
@@ -270,13 +280,18 @@ type DraftSchedule struct {
 const entryStatusDrafted = "drafted"
 
 // draftEntryPayload builds the entry payload that keeps a message drafted. Unlike
-// entryPayload it always carries addressed, empty lists included: a draft with no
-// recipients yet is the normal case, and on an update an empty addressed is how
-// recipients are removed (HEY replaces the recipient set with what is sent).
+// entryPayload, a non-autodraft revision always carries addressed, empty lists
+// included: a draft with no recipients yet is the normal case, and on an update an
+// empty addressed is how recipients are removed (HEY replaces the recipient set with
+// what is sent). When Autodraft is true, nil To/CC/BCC slices omit addressed so
+// content-only autosaves preserve existing recipients; passing any non-nil slice
+// (including an empty slice) sends addressed to replace or clear them.
 func draftEntryPayload(draft DraftContent) *generated.MessageEntryPayload {
 	entry := &generated.MessageEntryPayload{
-		Status:    entryStatusDrafted,
-		Addressed: &generated.MessageAddressed{Directly: draft.To, Copied: draft.CC, Blindcopied: draft.BCC},
+		Status: entryStatusDrafted,
+	}
+	if !draft.Autodraft || draft.To != nil || draft.CC != nil || draft.BCC != nil {
+		entry.Addressed = &generated.MessageAddressed{Directly: draft.To, Copied: draft.CC, Blindcopied: draft.BCC}
 	}
 	if draft.Schedule != nil {
 		entry.ScheduledDelivery = "true"
@@ -284,6 +299,47 @@ func draftEntryPayload(draft DraftContent) *generated.MessageEntryPayload {
 		entry.ScheduledDeliveryAtHour = strconv.Itoa(draft.Schedule.Hour)
 	}
 	return entry
+}
+
+// resolveDraftSenderID resolves acting_sender_id for a draft save. When Autodraft is
+// true and ActingSenderID is zero, it returns 0 so acting_sender_id is omitted from
+// the JSON payload and the draft's current sender is preserved.
+func (c *Client) resolveDraftSenderID(ctx context.Context, draft DraftContent) (int64, error) {
+	if draft.Autodraft && draft.ActingSenderID == 0 {
+		return 0, nil
+	}
+	return c.resolveActingSenderID(ctx, draft.ActingSenderID)
+}
+
+func messageRequestBody(senderID int64, draft DraftContent, entry *generated.MessageEntryPayload) generated.CreateMessageRequestContent {
+	return generated.CreateMessageRequestContent{
+		ActingSenderId: senderID,
+		Message:        generated.MessagePayload{Subject: draft.Subject, Content: draft.Content},
+		Entry:          entry,
+	}
+}
+
+// autodraftMessagePayload mirrors generated.CreateMessageRequestContent with an
+// omitempty acting_sender_id and autodraft flag so autosaves can omit the sender
+// and signal autodraft without changing the generated request schema.
+type autodraftMessagePayload struct {
+	ActingSenderID int64                          `json:"acting_sender_id,omitempty"`
+	Autodraft      string                         `json:"autodraft,omitempty"`
+	Entry          *generated.MessageEntryPayload `json:"entry,omitempty"`
+	Message        generated.MessagePayload       `json:"message"`
+}
+
+func marshalAutodraftMessageBody(body generated.CreateMessageRequestContent) (io.Reader, error) {
+	data, err := json.Marshal(autodraftMessagePayload{
+		ActingSenderID: body.ActingSenderId,
+		Autodraft:      "true",
+		Entry:          body.Entry,
+		Message:        body.Message,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return bytes.NewReader(data), nil
 }
 
 // draftEntryIDFromLocation reads the draft's entry id out of the Location header a
@@ -320,18 +376,26 @@ func (s *MessagesService) CreateDraft(ctx context.Context, draft DraftContent) (
 	}
 
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		senderID, serr := s.client.resolveActingSenderID(ctx, draft.ActingSenderID)
+		senderID, serr := s.client.resolveDraftSenderID(ctx, draft)
 		if serr != nil {
 			return serr
 		}
 
-		body := generated.CreateMessageRequestContent{
-			ActingSenderId: senderID,
-			Message:        generated.MessagePayload{Subject: draft.Subject, Content: draft.Content},
-			Entry:          draftEntryPayload(draft),
-		}
+		body := messageRequestBody(senderID, draft, draftEntryPayload(draft))
 
-		resp, rerr := s.client.genClient().CreateMessageWithResponse(ctx, body)
+		var (
+			resp *generated.CreateMessageResponse
+			rerr error
+		)
+		if draft.Autodraft {
+			reader, merr := marshalAutodraftMessageBody(body)
+			if merr != nil {
+				return merr
+			}
+			resp, rerr = s.client.genClient().CreateMessageWithBodyWithResponse(ctx, "application/json", reader)
+		} else {
+			resp, rerr = s.client.genClient().CreateMessageWithResponse(ctx, body)
+		}
 		if rerr != nil {
 			return rerr
 		}
@@ -367,20 +431,28 @@ func (s *MessagesService) UpdateDraft(ctx context.Context, entryID int64, draft 
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		senderID, serr := s.client.resolveActingSenderID(ctx, draft.ActingSenderID)
+		senderID, serr := s.client.resolveDraftSenderID(ctx, draft)
 		if serr != nil {
 			return serr
 		}
 
-		body := generated.CreateMessageRequestContent{
-			ActingSenderId: senderID,
-			Message:        generated.MessagePayload{Subject: draft.Subject, Content: draft.Content},
-			Entry:          draftEntryPayload(draft),
-		}
+		body := messageRequestBody(senderID, draft, draftEntryPayload(draft))
 
 		// The raw request, so a redirect is the answer rather than a page read in its place:
 		// followed, one to the thread of a message sent and since trashed reads as a 200.
-		resp, rerr := s.client.genClient().UpdateMessage(contextWithRedirectAsAnswer(ctx), entryID, body)
+		var (
+			resp *http.Response
+			rerr error
+		)
+		if draft.Autodraft {
+			reader, merr := marshalAutodraftMessageBody(body)
+			if merr != nil {
+				return merr
+			}
+			resp, rerr = s.client.genClient().UpdateMessageWithBody(contextWithRedirectAsAnswer(ctx), entryID, "application/json", reader)
+		} else {
+			resp, rerr = s.client.genClient().UpdateMessage(contextWithRedirectAsAnswer(ctx), entryID, body)
+		}
 		if rerr != nil {
 			return rerr
 		}
@@ -444,11 +516,11 @@ func (s *MessagesService) SendDraft(ctx context.Context, entryID int64, draft Dr
 			return serr
 		}
 
-		body := generated.CreateMessageRequestContent{
-			ActingSenderId: senderID,
-			Message:        generated.MessagePayload{Subject: draft.Subject, Content: draft.Content},
-			Entry:          entryPayload(draft.To, draft.CC, draft.BCC),
+		entry := entryPayload(draft.To, draft.CC, draft.BCC)
+		if draft.Schedule != nil {
+			entry = draftEntryPayload(draft)
 		}
+		body := messageRequestBody(senderID, draft, entry)
 
 		// The raw request, so a redirect is the answer rather than a page read in its place:
 		// followed, one to the thread of a message sent and since trashed reads as a send.
@@ -468,6 +540,10 @@ func (s *MessagesService) SendDraft(ctx context.Context, entryID int64, draft Dr
 		// A 422 answers with HEY's reasons (CheckResponse).
 		if cerr := CheckResponse(resp); cerr != nil {
 			return cerr
+		}
+		if draft.Schedule != nil && resp.StatusCode == http.StatusNoContent {
+			sent = &generated.SentMessage{Id: entryID}
+			return nil
 		}
 		sent, rerr = readSentMessage(resp)
 		return rerr

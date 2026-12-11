@@ -37,6 +37,13 @@ public final class EntriesService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
+    /// Trashed drafts can be restored.
+    public func deleteAllDrafts() async throws {
+        let operation = try client.operation(Routes.deleteAllDrafts, [])
+        return try await client.sendVoid(operation)
+    }
+
     /// Trash a draft (Entries::DraftsController#destroy). The id is the draft's entry id,
     /// as ListDrafts reports it.
     ///

@@ -675,6 +675,25 @@ public enum Routes {
         noRedirect: true
     )
 
+    /// `DELETE /entries/drafts/all.json`
+    public static let deleteAllDrafts = Route(
+        id: "DeleteAllDrafts",
+        service: "Entries",
+        method: .delete,
+        path: "/entries/drafts/all.json",
+        pattern: "/entries/drafts/all",
+        resource: "Entries",
+        resourceType: "entry",
+        params: [],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `DELETE /boxes/{boxId}/designations/{designationId}`
     public static let deleteBoxDesignation = Route(
         id: "DeleteBoxDesignation",
@@ -4073,6 +4092,7 @@ public enum Routes {
         createWorkflow,
         createWorkflowStage,
         createWorkflowStaging,
+        deleteAllDrafts,
         deleteBoxDesignation,
         deleteBoxGroup,
         deleteCalendarEvent,
