@@ -50,12 +50,42 @@ normalize() {
   echo "$method $path"
 }
 
-# Build a lookup set from route-snapshot.json
+# Build a lookup set and parameterized list from route-snapshot.json
 declare -A snapshot_set
+snapshot_param_keys=()
 while IFS=$'\t' read -r method path; do
   key=$(normalize "$method" "$path")
   snapshot_set["$key"]=1
+  if [[ "$key" == *"{_}"* ]]; then
+    snapshot_param_keys+=("$key")
+  fi
 done < <(jq -r '.[] | [.method, .path] | @tsv' "$SNAPSHOT_FILE")
+
+matches_parameterized() {
+  local target="$1"
+  local t_method="${target%% *}"
+  local t_path="${target#* }"
+  IFS='/' read -r -a t_segs <<< "$t_path"
+
+  for skey in "${snapshot_param_keys[@]}"; do
+    local s_method="${skey%% *}"
+    [ "$s_method" != "$t_method" ] && continue
+    local s_path="${skey#* }"
+    IFS='/' read -r -a s_segs <<< "$s_path"
+    [ "${#s_segs[@]}" -ne "${#t_segs[@]}" ] && continue
+    local ok=1
+    for i in "${!s_segs[@]}"; do
+      if [ "${s_segs[$i]}" != "{_}" ] && [ "${s_segs[$i]}" != "${t_segs[$i]}" ]; then
+        ok=0
+        break
+      fi
+    done
+    if [ "$ok" -eq 1 ]; then
+      return 0
+    fi
+  done
+  return 1
+}
 
 missing=0
 total=0
@@ -63,7 +93,7 @@ total=0
 while IFS=$'\t' read -r method path opId; do
   total=$((total + 1))
   key=$(normalize "$method" "$path")
-  if [ -z "${snapshot_set[$key]+x}" ]; then
+  if [ -z "${snapshot_set[$key]+x}" ] && ! matches_parameterized "$key"; then
     echo "MISSING: $method $path ($opId)"
     missing=$((missing + 1))
   fi

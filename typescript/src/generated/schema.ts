@@ -1251,6 +1251,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entries/drafts/all.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * @description Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
+         *     Trashed drafts can be restored.
+         */
+        delete: operations["DeleteAllDrafts"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entries/drafts/{entryId}": {
         parameters: {
             query?: never;
@@ -3982,6 +4002,12 @@ export interface components {
              * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
              */
             scheduled_delivery_at?: string;
+            /** Format: int64 */
+            topic_id?: number | bigint;
+            is_reply?: boolean;
+            /** Format: int64 */
+            replied_entry_id?: number | bigint;
+            sender?: components["schemas"]["Contact"];
         };
         /** @description Entry — a message entry within a topic */
         Entry: {
@@ -4381,6 +4407,10 @@ export interface components {
             scheduled_delivery_at?: string;
             posting?: components["schemas"]["MessagePostingContext"];
             addressed_sender?: components["schemas"]["AddressedSender"];
+            /** Format: int64 */
+            topic_id?: number | bigint;
+            /** Format: int64 */
+            replied_entry_id?: number | bigint;
         };
         MessageEntryPayload: {
             addressed?: components["schemas"]["MessageAddressed"];
@@ -10458,6 +10488,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ListDraftsResponseContent"];
                 };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeleteAllDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteAllDrafts 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description UnauthorizedError 401 response */
             401: {

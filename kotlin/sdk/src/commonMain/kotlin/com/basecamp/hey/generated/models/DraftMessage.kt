@@ -38,4 +38,11 @@ data class DraftMessage(
      */
     @SerialName("scheduled_delivery_at")
     val scheduledDeliveryAt: Instant? = null,
+    @SerialName("topic_id")
+    val topicId: Long? = null,
+    @SerialName("is_reply")
+    val isReply: Boolean? = null,
+    @SerialName("replied_entry_id")
+    val repliedEntryId: Long? = null,
+    val sender: Contact? = null,
 )

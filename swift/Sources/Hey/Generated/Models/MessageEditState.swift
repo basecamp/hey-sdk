@@ -22,6 +22,8 @@ public struct MessageEditState: Codable, Sendable, Equatable {
     public var scheduledDeliveryAt: Date?
     public var posting: MessagePostingContext?
     public var addressedSender: AddressedSender?
+    public var topicId: Int?
+    public var repliedEntryId: Int?
 
     public init(
         id: Int,
@@ -37,7 +39,9 @@ public struct MessageEditState: Codable, Sendable, Equatable {
         showAddressedSelector: Bool? = nil,
         scheduledDeliveryAt: Date? = nil,
         posting: MessagePostingContext? = nil,
-        addressedSender: AddressedSender? = nil
+        addressedSender: AddressedSender? = nil,
+        topicId: Int? = nil,
+        repliedEntryId: Int? = nil
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -53,6 +57,8 @@ public struct MessageEditState: Codable, Sendable, Equatable {
         self.scheduledDeliveryAt = scheduledDeliveryAt
         self.posting = posting
         self.addressedSender = addressedSender
+        self.topicId = topicId
+        self.repliedEntryId = repliedEntryId
     }
 
     enum CodingKeys: String, CodingKey {
@@ -70,6 +76,8 @@ public struct MessageEditState: Codable, Sendable, Equatable {
         case scheduledDeliveryAt = "scheduled_delivery_at"
         case posting
         case addressedSender = "addressed_sender"
+        case topicId = "topic_id"
+        case repliedEntryId = "replied_entry_id"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -88,6 +96,8 @@ public struct MessageEditState: Codable, Sendable, Equatable {
         self.scheduledDeliveryAt = try container.decodeWireInstantIfPresent(forKey: .scheduledDeliveryAt)
         self.posting = try container.decodeIfPresent(MessagePostingContext.self, forKey: .posting)
         self.addressedSender = try container.decodeIfPresent(AddressedSender.self, forKey: .addressedSender)
+        self.topicId = try container.decodeIfPresent(Int.self, forKey: .topicId)
+        self.repliedEntryId = try container.decodeIfPresent(Int.self, forKey: .repliedEntryId)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -106,5 +116,7 @@ public struct MessageEditState: Codable, Sendable, Equatable {
         try container.encodeWireInstantIfPresent(self.scheduledDeliveryAt, forKey: .scheduledDeliveryAt)
         try container.encodeIfPresent(self.posting, forKey: .posting)
         try container.encodeIfPresent(self.addressedSender, forKey: .addressedSender)
+        try container.encodeIfPresent(self.topicId, forKey: .topicId)
+        try container.encodeIfPresent(self.repliedEntryId, forKey: .repliedEntryId)
     }
 }

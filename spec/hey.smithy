@@ -215,6 +215,7 @@ service HEY {
         // Entries (2 MVP)
         ListDrafts
         DeleteDraft
+        DeleteAllDrafts
         CreateReply
         NewEntryReply
 
@@ -1068,6 +1069,10 @@ structure DraftMessage {
     edit_url: String
     addressed_contacts: ContactList
     scheduled_delivery_at: DateTime
+    topic_id: Long
+    is_reply: Boolean
+    replied_entry_id: Long
+    sender: Contact
 }
 
 list DraftMessageList {
@@ -3312,6 +3317,8 @@ structure MessageEditState {
     scheduled_delivery_at: DateTime
     posting: MessagePostingContext
     addressed_sender: AddressedSender
+    topic_id: Long
+    replied_entry_id: Long
 }
 
 // =============================================================================
@@ -3460,6 +3467,19 @@ structure DeleteDraftInput {
     @httpLabel
     @required
     entryId: Long
+}
+
+/// Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
+/// Trashed drafts can be restored.
+@idempotent
+@http(method: "DELETE", uri: "/entries/drafts/all.json")
+@tags(["Entries"])
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DeleteAllDrafts {
+    errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
 }
 
 /// Reply to an entry. A delivered reply answers the sent message; one saved as a draft

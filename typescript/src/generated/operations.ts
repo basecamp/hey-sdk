@@ -2229,6 +2229,24 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "DeleteAllDrafts": {
+    "method": "DELETE",
+    "path": "/entries/drafts/all.json",
+    "parameters": [],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "DeleteDraft": {
     "method": "DELETE",
     "path": "/entries/drafts/{entryId}",
@@ -5506,6 +5524,12 @@ export class GeneratedOperations {
   /** List draft messages */
   listDrafts(input: OperationInput<"ListDrafts"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListDrafts">> {
     return this.transport.execute("ListDrafts", input, options);
+  }
+
+  /** Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
+   * Trashed drafts can be restored. */
+  deleteAllDrafts(input: OperationInput<"DeleteAllDrafts"> = {}, options?: RequestOptions): Promise<OperationResponse<"DeleteAllDrafts">> {
+    return this.transport.execute("DeleteAllDrafts", input, options);
   }
 
   /** Trash a draft (Entries::DraftsController#destroy). The id is the draft's entry id,

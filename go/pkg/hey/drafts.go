@@ -1,6 +1,14 @@
 package hey
 
-import "github.com/basecamp/hey-sdk/go/pkg/generated"
+import (
+	"html"
+	"strconv"
+	"strings"
+
+	nethtml "golang.org/x/net/html"
+
+	"github.com/basecamp/hey-sdk/go/pkg/generated"
+)
 
 // DraftSentAs answers the contact a saved draft sends as, the way HEY reckons it
 // (Entry#sent_as): its sender, else its creator. HEY names a sender only when it
@@ -75,4 +83,199 @@ func contactAddresses(contacts []generated.Contact) []string {
 		}
 	}
 	return addresses
+}
+
+const actionTextAttachmentTag = "action-text-attachment"
+
+// DraftAttachment holds structured metadata extracted from an embedded
+// <action-text-attachment> element in ActionText / Trix HTML content.
+type DraftAttachment struct {
+	RawHTML     string `json:"raw_html"`
+	SGID        string `json:"sgid,omitempty"`
+	Filename    string `json:"filename,omitempty"`
+	ContentType string `json:"content_type,omitempty"`
+	ByteSize    int64  `json:"byte_size,omitempty"`
+}
+
+// ExtractDraftAttachments extracts all <action-text-attachment ...> elements from
+// Trix / ActionText HTML content and returns the remaining HTML with those elements
+// removed alongside structured attachment metadata.
+func ExtractDraftAttachments(content string) (string, []DraftAttachment) {
+	if content == "" {
+		return "", nil
+	}
+	z := nethtml.NewTokenizer(strings.NewReader(content))
+	var (
+		out         strings.Builder
+		attachments []DraftAttachment
+	)
+	for {
+		tt := z.Next()
+		if tt == nethtml.ErrorToken {
+			if raw := z.Raw(); len(raw) > 0 {
+				out.Write(raw)
+			}
+			break
+		}
+		if tt == nethtml.StartTagToken || tt == nethtml.SelfClosingTagToken {
+			raw := string(z.Raw())
+			name, hasAttr := z.TagName()
+			if string(name) == actionTextAttachmentTag {
+				attrs := make(map[string]string)
+				for hasAttr {
+					var k, v []byte
+					k, v, hasAttr = z.TagAttr()
+					if key := string(k); key != "" {
+						attrs[key] = string(v)
+					}
+				}
+				elemHTML := raw
+				var unclosedTail strings.Builder
+				if tt == nethtml.StartTagToken {
+					depth := 1
+					var inner strings.Builder
+					for depth > 0 {
+						nt := z.Next()
+						if nt == nethtml.ErrorToken {
+							if tail := z.Raw(); len(tail) > 0 {
+								inner.Write(tail)
+							}
+							break
+						}
+						inner.Write(z.Raw())
+						switch nt {
+						case nethtml.StartTagToken:
+							nname, _ := z.TagName()
+							if string(nname) == actionTextAttachmentTag {
+								depth++
+							}
+						case nethtml.EndTagToken:
+							nname, _ := z.TagName()
+							if string(nname) == actionTextAttachmentTag {
+								depth--
+							}
+						default:
+						}
+					}
+					if depth == 0 {
+						elemHTML += inner.String()
+					} else {
+						unclosedTail.WriteString(inner.String())
+					}
+				}
+
+				var byteSize int64
+				if rawSize, ok := attrs["filesize"]; ok {
+					if parsed, err := strconv.ParseInt(strings.TrimSpace(rawSize), 10, 64); err == nil {
+						byteSize = parsed
+					}
+				} else if rawSize, ok := attrs["byte-size"]; ok {
+					if parsed, err := strconv.ParseInt(strings.TrimSpace(rawSize), 10, 64); err == nil {
+						byteSize = parsed
+					}
+				}
+
+				attachments = append(attachments, DraftAttachment{
+					RawHTML:     elemHTML,
+					SGID:        attrs["sgid"],
+					Filename:    attrs["filename"],
+					ContentType: attrs["content-type"],
+					ByteSize:    byteSize,
+				})
+				if unclosedTail.Len() > 0 {
+					out.WriteString(unclosedTail.String())
+				}
+				continue
+			}
+			out.WriteString(raw)
+			continue
+		}
+		out.Write(z.Raw())
+	}
+	if len(attachments) == 0 {
+		return content, nil
+	}
+	return out.String(), attachments
+}
+
+// StripDraftAttachments removes all <action-text-attachment ...> elements from
+// Trix / ActionText HTML content while leaving the rest of the HTML intact.
+func StripDraftAttachments(content string) string {
+	stripped, _ := ExtractDraftAttachments(content)
+	return stripped
+}
+
+// BuildAttachmentTag returns an ActionText attachment tag for a completed direct
+// upload. Returns empty string when upload is nil or has an empty AttachableSgid.
+func BuildAttachmentTag(upload *generated.DirectUpload) string {
+	if upload == nil || upload.AttachableSgid == "" {
+		return ""
+	}
+	return `<action-text-attachment sgid="` + html.EscapeString(upload.AttachableSgid) + `"></action-text-attachment>`
+}
+
+// AppendAttachmentTags appends non-empty <action-text-attachment> HTML tags to content.
+func AppendAttachmentTags(content string, tags ...string) string {
+	var extra strings.Builder
+	for _, tag := range tags {
+		if tag != "" {
+			extra.WriteString(tag)
+		}
+	}
+	if extra.Len() == 0 {
+		return content
+	}
+	return content + extra.String()
+}
+
+// AppendAttachments builds ActionText attachment tags for each non-nil direct upload
+// and appends them to content.
+func AppendAttachments(content string, uploads ...*generated.DirectUpload) string {
+	if len(uploads) == 0 {
+		return content
+	}
+	tags := make([]string, 0, len(uploads))
+	for _, upload := range uploads {
+		if tag := BuildAttachmentTag(upload); tag != "" {
+			tags = append(tags, tag)
+		}
+	}
+	return AppendAttachmentTags(content, tags...)
+}
+
+// PreserveAttachmentTags re-appends previously extracted attachment tags whose SGID
+// (or raw HTML when no SGID is set) is missing from content.
+func PreserveAttachmentTags(content string, attachments []DraftAttachment) string {
+	if len(attachments) == 0 {
+		return content
+	}
+	_, existing := ExtractDraftAttachments(content)
+	seenSGIDs := make(map[string]struct{}, len(existing))
+	seenRaw := make(map[string]struct{}, len(existing))
+	for _, att := range existing {
+		if att.SGID != "" {
+			seenSGIDs[att.SGID] = struct{}{}
+		}
+		seenRaw[att.RawHTML] = struct{}{}
+	}
+
+	var missing []string
+	for _, att := range attachments {
+		if att.RawHTML == "" {
+			continue
+		}
+		if att.SGID != "" {
+			if _, ok := seenSGIDs[att.SGID]; ok {
+				continue
+			}
+			seenSGIDs[att.SGID] = struct{}{}
+		} else {
+			if _, ok := seenRaw[att.RawHTML]; ok {
+				continue
+			}
+		}
+		seenRaw[att.RawHTML] = struct{}{}
+		missing = append(missing, att.RawHTML)
+	}
+	return AppendAttachmentTags(content, missing...)
 }

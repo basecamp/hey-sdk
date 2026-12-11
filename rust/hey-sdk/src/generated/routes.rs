@@ -870,6 +870,30 @@ pub static CREATE_WORKFLOW_STAGING: Route = Route {
     },
 };
 
+pub static DELETE_ALL_DRAFTS: Route = Route {
+    id: "DeleteAllDrafts",
+    service: "Entries",
+    method: Method::DELETE,
+    path: "/entries/drafts/all.json",
+    pattern: "/entries/drafts/all",
+    resource: "Entries",
+    resource_type: "entry",
+    params: &[],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static DELETE_BOX_DESIGNATION: Route = Route {
     id: "DeleteBoxDesignation",
     service: "Designations",
@@ -5393,6 +5417,7 @@ pub static ROUTES: &[&Route] = &[
     &CREATE_WORKFLOW,
     &CREATE_WORKFLOW_STAGE,
     &CREATE_WORKFLOW_STAGING,
+    &DELETE_ALL_DRAFTS,
     &DELETE_BOX_DESIGNATION,
     &DELETE_BOX_GROUP,
     &DELETE_CALENDAR_EVENT,

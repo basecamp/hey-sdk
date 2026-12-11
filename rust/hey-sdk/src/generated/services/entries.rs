@@ -54,6 +54,13 @@ impl<'a> Entries<'a> {
         self.client.send(operation).await
     }
 
+    /// Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
+    /// Trashed drafts can be restored.
+    pub async fn delete_all_drafts(&self) -> Result<(), Error> {
+        let operation = self.client.operation(&routes::DELETE_ALL_DRAFTS, &[]);
+        self.client.send_unit(operation).await
+    }
+
     /// Trash a draft (Entries::DraftsController#destroy). The id is the draft's entry id,
     /// as ListDrafts reports it.
     pub async fn delete_draft(&self, entry_id: i64) -> Result<(), Error> {

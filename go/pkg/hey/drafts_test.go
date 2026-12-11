@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -621,4 +622,399 @@ func TestUpdateDraftFromEditKeepsTheCreatorsIdentity(t *testing.T) {
 	if err := client.Messages().UpdateDraft(context.Background(), 12345, DraftContentFromEdit(edit)); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestEntriesService_DeleteAllDrafts(t *testing.T) {
+	var called int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete || r.URL.Path != "/entries/drafts/all.json" {
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		called++
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"})
+	if err := client.Entries().DeleteAllDrafts(context.Background()); err != nil {
+		t.Fatalf("DeleteAllDrafts: %v", err)
+	}
+	if called != 1 {
+		t.Fatalf("called = %d, want 1", called)
+	}
+}
+
+func TestDraftContent_AutodraftFlag(t *testing.T) {
+	client := newDraftTestClient(t, map[string]draftTestRoute{
+		"/messages.json": {
+			method:   "POST",
+			status:   204,
+			location: "https://app.hey.com/messages/555",
+			validate: func(t *testing.T, body map[string]any) {
+				if body["autodraft"] != "true" {
+					t.Errorf("CreateDraft autodraft = %v, want %q", body["autodraft"], "true")
+				}
+			},
+		},
+		"/messages/555.json": {
+			method:   "PUT",
+			status:   204,
+			location: "https://app.hey.com/messages/555",
+			validate: func(t *testing.T, body map[string]any) {
+				if body["autodraft"] != "true" {
+					t.Errorf("UpdateDraft autodraft = %v, want %q", body["autodraft"], "true")
+				}
+			},
+		},
+		"/entries/99/replies.json": {
+			method:   "POST",
+			status:   204,
+			location: "https://app.hey.com/messages/556",
+			validate: func(t *testing.T, body map[string]any) {
+				if body["autodraft"] != "true" {
+					t.Errorf("CreateReplyDraftWithOptions autodraft = %v, want %q", body["autodraft"], "true")
+				}
+			},
+		},
+	})
+
+	draft := DraftContent{
+		Subject:        "Draft with attachments",
+		Content:        "<div>Body</div>",
+		ActingSenderID: 999999,
+		Autodraft:      true,
+	}
+	id, err := client.Messages().CreateDraft(context.Background(), draft)
+	if err != nil || id != 555 {
+		t.Fatalf("CreateDraft = (%d, %v), want (555, nil)", id, err)
+	}
+	if err := client.Messages().UpdateDraft(context.Background(), 555, draft); err != nil {
+		t.Fatalf("UpdateDraft: %v", err)
+	}
+	replyID, err := client.Entries().CreateReplyDraftWithOptions(context.Background(), 99, draft)
+	if err != nil || replyID != 556 {
+		t.Fatalf("CreateReplyDraftWithOptions = (%d, %v), want (556, nil)", replyID, err)
+	}
+
+	plainClient := newDraftTestClient(t, map[string]draftTestRoute{
+		"/messages.json": {
+			method:   "POST",
+			status:   204,
+			location: "https://app.hey.com/messages/557",
+			validate: func(t *testing.T, body map[string]any) {
+				if _, ok := body["autodraft"]; ok {
+					t.Errorf("expected autodraft omitted when false, got %v", body["autodraft"])
+				}
+			},
+		},
+	})
+	if _, err := plainClient.Messages().CreateDraft(context.Background(), DraftContent{
+		Subject:        "Manual save",
+		Content:        "<div>Body</div>",
+		ActingSenderID: 999999,
+	}); err != nil {
+		t.Fatalf("CreateDraft without autodraft: %v", err)
+	}
+}
+
+func TestEntriesService_CreateReplyDraftWithOptions_Schedule(t *testing.T) {
+	client := newDraftTestClient(t, map[string]draftTestRoute{
+		"/entries/42/replies.json": {
+			method:   "POST",
+			status:   204,
+			location: "https://app.hey.com/messages/777",
+			validate: func(t *testing.T, body map[string]any) {
+				entry := body["entry"].(map[string]any)
+				if entry["status"] != "drafted" {
+					t.Errorf("status = %v, want drafted", entry["status"])
+				}
+				if entry["scheduled_delivery"] != "true" {
+					t.Errorf("scheduled_delivery = %v, want true", entry["scheduled_delivery"])
+				}
+				if entry["scheduled_delivery_at_date"] != "2026-12-20" || entry["scheduled_delivery_at_hour"] != "9" {
+					t.Errorf("schedule = %v %v, want 2026-12-20 9", entry["scheduled_delivery_at_date"], entry["scheduled_delivery_at_hour"])
+				}
+			},
+		},
+	})
+
+	id, err := client.Entries().CreateReplyDraftWithOptions(context.Background(), 42, DraftContent{
+		Subject:        "Re: Thread",
+		Content:        "<div>Reply</div>",
+		To:             []string{"jane@example.com"},
+		ActingSenderID: 999999,
+		Schedule:       &DraftSchedule{Date: "2026-12-20", Hour: 9},
+	})
+	if err != nil {
+		t.Fatalf("CreateReplyDraftWithOptions: %v", err)
+	}
+	if id != 777 {
+		t.Fatalf("reply draft id = %d, want 777", id)
+	}
+}
+
+func TestMessagesService_SendDraft_WithSchedule(t *testing.T) {
+	client := newDraftTestClient(t, map[string]draftTestRoute{
+		"/messages/12345.json": {
+			method: "PUT",
+			status: 204,
+			validate: func(t *testing.T, body map[string]any) {
+				entry := body["entry"].(map[string]any)
+				if entry["status"] != "drafted" {
+					t.Errorf("status = %v, want drafted", entry["status"])
+				}
+				if entry["scheduled_delivery"] != "true" {
+					t.Errorf("scheduled_delivery = %v, want true", entry["scheduled_delivery"])
+				}
+				if entry["scheduled_delivery_at_date"] != "2026-12-21" || entry["scheduled_delivery_at_hour"] != "15" {
+					t.Errorf("schedule = %v %v, want 2026-12-21 15", entry["scheduled_delivery_at_date"], entry["scheduled_delivery_at_hour"])
+				}
+			},
+		},
+	})
+
+	sent, err := client.Messages().SendDraft(context.Background(), 12345, DraftContent{
+		Subject:        "Scheduled",
+		Content:        "<div>Later</div>",
+		To:             []string{"jane@example.com"},
+		ActingSenderID: 999999,
+		Schedule:       &DraftSchedule{Date: "2026-12-21", Hour: 15},
+	})
+	if err != nil {
+		t.Fatalf("SendDraft with schedule: %v", err)
+	}
+	if sent == nil || sent.Id != 12345 {
+		t.Fatalf("sent = %+v, want Id 12345", sent)
+	}
+}
+
+func TestDraftMessageAndEditStateOptionalFields(t *testing.T) {
+	var withExtras generated.DraftMessage
+	if err := json.Unmarshal([]byte(`{
+		"id": 10,
+		"topic_id": 200,
+		"is_reply": true,
+		"replied_entry_id": 9,
+		"sender": {"id": 33, "email_address": "support@example.com", "name": "Support"},
+		"subject": "Re: Help"
+	}`), &withExtras); err != nil {
+		t.Fatal(err)
+	}
+	if withExtras.TopicId != 200 {
+		t.Errorf("TopicId = %v, want 200", withExtras.TopicId)
+	}
+	if !withExtras.IsReply {
+		t.Errorf("IsReply = %v, want true", withExtras.IsReply)
+	}
+	if withExtras.RepliedEntryId != 9 {
+		t.Errorf("RepliedEntryId = %v, want 9", withExtras.RepliedEntryId)
+	}
+	if withExtras.Sender.Id != 33 || withExtras.Sender.EmailAddress != "support@example.com" {
+		t.Errorf("Sender = %+v, want support@example.com", withExtras.Sender)
+	}
+
+	var legacyDraft generated.DraftMessage
+	if err := json.Unmarshal([]byte(`{"id": 11, "subject": "Legacy"}`), &legacyDraft); err != nil {
+		t.Fatal(err)
+	}
+	if legacyDraft.TopicId != 0 || legacyDraft.IsReply || legacyDraft.RepliedEntryId != 0 || legacyDraft.Sender.Id != 0 {
+		t.Errorf("expected zero optional fields on legacy draft, got %+v", legacyDraft)
+	}
+
+	var edit generated.MessageEditState
+	if err := json.Unmarshal([]byte(`{
+		"id": 10,
+		"topic_id": 200,
+		"replied_entry_id": 9,
+		"is_reply": true,
+		"subject": "Re: Help"
+	}`), &edit); err != nil {
+		t.Fatal(err)
+	}
+	if edit.TopicId != 200 || edit.RepliedEntryId != 9 {
+		t.Errorf("MessageEditState topic_id/replied_entry_id = (%v, %v), want (200, 9)", edit.TopicId, edit.RepliedEntryId)
+	}
+
+	var legacyEdit generated.MessageEditState
+	if err := json.Unmarshal([]byte(`{"id": 11, "subject": "Legacy"}`), &legacyEdit); err != nil {
+		t.Fatal(err)
+	}
+	if legacyEdit.TopicId != 0 || legacyEdit.RepliedEntryId != 0 {
+		t.Errorf("expected zero optional fields on legacy edit state, got (%v, %v)", legacyEdit.TopicId, legacyEdit.RepliedEntryId)
+	}
+}
+
+func TestExtractAndBuildDraftAttachments(t *testing.T) {
+	rawHTML := `<div>Hello world</div>` +
+		`<action-text-attachment sgid="sgid-1" filename="Q&amp;A &gt; 2026.pdf" content-type="application/pdf" filesize="4096"><figure class="attachment"></figure></action-text-attachment>` +
+		`<p>Middle text</p>` +
+		`<ACTION-TEXT-ATTACHMENT sgid='sgid-2' filename='photo.png' content-type='image/png' byte-size='1024' />` +
+		`<action-text-attachment content-type="image" url="https://example.com/inline.png"></action-text-attachment>`
+
+	stripped, attachments := ExtractDraftAttachments(rawHTML)
+	if want := "<div>Hello world</div><p>Middle text</p>"; stripped != want {
+		t.Errorf("stripped = %q, want %q", stripped, want)
+	}
+	if len(attachments) != 3 {
+		t.Fatalf("len(attachments) = %d, want 3", len(attachments))
+	}
+	if attachments[0].SGID != "sgid-1" || attachments[0].Filename != "Q&A > 2026.pdf" || attachments[0].ContentType != "application/pdf" || attachments[0].ByteSize != 4096 {
+		t.Errorf("attachments[0] = %+v", attachments[0])
+	}
+	if !strings.HasPrefix(attachments[0].RawHTML, `<action-text-attachment sgid="sgid-1"`) || !strings.HasSuffix(attachments[0].RawHTML, `</action-text-attachment>`) {
+		t.Errorf("attachments[0].RawHTML = %q", attachments[0].RawHTML)
+	}
+	if attachments[1].SGID != "sgid-2" || attachments[1].Filename != "photo.png" || attachments[1].ContentType != "image/png" || attachments[1].ByteSize != 1024 {
+		t.Errorf("attachments[1] = %+v", attachments[1])
+	}
+	if attachments[2].SGID != "" || attachments[2].ContentType != "image" || attachments[2].ByteSize != 0 {
+		t.Errorf("attachments[2] = %+v", attachments[2])
+	}
+
+	if got := StripDraftAttachments(rawHTML); got != "<div>Hello world</div><p>Middle text</p>" {
+		t.Errorf("StripDraftAttachments = %q", got)
+	}
+	if got := StripDraftAttachments("<div>Plain</div>"); got != "<div>Plain</div>" {
+		t.Errorf("StripDraftAttachments on plain HTML = %q", got)
+	}
+
+	if got := BuildAttachmentTag(nil); got != "" {
+		t.Errorf("BuildAttachmentTag(nil) = %q, want empty", got)
+	}
+	if got := BuildAttachmentTag(&generated.DirectUpload{}); got != "" {
+		t.Errorf("BuildAttachmentTag(empty) = %q, want empty", got)
+	}
+	tag := BuildAttachmentTag(&generated.DirectUpload{AttachableSgid: `abc"123`})
+	if tag != `<action-text-attachment sgid="abc&#34;123"></action-text-attachment>` {
+		t.Errorf("BuildAttachmentTag = %q", tag)
+	}
+
+	appended := AppendAttachments("<div>Updated body</div>", &generated.DirectUpload{AttachableSgid: "new-sgid"}, nil)
+	if appended != `<div>Updated body</div><action-text-attachment sgid="new-sgid"></action-text-attachment>` {
+		t.Errorf("AppendAttachments = %q", appended)
+	}
+
+	// PreserveAttachmentTags keeps missing tags and avoids duplicating existing SGIDs.
+	preserved := PreserveAttachmentTags(`<p>Edited</p>`+attachments[0].RawHTML, attachments)
+	if preserved != `<p>Edited</p>`+attachments[0].RawHTML+attachments[1].RawHTML+attachments[2].RawHTML {
+		t.Errorf("PreserveAttachmentTags = %q", preserved)
+	}
+}
+
+func TestExtractDraftAttachments_HTMLAwareAndMalformedSlash(t *testing.T) {
+	// Stray slash in attribute list must not hang and must still parse following attributes.
+	malformed := `<div>Before</div><action-text-attachment / sgid="x" filename="a.txt"></action-text-attachment><div>After</div>`
+	stripped, atts := ExtractDraftAttachments(malformed)
+	if stripped != `<div>Before</div><div>After</div>` {
+		t.Errorf("malformed stripped = %q", stripped)
+	}
+	if len(atts) != 1 || atts[0].SGID != "x" || atts[0].Filename != "a.txt" {
+		t.Fatalf("malformed atts = %+v", atts)
+	}
+
+	// Tag-looking text inside quoted attributes and HTML comments must not be matched.
+	safe := `<div title='<action-text-attachment sgid="fake1"></action-text-attachment>'>text</div>` +
+		`<!-- <action-text-attachment sgid="fake2"></action-text-attachment> -->`
+	stripped, atts = ExtractDraftAttachments(safe)
+	if stripped != safe {
+		t.Errorf("safe HTML modified: got %q, want %q", stripped, safe)
+	}
+	if len(atts) != 0 {
+		t.Errorf("expected 0 attachments from attribute/comment text, got %+v", atts)
+	}
+}
+
+func TestDraftContent_AutodraftOmittedVsExplicitMetadata(t *testing.T) {
+	t.Run("content-only autodraft omits acting_sender_id and entry.addressed", func(t *testing.T) {
+		checkOmitted := func(t *testing.T, body map[string]any) {
+			t.Helper()
+			if body["autodraft"] != "true" {
+				t.Errorf("autodraft = %v, want true", body["autodraft"])
+			}
+			if _, ok := body["acting_sender_id"]; ok {
+				t.Errorf("expected acting_sender_id omitted, got %v", body["acting_sender_id"])
+			}
+			entry, _ := body["entry"].(map[string]any)
+			if entry == nil || entry["status"] != "drafted" {
+				t.Fatalf("entry = %v, want status drafted", body["entry"])
+			}
+			if _, ok := entry["addressed"]; ok {
+				t.Errorf("expected entry.addressed omitted, got %v", entry["addressed"])
+			}
+		}
+
+		client := newDraftTestClient(t, map[string]draftTestRoute{
+			"/messages.json": {
+				method: "POST", status: 204, location: "https://app.hey.com/messages/601",
+				validate: checkOmitted,
+			},
+			"/messages/601.json": {
+				method: "PUT", status: 204, location: "https://app.hey.com/messages/601",
+				validate: checkOmitted,
+			},
+			"/entries/99/replies.json": {
+				method: "POST", status: 204, location: "https://app.hey.com/messages/602",
+				validate: checkOmitted,
+			},
+		})
+
+		contentOnly := DraftContent{
+			Subject:   "Only content",
+			Content:   "<div>Updated body</div>",
+			Autodraft: true,
+		}
+		if _, err := client.Messages().CreateDraft(context.Background(), contentOnly); err != nil {
+			t.Fatalf("CreateDraft: %v", err)
+		}
+		if err := client.Messages().UpdateDraft(context.Background(), 601, contentOnly); err != nil {
+			t.Fatalf("UpdateDraft: %v", err)
+		}
+		if _, err := client.Entries().CreateReplyDraftWithOptions(context.Background(), 99, contentOnly); err != nil {
+			t.Fatalf("CreateReplyDraftWithOptions: %v", err)
+		}
+	})
+
+	t.Run("autodraft with explicit empty slice clears recipients and keeps explicit sender", func(t *testing.T) {
+		checkExplicit := func(t *testing.T, body map[string]any) {
+			t.Helper()
+			if body["acting_sender_id"] != float64(4242) {
+				t.Errorf("acting_sender_id = %v, want 4242", body["acting_sender_id"])
+			}
+			entry, _ := body["entry"].(map[string]any)
+			addressed, ok := entry["addressed"].(map[string]any)
+			if !ok {
+				t.Fatalf("expected entry.addressed to be present, got %v", entry["addressed"])
+			}
+			if len(addressed) != 0 {
+				t.Errorf("expected empty entry.addressed {}, got %v", addressed)
+			}
+		}
+
+		client := newDraftTestClient(t, map[string]draftTestRoute{
+			"/messages/601.json": {
+				method: "PUT", status: 204, location: "https://app.hey.com/messages/601",
+				validate: checkExplicit,
+			},
+			"/entries/99/replies.json": {
+				method: "POST", status: 204, location: "https://app.hey.com/messages/603",
+				validate: checkExplicit,
+			},
+		})
+
+		clearRecipients := DraftContent{
+			Subject:        "Clear recipients",
+			Content:        "<div>Body</div>",
+			To:             []string{},
+			ActingSenderID: 4242,
+			Autodraft:      true,
+		}
+		if err := client.Messages().UpdateDraft(context.Background(), 601, clearRecipients); err != nil {
+			t.Fatalf("UpdateDraft: %v", err)
+		}
+		if _, err := client.Entries().CreateReplyDraftWithOptions(context.Background(), 99, clearRecipients); err != nil {
+			t.Fatalf("CreateReplyDraftWithOptions: %v", err)
+		}
+	})
 }

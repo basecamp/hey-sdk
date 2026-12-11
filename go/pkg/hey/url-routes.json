@@ -712,6 +712,14 @@
       "params": {}
     },
     {
+      "pattern": "/entries/drafts/all",
+      "resource": "Entries",
+      "operations": {
+        "DELETE": "DeleteAllDrafts"
+      },
+      "params": {}
+    },
+    {
       "pattern": "/entries/drafts/{entryId}",
       "resource": "Entries",
       "operations": {
