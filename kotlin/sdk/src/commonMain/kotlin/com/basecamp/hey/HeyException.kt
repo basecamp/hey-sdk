@@ -88,13 +88,15 @@ sealed class HeyException(
      * enter sudo with `identity.createSudoSession` and make the call again. It is a
      * [Forbidden], with that code, so a caller that treats every refusal alike still does. The
      * Rust, TypeScript and Swift SDKs report the same code for it; Go reports its own
-     * `sudo_required`.
+     * `sudo_required`. An `error_description` HEY sends with it joins the message, as it does
+     * for every other status.
      */
     class SudoRequired(
+        message: String = "sudo required",
         hint: String? = SUDO_REQUIRED,
         requestId: String? = null,
         body: ByteArray? = null,
-    ) : Forbidden("sudo required", hint, requestId, body)
+    ) : Forbidden(message, hint, requestId, body)
 
     /** Not found error (404). */
     class NotFound(
@@ -281,7 +283,7 @@ sealed class HeyException(
             return when (status) {
                 401 -> Auth(said("authentication required"), hint = message, requestId = requestId, body = stored)
                 403 -> if (sudo) {
-                    SudoRequired(requestId = requestId, body = stored)
+                    SudoRequired(said("sudo required"), requestId = requestId, body = stored)
                 } else if (method == Method.GET) {
                     Forbidden(said("access denied"), hint = message, requestId = requestId, body = stored)
                 } else {

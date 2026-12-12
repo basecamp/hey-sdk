@@ -233,6 +233,11 @@ class ErrorMappingTest {
             assertEquals(false, sudo.retryable)
             assertEquals(HeyException.SUDO_REQUIRED, sudo.hint)
             assertTrue(sudo.bodyText()!!.contains("sudo_url"), "the body is kept for a caller that wants sudo_url")
+            assertEquals("sudo required", sudo.message)
+            val described = map(403, """{"error":"sudo_required","error_description":"Re-enter your password."}""", method)
+            assertIs<HeyException.SudoRequired>(described, "$method, with a description")
+            assertEquals("sudo required: Re-enter your password.", described.message, "HEY's description reaches the message")
+            assertEquals(HeyException.SUDO_REQUIRED, described.hint, "and the hint still names the refusal")
         }
         val owner = map(403, """{"error":"Forbidden"}""")
         assertIs<HeyException.Forbidden>(owner)
