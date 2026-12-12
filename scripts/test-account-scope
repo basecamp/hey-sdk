@@ -112,14 +112,16 @@ $expanded || fail "the Go input needs an expanded document"
 jq '.paths["/legacy.json"] = {"get": {"operationId": "ListLegacy",
       "parameters": [{"name": "filtered_account_id", "in": "query", "schema": {"type": "integer", "format": "int64"}}]}}' \
     "$WORK/expanded.json" > "$WORK/go-in.json"
-jq -n '{operations: {ListBoxes: {readonly: true}, UpdateBox: {}, GetIdentity: {readonly: true}, CreateToken: {}, ListLegacy: {readonly: true}}}' \
+jq -n '{token_scope: {summary: "OAuth scope: `read`."}} as $read
+       | {operations: {ListBoxes: ({readonly: true} + $read), UpdateBox: $read, GetIdentity: ({readonly: true} + $read),
+                       CreateToken: {unsigned: true}, ListLegacy: ({readonly: true} + $read)}}' \
     > "$WORK/behavior.json"
 if ! $expanded; then
     :
 elif ! "$MERGE" "$WORK/go-in.json" "$WORK/behavior.json" "$WORK/go-out.json" 2> "$WORK/merge.err"; then
     fail "merge-behavior-model refused the expanded document: $(cat "$WORK/merge.err")"
 else
-    [[ $(jq -S 'del(.paths[][]["x-go-idempotent"])' "$WORK/go-out.json") == "$(jq -S "$strip" "$WORK/go-in.json")" ]] \
+    [[ $(jq -S 'del(.paths[][]["x-go-idempotent", "x-go-token-scope"])' "$WORK/go-out.json") == "$(jq -S "$strip" "$WORK/go-in.json")" ]] \
         && ok "only the marked parameters are gone, and the lists they leave empty" \
         || fail "the Go input differs from the document without its marked parameters"
     jq -e '.paths["/legacy.json"].get.parameters | map(.name) == ["filtered_account_id"]' "$WORK/go-out.json" > /dev/null \

@@ -35,8 +35,41 @@ export interface Spec {
   paths: Record<string, Record<string, Operation>>;
   components: { schemas: Record<string, Schema> };
 }
+/** The token scopes an operation's grant may carry, as the behavior model declares them. */
+export interface TokenScope {
+  any_of: { scopes: string[]; since?: string }[];
+  requires: { scope: string; when: string }[];
+  /** The one-line account of the above every SDK writes into the operation's docs. */
+  summary: string;
+}
 export interface Behavior {
-  operations: Record<string, { readonly: boolean; idempotent: boolean }>;
+  operations: Record<
+    string,
+    {
+      readonly: boolean;
+      idempotent: boolean;
+      unsigned?: boolean;
+      token_scope?: TokenScope;
+    }
+  >;
+  token_scopes?: {
+    implications: Record<string, string[]>;
+    write_capable: string[];
+  };
+}
+/** The scope line for an operation HEY takes without credentials. */
+export const UNSIGNED_SCOPE_LINE =
+  "OAuth scope: none; HEY takes it without credentials.";
+/**
+ * The line an operation's docs carry about the token it needs: the behavior model's
+ * summary, or for an unsigned operation that it needs none. A signed operation the model
+ * gives no token_scope fails generation, as Go's merge-behavior-model does.
+ */
+export function tokenScopeLine(id: string, semantics: Behavior["operations"][string]): string {
+  if (semantics.unsigned) return UNSIGNED_SCOPE_LINE;
+  const summary = semantics.token_scope?.summary;
+  if (!summary) throw new Error(`${id} is signed but has no token_scope in behavior-model.json`);
+  return summary;
 }
 const banner =
   "// Generated from openapi.json and behavior-model.json. Do not edit.\n";
@@ -124,11 +157,12 @@ export function generateOperations(spec: Spec, behavior: Behavior) {
       };
       const required = body?.required || op.parameters?.some((p) => p.required);
       const name = id[0]!.toLowerCase() + id.slice(1);
-      const description = (op.description ?? id)
+      const description = `${op.description ?? id}\n\n${tokenScopeLine(id, behavior.operations[id]!)}`
         .replaceAll("*/", "* /")
         .split("\n")
         .map((line) => line.trimEnd())
-        .join("\n   * ");
+        .map((line, i) => (i === 0 ? line : line ? `\n   * ${line}` : "\n   *"))
+        .join("");
       methods.push(
         `  /** ${description} */\n  ${name}(input: OperationInput<${JSON.stringify(id)}>${required ? "" : " = {}"}, options?: RequestOptions): Promise<OperationResponse<${JSON.stringify(id)}>> {\n    return this.transport.execute(${JSON.stringify(id)}, input, options);\n  }`,
       );

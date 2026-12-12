@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { it, expect } from "vitest";
 import {
+  UNSIGNED_SCOPE_LINE,
   generateOperations,
   render,
   type Spec,
@@ -23,6 +24,8 @@ const spec = JSON.parse(
 const behavior = JSON.parse(
   readFileSync(new URL("../../behavior-model.json", import.meta.url), "utf8"),
 ) as Behavior;
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const readScope = { any_of: [{ scopes: ["read"] }], requires: [], summary: "OAuth scope: `read`." };
 it("generates exactly all modeled operations, without account stripping or unsafe PUT retry inference", () => {
   const output = generateOperations(spec, behavior);
   const expected = Object.values(spec.paths)
@@ -161,9 +164,9 @@ it("leaves the marked account filter out of schema.ts and operations.ts, but not
   const before = structuredClone(fixture);
   const files = await render(fixture, {
     operations: {
-      ListBoxes: { readonly: true, idempotent: false },
-      GetIdentity: { readonly: true, idempotent: false },
-      ListLegacy: { readonly: true, idempotent: false },
+      ListBoxes: { readonly: true, idempotent: false, token_scope: readScope },
+      GetIdentity: { readonly: true, idempotent: false, token_scope: readScope },
+      ListLegacy: { readonly: true, idempotent: false, token_scope: readScope },
     },
   });
   expect(fixture).toEqual(before);
@@ -346,7 +349,7 @@ it("declares each signed operation's token scope as its oauth2 security, and non
   expect(Object.keys(schemes)).toEqual(["oauth2"]);
   expect(schemes.oauth2!.type).toBe("oauth2");
   expect(Object.keys(schemes.oauth2!.flows?.authorizationCode?.scopes ?? {}).sort()).toEqual(
-    Object.keys(behavior.token_scopes.implications).sort(),
+    Object.keys(behavior.token_scopes!.implications).sort(),
   );
   // HEY refuses a scoped token any action that declares no scope: the default is full.
   expect(s.security).toEqual([{ oauth2: ["full"] }]);
@@ -364,6 +367,56 @@ it("declares each signed operation's token scope as its oauth2 security, and non
           : declared!.any_of.map((grant) => ({ oauth2: grant.scopes })),
       );
     }
+});
+it("writes each operation's token scope line into its JSDoc, from the model's summary", () => {
+  // The line is the behavior model's summary, as written, or for an unsigned operation that
+  // HEY takes it without credentials; a signed operation with no token_scope fails generation.
+  const op = (operationId: string) => ({
+    [`/${operationId}.json`]: {
+      post: { operationId, description: `Does ${operationId}`, responses: { "204": {} } },
+    },
+  });
+  const fixture = {
+    paths: { ...op("Signed"), ...op("Unsigned") },
+    components: { schemas: {} },
+  } as unknown as Spec;
+  const summary = "OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`.";
+  const operations = generateOperations(fixture, {
+    operations: {
+      Signed: {
+        readonly: false,
+        idempotent: false,
+        token_scope: { any_of: [{ scopes: ["write"] }], requires: [], summary },
+      },
+      Unsigned: { readonly: false, idempotent: false, unsigned: true },
+    },
+  })["operations.ts"];
+  expect(operations).toContain(`/** Does Signed\n   *\n   * ${summary} */\n  signed(`);
+  expect(operations).toContain(
+    `/** Does Unsigned\n   *\n   * ${UNSIGNED_SCOPE_LINE} */\n  unsigned(`,
+  );
+  expect(UNSIGNED_SCOPE_LINE).toBe("OAuth scope: none; HEY takes it without credentials.");
+  expect(() =>
+    generateOperations(fixture, {
+      operations: {
+        Signed: { readonly: false, idempotent: false },
+        Unsigned: { readonly: false, idempotent: false, unsigned: true },
+      },
+    }),
+  ).toThrow("Signed is signed but has no token_scope");
+
+  // And every generated method carries its operation's line from the real model.
+  const source = readFileSync(
+    new URL("../src/generated/operations.ts", import.meta.url),
+    "utf8",
+  );
+  for (const [id, semantics] of Object.entries(behavior.operations)) {
+    const name = id[0]!.toLowerCase() + id.slice(1);
+    const line = semantics.unsigned ? UNSIGNED_SCOPE_LINE : semantics.token_scope!.summary;
+    expect(source, id).toMatch(
+      new RegExp(`\\* ${escapeRegExp(line)} \\*/\\n  ${name}\\(`),
+    );
+  }
 });
 it("marks the operations whose refusals are RFC 6749's", () => {
   for (const [id, m] of Object.entries(operationMetadata))
