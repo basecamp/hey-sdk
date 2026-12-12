@@ -425,12 +425,50 @@ caller's credentials and take a 3xx as their answer, today the token endpoint's 
 and `RevokeToken`. The SDK generators read the same traits from `openapi.json`'s
 `x-hey-unsigned` and `x-hey-no-redirect`.
 
-Generic OpenAPI tooling reads none of those. It learns which operations take the bearer token
-from the standard fields that `@httpBearerAuth` on the service writes: a security scheme and a
-top-level `security` every operation inherits. So an `@heyUnsigned` operation also declares
-`@auth([])`, which writes `security: []` on it, and the TypeScript generator tests fail when
-the two disagree on any operation. The SDKs still decide signing from `x-hey-unsigned`; no
-generator reads `security`.
+### Token scopes
+
+Every signed operation declares the OAuth token scope HEY requires for it with
+`@heyTokenScope`, read from haystack's controllers (`permit_token_scope` and
+`require_token_scope` in the `Authenticate::TokenScopes` concern). HEY grants a token some of
+`read`, `write` and `send`; `full` is the scope only HEY's own apps hold, and it covers the
+other three, as `write` covers `read`. The trait has two parts:
+
+- `anyOf`: the grants that reach the operation; holding every scope in any one of them is
+  enough. A grant may carry `since`, the instant HEY began accepting it (widened `write`,
+  `2026-11-12T00:00:00Z`): a token issued before then is refused. An action haystack
+  declares nothing for refuses every scoped token, which is `anyOf: [{scopes: ["full"]}]`;
+  there is no separate first-party marker.
+- `requires`: a scope HEY demands on top when the request does something in particular
+  (`send` when `delivering_mail`, `full` when `addressing_hey_world`, ...), named by a
+  `HeyScopeCondition`. `addressing_hey_world` is the one condition not declared with
+  `require_token_scope` (haystack raises it from the entry params) and is written by hand.
+
+`HeyTokenScopeUndeclared` fails `smithy validate` for a signed operation without the trait,
+and `HeyTokenScopeOnUnsigned` for an `@heyUnsigned` one with it; `make
+behavior-traits-test` proves both still fire.
+
+The service's `@heyOAuth2` (a trait with its own OpenAPI converter in
+`spec/smithy-bare-arrays`) writes an `oauth2` security scheme whose scopes are `HeyScope`'s
+values, and a top-level `security` of `full`. The same package's mapper writes each
+operation's `security` from its `anyOf`, one requirement per grant, so generic OpenAPI
+tooling sees which tokens reach it. `since` and `requires` have no place in OpenAPI's
+`security`; the behavior model carries all of it as `token_scope` (with `summary`, the line
+every SDK writes on the generated method), and `token_scopes` at its top carries the
+implications and which scopes count as write-capable. An `@heyUnsigned` operation also
+declares `@auth([])`, which writes `security: []`, and the TypeScript generator tests fail
+when `security`, `x-hey-unsigned` and the behavior model disagree on any operation. The SDKs
+decide signing from `x-hey-unsigned`; no generator reads `security`.
+
+`make drift-check-token-scopes` (in `drift-check-mvp`) derives every modelled operation's
+scope from `spec/token-scope-snapshot.json` and fails on any difference from the behavior
+model. The snapshot is haystack's declarations per route, written by
+`scripts/token-scope-snapshot.rb` under `bin/rails runner` in a haystack checkout (no
+database needed) through `./scripts/generate-token-scope-snapshot HAYSTACK_DIR`, which
+`make drift-regen` runs too; it records its own haystack SHA. The derivation follows the
+concern: a GET counts every declaration covering the action, any other verb only those whose
+first scope is write-capable, and none left means `full`. A route whose controller does not
+authenticate must be `@heyUnsigned`; one whose authentication or scope enforcement depends
+on something the snapshot cannot see fails the check until a person reads it.
 
 The account filter is declared the same way. `@heyAccountScope(query: "filtered_account_id")` on
 the service writes the top-level `x-hey-account-scope`, and `scripts/expand-account-scope`, run
@@ -447,7 +485,8 @@ input through a small document and broken copies of it.
 
 ## Adding an operation
 
-1. Edit `spec/hey.smithy`, declaring the operation's effect and provenance traits (above)
+1. Edit `spec/hey.smithy`, declaring the operation's effect and provenance traits and its
+   `@heyTokenScope` (above)
 2. `make smithy-build` -- regenerates `openapi.json`
 3. Refresh the three artifacts `smithy-build` leaves behind:
 
@@ -493,10 +532,12 @@ input through a small document and broken copies of it.
 Kotlin and Swift). `drift-check-mvp` is coverage freshness + forward (every modelled
 route exists in `spec/route-snapshot.json`) + reverse (every JSON-capable snapshot
 route is modelled or listed in `spec/excluded-routes.json` with a reason) + shape
-fingerprint. Adding an operation for a route that haystack does not serve, or
-forgetting to regenerate coverage, fails the gate.
+fingerprint + token scopes (every operation declares the scope haystack requires).
+Adding an operation for a route that haystack does not serve, or forgetting to
+regenerate coverage, fails the gate.
 
-The snapshot comes from a haystack checkout: `make drift-regen HAYSTACK_DIR=…` then
+The snapshots come from a haystack checkout (`drift-regen` writes the token-scope snapshot
+too): `make drift-regen HAYSTACK_DIR=…` then
 `./scripts/sync-provenance HAYSTACK_DIR` to record the pinned SHA in
 `spec/api-provenance.json`.
 
