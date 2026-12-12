@@ -188,7 +188,7 @@ pub fn restored_topic_id(location: &str) -> Option<i64> {
 }
 
 /// The `Location` of a redirect HEY answered with; none for any other answer.
-fn location(response: &Response) -> Option<&str> {
+pub(crate) fn location(response: &Response) -> Option<&str> {
     if response.status.is_redirection() {
         response.header("location")
     } else {
@@ -260,11 +260,11 @@ fn is_post_token(token: &str) -> bool {
 
 /// A `Location`, often a path rather than a whole URL, read against a base that stands for
 /// wherever it came from: only its path and query are looked at.
-fn against_any_origin(location: &str) -> Option<Url> {
+pub(crate) fn against_any_origin(location: &str) -> Option<Url> {
     Url::parse("https://hey.invalid/").ok()?.join(location).ok()
 }
 
-fn segments(target: &Url) -> Vec<&str> {
+pub(crate) fn segments(target: &Url) -> Vec<&str> {
     target.path().trim_matches('/').split('/').collect()
 }
 

@@ -55,6 +55,7 @@ MoveSticky = "moveSticky"
 MoveTopic = "moveTopic"
 MoveWorkflowStaging = "moveStaging"
 NewBulkReply = "newBulkReply"
+ReplyToCalendarEvent = "reply"
 
 # The noun each service's operations act on, as the hooks report it. Nothing in OpenAPI
 # says it, and every HEY SDK has to name it the same way, so it is written down here. The

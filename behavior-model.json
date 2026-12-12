@@ -2840,6 +2840,24 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "ReplyToCalendarEvent": {
+      "destructive": true,
+      "idempotent": false,
+      "no_redirect": true,
+      "open_world": true,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 2,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "RepositionWorkflowStaging": {
       "destructive": false,
       "idempotent": true,

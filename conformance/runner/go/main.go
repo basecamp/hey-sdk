@@ -1616,6 +1616,10 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 	case "RestoreEntry":
 		entryId := getInt64Param(tc.PathParams, "entryId")
 		return client.RestoreEntry(ctx, entryId)
+	case "ReplyToCalendarEvent":
+		return client.ReplyToCalendarEvent(ctx, getInt64Param(tc.PathParams, "eventId"), generated.ReplyToCalendarEventJSONRequestBody{
+			CalendarEventOutboundReply: calendarEventReply(tc.RequestBody),
+		})
 	case "NewEntryForward":
 		entryId := getInt64Param(tc.PathParams, "entryId")
 		return client.NewEntryForward(ctx, entryId)
@@ -1890,6 +1894,12 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, err
 	case "DeleteCalendarEvent":
 		return nil, client.CalendarEvents().Delete(ctx, getInt64Param(tc.PathParams, "eventId"))
+	case "ReplyToCalendarEvent":
+		deleted, err := client.CalendarEvents().Reply(ctx, getInt64Param(tc.PathParams, "eventId"), calendarEventReply(tc.RequestBody))
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"event_deleted": deleted}, nil
 	case "DeleteCalendarEventOccurrence":
 		occurrence, err := hey.ParseOccurrenceID(getStringParam(tc.PathParams, "occurrenceId"))
 		if err != nil {
@@ -2135,6 +2145,15 @@ func getStringSliceParam(params map[string]interface{}, key string) []string {
 }
 
 // getStringParam extracts a string parameter from a map.
+// calendarEventReply is the reply a fixture sends under calendar_event_outbound_reply.
+func calendarEventReply(body map[string]interface{}) generated.CalendarEventReply {
+	reply, _ := body["calendar_event_outbound_reply"].(map[string]interface{})
+	return generated.CalendarEventReply{
+		Status:             getStringParam(reply, "status"),
+		SenderEmailAddress: getStringParam(reply, "sender_email_address"),
+	}
+}
+
 func getStringParam(params map[string]interface{}, key string) string {
 	if val, ok := params[key]; ok {
 		if s, ok := val.(string); ok {

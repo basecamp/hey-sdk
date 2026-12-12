@@ -582,6 +582,70 @@ func (s *CalendarEventsService) Delete(ctx context.Context, eventID int64) (err 
 	return CheckResponse(resp.HTTPResponse)
 }
 
+// Reply answers an event on the person's calendar that they were invited to (RSVP), from
+// reply.SenderEmailAddress, one of the person's own addresses. accepted, tentative and
+// declined mail the organizer; needs_action and delegated record the attendance alone. A
+// decline on a calendar nobody else is on deletes the event, and eventDeleted says so.
+//
+// HEY answers a reply with a redirect to the event, /calendar/events/{id}, or to the calendar,
+// /calendar/events, when a decline deleted it, and the SDK takes that redirect as the answer
+// rather than follow it. Any other redirect is HEY recording nothing, and is an API error
+// whose HTTPStatus is the redirect's: one to the family reactivation page when the account's
+// family organizer has to reactivate it. A token scoped short of send and read is refused
+// with a forbidden error. The reply mails the organizer, so it is never sent twice.
+func (s *CalendarEventsService) Reply(ctx context.Context, eventID int64, reply generated.CalendarEventReply) (eventDeleted bool, err error) {
+	op := OperationInfo{
+		Service: "CalendarEvents", Operation: "ReplyToCalendarEvent",
+		ResourceType: "calendar_event", IsMutation: true, ResourceID: eventID,
+	}
+
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.ReplyToCalendarEventRequestContent{CalendarEventOutboundReply: reply}
+		// The raw request, so the redirect is read before its body, which may fail to arrive.
+		resp, rerr := s.client.genClient().ReplyToCalendarEvent(contextWithRedirectAsAnswer(ctx), eventID, body)
+		if rerr != nil {
+			return rerr
+		}
+		if location, redirected := redirectAnswer(resp); redirected {
+			_ = resp.Body.Close()
+			deleted, replied := CalendarEventReplied(location, eventID)
+			if replied {
+				eventDeleted = deleted
+				return nil
+			}
+			message := "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"
+			if isFamilyReactivation(location) {
+				message = "the account is inactive until its family organizer reactivates it, so no reply was sent"
+			}
+			e := ErrAPI(resp.StatusCode, message)
+			e.RequestID = resp.Header.Get("X-Request-Id")
+			return e
+		}
+		parsed, perr := generated.ParseReplyToCalendarEventResponse(resp)
+		if perr != nil {
+			return perr
+		}
+		return CheckResponse(parsed.HTTPResponse)
+	})
+	return eventDeleted, err
+}
+
+// CalendarEventReplied reads the redirect HEY answers a reply to event eventID with, for a
+// caller holding that Location: the event, /calendar/events/{eventID}, is the reply, and the
+// calendar, /calendar/events, is the reply having deleted the event (a decline on a calendar
+// nobody else is on). ok is false for anything else, which is no reply.
+func CalendarEventReplied(location string, eventID int64) (eventDeleted, ok bool) {
+	parts := locationSegments(location)
+	switch {
+	case len(parts) == 2 && parts[0] == "calendar" && parts[1] == "events":
+		return true, true
+	case len(parts) == 3 && parts[0] == "calendar" && parts[1] == "events" && parts[2] == strconv.FormatInt(eventID, 10):
+		return false, true
+	default:
+		return false, false
+	}
+}
+
 const occurrenceDateLayout = "2006-01-02"
 
 // EventOccurrence names one day of a repeating calendar event.

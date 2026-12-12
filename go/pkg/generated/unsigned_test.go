@@ -61,6 +61,7 @@ func TestOnlyTheTokenOperationsAreUnsignedOrFollowNoRedirect(t *testing.T) {
 		"MoveWorkflowStage",
 		"MoveWorkflowStaging",
 		"RenameTopic",
+		"ReplyToCalendarEvent",
 		"RepositionWorkflowStaging",
 		"RestoreEntry",
 		"RevokeToken",

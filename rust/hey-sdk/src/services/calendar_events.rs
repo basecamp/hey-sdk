@@ -14,9 +14,11 @@ use std::time::Duration;
 use crate::client::Response;
 use crate::error::Error;
 use crate::form_success::FormSuccess;
-use crate::generated::types::Recording;
+use crate::generated::routes;
+use crate::generated::types::{CalendarEventReply, Recording, ReplyToCalendarEventRequestContent};
 use crate::http::Method;
 use crate::observability::OperationInfo;
+use crate::services::entries::{against_any_origin, location, segments};
 use crate::services::write_info;
 use crate::types::Date;
 
@@ -313,6 +315,54 @@ pub enum OccurrenceScope {
 }
 
 impl CalendarEvents<'_> {
+    /// Replies to an event on the person's calendar that they were invited to (RSVP), from
+    /// `reply.sender_email_address`, one of the person's own addresses. `accepted`, `tentative`
+    /// and `declined` mail the organizer; `needs_action` and `delegated` record the attendance
+    /// alone. A decline on a calendar nobody else is on deletes the event, and the answer, `true`
+    /// then, says so.
+    ///
+    /// HEY answers a reply with a redirect to the event, `/calendar/events/{id}`, or to the
+    /// calendar, `/calendar/events`, when a decline deleted it, which this takes as the answer
+    /// rather than follow ([`calendar_event_replied`]). Any other redirect is HEY recording
+    /// nothing, an [`crate::ErrorCode::Api`] error whose `http_status` is the redirect's: one to
+    /// the family reactivation page when the account's family organizer has to reactivate it. A
+    /// token scoped short of send and read is refused [`crate::ErrorCode::Forbidden`]. The reply
+    /// mails the organizer, so it is never sent twice.
+    ///
+    /// The generated [`CalendarEvents::reply`] follows no redirect, so every answer HEY gives it
+    /// is an error carrying the 3xx, a reply's included.
+    pub async fn reply_to_calendar_event(
+        &self,
+        event_id: i64,
+        reply: &CalendarEventReply,
+    ) -> Result<bool, Error> {
+        let mut operation = self
+            .client()
+            .operation(&routes::REPLY_TO_CALENDAR_EVENT, &[&event_id]);
+        operation.resource_id(event_id);
+        operation.json(&ReplyToCalendarEventRequestContent {
+            calendar_event_outbound_reply: reply.clone(),
+        })?;
+        operation.take_refused_redirect();
+        // The redirect is made the error inside the operation, so the hooks hear the error
+        // the caller gets.
+        operation.quiet();
+        let info = operation.info.clone();
+        self.client()
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    let response = self.client().execute(operation).await?;
+                    match location(&response)
+                        .and_then(|target| calendar_event_replied(target, event_id))
+                    {
+                        Some(deleted) => Ok(deleted),
+                        None => Err(reply_redirected(&response)),
+                    }
+                }),
+            )
+            .await
+    }
     /// Creates an event and answers it as a recording.
     ///
     /// HEY answers the `.json` create with a 201 and the whole recording, which is the
@@ -925,5 +975,41 @@ impl FromStr for OccurrenceScope {
                 "occurrence scope {source:?} is neither \"this_event\" nor \"this_and_following\""
             ))),
         }
+    }
+}
+
+/// The reply a calendar event's RSVP redirect names, for a caller holding that `Location` and
+/// the event `event_id` the reply went to: the event, `/calendar/events/{event_id}`, is the
+/// reply (`Some(false)`), and the calendar, `/calendar/events`, is the reply having deleted the
+/// event (`Some(true)`, a decline on a calendar nobody else is on). Anything else is no reply.
+pub fn calendar_event_replied(location: &str, event_id: i64) -> Option<bool> {
+    let target = against_any_origin(location)?;
+    match segments(&target).as_slice() {
+        ["calendar", "events"] => Some(true),
+        ["calendar", "events", id] if id.parse::<i64>().ok() == Some(event_id) => Some(false),
+        _ => None,
+    }
+}
+
+/// The error for a redirect HEY answered an RSVP with in place of making it. The redirect's
+/// own status is the error's, and the `Location` is not quoted.
+fn reply_redirected(response: &Response) -> Error {
+    let family = location(response)
+        .and_then(against_any_origin)
+        .is_some_and(|target| {
+            matches!(
+                segments(&target).as_slice(),
+                ["accounts", _, "family_reactivations", "new"]
+            )
+        });
+    let message = if family {
+        "the account is inactive until its family organizer reactivates it, so no reply was sent"
+    } else {
+        "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"
+    };
+    let error = Error::api(response.status.as_u16(), message.to_string());
+    match response.header("x-request-id") {
+        Some(request_id) => error.with_request_id(request_id),
+        None => error,
     }
 }

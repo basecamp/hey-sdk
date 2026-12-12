@@ -3161,6 +3161,28 @@ public enum Routes {
         noRedirect: true
     )
 
+    /// `POST /calendar/events/{eventId}/outbound_replies.json`
+    public static let replyToCalendarEvent = Route(
+        id: "ReplyToCalendarEvent",
+        service: "CalendarEvents",
+        method: .post,
+        path: "/calendar/events/{eventId}/outbound_replies.json",
+        pattern: "/calendar/events/{eventId}/outbound_replies",
+        resource: "Calendar Events",
+        resourceType: "calendar_event",
+        params: [
+            RouteParam(name: "eventId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
     /// `POST /workflows/{workflowId}/stages/{stageId}/staging_moves`
     public static let repositionWorkflowStaging = Route(
         id: "RepositionWorkflowStaging",
@@ -4255,6 +4277,7 @@ public enum Routes {
         puntClearances,
         removePostingsFromBoxGroup,
         renameTopic,
+        replyToCalendarEvent,
         repositionWorkflowStaging,
         restoreEntry,
         restoreTopic,

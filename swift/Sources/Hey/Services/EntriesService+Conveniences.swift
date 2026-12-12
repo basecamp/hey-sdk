@@ -193,12 +193,12 @@ private func isPostToken(_ token: String) -> Bool {
 
 /// A `Location`, often a path rather than a whole URL, read against a base that stands for wherever
 /// it came from: only its path and query are looked at.
-private func locationComponents(_ location: String) -> URLComponents? {
+func locationComponents(_ location: String) -> URLComponents? {
     guard let base = URL(string: "https://hey.invalid/"), let target = resolveReference(base, location) else { return nil }
     return URLComponents(url: target, resolvingAgainstBaseURL: true)
 }
 
-private func pathSegments(_ components: URLComponents) -> [String] {
+func pathSegments(_ components: URLComponents) -> [String] {
     var path = Substring(components.percentEncodedPath)
     while path.hasPrefix("/") { path.removeFirst() }
     while path.hasSuffix("/") { path.removeLast() }

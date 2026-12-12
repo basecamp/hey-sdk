@@ -1126,3 +1126,152 @@ async fn sent_form(server: &MockServer) -> Vec<String> {
         .map(|(name, value)| format!("{name}={value}"))
         .collect()
 }
+
+fn rsvp(status: &str) -> hey_sdk::models::CalendarEventReply {
+    hey_sdk::models::CalendarEventReply {
+        status: status.to_string(),
+        sender_email_address: "jason@example.com".to_string(),
+    }
+}
+
+async fn answer_rsvp(server: &MockServer, answer: ResponseTemplate) {
+    Mock::given(method("POST"))
+        .and(path("/calendar/events/91/outbound_replies.json"))
+        .respond_with(answer)
+        .mount(server)
+        .await;
+    // A followed redirect would land here, and an event a decline deleted would read as a 404.
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(server)
+        .await;
+}
+
+#[tokio::test]
+async fn an_rsvp_is_the_redirect_to_the_event_or_to_the_calendar_not_followed() {
+    for (status, location, deleted) in [
+        (302, "/calendar/events/91", false),
+        (303, "https://app.hey.com/calendar/events/91", false),
+        (302, "https://app.hey.com/calendar/events", true),
+    ] {
+        let server = MockServer::start().await;
+        answer_rsvp(
+            &server,
+            ResponseTemplate::new(status).insert_header("Location", location),
+        )
+        .await;
+
+        let answer = client(&server)
+            .calendar_events()
+            .reply_to_calendar_event(91, &rsvp("declined"))
+            .await
+            .unwrap();
+
+        assert_eq!(answer, deleted, "{location}");
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 1, "{location}");
+        let body: Value = serde_json::from_slice(&requests[0].body).unwrap();
+        assert_eq!(
+            body,
+            json!({ "calendar_event_outbound_reply": { "status": "declined", "sender_email_address": "jason@example.com" } })
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_rsvp_redirected_anywhere_else_replied_to_nothing() {
+    for (location, says) in [
+        ("/accounts/5/family_reactivations/new", "family organizer"),
+        ("/calendar/events/92", "neither the event nor the calendar"),
+        (
+            "/calendar/events/91/edit",
+            "neither the event nor the calendar",
+        ),
+        ("/somewhere/else", "neither the event nor the calendar"),
+    ] {
+        let server = MockServer::start().await;
+        answer_rsvp(
+            &server,
+            ResponseTemplate::new(303)
+                .insert_header("Location", location)
+                .insert_header("X-Request-Id", "req-1"),
+        )
+        .await;
+
+        let error = client(&server)
+            .calendar_events()
+            .reply_to_calendar_event(91, &rsvp("accepted"))
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.code(), hey_sdk::ErrorCode::Api, "{location}");
+        assert_eq!(error.http_status(), Some(303), "{location}");
+        assert!(!error.is_retryable(), "{location}");
+        assert_eq!(error.request_id(), Some("req-1"), "{location}");
+        assert!(error.to_string().contains(says), "{location}: {error}");
+        assert_eq!(
+            server.received_requests().await.unwrap().len(),
+            1,
+            "{location}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_rsvp_surfaces_a_refusal_and_is_never_resent() {
+    for (status, body, code) in [
+        (
+            403,
+            json!({ "error": "insufficient_scope", "error_description": "The access token's scope does not cover this request.", "scope": "send read" }),
+            hey_sdk::ErrorCode::Forbidden,
+        ),
+        (
+            404,
+            json!({ "error": "Not Found" }),
+            hey_sdk::ErrorCode::NotFound,
+        ),
+        (503, json!({}), hey_sdk::ErrorCode::Api),
+    ] {
+        let server = MockServer::start().await;
+        answer_rsvp(&server, ResponseTemplate::new(status).set_body_json(body)).await;
+
+        let error = support::builder(&server)
+            .max_retries(3)
+            .build()
+            .unwrap()
+            .calendar_events()
+            .reply_to_calendar_event(91, &rsvp("accepted"))
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.http_status(), Some(status));
+        if status != 503 {
+            assert_eq!(error.code(), code, "{status}");
+        }
+        assert_eq!(
+            server.received_requests().await.unwrap().len(),
+            1,
+            "{status}"
+        );
+    }
+}
+
+#[test]
+fn calendar_event_replied_reads_the_event_or_the_calendar() {
+    use hey_sdk::services::calendar_event_replied;
+    for (location, want) in [
+        ("/calendar/events/91", Some(false)),
+        ("https://app.hey.com/calendar/events/91", Some(false)),
+        ("/calendar/events/91/", Some(false)),
+        ("/calendar/events", Some(true)),
+        ("/calendar/events/", Some(true)),
+        ("/calendar/events/92", None),
+        ("/calendar/events/91/edit", None),
+        ("/calendar/events/abc", None),
+        ("/calendar", None),
+        ("/accounts/5/family_reactivations/new", None),
+        ("", None),
+    ] {
+        assert_eq!(calendar_event_replied(location, 91), want, "{location}");
+    }
+}

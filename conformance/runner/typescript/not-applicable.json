@@ -148,5 +148,17 @@
     "name": "UpdateCalendarEventOccurrence answered with a recording that names no type is an API error",
     "operation": "UpdateCalendarEventOccurrence",
     "reason": "Go, Rust, Kotlin and Swift hand-write this calendar form convenience over HEY's occurrence form; PATCH/PUT on the occurrence route are excluded in spec/excluded-routes.json and absent from Smithy/OpenAPI, so the generated-only TypeScript surface has no call to run."
+  },
+  {
+    "file": "calendar-event-replies.json",
+    "name": "Replying to a calendar event is HEY's redirect to the event, not followed",
+    "operation": "ReplyToCalendarEvent",
+    "reason": "Go, Rust, Kotlin and Swift hand-write a convenience that takes the RSVP's redirect to the event, or to the calendar when a decline deleted it, as the reply. The TypeScript surface is generated only: its replyToCalendarEvent surfaces the redirect as a HeyError whose httpStatus is the redirect's and whose location calendarEventReplied reads the reply out of."
+  },
+  {
+    "file": "calendar-event-replies.json",
+    "name": "A decline that deletes the event is HEY's redirect to the calendar, not followed",
+    "operation": "ReplyToCalendarEvent",
+    "reason": "Go, Rust, Kotlin and Swift hand-write a convenience that takes the RSVP's redirect to the event, or to the calendar when a decline deleted it, as the reply. The TypeScript surface is generated only: its replyToCalendarEvent surfaces the redirect as a HeyError whose httpStatus is the redirect's and whose location calendarEventReplied reads the reply out of."
   }
 ]
