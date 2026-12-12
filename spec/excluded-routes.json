@@ -1400,11 +1400,6 @@
     "reason": "phase-2: contact notes"
   },
   {
-    "method": "POST",
-    "path": "/contacts/{contact_id}/note/typing",
-    "reason": "phase-2: contact notes"
-  },
-  {
     "method": "GET",
     "path": "/contacts/{contact_id}/notification_settings",
     "reason": "phase-2: contact notification settings"
@@ -1510,11 +1505,6 @@
     "reason": "phase-2: entry CRUD"
   },
   {
-    "method": "POST",
-    "path": "/entries/{entry_id}/redelivery",
-    "reason": "phase-2: entry redelivery (send again after a delivery error)"
-  },
-  {
     "method": "PUT",
     "path": "/entries/{entry_id}/status/trashed",
     "reason": "phase-2: entry CRUD"
@@ -1583,11 +1573,6 @@
     "method": "PUT",
     "path": "/entries/{entry_id}/forwards/{id}",
     "reason": "phase-2: entry forwarding"
-  },
-  {
-    "method": "GET",
-    "path": "/entries/{entry_id}/ical_events",
-    "reason": "phase-2: entry iCal events"
   },
   {
     "method": "POST",

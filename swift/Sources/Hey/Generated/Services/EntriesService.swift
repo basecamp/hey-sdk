@@ -155,4 +155,20 @@ public final class EntriesService: BaseService, @unchecked Sendable {
         operation.resourceId(entryId)
         return try await client.sendVoid(operation)
     }
+
+    /// Send it again: on the DeliveryError note HEY entered when it gave up sending a message,
+    /// send that message again, by its writer, under the same Message-ID and Date. `entryId` is
+    /// the DeliveryError note's, never the message's own. 204 when it is pressed (a second press
+    /// while the first is on its way counts as pressed); 422 when HEY refuses it (not the
+    /// message's writer, not the newest DeliveryError answering it, the thread no longer held, or
+    /// the account may not send); 404 when the note answers no message HEY mails. HEY answers
+    /// JSON alone here; the web has no such button.
+    ///
+    /// - Parameters:
+    ///   - entryId: The entry ID
+    public func sendAgain(entryId: Int) async throws {
+        var operation = try client.operation(Routes.sendEntryAgain, [entryId])
+        operation.resourceId(entryId)
+        return try await client.sendVoid(operation)
+    }
 }

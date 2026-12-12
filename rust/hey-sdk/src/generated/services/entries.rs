@@ -166,4 +166,19 @@ impl<'a> Entries<'a> {
         operation.resource_id(entry_id);
         self.client.send_unit(operation).await
     }
+
+    /// Send it again: on the DeliveryError note HEY entered when it gave up sending a message,
+    /// send that message again, by its writer, under the same Message-ID and Date. `entryId` is
+    /// the DeliveryError note's, never the message's own. 204 when it is pressed (a second press
+    /// while the first is on its way counts as pressed); 422 when HEY refuses it (not the
+    /// message's writer, not the newest DeliveryError answering it, the thread no longer held, or
+    /// the account may not send); 404 when the note answers no message HEY mails. HEY answers
+    /// JSON alone here; the web has no such button.
+    pub async fn send_again(&self, entry_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::SEND_ENTRY_AGAIN, &[&entry_id]);
+        operation.resource_id(entry_id);
+        self.client.send_unit(operation).await
+    }
 }

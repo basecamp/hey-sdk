@@ -95,6 +95,19 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Tell HEY the person is editing the contact's note right now, as HEY's page does while
+     * they type in it: HEY broadcasts "<name> is editing this note right now." on the contact's
+     * typing stream to whoever has the note open. It answers 204 with nothing, and 404 for a
+     * contact the person cannot reach.
+     * @param contactId The contact ID
+     */
+    suspend fun createNoteTyping(contactId: Long): Unit {
+        val operation = client.operation(Routes.CREATE_CONTACT_NOTE_TYPING, listOf(contactId))
+        operation.resourceId(contactId)
+        return client.sendUnit(operation)
+    }
+
+    /**
      * Remove a contact's uploaded avatar and return to their default avatar.
      * @param contactId The contact ID
      */

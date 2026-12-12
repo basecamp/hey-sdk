@@ -87,6 +87,7 @@ import com.basecamp.hey.generated.services.GetBoxPostingChangesOptions
 import com.basecamp.hey.generated.services.GetBundleUnseenPostingsOptions
 import com.basecamp.hey.generated.services.GetTopicNettingsOptions
 import com.basecamp.hey.generated.services.GetCalendarRecordingsOptions
+import com.basecamp.hey.generated.services.ListEntryIcalEventsOptions
 import com.basecamp.hey.generated.services.GetCollectionOptions
 import com.basecamp.hey.generated.services.GetContactOptions
 import com.basecamp.hey.generated.services.ListAddressableContactsOptions
@@ -513,6 +514,24 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         }
         "GetAccountBilling" -> asJson(client.accounts.getBilling(path.int64("accountId")))
         "GetAccountInvoice" -> asJson(client.accounts.getInvoice(path.int64("accountId"), path.int64("invoiceId")))
+        "GetAccountFamily" -> asJson(client.accounts.getFamily(path.int64("accountId")))
+        "GetStorefrontLocation" -> asJson(client.identity.getStorefrontLocation(path.int64("userId")))
+        "ListEntryIcalEvents" -> page(
+            client,
+            client.calendarEvents.listForEntry(
+                path.int64("entryId"),
+                ListEntryIcalEventsOptions(recentlySelectedCalendarId = query.gatedInt64("recently_selected_calendar_id"), page = query.stringOrNull("page")),
+            ),
+            follow,
+        )
+        "CreateContactNoteTyping" -> {
+            client.contacts.createNoteTyping(path.int64("contactId"))
+            Outcome.Unit
+        }
+        "SendEntryAgain" -> {
+            client.entries.sendAgain(path.int64("entryId"))
+            Outcome.Unit
+        }
         "CreateAccountCancellation" -> {
             client.accounts.createCancellation(path.int64("accountId"))
             Outcome.Unit

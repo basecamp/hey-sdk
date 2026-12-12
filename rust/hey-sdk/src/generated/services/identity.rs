@@ -123,6 +123,22 @@ impl<'a> Identity<'a> {
         self.client.send(operation).await
     }
 
+    /// Where the storefront takes the account owner to pay for HEY: an address carrying a
+    /// sign-in token good for 30 seconds, so it is asked for as the person taps and opened at
+    /// once. The owner of the user's account alone (403 otherwise). HEY hands it only to a client
+    /// that stands in for the person's browser (the iPhone app's token does; a token from the
+    /// macOS app or the CLI is a 403), and it is the same answer whatever the User-Agent.
+    pub async fn get_storefront_location(
+        &self,
+        user_id: i64,
+    ) -> Result<GetStorefrontLocationResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::GET_STOREFRONT_LOCATION, &[&user_id]);
+        operation.resource_id(user_id);
+        self.client.send(operation).await
+    }
+
     /// Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
     /// serves membership as `spam_spotter`.
     pub async fn join_spam_corps(&self) -> Result<(), Error> {

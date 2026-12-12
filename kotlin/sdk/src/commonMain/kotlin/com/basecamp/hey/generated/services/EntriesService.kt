@@ -170,4 +170,20 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
         operation.resourceId(entryId)
         return client.sendUnit(operation)
     }
+
+    /**
+     * Send it again: on the DeliveryError note HEY entered when it gave up sending a message,
+     * send that message again, by its writer, under the same Message-ID and Date. `entryId` is
+     * the DeliveryError note's, never the message's own. 204 when it is pressed (a second press
+     * while the first is on its way counts as pressed); 422 when HEY refuses it (not the
+     * message's writer, not the newest DeliveryError answering it, the thread no longer held, or
+     * the account may not send); 404 when the note answers no message HEY mails. HEY answers
+     * JSON alone here; the web has no such button.
+     * @param entryId The entry ID
+     */
+    suspend fun sendAgain(entryId: Long): Unit {
+        val operation = client.operation(Routes.SEND_ENTRY_AGAIN, listOf(entryId))
+        operation.resourceId(entryId)
+        return client.sendUnit(operation)
+    }
 }

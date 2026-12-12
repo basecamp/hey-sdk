@@ -124,6 +124,31 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "GetAccountFamily": {
+    "method": "GET",
+    "path": "/accounts/{accountId}/families.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetAccountInvoice": {
     "method": "GET",
     "path": "/accounts/{accountId}/invoices/{invoiceId}",
@@ -2101,6 +2126,22 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "CreateContactNoteTyping": {
+    "method": "POST",
+    "path": "/contacts/{contactId}/note/typing.json",
+    "parameters": [
+      {
+        "name": "contactId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": false,
+    "actingSender": false,
+    "actingUser": false
+  },
   "RevealContact": {
     "method": "POST",
     "path": "/contacts/{contactId}/reveal.json",
@@ -2320,6 +2361,62 @@ export const operationMetadata = {
         503
       ]
     },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ListEntryIcalEvents": {
+    "method": "GET",
+    "path": "/entries/{entryId}/ical_events.json",
+    "parameters": [
+      {
+        "name": "entryId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "recently_selected_calendar_id",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "pagination": {
+      "style": "link"
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "SendEntryAgain": {
+    "method": "POST",
+    "path": "/entries/{entryId}/redelivery.json",
+    "parameters": [
+      {
+        "name": "entryId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": false,
     "actingSender": false,
     "actingUser": false
   },
@@ -4117,6 +4214,31 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "GetStorefrontLocation": {
+    "method": "GET",
+    "path": "/storefront/users/{userId}/location.json",
+    "parameters": [
+      {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetEverythingTopics": {
     "method": "GET",
     "path": "/topics/everything.json",
@@ -5106,6 +5228,15 @@ export class GeneratedOperations {
     return this.transport.execute("DeleteExtenzion", input, options);
   }
 
+  /** The account's HEY for Families plan: whether this account organizes it, who is in it and
+   * who is invited, and how many places are left. A HEY-Native app is answered 404 for an
+   * account in no family; any other client is redirected to the page that starts one. A
+   * refusal of the account (not subscribed, or a HEY for Domains account) is a 403
+   * {"error": "..."} for a HEY-Native app and a redirect for anyone else. */
+  getAccountFamily(input: OperationInput<"GetAccountFamily">, options?: RequestOptions): Promise<OperationResponse<"GetAccountFamily">> {
+    return this.transport.execute("GetAccountFamily", input, options);
+  }
+
   /** Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
    * Account owner; no sudo. */
   getAccountInvoice(input: OperationInput<"GetAccountInvoice">, options?: RequestOptions): Promise<OperationResponse<"GetAccountInvoice">> {
@@ -5578,6 +5709,14 @@ export class GeneratedOperations {
     return this.transport.execute("UpdateContactNote", input, options);
   }
 
+  /** Tell HEY the person is editing the contact's note right now, as HEY's page does while
+   * they type in it: HEY broadcasts "<name> is editing this note right now." on the contact's
+   * typing stream to whoever has the note open. It answers 204 with nothing, and 404 for a
+   * contact the person cannot reach. */
+  createContactNoteTyping(input: OperationInput<"CreateContactNoteTyping">, options?: RequestOptions): Promise<OperationResponse<"CreateContactNoteTyping">> {
+    return this.transport.execute("CreateContactNoteTyping", input, options);
+  }
+
   /** Put a hidden contact back in the contact list */
   revealContact(input: OperationInput<"RevealContact">, options?: RequestOptions): Promise<OperationResponse<"RevealContact">> {
     return this.transport.execute("RevealContact", input, options);
@@ -5626,6 +5765,34 @@ export class GeneratedOperations {
    * Send it with CreateMessage once the recipients are filled in. */
   newEntryForward(input: OperationInput<"NewEntryForward">, options?: RequestOptions): Promise<OperationResponse<"NewEntryForward">> {
     return this.transport.execute("NewEntryForward", input, options);
+  }
+
+  /** List the calendar files a message carried, by when each starts, as the web's invitation
+   * card draws each: 50 files a page, ordered by attachment, and the next page in the Link
+   * header. `state` is the card's branch: `reply_received` (a REPLY; `replied_by` is who
+   * answered, when the reply names its sender), `out_of_date` (a newer revision came on
+   * `newer_entry_id`), `cancelled`, `changed` (on a calendar since an older revision),
+   * `on_calendar` (at `recording_id`) and `not_on_calendar`. The words shown are the
+   * calendar's copy when it is on one at this revision, and the file's own otherwise.
+   *
+   * `invitation` is a REQUEST the person can answer, from `sender_email_address`;
+   * `reply_status` is the answer the card shows chosen. `calendars` is the picker a file not
+   * on a calendar offers, by name, with `calendar_id` the one chosen for them; a single
+   * calendar is offered alone, and none means there is no calendar to add it to. 404 when the
+   * message is not the person's. */
+  listEntryIcalEvents(input: OperationInput<"ListEntryIcalEvents">, options?: RequestOptions): Promise<OperationResponse<"ListEntryIcalEvents">> {
+    return this.transport.execute("ListEntryIcalEvents", input, options);
+  }
+
+  /** Send it again: on the DeliveryError note HEY entered when it gave up sending a message,
+   * send that message again, by its writer, under the same Message-ID and Date. `entryId` is
+   * the DeliveryError note's, never the message's own. 204 when it is pressed (a second press
+   * while the first is on its way counts as pressed); 422 when HEY refuses it (not the
+   * message's writer, not the newest DeliveryError answering it, the thread no longer held, or
+   * the account may not send); 404 when the note answers no message HEY mails. HEY answers
+   * JSON alone here; the web has no such button. */
+  sendEntryAgain(input: OperationInput<"SendEntryAgain">, options?: RequestOptions): Promise<OperationResponse<"SendEntryAgain">> {
+    return this.transport.execute("SendEntryAgain", input, options);
   }
 
   /** Reply to an entry. A delivered reply answers the sent message; one saved as a draft
@@ -6185,6 +6352,15 @@ export class GeneratedOperations {
   /** Edit a sticky */
   updateSticky(input: OperationInput<"UpdateSticky">, options?: RequestOptions): Promise<OperationResponse<"UpdateSticky">> {
     return this.transport.execute("UpdateSticky", input, options);
+  }
+
+  /** Where the storefront takes the account owner to pay for HEY: an address carrying a
+   * sign-in token good for 30 seconds, so it is asked for as the person taps and opened at
+   * once. The owner of the user's account alone (403 otherwise). HEY hands it only to a client
+   * that stands in for the person's browser (the iPhone app's token does; a token from the
+   * macOS app or the CLI is a 403), and it is the same answer whatever the User-Agent. */
+  getStorefrontLocation(input: OperationInput<"GetStorefrontLocation">, options?: RequestOptions): Promise<OperationResponse<"GetStorefrontLocation">> {
+    return this.transport.execute("GetStorefrontLocation", input, options);
   }
 
   /** Get all topics (everything view) */

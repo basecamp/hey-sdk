@@ -2378,6 +2378,86 @@ pub struct Entry {
     pub collection_only: Option<bool>,
 }
 
+/// A calendar file a message carried, as the invitation card draws it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct EntryIcalEvent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    /// The message that carried it.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub entry_id: i64,
+    /// The file's iTIP method (REQUEST, REPLY, CANCEL or PUBLISH); null for a file that names none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    /// Whether it is an invitation the person can answer.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub invitation: bool,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub state: IcalEventState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    pub starts_at: DateTime,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    pub ends_at: DateTime,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub all_day: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starts_at_time_zone_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ends_at_time_zone_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+    /// How it repeats, as "every week 3 times"; null when it does not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recurrence_description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organizer: Option<IcalEventOrganizer>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub attendees: Vec<IcalEventAttendee>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replied_by: Option<IcalEventAttendee>,
+    /// The message carrying the revision that supersedes this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub newer_entry_id: Option<i64>,
+    /// The calendar's copy, when it is on one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recording_id: Option<i64>,
+    /// The answer the card shows chosen; null where it shows none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply_status: Option<AttendanceStatus>,
+    /// The address an answer to the invitation goes from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sender_email_address: Option<SensitiveString>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub calendars: Vec<IcalEventCalendar>,
+    /// The calendar the picker chooses; null when it offers none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calendar_id: Option<i64>,
+}
+
 /// Extenzion — external account extension
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -2403,6 +2483,107 @@ pub struct ExternalAccount {
     pub id: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contact: Option<Contact>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct FamilyRelation {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub kind: FamilyRelationKind,
+    /// Whether this relation is the plan's organizer.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub organizer: bool,
+    /// The account's name; null for an invitation to an address with no account yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_name: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub email_address: SensitiveString,
+}
+
+/// What a family relation is (haystack app/views/accounts/families/show.json.jbuilder): an
+/// account in the plan, or an invitation not yet accepted.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum FamilyRelationKind {
+    /// `membership`.
+    Membership,
+    /// `invitation`.
+    Invitation,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl FamilyRelationKind {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            FamilyRelationKind::Membership => "membership",
+            FamilyRelationKind::Invitation => "invitation",
+            FamilyRelationKind::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, FamilyRelationKind::Unknown(_))
+    }
+}
+
+impl From<&str> for FamilyRelationKind {
+    fn from(value: &str) -> Self {
+        match value {
+            "membership" => FamilyRelationKind::Membership,
+            "invitation" => FamilyRelationKind::Invitation,
+            other => FamilyRelationKind::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for FamilyRelationKind {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "membership" => FamilyRelationKind::Membership,
+            "invitation" => FamilyRelationKind::Invitation,
+            _ => FamilyRelationKind::Unknown(value),
+        }
+    }
+}
+
+impl Default for FamilyRelationKind {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for FamilyRelationKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for FamilyRelationKind {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for FamilyRelationKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2562,6 +2743,29 @@ pub struct GetAccountBillingResponseContent {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
+pub struct GetAccountFamilyResponseContent {
+    /// Whether this account organizes the plan.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub organizer: bool,
+    /// The plan's members and invitations, as haystack's families page lists them.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub relations: Vec<FamilyRelation>,
+    /// Places left in the plan for the organizer; 0 for anyone else.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub open_slots: i32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct GetAccountInvoiceResponseContent {
     /// Signed: whoever holds it reads the invoice.
     #[serde(
@@ -2656,6 +2860,17 @@ pub type GetSentTopicsResponseContent = TopicListResponse;
 
 pub type GetSpamTopicsResponseContent = TopicListResponse;
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetStorefrontLocationResponseContent {
+    /// The storefront's address, carrying its sign-in token.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub url: SensitiveString,
+}
+
 pub type GetTopicCommentAudienceResponseContent = TopicCommentAudience;
 
 pub type GetTopicEntriesResponseContent = Vec<Entry>;
@@ -2692,6 +2907,160 @@ pub struct HabitPayload {
 pub struct HabitRequestContent {
     #[serde(default)]
     pub calendar_habit: HabitPayload,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct IcalEventAttendee {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub email_address: SensitiveString,
+    /// The person's own name for them, else the file's, else the address.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub name: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub status: AttendanceStatus,
+}
+
+/// A calendar the picker offers.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct IcalEventCalendar {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub kind: CalendarKind,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct IcalEventOrganizer {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub email_address: SensitiveString,
+    /// The person's own name for them, else the file's, else the address.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub name: String,
+}
+
+/// The invitation card's branch for a calendar file
+/// (haystack app/views/entries/calendar/ical_events/_ical_event.json.jbuilder).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum IcalEventState {
+    /// `reply_received`.
+    ReplyReceived,
+    /// `out_of_date`.
+    OutOfDate,
+    /// `cancelled`.
+    Cancelled,
+    /// `changed`.
+    Changed,
+    /// `on_calendar`.
+    OnCalendar,
+    /// `not_on_calendar`.
+    NotOnCalendar,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl IcalEventState {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            IcalEventState::ReplyReceived => "reply_received",
+            IcalEventState::OutOfDate => "out_of_date",
+            IcalEventState::Cancelled => "cancelled",
+            IcalEventState::Changed => "changed",
+            IcalEventState::OnCalendar => "on_calendar",
+            IcalEventState::NotOnCalendar => "not_on_calendar",
+            IcalEventState::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, IcalEventState::Unknown(_))
+    }
+}
+
+impl From<&str> for IcalEventState {
+    fn from(value: &str) -> Self {
+        match value {
+            "reply_received" => IcalEventState::ReplyReceived,
+            "out_of_date" => IcalEventState::OutOfDate,
+            "cancelled" => IcalEventState::Cancelled,
+            "changed" => IcalEventState::Changed,
+            "on_calendar" => IcalEventState::OnCalendar,
+            "not_on_calendar" => IcalEventState::NotOnCalendar,
+            other => IcalEventState::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for IcalEventState {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "reply_received" => IcalEventState::ReplyReceived,
+            "out_of_date" => IcalEventState::OutOfDate,
+            "cancelled" => IcalEventState::Cancelled,
+            "changed" => IcalEventState::Changed,
+            "on_calendar" => IcalEventState::OnCalendar,
+            "not_on_calendar" => IcalEventState::NotOnCalendar,
+            _ => IcalEventState::Unknown(value),
+        }
+    }
+}
+
+impl Default for IcalEventState {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for IcalEventState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for IcalEventState {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for IcalEventState {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2840,6 +3209,8 @@ pub type ListContactGroupsResponseContent = ContactGroupsResponse;
 pub type ListContactsResponseContent = Vec<Contact>;
 
 pub type ListDraftsResponseContent = Vec<DraftMessage>;
+
+pub type ListEntryIcalEventsResponseContent = Vec<EntryIcalEvent>;
 
 pub type ListInboundRedeliveriesResponseContent = InboundRedeliveriesResponse;
 

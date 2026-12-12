@@ -1602,6 +1602,21 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.CreateAccountCancellation(ctx, getInt64Param(tc.PathParams, "accountId"))
 	case "CreateSudoSession":
 		return client.CreateSudoSession(ctx, generated.CreateSudoSessionJSONRequestBody{Password: getStringParam(tc.RequestBody, "password")})
+	case "GetAccountFamily":
+		return client.GetAccountFamily(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "GetStorefrontLocation":
+		return client.GetStorefrontLocation(ctx, getInt64Param(tc.PathParams, "userId"))
+	case "ListEntryIcalEvents":
+		params := &generated.ListEntryIcalEventsParams{Page: getStringPtrParam(tc.QueryParams, "page")}
+		if _, ok := tc.QueryParams["recently_selected_calendar_id"]; ok {
+			calendarID := getInt64Param(tc.QueryParams, "recently_selected_calendar_id")
+			params.RecentlySelectedCalendarId = &calendarID
+		}
+		return client.ListEntryIcalEvents(ctx, getInt64Param(tc.PathParams, "entryId"), params)
+	case "CreateContactNoteTyping":
+		return client.CreateContactNoteTyping(ctx, getInt64Param(tc.PathParams, "contactId"))
+	case "SendEntryAgain":
+		return client.SendEntryAgain(ctx, getInt64Param(tc.PathParams, "entryId"))
 	case "LeaveSpamCorps":
 		return client.LeaveSpamCorps(ctx)
 	case "MoveTopic":
