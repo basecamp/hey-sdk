@@ -81,6 +81,8 @@ data class Assertion(
 
 fun JsonObject.int64(key: String): Long = (this[key] as? JsonPrimitive)?.longOrNull ?: 0L
 
+fun JsonObject.int64OrNull(key: String): Long? = (this[key] as? JsonPrimitive)?.longOrNull
+
 fun JsonObject.int32(key: String): Int = int64(key).toInt()
 
 fun JsonObject.string(key: String): String = (this[key] as? JsonPrimitive)?.contentOrNull ?: ""

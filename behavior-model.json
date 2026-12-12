@@ -365,6 +365,24 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "CreateIcalFileUpload": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": true,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 2,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "CreateMessage": {
       "destructive": false,
       "draft_when": [
@@ -1274,6 +1292,24 @@
       "unsigned": false,
       "untrusted_content": true
     },
+    "GetBoxGlance": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "GetBoxGroup": {
       "destructive": false,
       "idempotent": false,
@@ -2164,6 +2200,24 @@
       "unsigned": false,
       "untrusted_content": true
     },
+    "ListAttendableContacts": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
     "ListAutoResponders": {
       "destructive": false,
       "idempotent": false,
@@ -2319,6 +2373,69 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "ListContactAttachments": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "pagination": {
+        "style": "link"
+      },
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
+    "ListContactEmailsFrom": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "pagination": {
+        "style": "link"
+      },
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
+    "ListContactEmailsTo": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "pagination": {
+        "style": "link"
+      },
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
     "ListContactGroupContacts": {
       "destructive": false,
       "idempotent": false,
@@ -2369,6 +2486,27 @@
       "pagination": {
         "style": "link",
         "totalCountHeader": "X-Total-Count"
+      },
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
+    "ListDomainAttachments": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "pagination": {
+        "style": "link"
       },
       "readonly": true,
       "retry": {
@@ -2915,6 +3053,24 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "RecordBoxGlance": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 2,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "RemovePostingsFromBoxGroup": {
       "destructive": false,
       "idempotent": true,
@@ -2952,6 +3108,24 @@
       "untrusted_content": false
     },
     "ReplyToCalendarEvent": {
+      "destructive": true,
+      "idempotent": false,
+      "no_redirect": true,
+      "open_world": true,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 2,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "ReplyToEntryIcalEvent": {
       "destructive": true,
       "idempotent": false,
       "no_redirect": true,
@@ -3111,6 +3285,24 @@
       "destructive": false,
       "idempotent": false,
       "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 2,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "SyncEntryIcalEvent": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": true,
       "open_world": false,
       "readonly": false,
       "retry": {

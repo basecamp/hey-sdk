@@ -411,6 +411,56 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "GetBoxGlance": {
+    "method": "GET",
+    "path": "/boxes/{boxId}/glance.json",
+    "parameters": [
+      {
+        "name": "boxId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "RecordBoxGlance": {
+    "method": "POST",
+    "path": "/boxes/{boxId}/glance.json",
+    "parameters": [
+      {
+        "name": "boxId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": false,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "ListBoxGroups": {
     "method": "GET",
     "path": "/boxes/{boxId}/groups.json",
@@ -655,6 +705,31 @@ export const operationMetadata = {
         "in": "query",
         "required": true,
         "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ListAttendableContacts": {
+    "method": "GET",
+    "path": "/calendar/autocompletable/attendable_contacts.json",
+    "parameters": [
+      {
+        "name": "include_self",
+        "in": "query",
+        "required": false,
+        "type": "boolean"
       }
     ],
     "bodyRequired": false,
@@ -1036,6 +1111,25 @@ export const operationMetadata = {
         503
       ]
     },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "CreateIcalFileUpload": {
+    "method": "POST",
+    "path": "/calendar/ical/file_uploads.json",
+    "parameters": [],
+    "bodyRequired": true,
+    "safe": false,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
     "actingSender": false,
     "actingUser": false
   },
@@ -1951,6 +2045,40 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "ListContactAttachments": {
+    "method": "GET",
+    "path": "/contacts/{contactId}/attachments.json",
+    "parameters": [
+      {
+        "name": "contactId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "pagination": {
+      "style": "link"
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "UnbundleContact": {
     "method": "DELETE",
     "path": "/contacts/{contactId}/bundle.json",
@@ -2022,6 +2150,74 @@ export const operationMetadata = {
         429,
         503
       ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ListContactEmailsFrom": {
+    "method": "GET",
+    "path": "/contacts/{contactId}/every_from.json",
+    "parameters": [
+      {
+        "name": "contactId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "pagination": {
+      "style": "link"
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ListContactEmailsTo": {
+    "method": "GET",
+    "path": "/contacts/{contactId}/every_to.json",
+    "parameters": [
+      {
+        "name": "contactId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "pagination": {
+      "style": "link"
     },
     "actingSender": false,
     "actingUser": false
@@ -2226,6 +2422,40 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "ListDomainAttachments": {
+    "method": "GET",
+    "path": "/domains/{domainId}/attachments.json",
+    "parameters": [
+      {
+        "name": "domainId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "pagination": {
+      "style": "link"
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "ListDrafts": {
     "method": "GET",
     "path": "/entries/drafts.json",
@@ -2320,6 +2550,76 @@ export const operationMetadata = {
         503
       ]
     },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "ReplyToEntryIcalEvent": {
+    "method": "POST",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json",
+    "parameters": [
+      {
+        "name": "entryId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "icalEventId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": false,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "SyncEntryIcalEvent": {
+    "method": "POST",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/sync.json",
+    "parameters": [
+      {
+        "name": "entryId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "icalEventId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "calendar_id",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": false,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "noRedirect": true,
     "actingSender": false,
     "actingUser": false
   },
@@ -5333,6 +5633,21 @@ export class GeneratedOperations {
     return this.transport.execute("DeleteBoxDesignation", input, options);
   }
 
+  /** When The Feed or Paper Trail was last glanced at, for the account the request is narrowed
+   * to: the moment its "New since you last visited" line stands at, null if never. `description`
+   * is that line's words. Any other box, or a demo account's, answers 404. */
+  getBoxGlance(input: OperationInput<"GetBoxGlance">, options?: RequestOptions): Promise<OperationResponse<"GetBoxGlance">> {
+    return this.transport.execute("GetBoxGlance", input, options);
+  }
+
+  /** Record a glance at The Feed or Paper Trail, as each visit does on the web, for the account
+   * the request is narrowed to: the line moves to just after the box's newest posting (never
+   * past the start of this second), and a box with no postings is left as it is. 204 with no
+   * body; any other box, or a demo account's, answers 404. */
+  recordBoxGlance(input: OperationInput<"RecordBoxGlance">, options?: RequestOptions): Promise<OperationResponse<"RecordBoxGlance">> {
+    return this.transport.execute("RecordBoxGlance", input, options);
+  }
+
   /** List the Set Aside groups in a box */
   listBoxGroups(input: OperationInput<"ListBoxGroups">, options?: RequestOptions): Promise<OperationResponse<"ListBoxGroups">> {
     return this.transport.execute("ListBoxGroups", input, options);
@@ -5392,6 +5707,14 @@ export class GeneratedOperations {
    * are not the entries you send to — this resolves them. */
   newBulkReply(input: OperationInput<"NewBulkReply">, options?: RequestOptions): Promise<OperationResponse<"NewBulkReply">> {
     return this.transport.execute("NewBulkReply", input, options);
+  }
+
+  /** The people a calendar event's attendee field suggests: every approved contact the identity
+   * can reach, by name, without the identity's own addresses unless `include_self` is true. Each
+   * row is a bare array of two strings, `[email_address, name]`; `name` is the address itself
+   * when the contact has no name. */
+  listAttendableContacts(input: OperationInput<"ListAttendableContacts"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListAttendableContacts">> {
+    return this.transport.execute("ListAttendableContacts", input, options);
   }
 
   /** List the days from a date onwards. The server picks how many, so this is a window
@@ -5487,6 +5810,23 @@ export class GeneratedOperations {
   /** Pause a habit, so it stops appearing on the calendar */
   stopHabit(input: OperationInput<"StopHabit">, options?: RequestOptions): Promise<OperationResponse<"StopHabit">> {
     return this.transport.execute("StopHabit", input, options);
+  }
+
+  /** Import a calendar file into one of the person's own calendars: `ical_file` is the signed id
+   * of a direct upload of a `text/calendar` file. HEY imports it in the background, so the events
+   * arrive as the import makes them. 404 for a calendar that is not the person's or one that
+   * mirrors a feed, 422 for a file that is empty or not `text/calendar`, 400 without
+   * calendar_ical_upload_file.
+   *
+   * HEY answers an import with a redirect and no body, to the calendar's weeks, /calendar/weeks.
+   * It answers with other redirects when it imported nothing: to the family reactivation page
+   * when the account's family organizer has to reactivate it. So this follows no redirect, and a
+   * 3xx is an error carrying its status; only a redirect to /calendar/weeks is the import. The
+   * Go, Rust, Kotlin and Swift conveniences read the Location and answer the import or an error
+   * that says it was not made; TypeScript's error carries the Location for a redirect on the
+   * API's origin, which icalFileImported reads. */
+  createIcalFileUpload(input: OperationInput<"CreateIcalFileUpload">, options?: RequestOptions): Promise<OperationResponse<"CreateIcalFileUpload">> {
+    return this.transport.execute("CreateIcalFileUpload", input, options);
   }
 
   /** Set which day the identity's calendar weeks start on. Answers the stored
@@ -5718,6 +6058,14 @@ export class GeneratedOperations {
     return this.transport.execute("UpdateContact", input, options);
   }
 
+  /** The files a contact sent, newest first, as the contact's files page lists them: the primary
+   * copy of each, sent from the contact or any address HEY matches to them. Paged by the Link
+   * header's `page`; a page can hold fewer files than its size, since a file whose upload is gone
+   * is left out. 404 for a contact the person cannot reach. */
+  listContactAttachments(input: OperationInput<"ListContactAttachments">, options?: RequestOptions): Promise<OperationResponse<"ListContactAttachments">> {
+    return this.transport.execute("ListContactAttachments", input, options);
+  }
+
   /** Stop bundling a contact's mail */
   unbundleContact(input: OperationInput<"UnbundleContact">, options?: RequestOptions): Promise<OperationResponse<"UnbundleContact">> {
     return this.transport.execute("UnbundleContact", input, options);
@@ -5731,6 +6079,20 @@ export class GeneratedOperations {
   /** Screen a contact in or out. Status is "approved" or "denied". */
   updateContactClearance(input: OperationInput<"UpdateContactClearance">, options?: RequestOptions): Promise<OperationResponse<"UpdateContactClearance">> {
     return this.transport.execute("UpdateContactClearance", input, options);
+  }
+
+  /** The messages a contact sent the person, newest first, as the contact's "Just emails from"
+   * page lists them: from the contact or any address HEY matches to them, to any of the person's
+   * addresses. Paged by the Link header's `page`. 404 for a contact the person cannot reach. */
+  listContactEmailsFrom(input: OperationInput<"ListContactEmailsFrom">, options?: RequestOptions): Promise<OperationResponse<"ListContactEmailsFrom">> {
+    return this.transport.execute("ListContactEmailsFrom", input, options);
+  }
+
+  /** The messages the person sent a contact, newest first, as the contact's "Just emails to" page
+   * lists them: from any of the person's addresses, to the contact or any address HEY matches to
+   * them. Paged by the Link header's `page`. 404 for a contact the person cannot reach. */
+  listContactEmailsTo(input: OperationInput<"ListContactEmailsTo">, options?: RequestOptions): Promise<OperationResponse<"ListContactEmailsTo">> {
+    return this.transport.execute("ListContactEmailsTo", input, options);
   }
 
   /** Clear the private note on a contact */
@@ -5775,6 +6137,14 @@ export class GeneratedOperations {
     return this.transport.execute("GetContactUser", input, options);
   }
 
+  /** The files people at a domain sent, newest first, as the domain's files page lists them:
+   * approved senders at the domain, one file for each distinct content. Paged by the Link header's
+   * `page`; a page can hold fewer files than its size, since a file whose upload is gone is left
+   * out. 404 for a domain the person cannot reach. */
+  listDomainAttachments(input: OperationInput<"ListDomainAttachments">, options?: RequestOptions): Promise<OperationResponse<"ListDomainAttachments">> {
+    return this.transport.execute("ListDomainAttachments", input, options);
+  }
+
   /** List draft messages */
   listDrafts(input: OperationInput<"ListDrafts"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListDrafts">> {
     return this.transport.execute("ListDrafts", input, options);
@@ -5796,6 +6166,50 @@ export class GeneratedOperations {
    * Send it with CreateMessage once the recipients are filled in. */
   newEntryForward(input: OperationInput<"NewEntryForward">, options?: RequestOptions): Promise<OperationResponse<"NewEntryForward">> {
     return this.transport.execute("NewEntryForward", input, options);
+  }
+
+  /** Answer an invitation a message carried (RSVP), from `sender_email_address`, one of the
+   * person's own addresses. accepted, tentative and declined mail the organizer the answer;
+   * needs_action and delegated record the person's attendance without mailing anyone. accepted
+   * and tentative put the event on `calendar_id`, one of the person's own calendars, or bring the
+   * calendar's copy up to this revision when it is already on one; a decline takes it off a
+   * calendar nobody else is on, which deletes it. 404 when the message, the file or the calendar
+   * is not the person's; 422 for a status that is none of these or a sender address that is not
+   * the person's; 400 without calendar_event_outbound_reply.
+   *
+   * HEY answers a reply with a redirect and no body, 302 or 303, to the calendar file's page,
+   * /entries/{entryId}/ical_events/{icalEventId}. It answers the same redirect having recorded
+   * and sent nothing when the reply is not a decline, names no calendar, and the file is not on
+   * one of the person's calendars yet: the web shows "Please choose a calendar" there. Nothing on
+   * the wire tells the two apart, so give `calendar_id` for an invitation not on a calendar. HEY
+   * answers with other redirects when it recorded nothing: to the family reactivation page when
+   * the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+   * is an error carrying its status; only a redirect to the calendar file's page is the answer.
+   * The Go, Rust, Kotlin and Swift conveniences read the Location and answer or raise an error
+   * that says no reply was sent; TypeScript's error carries the Location for a redirect on the
+   * API's origin, which entryIcalEventAnswered reads.
+   *
+   * Open-world: it mails the organizer. Not resent after a failure, as no open-world write is. */
+  replyToEntryIcalEvent(input: OperationInput<"ReplyToEntryIcalEvent">, options?: RequestOptions): Promise<OperationResponse<"ReplyToEntryIcalEvent">> {
+    return this.transport.execute("ReplyToEntryIcalEvent", input, options);
+  }
+
+  /** Put a calendar file a message carried on a calendar, or bring the calendar's copy up to this
+   * revision. A file already on one of the person's calendars is revised there, whatever
+   * `calendar_id` says; one that is not goes on `calendar_id`, one of the person's own calendars,
+   * and without it is left as it is. Nothing is mailed. 404 when the message, the file or the
+   * calendar is not the person's.
+   *
+   * HEY answers with a redirect and no body, 302 or 303, to the calendar file's page,
+   * /entries/{entryId}/ical_events/{icalEventId}, including when it left the file as it was.
+   * It answers with other redirects when it synced nothing: to the family reactivation page when
+   * the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+   * is an error carrying its status; only a redirect to the calendar file's page is the sync. The
+   * Go, Rust, Kotlin and Swift conveniences read the Location and answer the sync or an error that
+   * says it was not made; TypeScript's error carries the Location for a redirect on the API's
+   * origin, which entryIcalEventAnswered reads. */
+  syncEntryIcalEvent(input: OperationInput<"SyncEntryIcalEvent">, options?: RequestOptions): Promise<OperationResponse<"SyncEntryIcalEvent">> {
+    return this.transport.execute("SyncEntryIcalEvent", input, options);
   }
 
   /** Reply to an entry. A delivered reply answers the sent message; one saved as a draft

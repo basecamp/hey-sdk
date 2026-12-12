@@ -9,6 +9,15 @@ public struct DeleteCalendarEventOccurrenceOptions: Sendable, Equatable {
     }
 }
 
+/// Options for SyncEntryIcalEvent.
+public struct SyncEntryIcalEventOptions: Sendable, Equatable {
+    public var calendarId: Int?
+
+    public init(calendarId: Int? = nil) {
+        self.calendarId = calendarId
+    }
+}
+
 /// Service for CalendarEvents operations.
 public final class CalendarEventsService: BaseService, @unchecked Sendable {
     /// Delete a calendar event, cancelling it for every attendee. Answers 204.
@@ -64,6 +73,66 @@ public final class CalendarEventsService: BaseService, @unchecked Sendable {
         var operation = try client.operation(Routes.replyToCalendarEvent, [eventId])
         operation.resourceId(eventId)
         try operation.json(body)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Answer an invitation a message carried (RSVP), from `sender_email_address`, one of the
+    /// person's own addresses. accepted, tentative and declined mail the organizer the answer;
+    /// needs_action and delegated record the person's attendance without mailing anyone. accepted
+    /// and tentative put the event on `calendar_id`, one of the person's own calendars, or bring the
+    /// calendar's copy up to this revision when it is already on one; a decline takes it off a
+    /// calendar nobody else is on, which deletes it. 404 when the message, the file or the calendar
+    /// is not the person's; 422 for a status that is none of these or a sender address that is not
+    /// the person's; 400 without calendar_event_outbound_reply.
+    ///
+    /// HEY answers a reply with a redirect and no body, 302 or 303, to the calendar file's page,
+    /// /entries/{entryId}/ical_events/{icalEventId}. It answers the same redirect having recorded
+    /// and sent nothing when the reply is not a decline, names no calendar, and the file is not on
+    /// one of the person's calendars yet: the web shows "Please choose a calendar" there. Nothing on
+    /// the wire tells the two apart, so give `calendar_id` for an invitation not on a calendar. HEY
+    /// answers with other redirects when it recorded nothing: to the family reactivation page when
+    /// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+    /// is an error carrying its status; only a redirect to the calendar file's page is the answer.
+    /// The Go, Rust, Kotlin and Swift conveniences read the Location and answer or raise an error
+    /// that says no reply was sent; TypeScript's error carries the Location for a redirect on the
+    /// API's origin, which entryIcalEventAnswered reads.
+    ///
+    /// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+    ///
+    /// - Parameters:
+    ///   - entryId: The entry ID
+    ///   - icalEventId: The ical event ID
+    ///   - body: Request body
+    public func replyToIcalEvent(entryId: Int, icalEventId: Int, body: ReplyToEntryIcalEventRequestContent) async throws {
+        var operation = try client.operation(Routes.replyToEntryIcalEvent, [entryId, icalEventId])
+        operation.resourceId(entryId)
+        try operation.json(body)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Put a calendar file a message carried on a calendar, or bring the calendar's copy up to this
+    /// revision. A file already on one of the person's calendars is revised there, whatever
+    /// `calendar_id` says; one that is not goes on `calendar_id`, one of the person's own calendars,
+    /// and without it is left as it is. Nothing is mailed. 404 when the message, the file or the
+    /// calendar is not the person's.
+    ///
+    /// HEY answers with a redirect and no body, 302 or 303, to the calendar file's page,
+    /// /entries/{entryId}/ical_events/{icalEventId}, including when it left the file as it was.
+    /// It answers with other redirects when it synced nothing: to the family reactivation page when
+    /// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+    /// is an error carrying its status; only a redirect to the calendar file's page is the sync. The
+    /// Go, Rust, Kotlin and Swift conveniences read the Location and answer the sync or an error that
+    /// says it was not made; TypeScript's error carries the Location for a redirect on the API's
+    /// origin, which entryIcalEventAnswered reads.
+    ///
+    /// - Parameters:
+    ///   - entryId: The entry ID
+    ///   - icalEventId: The ical event ID
+    ///   - options: Optional query parameters
+    public func syncIcalEvent(entryId: Int, icalEventId: Int, options: SyncEntryIcalEventOptions? = nil) async throws {
+        var operation = try client.operation(Routes.syncEntryIcalEvent, [entryId, icalEventId])
+        operation.resourceId(entryId)
+        operation.queryOptional("calendar_id", options?.calendarId)
         return try await client.sendVoid(operation)
     }
 }

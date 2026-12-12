@@ -1381,6 +1381,185 @@
         "x-hey-untrusted-content": false
       }
     },
+    "/boxes/{boxId}/glance.json": {
+      "get": {
+        "description": "When The Feed or Paper Trail was last glanced at, for the account the request is narrowed\nto: the moment its \"New since you last visited\" line stands at, null if never. `description`\nis that line's words. Any other box, or a demo account's, answers 404.",
+        "operationId": "GetBoxGlance",
+        "parameters": [
+          {
+            "name": "boxId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GetBoxGlance 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetBoxGlanceResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Boxes"
+        ],
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": false
+      },
+      "post": {
+        "description": "Record a glance at The Feed or Paper Trail, as each visit does on the web, for the account\nthe request is narrowed to: the line moves to just after the box's newest posting (never\npast the start of this second), and a box with no postings is left as it is. 204 with no\nbody; any other box, or a demo account's, answers 404.",
+        "operationId": "RecordBoxGlance",
+        "parameters": [
+          {
+            "name": "boxId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "RecordBoxGlance 204 response"
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Boxes"
+        ],
+        "x-hey-destructive": false,
+        "x-hey-open-world": false,
+        "x-hey-retry": {
+          "maxAttempts": 2,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": false
+      }
+    },
     "/boxes/{boxId}/groups.json": {
       "get": {
         "description": "List the Set Aside groups in a box",
@@ -2270,6 +2449,90 @@
         },
         "tags": [
           "Bulk Reply"
+        ],
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
+      }
+    },
+    "/calendar/autocompletable/attendable_contacts.json": {
+      "get": {
+        "description": "The people a calendar event's attendee field suggests: every approved contact the identity\ncan reach, by name, without the identity's own addresses unless `include_self` is true. Each\nrow is a bare array of two strings, `[email_address, name]`; `name` is the address itself\nwhen the contact has no name.",
+        "operationId": "ListAttendableContacts",
+        "parameters": [
+          {
+            "name": "include_self",
+            "in": "query",
+            "description": "true includes the identity's own addresses; anything else leaves them out.",
+            "schema": {
+              "type": "boolean",
+              "description": "true includes the identity's own addresses; anything else leaves them out.",
+              "x-go-type-skip-optional-pointer": false
+            }
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ListAttendableContacts 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListAttendableContactsResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contacts"
         ],
         "x-hey-retry": {
           "maxAttempts": 3,
@@ -3676,6 +3939,116 @@
           ]
         },
         "x-hey-untrusted-content": false
+      }
+    },
+    "/calendar/ical/file_uploads.json": {
+      "post": {
+        "description": "Import a calendar file into one of the person's own calendars: `ical_file` is the signed id\nof a direct upload of a `text/calendar` file. HEY imports it in the background, so the events\narrive as the import makes them. 404 for a calendar that is not the person's or one that\nmirrors a feed, 422 for a file that is empty or not `text/calendar`, 400 without\ncalendar_ical_upload_file.\n\nHEY answers an import with a redirect and no body, to the calendar's weeks, /calendar/weeks.\nIt answers with other redirects when it imported nothing: to the family reactivation page\nwhen the account's family organizer has to reactivate it. So this follows no redirect, and a\n3xx is an error carrying its status; only a redirect to /calendar/weeks is the import. The\nGo, Rust, Kotlin and Swift conveniences read the Location and answer the import or an error\nthat says it was not made; TypeScript's error carries the Location for a redirect on the\nAPI's origin, which icalFileImported reads.",
+        "operationId": "CreateIcalFileUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIcalFileUploadRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "CreateIcalFileUpload 200 response"
+          },
+          "400": {
+            "description": "BadRequestError 400 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "UnprocessableEntityError 422 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Calendars"
+        ],
+        "x-hey-destructive": false,
+        "x-hey-no-redirect": {},
+        "x-hey-open-world": false,
+        "x-hey-retry": {
+          "maxAttempts": 2,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": false,
+        "parameters": [
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ]
       }
     },
     "/calendar/identity/first_week_day": {
@@ -7232,6 +7605,110 @@
         "x-hey-untrusted-content": true
       }
     },
+    "/contacts/{contactId}/attachments.json": {
+      "get": {
+        "description": "The files a contact sent, newest first, as the contact's files page lists them: the primary\ncopy of each, sent from the contact or any address HEY matches to them. Paged by the Link\nheader's `page`; a page can hold fewer files than its size, since a file whose upload is gone\nis left out. 404 for a contact the person cannot reach.",
+        "operationId": "ListContactAttachments",
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "x-go-type-skip-optional-pointer": false
+            }
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ListContactAttachments 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListContactAttachmentsResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contacts"
+        ],
+        "x-hey-pagination": {
+          "style": "link"
+        },
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
+      }
+    },
     "/contacts/{contactId}/bundle.json": {
       "delete": {
         "description": "Stop bundling a contact's mail",
@@ -7522,6 +7999,214 @@
           ]
         },
         "x-hey-untrusted-content": false
+      }
+    },
+    "/contacts/{contactId}/every_from.json": {
+      "get": {
+        "description": "The messages a contact sent the person, newest first, as the contact's \"Just emails from\"\npage lists them: from the contact or any address HEY matches to them, to any of the person's\naddresses. Paged by the Link header's `page`. 404 for a contact the person cannot reach.",
+        "operationId": "ListContactEmailsFrom",
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "x-go-type-skip-optional-pointer": false
+            }
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ListContactEmailsFrom 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListContactEmailsFromResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contacts"
+        ],
+        "x-hey-pagination": {
+          "style": "link"
+        },
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
+      }
+    },
+    "/contacts/{contactId}/every_to.json": {
+      "get": {
+        "description": "The messages the person sent a contact, newest first, as the contact's \"Just emails to\" page\nlists them: from any of the person's addresses, to the contact or any address HEY matches to\nthem. Paged by the Link header's `page`. 404 for a contact the person cannot reach.",
+        "operationId": "ListContactEmailsTo",
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "x-go-type-skip-optional-pointer": false
+            }
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ListContactEmailsTo 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListContactEmailsToResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contacts"
+        ],
+        "x-hey-pagination": {
+          "style": "link"
+        },
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
       }
     },
     "/contacts/{contactId}/note.json": {
@@ -8326,6 +9011,110 @@
         "x-hey-untrusted-content": true
       }
     },
+    "/domains/{domainId}/attachments.json": {
+      "get": {
+        "description": "The files people at a domain sent, newest first, as the domain's files page lists them:\napproved senders at the domain, one file for each distinct content. Paged by the Link header's\n`page`; a page can hold fewer files than its size, since a file whose upload is gone is left\nout. 404 for a domain the person cannot reach.",
+        "operationId": "ListDomainAttachments",
+        "parameters": [
+          {
+            "name": "domainId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "x-go-type-skip-optional-pointer": false
+            }
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ListDomainAttachments 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListDomainAttachmentsResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contacts"
+        ],
+        "x-hey-pagination": {
+          "style": "link"
+        },
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
+      }
+    },
     "/entries/drafts.json": {
       "get": {
         "description": "List draft messages",
@@ -8663,6 +9452,243 @@
           ]
         },
         "x-hey-untrusted-content": true
+      }
+    },
+    "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json": {
+      "post": {
+        "description": "Answer an invitation a message carried (RSVP), from `sender_email_address`, one of the\nperson's own addresses. accepted, tentative and declined mail the organizer the answer;\nneeds_action and delegated record the person's attendance without mailing anyone. accepted\nand tentative put the event on `calendar_id`, one of the person's own calendars, or bring the\ncalendar's copy up to this revision when it is already on one; a decline takes it off a\ncalendar nobody else is on, which deletes it. 404 when the message, the file or the calendar\nis not the person's; 422 for a status that is none of these or a sender address that is not\nthe person's; 400 without calendar_event_outbound_reply.\n\nHEY answers a reply with a redirect and no body, 302 or 303, to the calendar file's page,\n/entries/{entryId}/ical_events/{icalEventId}. It answers the same redirect having recorded\nand sent nothing when the reply is not a decline, names no calendar, and the file is not on\none of the person's calendars yet: the web shows \"Please choose a calendar\" there. Nothing on\nthe wire tells the two apart, so give `calendar_id` for an invitation not on a calendar. HEY\nanswers with other redirects when it recorded nothing: to the family reactivation page when\nthe account's family organizer has to reactivate it. So this follows no redirect, and a 3xx\nis an error carrying its status; only a redirect to the calendar file's page is the answer.\nThe Go, Rust, Kotlin and Swift conveniences read the Location and answer or raise an error\nthat says no reply was sent; TypeScript's error carries the Location for a redirect on the\nAPI's origin, which entryIcalEventAnswered reads.\n\nOpen-world: it mails the organizer. Not resent after a failure, as no open-world write is.",
+        "operationId": "ReplyToEntryIcalEvent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyToEntryIcalEventRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "parameters": [
+          {
+            "name": "entryId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "icalEventId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ReplyToEntryIcalEvent 200 response"
+          },
+          "400": {
+            "description": "BadRequestError 400 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "UnprocessableEntityError 422 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Calendar Events"
+        ],
+        "x-hey-destructive": true,
+        "x-hey-no-redirect": {},
+        "x-hey-open-world": true,
+        "x-hey-retry": {
+          "maxAttempts": 2,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": false
+      }
+    },
+    "/entries/{entryId}/ical_events/{icalEventId}/sync.json": {
+      "post": {
+        "description": "Put a calendar file a message carried on a calendar, or bring the calendar's copy up to this\nrevision. A file already on one of the person's calendars is revised there, whatever\n`calendar_id` says; one that is not goes on `calendar_id`, one of the person's own calendars,\nand without it is left as it is. Nothing is mailed. 404 when the message, the file or the\ncalendar is not the person's.\n\nHEY answers with a redirect and no body, 302 or 303, to the calendar file's page,\n/entries/{entryId}/ical_events/{icalEventId}, including when it left the file as it was.\nIt answers with other redirects when it synced nothing: to the family reactivation page when\nthe account's family organizer has to reactivate it. So this follows no redirect, and a 3xx\nis an error carrying its status; only a redirect to the calendar file's page is the sync. The\nGo, Rust, Kotlin and Swift conveniences read the Location and answer the sync or an error that\nsays it was not made; TypeScript's error carries the Location for a redirect on the API's\norigin, which entryIcalEventAnswered reads.",
+        "operationId": "SyncEntryIcalEvent",
+        "parameters": [
+          {
+            "name": "entryId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "icalEventId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "calendar_id",
+            "in": "query",
+            "description": "One of the person's own calendars, for a file not on one yet.",
+            "schema": {
+              "type": "integer",
+              "description": "One of the person's own calendars, for a file not on one yet.",
+              "format": "int64",
+              "x-go-type-skip-optional-pointer": false
+            }
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SyncEntryIcalEvent 200 response"
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Calendar Events"
+        ],
+        "x-hey-destructive": false,
+        "x-hey-no-redirect": {},
+        "x-hey-open-world": false,
+        "x-hey-retry": {
+          "maxAttempts": 2,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": false
       }
     },
     "/entries/{entryId}/replies.json": {
@@ -22017,6 +23043,112 @@
           "name_tag"
         ]
       },
+      "CorrespondedAddressed": {
+        "type": "object",
+        "description": "Whom a message was addressed to, by how.",
+        "properties": {
+          "directly": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            }
+          },
+          "copied": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            }
+          },
+          "blindcopied": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            }
+          }
+        },
+        "required": [
+          "blindcopied",
+          "copied",
+          "directly"
+        ]
+      },
+      "CorrespondedEntry": {
+        "type": "object",
+        "description": "A message from or to a contact, with whom it was addressed to and its thread.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)",
+            "format": "date-time",
+            "x-go-type": "time.Time",
+            "x-go-type-import": {
+              "path": "time"
+            }
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)",
+            "format": "date-time",
+            "x-go-type": "time.Time",
+            "x-go-type-import": {
+              "path": "time"
+            }
+          },
+          "creator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contact"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "alternative_sender_name": {
+            "type": "string",
+            "description": "The name the message was sent under."
+          },
+          "summary": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "\"message\"."
+          },
+          "app_url": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The thread's name."
+          },
+          "addressed": {
+            "$ref": "#/components/schemas/CorrespondedAddressed"
+          }
+        },
+        "required": [
+          "addressed",
+          "alternative_sender_name",
+          "app_url",
+          "created_at",
+          "id",
+          "kind",
+          "subject",
+          "summary",
+          "topic_id",
+          "updated_at"
+        ]
+      },
       "CreateBoxDesignationRequestContent": {
         "type": "object",
         "properties": {
@@ -22170,6 +23302,17 @@
       },
       "CreateHabitResponseContent": {
         "$ref": "#/components/schemas/Recording"
+      },
+      "CreateIcalFileUploadRequestContent": {
+        "type": "object",
+        "properties": {
+          "calendar_ical_upload_file": {
+            "$ref": "#/components/schemas/IcalFileUpload"
+          }
+        },
+        "required": [
+          "calendar_ical_upload_file"
+        ]
       },
       "CreateMessageRequestContent": {
         "type": "object",
@@ -22649,6 +23792,29 @@
           "id"
         ]
       },
+      "EntryIcalEventReply": {
+        "type": "object",
+        "description": "A reply to an invitation a message carried.",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "accepted, tentative or declined, which mail the organizer, or needs_action or\ndelegated, which do not."
+          },
+          "sender_email_address": {
+            "type": "string",
+            "description": "One of the person's own addresses, the one the reply goes from."
+          },
+          "calendar_id": {
+            "type": "integer",
+            "description": "One of the person's own calendars, the one accepted or tentative puts the event on.",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "sender_email_address",
+          "status"
+        ]
+      },
       "Extenzion": {
         "type": "object",
         "description": "Extenzion — external account extension",
@@ -22960,6 +24126,32 @@
       "GetAutoResponderResponseContent": {
         "$ref": "#/components/schemas/AutoResponder"
       },
+      "GetBoxGlanceResponseContent": {
+        "type": "object",
+        "properties": {
+          "last_glanced_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)",
+            "format": "date-time",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false,
+            "x-go-type": "time.Time",
+            "x-go-type-import": {
+              "path": "time"
+            },
+            "x-omitzero": true
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description"
+        ]
+      },
       "GetBoxGroupResponseContent": {
         "$ref": "#/components/schemas/BoxGroupWithPostings"
       },
@@ -23158,6 +24350,25 @@
           "calendar_habit"
         ]
       },
+      "IcalFileUpload": {
+        "type": "object",
+        "description": "A calendar file to import, and the calendar it goes on.",
+        "properties": {
+          "ical_file": {
+            "type": "string",
+            "description": "The signed id of a direct upload of the file."
+          },
+          "destination_calendar_id": {
+            "type": "integer",
+            "description": "One of the person's own calendars.",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "destination_calendar_id",
+          "ical_file"
+        ]
+      },
       "Identity": {
         "type": "object",
         "properties": {
@@ -23341,6 +24552,16 @@
           "description": "One suggestion: `[value, label]` or `[value, label, detail]`."
         }
       },
+      "ListAttendableContactsResponseContent": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "One suggestion: `[value, label]` or `[value, label, detail]`."
+        }
+      },
       "ListAutoRespondersResponseContent": {
         "$ref": "#/components/schemas/AutoRespondersResponse"
       },
@@ -23374,6 +24595,24 @@
           "$ref": "#/components/schemas/Collection"
         }
       },
+      "ListContactAttachmentsResponseContent": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ListedAttachment"
+        }
+      },
+      "ListContactEmailsFromResponseContent": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/CorrespondedEntry"
+        }
+      },
+      "ListContactEmailsToResponseContent": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/CorrespondedEntry"
+        }
+      },
       "ListContactGroupContactsResponseContent": {
         "$ref": "#/components/schemas/ContactGroupContactsResponse"
       },
@@ -23384,6 +24623,12 @@
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/Contact"
+        }
+      },
+      "ListDomainAttachmentsResponseContent": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ListedAttachment"
         }
       },
       "ListDraftsResponseContent": {
@@ -23445,6 +24690,92 @@
       },
       "ListWorldListsResponseContent": {
         "$ref": "#/components/schemas/WorldListsResponse"
+      },
+      "ListedAttachment": {
+        "type": "object",
+        "description": "A file a message carried, as a contact's or a domain's files page lists it.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The file's own id, the one its upload is stored under: not a posting's.",
+            "format": "int64"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "byte_size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "url": {
+            "type": "string",
+            "description": "Where HEY serves the file."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the message carrying it arrived.",
+            "format": "date-time",
+            "x-go-type": "time.Time",
+            "x-go-type-import": {
+              "path": "time"
+            }
+          },
+          "entry_id": {
+            "type": "integer",
+            "description": "The message that carried it.",
+            "format": "int64"
+          },
+          "topic_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The thread's name.",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "creator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contact"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          }
+        },
+        "required": [
+          "created_at",
+          "entry_id",
+          "filename",
+          "id",
+          "url"
+        ]
       },
       "MarkPostingsRequestContent": {
         "type": "object",
@@ -24977,6 +26308,17 @@
         "properties": {
           "calendar_event_outbound_reply": {
             "$ref": "#/components/schemas/CalendarEventReply"
+          }
+        },
+        "required": [
+          "calendar_event_outbound_reply"
+        ]
+      },
+      "ReplyToEntryIcalEventRequestContent": {
+        "type": "object",
+        "properties": {
+          "calendar_event_outbound_reply": {
+            "$ref": "#/components/schemas/EntryIcalEventReply"
           }
         },
         "required": [

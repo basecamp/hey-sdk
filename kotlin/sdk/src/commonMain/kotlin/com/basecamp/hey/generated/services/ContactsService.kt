@@ -17,9 +17,14 @@ import com.basecamp.hey.generated.models.GetContactNoteResponseContent
 import com.basecamp.hey.generated.models.GetContactResponseContent
 import com.basecamp.hey.generated.models.GetContactUserResponseContent
 import com.basecamp.hey.generated.models.ListAddressableContactsResponseContent
+import com.basecamp.hey.generated.models.ListAttendableContactsResponseContent
+import com.basecamp.hey.generated.models.ListContactAttachmentsResponseContent
+import com.basecamp.hey.generated.models.ListContactEmailsFromResponseContent
+import com.basecamp.hey.generated.models.ListContactEmailsToResponseContent
 import com.basecamp.hey.generated.models.ListContactGroupContactsResponseContent
 import com.basecamp.hey.generated.models.ListContactGroupsResponseContent
 import com.basecamp.hey.generated.models.ListContactsResponseContent
+import com.basecamp.hey.generated.models.ListDomainAttachmentsResponseContent
 import com.basecamp.hey.generated.models.RevealContactResponseContent
 import com.basecamp.hey.generated.models.UpdateContactAvatarResponseContent
 import com.basecamp.hey.generated.models.UpdateContactClearanceRequestContent
@@ -43,6 +48,31 @@ data class ListContactsOptions(
 /** Options for ListAddressableContacts. */
 data class ListAddressableContactsOptions(
     val includeSelf: Boolean? = null,
+)
+
+/** Options for ListContactAttachments. */
+data class ListContactAttachmentsOptions(
+    val page: String? = null,
+)
+
+/** Options for ListAttendableContacts. */
+data class ListAttendableContactsOptions(
+    val includeSelf: Boolean? = null,
+)
+
+/** Options for ListDomainAttachments. */
+data class ListDomainAttachmentsOptions(
+    val page: String? = null,
+)
+
+/** Options for ListContactEmailsFrom. */
+data class ListContactEmailsFromOptions(
+    val page: String? = null,
+)
+
+/** Options for ListContactEmailsTo. */
+data class ListContactEmailsToOptions(
+    val page: String? = null,
 )
 
 /** Options for ListContactGroupContacts. */
@@ -208,6 +238,77 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
         val operation = client.operation(Routes.LIST_ADDRESSABLE_CONTACTS, listOf())
         operation.queryOptional("include_self", options?.includeSelf)
         return client.send(operation)
+    }
+
+    /**
+     * The files a contact sent, newest first, as the contact's files page lists them: the primary
+     * copy of each, sent from the contact or any address HEY matches to them. Paged by the Link
+     * header's `page`; a page can hold fewer files than its size, since a file whose upload is gone
+     * is left out. 404 for a contact the person cannot reach.
+     * @param contactId The contact ID
+     * @param options Optional query parameters
+     */
+    suspend fun listAttachments(contactId: Long, options: ListContactAttachmentsOptions? = null): Page<ListContactAttachmentsResponseContent> {
+        val operation = client.operation(Routes.LIST_CONTACT_ATTACHMENTS, listOf(contactId))
+        operation.resourceId(contactId)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
+    }
+
+    /**
+     * The people a calendar event's attendee field suggests: every approved contact the identity
+     * can reach, by name, without the identity's own addresses unless `include_self` is true. Each
+     * row is a bare array of two strings, `[email_address, name]`; `name` is the address itself
+     * when the contact has no name.
+     * @param options Optional query parameters
+     */
+    suspend fun listAttendable(options: ListAttendableContactsOptions? = null): ListAttendableContactsResponseContent {
+        val operation = client.operation(Routes.LIST_ATTENDABLE_CONTACTS, listOf())
+        operation.queryOptional("include_self", options?.includeSelf)
+        return client.send(operation)
+    }
+
+    /**
+     * The files people at a domain sent, newest first, as the domain's files page lists them:
+     * approved senders at the domain, one file for each distinct content. Paged by the Link header's
+     * `page`; a page can hold fewer files than its size, since a file whose upload is gone is left
+     * out. 404 for a domain the person cannot reach.
+     * @param domainId The domain ID
+     * @param options Optional query parameters
+     */
+    suspend fun listDomainAttachments(domainId: Long, options: ListDomainAttachmentsOptions? = null): Page<ListDomainAttachmentsResponseContent> {
+        val operation = client.operation(Routes.LIST_DOMAIN_ATTACHMENTS, listOf(domainId))
+        operation.resourceId(domainId)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
+    }
+
+    /**
+     * The messages a contact sent the person, newest first, as the contact's "Just emails from"
+     * page lists them: from the contact or any address HEY matches to them, to any of the person's
+     * addresses. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+     * @param contactId The contact ID
+     * @param options Optional query parameters
+     */
+    suspend fun listEmailsFrom(contactId: Long, options: ListContactEmailsFromOptions? = null): Page<ListContactEmailsFromResponseContent> {
+        val operation = client.operation(Routes.LIST_CONTACT_EMAILS_FROM, listOf(contactId))
+        operation.resourceId(contactId)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
+    }
+
+    /**
+     * The messages the person sent a contact, newest first, as the contact's "Just emails to" page
+     * lists them: from any of the person's addresses, to the contact or any address HEY matches to
+     * them. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+     * @param contactId The contact ID
+     * @param options Optional query parameters
+     */
+    suspend fun listEmailsTo(contactId: Long, options: ListContactEmailsToOptions? = null): Page<ListContactEmailsToResponseContent> {
+        val operation = client.operation(Routes.LIST_CONTACT_EMAILS_TO, listOf(contactId))
+        operation.resourceId(contactId)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
     }
 
     /**

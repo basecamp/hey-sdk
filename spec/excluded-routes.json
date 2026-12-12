@@ -136,11 +136,6 @@
   },
   {
     "method": "GET",
-    "path": "/calendar/autocompletable/attendable_contacts",
-    "reason": "phase-2: calendar autocomplete"
-  },
-  {
-    "method": "GET",
     "path": "/calendar/autocompletable/categories",
     "reason": "phase-2: calendar autocomplete"
   },
@@ -578,11 +573,6 @@
     "method": "GET",
     "path": "/calendar",
     "reason": "phase-2: calendar home"
-  },
-  {
-    "method": "POST",
-    "path": "/calendar/ical/file_uploads",
-    "reason": "phase-2: calendar iCal import"
   },
   {
     "method": "POST",
@@ -1316,11 +1306,6 @@
   },
   {
     "method": "GET",
-    "path": "/contacts/{contact_id}/attachments",
-    "reason": "phase-2: contact attachments"
-  },
-  {
-    "method": "GET",
     "path": "/contacts/{contact_id}/box",
     "reason": "phase-2: contact box settings"
   },
@@ -1348,16 +1333,6 @@
     "method": "PUT",
     "path": "/contacts/{contact_id}/clearance",
     "reason": "phase-2: contact clearance"
-  },
-  {
-    "method": "GET",
-    "path": "/contacts/{contact_id}/every_from",
-    "reason": "phase-2: contact history"
-  },
-  {
-    "method": "GET",
-    "path": "/contacts/{contact_id}/every_to",
-    "reason": "phase-2: contact history"
   },
   {
     "method": "GET",
@@ -1433,11 +1408,6 @@
     "method": "GET",
     "path": "/contacts/denied",
     "reason": "phase-2: denied contacts"
-  },
-  {
-    "method": "GET",
-    "path": "/domains/{domain_id}/attachments",
-    "reason": "phase-2: domain management"
   },
   {
     "method": "DELETE",
@@ -1587,16 +1557,6 @@
   {
     "method": "GET",
     "path": "/entries/{entry_id}/ical_events",
-    "reason": "phase-2: entry iCal events"
-  },
-  {
-    "method": "POST",
-    "path": "/entries/{entry_id}/ical_events/{ical_event_id}/outbound_replies",
-    "reason": "phase-2: entry iCal events"
-  },
-  {
-    "method": "POST",
-    "path": "/entries/{entry_id}/ical_events/{ical_event_id}/sync",
     "reason": "phase-2: entry iCal events"
   },
   {
@@ -1772,27 +1732,17 @@
   {
     "method": "DELETE",
     "path": "/boxes/{box_id}/glance",
-    "reason": "phase-2: mobile triage surface"
-  },
-  {
-    "method": "GET",
-    "path": "/boxes/{box_id}/glance",
-    "reason": "phase-2: mobile triage surface"
+    "reason": "routed by `resource :glance`, but Boxes::GlancesController has no update or destroy action: 404"
   },
   {
     "method": "PATCH",
     "path": "/boxes/{box_id}/glance",
-    "reason": "phase-2: mobile triage surface"
-  },
-  {
-    "method": "POST",
-    "path": "/boxes/{box_id}/glance",
-    "reason": "phase-2: mobile triage surface"
+    "reason": "routed by `resource :glance`, but Boxes::GlancesController has no update or destroy action: 404"
   },
   {
     "method": "PUT",
     "path": "/boxes/{box_id}/glance",
-    "reason": "phase-2: mobile triage surface"
+    "reason": "routed by `resource :glance`, but Boxes::GlancesController has no update or destroy action: 404"
   },
   {
     "method": "PATCH",

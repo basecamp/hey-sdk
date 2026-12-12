@@ -150,6 +150,18 @@ public final class BoxesService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// When The Feed or Paper Trail was last glanced at, for the account the request is narrowed
+    /// to: the moment its "New since you last visited" line stands at, null if never. `description`
+    /// is that line's words. Any other box, or a demo account's, answers 404.
+    ///
+    /// - Parameters:
+    ///   - boxId: The box ID
+    public func getGlance(boxId: Int) async throws -> GetBoxGlanceResponseContent {
+        var operation = try client.operation(Routes.getBoxGlance, [boxId])
+        operation.resourceId(boxId)
+        return try await client.send(operation)
+    }
+
     /// Read one Set Aside group with the postings in it.
     ///
     /// The postings are paged like a folder's: newest observed first, 30 to a page, with the
@@ -228,6 +240,19 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///   - boxId: The box ID
     public func markSeen(boxId: Int) async throws {
         var operation = try client.operation(Routes.markBoxSeen, [boxId])
+        operation.resourceId(boxId)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Record a glance at The Feed or Paper Trail, as each visit does on the web, for the account
+    /// the request is narrowed to: the line moves to just after the box's newest posting (never
+    /// past the start of this second), and a box with no postings is left as it is. 204 with no
+    /// body; any other box, or a demo account's, answers 404.
+    ///
+    /// - Parameters:
+    ///   - boxId: The box ID
+    public func recordGlance(boxId: Int) async throws {
+        var operation = try client.operation(Routes.recordBoxGlance, [boxId])
         operation.resourceId(boxId)
         return try await client.sendVoid(operation)
     }

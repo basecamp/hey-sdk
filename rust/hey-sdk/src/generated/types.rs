@@ -1967,6 +1967,79 @@ pub struct ContactUserResponse {
     pub name_tag: NameTag,
 }
 
+/// Whom a message was addressed to, by how.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CorrespondedAddressed {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub directly: Vec<Contact>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub copied: Vec<Contact>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub blindcopied: Vec<Contact>,
+}
+
+/// A message from or to a contact, with whom it was addressed to and its thread.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CorrespondedEntry {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    pub created_at: DateTime,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    pub updated_at: DateTime,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub creator: Option<Contact>,
+    /// The name the message was sent under.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub alternative_sender_name: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub summary: String,
+    /// "message".
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub kind: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub app_url: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub topic_id: i64,
+    /// The thread's name.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub subject: String,
+    #[serde(default)]
+    pub addressed: CorrespondedAddressed,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CreateBoxDesignationRequestContent {
     #[serde(
@@ -2062,6 +2135,12 @@ pub struct CreateFolderRequestContent {
 pub type CreateFolderResponseContent = Folder;
 
 pub type CreateHabitResponseContent = Recording;
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateIcalFileUploadRequestContent {
+    #[serde(default)]
+    pub calendar_ical_upload_file: IcalFileUpload,
+}
 
 /// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: "..."}}}
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2378,6 +2457,27 @@ pub struct Entry {
     pub collection_only: Option<bool>,
 }
 
+/// A reply to an invitation a message carried.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct EntryIcalEventReply {
+    /// accepted, tentative or declined, which mail the organizer, or needs_action or
+    /// delegated, which do not.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub status: String,
+    /// One of the person's own addresses, the one the reply goes from.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub sender_email_address: String,
+    /// One of the person's own calendars, the one accepted or tentative puts the event on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calendar_id: Option<i64>,
+}
+
 /// Extenzion — external account extension
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -2577,6 +2677,19 @@ pub type GetAsideboxResponseContent = BoxShowResponse;
 
 pub type GetAutoResponderResponseContent = AutoResponder;
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetBoxGlanceResponseContent {
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_glanced_at: Option<DateTime>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub description: String,
+}
+
 pub type GetBoxGroupResponseContent = BoxGroupWithPostings;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2698,6 +2811,23 @@ pub struct HabitPayload {
 pub struct HabitRequestContent {
     #[serde(default)]
     pub calendar_habit: HabitPayload,
+}
+
+/// A calendar file to import, and the calendar it goes on.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct IcalFileUpload {
+    /// The signed id of a direct upload of the file.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub ical_file: String,
+    /// One of the person's own calendars.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub destination_calendar_id: i64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2823,6 +2953,8 @@ pub struct JournalEntryPayload {
 
 pub type ListAddressableContactsResponseContent = Vec<Vec<String>>;
 
+pub type ListAttendableContactsResponseContent = Vec<Vec<String>>;
+
 pub type ListAutoRespondersResponseContent = AutoRespondersResponse;
 
 pub type ListBoxGroupsResponseContent = BoxGroupsResponse;
@@ -2839,11 +2971,19 @@ pub type ListClipsResponseContent = Vec<Clip>;
 
 pub type ListCollectionsResponseContent = Vec<Collection>;
 
+pub type ListContactAttachmentsResponseContent = Vec<ListedAttachment>;
+
+pub type ListContactEmailsFromResponseContent = Vec<CorrespondedEntry>;
+
+pub type ListContactEmailsToResponseContent = Vec<CorrespondedEntry>;
+
 pub type ListContactGroupContactsResponseContent = ContactGroupContactsResponse;
 
 pub type ListContactGroupsResponseContent = ContactGroupsResponse;
 
 pub type ListContactsResponseContent = Vec<Contact>;
+
+pub type ListDomainAttachmentsResponseContent = Vec<ListedAttachment>;
 
 pub type ListDraftsResponseContent = Vec<DraftMessage>;
 
@@ -2870,6 +3010,48 @@ pub type ListTopicWorkflowsResponseContent = Vec<TopicWorkflow>;
 pub type ListWorkflowsResponseContent = Vec<Workflow>;
 
 pub type ListWorldListsResponseContent = WorldListsResponse;
+
+/// A file a message carried, as a contact's or a domain's files page lists it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ListedAttachment {
+    /// The file's own id, the one its upload is stored under: not a posting's.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub filename: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub byte_size: Option<i64>,
+    /// Where HEY serves the file.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub url: String,
+    /// When the message carrying it arrived.
+    pub created_at: DateTime,
+    /// The message that carried it.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub entry_id: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub topic_id: Option<i64>,
+    /// The thread's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub creator: Option<Contact>,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MarkPostingsRequestContent {
@@ -3958,6 +4140,12 @@ pub struct ReplyMessagePayload {
 pub struct ReplyToCalendarEventRequestContent {
     #[serde(default)]
     pub calendar_event_outbound_reply: CalendarEventReply,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ReplyToEntryIcalEventRequestContent {
+    #[serde(default)]
+    pub calendar_event_outbound_reply: EntryIcalEventReply,
 }
 
 /// Wire format: {id, position}, id being the staging's (StagedTopic.staging_id).

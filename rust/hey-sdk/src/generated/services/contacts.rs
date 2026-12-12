@@ -27,6 +27,36 @@ pub struct ListAddressableContactsParams {
     pub include_self: Option<bool>,
 }
 
+/// Optional query parameters for `ListContactAttachments`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListContactAttachmentsParams {
+    pub page: Option<String>,
+}
+
+/// Optional query parameters for `ListAttendableContacts`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListAttendableContactsParams {
+    pub include_self: Option<bool>,
+}
+
+/// Optional query parameters for `ListDomainAttachments`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListDomainAttachmentsParams {
+    pub page: Option<String>,
+}
+
+/// Optional query parameters for `ListContactEmailsFrom`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListContactEmailsFromParams {
+    pub page: Option<String>,
+}
+
+/// Optional query parameters for `ListContactEmailsTo`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListContactEmailsToParams {
+    pub page: Option<String>,
+}
+
 /// Optional query parameters for `ListContactGroupContacts`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ListContactGroupContactsParams {
@@ -198,6 +228,87 @@ impl<'a> Contacts<'a> {
             .operation(&routes::LIST_ADDRESSABLE_CONTACTS, &[]);
         operation.query_optional("include_self", params.include_self.as_ref());
         self.client.send(operation).await
+    }
+
+    /// The files a contact sent, newest first, as the contact's files page lists them: the primary
+    /// copy of each, sent from the contact or any address HEY matches to them. Paged by the Link
+    /// header's `page`; a page can hold fewer files than its size, since a file whose upload is gone
+    /// is left out. 404 for a contact the person cannot reach.
+    pub async fn list_attachments(
+        &self,
+        contact_id: i64,
+        params: &ListContactAttachmentsParams,
+    ) -> Result<Page<ListContactAttachmentsResponseContent>, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::LIST_CONTACT_ATTACHMENTS, &[&contact_id]);
+        operation.resource_id(contact_id);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
+    }
+
+    /// The people a calendar event's attendee field suggests: every approved contact the identity
+    /// can reach, by name, without the identity's own addresses unless `include_self` is true. Each
+    /// row is a bare array of two strings, `[email_address, name]`; `name` is the address itself
+    /// when the contact has no name.
+    pub async fn list_attendable(
+        &self,
+        params: &ListAttendableContactsParams,
+    ) -> Result<ListAttendableContactsResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::LIST_ATTENDABLE_CONTACTS, &[]);
+        operation.query_optional("include_self", params.include_self.as_ref());
+        self.client.send(operation).await
+    }
+
+    /// The files people at a domain sent, newest first, as the domain's files page lists them:
+    /// approved senders at the domain, one file for each distinct content. Paged by the Link header's
+    /// `page`; a page can hold fewer files than its size, since a file whose upload is gone is left
+    /// out. 404 for a domain the person cannot reach.
+    pub async fn list_domain_attachments(
+        &self,
+        domain_id: i64,
+        params: &ListDomainAttachmentsParams,
+    ) -> Result<Page<ListDomainAttachmentsResponseContent>, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::LIST_DOMAIN_ATTACHMENTS, &[&domain_id]);
+        operation.resource_id(domain_id);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
+    }
+
+    /// The messages a contact sent the person, newest first, as the contact's "Just emails from"
+    /// page lists them: from the contact or any address HEY matches to them, to any of the person's
+    /// addresses. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+    pub async fn list_emails_from(
+        &self,
+        contact_id: i64,
+        params: &ListContactEmailsFromParams,
+    ) -> Result<Page<ListContactEmailsFromResponseContent>, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::LIST_CONTACT_EMAILS_FROM, &[&contact_id]);
+        operation.resource_id(contact_id);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
+    }
+
+    /// The messages the person sent a contact, newest first, as the contact's "Just emails to" page
+    /// lists them: from any of the person's addresses, to the contact or any address HEY matches to
+    /// them. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+    pub async fn list_emails_to(
+        &self,
+        contact_id: i64,
+        params: &ListContactEmailsToParams,
+    ) -> Result<Page<ListContactEmailsToResponseContent>, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::LIST_CONTACT_EMAILS_TO, &[&contact_id]);
+        operation.resource_id(contact_id);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
     }
 
     /// List a contact group's contacts, in the order they were added.

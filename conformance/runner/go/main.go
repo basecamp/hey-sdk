@@ -1643,6 +1643,40 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.ReplyToCalendarEvent(ctx, getInt64Param(tc.PathParams, "eventId"), generated.ReplyToCalendarEventJSONRequestBody{
 			CalendarEventOutboundReply: calendarEventReply(tc.RequestBody),
 		})
+	case "GetBoxGlance":
+		return client.GetBoxGlance(ctx, getInt64Param(tc.PathParams, "boxId"))
+	case "RecordBoxGlance":
+		return client.RecordBoxGlance(ctx, getInt64Param(tc.PathParams, "boxId"))
+	case "CreateIcalFileUpload":
+		return client.CreateIcalFileUpload(ctx, generated.CreateIcalFileUploadJSONRequestBody{
+			CalendarIcalUploadFile: icalFileUpload(tc.RequestBody),
+		})
+	case "ListAttendableContacts":
+		return client.ListAttendableContacts(ctx, &generated.ListAttendableContactsParams{
+			IncludeSelf: getBoolPtrParam(tc.QueryParams, "include_self"),
+		})
+	case "ListContactAttachments":
+		return client.ListContactAttachments(ctx, getInt64Param(tc.PathParams, "contactId"),
+			&generated.ListContactAttachmentsParams{Page: getStringPtrParam(tc.QueryParams, "page")})
+	case "ListDomainAttachments":
+		return client.ListDomainAttachments(ctx, getInt64Param(tc.PathParams, "domainId"),
+			&generated.ListDomainAttachmentsParams{Page: getStringPtrParam(tc.QueryParams, "page")})
+	case "ListContactEmailsFrom":
+		return client.ListContactEmailsFrom(ctx, getInt64Param(tc.PathParams, "contactId"),
+			&generated.ListContactEmailsFromParams{Page: getStringPtrParam(tc.QueryParams, "page")})
+	case "ListContactEmailsTo":
+		return client.ListContactEmailsTo(ctx, getInt64Param(tc.PathParams, "contactId"),
+			&generated.ListContactEmailsToParams{Page: getStringPtrParam(tc.QueryParams, "page")})
+	case "ReplyToEntryIcalEvent":
+		return client.ReplyToEntryIcalEvent(ctx, getInt64Param(tc.PathParams, "entryId"), getInt64Param(tc.PathParams, "icalEventId"),
+			generated.ReplyToEntryIcalEventJSONRequestBody{CalendarEventOutboundReply: entryIcalEventReply(tc.RequestBody)})
+	case "SyncEntryIcalEvent":
+		params := &generated.SyncEntryIcalEventParams{}
+		if _, ok := tc.QueryParams["calendar_id"]; ok {
+			calendarID := getInt64Param(tc.QueryParams, "calendar_id")
+			params.CalendarId = &calendarID
+		}
+		return client.SyncEntryIcalEvent(ctx, getInt64Param(tc.PathParams, "entryId"), getInt64Param(tc.PathParams, "icalEventId"), params)
 	case "NewEntryForward":
 		entryId := getInt64Param(tc.PathParams, "entryId")
 		return client.NewEntryForward(ctx, entryId)
@@ -1923,6 +1957,19 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 			return nil, err
 		}
 		return map[string]any{"event_deleted": deleted}, nil
+	case "CreateIcalFileUpload":
+		upload := icalFileUpload(tc.RequestBody)
+		return nil, client.Calendars().ImportIcalFile(ctx, upload.IcalFile, upload.DestinationCalendarId)
+	case "ReplyToEntryIcalEvent":
+		return nil, client.CalendarEvents().ReplyToEntryIcalEvent(ctx, getInt64Param(tc.PathParams, "entryId"),
+			getInt64Param(tc.PathParams, "icalEventId"), entryIcalEventReply(tc.RequestBody))
+	case "SyncEntryIcalEvent":
+		var calendarID int64
+		if _, ok := tc.QueryParams["calendar_id"]; ok {
+			calendarID = getInt64Param(tc.QueryParams, "calendar_id")
+		}
+		return nil, client.CalendarEvents().SyncEntryIcalEvent(ctx, getInt64Param(tc.PathParams, "entryId"),
+			getInt64Param(tc.PathParams, "icalEventId"), calendarID)
 	case "DeleteCalendarEventOccurrence":
 		occurrence, err := hey.ParseOccurrenceID(getStringParam(tc.PathParams, "occurrenceId"))
 		if err != nil {
@@ -2163,6 +2210,29 @@ func getStringSliceParam(params map[string]interface{}, key string) []string {
 }
 
 // getStringParam extracts a string parameter from a map.
+// entryIcalEventReply is the reply to a message's calendar file a fixture sends under
+// calendar_event_outbound_reply.
+func entryIcalEventReply(body map[string]interface{}) generated.EntryIcalEventReply {
+	reply, _ := body["calendar_event_outbound_reply"].(map[string]interface{})
+	result := generated.EntryIcalEventReply{
+		Status:             getStringParam(reply, "status"),
+		SenderEmailAddress: getStringParam(reply, "sender_email_address"),
+	}
+	if _, ok := reply["calendar_id"]; ok {
+		result.CalendarId = getInt64Param(reply, "calendar_id")
+	}
+	return result
+}
+
+// icalFileUpload is the calendar file a fixture imports under calendar_ical_upload_file.
+func icalFileUpload(body map[string]interface{}) generated.IcalFileUpload {
+	upload, _ := body["calendar_ical_upload_file"].(map[string]interface{})
+	return generated.IcalFileUpload{
+		IcalFile:              getStringParam(upload, "ical_file"),
+		DestinationCalendarId: getInt64Param(upload, "destination_calendar_id"),
+	}
+}
+
 // calendarEventReply is the reply a fixture sends under calendar_event_outbound_reply.
 func calendarEventReply(body map[string]interface{}) generated.CalendarEventReply {
 	reply, _ := body["calendar_event_outbound_reply"].(map[string]interface{})
