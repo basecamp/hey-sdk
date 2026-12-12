@@ -5,7 +5,9 @@ import com.basecamp.hey.generated.models.MessagePayload
 import io.ktor.http.headersOf
 import com.basecamp.hey.generated.*
 import kotlinx.coroutines.test.runTest
-import java.io.IOException
+import kotlinx.io.IOException
+import io.ktor.http.toHttpDate
+import io.ktor.util.date.GMTDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -15,7 +17,7 @@ import kotlin.test.assertTrue
 
 class ErrorMappingTest {
     private fun map(status: Int, body: String = "", method: Method = Method.GET, vararg headers: Pair<String, String>): HeyException =
-        HeyException.fromResponse(status, method, headersOf(*headers.map { it.first to listOf(it.second) }.toTypedArray()), body.toByteArray())
+        HeyException.fromResponse(status, method, headersOf(*headers.map { it.first to listOf(it.second) }.toTypedArray()), body.encodeToByteArray())
 
     @Test
     fun statusesMapToTheSharedVocabulary() {
@@ -100,10 +102,9 @@ class ErrorMappingTest {
         assertEquals(0L, retryAfterSeconds("0"))
         assertNull(retryAfterSeconds(null))
         assertNull(retryAfterSeconds("soon"))
-        val future = java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).plusSeconds(90)
-        // An HTTP-date's day is two digits; RFC_1123_DATE_TIME writes one before the tenth.
-        val httpDate = java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", java.util.Locale.US)
-        val seconds = retryAfterSeconds(httpDate.format(future))!!
+        // Written with a two-digit day whatever today is: the 4th is "04", as an HTTP-date has it.
+        val future = GMTDate(GMTDate().timestamp + 90_000).toHttpDate()
+        val seconds = retryAfterSeconds(future)!!
         assertTrue(seconds in 85..91, "$seconds")
         assertEquals(0L, retryAfterSeconds("Sun, 06 Nov 1994 08:49:37 GMT"))
     }

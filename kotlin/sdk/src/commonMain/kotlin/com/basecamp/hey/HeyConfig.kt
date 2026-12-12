@@ -59,6 +59,14 @@ data class HeyConfig(
 
         /** What the client calls itself: the SDK and the API contract it was built against. */
         const val DEFAULT_USER_AGENT = "hey-sdk-kotlin/$VERSION (api:$API_VERSION)"
+
+        /**
+         * The newest dated message-body form this library reads, for a request's
+         * [CONTENT_VERSION_HEADER]. HEY reads a missing or malformed header as its oldest form.
+         * [HeyClient] does not send it yet; a caller's own transport, a WebSocket upgrade among
+         * them, sends it beside the header's name.
+         */
+        const val CONTENT_VERSION = "2026-10-17"
         const val DEFAULT_MAX_RETRIES = 3
         const val DEFAULT_MAX_PAGES = 10_000
         const val DEFAULT_MAX_RESPONSE_BODY_BYTES = 16 shl 20
@@ -70,3 +78,16 @@ data class HeyConfig(
         val DEFAULT_MAX_RETRY_JITTER: Duration = 100.milliseconds
     }
 }
+
+/**
+ * The request header that names which dated message-body form the client reads, carrying
+ * [HeyConfig.CONTENT_VERSION]. HEY reads a request without it as asking for the oldest form.
+ */
+const val CONTENT_VERSION_HEADER = "Hey-Content-Version"
+
+/**
+ * The response header HEY names its current rendering version on, the same string
+ * `display_body.rendering_version` carries. Opaque: compare it for equality only, never by order.
+ * An older server sends nothing there.
+ */
+const val RENDERING_VERSION_HEADER = "Hey-Rendering-Version"

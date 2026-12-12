@@ -9,6 +9,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.headers
 import kotlin.time.Duration
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /** One canned answer the mock serves, in order. */
 internal class Answer(
@@ -32,7 +34,7 @@ internal class MockHey(private val answers: List<Answer>) {
     val requests = mutableListOf<RecordedRequest>()
 
     /** Handlers run on the engine's own threads, so two requests in flight at once record under one lock and take their answer by the index that gave them. */
-    private val recording = Any()
+    private val recording = SynchronizedObject()
 
     val engine = MockEngine { request ->
         val body = request.body.toByteArray().decodeToString()

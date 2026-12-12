@@ -350,9 +350,11 @@ data class FieldError(
 
 /**
  * The seconds a `Retry-After` header names: an integer, or an HTTP-date reduced to the time
- * left until it. Null for a header that is missing or unreadable.
+ * left until it, rounded up, and 0 once it has passed. Null for a header that is missing,
+ * unreadable or negative. The client reads every 429 and 503 through it, and a caller's own
+ * transport reads a refusal's header the same way.
  */
-internal fun retryAfterSeconds(value: String?): Long? {
+fun retryAfterSeconds(value: String?): Long? {
     val trimmed = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     // delay-seconds is digits only: a negative number is not a wait of nothing, it is no wait HEY named.
     trimmed.toLongOrNull()?.let { return if (it < 0) null else it }

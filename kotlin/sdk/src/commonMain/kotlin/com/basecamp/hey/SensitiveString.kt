@@ -1,5 +1,6 @@
 package com.basecamp.hey
 
+import kotlin.jvm.JvmInline
 import kotlinx.serialization.Serializable
 
 /**

@@ -216,7 +216,11 @@ class HeyClientBuilder {
             throw HeyException.Usage(error.message ?: "invalid configuration")
         }
 
-        val http = engine?.let { HttpClient(it) { configure(timeout) } } ?: HttpClient { configure(timeout) }
+        val http =
+            engine?.let { HttpClient(it) { configure(timeout) } }
+                // Windows' WinHttp copy, whose operations resume once (winhttp/VENDORED.md).
+                ?: engineFactory()?.let { HttpClient(it) { configure(timeout) } }
+                ?: HttpClient { configure(timeout) }
         val shared = Shared(
             config = config,
             baseUrl = parsed,

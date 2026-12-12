@@ -2,8 +2,9 @@
 
 The Kotlin client for the [HEY](https://www.hey.com) API. Models, routes and service methods
 are generated from the Smithy model in the repository's `spec/` directory, so what the library
-offers is what HEY serves. It is a Kotlin Multiplatform library with a JVM target, on Ktor and
-kotlinx.serialization.
+offers is what HEY serves. It is a Kotlin Multiplatform library on Ktor and
+kotlinx.serialization, for the JVM and Android, iOS (device and Apple-silicon simulator), macOS
+on Apple silicon and Intel, Linux on x64 and arm64, and Windows on x64. See [Platforms](#platforms).
 
 ```kotlin
 dependencies {
@@ -314,6 +315,26 @@ when each request goes out and what it answered, and about each resend before it
 Several sets go on as one with `chainHooks`; `consoleHooks()` prints them. A hook that throws
 is ignored. An operation ends the way the caller sees it end: a change feed's 409, handed
 back as a full-sync answer, is a success, and the durations come from a monotonic clock.
+
+## Platforms
+
+Each target takes the Ktor engine its platform's own networking is: CIO on the JVM, Darwin on
+iOS and macOS, Curl on Linux, and on Windows the library's copy of Ktor's WinHTTP engine, which
+resumes each operation once where Ktor's own can resume one twice inside WinHTTP's callback and
+abort the process (`kotlin/sdk/src/mingwMain/kotlin/com/basecamp/hey/winhttp/VENDORED.md`, Apache
+2.0 as Ktor's is). A client built with no engine of its own takes that one, and an app's own Ktor
+clients take the same through `HeyEngine.factory`, null wherever the engine Ktor picks is the
+library's too:
+
+```kotlin
+import com.basecamp.hey.HeyEngine
+import io.ktor.client.HttpClient
+
+val http = HeyEngine.factory?.let { HttpClient(it) } ?: HttpClient()
+```
+
+Linux builds every target's library; the tests run on the JVM and linuxX64 there, and the Apple
+and Windows tests need a Mac and Windows to run.
 
 ## Install
 

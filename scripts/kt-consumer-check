@@ -28,8 +28,11 @@ echo "consumer: publishing hey-sdk $version to $work/repo"
 (cd "$root/kotlin" && ./gradlew --quiet :hey-sdk:publishAllPublicationsToStagingRepository -Phey.staging="$work/repo")
 
 # Every jar carries the MIT notice and every POM names the licence: a distributed copy has to.
+# grep reads the whole listing rather than -q: stopping at the match kills unzip mid-write, and
+# pipefail reads that as no match once a jar lists more than a pipe holds, as the native
+# targets' metadata jar does.
 for jar in $(find "$work/repo" -name '*.jar'); do
-  if ! unzip -l "$jar" | grep -q 'META-INF/LICENSE$'; then
+  if ! unzip -l "$jar" | grep 'META-INF/LICENSE$' >/dev/null; then
     echo "consumer: $jar carries no META-INF/LICENSE" >&2
     exit 1
   fi
@@ -41,6 +44,17 @@ for pom in $(find "$work/repo" -name '*.pom'); do
   fi
 done
 echo "consumer: every jar carries the notice and every POM names the licence"
+
+# Every native target the root module names has its klib staged. A host that cannot build one
+# (KGP skips a target it cannot cross-compile, with a warning) would leave a release naming a
+# variant it never uploads; Linux cross-compiles them all, the Apple ones included.
+for target in iosarm64 iossimulatorarm64 macosarm64 macosx64 linuxx64 linuxarm64 mingwx64; do
+  if ! find "$work/repo/com/basecamp/hey-sdk-$target" -name '*.klib' 2>/dev/null | grep . >/dev/null; then
+    echo "consumer: the staged publication has no hey-sdk-$target klib" >&2
+    exit 1
+  fi
+done
+echo "consumer: every native target's klib is staged"
 
 mkdir -p "$work/consumer/src/main/kotlin" "$work/consumer/gradle/wrapper"
 cp "$root/kotlin/gradlew" "$work/consumer/"
