@@ -461,6 +461,10 @@
       "operation": "CreateContactNoteTyping"
     },
     {
+      "name": "SendEntryAgain sends the message again once",
+      "operation": "SendEntryAgain"
+    },
+    {
       "name": "SendEntryAgain refused is a 422, not sent again",
       "operation": "SendEntryAgain"
     },

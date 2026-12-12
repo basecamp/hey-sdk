@@ -66,6 +66,14 @@ class NativeAppTest {
         assertFailsWith<HeyException.Usage> { heyNativeUserAgent("2.0.1", "Email", "iOS", -1) }
     }
 
+    @Test
+    fun aControlCharacterNoHeaderCanCarryIsRefusedInEveryField() {
+        assertFailsWith<HeyException.Usage> { heyNativeUserAgent("2.0.1\u0000", "Email", "iOS", 1) }
+        assertFailsWith<HeyException.Usage> { heyNativeUserAgent("2.0.1", "Email\r\nX-Injected: 1", "iOS", 1) }
+        assertFailsWith<HeyException.Usage> { heyNativeUserAgent("2.0.1", "Email", "iOS\n", 1) }
+        assertFailsWith<HeyException.Usage> { heyNativeUserAgent("2.0.1", "Email\u007F", "iOS", 1) }
+    }
+
     /** The family plan answers JSON only to a HEY-Native app; the SDK's own User-Agent would get the web's redirect. */
     @Test
     fun theFamilyIsReadAsTheNativeAppSays() = runTest {
@@ -153,14 +161,15 @@ class NativeAppTest {
 
     @Test
     fun noteTypingAndSendAgainArePostsThatAreNeverResent() = runTest {
-        val hey = mockHey(status(204), status(503), status(422, """{"error":"refused"}"""))
+        val hey = mockHey(status(204), status(204), status(503), status(422, """{"error":"refused"}"""))
         val client = hey.client { userAgent = NATIVE }
 
         client.contacts.createNoteTyping(88)
+        client.entries.sendAgain(9)
         assertFailsWith<HeyException> { client.entries.sendAgain(9) }
         assertFailsWith<HeyException.Validation> { client.entries.sendAgain(9) }
 
-        assertEquals(listOf("POST /contacts/88/note/typing.json", "POST /entries/9/redelivery.json", "POST /entries/9/redelivery.json"), hey.requests.map { "${it.method} ${it.path}" })
+        assertEquals(listOf("POST /contacts/88/note/typing.json", "POST /entries/9/redelivery.json", "POST /entries/9/redelivery.json", "POST /entries/9/redelivery.json"), hey.requests.map { "${it.method} ${it.path}" })
         assertFalse(Routes.SEND_ENTRY_AGAIN.idempotent, "send again delivers mail: a 503 is not a reason to send it twice")
     }
 }

@@ -112,6 +112,22 @@
     "tags": ["contacts", "notes", "mutation"]
   },
   {
+    "name": "SendEntryAgain sends the message again once",
+    "description": "Entries::RedeliveriesController#create queues the message to go out again and answers 204.",
+    "operation": "SendEntryAgain",
+    "method": "POST",
+    "path": "/entries/{entryId}/redelivery.json",
+    "pathParams": {"entryId": 9},
+    "mockResponses": [{"status": 204}],
+    "assertions": [
+      {"type": "requestMethod", "expected": "POST"},
+      {"type": "requestPath", "expected": "/entries/9/redelivery.json"},
+      {"type": "requestCount", "expected": 1},
+      {"type": "noError"}
+    ],
+    "tags": ["entries", "redelivery", "mutation"]
+  },
+  {
     "name": "SendEntryAgain refused is a 422, not sent again",
     "description": "Entries::RedeliveriesController#create answers 422 when HEY refuses to send the message again.",
     "operation": "SendEntryAgain",

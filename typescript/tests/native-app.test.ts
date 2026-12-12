@@ -77,13 +77,15 @@ describe("native-app operations", () => {
     ]);
   });
   it("posts note typing and send again once each, never resending send again", async () => {
-    const m = mock([new Response(null, { status: 204 }), json({}, 503), json({ error: "refused" }, 422)]);
+    const m = mock([new Response(null, { status: 204 }), new Response(null, { status: 204 }), json({}, 503), json({ error: "refused" }, 422)]);
     const client = new HeyClient({ token: "secret", fetch: m.fetch, maxRetries: 3 });
     expect((await client.createContactNoteTyping({ path: { contactId: 88 } })).status).toBe(204);
+    expect((await client.sendEntryAgain({ path: { entryId: 9 } })).status).toBe(204);
     await expect(client.sendEntryAgain({ path: { entryId: 9 } })).rejects.toMatchObject({ httpStatus: 503 });
     await expect(client.sendEntryAgain({ path: { entryId: 9 } })).rejects.toMatchObject({ code: "validation", httpStatus: 422 });
     expect(m.requests.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual([
       "POST /contacts/88/note/typing.json",
+      "POST /entries/9/redelivery.json",
       "POST /entries/9/redelivery.json",
       "POST /entries/9/redelivery.json",
     ]);
