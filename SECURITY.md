@@ -38,8 +38,7 @@ and keeps its value everywhere else: reading it, encoding it for the wire, compa
 - **TypeScript.** An operation answers the parsed JSON object, and `console.log` or
   `util.inspect` of a plain object shows every value: redacting one member would take a class
   or a non-enumerable property, changing what the object is to every caller that spreads,
-  compares or serializes it. What the SDK itself renders, the error a refused request becomes,
-  carries no bearer value.
+  compares or serializes it.
 
 Each SDK's bearer-rendering test (`go/pkg/hey/redaction_test.go`,
 `rust/hey-sdk/tests/bearer_rendering.rs`, `kotlin/sdk/src/jvmTest/.../BearerRenderingTest.kt`,
@@ -47,7 +46,10 @@ Each SDK's bearer-rendering test (`go/pkg/hey/redaction_test.go`,
 reads the bearer members from `openapi.json` and fails when they change without the test
 changing with them. Where the SDK has hooks or a logger (Go, Rust, Kotlin, Swift) it holds that
 none of their arguments carries a bearer value, on success or failure; TypeScript's, which has
-neither, holds its errors to the same.
+neither, holds that the error a refused request becomes drops the fields of HEY's answer it
+does not read (a 422 echoing the password it was sent). In every SDK an error keeps the
+message and validation reasons HEY wrote, so a value HEY put in its own message would reach
+the error.
 
 ### A write's redirect is never followed
 
