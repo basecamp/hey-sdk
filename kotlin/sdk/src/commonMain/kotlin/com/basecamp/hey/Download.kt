@@ -288,10 +288,25 @@ internal class DownloadSink(
         }
     }
 
-    /** Puts [part], whole, in [to]'s place, on the client's I/O dispatcher, and answers its length. */
+    /**
+     * Puts [part], whole, in [to]'s place, on the client's I/O dispatcher, and answers its length.
+     * A cancel is heard up to the move and not after it: once [to] is replaced, the download has
+     * happened, and reporting it cancelled would claim [to] was left as it was.
+     */
     suspend fun finish(): Long {
         whole()
-        withContext(io) { writing { SystemFileSystem.atomicMove(part, to) } }
+        currentCoroutineContext().ensureActive()
+        var moved = false
+        try {
+            withContext(io + NonCancellable) {
+                writing { SystemFileSystem.atomicMove(part, to) }
+                moved = true
+            }
+        } catch (cancelled: CancellationException) {
+            // The move ran whole, but withContext hands its result back to a cancelled caller
+            // as a cancellation, since it changed dispatcher: the file is in place regardless.
+            if (!moved) throw cancelled
+        }
         return received
     }
 
