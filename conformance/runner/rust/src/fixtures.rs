@@ -80,8 +80,6 @@ pub struct Assertion {
 const FORM_CONVENIENCES: &[&str] = &[
     "UndoBulkReplySend",
     "UpdateTimeTrackCategory",
-    "UpdateWorldPost",
-    "DeleteWorldPost",
 ];
 
 impl TestCase {

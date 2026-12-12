@@ -339,9 +339,12 @@ sealed class HeyException(
         /**
          * The entries of a body's `errors` list: a message, or an object naming the field and
          * the message. An entry that is neither is skipped, so one malformed entry costs the
-         * caller none of the rest; an `errors` member that is not a list has no entries.
+         * caller none of the rest. Errors given as a map of field to its messages, as Rails
+         * renders a record's, are read field by field in name order; any other `errors` member
+         * has no entries.
          */
         private fun listedReasons(fields: JsonObject): List<FieldError> {
+            (fields["errors"] as? JsonObject)?.let { return reasonsByField(it) }
             val errors = fields["errors"] as? JsonArray ?: return emptyList()
             return errors.mapNotNull { entry ->
                 when (entry) {
@@ -352,6 +355,17 @@ sealed class HeyException(
                     else -> null
                 }
             }
+        }
+
+        private fun reasonsByField(byField: JsonObject): List<FieldError> {
+            val reasons = byField.entries.sortedBy { it.key }.map { (field, messages) ->
+                val listed = messages as? JsonArray ?: return emptyList()
+                listed.map { message ->
+                    val text = (message as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return emptyList()
+                    FieldError(field, text)
+                }
+            }
+            return reasons.flatten().filter { it.message.isNotBlank() }
         }
 
         private fun jsonObject(body: ByteArray): JsonObject? {
@@ -383,9 +397,11 @@ data class FieldError(
 
 /**
  * The seconds a `Retry-After` header names: an integer, or an HTTP-date reduced to the time
- * left until it. Null for a header that is missing or unreadable.
+ * left until it, rounded up, and 0 once it has passed. Null for a header that is missing,
+ * unreadable or negative. The client reads every 429 and 503 through it, and a caller's own
+ * transport reads a refusal's header the same way.
  */
-internal fun retryAfterSeconds(value: String?): Long? {
+fun retryAfterSeconds(value: String?): Long? {
     val trimmed = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     // delay-seconds is digits only: a negative number is not a wait of nothing, it is no wait HEY named.
     trimmed.toLongOrNull()?.let { return if (it < 0) null else it }

@@ -103,38 +103,8 @@
   },
   {
     "file": "form-success.json",
-    "name": "UpdateWorldPost succeeds on its redirect to /world/posts/a1b2c3d4",
-    "operation": "UpdateWorldPost",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "UpdateWorldPost redirected to an account page is an API error",
-    "operation": "UpdateWorldPost",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "DeleteWorldPost succeeds on its redirect to /world/lists/david",
-    "operation": "DeleteWorldPost",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "DeleteWorldPost redirected to an account page is an API error",
-    "operation": "DeleteWorldPost",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
     "name": "UndoBulkReplySend after the replies went out is an API error",
     "operation": "UndoBulkReplySend",
-    "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
-  },
-  {
-    "file": "form-success.json",
-    "name": "DeleteWorldPost succeeds on a native app's recede redirect",
-    "operation": "DeleteWorldPost",
     "reason": "Go, Rust, Kotlin and Swift hand-write this form convenience over HEY's browser form, which takes only its own success answer as success and any other answer, an account guard's redirect included, as an error. The operation is not modeled, so the generated-only TypeScript surface has no call to run."
   },
   {

@@ -3,7 +3,12 @@ kotlin = "2.4.21"
 ktor = "3.6.1"
 kotlinx-serialization = "1.13.0"
 kotlinx-coroutines = "1.11.0"
+# The native targets' platform bits (sdk/src/nativeMain): the local day, the caches' lock, and
+# the digests and random bytes the JVM takes from java.security.
+kotlinx-datetime = "0.8.0"
 kotlinx-atomicfu = "0.33.0"
+kotlincrypto-hash = "0.8.0"
+kotlincrypto-random = "0.6.0"
 
 # Testing
 junit = "6.1.3"
@@ -11,12 +16,21 @@ junit = "6.1.3"
 [libraries]
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
+# Each native family's engine: CIO speaks no TLS off the JVM. sdk/src/mingwMain's WinHttp engine
+# is a copy of this Ktor's, which VendoredWinHttpTest holds to the build's Ktor.
+ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
+ktor-client-curl = { module = "io.ktor:ktor-client-curl", version.ref = "ktor" }
+ktor-client-winhttp = { module = "io.ktor:ktor-client-winhttp", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 kotlinx-atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "kotlinx-atomicfu" }
+kotlincrypto-sha2 = { module = "org.kotlincrypto.hash:sha2", version.ref = "kotlincrypto-hash" }
+kotlincrypto-md = { module = "org.kotlincrypto.hash:md", version.ref = "kotlincrypto-hash" }
+kotlincrypto-random = { module = "org.kotlincrypto.random:crypto-rand", version.ref = "kotlincrypto-random" }
 
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 

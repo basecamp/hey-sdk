@@ -37,20 +37,14 @@ struct FormSuccess: Sendable, Equatable {
     /// segment for one or more lowercase hexadecimal digits (`[0-9a-f]+`, a HEY World post token). Only the
     /// path is compared: the origin is not, and neither is the query string, so a native app's
     /// notice parameters still match. A trailing slash is ignored. A template holds only the SDK's
-    /// own text and integer ids; a value the caller supplied goes through
-    /// ``redirectsToExactly(_:)``, so it is never read as a wildcard.
+    /// own text and integer ids, never a value the caller supplied, so nothing the caller passes is
+    /// read as a wildcard.
     static func redirectsTo(_ templates: String...) -> FormSuccess {
         FormSuccess(
             document: false,
             destinations: templates.map { template in
                 formPathSegments(template).map { PathSegment(text: $0, literal: !wildcards.contains($0)) }
             })
-    }
-
-    /// The success of a write HEY answers with a 302 or 303 to the one path whose segments are
-    /// `segments`, each matched literally.
-    static func redirectsToExactly(_ segments: String...) -> FormSuccess {
-        FormSuccess(document: false, destinations: [segments.map { PathSegment(text: $0, literal: true) }])
     }
 
     /// Whether HEY's answer, its status and the `Location` it named, is this success.

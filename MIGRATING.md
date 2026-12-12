@@ -5,6 +5,29 @@ is not versioned here; the conformance fixtures under `conformance/tests/` hold 
 
 ## Every SDK: the first release after 0.40.0
 
+### HEY World posts are read and written through HEY's JSON API
+
+Editing and deleting a World post are now generated operations answered with JSON (`200` with
+the post for an edit, `204` for a delete), not browser forms whose redirect was read as success.
+A `3xx` from either is an error carrying its status. The SDKs also gain the reads (`ListWorldLists`,
+`GetWorldList`, paged, with the list's pinned posts, `GetWorldPost` and `GetWorldPostEdit`) and
+pinning (`CreateWorldPostPin`, `DeleteWorldPostPin`). Publishing is unchanged: it still sends a
+message to `world@hey.com` and reads the token from HEY's redirect to the post.
+
+**What breaks:**
+
+- **Rust.** `world().update_post` and `world().delete_post` are the generated operations:
+  `update_post(token, &UpdateWorldPostRequestContent)` returns the saved post, and
+  `delete_post(token)` is called as before.
+- **Kotlin.** The `world` accessor moved from `com.basecamp.hey.services.world` to
+  `com.basecamp.hey.generated.world`, so the import changes. `deletePost` is the generated call,
+  whose parameter is `postToken`: a call naming its argument, `deletePost(token = ...)`, becomes
+  `deletePost(postToken = ...)`.
+- **TypeScript.** `UpdateWorldPost` and `DeleteWorldPost` are new operations.
+
+Go's `World().Update` and `World().Delete`, Kotlin's `updatePost(token, subject, content)`, and
+Swift's `updatePost(token:subject:content:)` and `deletePost(token:)` keep their signatures.
+
 ### A refusal for want of sudo is `sudo_required` in every SDK
 
 A 403 whose JSON body's `error` is `"sudo_required"` (reading billing and closing an account, out

@@ -568,6 +568,18 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "CreateWorldPostPin": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": true,
+      "open_world": true,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "DeleteAllDrafts": {
       "destructive": false,
       "idempotent": true,
@@ -1032,6 +1044,30 @@
           429,
           503
         ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "DeleteWorldPost": {
+      "destructive": true,
+      "idempotent": true,
+      "no_redirect": true,
+      "open_world": true,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "DeleteWorldPostPin": {
+      "destructive": false,
+      "idempotent": true,
+      "no_redirect": true,
+      "open_world": true,
+      "readonly": false,
+      "retry": {
+        "max": 0
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1999,6 +2035,63 @@
       "unsigned": false,
       "untrusted_content": true
     },
+    "GetWorldList": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "pagination": {
+        "style": "link"
+      },
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "GetWorldPost": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "GetWorldPostEdit": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "HideContact": {
       "destructive": false,
       "idempotent": true,
@@ -2511,6 +2604,24 @@
       "untrusted_content": false
     },
     "ListWorkflows": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "ListWorldLists": {
       "destructive": false,
       "idempotent": false,
       "no_redirect": false,
@@ -3665,6 +3776,18 @@
           429,
           503
         ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "UpdateWorldPost": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": true,
+      "open_world": true,
+      "readonly": false,
+      "retry": {
+        "max": 0
       },
       "unsigned": false,
       "untrusted_content": false

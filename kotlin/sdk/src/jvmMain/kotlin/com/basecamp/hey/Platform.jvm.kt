@@ -1,6 +1,8 @@
 package com.basecamp.hey
 
+import io.ktor.client.engine.HttpClientEngineFactory
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 
@@ -24,3 +26,11 @@ internal actual fun md5(): Md5 = object : Md5 {
 }
 
 internal actual fun todayLocalDate(): CalendarDate = LocalDate.now().toCalendarDate()
+
+actual fun randomBytes(count: Int): ByteArray = ByteArray(count).also(SecureRandom()::nextBytes)
+
+actual val onWindows: Boolean = false
+
+actual val onDarwin: Boolean = false
+
+actual fun engineFactory(): HttpClientEngineFactory<*>? = null

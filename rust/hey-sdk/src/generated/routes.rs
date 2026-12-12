@@ -894,6 +894,34 @@ pub static CREATE_WORKFLOW_STAGING: Route = Route {
     },
 };
 
+pub static CREATE_WORLD_POST_PIN: Route = Route {
+    id: "CreateWorldPostPin",
+    service: "World",
+    method: Method::POST,
+    path: "/world/posts/{postToken}/pins.json",
+    pattern: "/world/posts/{postToken}/pins",
+    resource: "World",
+    resource_type: "world_post",
+    params: &[RouteParam {
+        name: "postToken",
+        role: ParamRole::Parent,
+        kind: ParamKind::String,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static DELETE_ALL_DRAFTS: Route = Route {
     id: "DeleteAllDrafts",
     service: "Entries",
@@ -1678,6 +1706,62 @@ pub static DELETE_WORKFLOW_STAGING: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+};
+
+pub static DELETE_WORLD_POST: Route = Route {
+    id: "DeleteWorldPost",
+    service: "World",
+    method: Method::DELETE,
+    path: "/world/posts/{postToken}",
+    pattern: "/world/posts/{postToken}",
+    resource: "World",
+    resource_type: "world_post",
+    params: &[RouteParam {
+        name: "postToken",
+        role: ParamRole::Recording,
+        kind: ParamKind::String,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
+pub static DELETE_WORLD_POST_PIN: Route = Route {
+    id: "DeleteWorldPostPin",
+    service: "World",
+    method: Method::DELETE,
+    path: "/world/posts/{postToken}/pins.json",
+    pattern: "/world/posts/{postToken}/pins",
+    resource: "World",
+    resource_type: "world_post",
+    params: &[RouteParam {
+        name: "postToken",
+        role: ParamRole::Parent,
+        kind: ParamKind::String,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
     },
 };
 
@@ -3025,6 +3109,90 @@ pub static GET_WORKFLOW_STAGE: Route = Route {
     },
 };
 
+pub static GET_WORLD_LIST: Route = Route {
+    id: "GetWorldList",
+    service: "World",
+    method: Method::GET,
+    path: "/world/lists/{listId}",
+    pattern: "/world/lists/{listId}",
+    resource: "World",
+    resource_type: "world_list",
+    params: &[RouteParam {
+        name: "listId",
+        role: ParamRole::Recording,
+        kind: ParamKind::String,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_WORLD_POST: Route = Route {
+    id: "GetWorldPost",
+    service: "World",
+    method: Method::GET,
+    path: "/world/posts/{postToken}",
+    pattern: "/world/posts/{postToken}",
+    resource: "World",
+    resource_type: "world_post",
+    params: &[RouteParam {
+        name: "postToken",
+        role: ParamRole::Recording,
+        kind: ParamKind::String,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_WORLD_POST_EDIT: Route = Route {
+    id: "GetWorldPostEdit",
+    service: "World",
+    method: Method::GET,
+    path: "/world/posts/{postToken}/edit.json",
+    pattern: "/world/posts/{postToken}/edit",
+    resource: "World",
+    resource_type: "world_post",
+    params: &[RouteParam {
+        name: "postToken",
+        role: ParamRole::Parent,
+        kind: ParamKind::String,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static HIDE_CONTACT: Route = Route {
     id: "HideContact",
     service: "Contacts",
@@ -3692,6 +3860,30 @@ pub static LIST_WORKFLOWS: Route = Route {
     pattern: "/workflows",
     resource: "Workflows",
     resource_type: "workflow",
+    params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_WORLD_LISTS: Route = Route {
+    id: "ListWorldLists",
+    service: "World",
+    method: Method::GET,
+    path: "/world/lists.json",
+    pattern: "/world/lists",
+    resource: "World",
+    resource_type: "world_list",
     params: &[],
     idempotent: true,
     readonly: true,
@@ -5462,6 +5654,34 @@ pub static UPDATE_WORKFLOW_STAGE: Route = Route {
     },
 };
 
+pub static UPDATE_WORLD_POST: Route = Route {
+    id: "UpdateWorldPost",
+    service: "World",
+    method: Method::PATCH,
+    path: "/world/posts/{postToken}",
+    pattern: "/world/posts/{postToken}",
+    resource: "World",
+    resource_type: "world_post",
+    params: &[RouteParam {
+        name: "postToken",
+        role: ParamRole::Recording,
+        kind: ParamKind::String,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 /// Every route the SDK knows, one per operation.
 pub static ROUTES: &[&Route] = &[
     &ADD_POSTINGS_TO_BOX_GROUP,
@@ -5498,6 +5718,7 @@ pub static ROUTES: &[&Route] = &[
     &CREATE_WORKFLOW,
     &CREATE_WORKFLOW_STAGE,
     &CREATE_WORKFLOW_STAGING,
+    &CREATE_WORLD_POST_PIN,
     &DELETE_ALL_DRAFTS,
     &DELETE_BOX_DESIGNATION,
     &DELETE_BOX_GROUP,
@@ -5524,6 +5745,8 @@ pub static ROUTES: &[&Route] = &[
     &DELETE_WORKFLOW,
     &DELETE_WORKFLOW_STAGE,
     &DELETE_WORKFLOW_STAGING,
+    &DELETE_WORLD_POST,
+    &DELETE_WORLD_POST_PIN,
     &DISABLE_NOTIFICATION_BELL,
     &EMPTY_SPAM,
     &EMPTY_TRASH,
@@ -5574,6 +5797,9 @@ pub static ROUTES: &[&Route] = &[
     &GET_TRASH_TOPICS,
     &GET_WORKFLOW,
     &GET_WORKFLOW_STAGE,
+    &GET_WORLD_LIST,
+    &GET_WORLD_POST,
+    &GET_WORLD_POST_EDIT,
     &HIDE_CONTACT,
     &JOIN_SPAM_CORPS,
     &LEAVE_SPAM_CORPS,
@@ -5601,6 +5827,7 @@ pub static ROUTES: &[&Route] = &[
     &LIST_TIME_TRACKS,
     &LIST_TOPIC_WORKFLOWS,
     &LIST_WORKFLOWS,
+    &LIST_WORLD_LISTS,
     &MARK_BOX_SEEN,
     &MARK_ENTRY_SPAM,
     &MARK_POSTINGS_SEEN,
@@ -5665,4 +5892,5 @@ pub static ROUTES: &[&Route] = &[
     &UPDATE_UNDO_SEND,
     &UPDATE_WORKFLOW,
     &UPDATE_WORKFLOW_STAGE,
+    &UPDATE_WORLD_POST,
 ];
