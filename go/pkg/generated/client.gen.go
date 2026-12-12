@@ -1091,7 +1091,7 @@ type CreateMessageRequestContent struct {
 // the ids answers {} — or only the undo members, while the delivery is delayed.
 type CreateMessageResponseContent = SentMessage
 
-// CreateReplyRequestContent Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}}}
+// CreateReplyRequestContent Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop}}
 // entry.addressed is optional on the wire but a reply posted without it is saved as a
 // draft rather than delivered — HEY does not reply-all for the caller. Resolve the
 // thread's recipients first and always send them.
@@ -1872,6 +1872,16 @@ type MessageEntryPayload struct {
 	// haystack applies Array() to each kind, so a JSON array is the correct wire format
 	// (a bare string would be treated as a single address, not split on commas).
 	Addressed *MessageAddressed `json:"addressed,omitempty"`
+
+	// MarkDone On a reply, "true" moves the sender's own posting of the thread to the Imbox once
+	// the reply is delivered: HEY's "Send & Mark Done" for a thread in Reply Later or
+	// Set Aside. "true" is the only value HEY reads; omit it otherwise.
+	MarkDone string `json:"mark_done,omitempty"`
+
+	// Pop On a reply, "true" cancels the bubble up on the sender's own posting of the thread
+	// once the reply is delivered: HEY's "Send & Pop" for a bubbled-up thread. "true" is
+	// the only value HEY reads; omit it otherwise.
+	Pop string `json:"pop,omitempty"`
 
 	// ScheduledDelivery "true" schedules delivery for the date and hour below; the entry stays drafted
 	// with a scheduled_delivery_at until then. On an update, omitting it clears an

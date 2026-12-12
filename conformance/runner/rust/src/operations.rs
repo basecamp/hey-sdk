@@ -1759,6 +1759,7 @@ fn reply_content(body: &Params) -> ReplyContent {
         to: string_list_param(body, "to"),
         cc: string_list_param(body, "cc"),
         bcc: string_list_param(body, "bcc"),
+        ..ReplyContent::default()
     }
 }
 

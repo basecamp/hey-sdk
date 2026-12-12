@@ -123,6 +123,7 @@ client.entries.reply(entryId, ReplyContent(
     subject = prefill.subject.orEmpty(),
     content = "<div>Reply</div>",
     to = prefill.addressed?.directly.orEmpty().mapNotNull { it.emailAddress?.expose() },
+    markDone = true, // Send & Mark Done; pop = true is Send & Pop for a bubbled-up thread
 ))
 
 // Postings are bulk operations, as they are in HEY. Moving by kind resolves the box index

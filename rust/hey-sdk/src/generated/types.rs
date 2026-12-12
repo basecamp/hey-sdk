@@ -2079,7 +2079,7 @@ pub struct CreateMessageRequestContent {
 
 pub type CreateMessageResponseContent = SentMessage;
 
-/// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}}}
+/// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop}}
 /// entry.addressed is optional on the wire but a reply posted without it is saved as a
 /// draft rather than delivered — HEY does not reply-all for the caller. Resolve the
 /// thread's recipients first and always send them.
@@ -3042,6 +3042,16 @@ pub struct MessageEntryPayload {
     /// midnight survives omitempty. HEY schedules to the hour.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scheduled_delivery_at_hour: Option<String>,
+    /// On a reply, "true" moves the sender's own posting of the thread to the Imbox once
+    /// the reply is delivered: HEY's "Send & Mark Done" for a thread in Reply Later or
+    /// Set Aside. "true" is the only value HEY reads; omit it otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark_done: Option<String>,
+    /// On a reply, "true" cancels the bubble up on the sender's own posting of the thread
+    /// once the reply is delivered: HEY's "Send & Pop" for a bubbled-up thread. "true" is
+    /// the only value HEY reads; omit it otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pop: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

@@ -22197,7 +22197,7 @@
       },
       "CreateReplyRequestContent": {
         "type": "object",
-        "description": "Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}}}\nentry.addressed is optional on the wire but a reply posted without it is saved as a\ndraft rather than delivered — HEY does not reply-all for the caller. Resolve the\nthread's recipients first and always send them.",
+        "description": "Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop}}\nentry.addressed is optional on the wire but a reply posted without it is saved as a\ndraft rather than delivered — HEY does not reply-all for the caller. Resolve the\nthread's recipients first and always send them.",
         "properties": {
           "acting_sender_id": {
             "type": "integer",
@@ -23718,6 +23718,14 @@
           "scheduled_delivery_at_hour": {
             "type": "string",
             "description": "The delivery hour, \"0\" through \"23\", in UTC like the date — a string so that\nmidnight survives omitempty. HEY schedules to the hour."
+          },
+          "mark_done": {
+            "type": "string",
+            "description": "On a reply, \"true\" moves the sender's own posting of the thread to the Imbox once\nthe reply is delivered: HEY's \"Send & Mark Done\" for a thread in Reply Later or\nSet Aside. \"true\" is the only value HEY reads; omit it otherwise."
+          },
+          "pop": {
+            "type": "string",
+            "description": "On a reply, \"true\" cancels the bubble up on the sender's own posting of the thread\nonce the reply is delivered: HEY's \"Send & Pop\" for a bubbled-up thread. \"true\" is\nthe only value HEY reads; omit it otherwise."
           }
         }
       },

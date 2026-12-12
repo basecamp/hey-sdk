@@ -17,15 +17,23 @@ public struct ReplyContent: Sendable, Equatable {
     public var cc: [String]
     /// The addresses copied on it without the others seeing.
     public var bcc: [String]
+    /// Once the reply is delivered, move the sender's own posting of the thread to the Imbox: HEY's
+    /// "Send & Mark Done" for a thread in Reply Later or Set Aside. A reply draft does not send it.
+    public var markDone: Bool
+    /// Once the reply is delivered, cancel the bubble up on the sender's own posting of the thread:
+    /// HEY's "Send & Pop" for a bubbled-up thread. A reply draft does not send it.
+    public var pop: Bool
 
     /// A reply from its parts.
-    public init(actingSenderId: Int = 0, subject: String = "", content: String = "", to: [String] = [], cc: [String] = [], bcc: [String] = []) {
+    public init(actingSenderId: Int = 0, subject: String = "", content: String = "", to: [String] = [], cc: [String] = [], bcc: [String] = [], markDone: Bool = false, pop: Bool = false) {
         self.actingSenderId = actingSenderId
         self.subject = subject
         self.content = content
         self.to = to
         self.cc = cc
         self.bcc = bcc
+        self.markDone = markDone
+        self.pop = pop
     }
 }
 
@@ -53,7 +61,7 @@ extension EntriesService {
         let body = CreateReplyRequestContent(
             actingSenderId: try await senderFor(reply),
             message: replyPayload(reply),
-            entry: deliveredMessageEntry(reply.to, reply.cc, reply.bcc))
+            entry: replyEntry(reply))
         var operation = try client.operation(Routes.createReply, [entryId])
         operation.resourceId(entryId)
         try operation.json(body)
@@ -88,6 +96,17 @@ extension EntriesService {
 
     private func senderFor(_ reply: ReplyContent) async throws -> Int {
         reply.actingSenderId == 0 ? try await client.defaultSenderId() : reply.actingSenderId
+    }
+
+    private func replyEntry(_ reply: ReplyContent) -> MessageEntryPayload {
+        var entry = deliveredMessageEntry(reply.to, reply.cc, reply.bcc)
+        if reply.markDone {
+            entry.markDone = "true"
+        }
+        if reply.pop {
+            entry.pop = "true"
+        }
+        return entry
     }
 
     private func replyPayload(_ reply: ReplyContent) -> ReplyMessagePayload {
