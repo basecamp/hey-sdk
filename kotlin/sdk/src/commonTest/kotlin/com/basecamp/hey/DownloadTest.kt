@@ -251,6 +251,41 @@ class DownloadTest {
         assertEquals(emptyList(), names(), "no file, and nothing written part way")
     }
 
+    // An error whose head came but whose body then went quiet is still that error: the status
+    // is HEY's answer, and the quiet costs only its body, as a body lost part way does.
+    @Test
+    fun anErrorWhoseBodyGoesQuietIsStillThatErrorAndNotSentAgain() = runTest {
+        var asked = 0
+        val engine = MockEngine {
+            asked++
+            val body = ByteChannel()
+            serving.launch {
+                body.writeFully("""{"error":""".encodeToByteArray())
+                body.flush()
+                awaitCancellation()
+            }
+            respond(body, HttpStatusCode.NotFound, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        val client = HeyClient {
+            accessToken("test-token")
+            this.engine = engine
+            timeout = 500.milliseconds
+            enableRetry = true
+            baseRetryDelay = 1.milliseconds
+            maxRetryJitter = Duration.ZERO
+        }
+        val to = target()
+
+        val started = TimeSource.Monotonic.markNow()
+        withContext(Dispatchers.Default) {
+            assertFailsWith<HeyException.NotFound> { client.attachments.download("/attachments/1/video.mov", to) }
+        }
+
+        assertTrue(started.elapsedNow() < 5.seconds, "ended on the quiet, not left hanging: ${started.elapsedNow()}")
+        assertEquals(1, asked, "a 404 is not sent again")
+        assertEquals(emptyList(), names())
+    }
+
     @Test
     fun aFailedDownloadLeavesTheFileThatWasThereAsItWas() = runTest {
         val hey = SlowHey(ByteArray(0), piece = 1, pace = Duration.ZERO, status = HttpStatusCode.NotFound)
@@ -471,7 +506,15 @@ class DownloadTest {
         val hey = SlowHey(ByteArray(0), piece = 1, pace = Duration.ZERO)
         val client = hey.client(timeout = 1.seconds)
 
-        for (path in listOf("/attachments/../account/export.zip", "/attachments/%2e%2E/account/export.zip", "/attachments/%2E./x")) {
+        for (path in listOf(
+            "/attachments/../account/export.zip",
+            "/attachments/%2e%2E/account/export.zip",
+            "/attachments/%2E./x",
+            // An escaped separator a server may undo before it splits the path.
+            "/attachments/%2e%2e%2faccount/export.zip",
+            "/attachments/..%2Faccount/export.zip",
+            "/attachments/..%5caccount/export.zip",
+        )) {
             assertFailsWith<HeyException.Usage>(path) { client.attachments.download(path, target()) }
         }
 

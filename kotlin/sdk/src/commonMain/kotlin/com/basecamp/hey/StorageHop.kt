@@ -381,14 +381,16 @@ internal class StorageBody(
     }
 
     // Tells [progress] the count, and hands on anything it throws as the caller's own, which no
-    // resend would change, rather than as a failure to get an answer.
+    // resend would change, rather than as a failure to get an answer. A CancellationException
+    // is the callback's own too — this is no suspension point, so nothing cancelled it here — and
+    // is recorded like any other, since the engine may write the body in a coroutine whose
+    // cancellation leaves the exchange waiting; the hop ([StorageHop.guard]) still lets the
+    // caller's own cancellation stand as it is.
     private fun told(bytes: Long) {
         count = bytes
         val tell = progress ?: return
         try {
             tell(bytes)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
         } catch (failed: Throwable) {
             hop?.callerFailed(failed)
             throw failed

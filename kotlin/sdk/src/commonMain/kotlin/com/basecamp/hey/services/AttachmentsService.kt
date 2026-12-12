@@ -14,7 +14,6 @@ import com.basecamp.hey.md5
 import com.basecamp.hey.parseAbsoluteUrl
 import com.basecamp.hey.requireSecureEndpoint
 import io.ktor.http.HttpHeaders
-import io.ktor.http.decodeURLPart
 import io.ktor.http.headers
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ensureActive
@@ -54,8 +53,7 @@ class AttachmentsService(client: HeyClient) : GeneratedAttachmentsService(client
      */
     suspend fun download(path: String, to: Path, progress: (received: Long) -> Unit = {}): Long {
         if (path.isEmpty()) throw HeyException.Usage("a download needs the attachment's path")
-        // A part is compared as the server reads it, escapes undone, so `%2e%2e` climbs too.
-        if (path.substringBefore('?').split('/').any { CLIMB in listOf(it, runCatching { it.decodeURLPart() }.getOrDefault(it)) }) {
+        if (path.substringBefore('?').split('/').any(::climbs)) {
             throw HeyException.Usage("an attachment's path may not climb out of it with \"..\"")
         }
         val operation = client.request(Method.GET, path).withoutJsonSuffix().accept("*/*")
@@ -221,13 +219,30 @@ private suspend fun measured(path: Path, io: CoroutineDispatcher): Pair<Long, By
     length to md5.digest()
 }
 
-/** How many bytes the file at [path] is now, or none for one that cannot be read. */
-private suspend fun lengthNow(path: Path, io: CoroutineDispatcher): Long? =
+/**
+ * Whether [part], one segment of a path, climbs out of where it stands: `..` with any dot
+ * escaped as `%2e`, or a segment holding an escaped `/` or `\`, which a server that undoes
+ * escapes before it splits the path reads as more than one segment. The rule is the URL
+ * resolver's; Active Storage takes both separators out of a blob's filename, so no attachment's
+ * own path holds either.
+ */
+private fun climbs(part: String): Boolean {
+    val lower = part.lowercase()
+    return lower.replace("%2e", ".") == CLIMB || "%2f" in lower || "%5c" in lower
+}
+
+/**
+ * How many bytes the file at [path] is now, or none for one that is gone or cannot be read: its
+ * size as the file system records it, and the file opened and closed again to show it still
+ * reads, so a failed upload of a large file is reported without reading the whole of it again.
+ */
+private suspend fun lengthNow(path: Path, io: CoroutineDispatcher): Long? = withContext(io) {
     try {
-        measured(path, io).first
+        SystemFileSystem.metadataOrNull(path)?.size?.takeIf { it >= 0 }?.also { SystemFileSystem.source(path).close() }
     } catch (_: IOException) {
         null
     }
+}
 
 /** How much of a file is read for its checksum at a time. */
 private const val PIECE = 64 * 1024

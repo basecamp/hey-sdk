@@ -1025,8 +1025,13 @@ class HeyClient internal constructor(
         operation.download?.let { download ->
             // A download has no whole-request bound: the client ends it when the transport has
             // given nothing for the timeout ([listened]), and the transport's own socket timeout,
-            // where its engine keeps one, when nothing moves on the wire.
-            if (download.limit != null) request.timeout { requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
+            // where its engine keeps one, when nothing moves on the wire. Lifted with no timeout
+            // too, since a client that sets none installs no timeout plugin and CIO then applies
+            // its own 15-second request timeout; set only where the engine takes timeouts, as
+            // the storage hop sets its own.
+            if (HttpTimeoutCapability in shared.http.engine.supportedCapabilities) {
+                request.timeout { requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
+            }
             // A resend asks only for what the sends before it did not write.
             download.range()?.let { request.header(HttpHeaders.Range, it) }
             download.ifRange()?.let { request.header(HttpHeaders.IfRange, it) }
@@ -1190,17 +1195,18 @@ class HeyClient internal constructor(
                 throw error
             }
         return try {
-            Received(url, status, headers, readBody(response, bound, hop), refusal = null, redirected, authenticated, signedUnder, bearer)
+            Received(url, status, headers, readBody(response, bound, hop, download), refusal = null, redirected, authenticated, signedUnder, bearer)
         } catch (refusal: HeyException) {
             Received(url, status, headers, ByteArray(0), refusal, redirected, authenticated, signedUnder, bearer)
         } catch (error: CancellationException) {
-            // The storage hop's watchdog gives up an answer's stalled body by cancelling it: that
-            // is the body lost, which the status outranks, not the caller cancelling.
-            val stalled = hop?.stalled()
+            // The storage hop's watchdog, and a download's watch, give up an answer's stalled
+            // body by cancelling it: that is the body lost, which the status outranks, not the
+            // caller cancelling.
+            val stalled = hop?.stalled() ?: download?.silenced()
             if (stalled == null || !currentCoroutineContext().isActive) throw error
             lost(stalled)
         } catch (error: Exception) {
-            lost(error)
+            lost(download?.silenced() ?: error)
         }
     }
 
@@ -1321,9 +1327,10 @@ class HeyClient internal constructor(
      * grows past the bound plus one byte — the one that proves the bound was passed — so a
      * body at the bound is held once and a body past it costs no more than the bound.
      */
-    private suspend fun readBody(response: HttpResponse, bound: Int, hop: StorageHop? = null): ByteArray {
+    private suspend fun readBody(response: HttpResponse, bound: Int, hop: StorageHop? = null, download: DownloadSink? = null): ByteArray {
         val channel = response.bodyAsChannel()
         hop?.reading(channel)
+        download?.readingAnswer(response, channel)
         val limit = if (bound == Int.MAX_VALUE) Int.MAX_VALUE else bound + 1
         var out = ByteArray(minOf(16 * 1024, limit))
         var size = 0
@@ -1331,7 +1338,10 @@ class HeyClient internal constructor(
             if (size == out.size) out = out.copyOf(minOf(out.size.toLong() * 2, limit.toLong()).toInt())
             val read = channel.readAvailable(out, size, out.size - size)
             if (read < 0) break
-            if (read > 0) hop?.progress()
+            if (read > 0) {
+                hop?.progress()
+                download?.heard()
+            }
             size += read
             if (size > bound) {
                 val refusal = HeyException.Api("response body exceeds $bound bytes", httpStatus = null, retryable = false, responseTooLarge = true)

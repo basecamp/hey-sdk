@@ -273,6 +273,27 @@ class StorageHopTest {
         assertEquals(1, storage.accepted.get(), "one PUT, unresent")
     }
 
+    // A progress that throws a CancellationException of its own ends the put with it at once, on
+    // the engine's own socket, where the body is written in a coroutine of the engine's: not a
+    // network timeout once the stall bound lapses.
+    @Test
+    fun aProgressThatThrowsCancellationEndsThePutWithItPromptly() = runBlocking {
+        val storage = serve { socket ->
+            val input = BufferedInputStream(socket.getInputStream())
+            readHead(input)
+            input.readBytes()
+        }
+        val hey = reserving { storage.url(SIGNED_PATH) }
+        val stop = kotlinx.coroutines.CancellationException("the caller stopped it")
+        val started = TimeSource.Monotonic.markNow()
+        val thrown = assertFailsWith<kotlinx.coroutines.CancellationException> {
+            client(hey.url(""), 5.seconds).attachments.upload("big.bin", null, ByteArray(8 shl 20)) { sent -> if (sent > 0) throw stop }
+        }
+        assertTrue(thrown === stop, "the callback's own exception: $thrown")
+        assertTrue(started.elapsedNow() < 3.seconds, "it ended as the callback threw, not on the stall bound: ${started.elapsedNow()}")
+        assertEquals(1, storage.accepted.get(), "one PUT, unresent")
+    }
+
     // A file that shrank after its checksum fails the put as the caller's mistake, on the
     // engine's own socket too, and promptly rather than once the stall bound lapses.
     @Test

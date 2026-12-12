@@ -1,6 +1,7 @@
 package com.basecamp.hey
 
 import com.basecamp.hey.generated.attachments
+import io.ktor.client.engine.cio.CIO
 import java.nio.file.Files
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
@@ -10,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
@@ -67,6 +69,31 @@ class DownloadEngineTest {
                 assertNull(storage.requests.single().second["authorization"], "the token stays on HEY's own host")
                 assertEquals(emptyList(), openUnder(folder) ?: emptyList(), "and no file is left open")
             }
+        }
+    }
+
+    // A client with no timeout installs no timeout plugin, and CIO then bounds every request by
+    // its own requestTimeout (15 s by default; 500 ms here): a download must lift it all the same.
+    @Test
+    fun aDownloadOnAClientWithNoTimeoutOutlivesTheEnginesOwnRequestTimeout() {
+        val length = 2L shl 20
+        LocalHttp { _, _, out ->
+            out.head("200 OK", "Content-Length" to "$length")
+            out.patternedBody(length, pauseMs = 40)
+        }.use { server ->
+            val to = folder.resolve("video.mov")
+            val client = HeyClient {
+                accessToken("test-token")
+                baseUrl = "http://127.0.0.1:${server.port}"
+                timeout = Duration.INFINITE
+                enableRetry = false
+                engine = CIO.create { requestTimeout = 500 }
+            }
+
+            val written = runBlocking { client.attachments.download("/attachments/1/video.mov", Path(to.toString())) }
+
+            assertEquals(length, written)
+            assertTrue(holdsPatterned(to, length), "the file is the body, byte for byte")
         }
     }
 

@@ -3,6 +3,7 @@ package com.basecamp.hey
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.client.statement.HttpResponse
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CoroutineDispatcher
@@ -10,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -106,10 +108,42 @@ internal class DownloadSink(
     /** The `If-Range` beside the [range] the send going out asks with, where the file named one. */
     fun ifRange(): String? = validator?.takeIf { askedFrom > 0 }
 
+    // An answer that is not the file — an error, or a redirect followed no further — whose body
+    // the client is reading, and the channel it reads from: a quiet then gives up that body, not
+    // the answer ([listened]).
+    @Volatile private var answer: Pair<HttpResponse, ByteReadChannel>? = null
+
+    // Why the answer's body was given up, once the watch gave it up.
+    @Volatile private var silence: WentSilent? = null
+
     /** A send starts: nothing of it is written yet, so [finish] takes none of an earlier one's. */
     fun sending() {
         wrote = false
+        answer = null
+        silence = null
         heard()
+    }
+
+    /** The client reads [channel], the body of [response], an answer that is not the file. */
+    fun readingAnswer(response: HttpResponse, channel: ByteReadChannel) {
+        answer = response to channel
+    }
+
+    /** Why the answer's body was given up, when the watch gave it up. */
+    fun silenced(): WentSilent? = silence
+
+    /**
+     * The transport gave nothing for [limit]. While an answer that is not the file is being read,
+     * its status stands and only its body is lost: the body and the call are cancelled, so the read
+     * fails as a lost body does, and the watch ends. Otherwise the send fails as [WentSilent].
+     */
+    internal fun wentSilent(limit: Duration): Boolean {
+        val (response, channel) = answer ?: return false
+        val quiet = WentSilent(limit)
+        silence = quiet
+        channel.cancel(quiet)
+        response.coroutineContext.job.cancel(CancellationException(quiet.message))
+        return true
     }
 
     /** The transport has given something: a response's head, or a piece of the body. */
@@ -324,7 +358,11 @@ internal suspend fun <T> listened(sink: DownloadSink?, block: suspend () -> T): 
         val watching = launch {
             while (true) {
                 val left = limit - sink.quietFor()
-                if (!left.isPositive()) throw WentSilent(limit)
+                if (!left.isPositive()) {
+                    // An answer's head has come: its status is the result, and only its body is given up.
+                    if (sink.wentSilent(limit)) return@launch
+                    throw WentSilent(limit)
+                }
                 delay(left)
             }
         }
