@@ -579,6 +579,30 @@ pub static CREATE_HABIT: Route = Route {
     },
 };
 
+pub static CREATE_ICAL_FILE_UPLOAD: Route = Route {
+    id: "CreateIcalFileUpload",
+    service: "Calendars",
+    method: Method::POST,
+    path: "/calendar/ical/file_uploads.json",
+    pattern: "/calendar/ical/file_uploads",
+    resource: "Calendars",
+    resource_type: "calendar",
+    params: &[],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static CREATE_MESSAGE: Route = Route {
     id: "CreateMessage",
     service: "Messages",
@@ -2060,6 +2084,34 @@ pub static GET_BOX: Route = Route {
     },
 };
 
+pub static GET_BOX_GLANCE: Route = Route {
+    id: "GetBoxGlance",
+    service: "Boxes",
+    method: Method::GET,
+    path: "/boxes/{boxId}/glance.json",
+    pattern: "/boxes/{boxId}/glance",
+    resource: "Boxes",
+    resource_type: "box",
+    params: &[RouteParam {
+        name: "boxId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static GET_BOX_GROUP: Route = Route {
     id: "GetBoxGroup",
     service: "Boxes",
@@ -3293,6 +3345,30 @@ pub static LIST_ADDRESSABLE_CONTACTS: Route = Route {
     },
 };
 
+pub static LIST_ATTENDABLE_CONTACTS: Route = Route {
+    id: "ListAttendableContacts",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/calendar/autocompletable/attendable_contacts.json",
+    pattern: "/calendar/autocompletable/attendable_contacts",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static LIST_AUTO_RESPONDERS: Route = Route {
     id: "ListAutoResponders",
     service: "Identity",
@@ -3489,6 +3565,90 @@ pub static LIST_COLLECTIONS: Route = Route {
     },
 };
 
+pub static LIST_CONTACT_ATTACHMENTS: Route = Route {
+    id: "ListContactAttachments",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/contacts/{contactId}/attachments.json",
+    pattern: "/contacts/{contactId}/attachments",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[RouteParam {
+        name: "contactId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_CONTACT_EMAILS_FROM: Route = Route {
+    id: "ListContactEmailsFrom",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/contacts/{contactId}/every_from.json",
+    pattern: "/contacts/{contactId}/every_from",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[RouteParam {
+        name: "contactId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_CONTACT_EMAILS_TO: Route = Route {
+    id: "ListContactEmailsTo",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/contacts/{contactId}/every_to.json",
+    pattern: "/contacts/{contactId}/every_to",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[RouteParam {
+        name: "contactId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static LIST_CONTACT_GROUP_CONTACTS: Route = Route {
     id: "ListContactGroupContacts",
     service: "Contacts",
@@ -3561,6 +3721,34 @@ pub static LIST_CONTACTS: Route = Route {
     resource: "Contacts",
     resource_type: "contact",
     params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_DOMAIN_ATTACHMENTS: Route = Route {
+    id: "ListDomainAttachments",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/domains/{domainId}/attachments.json",
+    pattern: "/domains/{domainId}/attachments",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[RouteParam {
+        name: "domainId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
     idempotent: true,
     readonly: true,
     html: false,
@@ -4323,6 +4511,34 @@ pub static PUNT_CLEARANCES: Route = Route {
     },
 };
 
+pub static RECORD_BOX_GLANCE: Route = Route {
+    id: "RecordBoxGlance",
+    service: "Boxes",
+    method: Method::POST,
+    path: "/boxes/{boxId}/glance.json",
+    pattern: "/boxes/{boxId}/glance",
+    resource: "Boxes",
+    resource_type: "box",
+    params: &[RouteParam {
+        name: "boxId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static REMOVE_POSTINGS_FROM_BOX_GROUP: Route = Route {
     id: "RemovePostingsFromBoxGroup",
     service: "Postings",
@@ -4388,6 +4604,41 @@ pub static REPLY_TO_CALENDAR_EVENT: Route = Route {
         role: ParamRole::Parent,
         kind: ParamKind::Int64,
     }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static REPLY_TO_ENTRY_ICAL_EVENT: Route = Route {
+    id: "ReplyToEntryIcalEvent",
+    service: "CalendarEvents",
+    method: Method::POST,
+    path: "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json",
+    pattern: "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies",
+    resource: "Calendar Events",
+    resource_type: "calendar_event",
+    params: &[
+        RouteParam {
+            name: "entryId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "icalEventId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+    ],
     idempotent: false,
     readonly: false,
     html: false,
@@ -4642,6 +4893,41 @@ pub static STOP_HABIT: Route = Route {
     lenient_success: false,
     unsigned: false,
     no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static SYNC_ENTRY_ICAL_EVENT: Route = Route {
+    id: "SyncEntryIcalEvent",
+    service: "CalendarEvents",
+    method: Method::POST,
+    path: "/entries/{entryId}/ical_events/{icalEventId}/sync.json",
+    pattern: "/entries/{entryId}/ical_events/{icalEventId}/sync",
+    resource: "Calendar Events",
+    resource_type: "calendar_event",
+    params: &[
+        RouteParam {
+            name: "entryId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "icalEventId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
     pagination: Pagination::None,
     retry: Retry {
         max: 2,
@@ -5706,6 +5992,7 @@ pub static ROUTES: &[&Route] = &[
     &CREATE_FOLDER,
     &CREATE_FOLDER_FOR_POSTINGS,
     &CREATE_HABIT,
+    &CREATE_ICAL_FILE_UPLOAD,
     &CREATE_MESSAGE,
     &CREATE_REPLY,
     &CREATE_SNIPPET,
@@ -5758,6 +6045,7 @@ pub static ROUTES: &[&Route] = &[
     &GET_ASIDEBOX,
     &GET_AUTO_RESPONDER,
     &GET_BOX,
+    &GET_BOX_GLANCE,
     &GET_BOX_GROUP,
     &GET_BOX_POSTING_CHANGES,
     &GET_BUBBLEBOX,
@@ -5804,6 +6092,7 @@ pub static ROUTES: &[&Route] = &[
     &JOIN_SPAM_CORPS,
     &LEAVE_SPAM_CORPS,
     &LIST_ADDRESSABLE_CONTACTS,
+    &LIST_ATTENDABLE_CONTACTS,
     &LIST_AUTO_RESPONDERS,
     &LIST_BOX_GROUPS,
     &LIST_BOXES,
@@ -5812,9 +6101,13 @@ pub static ROUTES: &[&Route] = &[
     &LIST_CALENDARS,
     &LIST_CLIPS,
     &LIST_COLLECTIONS,
+    &LIST_CONTACT_ATTACHMENTS,
+    &LIST_CONTACT_EMAILS_FROM,
+    &LIST_CONTACT_EMAILS_TO,
     &LIST_CONTACT_GROUP_CONTACTS,
     &LIST_CONTACT_GROUPS,
     &LIST_CONTACTS,
+    &LIST_DOMAIN_ATTACHMENTS,
     &LIST_DRAFTS,
     &LIST_INBOUND_REDELIVERIES,
     &LIST_JOURNAL_ENTRIES,
@@ -5844,9 +6137,11 @@ pub static ROUTES: &[&Route] = &[
     &NEW_ENTRY_FORWARD,
     &NEW_ENTRY_REPLY,
     &PUNT_CLEARANCES,
+    &RECORD_BOX_GLANCE,
     &REMOVE_POSTINGS_FROM_BOX_GROUP,
     &RENAME_TOPIC,
     &REPLY_TO_CALENDAR_EVENT,
+    &REPLY_TO_ENTRY_ICAL_EVENT,
     &REPOSITION_WORKFLOW_STAGING,
     &RESTORE_ENTRY,
     &RESTORE_TOPIC,
@@ -5856,6 +6151,7 @@ pub static ROUTES: &[&Route] = &[
     &SCHEDULE_POSTINGS_BUBBLE_UP,
     &START_TIME_TRACK,
     &STOP_HABIT,
+    &SYNC_ENTRY_ICAL_EVENT,
     &TOGGLE_CALENDAR,
     &TOGGLE_CATCHALL,
     &TOGGLE_NOTIFICATION_BELL,

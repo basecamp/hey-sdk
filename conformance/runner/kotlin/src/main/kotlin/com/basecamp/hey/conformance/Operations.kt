@@ -12,6 +12,9 @@ import com.basecamp.hey.generated.models.BulkReplyMessagePayload
 import com.basecamp.hey.generated.models.BulkReplyRequestContent
 import com.basecamp.hey.generated.models.BulkUpdateClearancesRequestContent
 import com.basecamp.hey.generated.models.CalendarEventReply
+import com.basecamp.hey.generated.models.CreateIcalFileUploadRequestContent
+import com.basecamp.hey.generated.models.EntryIcalEventReply
+import com.basecamp.hey.generated.models.IcalFileUpload
 import com.basecamp.hey.generated.models.CalendarTodoPayload
 import com.basecamp.hey.generated.models.ClipParams
 import com.basecamp.hey.generated.models.CollectionParams
@@ -56,6 +59,7 @@ import com.basecamp.hey.generated.models.OptionalSnippetParams
 import com.basecamp.hey.generated.models.RenameTopicRequestContent
 import com.basecamp.hey.generated.models.ReplyMessagePayload
 import com.basecamp.hey.generated.models.ReplyToCalendarEventRequestContent
+import com.basecamp.hey.generated.models.ReplyToEntryIcalEventRequestContent
 import com.basecamp.hey.generated.models.RevokeTokenRequestContent
 import com.basecamp.hey.generated.models.SchedulePostingsBubbleUpRequestContent
 import com.basecamp.hey.generated.models.SnippetParams
@@ -89,6 +93,12 @@ import com.basecamp.hey.generated.services.GetWorldListOptions
 import com.basecamp.hey.generated.services.GetContactOptions
 import com.basecamp.hey.generated.services.GetTopicNettingsOptions
 import com.basecamp.hey.generated.services.ListAddressableContactsOptions
+import com.basecamp.hey.generated.services.ListAttendableContactsOptions
+import com.basecamp.hey.generated.services.ListContactAttachmentsOptions
+import com.basecamp.hey.generated.services.ListContactEmailsFromOptions
+import com.basecamp.hey.generated.services.ListContactEmailsToOptions
+import com.basecamp.hey.generated.services.ListDomainAttachmentsOptions
+import com.basecamp.hey.generated.services.SyncEntryIcalEventOptions
 import com.basecamp.hey.generated.services.ListStickiesOptions
 import com.basecamp.hey.generated.services.TrashTopicOptions
 import com.basecamp.hey.generated.services.UnfilePostingsOptions
@@ -565,6 +575,52 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             client.calendarEvents.reply(path.int64("eventId"), ReplyToCalendarEventRequestContent(calendarEventOutboundReply = calendarEventReply(body)))
             Outcome.Unit
         }
+        "GetBoxGlance" -> asJson(client.boxes.getGlance(path.int64("boxId")))
+        "RecordBoxGlance" -> {
+            client.boxes.recordGlance(path.int64("boxId"))
+            Outcome.Unit
+        }
+        "CreateIcalFileUpload" -> {
+            client.calendars.createIcalFileUpload(CreateIcalFileUploadRequestContent(calendarIcalUploadFile = icalFileUpload(body)))
+            Outcome.Unit
+        }
+        "ListAttendableContacts" -> asJson(client.contacts.listAttendable(ListAttendableContactsOptions(includeSelf = query.boolOrNull("include_self"))))
+        "ListContactAttachments" -> page(
+            client,
+            client.contacts.listAttachments(path.int64("contactId"), ListContactAttachmentsOptions(page = query.stringOrNull("page"))),
+            follow,
+        )
+        "ListDomainAttachments" -> page(
+            client,
+            client.contacts.listDomainAttachments(path.int64("domainId"), ListDomainAttachmentsOptions(page = query.stringOrNull("page"))),
+            follow,
+        )
+        "ListContactEmailsFrom" -> page(
+            client,
+            client.contacts.listEmailsFrom(path.int64("contactId"), ListContactEmailsFromOptions(page = query.stringOrNull("page"))),
+            follow,
+        )
+        "ListContactEmailsTo" -> page(
+            client,
+            client.contacts.listEmailsTo(path.int64("contactId"), ListContactEmailsToOptions(page = query.stringOrNull("page"))),
+            follow,
+        )
+        "ReplyToEntryIcalEvent" -> {
+            client.calendarEvents.replyToIcalEvent(
+                path.int64("entryId"),
+                path.int64("icalEventId"),
+                ReplyToEntryIcalEventRequestContent(calendarEventOutboundReply = entryIcalEventReply(body)),
+            )
+            Outcome.Unit
+        }
+        "SyncEntryIcalEvent" -> {
+            client.calendarEvents.syncIcalEvent(
+                path.int64("entryId"),
+                path.int64("icalEventId"),
+                SyncEntryIcalEventOptions(calendarId = query.int64OrNull("calendar_id")),
+            )
+            Outcome.Unit
+        }
         "NewEntryForward" -> asJson(client.entries.newForward(path.int64("entryId")))
 
         "NewBulkReply" -> asJson(client.bulkReplies.newBulkReply(query.string("posting_ids")))
@@ -714,6 +770,19 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
         "ReplyToCalendarEvent" -> asJson(
             mapOf("event_deleted" to client.calendarEvents.replyToCalendarEvent(path.int64("eventId"), calendarEventReply(body))),
         )
+        "CreateIcalFileUpload" -> {
+            val upload = icalFileUpload(body)
+            client.calendars.importIcalFile(upload.icalFile, upload.destinationCalendarId)
+            Outcome.Unit
+        }
+        "ReplyToEntryIcalEvent" -> {
+            client.calendarEvents.replyToEntryIcalEvent(path.int64("entryId"), path.int64("icalEventId"), entryIcalEventReply(body))
+            Outcome.Unit
+        }
+        "SyncEntryIcalEvent" -> {
+            client.calendarEvents.syncEntryIcalEvent(path.int64("entryId"), path.int64("icalEventId"), query.int64OrNull("calendar_id"))
+            Outcome.Unit
+        }
         "UndoSend" -> asJson(mapOf("entry_id" to client.topics.undoTopicSend(path.int64("topicId"))))
         "ListBoxes" -> page(client, client.boxes.list(), case.followsNextPage)
         "GetWorkflowStage" -> asJson(client.workflows.stage(path.int64("workflowId"), path.int64("stageId")))
@@ -824,6 +893,20 @@ private fun calendarEventUpdate(body: JsonObject): CalendarEventUpdate = Calenda
 )
 
 /** The reply a case sends, read out of its `calendar_event_outbound_reply`. */
+private fun entryIcalEventReply(body: JsonObject): EntryIcalEventReply {
+    val reply = body["calendar_event_outbound_reply"] as? JsonObject ?: JsonObject(emptyMap())
+    return EntryIcalEventReply(
+        status = reply.string("status"),
+        senderEmailAddress = reply.string("sender_email_address"),
+        calendarId = reply.int64OrNull("calendar_id"),
+    )
+}
+
+private fun icalFileUpload(body: JsonObject): IcalFileUpload {
+    val upload = body["calendar_ical_upload_file"] as? JsonObject ?: JsonObject(emptyMap())
+    return IcalFileUpload(icalFile = upload.string("ical_file"), destinationCalendarId = upload.int64("destination_calendar_id"))
+}
+
 private fun calendarEventReply(body: JsonObject): CalendarEventReply {
     val reply = body["calendar_event_outbound_reply"] as? JsonObject ?: JsonObject(emptyMap())
     return CalendarEventReply(status = reply.string("status"), senderEmailAddress = reply.string("sender_email_address"))

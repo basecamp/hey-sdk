@@ -78,10 +78,10 @@ pub use calendar_changes::{
 pub use calendar_events::{
     CalendarEventUpdate, Countdown, CountdownUnit, CreateCalendarEventParams, EventContent,
     OccurrenceId, OccurrenceScope, Repeat, RepeatFrequency, RepeatUntil, UpdateCalendarEventParams,
-    UpdateOccurrenceParams, calendar_event_replied,
+    UpdateOccurrenceParams, calendar_event_replied, entry_ical_event_answered,
 };
 pub use calendar_todos::TodoChanges;
-pub use calendars::{CalendarList, ListedCalendar};
+pub use calendars::{CalendarList, ListedCalendar, ical_file_imported};
 pub use clearances::{ClearanceStatus, ScreenOptions};
 pub use collections::{CreateCollectionParams, UpdateCollectionParams};
 pub use contacts::{AddressableRecipient, ContactConflict, ContactParams};

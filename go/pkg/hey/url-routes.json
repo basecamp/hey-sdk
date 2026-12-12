@@ -153,6 +153,20 @@
       }
     },
     {
+      "pattern": "/boxes/{boxId}/glance",
+      "resource": "Boxes",
+      "operations": {
+        "GET": "GetBoxGlance",
+        "POST": "RecordBoxGlance"
+      },
+      "params": {
+        "boxId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/boxes/{boxId}/groups",
       "resource": "Boxes",
       "operations": {
@@ -231,6 +245,14 @@
       "resource": "Bulk Reply",
       "operations": {
         "GET": "NewBulkReply"
+      },
+      "params": {}
+    },
+    {
+      "pattern": "/calendar/autocompletable/attendable_contacts",
+      "resource": "Contacts",
+      "operations": {
+        "GET": "ListAttendableContacts"
       },
       "params": {}
     },
@@ -365,6 +387,14 @@
           "type": "int64"
         }
       }
+    },
+    {
+      "pattern": "/calendar/ical/file_uploads",
+      "resource": "Calendars",
+      "operations": {
+        "POST": "CreateIcalFileUpload"
+      },
+      "params": {}
     },
     {
       "pattern": "/calendar/identity/first_week_day",
@@ -634,6 +664,19 @@
       }
     },
     {
+      "pattern": "/contacts/{contactId}/attachments",
+      "resource": "Contacts",
+      "operations": {
+        "GET": "ListContactAttachments"
+      },
+      "params": {
+        "contactId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/contacts/{contactId}/bundle",
       "resource": "Contacts",
       "operations": {
@@ -652,6 +695,32 @@
       "resource": "Contacts",
       "operations": {
         "PATCH": "UpdateContactClearance"
+      },
+      "params": {
+        "contactId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/contacts/{contactId}/every_from",
+      "resource": "Contacts",
+      "operations": {
+        "GET": "ListContactEmailsFrom"
+      },
+      "params": {
+        "contactId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/contacts/{contactId}/every_to",
+      "resource": "Contacts",
+      "operations": {
+        "GET": "ListContactEmailsTo"
       },
       "params": {
         "contactId": {
@@ -717,6 +786,19 @@
       }
     },
     {
+      "pattern": "/domains/{domainId}/attachments",
+      "resource": "Contacts",
+      "operations": {
+        "GET": "ListDomainAttachments"
+      },
+      "params": {
+        "domainId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/entries/drafts",
       "resource": "Entries",
       "operations": {
@@ -753,6 +835,40 @@
       },
       "params": {
         "entryId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies",
+      "resource": "Calendar Events",
+      "operations": {
+        "POST": "ReplyToEntryIcalEvent"
+      },
+      "params": {
+        "entryId": {
+          "role": "parent",
+          "type": "int64"
+        },
+        "icalEventId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/entries/{entryId}/ical_events/{icalEventId}/sync",
+      "resource": "Calendar Events",
+      "operations": {
+        "POST": "SyncEntryIcalEvent"
+      },
+      "params": {
+        "entryId": {
+          "role": "parent",
+          "type": "int64"
+        },
+        "icalEventId": {
           "role": "parent",
           "type": "int64"
         }

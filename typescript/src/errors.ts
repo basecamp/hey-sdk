@@ -225,6 +225,41 @@ export function calendarEventReplied(
   return id !== undefined && BigInt(id) === BigInt(eventId) ? { eventDeleted: false } : undefined;
 }
 /**
+ * Whether a calendar file import's redirect (`HeyError.location` on `createIcalFileUpload`'s 302
+ * or 303) is the import: the calendar's weeks, `/calendar/weeks`, is. Anything else is HEY
+ * importing nothing: a redirect to the family reactivation page when the account's family
+ * organizer has to reactivate it, or to anywhere else.
+ */
+export function icalFileImported(location: string | undefined): boolean {
+  const target = locationURL(location);
+  if (!target) return false;
+  const segments = target.pathname.replace(/^\/+|\/+$/g, "").split("/");
+  return segments.length === 2 && segments[0] === "calendar" && segments[1] === "weeks";
+}
+/**
+ * Whether the redirect a reply to, or a sync of, a calendar file a message carried answers with
+ * (`HeyError.location` on `replyToEntryIcalEvent`'s or `syncEntryIcalEvent`'s 302 or 303) is HEY
+ * taking the request: the calendar file's page, `/entries/{entryId}/ical_events/{icalEventId}`,
+ * is. HEY answers a reply it refused for want of a calendar (not a decline, no `calendar_id`,
+ * the file on none of the person's calendars) with the same page, so true does not say a reply
+ * was sent. Anything else is HEY doing nothing: a redirect to the family reactivation page when
+ * the account's family organizer has to reactivate it, or to anywhere else.
+ */
+export function entryIcalEventAnswered(
+  location: string | undefined,
+  entryId: number | bigint,
+  icalEventId: number | bigint,
+): boolean {
+  const target = locationURL(location);
+  if (!target) return false;
+  const segments = target.pathname.replace(/^\/+|\/+$/g, "").split("/");
+  if (segments.length !== 4 || segments[0] !== "entries" || segments[2] !== "ical_events") return false;
+  const entry = positiveId(segments[1] ?? "");
+  const event = positiveId(segments[3] ?? "");
+  return entry !== undefined && event !== undefined &&
+    BigInt(entry) === BigInt(entryId) && BigInt(event) === BigInt(icalEventId);
+}
+/**
  * The entry an undo called back, read out of the redirect `undoTopicSend` answers with
  * (`HeyError.location` on its 302 or 303): `/messages/{id}/edit` for a message on a thread
  * of its own, `/topics/{topicId}?expanded_draft={id}` for a reply. Anything else names no

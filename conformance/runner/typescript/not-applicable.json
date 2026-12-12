@@ -130,5 +130,23 @@
     "name": "A decline that deletes the event is HEY's redirect to the calendar, not followed",
     "operation": "ReplyToCalendarEvent",
     "reason": "Go, Rust, Kotlin and Swift hand-write a convenience that takes the RSVP's redirect to the event, or to the calendar when a decline deleted it, as the reply. The TypeScript surface is generated only: its replyToCalendarEvent surfaces the redirect as a HeyError whose httpStatus is the redirect's and whose location calendarEventReplied reads the reply out of."
+  },
+  {
+    "file": "calendar-contacts.json",
+    "name": "Importing a calendar file is HEY's redirect to the calendar's weeks, not followed",
+    "operation": "CreateIcalFileUpload",
+    "reason": "Go, Rust, Kotlin and Swift hand-write a convenience that takes the import's redirect to the calendar's weeks as the import. The TypeScript surface is generated only: its createIcalFileUpload surfaces the redirect as a HeyError whose httpStatus is the redirect's and whose location icalFileImported reads."
+  },
+  {
+    "file": "calendar-contacts.json",
+    "name": "Replying to a message's calendar file is HEY's redirect to the file, not followed",
+    "operation": "ReplyToEntryIcalEvent",
+    "reason": "Go, Rust, Kotlin and Swift hand-write a convenience that takes the reply's redirect to the calendar file as HEY taking it. The TypeScript surface is generated only: its replyToEntryIcalEvent surfaces the redirect as a HeyError whose httpStatus is the redirect's and whose location entryIcalEventAnswered reads."
+  },
+  {
+    "file": "calendar-contacts.json",
+    "name": "Syncing a message's calendar file is HEY's redirect to the file, not followed",
+    "operation": "SyncEntryIcalEvent",
+    "reason": "Go, Rust, Kotlin and Swift hand-write a convenience that takes the sync's redirect to the calendar file as the sync. The TypeScript surface is generated only: its syncEntryIcalEvent surfaces the redirect as a HeyError whose httpStatus is the redirect's and whose location entryIcalEventAnswered reads."
   }
 ]

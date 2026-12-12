@@ -29,6 +29,51 @@ public struct ListAddressableContactsOptions: Sendable, Equatable {
     }
 }
 
+/// Options for ListContactAttachments.
+public struct ListContactAttachmentsOptions: Sendable, Equatable {
+    public var page: String?
+
+    public init(page: String? = nil) {
+        self.page = page
+    }
+}
+
+/// Options for ListAttendableContacts.
+public struct ListAttendableContactsOptions: Sendable, Equatable {
+    public var includeSelf: Bool?
+
+    public init(includeSelf: Bool? = nil) {
+        self.includeSelf = includeSelf
+    }
+}
+
+/// Options for ListDomainAttachments.
+public struct ListDomainAttachmentsOptions: Sendable, Equatable {
+    public var page: String?
+
+    public init(page: String? = nil) {
+        self.page = page
+    }
+}
+
+/// Options for ListContactEmailsFrom.
+public struct ListContactEmailsFromOptions: Sendable, Equatable {
+    public var page: String?
+
+    public init(page: String? = nil) {
+        self.page = page
+    }
+}
+
+/// Options for ListContactEmailsTo.
+public struct ListContactEmailsToOptions: Sendable, Equatable {
+    public var page: String?
+
+    public init(page: String? = nil) {
+        self.page = page
+    }
+}
+
 /// Options for ListContactGroupContacts.
 public struct ListContactGroupContactsOptions: Sendable, Equatable {
     public var page: String?
@@ -196,6 +241,77 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         var operation = try client.operation(Routes.listAddressableContacts, [])
         operation.queryOptional("include_self", options?.includeSelf)
         return try await client.send(operation)
+    }
+
+    /// The files a contact sent, newest first, as the contact's files page lists them: the primary
+    /// copy of each, sent from the contact or any address HEY matches to them. Paged by the Link
+    /// header's `page`; a page can hold fewer files than its size, since a file whose upload is gone
+    /// is left out. 404 for a contact the person cannot reach.
+    ///
+    /// - Parameters:
+    ///   - contactId: The contact ID
+    ///   - options: Optional query parameters
+    public func listAttachments(contactId: Int, options: ListContactAttachmentsOptions? = nil) async throws -> Page<ListContactAttachmentsResponseContent> {
+        var operation = try client.operation(Routes.listContactAttachments, [contactId])
+        operation.resourceId(contactId)
+        operation.queryOptional("page", options?.page)
+        return try await client.sendPage(operation)
+    }
+
+    /// The people a calendar event's attendee field suggests: every approved contact the identity
+    /// can reach, by name, without the identity's own addresses unless `include_self` is true. Each
+    /// row is a bare array of two strings, `[email_address, name]`; `name` is the address itself
+    /// when the contact has no name.
+    ///
+    /// - Parameters:
+    ///   - options: Optional query parameters
+    public func listAttendable(options: ListAttendableContactsOptions? = nil) async throws -> ListAttendableContactsResponseContent {
+        var operation = try client.operation(Routes.listAttendableContacts, [])
+        operation.queryOptional("include_self", options?.includeSelf)
+        return try await client.send(operation)
+    }
+
+    /// The files people at a domain sent, newest first, as the domain's files page lists them:
+    /// approved senders at the domain, one file for each distinct content. Paged by the Link header's
+    /// `page`; a page can hold fewer files than its size, since a file whose upload is gone is left
+    /// out. 404 for a domain the person cannot reach.
+    ///
+    /// - Parameters:
+    ///   - domainId: The domain ID
+    ///   - options: Optional query parameters
+    public func listDomainAttachments(domainId: Int, options: ListDomainAttachmentsOptions? = nil) async throws -> Page<ListDomainAttachmentsResponseContent> {
+        var operation = try client.operation(Routes.listDomainAttachments, [domainId])
+        operation.resourceId(domainId)
+        operation.queryOptional("page", options?.page)
+        return try await client.sendPage(operation)
+    }
+
+    /// The messages a contact sent the person, newest first, as the contact's "Just emails from"
+    /// page lists them: from the contact or any address HEY matches to them, to any of the person's
+    /// addresses. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+    ///
+    /// - Parameters:
+    ///   - contactId: The contact ID
+    ///   - options: Optional query parameters
+    public func listEmailsFrom(contactId: Int, options: ListContactEmailsFromOptions? = nil) async throws -> Page<ListContactEmailsFromResponseContent> {
+        var operation = try client.operation(Routes.listContactEmailsFrom, [contactId])
+        operation.resourceId(contactId)
+        operation.queryOptional("page", options?.page)
+        return try await client.sendPage(operation)
+    }
+
+    /// The messages the person sent a contact, newest first, as the contact's "Just emails to" page
+    /// lists them: from any of the person's addresses, to the contact or any address HEY matches to
+    /// them. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+    ///
+    /// - Parameters:
+    ///   - contactId: The contact ID
+    ///   - options: Optional query parameters
+    public func listEmailsTo(contactId: Int, options: ListContactEmailsToOptions? = nil) async throws -> Page<ListContactEmailsToResponseContent> {
+        var operation = try client.operation(Routes.listContactEmailsTo, [contactId])
+        operation.resourceId(contactId)
+        operation.queryOptional("page", options?.page)
+        return try await client.sendPage(operation)
     }
 
     /// List a contact group's contacts, in the order they were added.

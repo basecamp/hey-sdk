@@ -13,6 +13,12 @@ pub struct DeleteCalendarEventOccurrenceParams {
     pub apply_to_future: Option<bool>,
 }
 
+/// Optional query parameters for `SyncEntryIcalEvent`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SyncEntryIcalEventParams {
+    pub calendar_id: Option<i64>,
+}
+
 pub struct CalendarEvents<'a> {
     client: &'a Client,
 }
@@ -84,6 +90,71 @@ impl<'a> CalendarEvents<'a> {
             .operation(&routes::REPLY_TO_CALENDAR_EVENT, &[&event_id]);
         operation.resource_id(event_id);
         operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
+    /// Answer an invitation a message carried (RSVP), from `sender_email_address`, one of the
+    /// person's own addresses. accepted, tentative and declined mail the organizer the answer;
+    /// needs_action and delegated record the person's attendance without mailing anyone. accepted
+    /// and tentative put the event on `calendar_id`, one of the person's own calendars, or bring the
+    /// calendar's copy up to this revision when it is already on one; a decline takes it off a
+    /// calendar nobody else is on, which deletes it. 404 when the message, the file or the calendar
+    /// is not the person's; 422 for a status that is none of these or a sender address that is not
+    /// the person's; 400 without calendar_event_outbound_reply.
+    ///
+    /// HEY answers a reply with a redirect and no body, 302 or 303, to the calendar file's page,
+    /// /entries/{entryId}/ical_events/{icalEventId}. It answers the same redirect having recorded
+    /// and sent nothing when the reply is not a decline, names no calendar, and the file is not on
+    /// one of the person's calendars yet: the web shows "Please choose a calendar" there. Nothing on
+    /// the wire tells the two apart, so give `calendar_id` for an invitation not on a calendar. HEY
+    /// answers with other redirects when it recorded nothing: to the family reactivation page when
+    /// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+    /// is an error carrying its status; only a redirect to the calendar file's page is the answer.
+    /// The Go, Rust, Kotlin and Swift conveniences read the Location and answer or raise an error
+    /// that says no reply was sent; TypeScript's error carries the Location for a redirect on the
+    /// API's origin, which entryIcalEventAnswered reads.
+    ///
+    /// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+    pub async fn reply_to_ical_event(
+        &self,
+        entry_id: i64,
+        ical_event_id: i64,
+        body: &ReplyToEntryIcalEventRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self.client.operation(
+            &routes::REPLY_TO_ENTRY_ICAL_EVENT,
+            &[&entry_id, &ical_event_id],
+        );
+        operation.resource_id(entry_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
+    /// Put a calendar file a message carried on a calendar, or bring the calendar's copy up to this
+    /// revision. A file already on one of the person's calendars is revised there, whatever
+    /// `calendar_id` says; one that is not goes on `calendar_id`, one of the person's own calendars,
+    /// and without it is left as it is. Nothing is mailed. 404 when the message, the file or the
+    /// calendar is not the person's.
+    ///
+    /// HEY answers with a redirect and no body, 302 or 303, to the calendar file's page,
+    /// /entries/{entryId}/ical_events/{icalEventId}, including when it left the file as it was.
+    /// It answers with other redirects when it synced nothing: to the family reactivation page when
+    /// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+    /// is an error carrying its status; only a redirect to the calendar file's page is the sync. The
+    /// Go, Rust, Kotlin and Swift conveniences read the Location and answer the sync or an error that
+    /// says it was not made; TypeScript's error carries the Location for a redirect on the API's
+    /// origin, which entryIcalEventAnswered reads.
+    pub async fn sync_ical_event(
+        &self,
+        entry_id: i64,
+        ical_event_id: i64,
+        params: &SyncEntryIcalEventParams,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::SYNC_ENTRY_ICAL_EVENT, &[&entry_id, &ical_event_id]);
+        operation.resource_id(entry_id);
+        operation.query_optional("calendar_id", params.calendar_id.as_ref());
         self.client.send_unit(operation).await
     }
 }

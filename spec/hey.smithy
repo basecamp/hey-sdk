@@ -407,6 +407,18 @@ service HEY {
         // Extenzions
         DeleteExtenzion
 
+        // Glances, calendar files and a contact's history
+        GetBoxGlance
+        RecordBoxGlance
+        CreateIcalFileUpload
+        ListAttendableContacts
+        ListContactAttachments
+        ListDomainAttachments
+        ListContactEmailsFrom
+        ListContactEmailsTo
+        ReplyToEntryIcalEvent
+        SyncEntryIcalEvent
+
         // HEY World
         ListWorldLists
         GetWorldList
@@ -4471,6 +4483,440 @@ structure CalendarEventReply {
     /// One of the person's own addresses, the one the reply goes from.
     @required
     sender_email_address: String
+}
+
+// =============================================================================
+// GLANCES, CALENDAR FILES AND A CONTACT'S HISTORY
+// =============================================================================
+//
+// A box's "New since you last visited" line, importing a calendar file, the attendees a
+// calendar event's form suggests, a contact's or a domain's files, a contact's emails, and
+// answering or syncing a calendar file a message carried.
+
+/// When The Feed or Paper Trail was last glanced at, for the account the request is narrowed
+/// to: the moment its "New since you last visited" line stands at, null if never. `description`
+/// is that line's words. Any other box, or a demo account's, answers 404.
+@readonly
+@http(method: "GET", uri: "/boxes/{boxId}/glance.json")
+@tags(["Boxes"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetBoxGlance {
+    input: BoxGlanceInput
+    output: GetBoxGlanceOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure BoxGlanceInput {
+    @httpLabel
+    @required
+    boxId: Long
+}
+
+structure GetBoxGlanceOutput {
+    @heyNullable
+    last_glanced_at: DateTime
+
+    @required
+    description: String
+}
+
+/// Record a glance at The Feed or Paper Trail, as each visit does on the web, for the account
+/// the request is narrowed to: the line moves to just after the box's newest posting (never
+/// past the start of this second), and a box with no postings is left as it is. 204 with no
+/// body; any other box, or a demo account's, answers 404.
+@http(method: "POST", uri: "/boxes/{boxId}/glance.json", code: 204)
+@tags(["Boxes"])
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation RecordBoxGlance {
+    input: BoxGlanceInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+/// Import a calendar file into one of the person's own calendars: `ical_file` is the signed id
+/// of a direct upload of a `text/calendar` file. HEY imports it in the background, so the events
+/// arrive as the import makes them. 404 for a calendar that is not the person's or one that
+/// mirrors a feed, 422 for a file that is empty or not `text/calendar`, 400 without
+/// calendar_ical_upload_file.
+///
+/// HEY answers an import with a redirect and no body, to the calendar's weeks, /calendar/weeks.
+/// It answers with other redirects when it imported nothing: to the family reactivation page
+/// when the account's family organizer has to reactivate it. So this follows no redirect, and a
+/// 3xx is an error carrying its status; only a redirect to /calendar/weeks is the import. The
+/// Go, Rust, Kotlin and Swift conveniences read the Location and answer the import or an error
+/// that says it was not made; TypeScript's error carries the Location for a redirect on the
+/// API's origin, which icalFileImported reads.
+@http(method: "POST", uri: "/calendar/ical/file_uploads.json")
+@tags(["Calendars"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateIcalFileUpload {
+    input: CreateIcalFileUploadInput
+    errors: [BadRequestError, UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateIcalFileUploadInput {
+    @httpPayload
+    @required
+    body: CreateIcalFileUploadRequestContent
+}
+
+structure CreateIcalFileUploadRequestContent {
+    @required
+    calendar_ical_upload_file: IcalFileUpload
+}
+
+/// A calendar file to import, and the calendar it goes on.
+structure IcalFileUpload {
+    /// The signed id of a direct upload of the file.
+    @required
+    ical_file: String
+
+    /// One of the person's own calendars.
+    @required
+    destination_calendar_id: Long
+}
+
+/// The people a calendar event's attendee field suggests: every approved contact the identity
+/// can reach, by name, without the identity's own addresses unless `include_self` is true. Each
+/// row is a bare array of two strings, `[email_address, name]`; `name` is the address itself
+/// when the contact has no name.
+@readonly
+@http(method: "GET", uri: "/calendar/autocompletable/attendable_contacts.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation ListAttendableContacts {
+    input: ListAttendableContactsInput
+    output: ListAttendableContactsOutput
+    errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListAttendableContactsInput {
+    /// true includes the identity's own addresses; anything else leaves them out.
+    @httpQuery("include_self")
+    include_self: Boolean
+}
+
+structure ListAttendableContactsOutput {
+    @required
+    attendees: AddressableContactRowList
+}
+
+/// The files a contact sent, newest first, as the contact's files page lists them: the primary
+/// copy of each, sent from the contact or any address HEY matches to them. Paged by the Link
+/// header's `page`; a page can hold fewer files than its size, since a file whose upload is gone
+/// is left out. 404 for a contact the person cannot reach.
+@readonly
+@http(method: "GET", uri: "/contacts/{contactId}/attachments.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListContactAttachments {
+    input: ListContactAttachmentsInput
+    output: ListContactAttachmentsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListContactAttachmentsInput {
+    @httpLabel
+    @required
+    contactId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListContactAttachmentsOutput {
+    @required
+    attachments: ListedAttachmentList
+}
+
+/// The files people at a domain sent, newest first, as the domain's files page lists them:
+/// approved senders at the domain, one file for each distinct content. Paged by the Link header's
+/// `page`; a page can hold fewer files than its size, since a file whose upload is gone is left
+/// out. 404 for a domain the person cannot reach.
+@readonly
+@http(method: "GET", uri: "/domains/{domainId}/attachments.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListDomainAttachments {
+    input: ListDomainAttachmentsInput
+    output: ListDomainAttachmentsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListDomainAttachmentsInput {
+    @httpLabel
+    @required
+    domainId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListDomainAttachmentsOutput {
+    @required
+    attachments: ListedAttachmentList
+}
+
+list ListedAttachmentList {
+    member: ListedAttachment
+}
+
+/// A file a message carried, as a contact's or a domain's files page lists it.
+structure ListedAttachment {
+    /// The file's own id, the one its upload is stored under: not a posting's.
+    @required
+    id: Long
+
+    @required
+    filename: String
+
+    @heyNullable
+    content_type: String
+
+    @heyNullable
+    byte_size: Long
+
+    /// Where HEY serves the file.
+    @required
+    url: String
+
+    /// When the message carrying it arrived.
+    @required
+    created_at: DateTime
+
+    /// The message that carried it.
+    @required
+    entry_id: Long
+
+    @heyNullable
+    topic_id: Long
+
+    /// The thread's name.
+    @heyNullable
+    subject: String
+
+    /// Who sent it.
+    @heyNullable
+    creator: Contact
+}
+
+/// The messages a contact sent the person, newest first, as the contact's "Just emails from"
+/// page lists them: from the contact or any address HEY matches to them, to any of the person's
+/// addresses. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+@readonly
+@http(method: "GET", uri: "/contacts/{contactId}/every_from.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListContactEmailsFrom {
+    input: ListContactEmailsInput
+    output: ListContactEmailsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+/// The messages the person sent a contact, newest first, as the contact's "Just emails to" page
+/// lists them: from any of the person's addresses, to the contact or any address HEY matches to
+/// them. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+@readonly
+@http(method: "GET", uri: "/contacts/{contactId}/every_to.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListContactEmailsTo {
+    input: ListContactEmailsInput
+    output: ListContactEmailsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListContactEmailsInput {
+    @httpLabel
+    @required
+    contactId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListContactEmailsOutput {
+    @required
+    entries: CorrespondedEntryList
+}
+
+list CorrespondedEntryList {
+    member: CorrespondedEntry
+}
+
+/// A message from or to a contact, with whom it was addressed to and its thread.
+structure CorrespondedEntry {
+    @required
+    id: Long
+
+    @required
+    created_at: DateTime
+
+    @required
+    updated_at: DateTime
+
+    @heyNullable
+    creator: Contact
+
+    /// The name the message was sent under.
+    @required
+    alternative_sender_name: String
+
+    @required
+    summary: String
+
+    /// "message".
+    @required
+    kind: String
+
+    @required
+    app_url: String
+
+    @required
+    topic_id: Long
+
+    /// The thread's name.
+    @required
+    subject: String
+
+    @required
+    addressed: CorrespondedAddressed
+}
+
+/// Whom a message was addressed to, by how.
+structure CorrespondedAddressed {
+    @required
+    directly: ContactList
+
+    @required
+    copied: ContactList
+
+    @required
+    blindcopied: ContactList
+}
+
+/// Answer an invitation a message carried (RSVP), from `sender_email_address`, one of the
+/// person's own addresses. accepted, tentative and declined mail the organizer the answer;
+/// needs_action and delegated record the person's attendance without mailing anyone. accepted
+/// and tentative put the event on `calendar_id`, one of the person's own calendars, or bring the
+/// calendar's copy up to this revision when it is already on one; a decline takes it off a
+/// calendar nobody else is on, which deletes it. 404 when the message, the file or the calendar
+/// is not the person's; 422 for a status that is none of these or a sender address that is not
+/// the person's; 400 without calendar_event_outbound_reply.
+///
+/// HEY answers a reply with a redirect and no body, 302 or 303, to the calendar file's page,
+/// /entries/{entryId}/ical_events/{icalEventId}. It answers the same redirect having recorded
+/// and sent nothing when the reply is not a decline, names no calendar, and the file is not on
+/// one of the person's calendars yet: the web shows "Please choose a calendar" there. Nothing on
+/// the wire tells the two apart, so give `calendar_id` for an invitation not on a calendar. HEY
+/// answers with other redirects when it recorded nothing: to the family reactivation page when
+/// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+/// is an error carrying its status; only a redirect to the calendar file's page is the answer.
+/// The Go, Rust, Kotlin and Swift conveniences read the Location and answer or raise an error
+/// that says no reply was sent; TypeScript's error carries the Location for a redirect on the
+/// API's origin, which entryIcalEventAnswered reads.
+///
+/// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+@http(method: "POST", uri: "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json")
+@tags(["Calendar Events"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(true)
+@heyUntrustedContent(false)
+operation ReplyToEntryIcalEvent {
+    input: ReplyToEntryIcalEventInput
+    errors: [BadRequestError, UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ReplyToEntryIcalEventInput {
+    @httpLabel
+    @required
+    entryId: Long
+
+    @httpLabel
+    @required
+    icalEventId: Long
+
+    @httpPayload
+    @required
+    body: ReplyToEntryIcalEventRequestContent
+}
+
+structure ReplyToEntryIcalEventRequestContent {
+    @required
+    calendar_event_outbound_reply: EntryIcalEventReply
+}
+
+/// A reply to an invitation a message carried.
+structure EntryIcalEventReply {
+    /// accepted, tentative or declined, which mail the organizer, or needs_action or
+    /// delegated, which do not.
+    @required
+    status: String
+
+    /// One of the person's own addresses, the one the reply goes from.
+    @required
+    sender_email_address: String
+
+    /// One of the person's own calendars, the one accepted or tentative puts the event on.
+    calendar_id: Long
+}
+
+/// Put a calendar file a message carried on a calendar, or bring the calendar's copy up to this
+/// revision. A file already on one of the person's calendars is revised there, whatever
+/// `calendar_id` says; one that is not goes on `calendar_id`, one of the person's own calendars,
+/// and without it is left as it is. Nothing is mailed. 404 when the message, the file or the
+/// calendar is not the person's.
+///
+/// HEY answers with a redirect and no body, 302 or 303, to the calendar file's page,
+/// /entries/{entryId}/ical_events/{icalEventId}, including when it left the file as it was.
+/// It answers with other redirects when it synced nothing: to the family reactivation page when
+/// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+/// is an error carrying its status; only a redirect to the calendar file's page is the sync. The
+/// Go, Rust, Kotlin and Swift conveniences read the Location and answer the sync or an error that
+/// says it was not made; TypeScript's error carries the Location for a redirect on the API's
+/// origin, which entryIcalEventAnswered reads.
+@http(method: "POST", uri: "/entries/{entryId}/ical_events/{icalEventId}/sync.json")
+@tags(["Calendar Events"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation SyncEntryIcalEvent {
+    input: SyncEntryIcalEventInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure SyncEntryIcalEventInput {
+    @httpLabel
+    @required
+    entryId: Long
+
+    @httpLabel
+    @required
+    icalEventId: Long
+
+    /// One of the person's own calendars, for a file not on one yet.
+    @httpQuery("calendar_id")
+    calendarId: Long
 }
 
 // =============================================================================

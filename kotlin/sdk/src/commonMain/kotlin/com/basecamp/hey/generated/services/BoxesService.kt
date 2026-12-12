@@ -8,6 +8,7 @@ import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateBoxGroupRequestContent
 import com.basecamp.hey.generated.models.CreateBoxGroupResponseContent
 import com.basecamp.hey.generated.models.GetAsideboxResponseContent
+import com.basecamp.hey.generated.models.GetBoxGlanceResponseContent
 import com.basecamp.hey.generated.models.GetBoxGroupResponseContent
 import com.basecamp.hey.generated.models.GetBoxResponseContent
 import com.basecamp.hey.generated.models.GetBubbleboxResponseContent
@@ -140,6 +141,18 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * When The Feed or Paper Trail was last glanced at, for the account the request is narrowed
+     * to: the moment its "New since you last visited" line stands at, null if never. `description`
+     * is that line's words. Any other box, or a demo account's, answers 404.
+     * @param boxId The box ID
+     */
+    suspend fun getGlance(boxId: Long): GetBoxGlanceResponseContent {
+        val operation = client.operation(Routes.GET_BOX_GLANCE, listOf(boxId))
+        operation.resourceId(boxId)
+        return client.send(operation)
+    }
+
+    /**
      * Read one Set Aside group with the postings in it.
      *
      * The postings are paged like a folder's: newest observed first, 30 to a page, with the
@@ -219,6 +232,19 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
      */
     suspend fun markSeen(boxId: Long): Unit {
         val operation = client.operation(Routes.MARK_BOX_SEEN, listOf(boxId))
+        operation.resourceId(boxId)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Record a glance at The Feed or Paper Trail, as each visit does on the web, for the account
+     * the request is narrowed to: the line moves to just after the box's newest posting (never
+     * past the start of this second), and a box with no postings is left as it is. 204 with no
+     * body; any other box, or a demo account's, answers 404.
+     * @param boxId The box ID
+     */
+    suspend fun recordGlance(boxId: Long): Unit {
+        val operation = client.operation(Routes.RECORD_BOX_GLANCE, listOf(boxId))
         operation.resourceId(boxId)
         return client.sendUnit(operation)
     }

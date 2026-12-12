@@ -15,7 +15,10 @@ use crate::client::Response;
 use crate::error::Error;
 use crate::form_success::FormSuccess;
 use crate::generated::routes;
-use crate::generated::types::{CalendarEventReply, Recording, ReplyToCalendarEventRequestContent};
+use crate::generated::types::{
+    CalendarEventReply, EntryIcalEventReply, Recording, ReplyToCalendarEventRequestContent,
+    ReplyToEntryIcalEventRequestContent,
+};
 use crate::http::Method;
 use crate::observability::OperationInfo;
 use crate::services::entries::{against_any_origin, location, segments};
@@ -1008,6 +1011,161 @@ fn reply_redirected(response: &Response) -> Error {
         "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"
     };
     let error = Error::api(response.status.as_u16(), message.to_string());
+    match response.header("x-request-id") {
+        Some(request_id) => error.with_request_id(request_id),
+        None => error,
+    }
+}
+
+impl CalendarEvents<'_> {
+    /// Answers an invitation a message carried (RSVP), from `reply.sender_email_address`, one
+    /// of the person's own addresses. `accepted`, `tentative` and `declined` mail the
+    /// organizer; `needs_action` and `delegated` record the attendance alone. `accepted` and
+    /// `tentative` put the event on `reply.calendar_id`, one of the person's own calendars, or
+    /// revise the calendar's copy when it is already on one; a decline takes it off a calendar
+    /// nobody else is on, which deletes it.
+    ///
+    /// HEY answers a reply with a redirect to the calendar file's page,
+    /// `/entries/{entry_id}/ical_events/{ical_event_id}`, which this takes as the answer rather
+    /// than follow ([`entry_ical_event_answered`]). HEY answers the same redirect having
+    /// recorded and sent nothing when the reply is not a decline, names no calendar, and the
+    /// file is not on one of the person's calendars yet, so `Ok` says HEY took the request, not
+    /// that a reply went out; give `calendar_id` for an invitation not on a calendar. Any other
+    /// redirect is HEY recording nothing, an [`crate::ErrorCode::Api`] error whose
+    /// `http_status` is the redirect's: one to the family reactivation page when the account's
+    /// family organizer has to reactivate it. The reply mails the organizer, so it is never
+    /// sent twice.
+    ///
+    /// The generated [`CalendarEvents::reply_to_ical_event`] follows no redirect, so every
+    /// answer HEY gives it is an error carrying the 3xx, a reply's included.
+    pub async fn reply_to_entry_ical_event(
+        &self,
+        entry_id: i64,
+        ical_event_id: i64,
+        reply: &EntryIcalEventReply,
+    ) -> Result<(), Error> {
+        let mut operation = self.client().operation(
+            &routes::REPLY_TO_ENTRY_ICAL_EVENT,
+            &[&entry_id, &ical_event_id],
+        );
+        operation.resource_id(ical_event_id);
+        operation.json(&ReplyToEntryIcalEventRequestContent {
+            calendar_event_outbound_reply: reply.clone(),
+        })?;
+        self.send_entry_ical_event_write(
+            operation,
+            entry_id,
+            ical_event_id,
+            "sent",
+            "HEY answered with a redirect that is not the calendar file, so no reply is known to be sent",
+        )
+        .await
+    }
+
+    /// Puts a calendar file a message carried on a calendar, or brings the calendar's copy up
+    /// to this revision. A file already on one of the person's calendars is revised there,
+    /// whatever `calendar_id` says; one that is not goes on `calendar_id`, one of the person's
+    /// own calendars, and without it is left as it is. Nothing is mailed.
+    ///
+    /// HEY answers with a redirect to the calendar file's page,
+    /// `/entries/{entry_id}/ical_events/{ical_event_id}`, including when it left the file as it
+    /// was, which this takes as the answer rather than follow. Any other redirect is HEY
+    /// syncing nothing, an [`crate::ErrorCode::Api`] error whose `http_status` is the
+    /// redirect's: one to the family reactivation page when the account's family organizer
+    /// has to reactivate it.
+    ///
+    /// The generated [`CalendarEvents::sync_ical_event`] follows no redirect, so every answer
+    /// HEY gives it is an error carrying the 3xx, a sync's included.
+    pub async fn sync_entry_ical_event(
+        &self,
+        entry_id: i64,
+        ical_event_id: i64,
+        calendar_id: Option<i64>,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client()
+            .operation(&routes::SYNC_ENTRY_ICAL_EVENT, &[&entry_id, &ical_event_id]);
+        operation.resource_id(ical_event_id);
+        operation.query_optional("calendar_id", calendar_id.as_ref());
+        self.send_entry_ical_event_write(
+            operation,
+            entry_id,
+            ical_event_id,
+            "synced",
+            "HEY answered with a redirect that is not the calendar file, so nothing is known to be synced",
+        )
+        .await
+    }
+
+    /// Sends a write to a message's calendar file whose answer is HEY's redirect to the file's
+    /// page, and makes any other redirect the error inside the operation, so the hooks hear
+    /// the error the caller gets.
+    async fn send_entry_ical_event_write(
+        &self,
+        mut operation: crate::operation::Operation,
+        entry_id: i64,
+        ical_event_id: i64,
+        done: &str,
+        otherwise: &str,
+    ) -> Result<(), Error> {
+        operation.take_refused_redirect();
+        operation.quiet();
+        let info = operation.info.clone();
+        self.client()
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    let response = self.client().execute(operation).await?;
+                    if location(&response).is_some_and(|target| {
+                        entry_ical_event_answered(target, entry_id, ical_event_id)
+                    }) {
+                        Ok(())
+                    } else {
+                        Err(calendar_write_redirected(&response, done, otherwise))
+                    }
+                }),
+            )
+            .await
+    }
+}
+
+/// Whether the redirect HEY answers a reply to, or a sync of, calendar file `ical_event_id`
+/// on message `entry_id` with is HEY taking the request, for a caller holding that `Location`:
+/// the calendar file's page, `/entries/{entry_id}/ical_events/{ical_event_id}`, is. HEY answers
+/// a reply it refused for want of a calendar with the same page, so `true` does not say a reply
+/// was sent.
+pub fn entry_ical_event_answered(location: &str, entry_id: i64, ical_event_id: i64) -> bool {
+    against_any_origin(location).is_some_and(|target| {
+        matches!(
+            segments(&target).as_slice(),
+            ["entries", entry, "ical_events", event]
+                if entry.parse::<i64>().ok() == Some(entry_id)
+                    && event.parse::<i64>().ok() == Some(ical_event_id)
+        )
+    })
+}
+
+/// The error for a redirect HEY answered a calendar write with in place of making it. `done`
+/// says in the past tense what the write would have done, and `otherwise` is the message for a
+/// redirect the SDK has no reading of. The redirect's own status is the error's, and the
+/// `Location` is not quoted.
+pub(crate) fn calendar_write_redirected(response: &Response, done: &str, otherwise: &str) -> Error {
+    let family = location(response)
+        .and_then(against_any_origin)
+        .is_some_and(|target| {
+            matches!(
+                segments(&target).as_slice(),
+                ["accounts", _, "family_reactivations", "new"]
+            )
+        });
+    let message = if family {
+        format!(
+            "the account is inactive until its family organizer reactivates it, so nothing was {done}"
+        )
+    } else {
+        otherwise.to_string()
+    };
+    let error = Error::api(response.status.as_u16(), message);
     match response.header("x-request-id") {
         Some(request_id) => error.with_request_id(request_id),
         None => error,

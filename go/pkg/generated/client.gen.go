@@ -1001,6 +1001,39 @@ type ContactUserResponse struct {
 	NameTag NameTag `json:"name_tag"`
 }
 
+// CorrespondedAddressed Whom a message was addressed to, by how.
+type CorrespondedAddressed struct {
+	Blindcopied []Contact `json:"blindcopied"`
+	Copied      []Contact `json:"copied"`
+	Directly    []Contact `json:"directly"`
+}
+
+// CorrespondedEntry A message from or to a contact, with whom it was addressed to and its thread.
+type CorrespondedEntry struct {
+	// Addressed Whom a message was addressed to, by how.
+	Addressed CorrespondedAddressed `json:"addressed"`
+
+	// AlternativeSenderName The name the message was sent under.
+	AlternativeSenderName string `json:"alternative_sender_name"`
+	AppUrl                string `json:"app_url"`
+
+	// CreatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	CreatedAt time.Time `json:"created_at"`
+	Creator   *Contact  `json:"creator,omitempty"`
+	Id        int64     `json:"id"`
+
+	// Kind "message".
+	Kind string `json:"kind"`
+
+	// Subject The thread's name.
+	Subject string `json:"subject"`
+	Summary string `json:"summary"`
+	TopicId int64  `json:"topic_id"`
+
+	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
 // CreateBoxDesignationRequestContent defines model for CreateBoxDesignationRequestContent.
 type CreateBoxDesignationRequestContent struct {
 	ContactId int64 `json:"contact_id"`
@@ -1078,6 +1111,12 @@ type CreateFolderResponseContent = Folder
 
 // CreateHabitResponseContent Recording — polymorphic by `type`, with direct and namespaced calendar wire values
 type CreateHabitResponseContent = Recording
+
+// CreateIcalFileUploadRequestContent defines model for CreateIcalFileUploadRequestContent.
+type CreateIcalFileUploadRequestContent struct {
+	// CalendarIcalUploadFile A calendar file to import, and the calendar it goes on.
+	CalendarIcalUploadFile IcalFileUpload `json:"calendar_ical_upload_file"`
+}
 
 // CreateMessageRequestContent Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: "..."}}}
 type CreateMessageRequestContent struct {
@@ -1297,6 +1336,19 @@ type Entry struct {
 	VisibleTo []Contact `json:"visible_to,omitzero"`
 }
 
+// EntryIcalEventReply A reply to an invitation a message carried.
+type EntryIcalEventReply struct {
+	// CalendarId One of the person's own calendars, the one accepted or tentative puts the event on.
+	CalendarId int64 `json:"calendar_id,omitempty"`
+
+	// SenderEmailAddress One of the person's own addresses, the one the reply goes from.
+	SenderEmailAddress string `json:"sender_email_address"`
+
+	// Status accepted, tentative or declined, which mail the organizer, or needs_action or
+	// delegated, which do not.
+	Status string `json:"status"`
+}
+
 // Extenzion Extenzion — external account extension
 type Extenzion struct {
 	AppUrl string `json:"app_url,omitempty"`
@@ -1416,6 +1468,14 @@ type GetAsideboxResponseContent = BoxShowResponse
 
 // GetAutoResponderResponseContent One user's auto responder: the user's own words, sent back to whoever writes in.
 type GetAutoResponderResponseContent = AutoResponder
+
+// GetBoxGlanceResponseContent defines model for GetBoxGlanceResponseContent.
+type GetBoxGlanceResponseContent struct {
+	Description string `json:"description"`
+
+	// LastGlancedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	LastGlancedAt *time.Time `json:"last_glanced_at,omitempty,omitzero"`
+}
 
 // GetBoxGroupResponseContent BoxGroupWithPostings — a Set Aside group with one page of the postings in it
 type GetBoxGroupResponseContent = BoxGroupWithPostings
@@ -1590,6 +1650,15 @@ type HabitRequestContent struct {
 	CalendarHabit HabitPayload `json:"calendar_habit"`
 }
 
+// IcalFileUpload A calendar file to import, and the calendar it goes on.
+type IcalFileUpload struct {
+	// DestinationCalendarId One of the person's own calendars.
+	DestinationCalendarId int64 `json:"destination_calendar_id"`
+
+	// IcalFile The signed id of a direct upload of the file.
+	IcalFile string `json:"ical_file"`
+}
+
 // Identity defines model for Identity.
 type Identity struct {
 	Accounts     []Account `json:"accounts,omitzero"`
@@ -1669,6 +1738,9 @@ type JournalEntryPayload struct {
 // ListAddressableContactsResponseContent defines model for ListAddressableContactsResponseContent.
 type ListAddressableContactsResponseContent = [][]string
 
+// ListAttendableContactsResponseContent defines model for ListAttendableContactsResponseContent.
+type ListAttendableContactsResponseContent = [][]string
+
 // ListAutoRespondersResponseContent defines model for ListAutoRespondersResponseContent.
 type ListAutoRespondersResponseContent = AutoRespondersResponse
 
@@ -1693,6 +1765,15 @@ type ListClipsResponseContent = []Clip
 // ListCollectionsResponseContent defines model for ListCollectionsResponseContent.
 type ListCollectionsResponseContent = []Collection
 
+// ListContactAttachmentsResponseContent defines model for ListContactAttachmentsResponseContent.
+type ListContactAttachmentsResponseContent = []ListedAttachment
+
+// ListContactEmailsFromResponseContent defines model for ListContactEmailsFromResponseContent.
+type ListContactEmailsFromResponseContent = []CorrespondedEntry
+
+// ListContactEmailsToResponseContent defines model for ListContactEmailsToResponseContent.
+type ListContactEmailsToResponseContent = []CorrespondedEntry
+
 // ListContactGroupContactsResponseContent defines model for ListContactGroupContactsResponseContent.
 type ListContactGroupContactsResponseContent = ContactGroupContactsResponse
 
@@ -1701,6 +1782,9 @@ type ListContactGroupsResponseContent = ContactGroupsResponse
 
 // ListContactsResponseContent defines model for ListContactsResponseContent.
 type ListContactsResponseContent = []Contact
+
+// ListDomainAttachmentsResponseContent defines model for ListDomainAttachmentsResponseContent.
+type ListDomainAttachmentsResponseContent = []ListedAttachment
 
 // ListDraftsResponseContent defines model for ListDraftsResponseContent.
 type ListDraftsResponseContent = []DraftMessage
@@ -1741,6 +1825,30 @@ type ListWorkflowsResponseContent = []Workflow
 
 // ListWorldListsResponseContent defines model for ListWorldListsResponseContent.
 type ListWorldListsResponseContent = WorldListsResponse
+
+// ListedAttachment A file a message carried, as a contact's or a domain's files page lists it.
+type ListedAttachment struct {
+	ByteSize    *int64  `json:"byte_size,omitempty"`
+	ContentType *string `json:"content_type,omitempty"`
+
+	// CreatedAt When the message carrying it arrived.
+	CreatedAt time.Time `json:"created_at"`
+	Creator   *Contact  `json:"creator,omitempty"`
+
+	// EntryId The message that carried it.
+	EntryId  int64  `json:"entry_id"`
+	Filename string `json:"filename"`
+
+	// Id The file's own id, the one its upload is stored under: not a posting's.
+	Id int64 `json:"id"`
+
+	// Subject The thread's name.
+	Subject *string `json:"subject,omitempty"`
+	TopicId *int64  `json:"topic_id,omitempty"`
+
+	// Url Where HEY serves the file.
+	Url string `json:"url"`
+}
 
 // MarkPostingsRequestContent defines model for MarkPostingsRequestContent.
 type MarkPostingsRequestContent struct {
@@ -2357,6 +2465,12 @@ type ReplyMessagePayload struct {
 type ReplyToCalendarEventRequestContent struct {
 	// CalendarEventOutboundReply A reply to a calendar event invitation.
 	CalendarEventOutboundReply CalendarEventReply `json:"calendar_event_outbound_reply"`
+}
+
+// ReplyToEntryIcalEventRequestContent defines model for ReplyToEntryIcalEventRequestContent.
+type ReplyToEntryIcalEventRequestContent struct {
+	// CalendarEventOutboundReply A reply to an invitation a message carried.
+	CalendarEventOutboundReply EntryIcalEventReply `json:"calendar_event_outbound_reply"`
 }
 
 // RepositionWorkflowStagingRequestContent Wire format: {id, position}, id being the staging's (StagedTopic.staging_id).
@@ -3202,6 +3316,12 @@ type NewBulkReplyParams struct {
 	PostingIds string `form:"posting_ids" json:"posting_ids"`
 }
 
+// ListAttendableContactsParams defines parameters for ListAttendableContacts.
+type ListAttendableContactsParams struct {
+	// IncludeSelf true includes the identity's own addresses; anything else leaves them out.
+	IncludeSelf *bool `form:"include_self,omitempty" json:"include_self,omitempty"`
+}
+
 // ListCalendarDaysParams defines parameters for ListCalendarDays.
 type ListCalendarDaysParams struct {
 	// StartsAt Date (YYYY-MM-DD) to start from. Defaults to today.
@@ -3269,9 +3389,35 @@ type GetContactParams struct {
 	Page *string `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// ListContactAttachmentsParams defines parameters for ListContactAttachments.
+type ListContactAttachmentsParams struct {
+	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListContactEmailsFromParams defines parameters for ListContactEmailsFrom.
+type ListContactEmailsFromParams struct {
+	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListContactEmailsToParams defines parameters for ListContactEmailsTo.
+type ListContactEmailsToParams struct {
+	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListDomainAttachmentsParams defines parameters for ListDomainAttachments.
+type ListDomainAttachmentsParams struct {
+	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // ListDraftsParams defines parameters for ListDrafts.
 type ListDraftsParams struct {
 	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// SyncEntryIcalEventParams defines parameters for SyncEntryIcalEvent.
+type SyncEntryIcalEventParams struct {
+	// CalendarId One of the person's own calendars, for a file not on one yet.
+	CalendarId *int64 `form:"calendar_id,omitempty" json:"calendar_id,omitempty"`
 }
 
 // GetFeedboxParams defines parameters for GetFeedbox.
@@ -3457,6 +3603,9 @@ type CreateHabitJSONRequestBody = HabitRequestContent
 // UpdateHabitJSONRequestBody defines body for UpdateHabit for application/json ContentType.
 type UpdateHabitJSONRequestBody = HabitRequestContent
 
+// CreateIcalFileUploadJSONRequestBody defines body for CreateIcalFileUpload for application/json ContentType.
+type CreateIcalFileUploadJSONRequestBody = CreateIcalFileUploadRequestContent
+
 // UpdateFirstWeekDayJSONRequestBody defines body for UpdateFirstWeekDay for application/json ContentType.
 type UpdateFirstWeekDayJSONRequestBody = UpdateFirstWeekDayRequestContent
 
@@ -3504,6 +3653,9 @@ type UpdateContactAvatarJSONRequestBody = ContactAvatarRequestContent
 
 // UpdateContactUserJSONRequestBody defines body for UpdateContactUser for application/json ContentType.
 type UpdateContactUserJSONRequestBody = UpdateContactUserRequestContent
+
+// ReplyToEntryIcalEventJSONRequestBody defines body for ReplyToEntryIcalEvent for application/json ContentType.
+type ReplyToEntryIcalEventJSONRequestBody = ReplyToEntryIcalEventRequestContent
 
 // CreateReplyJSONRequestBody defines body for CreateReply for application/json ContentType.
 type CreateReplyJSONRequestBody = CreateReplyRequestContent
@@ -3709,6 +3861,8 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"GetBox":                        {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"CreateBoxDesignation":          {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteBoxDesignation":          {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"GetBoxGlance":                  {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"RecordBoxGlance":               {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListBoxGroups":                 {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"CreateBoxGroup":                {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteBoxGroup":                {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -3717,6 +3871,7 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"GetBoxPostingChanges":          {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetBubblebox":                  {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"NewBulkReply":                  {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"ListAttendableContacts":        {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListCalendarDays":              {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetCalendarDay":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UncompleteHabit":               {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -3731,6 +3886,7 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"UpdateHabit":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ResumeHabit":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"StopHabit":                     {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"CreateIcalFileUpload":          {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateFirstWeekDay":            {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListJournalEntries":            {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetOngoingTimeTrack":           {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -3766,9 +3922,12 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"HideContact":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetContact":                    {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateContact":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"ListContactAttachments":        {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UnbundleContact":               {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"BundleContact":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateContactClearance":        {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"ListContactEmailsFrom":         {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"ListContactEmailsTo":           {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteContactNote":             {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetContactNote":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateContactNote":             {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -3777,10 +3936,13 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"UpdateContactAvatar":           {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateContactUser":             {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetContactUser":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"ListDomainAttachments":         {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListDrafts":                    {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteAllDrafts":               {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteDraft":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"NewEntryForward":               {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"ReplyToEntryIcalEvent":         {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"SyncEntryIcalEvent":            {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"CreateReply":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"NewEntryReply":                 {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"RestoreEntry":                  {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -4351,6 +4513,12 @@ type ClientInterface interface {
 	// DeleteBoxDesignation request
 	DeleteBoxDesignation(ctx context.Context, boxId int64, designationId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetBoxGlance request
+	GetBoxGlance(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RecordBoxGlance request
+	RecordBoxGlance(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListBoxGroups request
 	ListBoxGroups(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4381,6 +4549,9 @@ type ClientInterface interface {
 
 	// NewBulkReply request
 	NewBulkReply(ctx context.Context, params *NewBulkReplyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAttendableContacts request
+	ListAttendableContacts(ctx context.Context, params *ListAttendableContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCalendarDays request
 	ListCalendarDays(ctx context.Context, params *ListCalendarDaysParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4431,6 +4602,11 @@ type ClientInterface interface {
 
 	// StopHabit request
 	StopHabit(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateIcalFileUploadWithBody request with any body
+	CreateIcalFileUploadWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateIcalFileUpload(ctx context.Context, body CreateIcalFileUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateFirstWeekDayWithBody request with any body
 	UpdateFirstWeekDayWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4567,6 +4743,9 @@ type ClientInterface interface {
 
 	UpdateContact(ctx context.Context, contactId int64, body UpdateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListContactAttachments request
+	ListContactAttachments(ctx context.Context, contactId int64, params *ListContactAttachmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UnbundleContact request
 	UnbundleContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4577,6 +4756,12 @@ type ClientInterface interface {
 	UpdateContactClearanceWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	UpdateContactClearance(ctx context.Context, contactId int64, body UpdateContactClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListContactEmailsFrom request
+	ListContactEmailsFrom(ctx context.Context, contactId int64, params *ListContactEmailsFromParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListContactEmailsTo request
+	ListContactEmailsTo(ctx context.Context, contactId int64, params *ListContactEmailsToParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteContactNote request
 	DeleteContactNote(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4608,6 +4793,9 @@ type ClientInterface interface {
 	// GetContactUser request
 	GetContactUser(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListDomainAttachments request
+	ListDomainAttachments(ctx context.Context, domainId int64, params *ListDomainAttachmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListDrafts request
 	ListDrafts(ctx context.Context, params *ListDraftsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4619,6 +4807,14 @@ type ClientInterface interface {
 
 	// NewEntryForward request
 	NewEntryForward(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplyToEntryIcalEventWithBody request with any body
+	ReplyToEntryIcalEventWithBody(ctx context.Context, entryId int64, icalEventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ReplyToEntryIcalEvent(ctx context.Context, entryId int64, icalEventId int64, body ReplyToEntryIcalEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SyncEntryIcalEvent request
+	SyncEntryIcalEvent(ctx context.Context, entryId int64, icalEventId int64, params *SyncEntryIcalEventParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateReplyWithBody request with any body
 	CreateReplyWithBody(ctx context.Context, entryId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5189,6 +5385,22 @@ func (c *Client) DeleteBoxDesignation(ctx context.Context, boxId int64, designat
 	}, true, "DeleteBoxDesignation", reqEditors...)
 }
 
+// GetBoxGlance is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetBoxGlance(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetBoxGlanceRequest(c.Server, boxId)
+	}, true, "GetBoxGlance", reqEditors...)
+}
+
+// RecordBoxGlance executes the RecordBoxGlance operation.
+
+func (c *Client) RecordBoxGlance(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewRecordBoxGlanceRequest(c.Server, boxId)
+	}, false, "RecordBoxGlance", reqEditors...)
+}
+
 // ListBoxGroups is marked as idempotent and will be retried on transient failures.
 
 func (c *Client) ListBoxGroups(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5281,6 +5493,14 @@ func (c *Client) NewBulkReply(ctx context.Context, params *NewBulkReplyParams, r
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewNewBulkReplyRequest(c.Server, params)
 	}, true, "NewBulkReply", reqEditors...)
+}
+
+// ListAttendableContacts is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) ListAttendableContacts(ctx context.Context, params *ListAttendableContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewListAttendableContactsRequest(c.Server, params)
+	}, true, "ListAttendableContacts", reqEditors...)
 }
 
 // ListCalendarDays is marked as idempotent and will be retried on transient failures.
@@ -5437,6 +5657,25 @@ func (c *Client) StopHabit(ctx context.Context, habitId int64, reqEditors ...Req
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewStopHabitRequest(c.Server, habitId)
 	}, false, "StopHabit", reqEditors...)
+}
+
+// CreateIcalFileUploadWithBody executes the CreateIcalFileUpload operation.
+
+func (c *Client) CreateIcalFileUploadWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewCreateIcalFileUploadRequestWithBody(c.Server, contentType, body)
+	}, false, "CreateIcalFileUpload", reqEditors...)
+}
+
+func (c *Client) CreateIcalFileUpload(ctx context.Context, body CreateIcalFileUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewCreateIcalFileUploadRequest(c.Server, body)
+	}, false, "CreateIcalFileUpload", reqEditors...)
 }
 
 // UpdateFirstWeekDayWithBody is marked as idempotent and will be retried on transient failures.
@@ -5867,6 +6106,14 @@ func (c *Client) UpdateContact(ctx context.Context, contactId int64, body Update
 	}, true, "UpdateContact", reqEditors...)
 }
 
+// ListContactAttachments is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) ListContactAttachments(ctx context.Context, contactId int64, params *ListContactAttachmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewListContactAttachmentsRequest(c.Server, contactId, params)
+	}, true, "ListContactAttachments", reqEditors...)
+}
+
 // UnbundleContact is marked as idempotent and will be retried on transient failures.
 
 func (c *Client) UnbundleContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5900,6 +6147,22 @@ func (c *Client) UpdateContactClearance(ctx context.Context, contactId int64, bo
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateContactClearanceRequest(c.Server, contactId, body)
 	}, true, "UpdateContactClearance", reqEditors...)
+}
+
+// ListContactEmailsFrom is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) ListContactEmailsFrom(ctx context.Context, contactId int64, params *ListContactEmailsFromParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewListContactEmailsFromRequest(c.Server, contactId, params)
+	}, true, "ListContactEmailsFrom", reqEditors...)
+}
+
+// ListContactEmailsTo is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) ListContactEmailsTo(ctx context.Context, contactId int64, params *ListContactEmailsToParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewListContactEmailsToRequest(c.Server, contactId, params)
+	}, true, "ListContactEmailsTo", reqEditors...)
 }
 
 // DeleteContactNote is marked as idempotent and will be retried on transient failures.
@@ -5999,6 +6262,14 @@ func (c *Client) GetContactUser(ctx context.Context, contactId int64, reqEditors
 	}, true, "GetContactUser", reqEditors...)
 }
 
+// ListDomainAttachments is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) ListDomainAttachments(ctx context.Context, domainId int64, params *ListDomainAttachmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewListDomainAttachmentsRequest(c.Server, domainId, params)
+	}, true, "ListDomainAttachments", reqEditors...)
+}
+
 // ListDrafts is marked as idempotent and will be retried on transient failures.
 
 func (c *Client) ListDrafts(ctx context.Context, params *ListDraftsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -6029,6 +6300,33 @@ func (c *Client) NewEntryForward(ctx context.Context, entryId int64, reqEditors 
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewNewEntryForwardRequest(c.Server, entryId)
 	}, true, "NewEntryForward", reqEditors...)
+}
+
+// ReplyToEntryIcalEventWithBody executes the ReplyToEntryIcalEvent operation.
+
+func (c *Client) ReplyToEntryIcalEventWithBody(ctx context.Context, entryId int64, icalEventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewReplyToEntryIcalEventRequestWithBody(c.Server, entryId, icalEventId, contentType, body)
+	}, false, "ReplyToEntryIcalEvent", reqEditors...)
+}
+
+func (c *Client) ReplyToEntryIcalEvent(ctx context.Context, entryId int64, icalEventId int64, body ReplyToEntryIcalEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewReplyToEntryIcalEventRequest(c.Server, entryId, icalEventId, body)
+	}, false, "ReplyToEntryIcalEvent", reqEditors...)
+}
+
+// SyncEntryIcalEvent executes the SyncEntryIcalEvent operation.
+
+func (c *Client) SyncEntryIcalEvent(ctx context.Context, entryId int64, icalEventId int64, params *SyncEntryIcalEventParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewSyncEntryIcalEventRequest(c.Server, entryId, icalEventId, params)
+	}, false, "SyncEntryIcalEvent", reqEditors...)
 }
 
 // CreateReplyWithBody executes the CreateReply operation.
@@ -8200,6 +8498,74 @@ func NewDeleteBoxDesignationRequest(server string, boxId int64, designationId in
 	return req, nil
 }
 
+// NewGetBoxGlanceRequest generates requests for GetBoxGlance
+func NewGetBoxGlanceRequest(server string, boxId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "boxId", runtime.ParamLocationPath, boxId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/boxes/%s/glance.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRecordBoxGlanceRequest generates requests for RecordBoxGlance
+func NewRecordBoxGlanceRequest(server string, boxId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "boxId", runtime.ParamLocationPath, boxId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/boxes/%s/glance.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListBoxGroupsRequest generates requests for ListBoxGroups
 func NewListBoxGroupsRequest(server string, boxId int64) (*http.Request, error) {
 	var err error
@@ -8640,6 +9006,55 @@ func NewNewBulkReplyRequest(server string, params *NewBulkReplyParams) (*http.Re
 					queryValues.Add(k, v2)
 				}
 			}
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListAttendableContactsRequest generates requests for ListAttendableContacts
+func NewListAttendableContactsRequest(server string, params *ListAttendableContactsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/calendar/autocompletable/attendable_contacts.json")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.IncludeSelf != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "include_self", runtime.ParamLocationQuery, *params.IncludeSelf); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
 		}
 
 		queryURL.RawQuery = queryValues.Encode()
@@ -9228,6 +9643,46 @@ func NewStopHabitRequest(server string, habitId int64) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewCreateIcalFileUploadRequest calls the generic CreateIcalFileUpload builder with application/json body
+func NewCreateIcalFileUploadRequest(server string, body CreateIcalFileUploadJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateIcalFileUploadRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateIcalFileUploadRequestWithBody generates requests for CreateIcalFileUpload with any type of body
+func NewCreateIcalFileUploadRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/calendar/ical/file_uploads.json")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -10823,6 +11278,62 @@ func NewUpdateContactRequestWithBody(server string, contactId int64, contentType
 	return req, nil
 }
 
+// NewListContactAttachmentsRequest generates requests for ListContactAttachments
+func NewListContactAttachmentsRequest(server string, contactId int64, params *ListContactAttachmentsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "contactId", runtime.ParamLocationPath, contactId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/contacts/%s/attachments.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "page", runtime.ParamLocationQuery, *params.Page); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewUnbundleContactRequest generates requests for UnbundleContact
 func NewUnbundleContactRequest(server string, contactId int64) (*http.Request, error) {
 	var err error
@@ -10934,6 +11445,118 @@ func NewUpdateContactClearanceRequestWithBody(server string, contactId int64, co
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListContactEmailsFromRequest generates requests for ListContactEmailsFrom
+func NewListContactEmailsFromRequest(server string, contactId int64, params *ListContactEmailsFromParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "contactId", runtime.ParamLocationPath, contactId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/contacts/%s/every_from.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "page", runtime.ParamLocationQuery, *params.Page); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListContactEmailsToRequest generates requests for ListContactEmailsTo
+func NewListContactEmailsToRequest(server string, contactId int64, params *ListContactEmailsToParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "contactId", runtime.ParamLocationPath, contactId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/contacts/%s/every_to.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "page", runtime.ParamLocationQuery, *params.Page); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -11249,6 +11872,62 @@ func NewGetContactUserRequest(server string, contactId int64) (*http.Request, er
 	return req, nil
 }
 
+// NewListDomainAttachmentsRequest generates requests for ListDomainAttachments
+func NewListDomainAttachmentsRequest(server string, domainId int64, params *ListDomainAttachmentsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "domainId", runtime.ParamLocationPath, domainId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/domains/%s/attachments.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "page", runtime.ParamLocationQuery, *params.Page); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListDraftsRequest generates requests for ListDrafts
 func NewListDraftsRequest(server string, params *ListDraftsParams) (*http.Request, error) {
 	var err error
@@ -11386,6 +12065,123 @@ func NewNewEntryForwardRequest(server string, entryId int64) (*http.Request, err
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplyToEntryIcalEventRequest calls the generic ReplyToEntryIcalEvent builder with application/json body
+func NewReplyToEntryIcalEventRequest(server string, entryId int64, icalEventId int64, body ReplyToEntryIcalEventJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplyToEntryIcalEventRequestWithBody(server, entryId, icalEventId, "application/json", bodyReader)
+}
+
+// NewReplyToEntryIcalEventRequestWithBody generates requests for ReplyToEntryIcalEvent with any type of body
+func NewReplyToEntryIcalEventRequestWithBody(server string, entryId int64, icalEventId int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "entryId", runtime.ParamLocationPath, entryId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "icalEventId", runtime.ParamLocationPath, icalEventId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/entries/%s/ical_events/%s/outbound_replies.json", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSyncEntryIcalEventRequest generates requests for SyncEntryIcalEvent
+func NewSyncEntryIcalEventRequest(server string, entryId int64, icalEventId int64, params *SyncEntryIcalEventParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "entryId", runtime.ParamLocationPath, entryId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "icalEventId", runtime.ParamLocationPath, icalEventId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/entries/%s/ical_events/%s/sync.json", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.CalendarId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "calendar_id", runtime.ParamLocationQuery, *params.CalendarId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -16546,6 +17342,8 @@ var operationMetadata = map[string]OperationMetadata{
 	"GetBox":                        {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateBoxDesignation":          {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteBoxDesignation":          {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"GetBoxGlance":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"RecordBoxGlance":               {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListBoxGroups":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateBoxGroup":                {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteBoxGroup":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -16555,6 +17353,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"GetBubblebox":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateBulkReply":               {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"NewBulkReply":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"ListAttendableContacts":        {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListCalendarDays":              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetCalendarDay":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UncompleteHabit":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -16569,6 +17368,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"UpdateHabit":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ResumeHabit":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"StopHabit":                     {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"CreateIcalFileUpload":          {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"UpdateFirstWeekDay":            {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListJournalEntries":            {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetOngoingTimeTrack":           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -16606,9 +17406,12 @@ var operationMetadata = map[string]OperationMetadata{
 	"HideContact":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetContact":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateContact":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"ListContactAttachments":        {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UnbundleContact":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"BundleContact":                 {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateContactClearance":        {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"ListContactEmailsFrom":         {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"ListContactEmailsTo":           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteContactNote":             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetContactNote":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateContactNote":             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -16617,10 +17420,13 @@ var operationMetadata = map[string]OperationMetadata{
 	"UpdateContactAvatar":           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateContactUser":             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetContactUser":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"ListDomainAttachments":         {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListDrafts":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteAllDrafts":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteDraft":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"NewEntryForward":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"ReplyToEntryIcalEvent":         {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"SyncEntryIcalEvent":            {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"CreateReply":                   {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"NewEntryReply":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"RestoreEntry":                  {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
@@ -17481,6 +18287,25 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	DeleteBoxDesignationWithResponse(ctx context.Context, boxId int64, designationId int64, reqEditors ...RequestEditorFn) (*DeleteBoxDesignationResponse, error)
 
+	// GetBoxGlanceWithResponse performs a GET /boxes/{boxId}/glance.json (the `GetBoxGlance` operationId) request.
+	//
+	// When The Feed or Paper Trail was last glanced at, for the account the request is narrowed
+	// to: the moment its "New since you last visited" line stands at, null if never. `description`
+	// is that line's words. Any other box, or a demo account's, answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetBoxGlanceWithResponse(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*GetBoxGlanceResponse, error)
+
+	// RecordBoxGlanceWithResponse performs a POST /boxes/{boxId}/glance.json (the `RecordBoxGlance` operationId) request.
+	//
+	// Record a glance at The Feed or Paper Trail, as each visit does on the web, for the account
+	// the request is narrowed to: the line moves to just after the box's newest posting (never
+	// past the start of this second), and a box with no postings is left as it is. 204 with no
+	// body; any other box, or a demo account's, answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	RecordBoxGlanceWithResponse(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*RecordBoxGlanceResponse, error)
+
 	// ListBoxGroupsWithResponse performs a GET /boxes/{boxId}/groups.json (the `ListBoxGroups` operationId) request.
 	//
 	// List the Set Aside groups in a box.
@@ -17576,6 +18401,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	NewBulkReplyWithResponse(ctx context.Context, params *NewBulkReplyParams, reqEditors ...RequestEditorFn) (*NewBulkReplyResponse, error)
+
+	// ListAttendableContactsWithResponse performs a GET /calendar/autocompletable/attendable_contacts.json (the `ListAttendableContacts` operationId) request.
+	//
+	// The people a calendar event's attendee field suggests: every approved contact the identity
+	// can reach, by name, without the identity's own addresses unless `include_self` is true. Each
+	// row is a bare array of two strings, `[email_address, name]`; `name` is the address itself
+	// when the contact has no name.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListAttendableContactsWithResponse(ctx context.Context, params *ListAttendableContactsParams, reqEditors ...RequestEditorFn) (*ListAttendableContactsResponse, error)
 
 	// ListCalendarDaysWithResponse performs a GET /calendar/days.json (the `ListCalendarDays` operationId) request.
 	//
@@ -17748,6 +18583,44 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	StopHabitWithResponse(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*StopHabitResponse, error)
+
+	// CreateIcalFileUploadWithBodyWithResponse performs a POST /calendar/ical/file_uploads.json (the `CreateIcalFileUpload` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Import a calendar file into one of the person's own calendars: `ical_file` is the signed id
+	// of a direct upload of a `text/calendar` file. HEY imports it in the background, so the events
+	// arrive as the import makes them. 404 for a calendar that is not the person's or one that
+	// mirrors a feed, 422 for a file that is empty or not `text/calendar`, 400 without
+	// calendar_ical_upload_file.
+	//
+	// HEY answers an import with a redirect and no body, to the calendar's weeks, /calendar/weeks.
+	// It answers with other redirects when it imported nothing: to the family reactivation page
+	// when the account's family organizer has to reactivate it. So this follows no redirect, and a
+	// 3xx is an error carrying its status; only a redirect to /calendar/weeks is the import. The
+	// Go, Rust, Kotlin and Swift conveniences read the Location and answer the import or an error
+	// that says it was not made; TypeScript's error carries the Location for a redirect on the
+	// API's origin, which icalFileImported reads.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateIcalFileUploadWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateIcalFileUploadResponse, error)
+
+	// CreateIcalFileUploadWithResponse performs a POST /calendar/ical/file_uploads.json (the `CreateIcalFileUpload` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Import a calendar file into one of the person's own calendars: `ical_file` is the signed id
+	// of a direct upload of a `text/calendar` file. HEY imports it in the background, so the events
+	// arrive as the import makes them. 404 for a calendar that is not the person's or one that
+	// mirrors a feed, 422 for a file that is empty or not `text/calendar`, 400 without
+	// calendar_ical_upload_file.
+	//
+	// HEY answers an import with a redirect and no body, to the calendar's weeks, /calendar/weeks.
+	// It answers with other redirects when it imported nothing: to the family reactivation page
+	// when the account's family organizer has to reactivate it. So this follows no redirect, and a
+	// 3xx is an error carrying its status; only a redirect to /calendar/weeks is the import. The
+	// Go, Rust, Kotlin and Swift conveniences read the Location and answer the import or an error
+	// that says it was not made; TypeScript's error carries the Location for a redirect on the
+	// API's origin, which icalFileImported reads.
+	CreateIcalFileUploadWithResponse(ctx context.Context, body CreateIcalFileUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateIcalFileUploadResponse, error)
 
 	// UpdateFirstWeekDayWithBodyWithResponse performs a PUT /calendar/identity/first_week_day (the `UpdateFirstWeekDay` operationId) request,
 	// with any type of body and a specified content type.
@@ -18160,6 +19033,16 @@ type ClientWithResponsesInterface interface {
 	// the one addressed — promoting an alias makes the alias primary.
 	UpdateContactWithResponse(ctx context.Context, contactId int64, body UpdateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactResponse, error)
 
+	// ListContactAttachmentsWithResponse performs a GET /contacts/{contactId}/attachments.json (the `ListContactAttachments` operationId) request.
+	//
+	// The files a contact sent, newest first, as the contact's files page lists them: the primary
+	// copy of each, sent from the contact or any address HEY matches to them. Paged by the Link
+	// header's `page`; a page can hold fewer files than its size, since a file whose upload is gone
+	// is left out. 404 for a contact the person cannot reach.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListContactAttachmentsWithResponse(ctx context.Context, contactId int64, params *ListContactAttachmentsParams, reqEditors ...RequestEditorFn) (*ListContactAttachmentsResponse, error)
+
 	// UnbundleContactWithResponse performs a DELETE /contacts/{contactId}/bundle.json (the `UnbundleContact` operationId) request.
 	//
 	// Stop bundling a contact's mail.
@@ -18187,6 +19070,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Screen a contact in or out. Status is "approved" or "denied".
 	UpdateContactClearanceWithResponse(ctx context.Context, contactId int64, body UpdateContactClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactClearanceResponse, error)
+
+	// ListContactEmailsFromWithResponse performs a GET /contacts/{contactId}/every_from.json (the `ListContactEmailsFrom` operationId) request.
+	//
+	// The messages a contact sent the person, newest first, as the contact's "Just emails from"
+	// page lists them: from the contact or any address HEY matches to them, to any of the person's
+	// addresses. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListContactEmailsFromWithResponse(ctx context.Context, contactId int64, params *ListContactEmailsFromParams, reqEditors ...RequestEditorFn) (*ListContactEmailsFromResponse, error)
+
+	// ListContactEmailsToWithResponse performs a GET /contacts/{contactId}/every_to.json (the `ListContactEmailsTo` operationId) request.
+	//
+	// The messages the person sent a contact, newest first, as the contact's "Just emails to" page
+	// lists them: from any of the person's addresses, to the contact or any address HEY matches to
+	// them. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListContactEmailsToWithResponse(ctx context.Context, contactId int64, params *ListContactEmailsToParams, reqEditors ...RequestEditorFn) (*ListContactEmailsToResponse, error)
 
 	// DeleteContactNoteWithResponse performs a DELETE /contacts/{contactId}/note.json (the `DeleteContactNote` operationId) request.
 	//
@@ -18269,6 +19170,16 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	GetContactUserWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*GetContactUserResponse, error)
 
+	// ListDomainAttachmentsWithResponse performs a GET /domains/{domainId}/attachments.json (the `ListDomainAttachments` operationId) request.
+	//
+	// The files people at a domain sent, newest first, as the domain's files page lists them:
+	// approved senders at the domain, one file for each distinct content. Paged by the Link header's
+	// `page`; a page can hold fewer files than its size, since a file whose upload is gone is left
+	// out. 404 for a domain the person cannot reach.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListDomainAttachmentsWithResponse(ctx context.Context, domainId int64, params *ListDomainAttachmentsParams, reqEditors ...RequestEditorFn) (*ListDomainAttachmentsResponse, error)
+
 	// ListDraftsWithResponse performs a GET /entries/drafts.json (the `ListDrafts` operationId) request.
 	//
 	// List draft messages.
@@ -18299,6 +19210,82 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	NewEntryForwardWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*NewEntryForwardResponse, error)
+
+	// ReplyToEntryIcalEventWithBodyWithResponse performs a POST /entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json (the `ReplyToEntryIcalEvent` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Answer an invitation a message carried (RSVP), from `sender_email_address`, one of the
+	// person's own addresses. accepted, tentative and declined mail the organizer the answer;
+	// needs_action and delegated record the person's attendance without mailing anyone. accepted
+	// and tentative put the event on `calendar_id`, one of the person's own calendars, or bring the
+	// calendar's copy up to this revision when it is already on one; a decline takes it off a
+	// calendar nobody else is on, which deletes it. 404 when the message, the file or the calendar
+	// is not the person's; 422 for a status that is none of these or a sender address that is not
+	// the person's; 400 without calendar_event_outbound_reply.
+	//
+	// HEY answers a reply with a redirect and no body, 302 or 303, to the calendar file's page,
+	// /entries/{entryId}/ical_events/{icalEventId}. It answers the same redirect having recorded
+	// and sent nothing when the reply is not a decline, names no calendar, and the file is not on
+	// one of the person's calendars yet: the web shows "Please choose a calendar" there. Nothing on
+	// the wire tells the two apart, so give `calendar_id` for an invitation not on a calendar. HEY
+	// answers with other redirects when it recorded nothing: to the family reactivation page when
+	// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+	// is an error carrying its status; only a redirect to the calendar file's page is the answer.
+	// The Go, Rust, Kotlin and Swift conveniences read the Location and answer or raise an error
+	// that says no reply was sent; TypeScript's error carries the Location for a redirect on the
+	// API's origin, which entryIcalEventAnswered reads.
+	//
+	// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ReplyToEntryIcalEventWithBodyWithResponse(ctx context.Context, entryId int64, icalEventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyToEntryIcalEventResponse, error)
+
+	// ReplyToEntryIcalEventWithResponse performs a POST /entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json (the `ReplyToEntryIcalEvent` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Answer an invitation a message carried (RSVP), from `sender_email_address`, one of the
+	// person's own addresses. accepted, tentative and declined mail the organizer the answer;
+	// needs_action and delegated record the person's attendance without mailing anyone. accepted
+	// and tentative put the event on `calendar_id`, one of the person's own calendars, or bring the
+	// calendar's copy up to this revision when it is already on one; a decline takes it off a
+	// calendar nobody else is on, which deletes it. 404 when the message, the file or the calendar
+	// is not the person's; 422 for a status that is none of these or a sender address that is not
+	// the person's; 400 without calendar_event_outbound_reply.
+	//
+	// HEY answers a reply with a redirect and no body, 302 or 303, to the calendar file's page,
+	// /entries/{entryId}/ical_events/{icalEventId}. It answers the same redirect having recorded
+	// and sent nothing when the reply is not a decline, names no calendar, and the file is not on
+	// one of the person's calendars yet: the web shows "Please choose a calendar" there. Nothing on
+	// the wire tells the two apart, so give `calendar_id` for an invitation not on a calendar. HEY
+	// answers with other redirects when it recorded nothing: to the family reactivation page when
+	// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+	// is an error carrying its status; only a redirect to the calendar file's page is the answer.
+	// The Go, Rust, Kotlin and Swift conveniences read the Location and answer or raise an error
+	// that says no reply was sent; TypeScript's error carries the Location for a redirect on the
+	// API's origin, which entryIcalEventAnswered reads.
+	//
+	// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+	ReplyToEntryIcalEventWithResponse(ctx context.Context, entryId int64, icalEventId int64, body ReplyToEntryIcalEventJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyToEntryIcalEventResponse, error)
+
+	// SyncEntryIcalEventWithResponse performs a POST /entries/{entryId}/ical_events/{icalEventId}/sync.json (the `SyncEntryIcalEvent` operationId) request.
+	//
+	// Put a calendar file a message carried on a calendar, or bring the calendar's copy up to this
+	// revision. A file already on one of the person's calendars is revised there, whatever
+	// `calendar_id` says; one that is not goes on `calendar_id`, one of the person's own calendars,
+	// and without it is left as it is. Nothing is mailed. 404 when the message, the file or the
+	// calendar is not the person's.
+	//
+	// HEY answers with a redirect and no body, 302 or 303, to the calendar file's page,
+	// /entries/{entryId}/ical_events/{icalEventId}, including when it left the file as it was.
+	// It answers with other redirects when it synced nothing: to the family reactivation page when
+	// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+	// is an error carrying its status; only a redirect to the calendar file's page is the sync. The
+	// Go, Rust, Kotlin and Swift conveniences read the Location and answer the sync or an error that
+	// says it was not made; TypeScript's error carries the Location for a redirect on the API's
+	// origin, which entryIcalEventAnswered reads.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	SyncEntryIcalEventWithResponse(ctx context.Context, entryId int64, icalEventId int64, params *SyncEntryIcalEventParams, reqEditors ...RequestEditorFn) (*SyncEntryIcalEventResponse, error)
 
 	// CreateReplyWithBodyWithResponse performs a POST /entries/{entryId}/replies.json (the `CreateReply` operationId) request,
 	// with any type of body and a specified content type.
@@ -20738,6 +21725,137 @@ func (r DeleteBoxDesignationResponse) ContentType() string {
 	return ""
 }
 
+type GetBoxGlanceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetBoxGlanceResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBoxGlanceResponse) GetJSON200() *GetBoxGlanceResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetBoxGlanceResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetBoxGlanceResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetBoxGlanceResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetBoxGlanceResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBoxGlanceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBoxGlanceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBoxGlanceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBoxGlanceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RecordBoxGlanceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RecordBoxGlanceResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RecordBoxGlanceResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r RecordBoxGlanceResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RecordBoxGlanceResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RecordBoxGlanceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RecordBoxGlanceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RecordBoxGlanceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RecordBoxGlanceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListBoxGroupsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21339,6 +22457,68 @@ func (r NewBulkReplyResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r NewBulkReplyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAttendableContactsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListAttendableContactsResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAttendableContactsResponse) GetJSON200() *ListAttendableContactsResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListAttendableContactsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListAttendableContactsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListAttendableContactsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAttendableContactsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAttendableContactsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAttendableContactsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAttendableContactsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22291,6 +23471,82 @@ func (r StopHabitResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r StopHabitResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateIcalFileUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequestErrorResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateIcalFileUploadResponse) GetJSON400() *BadRequestErrorResponseContent {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateIcalFileUploadResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateIcalFileUploadResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateIcalFileUploadResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CreateIcalFileUploadResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateIcalFileUploadResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateIcalFileUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateIcalFileUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateIcalFileUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateIcalFileUploadResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24808,6 +26064,75 @@ func (r UpdateContactResponse) ContentType() string {
 	return ""
 }
 
+type ListContactAttachmentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListContactAttachmentsResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListContactAttachmentsResponse) GetJSON200() *ListContactAttachmentsResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListContactAttachmentsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListContactAttachmentsResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListContactAttachmentsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListContactAttachmentsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListContactAttachmentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListContactAttachmentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListContactAttachmentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListContactAttachmentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type UnbundleContactResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -25002,6 +26327,144 @@ func (r UpdateContactClearanceResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateContactClearanceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListContactEmailsFromResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListContactEmailsFromResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListContactEmailsFromResponse) GetJSON200() *ListContactEmailsFromResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListContactEmailsFromResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListContactEmailsFromResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListContactEmailsFromResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListContactEmailsFromResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListContactEmailsFromResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListContactEmailsFromResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListContactEmailsFromResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListContactEmailsFromResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListContactEmailsToResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListContactEmailsToResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListContactEmailsToResponse) GetJSON200() *ListContactEmailsToResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListContactEmailsToResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListContactEmailsToResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListContactEmailsToResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListContactEmailsToResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListContactEmailsToResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListContactEmailsToResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListContactEmailsToResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListContactEmailsToResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25567,6 +27030,75 @@ func (r GetContactUserResponse) ContentType() string {
 	return ""
 }
 
+type ListDomainAttachmentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListDomainAttachmentsResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDomainAttachmentsResponse) GetJSON200() *ListDomainAttachmentsResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDomainAttachmentsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListDomainAttachmentsResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListDomainAttachmentsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListDomainAttachmentsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDomainAttachmentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDomainAttachmentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDomainAttachmentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDomainAttachmentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListDraftsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -25809,6 +27341,144 @@ func (r NewEntryForwardResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r NewEntryForwardResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplyToEntryIcalEventResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequestErrorResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReplyToEntryIcalEventResponse) GetJSON400() *BadRequestErrorResponseContent {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReplyToEntryIcalEventResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReplyToEntryIcalEventResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ReplyToEntryIcalEventResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ReplyToEntryIcalEventResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReplyToEntryIcalEventResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplyToEntryIcalEventResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplyToEntryIcalEventResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplyToEntryIcalEventResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplyToEntryIcalEventResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SyncEntryIcalEventResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SyncEntryIcalEventResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SyncEntryIcalEventResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SyncEntryIcalEventResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SyncEntryIcalEventResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SyncEntryIcalEventResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SyncEntryIcalEventResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SyncEntryIcalEventResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SyncEntryIcalEventResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -34017,6 +35687,37 @@ func (c *ClientWithResponses) DeleteBoxDesignationWithResponse(ctx context.Conte
 	return ParseDeleteBoxDesignationResponse(rsp)
 }
 
+// GetBoxGlanceWithResponse performs a GET /boxes/{boxId}/glance.json (the `GetBoxGlance` operationId) request.
+//
+// When The Feed or Paper Trail was last glanced at, for the account the request is narrowed
+// to: the moment its "New since you last visited" line stands at, null if never. `description`
+// is that line's words. Any other box, or a demo account's, answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetBoxGlanceWithResponse(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*GetBoxGlanceResponse, error) {
+	rsp, err := c.GetBoxGlance(ctx, boxId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBoxGlanceResponse(rsp)
+}
+
+// RecordBoxGlanceWithResponse performs a POST /boxes/{boxId}/glance.json (the `RecordBoxGlance` operationId) request.
+//
+// Record a glance at The Feed or Paper Trail, as each visit does on the web, for the account
+// the request is narrowed to: the line moves to just after the box's newest posting (never
+// past the start of this second), and a box with no postings is left as it is. 204 with no
+// body; any other box, or a demo account's, answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) RecordBoxGlanceWithResponse(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*RecordBoxGlanceResponse, error) {
+	rsp, err := c.RecordBoxGlance(ctx, boxId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRecordBoxGlanceResponse(rsp)
+}
+
 // ListBoxGroupsWithResponse performs a GET /boxes/{boxId}/groups.json (the `ListBoxGroups` operationId) request.
 //
 // List the Set Aside groups in a box.
@@ -34177,6 +35878,22 @@ func (c *ClientWithResponses) NewBulkReplyWithResponse(ctx context.Context, para
 		return nil, err
 	}
 	return ParseNewBulkReplyResponse(rsp)
+}
+
+// ListAttendableContactsWithResponse performs a GET /calendar/autocompletable/attendable_contacts.json (the `ListAttendableContacts` operationId) request.
+//
+// The people a calendar event's attendee field suggests: every approved contact the identity
+// can reach, by name, without the identity's own addresses unless `include_self` is true. Each
+// row is a bare array of two strings, `[email_address, name]`; `name` is the address itself
+// when the contact has no name.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListAttendableContactsWithResponse(ctx context.Context, params *ListAttendableContactsParams, reqEditors ...RequestEditorFn) (*ListAttendableContactsResponse, error) {
+	rsp, err := c.ListAttendableContacts(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAttendableContactsResponse(rsp)
 }
 
 // ListCalendarDaysWithResponse performs a GET /calendar/days.json (the `ListCalendarDays` operationId) request.
@@ -34457,6 +36174,56 @@ func (c *ClientWithResponses) StopHabitWithResponse(ctx context.Context, habitId
 		return nil, err
 	}
 	return ParseStopHabitResponse(rsp)
+}
+
+// CreateIcalFileUploadWithBodyWithResponse performs a POST /calendar/ical/file_uploads.json (the `CreateIcalFileUpload` operationId) request,
+// with any type of body and a specified content type.
+//
+// Import a calendar file into one of the person's own calendars: `ical_file` is the signed id
+// of a direct upload of a `text/calendar` file. HEY imports it in the background, so the events
+// arrive as the import makes them. 404 for a calendar that is not the person's or one that
+// mirrors a feed, 422 for a file that is empty or not `text/calendar`, 400 without
+// calendar_ical_upload_file.
+//
+// HEY answers an import with a redirect and no body, to the calendar's weeks, /calendar/weeks.
+// It answers with other redirects when it imported nothing: to the family reactivation page
+// when the account's family organizer has to reactivate it. So this follows no redirect, and a
+// 3xx is an error carrying its status; only a redirect to /calendar/weeks is the import. The
+// Go, Rust, Kotlin and Swift conveniences read the Location and answer the import or an error
+// that says it was not made; TypeScript's error carries the Location for a redirect on the
+// API's origin, which icalFileImported reads.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateIcalFileUploadWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateIcalFileUploadResponse, error) {
+	rsp, err := c.CreateIcalFileUploadWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateIcalFileUploadResponse(rsp)
+}
+
+// CreateIcalFileUploadWithResponse performs a POST /calendar/ical/file_uploads.json (the `CreateIcalFileUpload` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Import a calendar file into one of the person's own calendars: `ical_file` is the signed id
+// of a direct upload of a `text/calendar` file. HEY imports it in the background, so the events
+// arrive as the import makes them. 404 for a calendar that is not the person's or one that
+// mirrors a feed, 422 for a file that is empty or not `text/calendar`, 400 without
+// calendar_ical_upload_file.
+//
+// HEY answers an import with a redirect and no body, to the calendar's weeks, /calendar/weeks.
+// It answers with other redirects when it imported nothing: to the family reactivation page
+// when the account's family organizer has to reactivate it. So this follows no redirect, and a
+// 3xx is an error carrying its status; only a redirect to /calendar/weeks is the import. The
+// Go, Rust, Kotlin and Swift conveniences read the Location and answer the import or an error
+// that says it was not made; TypeScript's error carries the Location for a redirect on the
+// API's origin, which icalFileImported reads.
+func (c *ClientWithResponses) CreateIcalFileUploadWithResponse(ctx context.Context, body CreateIcalFileUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateIcalFileUploadResponse, error) {
+	rsp, err := c.CreateIcalFileUpload(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateIcalFileUploadResponse(rsp)
 }
 
 // UpdateFirstWeekDayWithBodyWithResponse performs a PUT /calendar/identity/first_week_day (the `UpdateFirstWeekDay` operationId) request,
@@ -35164,6 +36931,22 @@ func (c *ClientWithResponses) UpdateContactWithResponse(ctx context.Context, con
 	return ParseUpdateContactResponse(rsp)
 }
 
+// ListContactAttachmentsWithResponse performs a GET /contacts/{contactId}/attachments.json (the `ListContactAttachments` operationId) request.
+//
+// The files a contact sent, newest first, as the contact's files page lists them: the primary
+// copy of each, sent from the contact or any address HEY matches to them. Paged by the Link
+// header's `page`; a page can hold fewer files than its size, since a file whose upload is gone
+// is left out. 404 for a contact the person cannot reach.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListContactAttachmentsWithResponse(ctx context.Context, contactId int64, params *ListContactAttachmentsParams, reqEditors ...RequestEditorFn) (*ListContactAttachmentsResponse, error) {
+	rsp, err := c.ListContactAttachments(ctx, contactId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListContactAttachmentsResponse(rsp)
+}
+
 // UnbundleContactWithResponse performs a DELETE /contacts/{contactId}/bundle.json (the `UnbundleContact` operationId) request.
 //
 // Stop bundling a contact's mail.
@@ -35214,6 +36997,36 @@ func (c *ClientWithResponses) UpdateContactClearanceWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseUpdateContactClearanceResponse(rsp)
+}
+
+// ListContactEmailsFromWithResponse performs a GET /contacts/{contactId}/every_from.json (the `ListContactEmailsFrom` operationId) request.
+//
+// The messages a contact sent the person, newest first, as the contact's "Just emails from"
+// page lists them: from the contact or any address HEY matches to them, to any of the person's
+// addresses. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListContactEmailsFromWithResponse(ctx context.Context, contactId int64, params *ListContactEmailsFromParams, reqEditors ...RequestEditorFn) (*ListContactEmailsFromResponse, error) {
+	rsp, err := c.ListContactEmailsFrom(ctx, contactId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListContactEmailsFromResponse(rsp)
+}
+
+// ListContactEmailsToWithResponse performs a GET /contacts/{contactId}/every_to.json (the `ListContactEmailsTo` operationId) request.
+//
+// The messages the person sent a contact, newest first, as the contact's "Just emails to" page
+// lists them: from any of the person's addresses, to the contact or any address HEY matches to
+// them. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListContactEmailsToWithResponse(ctx context.Context, contactId int64, params *ListContactEmailsToParams, reqEditors ...RequestEditorFn) (*ListContactEmailsToResponse, error) {
+	rsp, err := c.ListContactEmailsTo(ctx, contactId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListContactEmailsToResponse(rsp)
 }
 
 // DeleteContactNoteWithResponse performs a DELETE /contacts/{contactId}/note.json (the `DeleteContactNote` operationId) request.
@@ -35363,6 +37176,22 @@ func (c *ClientWithResponses) GetContactUserWithResponse(ctx context.Context, co
 	return ParseGetContactUserResponse(rsp)
 }
 
+// ListDomainAttachmentsWithResponse performs a GET /domains/{domainId}/attachments.json (the `ListDomainAttachments` operationId) request.
+//
+// The files people at a domain sent, newest first, as the domain's files page lists them:
+// approved senders at the domain, one file for each distinct content. Paged by the Link header's
+// `page`; a page can hold fewer files than its size, since a file whose upload is gone is left
+// out. 404 for a domain the person cannot reach.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListDomainAttachmentsWithResponse(ctx context.Context, domainId int64, params *ListDomainAttachmentsParams, reqEditors ...RequestEditorFn) (*ListDomainAttachmentsResponse, error) {
+	rsp, err := c.ListDomainAttachments(ctx, domainId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDomainAttachmentsResponse(rsp)
+}
+
 // ListDraftsWithResponse performs a GET /entries/drafts.json (the `ListDrafts` operationId) request.
 //
 // List draft messages.
@@ -35416,6 +37245,100 @@ func (c *ClientWithResponses) NewEntryForwardWithResponse(ctx context.Context, e
 		return nil, err
 	}
 	return ParseNewEntryForwardResponse(rsp)
+}
+
+// ReplyToEntryIcalEventWithBodyWithResponse performs a POST /entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json (the `ReplyToEntryIcalEvent` operationId) request,
+// with any type of body and a specified content type.
+//
+// Answer an invitation a message carried (RSVP), from `sender_email_address`, one of the
+// person's own addresses. accepted, tentative and declined mail the organizer the answer;
+// needs_action and delegated record the person's attendance without mailing anyone. accepted
+// and tentative put the event on `calendar_id`, one of the person's own calendars, or bring the
+// calendar's copy up to this revision when it is already on one; a decline takes it off a
+// calendar nobody else is on, which deletes it. 404 when the message, the file or the calendar
+// is not the person's; 422 for a status that is none of these or a sender address that is not
+// the person's; 400 without calendar_event_outbound_reply.
+//
+// HEY answers a reply with a redirect and no body, 302 or 303, to the calendar file's page,
+// /entries/{entryId}/ical_events/{icalEventId}. It answers the same redirect having recorded
+// and sent nothing when the reply is not a decline, names no calendar, and the file is not on
+// one of the person's calendars yet: the web shows "Please choose a calendar" there. Nothing on
+// the wire tells the two apart, so give `calendar_id` for an invitation not on a calendar. HEY
+// answers with other redirects when it recorded nothing: to the family reactivation page when
+// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+// is an error carrying its status; only a redirect to the calendar file's page is the answer.
+// The Go, Rust, Kotlin and Swift conveniences read the Location and answer or raise an error
+// that says no reply was sent; TypeScript's error carries the Location for a redirect on the
+// API's origin, which entryIcalEventAnswered reads.
+//
+// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ReplyToEntryIcalEventWithBodyWithResponse(ctx context.Context, entryId int64, icalEventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyToEntryIcalEventResponse, error) {
+	rsp, err := c.ReplyToEntryIcalEventWithBody(ctx, entryId, icalEventId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyToEntryIcalEventResponse(rsp)
+}
+
+// ReplyToEntryIcalEventWithResponse performs a POST /entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json (the `ReplyToEntryIcalEvent` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Answer an invitation a message carried (RSVP), from `sender_email_address`, one of the
+// person's own addresses. accepted, tentative and declined mail the organizer the answer;
+// needs_action and delegated record the person's attendance without mailing anyone. accepted
+// and tentative put the event on `calendar_id`, one of the person's own calendars, or bring the
+// calendar's copy up to this revision when it is already on one; a decline takes it off a
+// calendar nobody else is on, which deletes it. 404 when the message, the file or the calendar
+// is not the person's; 422 for a status that is none of these or a sender address that is not
+// the person's; 400 without calendar_event_outbound_reply.
+//
+// HEY answers a reply with a redirect and no body, 302 or 303, to the calendar file's page,
+// /entries/{entryId}/ical_events/{icalEventId}. It answers the same redirect having recorded
+// and sent nothing when the reply is not a decline, names no calendar, and the file is not on
+// one of the person's calendars yet: the web shows "Please choose a calendar" there. Nothing on
+// the wire tells the two apart, so give `calendar_id` for an invitation not on a calendar. HEY
+// answers with other redirects when it recorded nothing: to the family reactivation page when
+// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+// is an error carrying its status; only a redirect to the calendar file's page is the answer.
+// The Go, Rust, Kotlin and Swift conveniences read the Location and answer or raise an error
+// that says no reply was sent; TypeScript's error carries the Location for a redirect on the
+// API's origin, which entryIcalEventAnswered reads.
+//
+// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+func (c *ClientWithResponses) ReplyToEntryIcalEventWithResponse(ctx context.Context, entryId int64, icalEventId int64, body ReplyToEntryIcalEventJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyToEntryIcalEventResponse, error) {
+	rsp, err := c.ReplyToEntryIcalEvent(ctx, entryId, icalEventId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyToEntryIcalEventResponse(rsp)
+}
+
+// SyncEntryIcalEventWithResponse performs a POST /entries/{entryId}/ical_events/{icalEventId}/sync.json (the `SyncEntryIcalEvent` operationId) request.
+//
+// Put a calendar file a message carried on a calendar, or bring the calendar's copy up to this
+// revision. A file already on one of the person's calendars is revised there, whatever
+// `calendar_id` says; one that is not goes on `calendar_id`, one of the person's own calendars,
+// and without it is left as it is. Nothing is mailed. 404 when the message, the file or the
+// calendar is not the person's.
+//
+// HEY answers with a redirect and no body, 302 or 303, to the calendar file's page,
+// /entries/{entryId}/ical_events/{icalEventId}, including when it left the file as it was.
+// It answers with other redirects when it synced nothing: to the family reactivation page when
+// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+// is an error carrying its status; only a redirect to the calendar file's page is the sync. The
+// Go, Rust, Kotlin and Swift conveniences read the Location and answer the sync or an error that
+// says it was not made; TypeScript's error carries the Location for a redirect on the API's
+// origin, which entryIcalEventAnswered reads.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) SyncEntryIcalEventWithResponse(ctx context.Context, entryId int64, icalEventId int64, params *SyncEntryIcalEventParams, reqEditors ...RequestEditorFn) (*SyncEntryIcalEventResponse, error) {
+	rsp, err := c.SyncEntryIcalEvent(ctx, entryId, icalEventId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSyncEntryIcalEventResponse(rsp)
 }
 
 // CreateReplyWithBodyWithResponse performs a POST /entries/{entryId}/replies.json (the `CreateReply` operationId) request,
@@ -38811,6 +40734,132 @@ func ParseDeleteBoxDesignationResponse(rsp *http.Response) (*DeleteBoxDesignatio
 	return response, nil
 }
 
+// ParseGetBoxGlanceResponse parses an HTTP response from a GetBoxGlanceWithResponse call
+func ParseGetBoxGlanceResponse(rsp *http.Response) (*GetBoxGlanceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBoxGlanceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetBoxGlanceResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest GetBoxGlanceResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseRecordBoxGlanceResponse parses an HTTP response from a RecordBoxGlanceWithResponse call
+func ParseRecordBoxGlanceResponse(rsp *http.Response) (*RecordBoxGlanceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RecordBoxGlanceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*RecordBoxGlanceResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
 // ParseListBoxGroupsResponse parses an HTTP response from a ListBoxGroupsWithResponse call
 func ParseListBoxGroupsResponse(rsp *http.Response) (*ListBoxGroupsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -39363,6 +41412,64 @@ func ParseNewBulkReplyResponse(rsp *http.Response) (*NewBulkReplyResponse, error
 				return nil, err
 			}
 			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseListAttendableContactsResponse parses an HTTP response from a ListAttendableContactsWithResponse call
+func ParseListAttendableContactsResponse(rsp *http.Response) (*ListAttendableContactsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAttendableContactsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ListAttendableContactsResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest ListAttendableContactsResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent
@@ -40283,6 +42390,87 @@ func ParseStopHabitResponse(rsp *http.Response) (*StopHabitResponse, error) {
 				return nil, err
 			}
 			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseCreateIcalFileUploadResponse parses an HTTP response from a CreateIcalFileUploadWithResponse call
+func ParseCreateIcalFileUploadResponse(rsp *http.Response) (*CreateIcalFileUploadResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &CreateIcalFileUploadResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateIcalFileUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*CreateIcalFileUploadResponse, error) {
+		switch {
+		case rsp.StatusCode == 200:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+			var dest BadRequestErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON400 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent
@@ -42716,6 +44904,71 @@ func ParseUpdateContactResponse(rsp *http.Response) (*UpdateContactResponse, err
 	return response, nil
 }
 
+// ParseListContactAttachmentsResponse parses an HTTP response from a ListContactAttachmentsWithResponse call
+func ParseListContactAttachmentsResponse(rsp *http.Response) (*ListContactAttachmentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListContactAttachmentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ListContactAttachmentsResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest ListContactAttachmentsResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
 // ParseUnbundleContactResponse parses an HTTP response from a UnbundleContactWithResponse call
 func ParseUnbundleContactResponse(rsp *http.Response) (*UnbundleContactResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -42888,6 +45141,136 @@ func ParseUpdateContactClearanceResponse(rsp *http.Response) (*UpdateContactClea
 				return nil, err
 			}
 			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseListContactEmailsFromResponse parses an HTTP response from a ListContactEmailsFromWithResponse call
+func ParseListContactEmailsFromResponse(rsp *http.Response) (*ListContactEmailsFromResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListContactEmailsFromResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ListContactEmailsFromResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest ListContactEmailsFromResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseListContactEmailsToResponse parses an HTTP response from a ListContactEmailsToWithResponse call
+func ParseListContactEmailsToResponse(rsp *http.Response) (*ListContactEmailsToResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListContactEmailsToResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ListContactEmailsToResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest ListContactEmailsToResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent
@@ -43449,6 +45832,71 @@ func ParseGetContactUserResponse(rsp *http.Response) (*GetContactUserResponse, e
 	return response, nil
 }
 
+// ParseListDomainAttachmentsResponse parses an HTTP response from a ListDomainAttachmentsWithResponse call
+func ParseListDomainAttachmentsResponse(rsp *http.Response) (*ListDomainAttachmentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDomainAttachmentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ListDomainAttachmentsResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest ListDomainAttachmentsResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
 // ParseListDraftsResponse parses an HTTP response from a ListDraftsWithResponse call
 func ParseListDraftsResponse(rsp *http.Response) (*ListDraftsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -43648,6 +46096,154 @@ func ParseNewEntryForwardResponse(rsp *http.Response) (*NewEntryForwardResponse,
 				return nil, err
 			}
 			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseReplyToEntryIcalEventResponse parses an HTTP response from a ReplyToEntryIcalEventWithResponse call
+func ParseReplyToEntryIcalEventResponse(rsp *http.Response) (*ReplyToEntryIcalEventResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &ReplyToEntryIcalEventResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplyToEntryIcalEventResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ReplyToEntryIcalEventResponse, error) {
+		switch {
+		case rsp.StatusCode == 200:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+			var dest BadRequestErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON400 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseSyncEntryIcalEventResponse parses an HTTP response from a SyncEntryIcalEventWithResponse call
+func ParseSyncEntryIcalEventResponse(rsp *http.Response) (*SyncEntryIcalEventResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &SyncEntryIcalEventResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SyncEntryIcalEventResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*SyncEntryIcalEventResponse, error) {
+		switch {
+		case rsp.StatusCode == 200:
+			break // No content-type
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 			var dest UnauthorizedErrorResponseContent
