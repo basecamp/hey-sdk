@@ -5,6 +5,7 @@ import com.basecamp.hey.generated.models.CreateContactRequestContent
 import com.basecamp.hey.services.CalendarEventUpdate
 import com.basecamp.hey.generated.*
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
@@ -28,6 +29,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class CredentialRefreshTest {
     private class Credentials(private val refreshable: Boolean) : TokenProvider {
@@ -53,6 +55,21 @@ class CredentialRefreshTest {
         assertEquals("Bearer stale", hey.requests[0].header("Authorization"))
         assertEquals("Bearer refreshed", hey.requests[1].header("Authorization"))
         assertEquals(1, credentials.refreshes)
+    }
+
+    // An app hands its own pools: on Kotlin/Native a thread of kotlinx.coroutines' own Default
+    // pool, once a refresh made it, wakes 10 times a second for as long as the app runs.
+    @Test
+    fun aRefreshRunsOnTheBackgroundDispatcherTheAppHanded() = runTest {
+        val hey = mockHey(status(401), ok("[]"))
+        val credentials = Credentials(refreshable = true)
+        val background = CountingDispatcher(Dispatchers.Default)
+        hey.client {
+            accessToken(credentials)
+            backgroundDispatcher = background
+        }.boxes.list()
+        assertEquals(1, credentials.refreshes)
+        assertTrue(background.dispatched, "the refresh ran on the handed dispatcher")
     }
 
     @Test

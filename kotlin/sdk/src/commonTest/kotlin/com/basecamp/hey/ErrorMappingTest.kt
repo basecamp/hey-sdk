@@ -220,4 +220,34 @@ class ErrorMappingTest {
         assertEquals(false, error.retryable)
         assertEquals("unparsable timestamp", error.hint)
     }
+
+    @Test
+    fun aRefusalForWantOfSudoIsAForbiddenOfItsOwn() {
+        for (method in listOf(Method.GET, Method.POST)) {
+            val sudo = map(403, """{"error":"sudo_required","sudo_url":"https://app.hey.com/sessions/sudo/new"}""", method)
+            assertIs<HeyException.SudoRequired>(sudo, "$method")
+            assertIs<HeyException.Forbidden>(sudo, "a caller treating every refusal alike still catches it")
+            assertEquals(HeyException.CODE_FORBIDDEN, sudo.code)
+            assertEquals(4, sudo.exitCode)
+            assertEquals(403, sudo.httpStatus)
+            assertEquals(false, sudo.retryable)
+            assertEquals(HeyException.SUDO_REQUIRED, sudo.hint)
+            assertTrue(sudo.bodyText()!!.contains("sudo_url"), "the body is kept for a caller that wants sudo_url")
+            assertEquals("sudo required", sudo.message)
+            val described = map(403, """{"error":"sudo_required","error_description":"Re-enter your password."}""", method)
+            assertIs<HeyException.SudoRequired>(described, "$method, with a description")
+            assertEquals("sudo required: Re-enter your password.", described.message, "HEY's description reaches the message")
+            assertEquals(HeyException.SUDO_REQUIRED, described.hint, "and the hint still names the refusal")
+        }
+        val owner = map(403, """{"error":"Forbidden"}""")
+        assertIs<HeyException.Forbidden>(owner)
+        assertEquals(false, owner is HeyException.SudoRequired, "any other refusal is not one")
+        val bare = map(403)
+        assertIs<HeyException.Forbidden>(bare)
+        assertEquals(false, bare is HeyException.SudoRequired, "a bare 403 is not one")
+        assertNull(bare.body, "a bare 403 keeps no body")
+        assertEquals(false, map(403, """{"message":"sudo_required"}""") is HeyException.SudoRequired, "only HEY's error member names it")
+        assertEquals(false, map(403, """["sudo_required"]""") is HeyException.SudoRequired, "only an object's error member names it")
+        assertEquals(false, map(422, """{"error":"sudo_required"}""") is HeyException.SudoRequired, "only a 403 is one")
+    }
 }

@@ -70,4 +70,18 @@ class AccountScopeTest {
         assertEquals(5L, hey.client().defaultSenderId())
         assertEquals(9L, hey.client().defaultSenderId())
     }
+
+    @Test
+    fun aScopedClientSharesTheRootsRenderingVersion() = runTest {
+        val hey = mockHey(ok(IDENTITY, mapOf("Hey-Rendering-Version" to "2026-10-08+3")), ok("[]", mapOf("Hey-Rendering-Version" to "2026-11-01+1")))
+        val client = hey.client()
+        val work = client.forAccount(42)
+        assertEquals("2026-10-08+3", work.renderingVersion)
+
+        work.boxes.list()
+        assertEquals("2026-11-01+1", client.renderingVersion, "what the scoped client reads, the root reads too")
+
+        work.noteRenderingVersion("2026-12-01+1")
+        assertEquals("2026-12-01+1", client.renderingVersion)
+    }
 }

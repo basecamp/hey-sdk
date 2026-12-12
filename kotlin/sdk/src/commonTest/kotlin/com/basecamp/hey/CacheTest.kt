@@ -277,4 +277,22 @@ class CacheTest {
         val again = store.get(cacheKey("https://app.hey.com/boxes.json", "9:x-api-key1:7:key-123"))!!
         assertEquals(null, again.headers.keys.firstOrNull { it.equals("X-Api-Key", ignoreCase = true) }, "nor after a 304 that echoes it")
     }
+
+    @Test
+    fun a304ReadsRenderingVersionOffTheLiveAnswerNotTheCache() = runTest {
+        val hey = mockHey(
+            ok("""[{"id":7,"kind":"imbox","name":"Imbox"}]""", mapOf("ETag" to "\"v1\"", "Hey-Rendering-Version" to "2026-10-08+3")),
+            status(304, headers = mapOf("ETag" to "\"v1\"", "Hey-Rendering-Version" to "2026-11-01+1")),
+            status(304, headers = mapOf("ETag" to "\"v1\"")),
+        )
+        val client = hey.client { enableCache = true }
+        client.boxes.list()
+        assertEquals("2026-10-08+3", client.renderingVersion)
+
+        client.boxes.list()
+        assertEquals("2026-11-01+1", client.renderingVersion, "the 304's own header, not the 200's")
+
+        client.boxes.list()
+        assertEquals("2026-11-01+1", client.renderingVersion, "a 304 naming none leaves the last one seen, not the cached 200's")
+    }
 }

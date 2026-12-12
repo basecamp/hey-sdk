@@ -46,6 +46,21 @@ class AccountsTest {
     }
 
     @Test
+    fun aRefusalForWantOfSudoIsToldApartFromAnyOther() = runTest {
+        val hey = mockHey(
+            status(403, """{"error":"sudo_required","sudo_url":"https://app.hey.com/sessions/sudo/new"}"""),
+            status(403, """{"error":"sudo_required"}"""),
+            status(403, """{"error":"Forbidden"}"""),
+        )
+        val client = hey.client()
+        assertFailsWith<HeyException.SudoRequired> { client.accounts.getBilling(7) }
+        assertFailsWith<HeyException.SudoRequired> { client.accounts.createCancellation(7) }
+        val owner = assertFailsWith<HeyException.Forbidden> { client.accounts.getBilling(7) }
+        assertEquals(false, owner is HeyException.SudoRequired, "the owner's refusal is not a want of sudo")
+        assertEquals(3, hey.requests.size, "a refusal is never sent again")
+    }
+
+    @Test
     fun closingTheAccountPostsOnceAndAnswersNothing() = runTest {
         val hey = mockHey(status(204))
         hey.client().accounts.createCancellation(7)
