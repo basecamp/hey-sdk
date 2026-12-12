@@ -75,13 +75,26 @@ sealed class HeyException(
         cause: Throwable? = null,
     ) : HeyException(message, CODE_AUTH, hint, 401, false, requestId, body, cause)
 
-    /** Forbidden error (403). */
-    class Forbidden(
+    /** Forbidden error (403). [SudoRequired] is the one refusal told apart from the rest. */
+    open class Forbidden(
         message: String = "access denied",
         hint: String? = null,
         requestId: String? = null,
         body: ByteArray? = null,
     ) : HeyException(message, CODE_FORBIDDEN, hint, 403, false, requestId, body)
+
+    /**
+     * HEY wants the person's password again before this (403 `{"error": "sudo_required"}`):
+     * enter sudo with `identity.createSudoSession` and make the call again. It is a
+     * [Forbidden], with that code, so a caller that treats every refusal alike still does. The
+     * Rust, TypeScript and Swift SDKs report the same code for it; Go reports its own
+     * `sudo_required`.
+     */
+    class SudoRequired(
+        hint: String? = SUDO_REQUIRED,
+        requestId: String? = null,
+        body: ByteArray? = null,
+    ) : Forbidden("sudo required", hint, requestId, body)
 
     /** Not found error (404). */
     class NotFound(
@@ -195,6 +208,9 @@ sealed class HeyException(
         const val CODE_AMBIGUOUS = "ambiguous"
         const val CODE_USAGE = "usage"
 
+        /** The `error` a 403 carries when the refusal is only for want of sudo. */
+        const val SUDO_REQUIRED = "sudo_required"
+
         private const val EXIT_USAGE = 1
         private const val EXIT_NOT_FOUND = 2
         private const val EXIT_AUTH = 3
@@ -250,7 +266,8 @@ sealed class HeyException(
             val said = if (status == 422) reasons(body).takeIf { it.isNotEmpty() }?.let { truncateMessage(it.joinToString("; ")) } else serverMessage(body)
             val message = said ?: refusal?.message
             val description = jsonObject(body)?.let { stringMember(it, "error_description") }?.let(::truncateMessage)
-            return mapped(status, method, headers, message, description, requestId, stored).also { it.responseTooLarge = refusal?.responseTooLarge == true }
+            val sudo = status == 403 && jsonObject(body)?.let { stringMember(it, "error") } == SUDO_REQUIRED
+            return mapped(status, method, headers, message, description, sudo, requestId, stored).also { it.responseTooLarge = refusal?.responseTooLarge == true }
         }
 
         /**
@@ -259,11 +276,13 @@ sealed class HeyException(
          * hint, as any body's `error` does, and the description — HEY's sentence for a person —
          * joins the message, after what the status says, so a caller showing the message shows it.
          */
-        private fun mapped(status: Int, method: Method, headers: Headers, message: String?, description: String?, requestId: String?, stored: ByteArray?): HeyException {
+        private fun mapped(status: Int, method: Method, headers: Headers, message: String?, description: String?, sudo: Boolean, requestId: String?, stored: ByteArray?): HeyException {
             fun said(default: String) = if (description == null) default else "$default: $description"
             return when (status) {
                 401 -> Auth(said("authentication required"), hint = message, requestId = requestId, body = stored)
-                403 -> if (method == Method.GET) {
+                403 -> if (sudo) {
+                    SudoRequired(requestId = requestId, body = stored)
+                } else if (method == Method.GET) {
                     Forbidden(said("access denied"), hint = message, requestId = requestId, body = stored)
                 } else {
                     Forbidden(said("Access denied: insufficient scope"), hint = message ?: "Re-authenticate with full scope", requestId = requestId, body = stored)
