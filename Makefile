@@ -16,7 +16,7 @@ smithy-validate:
 
 smithy-mapper:
 	@echo "==> Building smithy-bare-arrays mapper..."
-	@test -f spec/lib/com/basecamp/smithy-bare-arrays/1.1.0/smithy-bare-arrays-1.1.0.jar || \
+	@test -f spec/lib/com/basecamp/smithy-bare-arrays/1.2.0/smithy-bare-arrays-1.2.0.jar || \
 		{ echo "ERROR: Vendored JAR not found. Build with: ./kotlin/gradlew -p spec/smithy-bare-arrays test publish"; exit 1; }
 
 smithy-build: smithy-mapper

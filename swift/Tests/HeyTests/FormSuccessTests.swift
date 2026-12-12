@@ -39,15 +39,6 @@ private let formWrites: [FormWrite] = [
         name: "TimeTracks.deleteCategory", call: { try await $0.timeTracks.deleteCategory(categoryId: 31) }, successStatus: 303,
         success: "/calendar/time_tracks/categories"),
     FormWrite(
-        name: "World.updatePost", call: { try await $0.world.updatePost(token: "a1b2c3d4", subject: "Hello", content: "") }, successStatus: 303,
-        success: "/world/posts/a1b2c3d4", elsewhere: ["/world/posts/ffffffff"]),
-    FormWrite(
-        name: "World.deletePost", call: { try await $0.world.deletePost(token: "a1b2c3d4") }, successStatus: 303, success: "/world/lists/david",
-        elsewhere: ["/world/lists", "/world/posts/a1b2c3d4"]),
-    FormWrite(
-        name: "World.deletePost from a native app", call: { try await $0.world.deletePost(token: "a1b2c3d4") }, successStatus: 303,
-        success: "/recede_historical_location", elsewhere: ["/recede_historical_location/x", "/resume_historical_location"]),
-    FormWrite(
         name: "World.importSubscribers",
         call: { try await $0.world.importSubscribers(listEmailAddress: "david@example.com", filename: "subscribers.csv", csv: Data("email_address\n".utf8)) },
         successStatus: 303, success: "/world/lists/david@example.com/imports/12", elsewhere: ["/world/lists/david@example.com/imports/new"]),
@@ -284,15 +275,6 @@ final class FormSuccessTests: XCTestCase {
         for (location, matches) in cases {
             XCTAssertEqual(posts.matches(status: 303, location: location), matches, location)
         }
-        XCTAssertTrue(FormSuccess.redirectsToExactly("world", "posts", "{hex}").matches(status: 303, location: "/world/posts/%7Bhex%7D"), "a caller's value is never the wildcard")
-    }
-
-    func testACallersValueIsMatchedLiterally() {
-        for token in ["*", "#"] {
-            let exact = FormSuccess.redirectsToExactly("world", "posts", token)
-            XCTAssertFalse(exact.matches(status: 303, location: "/world/posts/a1b2c3d4"), token)
-            XCTAssertTrue(exact.matches(status: 303, location: "/world/posts/\(percentEncodeComponent(token))"), token)
-        }
     }
 
     /// The public form transport hands back any 302 or 303, so a convenience built on it would take
@@ -319,7 +301,7 @@ final class FormSuccessTests: XCTestCase {
                 XCTFail("\(file.lastPathComponent) sends a form through \(raw), which declares no success; use submitsForm or client.form(_:_:success:)")
             }
         }
-        XCTAssertGreaterThan(forms, 12, "the scan found the form conveniences")
+        XCTAssertGreaterThan(forms, 10, "the scan found the form conveniences")
     }
 }
 

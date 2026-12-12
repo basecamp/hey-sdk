@@ -190,6 +190,11 @@
     "path": "/topics/{topicId}/workflows/{workflowId}/stagings"
   },
   {
+    "method": "POST",
+    "operationId": "CreateWorldPostPin",
+    "path": "/world/posts/{postToken}/pins.json"
+  },
+  {
     "method": "DELETE",
     "operationId": "DeleteAllDrafts",
     "path": "/entries/drafts/all.json"
@@ -318,6 +323,16 @@
     "method": "DELETE",
     "operationId": "DeleteWorkflowStaging",
     "path": "/topics/{topicId}/workflows/{workflowId}/stagings"
+  },
+  {
+    "method": "DELETE",
+    "operationId": "DeleteWorldPost",
+    "path": "/world/posts/{postToken}"
+  },
+  {
+    "method": "DELETE",
+    "operationId": "DeleteWorldPostPin",
+    "path": "/world/posts/{postToken}/pins.json"
   },
   {
     "method": "DELETE",
@@ -595,6 +610,21 @@
     "path": "/workflows/{workflowId}/stages/{stageId}"
   },
   {
+    "method": "GET",
+    "operationId": "GetWorldList",
+    "path": "/world/lists/{listId}"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetWorldPost",
+    "path": "/world/posts/{postToken}"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetWorldPostEdit",
+    "path": "/world/posts/{postToken}/edit.json"
+  },
+  {
     "method": "DELETE",
     "operationId": "HideContact",
     "path": "/contacts/{contactId}"
@@ -733,6 +763,11 @@
     "method": "GET",
     "operationId": "ListWorkflows",
     "path": "/workflows"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListWorldLists",
+    "path": "/world/lists.json"
   },
   {
     "method": "POST",
@@ -1058,5 +1093,10 @@
     "method": "PATCH",
     "operationId": "UpdateWorkflowStage",
     "path": "/workflows/{workflowId}/stages/{stageId}"
+  },
+  {
+    "method": "PATCH",
+    "operationId": "UpdateWorldPost",
+    "path": "/world/posts/{postToken}"
   }
 ]

@@ -132,3 +132,7 @@ val HeyClient.topics: com.basecamp.hey.services.TopicsService
 /** Workflows operations. */
 val HeyClient.workflows: com.basecamp.hey.services.WorkflowsService
     get() = service("Workflows") { com.basecamp.hey.services.WorkflowsService(this) }
+
+/** World operations. */
+val HeyClient.world: com.basecamp.hey.services.WorldService
+    get() = service("World") { com.basecamp.hey.services.WorldService(this) }

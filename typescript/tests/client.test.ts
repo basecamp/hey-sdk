@@ -884,6 +884,7 @@ describe("HEY transport", () => {
         422,
       ),
       json({ error: "Subject can't be blank" }, 422),
+      json({ errors: { subject: ["is too long", "is reserved"], content: ["can't be blank"] } }, 422),
       json({ errors: "wrong", message: "Invalid" }, 422),
       json({ errors: [{ field: 7, message: "is invalid" }], message: "Invalid" }, 422),
       json({ errors: ["Email address is taken"] }, 409),
@@ -915,6 +916,14 @@ describe("HEY transport", () => {
     await expect(c.listBoxes()).rejects.toMatchObject({
       message: "Subject can't be blank",
       fieldErrors: [{ message: "Subject can't be blank" }],
+    });
+    await expect(c.listBoxes()).rejects.toMatchObject({
+      message: "content: can't be blank; subject: is too long; subject: is reserved",
+      fieldErrors: [
+        { field: "content", message: "can't be blank" },
+        { field: "subject", message: "is too long" },
+        { field: "subject", message: "is reserved" },
+      ],
     });
     await expect(c.listBoxes()).rejects.toMatchObject({
       message: "Invalid",

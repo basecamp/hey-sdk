@@ -121,8 +121,14 @@ func TestValidation_ReadsEveryShapeOfReason(t *testing.T) {
 			reasons: []FieldError{{Message: "Subject can't be blank"}},
 		},
 		{
-			name:    "an errors member that is not a list",
-			body:    `{"errors":{"subject":["is too long"]},"message":"Invalid message"}`,
+			name:    "an errors map of field to messages",
+			body:    `{"errors":{"subject":["is too long","is reserved"],"content":["can't be blank"]},"message":"Invalid message"}`,
+			message: "content: can't be blank; subject: is too long; subject: is reserved",
+			reasons: []FieldError{{Field: "content", Message: "can't be blank"}, {Field: "subject", Message: "is too long"}, {Field: "subject", Message: "is reserved"}},
+		},
+		{
+			name:    "an errors member that is neither a list nor a map of messages",
+			body:    `{"errors":{"subject":"is too long"},"message":"Invalid message"}`,
 			message: "Invalid message",
 			reasons: []FieldError{{Message: "Invalid message"}},
 		},

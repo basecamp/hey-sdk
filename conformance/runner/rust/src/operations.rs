@@ -10,7 +10,7 @@ use hey_sdk::services::{
 };
 use hey_sdk::services::{
     boxes, calendars, clearances, collections, contacts, entries, folders, journal, postings,
-    search, stickies, time_tracks, topics,
+    search, stickies, time_tracks, topics, world,
 };
 use hey_sdk::{Client, Config, Date, Error, Page, SensitiveString, TokenProvider, models};
 use serde::Serialize;
@@ -628,6 +628,60 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                     },
                 )
                 .await?;
+            Ok(Outcome::Unit)
+        }
+        "ListWorldLists" => json(client.world().list_lists().await?),
+        "GetWorldList" => {
+            let params = world::GetWorldListParams {
+                page: gated_string_param(query, "page"),
+            };
+            page(
+                client,
+                client
+                    .world()
+                    .get_list(&string_param(path, "listId"), &params)
+                    .await?,
+                follow,
+            )
+            .await
+        }
+        "GetWorldPost" => json(
+            client
+                .world()
+                .get_post(&string_param(path, "postToken"))
+                .await?,
+        ),
+        "GetWorldPostEdit" => json(
+            client
+                .world()
+                .get_post_edit(&string_param(path, "postToken"))
+                .await?,
+        ),
+        "UpdateWorldPost" => {
+            client
+                .world()
+                .update_post(
+                    &string_param(path, "postToken"),
+                    &models::UpdateWorldPostRequestContent {
+                        world_post: models::WorldPostParams {
+                            subject: Some(string_param(body, "subject")),
+                            content: None,
+                        },
+                    },
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "DeleteWorldPost" => {
+            client.world().delete_post(&string_param(path, "postToken")).await?;
+            Ok(Outcome::Unit)
+        }
+        "CreateWorldPostPin" => {
+            client.world().pin_post(&string_param(path, "postToken")).await?;
+            Ok(Outcome::Unit)
+        }
+        "DeleteWorldPostPin" => {
+            client.world().unpin_post(&string_param(path, "postToken")).await?;
             Ok(Outcome::Unit)
         }
         "DeleteSnippet" => {
@@ -1567,24 +1621,6 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
                     int64_param(path, "categoryId"),
                     &string_param(body, "title"),
                 )
-                .await?;
-            Ok(Outcome::Unit)
-        }
-        "UpdateWorldPost" => {
-            client
-                .world()
-                .update_post(
-                    &string_param(body, "token"),
-                    &string_param(body, "subject"),
-                    &string_param(body, "content"),
-                )
-                .await?;
-            Ok(Outcome::Unit)
-        }
-        "DeleteWorldPost" => {
-            client
-                .world()
-                .delete_post(&string_param(body, "token"))
                 .await?;
             Ok(Outcome::Unit)
         }

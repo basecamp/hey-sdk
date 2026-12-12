@@ -43,8 +43,8 @@ func answersDocument() formSuccess {
 // for a positive integer, and a "{hex}" segment for lowercase hexadecimal digits (a World
 // post's token). Only the path is compared: the origin is not, and neither is the
 // query string, so a native app's notice parameters still match. A trailing slash is ignored.
-// A template holds only the SDK's own text and integer ids; a value the caller supplied goes
-// through redirectsToExactly, so it is never read as a wildcard.
+// A template holds only the SDK's own text and integer ids, never a value the caller supplied,
+// so nothing the caller passes is read as a wildcard.
 func redirectsTo(paths ...string) formSuccess {
 	destinations := make([][]pathSegment, len(paths))
 	for i, path := range paths {
@@ -53,16 +53,6 @@ func redirectsTo(paths ...string) formSuccess {
 		}
 	}
 	return formSuccess{destinations: destinations}
-}
-
-// redirectsToExactly is the formSuccess of a write HEY answers with a 302 or 303 to the one
-// path whose segments are segments, each matched literally.
-func redirectsToExactly(segments ...string) formSuccess {
-	destination := make([]pathSegment, len(segments))
-	for i, text := range segments {
-		destination[i] = pathSegment{text: text, literal: true}
-	}
-	return formSuccess{destinations: [][]pathSegment{destination}}
 }
 
 func pathSegments(path string) []string {

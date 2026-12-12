@@ -3419,6 +3419,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/world/lists.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The person's HEY World lists, each with how many posts and confirmed subscribers it has. */
+        get: operations["ListWorldLists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/world/lists/{listId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description One HEY World list: the author, the pinned posts, then a page of the rest, newest first. The
+         *     list is named by its author's address, dot and all, so the path takes no `.json`: the JSON
+         *     comes from the Accept header, and the next page from the Link header.
+         */
+        get: operations["GetWorldList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/world/posts/{postToken}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A post of the person's, with its content as HEY World shows it. */
+        get: operations["GetWorldPost"];
+        put?: never;
+        post?: never;
+        /** @description Delete a post from HEY World. Returns no content. */
+        delete: operations["DeleteWorldPost"];
+        options?: never;
+        head?: never;
+        /**
+         * @description Change a post's subject or content and read it back. HEY World shows the change within a
+         *     minute. A refusal is a 422 with the reasons by field.
+         */
+        patch: operations["UpdateWorldPost"];
+        trace?: never;
+    };
+    "/world/posts/{postToken}/edit.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A post's subject and content as its editor takes them, for UpdateWorldPost. */
+        get: operations["GetWorldPostEdit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/world/posts/{postToken}/pins.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Pin a post to the top of its list on HEY World. Returns no content. */
+        post: operations["CreateWorldPostPin"];
+        /** @description Unpin a post on HEY World. Returns no content. */
+        delete: operations["DeleteWorldPostPin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4692,6 +4787,9 @@ export interface components {
         GetTrashTopicsResponseContent: components["schemas"]["TopicListResponse"];
         GetWorkflowResponseContent: components["schemas"]["Workflow"];
         GetWorkflowStageResponseContent: components["schemas"]["WorkflowStageDetail"];
+        GetWorldListResponseContent: components["schemas"]["WorldListPage"];
+        GetWorldPostEditResponseContent: components["schemas"]["WorldPostEditResponse"];
+        GetWorldPostResponseContent: components["schemas"]["WorldPostResponse"];
         /**
          * @description What was asked for is no longer there to have, e.g. an export past its expiry:
          *     {"error": "expired"}.
@@ -4804,6 +4902,7 @@ export interface components {
         ListTimeTracksResponseContent: components["schemas"]["TrackedTime"];
         ListTopicWorkflowsResponseContent: components["schemas"]["TopicWorkflow"][];
         ListWorkflowsResponseContent: components["schemas"]["Workflow"][];
+        ListWorldListsResponseContent: components["schemas"]["WorldListsResponse"];
         MarkPostingsRequestContent: {
             posting_ids: (number | bigint)[];
         };
@@ -5918,6 +6017,10 @@ export interface components {
         UpdateWorkflowStageRequestContent: {
             workflow_stage: components["schemas"]["WorkflowStageParams"];
         };
+        UpdateWorldPostRequestContent: {
+            world_post: components["schemas"]["WorldPostParams"];
+        };
+        UpdateWorldPostResponseContent: components["schemas"]["WorldPostResponse"];
         /** @description UpdatesChannel — streaming channel for a box */
         UpdatesChannel: {
             signed_stream_name?: string;
@@ -5992,6 +6095,124 @@ export interface components {
         WorkflowStagingPayload: {
             /** Format: int64 */
             workflow_stage_id: number | bigint;
+        };
+        /** @description A person HEY doesn't let publish on HEY World: 403 {"error": "ineligible"}. */
+        WorldIneligibleErrorResponseContent: {
+            error?: string;
+        };
+        WorldListDetail: {
+            email_address: string;
+            name?: string;
+            avatar_url?: string;
+            url: string;
+            /** @description The author's bio, as editor HTML, or null. */
+            bio?: string | null;
+            /** Format: int64 */
+            user_id: number | bigint;
+            /** Format: int64 */
+            subscribers_count: number | bigint;
+        };
+        WorldListPage: {
+            list: components["schemas"]["WorldListDetail"];
+            /** @description The pinned posts, on every page. */
+            pinned: components["schemas"]["WorldPostRow"][];
+            /** @description A page of the posts that aren't pinned, newest first. */
+            posts: components["schemas"]["WorldPostRow"][];
+        };
+        /** @description A HEY World list: its author, the public page it's published at, and its counts. */
+        WorldListSummary: {
+            email_address: string;
+            name?: string;
+            avatar_url?: string;
+            /** @description The list's public page on HEY World. */
+            url: string;
+            /** Format: int64 */
+            posts_count: number | bigint;
+            /** Format: int64 */
+            subscribers_count: number | bigint;
+        };
+        WorldListsResponse: {
+            lists: components["schemas"]["WorldListSummary"][];
+        };
+        WorldPost: {
+            /** Format: int64 */
+            id: number | bigint;
+            token: string;
+            /** @description Null on a few old posts. */
+            subject?: string | null;
+            summary?: string;
+            /** @description The post as HEY World shows it, as HTML. */
+            content?: string;
+            list_email_address: string;
+            /** @description Whether it was emailed to the list's subscribers. */
+            delivered: boolean;
+            /** @description Whether it can still be emailed to them. */
+            deliverable: boolean;
+            /**
+             * Format: date-time
+             * @description When it was pinned, or null.
+             */
+            pinned_at?: string | null;
+            /** @description The post's public page on HEY World. */
+            url: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            updated_at: string;
+        };
+        WorldPostEdit: {
+            /** Format: int64 */
+            id: number | bigint;
+            token: string;
+            subject?: string;
+            /** @description The content as editor HTML, or null when the post has none. */
+            content?: string | null;
+            list_email_address: string;
+        };
+        WorldPostEditResponse: {
+            post: components["schemas"]["WorldPostEdit"];
+        };
+        WorldPostFieldErrors: {
+            [key: string]: string[];
+        };
+        /** @description A post HEY refused to save: 422 {"errors": {"subject": ["..."]}}, the reasons by field. */
+        WorldPostInvalidErrorResponseContent: {
+            errors?: components["schemas"]["WorldPostFieldErrors"];
+        };
+        WorldPostParams: {
+            subject?: string;
+            /** @description The content as editor HTML. */
+            content?: string;
+        };
+        WorldPostResponse: {
+            post: components["schemas"]["WorldPost"];
+        };
+        /** @description A post as its list shows it. */
+        WorldPostRow: {
+            /** Format: int64 */
+            id: number | bigint;
+            token: string;
+            subject?: string;
+            summary?: string;
+            delivered: boolean;
+            /**
+             * Format: date-time
+             * @description When it was pinned, or null.
+             */
+            pinned_at?: string | null;
+            /** @description The post's public page on HEY World. */
+            url: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            created_at: string;
         };
     };
     responses: never;
@@ -18701,6 +18922,487 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description ClearWorkflowStage 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    ListWorldLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListWorldLists 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListWorldListsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description WorldIneligibleError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldIneligibleErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetWorldList: {
+        parameters: {
+            query?: {
+                page?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The list's author's email address. */
+                listId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetWorldList 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetWorldListResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description WorldIneligibleError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldIneligibleErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetWorldPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postToken: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetWorldPost 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetWorldPostResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeleteWorldPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postToken: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteWorldPost 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    UpdateWorldPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postToken: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorldPostRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateWorldPost 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateWorldPostResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description WorldPostInvalidError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldPostInvalidErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetWorldPostEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postToken: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetWorldPostEdit 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetWorldPostEditResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateWorldPostPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postToken: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CreateWorldPostPin 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DeleteWorldPostPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postToken: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DeleteWorldPostPin 204 response */
             204: {
                 headers: {
                     [name: string]: unknown;

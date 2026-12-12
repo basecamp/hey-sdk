@@ -7,12 +7,15 @@ import (
 	"mime/multipart"
 	"net/url"
 	"strings"
+
+	"github.com/basecamp/hey-sdk/go/pkg/generated"
 )
 
 // WorldService handles HEY World — the blog you write by sending an email.
 //
-// None of it is JSON: posts are created by emailing world@hey.com, edits redirect, and the
-// subscriber list is a CSV stream.
+// A post is created by emailing world@hey.com, and the subscriber list is a CSV stream; the
+// lists and posts are read, edited, deleted and pinned in JSON. A person HEY doesn't let
+// publish gets a forbidden error from the lists.
 type WorldService struct {
 	client *Client
 }
@@ -60,10 +63,8 @@ func (s *WorldService) Publish(ctx context.Context, subject, content string) (to
 	return token, err
 }
 
-// Update edits a published post. Empty fields are left alone. HEY answers it with a redirect to
-// the post, /world/posts/{token}, which is the success. Any other redirect or 2xx, including a redirect
-// anywhere else (HEY's account guards send a write to an account page before it runs), is an
-// API error carrying the status and request id, and is not followed.
+// Update edits a published post. An empty subject or content is left as it was. HEY World
+// shows the change to anyone, so the edit is never sent twice.
 func (s *WorldService) Update(ctx context.Context, token, subject, content string) error {
 	op := OperationInfo{
 		Service: "World", Operation: "UpdateWorldPost",
@@ -71,25 +72,16 @@ func (s *WorldService) Update(ctx context.Context, token, subject, content strin
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		values := url.Values{}
-		if subject != "" {
-			values.Set("world_post[subject]", subject)
+		body := generated.UpdateWorldPostJSONRequestBody{WorldPost: generated.WorldPostParams{Subject: subject, Content: content}}
+		resp, err := s.client.genClient().UpdateWorldPostWithResponse(ctx, token, body)
+		if err != nil {
+			return err
 		}
-		if content != "" {
-			values.Set("world_post[content]", content)
-		}
-
-		_, err := s.client.submitForm(ctx, "PATCH", "/world/posts/"+url.PathEscape(token), values, redirectsToExactly("world", "posts", token))
-		return err
+		return CheckResponse(resp.HTTPResponse)
 	})
 }
 
-// Delete takes a post off HEY World. HEY answers it with a redirect to the post's list,
-// /world/lists/{list}; any list counts, since the token alone does not say which one the post
-// was on. A client whose User-Agent is one of HEY's native apps is sent to
-// /recede_historical_location instead, which counts too. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards send a
-// write to an account page before it runs), is an API error carrying the status and request
-// id, and is not followed.
+// Delete takes a post off HEY World.
 func (s *WorldService) Delete(ctx context.Context, token string) error {
 	op := OperationInfo{
 		Service: "World", Operation: "DeleteWorldPost",
@@ -97,8 +89,134 @@ func (s *WorldService) Delete(ctx context.Context, token string) error {
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		_, err := s.client.submitForm(ctx, "DELETE", "/world/posts/"+url.PathEscape(token), nil, redirectsTo("/world/lists/*", "/recede_historical_location"))
-		return err
+		resp, err := s.client.genClient().DeleteWorldPostWithResponse(ctx, token)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
+// WorldListPage is a page of a HEY World list: the list, its pinned posts, a page of the rest,
+// and the page after it, empty on the last.
+type WorldListPage struct {
+	List     generated.WorldListDetail `json:"list"`
+	Pinned   []generated.WorldPostRow  `json:"pinned"`
+	Posts    []generated.WorldPostRow  `json:"posts"`
+	NextPage string                    `json:"next_page"`
+}
+
+// Lists returns the person's HEY World lists.
+func (s *WorldService) Lists(ctx context.Context) (result []generated.WorldListSummary, err error) {
+	op := OperationInfo{Service: "World", Operation: "ListWorldLists", ResourceType: "world_list"}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().ListWorldListsWithResponse(ctx)
+		if err != nil {
+			return err
+		}
+		if err := CheckResponse(resp.HTTPResponse); err != nil {
+			return err
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the lists", resp.StatusCode()))
+		}
+		result = resp.JSON200.Lists
+		return nil
+	})
+	return result, err
+}
+
+// List returns one page of a HEY World list, named by its author's address. An empty page
+// argument reads the first page.
+func (s *WorldService) List(ctx context.Context, listID, page string) (result *WorldListPage, err error) {
+	op := OperationInfo{Service: "World", Operation: "GetWorldList", ResourceType: "world_list"}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		params := &generated.GetWorldListParams{}
+		if page != "" {
+			params.Page = &page
+		}
+		resp, err := s.client.genClient().GetWorldListWithResponse(ctx, listID, params)
+		if err != nil {
+			return err
+		}
+		if err := CheckResponse(resp.HTTPResponse); err != nil {
+			return err
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the list", resp.StatusCode()))
+		}
+		result = &WorldListPage{
+			List:     resp.JSON200.List,
+			Pinned:   resp.JSON200.Pinned,
+			Posts:    resp.JSON200.Posts,
+			NextPage: gearedPageFromLink(resp.HTTPResponse.Header.Get("Link")),
+		}
+		return nil
+	})
+	return result, err
+}
+
+// Post returns one of the person's posts, with its content as HEY World shows it.
+func (s *WorldService) Post(ctx context.Context, token string) (result *generated.WorldPost, err error) {
+	op := OperationInfo{Service: "World", Operation: "GetWorldPost", ResourceType: "world_post"}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().GetWorldPostWithResponse(ctx, token)
+		if err != nil {
+			return err
+		}
+		if err := CheckResponse(resp.HTTPResponse); err != nil {
+			return err
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the post", resp.StatusCode()))
+		}
+		result = &resp.JSON200.Post
+		return nil
+	})
+	return result, err
+}
+
+// PostForEditing returns a post's subject and content as its editor takes them.
+func (s *WorldService) PostForEditing(ctx context.Context, token string) (result *generated.WorldPostEdit, err error) {
+	op := OperationInfo{Service: "World", Operation: "GetWorldPostEdit", ResourceType: "world_post"}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().GetWorldPostEditWithResponse(ctx, token)
+		if err != nil {
+			return err
+		}
+		if err := CheckResponse(resp.HTTPResponse); err != nil {
+			return err
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the post", resp.StatusCode()))
+		}
+		result = &resp.JSON200.Post
+		return nil
+	})
+	return result, err
+}
+
+// PinPost pins a post to the top of its list on HEY World.
+func (s *WorldService) PinPost(ctx context.Context, token string) error {
+	op := OperationInfo{Service: "World", Operation: "CreateWorldPostPin", ResourceType: "world_post", IsMutation: true}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().CreateWorldPostPinWithResponse(ctx, token)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
+// UnpinPost unpins a post on HEY World.
+func (s *WorldService) UnpinPost(ctx context.Context, token string) error {
+	op := OperationInfo{Service: "World", Operation: "DeleteWorldPostPin", ResourceType: "world_post", IsMutation: true}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().DeleteWorldPostPinWithResponse(ctx, token)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
 	})
 }
 

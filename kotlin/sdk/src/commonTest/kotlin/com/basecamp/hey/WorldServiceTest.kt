@@ -1,14 +1,16 @@
 package com.basecamp.hey
 
+import com.basecamp.hey.generated.world
 import com.basecamp.hey.services.WORLD_ADDRESS
 import com.basecamp.hey.services.importFilename
 import com.basecamp.hey.services.subscriberImportBody
-import com.basecamp.hey.services.world
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+
+private const val POST = """{"post":{"id":42,"token":"a1b2c3d4","subject":"On writing even less","summary":"Less","content":"<p>Less</p>","list_email_address":"david@example.com","delivered":false,"deliverable":true,"pinned_at":null,"url":"https://world.hey.com/david/less-a1b2c3d4","created_at":"2026-12-01T10:00:00Z","updated_at":"2026-12-11T10:00:00Z"}}"""
 
 class WorldServiceTest {
     private val csv = "email_address\njane.dawson@example.com\n"
@@ -59,27 +61,36 @@ class WorldServiceTest {
     }
 
     @Test
-    fun anEditLeavesOutWhatItWasNotGiven() = runTest {
-        val hey = mockHey(status(302, headers = mapOf("Location" to "/world/posts/a1b2c3d4")))
+    fun anEditSendsJsonAndLeavesOutWhatItWasNotGiven() = runTest {
+        val hey = mockHey(ok(POST))
         val log = OperationLog()
         hey.client { hooks = log }.world.updatePost("a1b2c3d4", "On writing even less", "")
         val request = hey.requests.single()
         assertEquals("PATCH", request.method)
-        assertEquals("/world/posts/a1b2c3d4", request.path)
-        assertEquals(listOf("world_post[subject]" to "On writing even less"), formPairs(request.body))
+        assertEquals("/world/posts/a1b2c3d4.json", request.path)
+        assertEquals("""{"world_post":{"subject":"On writing even less"}}""", request.body)
         assertEquals(listOf("World.UpdateWorldPost:world_post:true:null"), log.started)
     }
 
     @Test
-    fun deletingAPostNamesItByItsToken() = runTest {
-        val hey = mockHey(status(303, headers = mapOf("Location" to "/world/lists/david@example.com")))
-        val log = OperationLog()
-        hey.client { hooks = log }.world.deletePost("a1b2c3d4")
-        val request = hey.requests.single()
-        assertEquals("DELETE", request.method)
-        assertEquals("/world/posts/a1b2c3d4", request.path)
-        assertEquals("", request.body)
-        assertEquals(listOf("World.DeleteWorldPost:world_post:true:null"), log.started)
+    fun deletingAndPinningAPostNameItByItsToken() = runTest {
+        val hey = mockHey(status(204), status(204), status(204))
+        val world = hey.client().world
+        world.pinPost("a1b2c3d4")
+        world.unpinPost("a1b2c3d4")
+        world.deletePost("a1b2c3d4")
+        assertEquals(
+            listOf("POST /world/posts/a1b2c3d4/pins.json", "DELETE /world/posts/a1b2c3d4/pins.json", "DELETE /world/posts/a1b2c3d4.json"),
+            hey.requests.map { "${it.method} ${it.path}" },
+        )
+    }
+
+    @Test
+    fun aPostIsReadWithItsContent() = runTest {
+        val hey = mockHey(ok(POST))
+        val post = hey.client().world.getPost("a1b2c3d4").post
+        assertEquals("a1b2c3d4", post.token)
+        assertEquals("/world/posts/a1b2c3d4.json", hey.requests.single().path)
     }
 
     @Test

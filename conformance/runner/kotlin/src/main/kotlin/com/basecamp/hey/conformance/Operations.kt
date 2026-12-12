@@ -6,25 +6,15 @@ import com.basecamp.hey.HeyException
 import com.basecamp.hey.Page
 import com.basecamp.hey.SensitiveString
 import com.basecamp.hey.TokenProvider
+import com.basecamp.hey.generated.*
 import com.basecamp.hey.generated.models.AddPostingsToBoxGroupRequestContent
-import com.basecamp.hey.generated.models.UpdateSnippetRequestContent
-import com.basecamp.hey.generated.models.OptionalSnippetParams
-import com.basecamp.hey.generated.models.CreateCollectionRequestContent
-import com.basecamp.hey.generated.models.CollectionParams
-import com.basecamp.hey.generated.models.SnippetParams
-import com.basecamp.hey.generated.models.CreateSnippetRequestContent
-import com.basecamp.hey.generated.models.CreateClipRequestContent
-import com.basecamp.hey.generated.models.ClipParams
 import com.basecamp.hey.generated.models.BulkReplyMessagePayload
 import com.basecamp.hey.generated.models.BulkReplyRequestContent
-import com.basecamp.hey.generated.models.CreateWorkflowStageRequestContent
-import com.basecamp.hey.generated.models.CreateWorkflowStagingRequestContent
-import com.basecamp.hey.generated.models.UpdateWorkflowRequestContent
-import com.basecamp.hey.generated.models.UpdateWorkflowStageRequestContent
-import com.basecamp.hey.generated.models.WorkflowParams
-import com.basecamp.hey.generated.models.WorkflowStageParams
 import com.basecamp.hey.generated.models.BulkUpdateClearancesRequestContent
+import com.basecamp.hey.generated.models.CalendarEventReply
 import com.basecamp.hey.generated.models.CalendarTodoPayload
+import com.basecamp.hey.generated.models.ClipParams
+import com.basecamp.hey.generated.models.CollectionParams
 import com.basecamp.hey.generated.models.CollectionPayload
 import com.basecamp.hey.generated.models.ContactAvatarPayload
 import com.basecamp.hey.generated.models.ContactAvatarRequestContent
@@ -35,13 +25,15 @@ import com.basecamp.hey.generated.models.ContactRequestContent
 import com.basecamp.hey.generated.models.CreateBoxDesignationRequestContent
 import com.basecamp.hey.generated.models.CreateBoxGroupRequestContent
 import com.basecamp.hey.generated.models.CreateCalendarTodoRequestContent
+import com.basecamp.hey.generated.models.CreateClipRequestContent
+import com.basecamp.hey.generated.models.CreateCollectionRequestContent
 import com.basecamp.hey.generated.models.CreateContactRequestContent
 import com.basecamp.hey.generated.models.CreateDirectUploadRequestContent
 import com.basecamp.hey.generated.models.CreateFolderForPostingsRequestContent
 import com.basecamp.hey.generated.models.CreateFolderRequestContent
 import com.basecamp.hey.generated.models.CreateMessageRequestContent
 import com.basecamp.hey.generated.models.CreateReplyRequestContent
-import com.basecamp.hey.generated.models.CreateTokenRequestContent
+import com.basecamp.hey.generated.models.CreateSnippetRequestContent
 import com.basecamp.hey.generated.models.CreateSudoSessionRequestContent
 import com.basecamp.hey.generated.models.CreateAccountDeletionRequestContent
 import com.basecamp.hey.generated.models.CreateAccountExportRequestContent
@@ -50,7 +42,10 @@ import com.basecamp.hey.generated.models.CreateDevicePayload
 import com.basecamp.hey.generated.models.CreateDeviceRequestContent
 import com.basecamp.hey.generated.models.UpdateDevicePayload
 import com.basecamp.hey.generated.models.UpdateDeviceRequestContent
+import com.basecamp.hey.generated.models.CreateTokenRequestContent
 import com.basecamp.hey.generated.models.CreateTopicCommentRequestContent
+import com.basecamp.hey.generated.models.CreateWorkflowStageRequestContent
+import com.basecamp.hey.generated.models.CreateWorkflowStagingRequestContent
 import com.basecamp.hey.generated.models.DirectUploadBlob
 import com.basecamp.hey.generated.models.FilePostingsRequestContent
 import com.basecamp.hey.generated.models.FolderParams
@@ -60,60 +55,68 @@ import com.basecamp.hey.generated.models.HabitRequestContent
 import com.basecamp.hey.generated.models.JournalEntryPayload
 import com.basecamp.hey.generated.models.MarkPostingsRequestContent
 import com.basecamp.hey.generated.models.MessagePayload
+import com.basecamp.hey.generated.models.MovePostingsRequestContent
 import com.basecamp.hey.generated.models.MoveStickyRequestContent
 import com.basecamp.hey.generated.models.MoveTopicRequestContent
 import com.basecamp.hey.generated.models.MoveWorkflowStagingRequestContent
-import com.basecamp.hey.generated.models.MovePostingsRequestContent
+import com.basecamp.hey.generated.models.OptionalSnippetParams
+import com.basecamp.hey.generated.models.RenameTopicRequestContent
 import com.basecamp.hey.generated.models.ReplyMessagePayload
 import com.basecamp.hey.generated.models.ReplyToCalendarEventRequestContent
+import com.basecamp.hey.generated.models.RevokeTokenRequestContent
 import com.basecamp.hey.generated.models.SchedulePostingsBubbleUpRequestContent
+import com.basecamp.hey.generated.models.SnippetParams
 import com.basecamp.hey.generated.models.StickyPayload
 import com.basecamp.hey.generated.models.StickyRequestContent
 import com.basecamp.hey.generated.models.TimeTrackRequestContent
 import com.basecamp.hey.generated.models.TopicCommentPayload
+import com.basecamp.hey.generated.models.TopicNamePayload
 import com.basecamp.hey.generated.models.TrashPostingsRequestContent
 import com.basecamp.hey.generated.models.UpdateClearanceRequestContent
-import com.basecamp.hey.generated.models.RenameTopicRequestContent
-import com.basecamp.hey.generated.models.CalendarEventReply
-import com.basecamp.hey.generated.models.RevokeTokenRequestContent
-import com.basecamp.hey.generated.models.TopicNamePayload
 import com.basecamp.hey.generated.models.UpdateCollectionRequestContent
 import com.basecamp.hey.generated.models.UpdateContactClearanceRequestContent
 import com.basecamp.hey.generated.models.UpdateJournalEntryRequestContent
 import com.basecamp.hey.generated.models.UpdateMyClearanceRequestContent
+import com.basecamp.hey.generated.models.UpdateSnippetRequestContent
 import com.basecamp.hey.generated.models.UpdateTimeTrackPayload
 import com.basecamp.hey.generated.models.UpdateTimeTrackRequestContent
+import com.basecamp.hey.generated.models.UpdateWorkflowRequestContent
+import com.basecamp.hey.generated.models.UpdateWorkflowStageRequestContent
+import com.basecamp.hey.generated.models.UpdateWorldPostRequestContent
+import com.basecamp.hey.generated.models.WorkflowParams
+import com.basecamp.hey.generated.models.WorkflowStageParams
 import com.basecamp.hey.generated.models.WorkflowStagingPayload
-import com.basecamp.hey.generated.*
-import com.basecamp.hey.nextPage
+import com.basecamp.hey.generated.models.WorldPostParams
 import com.basecamp.hey.generated.services.AdvancedSearchOptions
+import com.basecamp.hey.generated.services.GetBoxPostingChangesOptions
+import com.basecamp.hey.generated.services.GetBundleUnseenPostingsOptions
+import com.basecamp.hey.generated.services.GetCalendarRecordingsOptions
+import com.basecamp.hey.generated.services.GetCollectionOptions
+import com.basecamp.hey.generated.services.GetWorldListOptions
+import com.basecamp.hey.generated.services.GetContactOptions
+import com.basecamp.hey.generated.services.GetTopicNettingsOptions
+import com.basecamp.hey.generated.services.ListAddressableContactsOptions
+import com.basecamp.hey.generated.services.ListStickiesOptions
+import com.basecamp.hey.generated.services.TrashTopicOptions
+import com.basecamp.hey.generated.services.UnfilePostingsOptions
+import com.basecamp.hey.generated.world
+import com.basecamp.hey.nextPage
 import com.basecamp.hey.services.CalendarEventUpdate
 import com.basecamp.hey.services.DraftContent
 import com.basecamp.hey.services.MessageContent
-import com.basecamp.hey.generated.services.GetBoxPostingChangesOptions
-import com.basecamp.hey.generated.services.GetBundleUnseenPostingsOptions
-import com.basecamp.hey.generated.services.GetTopicNettingsOptions
-import com.basecamp.hey.generated.services.GetCalendarRecordingsOptions
-import com.basecamp.hey.generated.services.GetCollectionOptions
-import com.basecamp.hey.generated.services.GetContactOptions
-import com.basecamp.hey.generated.services.ListAddressableContactsOptions
-import com.basecamp.hey.generated.services.ListStickiesOptions
 import com.basecamp.hey.services.OccurrenceId
 import com.basecamp.hey.services.OccurrenceScope
 import com.basecamp.hey.services.ReplyContent
 import com.basecamp.hey.services.UpdateCalendarEventParams
-import com.basecamp.hey.services.world
-import com.basecamp.hey.generated.services.TrashTopicOptions
-import com.basecamp.hey.generated.services.UnfilePostingsOptions
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.serializer
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.serializer
 
 private const val CONFORMANCE_TOKEN = "conformance-test-token"
 private const val REFRESHED_TOKEN = "conformance-refreshed-token"
@@ -366,6 +369,26 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         )
         "UpdateSnippet" -> {
             client.snippets.update(path.int64("snippetId"), UpdateSnippetRequestContent(OptionalSnippetParams(name = body.string("name"))))
+            Outcome.Unit
+        }
+        "ListWorldLists" -> asJson(client.world.listLists())
+        "GetWorldList" -> page(client, client.world.getList(path.string("listId"), GetWorldListOptions(page = query.gatedString("page"))), follow)
+        "GetWorldPost" -> asJson(client.world.getPost(path.string("postToken")))
+        "GetWorldPostEdit" -> asJson(client.world.getPostEdit(path.string("postToken")))
+        "UpdateWorldPost" -> {
+            client.world.updatePost(path.string("postToken"), UpdateWorldPostRequestContent(WorldPostParams(subject = body.string("subject"))))
+            Outcome.Unit
+        }
+        "DeleteWorldPost" -> {
+            client.world.deletePost(path.string("postToken"))
+            Outcome.Unit
+        }
+        "CreateWorldPostPin" -> {
+            client.world.pinPost(path.string("postToken"))
+            Outcome.Unit
+        }
+        "DeleteWorldPostPin" -> {
+            client.world.unpinPost(path.string("postToken"))
             Outcome.Unit
         }
         "DeleteSnippet" -> {
@@ -814,14 +837,6 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
         }
         "UpdateTimeTrackCategory" -> {
             client.timeTracks.updateCategory(path.int64("categoryId"), body.string("title"))
-            Outcome.Unit
-        }
-        "UpdateWorldPost" -> {
-            client.world.updatePost(body.string("token"), body.string("subject"), body.string("content"))
-            Outcome.Unit
-        }
-        "DeleteWorldPost" -> {
-            client.world.deletePost(body.string("token"))
             Outcome.Unit
         }
         else -> unknown(case.operation)

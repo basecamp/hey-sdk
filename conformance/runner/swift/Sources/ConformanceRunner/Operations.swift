@@ -262,6 +262,25 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
         try await client.snippets.update(
             snippetId: path.int("snippetId"), body: UpdateSnippetRequestContent(snippet: OptionalSnippetParams(name: body.string("name"))))
         return .unit
+    case "ListWorldLists": return try asJSON(try await client.world.listLists())
+    case "GetWorldList":
+        return try await page(
+            client, try await client.world.getList(listId: path.string("listId"), options: GetWorldListOptions(page: query.gatedString("page"))), follow)
+    case "GetWorldPost": return try asJSON(try await client.world.getPost(postToken: path.string("postToken")))
+    case "GetWorldPostEdit": return try asJSON(try await client.world.getPostEdit(postToken: path.string("postToken")))
+    case "UpdateWorldPost":
+        _ = try await client.world.updatePost(
+            postToken: path.string("postToken"), body: UpdateWorldPostRequestContent(worldPost: WorldPostParams(subject: body.string("subject"))))
+        return .unit
+    case "DeleteWorldPost":
+        try await client.world.deletePost(postToken: path.string("postToken"))
+        return .unit
+    case "CreateWorldPostPin":
+        try await client.world.pinPost(postToken: path.string("postToken"))
+        return .unit
+    case "DeleteWorldPostPin":
+        try await client.world.unpinPost(postToken: path.string("postToken"))
+        return .unit
     case "DeleteSnippet":
         try await client.snippets.delete(snippetId: path.int("snippetId"))
         return .unit
@@ -687,12 +706,6 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
         return .unit
     case "UpdateTimeTrackCategory":
         try await client.timeTracks.updateCategory(categoryId: path.int("categoryId"), title: body.string("title"))
-        return .unit
-    case "UpdateWorldPost":
-        try await client.world.updatePost(token: body.string("token"), subject: body.string("subject"), content: body.string("content"))
-        return .unit
-    case "DeleteWorldPost":
-        try await client.world.deletePost(token: body.string("token"))
         return .unit
     default:
         throw unknown(testCase.operation)

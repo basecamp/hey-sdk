@@ -1832,6 +1832,69 @@
           "type": "int64"
         }
       }
+    },
+    {
+      "pattern": "/world/lists",
+      "resource": "World",
+      "operations": {
+        "GET": "ListWorldLists"
+      },
+      "params": {}
+    },
+    {
+      "pattern": "/world/lists/{listId}",
+      "resource": "World",
+      "operations": {
+        "GET": "GetWorldList"
+      },
+      "params": {
+        "listId": {
+          "role": "recording",
+          "type": "string"
+        }
+      }
+    },
+    {
+      "pattern": "/world/posts/{postToken}",
+      "resource": "World",
+      "operations": {
+        "DELETE": "DeleteWorldPost",
+        "GET": "GetWorldPost",
+        "PATCH": "UpdateWorldPost"
+      },
+      "params": {
+        "postToken": {
+          "role": "recording",
+          "type": "string"
+        }
+      }
+    },
+    {
+      "pattern": "/world/posts/{postToken}/edit",
+      "resource": "World",
+      "operations": {
+        "GET": "GetWorldPostEdit"
+      },
+      "params": {
+        "postToken": {
+          "role": "parent",
+          "type": "string"
+        }
+      }
+    },
+    {
+      "pattern": "/world/posts/{postToken}/pins",
+      "resource": "World",
+      "operations": {
+        "DELETE": "DeleteWorldPostPin",
+        "POST": "CreateWorldPostPin"
+      },
+      "params": {
+        "postToken": {
+          "role": "parent",
+          "type": "string"
+        }
+      }
     }
   ]
 }

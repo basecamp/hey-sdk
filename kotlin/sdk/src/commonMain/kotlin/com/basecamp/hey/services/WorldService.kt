@@ -6,6 +6,9 @@ import com.basecamp.hey.HeyException
 import com.basecamp.hey.Method
 import com.basecamp.hey.OperationInfo
 import com.basecamp.hey.encodePathSegment
+import com.basecamp.hey.generated.models.UpdateWorldPostRequestContent
+import com.basecamp.hey.generated.models.WorldPostParams
+import com.basecamp.hey.generated.services.WorldService as GeneratedWorldService
 import com.basecamp.hey.redirectSegments
 import com.basecamp.hey.submitForm
 import com.basecamp.hey.writeInfo
@@ -14,9 +17,6 @@ import kotlin.random.Random
 /** The recipient that turns a message into a HEY World post. */
 const val WORLD_ADDRESS: String = "world@hey.com"
 
-/** Where a published message lands, and what the token naming the post follows. */
-private const val POST_PATH = "/world/posts/"
-
 /** The part a subscriber import is read from. */
 private const val IMPORT_PART = "world_list_import[source]"
 
@@ -24,11 +24,11 @@ private const val IMPORT_PART = "world_list_import[source]"
 private const val DEFAULT_IMPORT_FILENAME = "subscribers.csv"
 
 /**
- * HEY World — the blog you write by sending an email. None of it is JSON: a post is created
- * by emailing [WORLD_ADDRESS], an edit answers a redirect, and the subscriber list is a CSV
- * stream. There is no generated counterpart, so this is the whole of the service.
+ * HEY World — the blog you write by sending an email. A post is created by emailing
+ * [WORLD_ADDRESS] and the subscriber list is a CSV stream; the lists and posts are read,
+ * edited, deleted and pinned in JSON through the generated surface this extends.
  */
-class WorldService(client: HeyClient) : BaseService(client) {
+class WorldService(client: HeyClient) : GeneratedWorldService(client) {
     /**
      * Writes a HEY World post by sending a message to [WORLD_ADDRESS], and answers the post's
      * token — the handle [updatePost] and [deletePost] take. HEY answers a publish with a
@@ -65,35 +65,16 @@ class WorldService(client: HeyClient) : BaseService(client) {
     }
 
     /**
-     * Edits a published post. An empty subject or body is left off the wire, and HEY leaves
-     * what a request does not name alone. HEY answers it with a redirect to the post,
-     * `/world/posts/{token}`, the token as sent, which is the success. Any other redirect or 2xx,
-     * including a redirect anywhere else (HEY's account guards send a write to an account
-     * page before it runs), is a [HeyException.Api] carrying the status and request id, and
-     * is not followed.
+     * Edits a published post. An empty subject or content is left off the wire, and so left as
+     * it was. The generated [updatePost] takes the same request as a body.
      */
     suspend fun updatePost(token: String, subject: String, content: String) {
-        val fields = mutableListOf<Pair<String, String>>()
-        if (subject.isNotEmpty()) fields += "world_post[subject]" to subject
-        if (content.isNotEmpty()) fields += "world_post[content]" to content
-        val operation = client.form(Method.PATCH, postPath(token))
-        operation.info(writeInfo("World", "UpdateWorldPost", "world_post"))
-        operation.form(fields)
-        client.submitForm(operation, FormSuccess.redirectsToExactly("world", "posts", token))
-    }
-
-    /**
-     * Takes a post off HEY World. HEY answers it with a redirect to the post's list,
-     * `/world/lists/{list}`; any list counts, since the token alone does not say which one the
-     * post was on. A client whose User-Agent is a HEY native app's is answered instead with
-     * turbo-rails' 303 to `/recede_historical_location`, which is the success too. Any other redirect or 2xx, including a redirect anywhere else (HEY's account guards
-     * send a write to an account page before it runs), is a [HeyException.Api] carrying the
-     * status and request id, and is not followed.
-     */
-    suspend fun deletePost(token: String) {
-        val operation = client.form(Method.DELETE, postPath(token))
-        operation.info(writeInfo("World", "DeleteWorldPost", "world_post"))
-        client.submitForm(operation, FormSuccess.redirectsTo("/world/lists/*", "/recede_historical_location"))
+        updatePost(
+            token,
+            UpdateWorldPostRequestContent(
+                worldPost = WorldPostParams(subject = subject.ifEmpty { null }, content = content.ifEmpty { null }),
+            ),
+        )
     }
 
     /**
@@ -131,11 +112,6 @@ class WorldService(client: HeyClient) : BaseService(client) {
     }
 }
 
-/** The HEY World service: publishing posts and keeping a list's subscribers. */
-val HeyClient.world: WorldService
-    get() = service("World") { WorldService(this) }
-
-private fun postPath(token: String): String = POST_PATH + encodePathSegment(token)
 
 /**
  * The CSV wrapped in the multipart form the import endpoint expects, and the content type

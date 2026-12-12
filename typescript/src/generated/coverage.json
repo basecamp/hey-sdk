@@ -39,6 +39,7 @@
     "CreateWorkflow",
     "CreateWorkflowStage",
     "CreateWorkflowStaging",
+    "CreateWorldPostPin",
     "DeleteAllDrafts",
     "DeleteBoxDesignation",
     "DeleteBoxGroup",
@@ -65,6 +66,8 @@
     "DeleteWorkflow",
     "DeleteWorkflowStage",
     "DeleteWorkflowStaging",
+    "DeleteWorldPost",
+    "DeleteWorldPostPin",
     "DestroyDevice",
     "DisableNotificationBell",
     "EmptySpam",
@@ -120,6 +123,9 @@
     "GetTrashTopics",
     "GetWorkflow",
     "GetWorkflowStage",
+    "GetWorldList",
+    "GetWorldPost",
+    "GetWorldPostEdit",
     "HideContact",
     "JoinSpamCorps",
     "LeaveSpamCorps",
@@ -148,6 +154,7 @@
     "ListTimeTracks",
     "ListTopicWorkflows",
     "ListWorkflows",
+    "ListWorldLists",
     "MarkBoxSeen",
     "MarkEntrySpam",
     "MarkPostingsSeen",
@@ -212,6 +219,7 @@
     "UpdateTimeTrack",
     "UpdateUndoSend",
     "UpdateWorkflow",
-    "UpdateWorkflowStage"
+    "UpdateWorkflowStage",
+    "UpdateWorldPost"
   ]
 }

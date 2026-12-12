@@ -22,6 +22,8 @@ import kotlin.time.Duration
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.yield
 import kotlin.concurrent.Volatile
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import kotlin.test.Test
@@ -536,7 +538,7 @@ class CredentialRefreshTest {
         val aIn = CompletableDeferred<Unit>()
         val bothOut = CompletableDeferred<Unit>()
         val renewed = CompletableDeferred<Unit>()
-        val lock = Any()
+        val lock = SynchronizedObject()
         var arrivals = 0
         val tokens = mutableListOf<String>()
         val engine = MockEngine { request ->
@@ -590,7 +592,7 @@ class CredentialRefreshTest {
         // both are out; the t0 one is answered 401, the t1 one 200. The engine answers by the
         // token, not by arrival: the two may reach it in either order.
         val bothOut = CompletableDeferred<Unit>()
-        val lock = Any()
+        val lock = SynchronizedObject()
         var arrivals = 0
         val tokens = mutableListOf<String>()
         val engine = MockEngine { request ->
@@ -688,7 +690,7 @@ class CredentialRefreshTest {
      * the first request refresh before the second was signed.
      */
     private class Gated(private val hold: suspend (arrival: Int) -> Unit) {
-        private val lock = Any()
+        private val lock = SynchronizedObject()
         private var barrier: CompletableDeferred<Unit>? = null
         var arrivals = 0
             private set
@@ -734,7 +736,7 @@ class CredentialRefreshTest {
         // Neither 401 goes back until both requests are out, so both are signed with the
         // stale credentials and the one refresh answers both.
         val bothOut = CompletableDeferred<Unit>()
-        val lock = Any()
+        val lock = SynchronizedObject()
         var arrivals = 0
         val tokens = mutableListOf<String>()
         val engine = MockEngine { request ->
@@ -784,7 +786,7 @@ class CredentialRefreshTest {
         val firstAsked = CompletableDeferred<Unit>()
         val seen = mutableMapOf<String, Int>()
         val tokens = mutableListOf<String>()
-        val recording = Any()
+        val recording = SynchronizedObject()
         val engine = MockEngine { request ->
             val path = request.url.encodedPath
             // Handlers run on the engine's own threads: the record is taken under a lock, and
