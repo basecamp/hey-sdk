@@ -29,6 +29,16 @@ def declared($op; $trait):
 def write_effect($trait):
   if .value.traits["smithy.api#readonly"] != null then false
   else declared(.key | split("#")[1]; $trait) end;
+# The line every SDK writes on the operation'"'"'s generated method, so all five say the same.
+def scope_summary:
+  def code: "`\(.)`";
+  def grant:
+    if .scopes == ["full"] then "`full` (HEY'"'"'s own apps only)"
+    else (.scopes | map(code) | join(" + "))
+         + (if .since then " (authorized since \(.since))" else "" end) end;
+  "OAuth scope: \(.anyOf | map(grant) | join(", or "))."
+  + (if (.requires // []) == [] then ""
+     else " Also \(.requires | map("\(.scope | code) when \(.when | code)") | join(", "))." end);
 def condition:
   if (has("equals") | not) == (has("notEquals") | not) then
     error("a heyDraftWhen condition on \(.pointer) needs exactly one of equals and notEquals")
@@ -95,7 +105,8 @@ def condition:
         (if .value.traits["hey.traits#heyTokenScope"] != null then
           { token_scope: (.value.traits["hey.traits#heyTokenScope"] | {
               any_of: (.anyOf | map({ scopes } + (if .since then { since } else {} end))),
-              requires: (.requires // [])
+              requires: (.requires // []),
+              summary: scope_summary
             }) }
         elif .value.traits["hey.traits#heyUnsigned"] == null then
           error("\(.key | split("#")[1]) does not declare @heyTokenScope; see spec/hey-traits.smithy")
