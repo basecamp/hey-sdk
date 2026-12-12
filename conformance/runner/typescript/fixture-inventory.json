@@ -13,6 +13,10 @@
       "operation": "GetAccountBilling"
     },
     {
+      "name": "CreateAccountCancellation out of sudo is sudo_required and carries HEY's description",
+      "operation": "CreateAccountCancellation"
+    },
+    {
       "name": "GetAccountInvoice reads the invoice's signed address",
       "operation": "GetAccountInvoice"
     },

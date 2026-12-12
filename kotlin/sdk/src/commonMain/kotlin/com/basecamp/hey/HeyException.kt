@@ -75,28 +75,39 @@ sealed class HeyException(
         cause: Throwable? = null,
     ) : HeyException(message, CODE_AUTH, hint, 401, false, requestId, body, cause)
 
-    /** Forbidden error (403). [SudoRequired] is the one refusal told apart from the rest. */
-    open class Forbidden(
-        message: String = "access denied",
-        hint: String? = null,
-        requestId: String? = null,
-        body: ByteArray? = null,
-    ) : HeyException(message, CODE_FORBIDDEN, hint, 403, false, requestId, body)
+    /**
+     * Forbidden error (403), code `forbidden`. [SudoRequired] is the one refusal told apart from
+     * the rest, with a code of its own.
+     */
+    open class Forbidden protected constructor(
+        message: String,
+        hint: String?,
+        requestId: String?,
+        body: ByteArray?,
+        code: String,
+    ) : HeyException(message, code, hint, 403, false, requestId, body) {
+        constructor(
+            message: String = "access denied",
+            hint: String? = null,
+            requestId: String? = null,
+            body: ByteArray? = null,
+        ) : this(message, hint, requestId, body, CODE_FORBIDDEN)
+    }
 
     /**
      * HEY wants the person's password again before this (403 `{"error": "sudo_required"}`):
-     * enter sudo with `identity.createSudoSession` and make the call again. It is a
-     * [Forbidden], with that code, so a caller that treats every refusal alike still does. The
-     * Rust, TypeScript and Swift SDKs report the same code for it; Go reports its own
-     * `sudo_required`. An `error_description` HEY sends with it joins the message, as it does
-     * for every other status.
+     * enter sudo with `identity.createSudoSession` and make the call again. Its code is
+     * [CODE_SUDO_REQUIRED], as in every HEY SDK, since the remedy differs from a refusal's; it is
+     * still a [Forbidden], so a caller that catches every refusal alike still catches it, and it
+     * leaves with the same exit code. An `error_description` HEY sends with it joins the
+     * message, as it does for every other status.
      */
     class SudoRequired(
         message: String = "sudo required",
         hint: String? = SUDO_REQUIRED,
         requestId: String? = null,
         body: ByteArray? = null,
-    ) : Forbidden(message, hint, requestId, body)
+    ) : Forbidden(message, hint, requestId, body, CODE_SUDO_REQUIRED)
 
     /** Not found error (404). */
     class NotFound(
@@ -201,6 +212,7 @@ sealed class HeyException(
     companion object {
         const val CODE_AUTH = "auth_required"
         const val CODE_FORBIDDEN = "forbidden"
+        const val CODE_SUDO_REQUIRED = "sudo_required"
         const val CODE_NOT_FOUND = "not_found"
         const val CODE_RATE_LIMIT = "rate_limit"
         const val CODE_NETWORK = "network"
@@ -234,7 +246,7 @@ sealed class HeyException(
             CODE_USAGE -> EXIT_USAGE
             CODE_NOT_FOUND -> EXIT_NOT_FOUND
             CODE_AUTH -> EXIT_AUTH
-            CODE_FORBIDDEN -> EXIT_FORBIDDEN
+            CODE_FORBIDDEN, CODE_SUDO_REQUIRED -> EXIT_FORBIDDEN
             CODE_RATE_LIMIT -> EXIT_RATE_LIMIT
             CODE_NETWORK -> EXIT_NETWORK
             CODE_API -> EXIT_API

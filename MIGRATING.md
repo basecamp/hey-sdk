@@ -5,6 +5,31 @@ is not versioned here; the conformance fixtures under `conformance/tests/` hold 
 
 ## Every SDK: the first release after 0.40.0
 
+### A refusal for want of sudo is `sudo_required` in every SDK
+
+A 403 whose JSON body's `error` is `"sudo_required"` (reading billing and closing an account, out
+of sudo; an invoice is the owner's without it) now has the error code `sudo_required` in every
+SDK, as it already had in Go. The remedy differs from a refusal's: ask the person for their
+password, call `CreateSudoSession`, and make the call again. Any other 403 keeps `forbidden`.
+Neither is retried, both carry exit code 4 where the SDK has one (every SDK but TypeScript), and
+an `error_description` HEY sends with it reaches the message as it does for other statuses. The
+sudo operations are new since 0.40.0, so no released caller saw `forbidden` for this case.
+
+**What breaks:**
+
+- **Rust.** `ErrorCode` gains `SudoRequired` (`as_str()` is `"sudo_required"`). A `match` on
+  `ErrorCode::Forbidden` no longer sees these refusals; match `SudoRequired` too where both
+  mean the same to you. A non-`GET` one no longer reads "Access denied: insufficient scope".
+- **TypeScript.** `ErrorCode` gains `"sudo_required"`, and its hint names `createSudoSession`
+  rather than re-authenticating.
+- **Kotlin.** `HeyException.SudoRequired` keeps its class and is still a `Forbidden`, but its
+  `code` is `CODE_SUDO_REQUIRED` (`"sudo_required"`), not `CODE_FORBIDDEN`. Code that compares
+  `code` with `CODE_FORBIDDEN` to catch every 403 should check `is HeyException.Forbidden`.
+- **Swift.** It is still `HeyError.forbidden`, so a `switch` is unchanged, but its `code` is
+  `HeyError.codeSudoRequired` and `isSudoRequired` is true. `ErrorDetail` gains `sudoRequired`.
+- **Go.** The code is unchanged. An `error_description` HEY sends with it is now the
+  `Message`, as for any other status, and its `error` the `OAuthCode`.
+
 ### Snippets, collections and clips are written through HEY's JSON API
 
 Creating, editing and deleting a snippet, creating a collection, filing a thread into a

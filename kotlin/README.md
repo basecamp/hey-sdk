@@ -298,8 +298,9 @@ queue) is an `Api` error with the redirect's status from `messages.send`, `entri
 error, a send's redirect anywhere else included.
 
 A 403 whose body is HEY's `{"error": "sudo_required"}` is a `SudoRequired`, a `Forbidden` of
-its own with the same `forbidden` code: HEY wants the person's password again, so enter sudo
-with `identity.createSudoSession` and make the call again. Any other 403 is a plain `Forbidden`.
+its own whose code is `sudo_required`: HEY wants the person's password again, so enter sudo
+with `identity.createSudoSession` and make the call again. Any other 403 is a plain `Forbidden`
+with the code `forbidden`. Both leave with the same `exitCode`.
 
 ```kotlin
 try {
