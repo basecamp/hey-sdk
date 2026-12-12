@@ -112,6 +112,7 @@ type Client struct {
 	publications    *PublicationsService
 	world           *WorldService
 	oauth           *OAuthService
+	devices         *DevicesService
 }
 
 // Response wraps an API response.
@@ -1883,6 +1884,16 @@ func (c *Client) OAuth() *OAuthService {
 		c.oauth = NewOAuthService(c)
 	}
 	return c.oauth
+}
+
+// Devices returns the DevicesService, for the devices an app registers for pushes.
+func (c *Client) Devices() *DevicesService {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.devices == nil {
+		c.devices = NewDevicesService(c)
+	}
+	return c.devices
 }
 
 // resolveActingSenderID answers the acting sender an operation goes out as: the

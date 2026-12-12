@@ -1623,6 +1623,47 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.GetAccountInvoice(ctx, getInt64Param(tc.PathParams, "accountId"), getInt64Param(tc.PathParams, "invoiceId"))
 	case "CreateAccountCancellation":
 		return client.CreateAccountCancellation(ctx, getInt64Param(tc.PathParams, "accountId"))
+
+	// Account lifecycle
+	case "GetAccountPaidStatus":
+		return client.GetAccountPaidStatus(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "ListAccountExports":
+		return client.ListAccountExports(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "CreateAccountExport":
+		return client.CreateAccountExport(ctx, getInt64Param(tc.PathParams, "accountId"),
+			generated.CreateAccountExportJSONRequestBody{Kind: getStringParam(tc.RequestBody, "kind")})
+	case "GetAccountExportDownload":
+		return client.GetAccountExportDownload(ctx, getInt64Param(tc.PathParams, "accountId"), getInt64Param(tc.PathParams, "exportId"))
+	case "GetAccountFamilyInvitation":
+		return client.GetAccountFamilyInvitation(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "CreateAccountFamilyInvitationAcceptance":
+		return client.CreateAccountFamilyInvitationAcceptance(ctx, getInt64Param(tc.PathParams, "accountId"),
+			generated.CreateAccountFamilyInvitationAcceptanceJSONRequestBody{InvitationId: getInt64Param(tc.RequestBody, "invitation_id")})
+	case "GetClosedAccount":
+		return client.GetClosedAccount(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "CreateAccountDeletion":
+		return client.CreateAccountDeletion(ctx, getInt64Param(tc.PathParams, "accountId"),
+			generated.CreateAccountDeletionJSONRequestBody{ConfirmationPhrase: getStringParam(tc.RequestBody, "confirmation_phrase")})
+
+	// Devices
+	case "CreateDevice":
+		return client.CreateDevice(ctx, generated.CreateDeviceJSONRequestBody{Device: generated.CreateDevicePayload{
+			Token:    getStringParam(tc.RequestBody, "token"),
+			Platform: getStringParam(tc.RequestBody, "platform"),
+			Name:     getStringParam(tc.RequestBody, "name"),
+			Silent:   getBoolPtrParam(tc.RequestBody, "silent"),
+			App:      getStringParam(tc.RequestBody, "app"),
+		}})
+	case "UpdateDevice":
+		return client.UpdateDevice(ctx, getStringParam(tc.PathParams, "deviceId"), generated.UpdateDeviceJSONRequestBody{Device: generated.UpdateDevicePayload{
+			Token:    getStringParam(tc.RequestBody, "token"),
+			Platform: getStringParam(tc.RequestBody, "platform"),
+			Name:     getStringParam(tc.RequestBody, "name"),
+			Silent:   getBoolPtrParam(tc.RequestBody, "silent"),
+			App:      getStringParam(tc.RequestBody, "app"),
+		}})
+	case "DestroyDevice":
+		return client.DestroyDevice(ctx, getStringParam(tc.PathParams, "deviceId"))
 	case "CreateSudoSession":
 		return client.CreateSudoSession(ctx, generated.CreateSudoSessionJSONRequestBody{Password: getStringParam(tc.RequestBody, "password")})
 	case "LeaveSpamCorps":
@@ -1851,6 +1892,8 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.Messages().Delete(ctx, getInt64Param(tc.PathParams, "messageId"))
 	case "GetAccountInvoice":
 		return client.Accounts().GetInvoiceURL(ctx, getInt64Param(tc.PathParams, "accountId"), getInt64Param(tc.PathParams, "invoiceId"))
+	case "GetClosedAccount":
+		return client.Accounts().GetClosed(ctx, getInt64Param(tc.PathParams, "accountId"))
 	case "RenameTopic":
 		return nil, client.Topics().Rename(ctx, getInt64Param(tc.PathParams, "topicId"), getStringParam(tc.RequestBody, "name"))
 	case "DeleteCollection":

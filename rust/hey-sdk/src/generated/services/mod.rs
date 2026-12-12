@@ -15,6 +15,7 @@ pub mod clips;
 pub mod collections;
 pub mod contacts;
 pub mod designations;
+pub mod devices;
 pub mod entries;
 pub mod extenzions;
 pub mod folders;
@@ -86,6 +87,10 @@ impl Client {
 
     pub fn designations(&self) -> designations::Designations<'_> {
         designations::Designations::new(self)
+    }
+
+    pub fn devices(&self) -> devices::Devices<'_> {
+        devices::Devices::new(self)
     }
 
     pub fn entries(&self) -> entries::Entries<'_> {

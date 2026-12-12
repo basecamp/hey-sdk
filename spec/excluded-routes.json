@@ -1955,6 +1955,11 @@
     "reason": "phase-2: personal settings and preferences"
   },
   {
+    "method": "POST",
+    "path": "/my/device_key",
+    "reason": "auth: an old app registers the key its upgrade to the new app is proved with; only a shipped app's token may"
+  },
+  {
     "method": "PATCH",
     "path": "/my/accounts/{account_id}/contact_groups/{id}",
     "reason": "modelled as PUT UpdateContactGroup; PATCH is the same Rails route"
@@ -2572,32 +2577,17 @@
   {
     "method": "GET",
     "path": "/devices",
-    "reason": "phase-2: push device registration"
-  },
-  {
-    "method": "POST",
-    "path": "/devices",
-    "reason": "phase-2: push device registration"
-  },
-  {
-    "method": "DELETE",
-    "path": "/devices/{id}",
-    "reason": "phase-2: push device registration"
+    "reason": "routed by resources :devices, but DevicesController has no index action, so HEY answers 404"
   },
   {
     "method": "GET",
     "path": "/devices/{id}",
-    "reason": "phase-2: push device registration"
-  },
-  {
-    "method": "PATCH",
-    "path": "/devices/{id}",
-    "reason": "phase-2: push device registration"
+    "reason": "a device's own record, left out: an app keeps what CreateDevice answered"
   },
   {
     "method": "PUT",
     "path": "/devices/{id}",
-    "reason": "phase-2: push device registration"
+    "reason": "the PUT twin of PATCH /devices/{id} (UpdateDevice), the same Rails route"
   },
   {
     "method": "DELETE",
@@ -3373,5 +3363,15 @@
     "method": "POST",
     "path": "/oauth/device_authorizations",
     "reason": "auth: RFC 8628 device authorization, open only to a client whose row enables device flow; no SDK client uses it yet, so it waits for one, with CreateToken's device_code grant"
+  },
+  {
+    "method": "POST",
+    "path": "/oauth/authorization_challenge",
+    "reason": "auth: first-party sign-in by challenge for the new apps, bound to a DPoP key; the SDK's token endpoint is CreateToken"
+  },
+  {
+    "method": "GET",
+    "path": "/outpost/.well-known/jwks.json",
+    "reason": "infrastructure: the public keys that verify the tokens HEY issues to a separate service, not an API of the mailbox"
   }
 ]

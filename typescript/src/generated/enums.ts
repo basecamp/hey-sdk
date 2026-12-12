@@ -6,6 +6,42 @@
 import type { components } from './schema.js';
 
 /**
+ * What an export holds (haystack app/models/export/exportable.rb, `KINDS`).
+ */
+export const AccountExportKind = {
+  Calendars: "calendars",
+  Contacts: "contacts",
+  Emails: "emails",
+} as const;
+/** A known AccountExportKind value, or one HEY added since: any string. */
+export type AccountExportKind = components["schemas"]["AccountExportKind"];
+
+/**
+ * Where an export stands (haystack app/models/export.rb, `enum :status`).
+ */
+export const AccountExportStatus = {
+  Pending: "pending",
+  Processing: "processing",
+  Processed: "processed",
+  Expired: "expired",
+  Failed: "failed",
+} as const;
+/** A known AccountExportStatus value, or one HEY added since: any string. */
+export type AccountExportStatus = components["schemas"]["AccountExportStatus"];
+
+/**
+ * Where an account stands in HEY for Families (haystack app/models/account/paid_status.rb,
+ * `family`).
+ */
+export const AccountFamilyRole = {
+  Organizer: "organizer",
+  Member: "member",
+  None: "none",
+} as const;
+/** A known AccountFamilyRole value, or one HEY added since: any string. */
+export type AccountFamilyRole = components["schemas"]["AccountFamilyRole"];
+
+/**
  * What an account is for (haystack app/models/account.rb, `enum :purpose`). HEY
  * writes "work" for a "domains" account until the apps read "domains"
  * (app/views/accounts/_account.json.jbuilder), so all three can arrive.
@@ -29,6 +65,16 @@ export const AccountStatus = {
 } as const;
 /** A known AccountStatus value, or one HEY added since: any string. */
 export type AccountStatus = components["schemas"]["AccountStatus"];
+
+/**
+ * An app store HEY is billed through (haystack app/models/account/paid_status.rb, `STORES`).
+ */
+export const AppStore = {
+  Apple: "apple",
+  Google: "google",
+} as const;
+/** A known AppStore value, or one HEY added since: any string. */
+export type AppStore = components["schemas"]["AppStore"];
 
 /**
  * An attendee's answer to an event invitation, RFC 5545 PARTSTAT in lower snake case

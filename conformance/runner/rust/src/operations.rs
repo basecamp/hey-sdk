@@ -1023,6 +1023,105 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 .await?;
             Ok(Outcome::Unit)
         }
+        "GetAccountPaidStatus" => json(
+            client
+                .accounts()
+                .get_paid_status(int64_param(path, "accountId"))
+                .await?,
+        ),
+        "ListAccountExports" => json(
+            client
+                .accounts()
+                .list_exports(int64_param(path, "accountId"))
+                .await?,
+        ),
+        "CreateAccountExport" => {
+            let request = models::CreateAccountExportRequestContent {
+                kind: string_param(body, "kind"),
+            };
+            json(
+                client
+                    .accounts()
+                    .create_export(int64_param(path, "accountId"), &request)
+                    .await?,
+            )
+        }
+        "GetAccountExportDownload" => json(
+            client
+                .accounts()
+                .get_export_download(
+                    int64_param(path, "accountId"),
+                    int64_param(path, "exportId"),
+                )
+                .await?,
+        ),
+        "GetAccountFamilyInvitation" => json(
+            client
+                .accounts()
+                .get_family_invitation(int64_param(path, "accountId"))
+                .await?,
+        ),
+        "CreateAccountFamilyInvitationAcceptance" => {
+            let request = models::CreateAccountFamilyInvitationAcceptanceRequestContent {
+                invitation_id: int64_param(body, "invitation_id"),
+            };
+            client
+                .accounts()
+                .create_family_invitation_acceptance(int64_param(path, "accountId"), &request)
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "GetClosedAccount" => json(
+            client
+                .accounts()
+                .get_closed(int64_param(path, "accountId"))
+                .await?,
+        ),
+        "CreateAccountDeletion" => {
+            let request = models::CreateAccountDeletionRequestContent {
+                confirmation_phrase: string_param(body, "confirmation_phrase"),
+            };
+            client
+                .accounts()
+                .create_deletion(int64_param(path, "accountId"), &request)
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "CreateDevice" => {
+            let request = models::CreateDeviceRequestContent {
+                device: models::CreateDevicePayload {
+                    token: string_param(body, "token"),
+                    platform: string_param(body, "platform"),
+                    name: string_ptr_param(body, "name"),
+                    silent: bool_ptr_param(body, "silent"),
+                    app: string_ptr_param(body, "app"),
+                },
+            };
+            json(client.devices().create(&request).await?)
+        }
+        "UpdateDevice" => {
+            let request = models::UpdateDeviceRequestContent {
+                device: models::UpdateDevicePayload {
+                    token: string_ptr_param(body, "token"),
+                    platform: string_ptr_param(body, "platform"),
+                    name: string_ptr_param(body, "name"),
+                    silent: bool_ptr_param(body, "silent"),
+                    app: string_ptr_param(body, "app"),
+                },
+            };
+            client
+                .devices()
+                .update(&string_param(path, "deviceId"), &request)
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "DestroyDevice" => {
+            client
+                .devices()
+                .destroy(&string_param(path, "deviceId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "CreateSudoSession" => {
             let request = models::CreateSudoSessionRequestContent {
                 password: string_param(body, "password").into(),

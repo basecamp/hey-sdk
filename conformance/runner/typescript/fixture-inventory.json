@@ -41,6 +41,72 @@
       "operation": "CreateAccountCancellation"
     }
   ],
+  "account-lifecycle.json": [
+    {
+      "name": "GetAccountPaidStatus reads a store-billed account with nulls where nothing applies",
+      "operation": "GetAccountPaidStatus"
+    },
+    {
+      "name": "GetAccountPaidStatus for anyone but the owner is forbidden, not retried",
+      "operation": "GetAccountPaidStatus"
+    },
+    {
+      "name": "ListAccountExports reads the exports and the kinds being exported",
+      "operation": "ListAccountExports"
+    },
+    {
+      "name": "ListAccountExports out of sudo is sudo_required",
+      "operation": "ListAccountExports"
+    },
+    {
+      "name": "CreateAccountExport sends the kind and reads the export it started",
+      "operation": "CreateAccountExport"
+    },
+    {
+      "name": "CreateAccountExport with one of that kind in progress is a 409, not sent again",
+      "operation": "CreateAccountExport"
+    },
+    {
+      "name": "GetAccountExportDownload past its expiry is a 410, not retried",
+      "operation": "GetAccountExportDownload"
+    },
+    {
+      "name": "GetAccountFamilyInvitation reads who invited the account",
+      "operation": "GetAccountFamilyInvitation"
+    },
+    {
+      "name": "CreateAccountFamilyInvitationAcceptance for an invitation that took another's place is a 409, not sent again",
+      "operation": "CreateAccountFamilyInvitationAcceptance"
+    },
+    {
+      "name": "GetClosedAccount reads its deletion days as dates",
+      "operation": "GetClosedAccount"
+    },
+    {
+      "name": "CreateAccountDeletion sends the confirmation phrase and reads no body",
+      "operation": "CreateAccountDeletion"
+    },
+    {
+      "name": "CreateAccountDeletion after a 503 is not sent again",
+      "operation": "CreateAccountDeletion"
+    },
+    {
+      "name": "CreateDevice sends the device wrapped and reads it back",
+      "operation": "CreateDevice"
+    },
+    {
+      "name": "CreateDevice after a 503 is not sent again",
+      "operation": "CreateDevice"
+    },
+    {
+      "name": "UpdateDevice patches the device by its token and reads no body",
+      "operation": "UpdateDevice"
+    },
+    {
+      "name": "DestroyDevice deletes the device once, even after a 503",
+      "operation": "DestroyDevice"
+    }
+  ],
   "account-scope.json": [
     {
       "name": "Account-scoped client filters generated operations",

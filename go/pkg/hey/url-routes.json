@@ -44,6 +44,32 @@
       }
     },
     {
+      "pattern": "/accounts/{accountId}/closed",
+      "resource": "Accounts",
+      "operations": {
+        "GET": "GetClosedAccount"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/accounts/{accountId}/deletion",
+      "resource": "Accounts",
+      "operations": {
+        "POST": "CreateAccountDeletion"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/accounts/{accountId}/domains/extenzions/{extenzionId}",
       "resource": "Extenzions",
       "operations": {
@@ -61,6 +87,63 @@
       }
     },
     {
+      "pattern": "/accounts/{accountId}/exports",
+      "resource": "Accounts",
+      "operations": {
+        "GET": "ListAccountExports",
+        "POST": "CreateAccountExport"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/accounts/{accountId}/exports/{exportId}/download",
+      "resource": "Accounts",
+      "operations": {
+        "GET": "GetAccountExportDownload"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        },
+        "exportId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/accounts/{accountId}/family_invitation_acceptances",
+      "resource": "Accounts",
+      "operations": {
+        "POST": "CreateAccountFamilyInvitationAcceptance"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/accounts/{accountId}/family_invitation_acceptances/new",
+      "resource": "Accounts",
+      "operations": {
+        "GET": "GetAccountFamilyInvitation"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/accounts/{accountId}/invoices/{invoiceId}",
       "resource": "Accounts",
       "operations": {
@@ -73,6 +156,19 @@
         },
         "invoiceId": {
           "role": "recording",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/accounts/{accountId}/paid_status",
+      "resource": "Accounts",
+      "operations": {
+        "GET": "GetAccountPaidStatus"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
           "type": "int64"
         }
       }
@@ -713,6 +809,28 @@
         "contactId": {
           "role": "parent",
           "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/devices",
+      "resource": "Devices",
+      "operations": {
+        "POST": "CreateDevice"
+      },
+      "params": {}
+    },
+    {
+      "pattern": "/devices/{deviceId}",
+      "resource": "Devices",
+      "operations": {
+        "DELETE": "DestroyDevice",
+        "PATCH": "UpdateDevice"
+      },
+      "params": {
+        "deviceId": {
+          "role": "recording",
+          "type": "string"
         }
       }
     },

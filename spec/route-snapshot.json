@@ -460,6 +460,14 @@
     "path": "/accounts/{account_id}/invoices/{id}"
   },
   {
+    "method": "POST",
+    "path": "/accounts/{account_id}/outpost_token.json"
+  },
+  {
+    "method": "GET",
+    "path": "/accounts/{account_id}/paid_status"
+  },
+  {
     "method": "GET",
     "path": "/accounts/{account_id}/pricing/estimate"
   },
@@ -522,6 +530,10 @@
   {
     "method": "POST",
     "path": "/accounts/{account_id}/spam_shadow_ban"
+  },
+  {
+    "method": "POST",
+    "path": "/accounts/{account_id}/store_purchases"
   },
   {
     "method": "GET",
@@ -3820,6 +3832,10 @@
     "path": "/internal/smtp_accesses"
   },
   {
+    "method": "POST",
+    "path": "/internal/sync/actions"
+  },
+  {
     "method": "GET",
     "path": "/invitations"
   },
@@ -4468,6 +4484,10 @@
     "path": "/my/connected_apps/{id}"
   },
   {
+    "method": "POST",
+    "path": "/my/device_key"
+  },
+  {
     "method": "GET",
     "path": "/my/domains/auto_screenings"
   },
@@ -4637,6 +4657,10 @@
   },
   {
     "method": "POST",
+    "path": "/oauth/authorization_challenge"
+  },
+  {
+    "method": "POST",
     "path": "/oauth/authorizations"
   },
   {
@@ -4686,6 +4710,10 @@
   {
     "method": "DELETE",
     "path": "/outbound_forwardings/{id}"
+  },
+  {
+    "method": "GET",
+    "path": "/outpost/.well-known/jwks.json"
   },
   {
     "method": "GET",
@@ -6101,6 +6129,10 @@
   },
   {
     "method": "GET",
+    "path": "/two_factor_authentication/requirement"
+  },
+  {
+    "method": "GET",
     "path": "/two_factor_authentication/reset"
   },
   {
@@ -6382,6 +6414,10 @@
   {
     "method": "GET",
     "path": "/world/posts/{id}/edit"
+  },
+  {
+    "method": "PATCH",
+    "path": "/world/posts/{post_id}/deliveries"
   },
   {
     "method": "POST",

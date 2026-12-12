@@ -15,6 +15,58 @@ public final class AccountsService: BaseService, @unchecked Sendable {
         return try await client.sendVoid(operation)
     }
 
+    /// Delete the account for good, as HEY's deletion page does, and end the session; it answers
+    /// 204. The account's owner (403 otherwise). An open account is closed first, which needs
+    /// sudo (a 403 {"error": "sudo_required"} asks for it) and cancels a running card renewal;
+    /// a closed one needs neither. A `confirmation_phrase` other than "DELETE" is a 422
+    /// {"error": "confirmation_phrase"}, and an account HEY will not delete yet a 403. HEY answers
+    /// JSON only to a HEY-Native app; any other client is redirected, and only a closed account
+    /// is deleted. Never retried.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - body: Request body
+    public func createDeletion(accountId: Int, body: CreateAccountDeletionRequestContent) async throws {
+        var operation = try client.operation(Routes.createAccountDeletion, [accountId])
+        operation.resourceId(accountId)
+        try operation.json(body)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Start an export of one kind, which HEY prepares in the background and emails the person
+    /// about when it is ready, and answer it 201. Where one of that kind is still pending or
+    /// processing, HEY starts no second and answers 409 {"error": "..."} with the sentence the web
+    /// shows. Any user of the account, in sudo, as ListAccountExports. A kind HEY does not export
+    /// is a 400. Never retried.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - body: Request body
+    public func createExport(accountId: Int, body: CreateAccountExportRequestContent) async throws -> CreatedAccountExport {
+        var operation = try client.operation(Routes.createAccountExport, [accountId])
+        operation.resourceId(accountId)
+        try operation.json(body)
+        return try await client.send(operation)
+    }
+
+    /// Accept the account's HEY for Families invitation, the one GetAccountFamilyInvitation read,
+    /// as HEY's acceptance page does: the account joins the family, a closed one is reopened, and
+    /// the organizer is emailed. It answers 204. HEY answers JSON only to a HEY-Native app; for
+    /// one, an `invitation_id` other than the account's invitation is a 409
+    /// {"error": "invitation_id"} with nothing written, a refusal a 422 whose error is the
+    /// sentence the web shows (an App Store subscription to cancel first, say), and an account
+    /// with no invitation a 404. Any other client is redirected. Never retried.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - body: Request body
+    public func createFamilyInvitationAcceptance(accountId: Int, body: CreateAccountFamilyInvitationAcceptanceRequestContent) async throws {
+        var operation = try client.operation(Routes.createAccountFamilyInvitationAcceptance, [accountId])
+        operation.resourceId(accountId)
+        try operation.json(body)
+        return try await client.sendVoid(operation)
+    }
+
     /// The plan an account is on, as haystack's billing page shows it: the subscription, the
     /// card on file, HEY for Families, the invoices and the web pages a change of any of them is
     /// made on. Account owner, in sudo; Queenbee is asked for the invoices.
@@ -39,6 +91,45 @@ public final class AccountsService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// A closed account, as HEY's closed page shows it: when it and its backups are deleted,
+    /// whether it may be deleted now, and the web pages it is reopened and forwarded from. Any
+    /// user of a closed account; an open one is redirected.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    public func getClosed(accountId: Int) async throws -> GetClosedAccountResponseContent {
+        var operation = try client.operation(Routes.getClosedAccount, [accountId])
+        operation.resourceId(accountId)
+        return try await client.send(operation)
+    }
+
+    /// Where a processed export is downloaded: a signed storage address good for 24 hours,
+    /// which whoever holds it downloads the export with. HEY answers JSON only to a HEY-Native
+    /// app; for one, an expired export is a 410 {"error": "expired"}, and one whose file is gone
+    /// or that is not the person's a 404. Any other client is redirected to the file itself.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    ///   - exportId: The export ID
+    public func getExportDownload(accountId: Int, exportId: Int) async throws -> GetAccountExportDownloadResponseContent {
+        var operation = try client.operation(Routes.getAccountExportDownload, [accountId, exportId])
+        operation.resourceId(accountId)
+        return try await client.send(operation)
+    }
+
+    /// The HEY for Families invitation waiting on the account, as HEY's acceptance page shows it:
+    /// who sent it, whether joining ends what this account pays for itself, and the app store
+    /// still renewing it. Any user of the account. For a HEY-Native app an account with no
+    /// invitation is a 404; any other client is redirected to the billing page.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    public func getFamilyInvitation(accountId: Int) async throws -> GetAccountFamilyInvitationResponseContent {
+        var operation = try client.operation(Routes.getAccountFamilyInvitation, [accountId])
+        operation.resourceId(accountId)
+        return try await client.send(operation)
+    }
+
     /// Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
     /// Account owner; no sudo.
     ///
@@ -48,6 +139,30 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     public func getInvoice(accountId: Int, invoiceId: Int) async throws -> GetAccountInvoiceResponseContent {
         var operation = try client.operation(Routes.getAccountInvoice, [accountId, invoiceId])
         operation.resourceId(invoiceId)
+        return try await client.send(operation)
+    }
+
+    /// Who bills the account and until when, as the apps' billing screens show it, read from
+    /// what HEY last heard from billing and never waiting on it. The account's owner alone (403
+    /// otherwise); a closed account answers too, but a deleted or suspended one is a 404. No sudo.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    public func getPaidStatus(accountId: Int) async throws -> GetAccountPaidStatusResponseContent {
+        var operation = try client.operation(Routes.getAccountPaidStatus, [accountId])
+        operation.resourceId(accountId)
+        return try await client.send(operation)
+    }
+
+    /// The person's own exports of the account that have not expired, newest first, and the
+    /// kinds being exported now. Any user of the account, in sudo: a 403
+    /// {"error": "sudo_required"} asks for it, and a token that cannot enter sudo is a plain 403.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    public func listExports(accountId: Int) async throws -> ListAccountExportsResponseContent {
+        var operation = try client.operation(Routes.listAccountExports, [accountId])
+        operation.resourceId(accountId)
         return try await client.send(operation)
     }
 

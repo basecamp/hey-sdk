@@ -5,8 +5,18 @@ package com.basecamp.hey.generated.services
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CatchallSetting
+import com.basecamp.hey.generated.models.CreateAccountDeletionRequestContent
+import com.basecamp.hey.generated.models.CreateAccountExportRequestContent
+import com.basecamp.hey.generated.models.CreateAccountFamilyInvitationAcceptanceRequestContent
+import com.basecamp.hey.generated.models.CreatedAccountExport
 import com.basecamp.hey.generated.models.GetAccountBillingResponseContent
+import com.basecamp.hey.generated.models.GetAccountExportDownloadResponseContent
+import com.basecamp.hey.generated.models.GetAccountFamilyInvitationResponseContent
 import com.basecamp.hey.generated.models.GetAccountInvoiceResponseContent
+import com.basecamp.hey.generated.models.GetAccountPaidStatusResponseContent
+import com.basecamp.hey.generated.models.GetClosedAccountResponseContent
+import com.basecamp.hey.generated.models.ListAccountExportsResponseContent
+import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
 
 /**
@@ -25,6 +35,58 @@ class AccountsService(client: HeyClient) : BaseService(client) {
     suspend fun createCancellation(accountId: Long): Unit {
         val operation = client.operation(Routes.CREATE_ACCOUNT_CANCELLATION, listOf(accountId))
         operation.resourceId(accountId)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Delete the account for good, as HEY's deletion page does, and end the session; it answers
+     * 204. The account's owner (403 otherwise). An open account is closed first, which needs
+     * sudo (a 403 {"error": "sudo_required"} asks for it) and cancels a running card renewal;
+     * a closed one needs neither. A `confirmation_phrase` other than "DELETE" is a 422
+     * {"error": "confirmation_phrase"}, and an account HEY will not delete yet a 403. HEY answers
+     * JSON only to a HEY-Native app; any other client is redirected, and only a closed account
+     * is deleted. Never retried.
+     * @param accountId The account ID
+     * @param body Request body
+     */
+    suspend fun createDeletion(accountId: Long, body: CreateAccountDeletionRequestContent): Unit {
+        val operation = client.operation(Routes.CREATE_ACCOUNT_DELETION, listOf(accountId))
+        operation.resourceId(accountId)
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Start an export of one kind, which HEY prepares in the background and emails the person
+     * about when it is ready, and answer it 201. Where one of that kind is still pending or
+     * processing, HEY starts no second and answers 409 {"error": "..."} with the sentence the web
+     * shows. Any user of the account, in sudo, as ListAccountExports. A kind HEY does not export
+     * is a 400. Never retried.
+     * @param accountId The account ID
+     * @param body Request body
+     */
+    suspend fun createExport(accountId: Long, body: CreateAccountExportRequestContent): CreatedAccountExport {
+        val operation = client.operation(Routes.CREATE_ACCOUNT_EXPORT, listOf(accountId))
+        operation.resourceId(accountId)
+        operation.json(body)
+        return client.send(operation)
+    }
+
+    /**
+     * Accept the account's HEY for Families invitation, the one GetAccountFamilyInvitation read,
+     * as HEY's acceptance page does: the account joins the family, a closed one is reopened, and
+     * the organizer is emailed. It answers 204. HEY answers JSON only to a HEY-Native app; for
+     * one, an `invitation_id` other than the account's invitation is a 409
+     * {"error": "invitation_id"} with nothing written, a refusal a 422 whose error is the
+     * sentence the web shows (an App Store subscription to cancel first, say), and an account
+     * with no invitation a 404. Any other client is redirected. Never retried.
+     * @param accountId The account ID
+     * @param body Request body
+     */
+    suspend fun createFamilyInvitationAcceptance(accountId: Long, body: CreateAccountFamilyInvitationAcceptanceRequestContent): Unit {
+        val operation = client.operation(Routes.CREATE_ACCOUNT_FAMILY_INVITATION_ACCEPTANCE, listOf(accountId))
+        operation.resourceId(accountId)
+        operation.json(body)
         return client.sendUnit(operation)
     }
 
@@ -53,6 +115,45 @@ class AccountsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * A closed account, as HEY's closed page shows it: when it and its backups are deleted,
+     * whether it may be deleted now, and the web pages it is reopened and forwarded from. Any
+     * user of a closed account; an open one is redirected.
+     * @param accountId The account ID
+     */
+    suspend fun getClosed(accountId: Long): GetClosedAccountResponseContent {
+        val operation = client.operation(Routes.GET_CLOSED_ACCOUNT, listOf(accountId))
+        operation.resourceId(accountId)
+        return client.send(operation)
+    }
+
+    /**
+     * Where a processed export is downloaded: a signed storage address good for 24 hours,
+     * which whoever holds it downloads the export with. HEY answers JSON only to a HEY-Native
+     * app; for one, an expired export is a 410 {"error": "expired"}, and one whose file is gone
+     * or that is not the person's a 404. Any other client is redirected to the file itself.
+     * @param accountId The account ID
+     * @param exportId The export ID
+     */
+    suspend fun getExportDownload(accountId: Long, exportId: Long): GetAccountExportDownloadResponseContent {
+        val operation = client.operation(Routes.GET_ACCOUNT_EXPORT_DOWNLOAD, listOf(accountId, exportId))
+        operation.resourceId(accountId)
+        return client.send(operation)
+    }
+
+    /**
+     * The HEY for Families invitation waiting on the account, as HEY's acceptance page shows it:
+     * who sent it, whether joining ends what this account pays for itself, and the app store
+     * still renewing it. Any user of the account. For a HEY-Native app an account with no
+     * invitation is a 404; any other client is redirected to the billing page.
+     * @param accountId The account ID
+     */
+    suspend fun getFamilyInvitation(accountId: Long): GetAccountFamilyInvitationResponseContent {
+        val operation = client.operation(Routes.GET_ACCOUNT_FAMILY_INVITATION, listOf(accountId))
+        operation.resourceId(accountId)
+        return client.send(operation)
+    }
+
+    /**
      * Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
      * Account owner; no sudo.
      * @param accountId The account ID
@@ -61,6 +162,30 @@ class AccountsService(client: HeyClient) : BaseService(client) {
     suspend fun getInvoice(accountId: Long, invoiceId: Long): GetAccountInvoiceResponseContent {
         val operation = client.operation(Routes.GET_ACCOUNT_INVOICE, listOf(accountId, invoiceId))
         operation.resourceId(invoiceId)
+        return client.send(operation)
+    }
+
+    /**
+     * Who bills the account and until when, as the apps' billing screens show it, read from
+     * what HEY last heard from billing and never waiting on it. The account's owner alone (403
+     * otherwise); a closed account answers too, but a deleted or suspended one is a 404. No sudo.
+     * @param accountId The account ID
+     */
+    suspend fun getPaidStatus(accountId: Long): GetAccountPaidStatusResponseContent {
+        val operation = client.operation(Routes.GET_ACCOUNT_PAID_STATUS, listOf(accountId))
+        operation.resourceId(accountId)
+        return client.send(operation)
+    }
+
+    /**
+     * The person's own exports of the account that have not expired, newest first, and the
+     * kinds being exported now. Any user of the account, in sudo: a 403
+     * {"error": "sudo_required"} asks for it, and a token that cannot enter sudo is a plain 403.
+     * @param accountId The account ID
+     */
+    suspend fun listExports(accountId: Long): ListAccountExportsResponseContent {
+        val operation = client.operation(Routes.LIST_ACCOUNT_EXPORTS, listOf(accountId))
+        operation.resourceId(accountId)
         return client.send(operation)
     }
 
