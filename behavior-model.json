@@ -1009,7 +1009,8 @@
             ]
           }
         ],
-        "requires": []
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1815,7 +1816,8 @@
             ]
           }
         ],
-        "requires": []
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1837,7 +1839,8 @@
             ]
           }
         ],
-        "requires": []
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3395,7 +3398,8 @@
             ]
           }
         ],
-        "requires": []
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3423,7 +3427,8 @@
             ]
           }
         ],
-        "requires": []
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3451,7 +3456,8 @@
             ]
           }
         ],
-        "requires": []
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -4308,7 +4314,8 @@
             ]
           }
         ],
-        "requires": []
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -6244,7 +6251,8 @@
             ]
           }
         ],
-        "requires": []
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false

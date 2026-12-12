@@ -906,6 +906,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `DELETE /entries/drafts/all.json` */
@@ -1626,6 +1631,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `DELETE /world/posts/{postToken}/pins.json` */
@@ -1648,6 +1658,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `DELETE /my/notification_bells/{notifiableSgid}` */
@@ -2933,6 +2948,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /world/posts/{postToken}` */
@@ -2954,6 +2974,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /world/posts/{postToken}/edit.json` */
@@ -2975,6 +3000,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `DELETE /contacts/{contactId}` */
@@ -3657,6 +3687,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `POST /boxes/{boxId}/observation.json` */
@@ -5331,6 +5366,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** Every route, in operation id order. */

@@ -7010,45 +7010,61 @@ export class GeneratedOperations {
     return this.transport.execute("ClearWorkflowStage", input, options);
   }
 
-  /** The person's HEY World lists, each with how many posts and confirmed subscribers it has. */
+  /** The person's HEY World lists, each with how many posts and confirmed subscribers it has.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listWorldLists(input: OperationInput<"ListWorldLists"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListWorldLists">> {
     return this.transport.execute("ListWorldLists", input, options);
   }
 
   /** One HEY World list: the author, the pinned posts, then a page of the rest, newest first. The
    * list is named by its author's address, dot and all, so the path takes no `.json`: the JSON
-   * comes from the Accept header, and the next page from the Link header. */
+   * comes from the Accept header, and the next page from the Link header.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getWorldList(input: OperationInput<"GetWorldList">, options?: RequestOptions): Promise<OperationResponse<"GetWorldList">> {
     return this.transport.execute("GetWorldList", input, options);
   }
 
-  /** Delete a post from HEY World. Returns no content. */
+  /** Delete a post from HEY World. Returns no content.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   deleteWorldPost(input: OperationInput<"DeleteWorldPost">, options?: RequestOptions): Promise<OperationResponse<"DeleteWorldPost">> {
     return this.transport.execute("DeleteWorldPost", input, options);
   }
 
-  /** A post of the person's, with its content as HEY World shows it. */
+  /** A post of the person's, with its content as HEY World shows it.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getWorldPost(input: OperationInput<"GetWorldPost">, options?: RequestOptions): Promise<OperationResponse<"GetWorldPost">> {
     return this.transport.execute("GetWorldPost", input, options);
   }
 
   /** Change a post's subject or content and read it back. HEY World shows the change within a
-   * minute. A refusal is a 422 with the reasons by field. */
+   * minute. A refusal is a 422 with the reasons by field.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   updateWorldPost(input: OperationInput<"UpdateWorldPost">, options?: RequestOptions): Promise<OperationResponse<"UpdateWorldPost">> {
     return this.transport.execute("UpdateWorldPost", input, options);
   }
 
-  /** A post's subject and content as its editor takes them, for UpdateWorldPost. */
+  /** A post's subject and content as its editor takes them, for UpdateWorldPost.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getWorldPostEdit(input: OperationInput<"GetWorldPostEdit">, options?: RequestOptions): Promise<OperationResponse<"GetWorldPostEdit">> {
     return this.transport.execute("GetWorldPostEdit", input, options);
   }
 
-  /** Unpin a post on HEY World. Returns no content. */
+  /** Unpin a post on HEY World. Returns no content.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   deleteWorldPostPin(input: OperationInput<"DeleteWorldPostPin">, options?: RequestOptions): Promise<OperationResponse<"DeleteWorldPostPin">> {
     return this.transport.execute("DeleteWorldPostPin", input, options);
   }
 
-  /** Pin a post to the top of its list on HEY World. Returns no content. */
+  /** Pin a post to the top of its list on HEY World. Returns no content.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   createWorldPostPin(input: OperationInput<"CreateWorldPostPin">, options?: RequestOptions): Promise<OperationResponse<"CreateWorldPostPin">> {
     return this.transport.execute("CreateWorldPostPin", input, options);
   }

@@ -1196,6 +1196,13 @@ pub static CREATE_WORLD_POST_PIN: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_ALL_DRAFTS: Route = Route {
@@ -2199,6 +2206,13 @@ pub static DELETE_WORLD_POST: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_WORLD_POST_PIN: Route = Route {
@@ -2226,6 +2240,13 @@ pub static DELETE_WORLD_POST_PIN: Route = Route {
         max: 0,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3959,6 +3980,13 @@ pub static GET_WORLD_LIST: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_WORLD_POST: Route = Route {
@@ -3987,6 +4015,13 @@ pub static GET_WORLD_POST: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_WORLD_POST_EDIT: Route = Route {
@@ -4014,6 +4049,13 @@ pub static GET_WORLD_POST_EDIT: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -4910,6 +4952,13 @@ pub static LIST_WORLD_LISTS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -7166,6 +7215,13 @@ pub static UPDATE_WORLD_POST: Route = Route {
         max: 0,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 

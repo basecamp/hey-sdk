@@ -13,6 +13,8 @@ public struct GetWorldListOptions: Sendable, Equatable {
 public final class WorldService: BaseService, @unchecked Sendable {
     /// Delete a post from HEY World. Returns no content.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - postToken: The post token
     public func deletePost(postToken: String) async throws {
@@ -23,6 +25,8 @@ public final class WorldService: BaseService, @unchecked Sendable {
     /// One HEY World list: the author, the pinned posts, then a page of the rest, newest first. The
     /// list is named by its author's address, dot and all, so the path takes no `.json`: the JSON
     /// comes from the Accept header, and the next page from the Link header.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - listId: The list ID
@@ -35,6 +39,8 @@ public final class WorldService: BaseService, @unchecked Sendable {
 
     /// A post of the person's, with its content as HEY World shows it.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - postToken: The post token
     public func getPost(postToken: String) async throws -> GetWorldPostResponseContent {
@@ -44,6 +50,8 @@ public final class WorldService: BaseService, @unchecked Sendable {
 
     /// A post's subject and content as its editor takes them, for UpdateWorldPost.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - postToken: The post token
     public func getPostEdit(postToken: String) async throws -> GetWorldPostEditResponseContent {
@@ -52,12 +60,16 @@ public final class WorldService: BaseService, @unchecked Sendable {
     }
 
     /// The person's HEY World lists, each with how many posts and confirmed subscribers it has.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     public func listLists() async throws -> ListWorldListsResponseContent {
         let operation = try client.operation(Routes.listWorldLists, [])
         return try await client.send(operation)
     }
 
     /// Pin a post to the top of its list on HEY World. Returns no content.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - postToken: The post token
@@ -68,6 +80,8 @@ public final class WorldService: BaseService, @unchecked Sendable {
 
     /// Unpin a post on HEY World. Returns no content.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - postToken: The post token
     public func unpinPost(postToken: String) async throws {
@@ -77,6 +91,8 @@ public final class WorldService: BaseService, @unchecked Sendable {
 
     /// Change a post's subject or content and read it back. HEY World shows the change within a
     /// minute. A refusal is a 422 with the reasons by field.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - postToken: The post token

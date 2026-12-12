@@ -922,7 +922,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /entries/drafts/all.json`
@@ -1666,7 +1672,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /world/posts/{postToken}/pins.json`
@@ -1688,7 +1700,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /my/notification_bells/{notifiableSgid}`
@@ -3023,7 +3041,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /world/posts/{postToken}`
@@ -3044,7 +3068,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /world/posts/{postToken}/edit.json`
@@ -3065,7 +3095,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /contacts/{contactId}`
@@ -3774,7 +3810,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /boxes/{boxId}/observation.json`
@@ -5508,7 +5550,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// Every route, in operation id order.

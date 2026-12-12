@@ -20872,6 +20872,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -20997,6 +21004,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -21085,6 +21099,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -21169,6 +21190,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -21279,6 +21307,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -21368,6 +21403,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -21453,6 +21495,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -21530,6 +21579,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],

@@ -5651,29 +5651,48 @@ type ClientInterface interface {
 	ClearWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListWorldLists request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListWorldLists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorldList request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorldList(ctx context.Context, listId string, params *GetWorldListParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteWorldPost request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteWorldPost(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorldPost request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorldPost(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateWorldPostWithBody request with any body
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	UpdateWorldPostWithBody(ctx context.Context, postToken string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateWorldPost request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	UpdateWorldPost(ctx context.Context, postToken string, body UpdateWorldPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorldPostEdit request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorldPostEdit(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteWorldPostPin request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateWorldPostPin request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
@@ -8425,7 +8444,8 @@ func (c *Client) ClearWorkflowStage(ctx context.Context, workflowId int64, stage
 }
 
 // ListWorldLists is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListWorldLists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListWorldListsRequest(c.Server)
@@ -8433,7 +8453,8 @@ func (c *Client) ListWorldLists(ctx context.Context, reqEditors ...RequestEditor
 }
 
 // GetWorldList is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetWorldList(ctx context.Context, listId string, params *GetWorldListParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetWorldListRequest(c.Server, listId, params)
@@ -8441,7 +8462,8 @@ func (c *Client) GetWorldList(ctx context.Context, listId string, params *GetWor
 }
 
 // DeleteWorldPost is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) DeleteWorldPost(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteWorldPostRequest(c.Server, postToken)
@@ -8449,7 +8471,8 @@ func (c *Client) DeleteWorldPost(ctx context.Context, postToken string, reqEdito
 }
 
 // GetWorldPost is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetWorldPost(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetWorldPostRequest(c.Server, postToken)
@@ -8457,7 +8480,8 @@ func (c *Client) GetWorldPost(ctx context.Context, postToken string, reqEditors 
 }
 
 // UpdateWorldPostWithBody executes the UpdateWorldPost operation.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) UpdateWorldPostWithBody(ctx context.Context, postToken string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -8469,6 +8493,9 @@ func (c *Client) UpdateWorldPostWithBody(ctx context.Context, postToken string, 
 	}, false, "UpdateWorldPost", reqEditors...)
 }
 
+// UpdateWorldPost executes the UpdateWorldPost operation.
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) UpdateWorldPost(ctx context.Context, postToken string, body UpdateWorldPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateWorldPostRequest(c.Server, postToken, body)
@@ -8476,7 +8503,8 @@ func (c *Client) UpdateWorldPost(ctx context.Context, postToken string, body Upd
 }
 
 // GetWorldPostEdit is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetWorldPostEdit(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetWorldPostEditRequest(c.Server, postToken)
@@ -8484,7 +8512,8 @@ func (c *Client) GetWorldPostEdit(ctx context.Context, postToken string, reqEdit
 }
 
 // DeleteWorldPostPin is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) DeleteWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteWorldPostPinRequest(c.Server, postToken)
@@ -8492,7 +8521,8 @@ func (c *Client) DeleteWorldPostPin(ctx context.Context, postToken string, reqEd
 }
 
 // CreateWorldPostPin executes the CreateWorldPostPin operation.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) CreateWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateWorldPostPinRequest(c.Server, postToken)
@@ -21319,6 +21349,8 @@ type ClientWithResponsesInterface interface {
 	// The person's HEY World lists, each with how many posts and confirmed subscribers it has.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListWorldListsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWorldListsResponse, error)
 
 	// GetWorldListWithResponse performs a GET /world/lists/{listId} (the `GetWorldList` operationId) request.
@@ -21328,6 +21360,8 @@ type ClientWithResponsesInterface interface {
 	// comes from the Accept header, and the next page from the Link header.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorldListWithResponse(ctx context.Context, listId string, params *GetWorldListParams, reqEditors ...RequestEditorFn) (*GetWorldListResponse, error)
 
 	// DeleteWorldPostWithResponse performs a DELETE /world/posts/{postToken} (the `DeleteWorldPost` operationId) request.
@@ -21335,6 +21369,8 @@ type ClientWithResponsesInterface interface {
 	// Delete a post from HEY World. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteWorldPostWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*DeleteWorldPostResponse, error)
 
 	// GetWorldPostWithResponse performs a GET /world/posts/{postToken} (the `GetWorldPost` operationId) request.
@@ -21342,6 +21378,8 @@ type ClientWithResponsesInterface interface {
 	// A post of the person's, with its content as HEY World shows it.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorldPostWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*GetWorldPostResponse, error)
 
 	// UpdateWorldPostWithBodyWithResponse performs a PATCH /world/posts/{postToken} (the `UpdateWorldPost` operationId) request,
@@ -21351,6 +21389,8 @@ type ClientWithResponsesInterface interface {
 	// minute. A refusal is a 422 with the reasons by field.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	UpdateWorldPostWithBodyWithResponse(ctx context.Context, postToken string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorldPostResponse, error)
 
 	// UpdateWorldPostWithResponse performs a PATCH /world/posts/{postToken} (the `UpdateWorldPost` operationId) request.
@@ -21358,6 +21398,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Change a post's subject or content and read it back. HEY World shows the change within a
 	// minute. A refusal is a 422 with the reasons by field.
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	UpdateWorldPostWithResponse(ctx context.Context, postToken string, body UpdateWorldPostJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorldPostResponse, error)
 
 	// GetWorldPostEditWithResponse performs a GET /world/posts/{postToken}/edit.json (the `GetWorldPostEdit` operationId) request.
@@ -21365,6 +21407,8 @@ type ClientWithResponsesInterface interface {
 	// A post's subject and content as its editor takes them, for UpdateWorldPost.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorldPostEditWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*GetWorldPostEditResponse, error)
 
 	// DeleteWorldPostPinWithResponse performs a DELETE /world/posts/{postToken}/pins.json (the `DeleteWorldPostPin` operationId) request.
@@ -21372,6 +21416,8 @@ type ClientWithResponsesInterface interface {
 	// Unpin a post on HEY World. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteWorldPostPinWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*DeleteWorldPostPinResponse, error)
 
 	// CreateWorldPostPinWithResponse performs a POST /world/posts/{postToken}/pins.json (the `CreateWorldPostPin` operationId) request.
@@ -21379,6 +21425,8 @@ type ClientWithResponsesInterface interface {
 	// Pin a post to the top of its list on HEY World. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateWorldPostPinWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*CreateWorldPostPinResponse, error)
 }
 
@@ -39915,6 +39963,8 @@ func (c *ClientWithResponses) ClearWorkflowStageWithResponse(ctx context.Context
 // The person's HEY World lists, each with how many posts and confirmed subscribers it has.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListWorldListsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWorldListsResponse, error) {
 	rsp, err := c.ListWorldLists(ctx, reqEditors...)
 	if err != nil {
@@ -39930,6 +39980,8 @@ func (c *ClientWithResponses) ListWorldListsWithResponse(ctx context.Context, re
 // comes from the Accept header, and the next page from the Link header.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetWorldListWithResponse(ctx context.Context, listId string, params *GetWorldListParams, reqEditors ...RequestEditorFn) (*GetWorldListResponse, error) {
 	rsp, err := c.GetWorldList(ctx, listId, params, reqEditors...)
 	if err != nil {
@@ -39943,6 +39995,8 @@ func (c *ClientWithResponses) GetWorldListWithResponse(ctx context.Context, list
 // Delete a post from HEY World. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) DeleteWorldPostWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*DeleteWorldPostResponse, error) {
 	rsp, err := c.DeleteWorldPost(ctx, postToken, reqEditors...)
 	if err != nil {
@@ -39956,6 +40010,8 @@ func (c *ClientWithResponses) DeleteWorldPostWithResponse(ctx context.Context, p
 // A post of the person's, with its content as HEY World shows it.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetWorldPostWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*GetWorldPostResponse, error) {
 	rsp, err := c.GetWorldPost(ctx, postToken, reqEditors...)
 	if err != nil {
@@ -39971,6 +40027,8 @@ func (c *ClientWithResponses) GetWorldPostWithResponse(ctx context.Context, post
 // minute. A refusal is a 422 with the reasons by field.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) UpdateWorldPostWithBodyWithResponse(ctx context.Context, postToken string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorldPostResponse, error) {
 	rsp, err := c.UpdateWorldPostWithBody(ctx, postToken, contentType, body, reqEditors...)
 	if err != nil {
@@ -39984,6 +40042,8 @@ func (c *ClientWithResponses) UpdateWorldPostWithBodyWithResponse(ctx context.Co
 //
 // Change a post's subject or content and read it back. HEY World shows the change within a
 // minute. A refusal is a 422 with the reasons by field.
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) UpdateWorldPostWithResponse(ctx context.Context, postToken string, body UpdateWorldPostJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorldPostResponse, error) {
 	rsp, err := c.UpdateWorldPost(ctx, postToken, body, reqEditors...)
 	if err != nil {
@@ -39997,6 +40057,8 @@ func (c *ClientWithResponses) UpdateWorldPostWithResponse(ctx context.Context, p
 // A post's subject and content as its editor takes them, for UpdateWorldPost.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetWorldPostEditWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*GetWorldPostEditResponse, error) {
 	rsp, err := c.GetWorldPostEdit(ctx, postToken, reqEditors...)
 	if err != nil {
@@ -40010,6 +40072,8 @@ func (c *ClientWithResponses) GetWorldPostEditWithResponse(ctx context.Context, 
 // Unpin a post on HEY World. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) DeleteWorldPostPinWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*DeleteWorldPostPinResponse, error) {
 	rsp, err := c.DeleteWorldPostPin(ctx, postToken, reqEditors...)
 	if err != nil {
@@ -40023,6 +40087,8 @@ func (c *ClientWithResponses) DeleteWorldPostPinWithResponse(ctx context.Context
 // Pin a post to the top of its list on HEY World. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) CreateWorldPostPinWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*CreateWorldPostPinResponse, error) {
 	rsp, err := c.CreateWorldPostPin(ctx, postToken, reqEditors...)
 	if err != nil {
