@@ -706,6 +706,28 @@ object Routes {
         noRedirect = true,
     )
 
+    /** `POST /world/posts/{postToken}/pins.json` */
+    val CREATE_WORLD_POST_PIN: Route = Route(
+        id = "CreateWorldPostPin",
+        service = "World",
+        method = Method.POST,
+        path = "/world/posts/{postToken}/pins.json",
+        pattern = "/world/posts/{postToken}/pins",
+        resource = "World",
+        resourceType = "world_post",
+        params = listOf(
+            RouteParam("postToken", ParamRole.PARENT, ParamKind.STRING),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
+    )
+
     /** `DELETE /entries/drafts/all.json` */
     val DELETE_ALL_DRAFTS: Route = Route(
         id = "DeleteAllDrafts",
@@ -1265,6 +1287,50 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
+    /** `DELETE /world/posts/{postToken}` */
+    val DELETE_WORLD_POST: Route = Route(
+        id = "DeleteWorldPost",
+        service = "World",
+        method = Method.DELETE,
+        path = "/world/posts/{postToken}",
+        pattern = "/world/posts/{postToken}",
+        resource = "World",
+        resourceType = "world_post",
+        params = listOf(
+            RouteParam("postToken", ParamRole.RECORDING, ParamKind.STRING),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
+    )
+
+    /** `DELETE /world/posts/{postToken}/pins.json` */
+    val DELETE_WORLD_POST_PIN: Route = Route(
+        id = "DeleteWorldPostPin",
+        service = "World",
+        method = Method.DELETE,
+        path = "/world/posts/{postToken}/pins.json",
+        pattern = "/world/posts/{postToken}/pins",
+        resource = "World",
+        resourceType = "world_post",
+        params = listOf(
+            RouteParam("postToken", ParamRole.PARENT, ParamKind.STRING),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
     )
 
@@ -2280,6 +2346,69 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /world/lists/{listId}` */
+    val GET_WORLD_LIST: Route = Route(
+        id = "GetWorldList",
+        service = "World",
+        method = Method.GET,
+        path = "/world/lists/{listId}",
+        pattern = "/world/lists/{listId}",
+        resource = "World",
+        resourceType = "world_list",
+        params = listOf(
+            RouteParam("listId", ParamRole.RECORDING, ParamKind.STRING),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /world/posts/{postToken}` */
+    val GET_WORLD_POST: Route = Route(
+        id = "GetWorldPost",
+        service = "World",
+        method = Method.GET,
+        path = "/world/posts/{postToken}",
+        pattern = "/world/posts/{postToken}",
+        resource = "World",
+        resourceType = "world_post",
+        params = listOf(
+            RouteParam("postToken", ParamRole.RECORDING, ParamKind.STRING),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /world/posts/{postToken}/edit.json` */
+    val GET_WORLD_POST_EDIT: Route = Route(
+        id = "GetWorldPostEdit",
+        service = "World",
+        method = Method.GET,
+        path = "/world/posts/{postToken}/edit.json",
+        pattern = "/world/posts/{postToken}/edit",
+        resource = "World",
+        resourceType = "world_post",
+        params = listOf(
+            RouteParam("postToken", ParamRole.PARENT, ParamKind.STRING),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `DELETE /contacts/{contactId}` */
     val HIDE_CONTACT: Route = Route(
         id = "HideContact",
@@ -2798,6 +2927,25 @@ object Routes {
         pattern = "/workflows",
         resource = "Workflows",
         resourceType = "workflow",
+        params = emptyList(),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /world/lists.json` */
+    val LIST_WORLD_LISTS: Route = Route(
+        id = "ListWorldLists",
+        service = "World",
+        method = Method.GET,
+        path = "/world/lists.json",
+        pattern = "/world/lists",
+        resource = "World",
+        resourceType = "world_list",
         params = emptyList(),
         idempotent = true,
         readonly = true,
@@ -4132,6 +4280,28 @@ object Routes {
         noRedirect = true,
     )
 
+    /** `PATCH /world/posts/{postToken}` */
+    val UPDATE_WORLD_POST: Route = Route(
+        id = "UpdateWorldPost",
+        service = "World",
+        method = Method.PATCH,
+        path = "/world/posts/{postToken}",
+        pattern = "/world/posts/{postToken}",
+        resource = "World",
+        resourceType = "world_post",
+        params = listOf(
+            RouteParam("postToken", ParamRole.RECORDING, ParamKind.STRING),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
+    )
+
     /** Every route, in operation id order. */
     val ALL: List<Route> = listOf(
         ADD_POSTINGS_TO_BOX_GROUP,
@@ -4168,6 +4338,7 @@ object Routes {
         CREATE_WORKFLOW,
         CREATE_WORKFLOW_STAGE,
         CREATE_WORKFLOW_STAGING,
+        CREATE_WORLD_POST_PIN,
         DELETE_ALL_DRAFTS,
         DELETE_BOX_DESIGNATION,
         DELETE_BOX_GROUP,
@@ -4194,6 +4365,8 @@ object Routes {
         DELETE_WORKFLOW,
         DELETE_WORKFLOW_STAGE,
         DELETE_WORKFLOW_STAGING,
+        DELETE_WORLD_POST,
+        DELETE_WORLD_POST_PIN,
         DISABLE_NOTIFICATION_BELL,
         EMPTY_SPAM,
         EMPTY_TRASH,
@@ -4244,6 +4417,9 @@ object Routes {
         GET_TRASH_TOPICS,
         GET_WORKFLOW,
         GET_WORKFLOW_STAGE,
+        GET_WORLD_LIST,
+        GET_WORLD_POST,
+        GET_WORLD_POST_EDIT,
         HIDE_CONTACT,
         JOIN_SPAM_CORPS,
         LEAVE_SPAM_CORPS,
@@ -4271,6 +4447,7 @@ object Routes {
         LIST_TIME_TRACKS,
         LIST_TOPIC_WORKFLOWS,
         LIST_WORKFLOWS,
+        LIST_WORLD_LISTS,
         MARK_BOX_SEEN,
         MARK_ENTRY_SPAM,
         MARK_POSTINGS_SEEN,
@@ -4335,5 +4512,6 @@ object Routes {
         UPDATE_UNDO_SEND,
         UPDATE_WORKFLOW,
         UPDATE_WORKFLOW_STAGE,
+        UPDATE_WORLD_POST,
     )
 }

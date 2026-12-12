@@ -1566,6 +1566,15 @@ type GetWorkflowResponseContent = Workflow
 // GetWorkflowStageResponseContent A workflow stage and the threads on it, as GetWorkflowStage answers it.
 type GetWorkflowStageResponseContent = WorkflowStageDetail
 
+// GetWorldListResponseContent defines model for GetWorldListResponseContent.
+type GetWorldListResponseContent = WorldListPage
+
+// GetWorldPostEditResponseContent defines model for GetWorldPostEditResponseContent.
+type GetWorldPostEditResponseContent = WorldPostEditResponse
+
+// GetWorldPostResponseContent defines model for GetWorldPostResponseContent.
+type GetWorldPostResponseContent = WorldPostResponse
+
 // HabitPayload defines model for HabitPayload.
 type HabitPayload struct {
 	Color string `json:"color,omitempty"`
@@ -1729,6 +1738,9 @@ type ListTopicWorkflowsResponseContent = []TopicWorkflow
 
 // ListWorkflowsResponseContent defines model for ListWorkflowsResponseContent.
 type ListWorkflowsResponseContent = []Workflow
+
+// ListWorldListsResponseContent defines model for ListWorldListsResponseContent.
+type ListWorldListsResponseContent = WorldListsResponse
 
 // MarkPostingsRequestContent defines model for MarkPostingsRequestContent.
 type MarkPostingsRequestContent struct {
@@ -2899,6 +2911,14 @@ type UpdateWorkflowStageRequestContent struct {
 	WorkflowStage WorkflowStageParams `json:"workflow_stage"`
 }
 
+// UpdateWorldPostRequestContent defines model for UpdateWorldPostRequestContent.
+type UpdateWorldPostRequestContent struct {
+	WorldPost WorldPostParams `json:"world_post"`
+}
+
+// UpdateWorldPostResponseContent defines model for UpdateWorldPostResponseContent.
+type UpdateWorldPostResponseContent = WorldPostResponse
+
 // UpdatesChannel UpdatesChannel — streaming channel for a box
 type UpdatesChannel struct {
 	SignedStreamName string `json:"signed_stream_name,omitempty"`
@@ -2970,6 +2990,135 @@ type WorkflowStageParams struct {
 // WorkflowStagingPayload defines model for WorkflowStagingPayload.
 type WorkflowStagingPayload struct {
 	WorkflowStageId int64 `json:"workflow_stage_id"`
+}
+
+// WorldIneligibleErrorResponseContent A person HEY doesn't let publish on HEY World: 403 {"error": "ineligible"}.
+type WorldIneligibleErrorResponseContent struct {
+	Error string `json:"error,omitempty"`
+}
+
+// WorldListDetail defines model for WorldListDetail.
+type WorldListDetail struct {
+	AvatarUrl string `json:"avatar_url,omitempty"`
+
+	// Bio The author's bio, as editor HTML, or null.
+	Bio              *string `json:"bio,omitempty"`
+	EmailAddress     string  `json:"email_address"`
+	Name             string  `json:"name,omitempty"`
+	SubscribersCount int64   `json:"subscribers_count"`
+	Url              string  `json:"url"`
+	UserId           int64   `json:"user_id"`
+}
+
+// WorldListPage defines model for WorldListPage.
+type WorldListPage struct {
+	List WorldListDetail `json:"list"`
+
+	// Pinned The pinned posts, on every page.
+	Pinned []WorldPostRow `json:"pinned"`
+
+	// Posts A page of the posts that aren't pinned, newest first.
+	Posts []WorldPostRow `json:"posts"`
+}
+
+// WorldListSummary A HEY World list: its author, the public page it's published at, and its counts.
+type WorldListSummary struct {
+	AvatarUrl        string `json:"avatar_url,omitempty"`
+	EmailAddress     string `json:"email_address"`
+	Name             string `json:"name,omitempty"`
+	PostsCount       int64  `json:"posts_count"`
+	SubscribersCount int64  `json:"subscribers_count"`
+
+	// Url The list's public page on HEY World.
+	Url string `json:"url"`
+}
+
+// WorldListsResponse defines model for WorldListsResponse.
+type WorldListsResponse struct {
+	Lists []WorldListSummary `json:"lists"`
+}
+
+// WorldPost defines model for WorldPost.
+type WorldPost struct {
+	// Content The post as HEY World shows it, as HTML.
+	Content string `json:"content,omitempty"`
+
+	// CreatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	CreatedAt time.Time `json:"created_at"`
+
+	// Deliverable Whether it can still be emailed to them.
+	Deliverable bool `json:"deliverable"`
+
+	// Delivered Whether it was emailed to the list's subscribers.
+	Delivered        bool   `json:"delivered"`
+	Id               int64  `json:"id"`
+	ListEmailAddress string `json:"list_email_address"`
+
+	// PinnedAt When it was pinned, or null.
+	PinnedAt *time.Time `json:"pinned_at,omitempty,omitzero"`
+
+	// Subject Null on a few old posts.
+	Subject *string `json:"subject,omitempty"`
+	Summary string  `json:"summary,omitempty"`
+	Token   string  `json:"token"`
+
+	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	UpdatedAt time.Time `json:"updated_at"`
+
+	// Url The post's public page on HEY World.
+	Url string `json:"url"`
+}
+
+// WorldPostEdit defines model for WorldPostEdit.
+type WorldPostEdit struct {
+	// Content The content as editor HTML, or null when the post has none.
+	Content          *string `json:"content,omitempty"`
+	Id               int64   `json:"id"`
+	ListEmailAddress string  `json:"list_email_address"`
+	Subject          string  `json:"subject,omitempty"`
+	Token            string  `json:"token"`
+}
+
+// WorldPostEditResponse defines model for WorldPostEditResponse.
+type WorldPostEditResponse struct {
+	Post WorldPostEdit `json:"post"`
+}
+
+// WorldPostFieldErrors defines model for WorldPostFieldErrors.
+type WorldPostFieldErrors map[string][]string
+
+// WorldPostInvalidErrorResponseContent A post HEY refused to save: 422 {"errors": {"subject": ["..."]}}, the reasons by field.
+type WorldPostInvalidErrorResponseContent struct {
+	Errors WorldPostFieldErrors `json:"errors,omitempty"`
+}
+
+// WorldPostParams defines model for WorldPostParams.
+type WorldPostParams struct {
+	// Content The content as editor HTML.
+	Content string `json:"content,omitempty"`
+	Subject string `json:"subject,omitempty"`
+}
+
+// WorldPostResponse defines model for WorldPostResponse.
+type WorldPostResponse struct {
+	Post WorldPost `json:"post"`
+}
+
+// WorldPostRow A post as its list shows it.
+type WorldPostRow struct {
+	// CreatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	CreatedAt time.Time `json:"created_at"`
+	Delivered bool      `json:"delivered"`
+	Id        int64     `json:"id"`
+
+	// PinnedAt When it was pinned, or null.
+	PinnedAt *time.Time `json:"pinned_at,omitempty,omitzero"`
+	Subject  string     `json:"subject,omitempty"`
+	Summary  string     `json:"summary,omitempty"`
+	Token    string     `json:"token"`
+
+	// Url The post's public page on HEY World.
+	Url string `json:"url"`
 }
 
 // SensitiveString is a string type that redacts its value in logs.
@@ -3282,6 +3431,11 @@ type TrashTopicParams struct {
 	ConfirmDestroy *string `form:"confirm_destroy,omitempty" json:"confirm_destroy,omitempty"`
 }
 
+// GetWorldListParams defines parameters for GetWorldList.
+type GetWorldListParams struct {
+	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // CreateBoxDesignationJSONRequestBody defines body for CreateBoxDesignation for application/json ContentType.
 type CreateBoxDesignationJSONRequestBody = CreateBoxDesignationRequestContent
 
@@ -3482,6 +3636,9 @@ type UpdateWorkflowStageJSONRequestBody = UpdateWorkflowStageRequestContent
 
 // RepositionWorkflowStagingJSONRequestBody defines body for RepositionWorkflowStaging for application/json ContentType.
 type RepositionWorkflowStagingJSONRequestBody = RepositionWorkflowStagingRequestContent
+
+// UpdateWorldPostJSONRequestBody defines body for UpdateWorldPost for application/json ContentType.
+type UpdateWorldPostJSONRequestBody = UpdateWorldPostRequestContent
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -3727,6 +3884,10 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"GetWorkflowStage":              {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateWorkflowStage":           {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ClearWorkflowStage":            {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"ListWorldLists":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"GetWorldList":                  {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"GetWorldPost":                  {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"GetWorldPostEdit":              {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 }
 
 // Client which conforms to the OpenAPI3 specification for this service.
@@ -4885,6 +5046,32 @@ type ClientInterface interface {
 
 	// ClearWorkflowStage request
 	ClearWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWorldLists request
+	ListWorldLists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWorldList request
+	GetWorldList(ctx context.Context, listId string, params *GetWorldListParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWorldPost request
+	DeleteWorldPost(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWorldPost request
+	GetWorldPost(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWorldPostWithBody request with any body
+	UpdateWorldPostWithBody(ctx context.Context, postToken string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateWorldPost(ctx context.Context, postToken string, body UpdateWorldPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWorldPostEdit request
+	GetWorldPostEdit(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWorldPostPin request
+	DeleteWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWorldPostPin request
+	CreateWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetAccountBilling is marked as idempotent and will be retried on transient failures.
@@ -7230,6 +7417,81 @@ func (c *Client) ClearWorkflowStage(ctx context.Context, workflowId int64, stage
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewClearWorkflowStageRequest(c.Server, workflowId, stageId)
 	}, true, "ClearWorkflowStage", reqEditors...)
+}
+
+// ListWorldLists is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) ListWorldLists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewListWorldListsRequest(c.Server)
+	}, true, "ListWorldLists", reqEditors...)
+}
+
+// GetWorldList is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetWorldList(ctx context.Context, listId string, params *GetWorldListParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetWorldListRequest(c.Server, listId, params)
+	}, true, "GetWorldList", reqEditors...)
+}
+
+// DeleteWorldPost is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DeleteWorldPost(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDeleteWorldPostRequest(c.Server, postToken)
+	}, true, "DeleteWorldPost", reqEditors...)
+}
+
+// GetWorldPost is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetWorldPost(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetWorldPostRequest(c.Server, postToken)
+	}, true, "GetWorldPost", reqEditors...)
+}
+
+// UpdateWorldPostWithBody executes the UpdateWorldPost operation.
+
+func (c *Client) UpdateWorldPostWithBody(ctx context.Context, postToken string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewUpdateWorldPostRequestWithBody(c.Server, postToken, contentType, body)
+	}, false, "UpdateWorldPost", reqEditors...)
+}
+
+func (c *Client) UpdateWorldPost(ctx context.Context, postToken string, body UpdateWorldPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewUpdateWorldPostRequest(c.Server, postToken, body)
+	}, false, "UpdateWorldPost", reqEditors...)
+}
+
+// GetWorldPostEdit is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetWorldPostEdit(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetWorldPostEditRequest(c.Server, postToken)
+	}, true, "GetWorldPostEdit", reqEditors...)
+}
+
+// DeleteWorldPostPin is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DeleteWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDeleteWorldPostPinRequest(c.Server, postToken)
+	}, true, "DeleteWorldPostPin", reqEditors...)
+}
+
+// CreateWorldPostPin executes the CreateWorldPostPin operation.
+
+func (c *Client) CreateWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewCreateWorldPostPinRequest(c.Server, postToken)
+	}, false, "CreateWorldPostPin", reqEditors...)
 }
 
 // NewGetAccountBillingRequest generates requests for GetAccountBilling
@@ -15931,6 +16193,306 @@ func NewClearWorkflowStageRequest(server string, workflowId int64, stageId int64
 	return req, nil
 }
 
+// NewListWorldListsRequest generates requests for ListWorldLists
+func NewListWorldListsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/world/lists.json")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWorldListRequest generates requests for GetWorldList
+func NewGetWorldListRequest(server string, listId string, params *GetWorldListParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "listId", runtime.ParamLocationPath, listId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/world/lists/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "page", runtime.ParamLocationQuery, *params.Page); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteWorldPostRequest generates requests for DeleteWorldPost
+func NewDeleteWorldPostRequest(server string, postToken string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "postToken", runtime.ParamLocationPath, postToken)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/world/posts/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWorldPostRequest generates requests for GetWorldPost
+func NewGetWorldPostRequest(server string, postToken string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "postToken", runtime.ParamLocationPath, postToken)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/world/posts/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateWorldPostRequest calls the generic UpdateWorldPost builder with application/json body
+func NewUpdateWorldPostRequest(server string, postToken string, body UpdateWorldPostJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateWorldPostRequestWithBody(server, postToken, "application/json", bodyReader)
+}
+
+// NewUpdateWorldPostRequestWithBody generates requests for UpdateWorldPost with any type of body
+func NewUpdateWorldPostRequestWithBody(server string, postToken string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "postToken", runtime.ParamLocationPath, postToken)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/world/posts/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetWorldPostEditRequest generates requests for GetWorldPostEdit
+func NewGetWorldPostEditRequest(server string, postToken string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "postToken", runtime.ParamLocationPath, postToken)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/world/posts/%s/edit.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteWorldPostPinRequest generates requests for DeleteWorldPostPin
+func NewDeleteWorldPostPinRequest(server string, postToken string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "postToken", runtime.ParamLocationPath, postToken)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/world/posts/%s/pins.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateWorldPostPinRequest generates requests for CreateWorldPostPin
+func NewCreateWorldPostPinRequest(server string, postToken string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "postToken", runtime.ParamLocationPath, postToken)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/world/posts/%s/pins.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -16172,6 +16734,14 @@ var operationMetadata = map[string]OperationMetadata{
 	"UpdateWorkflowStage":           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"RepositionWorkflowStaging":     {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"ClearWorkflowStage":            {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"ListWorldLists":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"GetWorldList":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"DeleteWorldPost":               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"GetWorldPost":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"UpdateWorldPost":               {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"GetWorldPostEdit":              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"DeleteWorldPostPin":            {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"CreateWorldPostPin":            {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 }
 
 // GetOperationMetadata returns metadata for the given operation ID.
@@ -19202,6 +19772,73 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ClearWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*ClearWorkflowStageResponse, error)
+
+	// ListWorldListsWithResponse performs a GET /world/lists.json (the `ListWorldLists` operationId) request.
+	//
+	// The person's HEY World lists, each with how many posts and confirmed subscribers it has.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListWorldListsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWorldListsResponse, error)
+
+	// GetWorldListWithResponse performs a GET /world/lists/{listId} (the `GetWorldList` operationId) request.
+	//
+	// One HEY World list: the author, the pinned posts, then a page of the rest, newest first. The
+	// list is named by its author's address, dot and all, so the path takes no `.json`: the JSON
+	// comes from the Accept header, and the next page from the Link header.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetWorldListWithResponse(ctx context.Context, listId string, params *GetWorldListParams, reqEditors ...RequestEditorFn) (*GetWorldListResponse, error)
+
+	// DeleteWorldPostWithResponse performs a DELETE /world/posts/{postToken} (the `DeleteWorldPost` operationId) request.
+	//
+	// Delete a post from HEY World. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteWorldPostWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*DeleteWorldPostResponse, error)
+
+	// GetWorldPostWithResponse performs a GET /world/posts/{postToken} (the `GetWorldPost` operationId) request.
+	//
+	// A post of the person's, with its content as HEY World shows it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetWorldPostWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*GetWorldPostResponse, error)
+
+	// UpdateWorldPostWithBodyWithResponse performs a PATCH /world/posts/{postToken} (the `UpdateWorldPost` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Change a post's subject or content and read it back. HEY World shows the change within a
+	// minute. A refusal is a 422 with the reasons by field.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	UpdateWorldPostWithBodyWithResponse(ctx context.Context, postToken string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorldPostResponse, error)
+
+	// UpdateWorldPostWithResponse performs a PATCH /world/posts/{postToken} (the `UpdateWorldPost` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Change a post's subject or content and read it back. HEY World shows the change within a
+	// minute. A refusal is a 422 with the reasons by field.
+	UpdateWorldPostWithResponse(ctx context.Context, postToken string, body UpdateWorldPostJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorldPostResponse, error)
+
+	// GetWorldPostEditWithResponse performs a GET /world/posts/{postToken}/edit.json (the `GetWorldPostEdit` operationId) request.
+	//
+	// A post's subject and content as its editor takes them, for UpdateWorldPost.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetWorldPostEditWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*GetWorldPostEditResponse, error)
+
+	// DeleteWorldPostPinWithResponse performs a DELETE /world/posts/{postToken}/pins.json (the `DeleteWorldPostPin` operationId) request.
+	//
+	// Unpin a post on HEY World. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteWorldPostPinWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*DeleteWorldPostPinResponse, error)
+
+	// CreateWorldPostPinWithResponse performs a POST /world/posts/{postToken}/pins.json (the `CreateWorldPostPin` operationId) request.
+	//
+	// Pin a post to the top of its list on HEY World. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateWorldPostPinWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*CreateWorldPostPinResponse, error)
 }
 
 type GetAccountBillingResponse struct {
@@ -32625,6 +33262,551 @@ func (r ClearWorkflowStageResponse) ContentType() string {
 	return ""
 }
 
+type ListWorldListsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListWorldListsResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *WorldIneligibleErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWorldListsResponse) GetJSON200() *ListWorldListsResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListWorldListsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListWorldListsResponse) GetJSON403() *WorldIneligibleErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListWorldListsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListWorldListsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWorldListsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWorldListsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWorldListsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWorldListsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWorldListResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetWorldListResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *WorldIneligibleErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWorldListResponse) GetJSON200() *GetWorldListResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetWorldListResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetWorldListResponse) GetJSON403() *WorldIneligibleErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetWorldListResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetWorldListResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetWorldListResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWorldListResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWorldListResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWorldListResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWorldListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteWorldPostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteWorldPostResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteWorldPostResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteWorldPostResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteWorldPostResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWorldPostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWorldPostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWorldPostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWorldPostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWorldPostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetWorldPostResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWorldPostResponse) GetJSON200() *GetWorldPostResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetWorldPostResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetWorldPostResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetWorldPostResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetWorldPostResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWorldPostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWorldPostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWorldPostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWorldPostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateWorldPostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateWorldPostResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *WorldPostInvalidErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateWorldPostResponse) GetJSON200() *UpdateWorldPostResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateWorldPostResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateWorldPostResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r UpdateWorldPostResponse) GetJSON422() *WorldPostInvalidErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r UpdateWorldPostResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UpdateWorldPostResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateWorldPostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateWorldPostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateWorldPostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateWorldPostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWorldPostEditResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetWorldPostEditResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWorldPostEditResponse) GetJSON200() *GetWorldPostEditResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetWorldPostEditResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetWorldPostEditResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetWorldPostEditResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetWorldPostEditResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWorldPostEditResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWorldPostEditResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWorldPostEditResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWorldPostEditResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteWorldPostPinResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteWorldPostPinResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteWorldPostPinResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteWorldPostPinResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteWorldPostPinResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWorldPostPinResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWorldPostPinResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWorldPostPinResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWorldPostPinResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateWorldPostPinResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateWorldPostPinResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateWorldPostPinResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CreateWorldPostPinResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateWorldPostPinResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateWorldPostPinResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateWorldPostPinResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateWorldPostPinResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateWorldPostPinResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetAccountBillingWithResponse performs a GET /accounts/{accountId}/billing.json (the `GetAccountBilling` operationId) request.
 //
 // The plan an account is on, as haystack's billing page shows it: the subscription, the
@@ -36649,6 +37831,127 @@ func (c *ClientWithResponses) ClearWorkflowStageWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseClearWorkflowStageResponse(rsp)
+}
+
+// ListWorldListsWithResponse performs a GET /world/lists.json (the `ListWorldLists` operationId) request.
+//
+// The person's HEY World lists, each with how many posts and confirmed subscribers it has.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListWorldListsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWorldListsResponse, error) {
+	rsp, err := c.ListWorldLists(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWorldListsResponse(rsp)
+}
+
+// GetWorldListWithResponse performs a GET /world/lists/{listId} (the `GetWorldList` operationId) request.
+//
+// One HEY World list: the author, the pinned posts, then a page of the rest, newest first. The
+// list is named by its author's address, dot and all, so the path takes no `.json`: the JSON
+// comes from the Accept header, and the next page from the Link header.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetWorldListWithResponse(ctx context.Context, listId string, params *GetWorldListParams, reqEditors ...RequestEditorFn) (*GetWorldListResponse, error) {
+	rsp, err := c.GetWorldList(ctx, listId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWorldListResponse(rsp)
+}
+
+// DeleteWorldPostWithResponse performs a DELETE /world/posts/{postToken} (the `DeleteWorldPost` operationId) request.
+//
+// Delete a post from HEY World. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteWorldPostWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*DeleteWorldPostResponse, error) {
+	rsp, err := c.DeleteWorldPost(ctx, postToken, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWorldPostResponse(rsp)
+}
+
+// GetWorldPostWithResponse performs a GET /world/posts/{postToken} (the `GetWorldPost` operationId) request.
+//
+// A post of the person's, with its content as HEY World shows it.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetWorldPostWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*GetWorldPostResponse, error) {
+	rsp, err := c.GetWorldPost(ctx, postToken, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWorldPostResponse(rsp)
+}
+
+// UpdateWorldPostWithBodyWithResponse performs a PATCH /world/posts/{postToken} (the `UpdateWorldPost` operationId) request,
+// with any type of body and a specified content type.
+//
+// Change a post's subject or content and read it back. HEY World shows the change within a
+// minute. A refusal is a 422 with the reasons by field.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) UpdateWorldPostWithBodyWithResponse(ctx context.Context, postToken string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorldPostResponse, error) {
+	rsp, err := c.UpdateWorldPostWithBody(ctx, postToken, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorldPostResponse(rsp)
+}
+
+// UpdateWorldPostWithResponse performs a PATCH /world/posts/{postToken} (the `UpdateWorldPost` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Change a post's subject or content and read it back. HEY World shows the change within a
+// minute. A refusal is a 422 with the reasons by field.
+func (c *ClientWithResponses) UpdateWorldPostWithResponse(ctx context.Context, postToken string, body UpdateWorldPostJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorldPostResponse, error) {
+	rsp, err := c.UpdateWorldPost(ctx, postToken, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorldPostResponse(rsp)
+}
+
+// GetWorldPostEditWithResponse performs a GET /world/posts/{postToken}/edit.json (the `GetWorldPostEdit` operationId) request.
+//
+// A post's subject and content as its editor takes them, for UpdateWorldPost.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetWorldPostEditWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*GetWorldPostEditResponse, error) {
+	rsp, err := c.GetWorldPostEdit(ctx, postToken, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWorldPostEditResponse(rsp)
+}
+
+// DeleteWorldPostPinWithResponse performs a DELETE /world/posts/{postToken}/pins.json (the `DeleteWorldPostPin` operationId) request.
+//
+// Unpin a post on HEY World. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteWorldPostPinWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*DeleteWorldPostPinResponse, error) {
+	rsp, err := c.DeleteWorldPostPin(ctx, postToken, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWorldPostPinResponse(rsp)
+}
+
+// CreateWorldPostPinWithResponse performs a POST /world/posts/{postToken}/pins.json (the `CreateWorldPostPin` operationId) request.
+//
+// Pin a post to the top of its list on HEY World. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateWorldPostPinWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*CreateWorldPostPinResponse, error) {
+	rsp, err := c.CreateWorldPostPin(ctx, postToken, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorldPostPinResponse(rsp)
 }
 
 // ParseGetAccountBillingResponse parses an HTTP response from a GetAccountBillingWithResponse call
@@ -49697,6 +51000,552 @@ func ParseClearWorkflowStageResponse(rsp *http.Response) (*ClearWorkflowStageRes
 
 	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
 	if _, err := func() (*ClearWorkflowStageResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseListWorldListsResponse parses an HTTP response from a ListWorldListsWithResponse call
+func ParseListWorldListsResponse(rsp *http.Response) (*ListWorldListsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWorldListsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ListWorldListsResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest ListWorldListsResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest WorldIneligibleErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseGetWorldListResponse parses an HTTP response from a GetWorldListWithResponse call
+func ParseGetWorldListResponse(rsp *http.Response) (*GetWorldListResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWorldListResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetWorldListResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest GetWorldListResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest WorldIneligibleErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseDeleteWorldPostResponse parses an HTTP response from a DeleteWorldPostWithResponse call
+func ParseDeleteWorldPostResponse(rsp *http.Response) (*DeleteWorldPostResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &DeleteWorldPostResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWorldPostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DeleteWorldPostResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseGetWorldPostResponse parses an HTTP response from a GetWorldPostWithResponse call
+func ParseGetWorldPostResponse(rsp *http.Response) (*GetWorldPostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWorldPostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetWorldPostResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest GetWorldPostResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseUpdateWorldPostResponse parses an HTTP response from a UpdateWorldPostWithResponse call
+func ParseUpdateWorldPostResponse(rsp *http.Response) (*UpdateWorldPostResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &UpdateWorldPostResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateWorldPostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*UpdateWorldPostResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest UpdateWorldPostResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest WorldPostInvalidErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseGetWorldPostEditResponse parses an HTTP response from a GetWorldPostEditWithResponse call
+func ParseGetWorldPostEditResponse(rsp *http.Response) (*GetWorldPostEditResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWorldPostEditResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetWorldPostEditResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest GetWorldPostEditResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseDeleteWorldPostPinResponse parses an HTTP response from a DeleteWorldPostPinWithResponse call
+func ParseDeleteWorldPostPinResponse(rsp *http.Response) (*DeleteWorldPostPinResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &DeleteWorldPostPinResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWorldPostPinResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DeleteWorldPostPinResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseCreateWorldPostPinResponse parses an HTTP response from a CreateWorldPostPinWithResponse call
+func ParseCreateWorldPostPinResponse(rsp *http.Response) (*CreateWorldPostPinResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &CreateWorldPostPinResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateWorldPostPinResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*CreateWorldPostPinResponse, error) {
 		switch {
 		case rsp.StatusCode == 204:
 			break // No content-type

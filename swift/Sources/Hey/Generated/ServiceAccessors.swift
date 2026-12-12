@@ -87,4 +87,7 @@ extension HeyClient {
 
     /// Workflows operations.
     public var workflows: WorkflowsService { WorkflowsService(client: self) }
+
+    /// World operations.
+    public var world: WorldService { WorldService(client: self) }
 }

@@ -38,17 +38,13 @@ internal class FormSuccess private constructor(
          * positive integer, and a `{hex}` segment for one or more lowercase hexadecimal digits
          * (a World post's token). Only the path is compared: the origin is not, and neither is the
          * query string, so a native app's notice parameters still match. A trailing slash is
-         * ignored. A template holds only the SDK's own text and integer ids; a value the caller
-         * supplied goes through [redirectsToExactly], so it is never read as a wildcard.
+         * ignored. A template holds only the SDK's own text and integer ids, never a value the
+         * caller supplied, so nothing the caller passes is read as a wildcard.
          */
         fun redirectsTo(vararg paths: String): FormSuccess = FormSuccess(
             document = false,
             destinations = paths.map { path -> pathSegments(path).map { PathSegment(it, literal = it !in WILDCARDS) } },
         )
-
-        /** The success of a write HEY answers with a 302 or 303 to the one path whose segments are [segments], each matched literally. */
-        fun redirectsToExactly(vararg segments: String): FormSuccess =
-            FormSuccess(document = false, destinations = listOf(segments.map { PathSegment(it, literal = true) }))
     }
 }
 

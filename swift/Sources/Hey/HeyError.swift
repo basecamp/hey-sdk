@@ -338,14 +338,30 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
 
     /// The entries of a body's `errors` list: a message, or an object naming the field and the
     /// message. An entry that is neither is skipped, so one malformed entry costs the caller
-    /// none of the rest; an `errors` member that is not a list has no entries.
+    /// none of the rest. Errors given as a map of field to its messages, as Rails renders a
+    /// record's, are read field by field in name order; any other `errors` member has no entries.
     private static func listedReasons(_ object: [String: Any]) -> [FieldError] {
+        if let byField = object["errors"] as? [String: Any] { return reasonsByField(byField) }
         guard let errors = object["errors"] as? [Any] else { return [] }
         return errors.compactMap { entry in
             if let message = nonBlank(entry) { return FieldError(field: nil, message: message) }
             guard let fields = entry as? [String: Any], let message = nonBlank(fields["message"]) else { return nil }
             return FieldError(field: nonBlank(fields["field"]) ?? nonBlank(fields["attribute"]), message: message)
         }
+    }
+
+    private static func reasonsByField(_ byField: [String: Any]) -> [FieldError] {
+        var reasons: [FieldError] = []
+        for field in byField.keys.sorted() {
+            guard let messages = byField[field] as? [Any] else { return [] }
+            for message in messages {
+                guard let text = message as? String else { return [] }
+                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    reasons.append(FieldError(field: field, message: text))
+                }
+            }
+        }
+        return reasons
     }
 
     private static func singleMessage(_ object: [String: Any]) -> String? {

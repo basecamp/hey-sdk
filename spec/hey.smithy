@@ -407,6 +407,16 @@ service HEY {
         // Extenzions
         DeleteExtenzion
 
+        // HEY World
+        ListWorldLists
+        GetWorldList
+        GetWorldPost
+        GetWorldPostEdit
+        UpdateWorldPost
+        DeleteWorldPost
+        CreateWorldPostPin
+        DeleteWorldPostPin
+
         // Account billing
         GetAccountBilling
         GetAccountInvoice
@@ -8028,3 +8038,385 @@ structure OAuthTooManyRequestsError {
 
     error_description: String
 }
+
+// =============================================================================
+// HEY WORLD
+// =============================================================================
+// The person's HEY World lists and the posts on them, each the `.json` form of the haystack
+// page at the same path. A person HEY doesn't let publish gets 403 {"error": "ineligible"} from
+// the lists. Posts are found by their token, and only the person's own.
+
+/// The person's HEY World lists, each with how many posts and confirmed subscribers it has.
+@readonly
+@http(method: "GET", uri: "/world/lists.json")
+@tags(["World"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation ListWorldLists {
+    output: ListWorldListsOutput
+    errors: [UnauthorizedError, WorldIneligibleError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListWorldListsOutput {
+    @required
+    response: WorldListsResponse
+}
+
+structure WorldListsResponse {
+    @required
+    lists: WorldListSummaryList
+}
+
+list WorldListSummaryList {
+    member: WorldListSummary
+}
+
+/// A HEY World list: its author, the public page it's published at, and its counts.
+structure WorldListSummary {
+    @required
+    email_address: String
+
+    name: String
+
+    avatar_url: String
+
+    /// The list's public page on HEY World.
+    @required
+    url: String
+
+    @required
+    posts_count: Long
+
+    @required
+    subscribers_count: Long
+}
+
+/// One HEY World list: the author, the pinned posts, then a page of the rest, newest first. The
+/// list is named by its author's address, dot and all, so the path takes no `.json`: the JSON
+/// comes from the Accept header, and the next page from the Link header.
+@readonly
+@http(method: "GET", uri: "/world/lists/{listId}")
+@tags(["World"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(false)
+operation GetWorldList {
+    input: GetWorldListInput
+    output: GetWorldListOutput
+    errors: [UnauthorizedError, WorldIneligibleError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetWorldListInput {
+    /// The list's author's email address.
+    @httpLabel
+    @required
+    listId: String
+
+    @httpQuery("page")
+    page: String
+}
+
+structure GetWorldListOutput {
+    @required
+    response: WorldListPage
+}
+
+structure WorldListPage {
+    @required
+    list: WorldListDetail
+
+    /// The pinned posts, on every page.
+    @required
+    pinned: WorldPostRowList
+
+    /// A page of the posts that aren't pinned, newest first.
+    @required
+    posts: WorldPostRowList
+}
+
+structure WorldListDetail {
+    @required
+    email_address: String
+
+    name: String
+
+    avatar_url: String
+
+    @required
+    url: String
+
+    /// The author's bio, as editor HTML, or null.
+    @heyNullable
+    bio: String
+
+    @required
+    user_id: Long
+
+    @required
+    subscribers_count: Long
+}
+
+list WorldPostRowList {
+    member: WorldPostRow
+}
+
+/// A post as its list shows it.
+structure WorldPostRow {
+    @required
+    id: Long
+
+    @required
+    token: String
+
+    subject: String
+
+    summary: String
+
+    @required
+    delivered: Boolean
+
+    /// When it was pinned, or null.
+    @heyNullable
+    pinned_at: DateTime
+
+    /// The post's public page on HEY World.
+    @required
+    url: String
+
+    @required
+    created_at: DateTime
+}
+
+/// A post of the person's, with its content as HEY World shows it.
+@readonly
+@http(method: "GET", uri: "/world/posts/{postToken}")
+@tags(["World"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetWorldPost {
+    input: GetWorldPostInput
+    output: GetWorldPostOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetWorldPostInput {
+    @httpLabel
+    @required
+    postToken: String
+}
+
+structure GetWorldPostOutput {
+    @required
+    response: WorldPostResponse
+}
+
+structure WorldPostResponse {
+    @required
+    post: WorldPost
+}
+
+structure WorldPost {
+    @required
+    id: Long
+
+    @required
+    token: String
+
+    /// Null on a few old posts.
+    @heyNullable
+    subject: String
+
+    summary: String
+
+    /// The post as HEY World shows it, as HTML.
+    content: String
+
+    @required
+    list_email_address: String
+
+    /// Whether it was emailed to the list's subscribers.
+    @required
+    delivered: Boolean
+
+    /// Whether it can still be emailed to them.
+    @required
+    deliverable: Boolean
+
+    /// When it was pinned, or null.
+    @heyNullable
+    pinned_at: DateTime
+
+    /// The post's public page on HEY World.
+    @required
+    url: String
+
+    @required
+    created_at: DateTime
+
+    @required
+    updated_at: DateTime
+}
+
+/// A post's subject and content as its editor takes them, for UpdateWorldPost.
+@readonly
+@http(method: "GET", uri: "/world/posts/{postToken}/edit.json")
+@tags(["World"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetWorldPostEdit {
+    input: GetWorldPostEditInput
+    output: GetWorldPostEditOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetWorldPostEditInput {
+    @httpLabel
+    @required
+    postToken: String
+}
+
+structure GetWorldPostEditOutput {
+    @required
+    response: WorldPostEditResponse
+}
+
+structure WorldPostEditResponse {
+    @required
+    post: WorldPostEdit
+}
+
+structure WorldPostEdit {
+    @required
+    id: Long
+
+    @required
+    token: String
+
+    subject: String
+
+    /// The content as editor HTML, or null when the post has none.
+    @heyNullable
+    content: String
+
+    @required
+    list_email_address: String
+}
+
+/// Change a post's subject or content and read it back. HEY World shows the change within a
+/// minute. A refusal is a 422 with the reasons by field.
+@heyIdempotent(natural: false)
+@http(method: "PATCH", uri: "/world/posts/{postToken}", code: 200)
+@tags(["World"])
+@heyNoRedirect
+@heyDestructive(false)
+@heyOpenWorld(true)
+@heyUntrustedContent(false)
+operation UpdateWorldPost {
+    input: UpdateWorldPostInput
+    output: UpdateWorldPostOutput
+    errors: [UnauthorizedError, NotFoundError, WorldPostInvalidError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateWorldPostInput {
+    @httpLabel
+    @required
+    postToken: String
+
+    @httpPayload
+    @required
+    body: UpdateWorldPostRequestContent
+}
+
+structure UpdateWorldPostRequestContent {
+    @required
+    world_post: WorldPostParams
+}
+
+structure WorldPostParams {
+    subject: String
+
+    /// The content as editor HTML.
+    content: String
+}
+
+structure UpdateWorldPostOutput {
+    @required
+    response: WorldPostResponse
+}
+
+/// Delete a post from HEY World. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/world/posts/{postToken}", code: 204)
+@tags(["World"])
+@heyNoRedirect
+@heyDestructive(true)
+@heyOpenWorld(true)
+@heyUntrustedContent(false)
+operation DeleteWorldPost {
+    input: DeleteWorldPostInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteWorldPostInput {
+    @httpLabel
+    @required
+    postToken: String
+}
+
+/// Pin a post to the top of its list on HEY World. Returns no content.
+@heyIdempotent(natural: false)
+@http(method: "POST", uri: "/world/posts/{postToken}/pins.json", code: 204)
+@tags(["World"])
+@heyNoRedirect
+@heyDestructive(false)
+@heyOpenWorld(true)
+@heyUntrustedContent(false)
+operation CreateWorldPostPin {
+    input: CreateWorldPostPinInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateWorldPostPinInput {
+    @httpLabel
+    @required
+    postToken: String
+}
+
+/// Unpin a post on HEY World. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/world/posts/{postToken}/pins.json", code: 204)
+@tags(["World"])
+@heyNoRedirect
+@heyDestructive(false)
+@heyOpenWorld(true)
+@heyUntrustedContent(false)
+operation DeleteWorldPostPin {
+    input: DeleteWorldPostPinInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DeleteWorldPostPinInput {
+    @httpLabel
+    @required
+    postToken: String
+}
+
+/// A person HEY doesn't let publish on HEY World: 403 {"error": "ineligible"}.
+@error("client")
+@httpError(403)
+structure WorldIneligibleError {
+    error: String
+}
+
+/// A post HEY refused to save: 422 {"errors": {"subject": ["..."]}}, the reasons by field.
+@error("client")
+@httpError(422)
+structure WorldPostInvalidError {
+    errors: WorldPostFieldErrors
+}
+
+map WorldPostFieldErrors {
+    key: String
+    value: MessageList
+}
+

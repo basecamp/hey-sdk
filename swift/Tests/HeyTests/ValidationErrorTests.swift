@@ -56,7 +56,14 @@ final class ValidationErrorTests: XCTestCase {
             ),
             (#"{"errors":["Title can't be blank", 7, {"field":"days"}, "", null]}"#, [FieldError(field: nil, message: "Title can't be blank")]),
             (#"{"error":"Subject can't be blank"}"#, [FieldError(field: nil, message: "Subject can't be blank")]),
-            (#"{"errors":{"subject":["is too long"]},"message":"Invalid message"}"#, [FieldError(field: nil, message: "Invalid message")]),
+            (
+                #"{"errors":{"subject":["is too long","is reserved"],"content":["can't be blank"]},"message":"Invalid message"}"#,
+                [
+                    FieldError(field: "content", message: "can't be blank"), FieldError(field: "subject", message: "is too long"),
+                    FieldError(field: "subject", message: "is reserved"),
+                ]
+            ),
+            (#"{"errors":{"subject":"is too long"},"message":"Invalid message"}"#, [FieldError(field: nil, message: "Invalid message")]),
             ("", []),
             ("<html>Unprocessable</html>", []),
             (#"{"errors":[]}"#, []),

@@ -2674,6 +2674,12 @@ pub type GetWorkflowResponseContent = Workflow;
 
 pub type GetWorkflowStageResponseContent = WorkflowStageDetail;
 
+pub type GetWorldListResponseContent = WorldListPage;
+
+pub type GetWorldPostEditResponseContent = WorldPostEditResponse;
+
+pub type GetWorldPostResponseContent = WorldPostResponse;
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct HabitPayload {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2862,6 +2868,8 @@ pub type ListTimeTracksResponseContent = TrackedTime;
 pub type ListTopicWorkflowsResponseContent = Vec<TopicWorkflow>;
 
 pub type ListWorkflowsResponseContent = Vec<Workflow>;
+
+pub type ListWorldListsResponseContent = WorldListsResponse;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MarkPostingsRequestContent {
@@ -4801,6 +4809,14 @@ pub struct UpdateWorkflowStageRequestContent {
     pub workflow_stage: WorkflowStageParams,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateWorldPostRequestContent {
+    #[serde(default)]
+    pub world_post: WorldPostParams,
+}
+
+pub type UpdateWorldPostResponseContent = WorldPostResponse;
+
 /// UpdatesChannel — streaming channel for a box
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -4920,4 +4936,251 @@ pub struct WorkflowStagingPayload {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub workflow_stage_id: i64,
+}
+
+/// A person HEY doesn't let publish on HEY World: 403 {"error": "ineligible"}.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WorldIneligibleErrorResponseContent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WorldListDetail {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub email_address: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_url: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub url: String,
+    /// The author's bio, as editor HTML, or null.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bio: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub user_id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub subscribers_count: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WorldListPage {
+    #[serde(default)]
+    pub list: WorldListDetail,
+    /// The pinned posts, on every page.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub pinned: Vec<WorldPostRow>,
+    /// A page of the posts that aren't pinned, newest first.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub posts: Vec<WorldPostRow>,
+}
+
+/// A HEY World list: its author, the public page it's published at, and its counts.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WorldListSummary {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub email_address: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_url: Option<String>,
+    /// The list's public page on HEY World.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub url: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub posts_count: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub subscribers_count: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WorldListsResponse {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub lists: Vec<WorldListSummary>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WorldPost {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub token: String,
+    /// Null on a few old posts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    /// The post as HEY World shows it, as HTML.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub list_email_address: String,
+    /// Whether it was emailed to the list's subscribers.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub delivered: bool,
+    /// Whether it can still be emailed to them.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub deliverable: bool,
+    /// When it was pinned, or null.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pinned_at: Option<DateTime>,
+    /// The post's public page on HEY World.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub url: String,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    pub created_at: DateTime,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    pub updated_at: DateTime,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WorldPostEdit {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub token: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    /// The content as editor HTML, or null when the post has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub list_email_address: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WorldPostEditResponse {
+    #[serde(default)]
+    pub post: WorldPostEdit,
+}
+
+pub type WorldPostFieldErrors = BTreeMap<String, Vec<String>>;
+
+/// A post HEY refused to save: 422 {"errors": {"subject": ["..."]}}, the reasons by field.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WorldPostInvalidErrorResponseContent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub errors: Option<WorldPostFieldErrors>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WorldPostParams {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    /// The content as editor HTML.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WorldPostResponse {
+    #[serde(default)]
+    pub post: WorldPost,
+}
+
+/// A post as its list shows it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WorldPostRow {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub token: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub delivered: bool,
+    /// When it was pinned, or null.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pinned_at: Option<DateTime>,
+    /// The post's public page on HEY World.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub url: String,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    pub created_at: DateTime,
 }

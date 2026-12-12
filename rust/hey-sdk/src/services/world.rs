@@ -1,14 +1,14 @@
 //! HEY World — the blog you write by sending an email.
 //!
-//! None of it is JSON: a post is created by emailing world@hey.com, an edit answers a
-//! redirect, and the subscriber list is a CSV stream.
+//! A post is created by emailing world@hey.com and the subscriber list is a CSV stream; the
+//! lists and posts are read, edited, deleted and pinned in JSON through the generated
+//! [`World`] service these conveniences extend.
 
 use std::borrow::Cow;
 
 use bytes::{Bytes, BytesMut};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 
-use crate::client::Client;
 use crate::error::Error;
 use crate::form_success::{FormSuccess, redirect_segments};
 use crate::http::Method;
@@ -35,28 +35,9 @@ const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'.')
     .remove(b'~');
 
-/// The HEY World service: publishing posts and keeping a list's subscribers.
-pub struct World<'a> {
-    client: &'a Client,
-}
+pub use crate::generated::services::world::*;
 
-impl Client {
-    /// The HEY World service.
-    pub fn world(&self) -> World<'_> {
-        World::new(self)
-    }
-}
-
-impl<'a> World<'a> {
-    pub(crate) fn new(client: &'a Client) -> World<'a> {
-        World { client }
-    }
-
-    /// The client this service sends through.
-    pub fn client(&self) -> &'a Client {
-        self.client
-    }
-
+impl World<'_> {
     /// Writes a HEY World post by sending a message to [`WORLD_ADDRESS`], and answers the
     /// post's token — the handle [`World::update_post`] and [`World::delete_post`] take.
     ///
@@ -71,12 +52,12 @@ impl<'a> World<'a> {
     /// passes the operation gate (the rate limiter) a second time nor announces itself.
     pub async fn publish(&self, subject: &str, content: &str) -> Result<String, Error> {
         let info = write_info("World", "PublishWorldPost", "world_post", None);
-        self.client
+        self.client()
             .as_operation(
                 &info,
                 Box::pin(async {
-                    let sender_id = self.client.default_sender_id_quietly().await?.to_string();
-                    let mut operation = self.client.form(Method::POST, "/messages")?;
+                    let sender_id = self.client().default_sender_id_quietly().await?.to_string();
+                    let mut operation = self.client().form(Method::POST, "/messages")?;
                     operation.info(info.clone());
                     operation.form(&[
                         ("acting_sender_id", sender_id.as_str()),
@@ -86,7 +67,7 @@ impl<'a> World<'a> {
                         ("entry[status]", "active"),
                     ]);
                     let response = self
-                        .client
+                        .client()
                         .submit_form_quietly(
                             operation,
                             &FormSuccess::redirects_to(&[&format!("{POST_PATH}{{hex}}")]),
@@ -103,62 +84,11 @@ impl<'a> World<'a> {
             .await
     }
 
-    /// Edits a published post. An empty subject or body is left off the wire, and HEY leaves
-    /// what a request does not name alone.
-    ///
-    /// HEY answers with a redirect to the post, `/world/posts/{token}` (the token given, read
-    /// literally), which is the success. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
-    /// write to an account page before it runs), is an API error carrying the status and
-    /// request id, and is not followed.
-    pub async fn update_post(
-        &self,
-        token: &str,
-        subject: &str,
-        content: &str,
-    ) -> Result<(), Error> {
-        let mut fields = Vec::new();
-        if !subject.is_empty() {
-            fields.push(("world_post[subject]", subject));
-        }
-        if !content.is_empty() {
-            fields.push(("world_post[content]", content));
-        }
-
-        let mut operation = self.client.form(Method::PATCH, &post_path(token))?;
-        operation.info(write_info("World", "UpdateWorldPost", "world_post", None));
-        operation.form(&fields);
-        self.client
-            .submit_form(
-                operation,
-                &FormSuccess::redirects_to_exactly(&["world", "posts", token]),
-            )
-            .await
-            .map(|_| ())
-    }
-
-    /// Takes a post off HEY World. HEY answers with a redirect to the post's list,
-    /// `/world/lists/{list}`; any list counts, since the token alone does not say which one
-    /// the post was on. A client whose User-Agent is a HEY native app's is answered with a
-    /// 303 to `/recede_historical_location` instead, which is the success too. Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a
-    /// write to an account page before it runs), is an API error carrying the status and
-    /// request id, and is not followed.
-    pub async fn delete_post(&self, token: &str) -> Result<(), Error> {
-        let mut operation = self.client.form(Method::DELETE, &post_path(token))?;
-        operation.info(write_info("World", "DeleteWorldPost", "world_post", None));
-        self.client
-            .submit_form(
-                operation,
-                &FormSuccess::redirects_to(&["/world/lists/*", "/recede_historical_location"]),
-            )
-            .await
-            .map(|_| ())
-    }
-
     /// The confirmed subscribers of a list as CSV, with the columns `email_address` and
     /// `subscribed_at`. The list is named by its author's email address.
     pub async fn export_subscribers(&self, list_email_address: &str) -> Result<Bytes, Error> {
         let path = format!("/world/lists/{}/export.csv", escape(list_email_address));
-        let mut operation = self.client.csv(&path)?;
+        let mut operation = self.client().csv(&path)?;
         operation.info(OperationInfo {
             service: Cow::Borrowed("World"),
             operation: Cow::Borrowed("ExportWorldSubscribers"),
@@ -166,7 +96,7 @@ impl<'a> World<'a> {
             is_mutation: false,
             resource_id: None,
         });
-        Ok(self.client.execute(operation).await?.body)
+        Ok(self.client().execute(operation).await?.body)
     }
 
     /// Uploads a CSV of subscribers to a list. A blank `filename` becomes `subscribers.csv`,
@@ -187,7 +117,7 @@ impl<'a> World<'a> {
         csv: &[u8],
     ) -> Result<(), Error> {
         let (content_type, body) = subscriber_import_body(filename, csv);
-        let mut operation = self.client.form(
+        let mut operation = self.client().form(
             Method::POST,
             &format!("/world/lists/{}/imports", escape(list_email_address)),
         )?;
@@ -198,7 +128,7 @@ impl<'a> World<'a> {
             None,
         ));
         operation.multipart(content_type, body);
-        self.client
+        self.client()
             .submit_form(
                 operation,
                 &FormSuccess::redirects_to(&["/world/lists/*/imports/#"]),
@@ -206,10 +136,6 @@ impl<'a> World<'a> {
             .await
             .map(|_| ())
     }
-}
-
-fn post_path(token: &str) -> String {
-    format!("{POST_PATH}{}", escape(token))
 }
 
 fn escape(value: &str) -> String {

@@ -1,18 +1,15 @@
 import Foundation
 
-/// Where a post lives: the token naming it follows.
-private let postPath = "/world/posts/"
-
 /// The part a subscriber import is read from.
 private let importPart = "world_list_import[source]"
 
 /// The file name an import falls back to when the caller names none.
 private let defaultImportFilename = "subscribers.csv"
 
-/// HEY World — the blog you write by sending an email. None of it is JSON: a post is created by
-/// emailing ``worldAddress``, an edit answers a redirect, and the subscriber list is a CSV
-/// stream. There is no generated counterpart, so this is the whole of the service.
-public final class WorldService: BaseService, @unchecked Sendable {
+/// HEY World — the blog you write by sending an email. A post is created by emailing
+/// ``WorldService/worldAddress`` and the subscriber list is a CSV stream; the lists and posts are
+/// read, edited, deleted and pinned in JSON through the generated surface this extends.
+extension WorldService {
     /// The recipient that turns a message into a HEY World post.
     public static let worldAddress = "world@hey.com"
 
@@ -47,33 +44,20 @@ public final class WorldService: BaseService, @unchecked Sendable {
         }
     }
 
-    /// Edits a published post. An empty subject or body is left off the wire, and HEY leaves what
-    /// a request does not name alone. HEY answers it with a redirect to the post,
-    /// `/world/posts/{token}` (the token sent), which is the success.
-    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
-    /// account page before it runs), is an API error carrying the status and request id, and is not
-    /// followed.
+    /// Edits a published post. An empty subject or content is left off the wire, and so left as it
+    /// was. The generated ``updatePost(postToken:body:)`` takes the same request as a body.
     public func updatePost(token: String, subject: String, content: String) async throws {
-        var fields: [(String, String)] = []
-        if !subject.isEmpty { fields.append(("world_post[subject]", subject)) }
-        if !content.isEmpty { fields.append(("world_post[content]", content)) }
-        var operation = client.form(.patch, worldPostPath(token), success: .redirectsToExactly("world", "posts", token))
-        operation.info = writeInfo(service: "World", operation: "UpdateWorldPost", resourceType: "world_post")
-        operation.form(fields)
-        try await client.sendVoid(operation)
+        _ = try await updatePost(
+            postToken: token,
+            body: UpdateWorldPostRequestContent(
+                worldPost: WorldPostParams(subject: subject.isEmpty ? nil : subject, content: content.isEmpty ? nil : content)
+            )
+        )
     }
 
-    /// Takes a post off HEY World. HEY answers it with a redirect to the post's list,
-    /// `/world/lists/{list}`; any list counts, since the token alone does not say which one the
-    /// post was on. A request whose User-Agent is a HEY native app's (HEY's own apps embed the SDK)
-    /// is answered with a 303 to `/recede_historical_location` instead, which is the success too.
-    /// Any other redirect or 2xx, a redirect anywhere else included (HEY's account guards send a write to an
-    /// account page before it runs), is an API error carrying the status and request id, and is not
-    /// followed.
+    /// Takes a post off HEY World, as the generated ``deletePost(postToken:)`` does.
     public func deletePost(token: String) async throws {
-        var operation = client.form(.delete, worldPostPath(token), success: .redirectsTo("/world/lists/*", "/recede_historical_location"))
-        operation.info = writeInfo(service: "World", operation: "DeleteWorldPost", resourceType: "world_post")
-        try await client.sendVoid(operation)
+        try await deletePost(postToken: token)
     }
 
     /// The confirmed subscribers of a list as CSV, with the columns `email_address` and
@@ -113,12 +97,6 @@ public final class WorldService: BaseService, @unchecked Sendable {
     }
 }
 
-extension HeyClient {
-    /// The HEY World service: publishing posts and keeping a list's subscribers.
-    public var world: WorldService { WorldService(client: self) }
-}
-
-private func worldPostPath(_ token: String) -> String { postPath + percentEncodeComponent(token) }
 
 /// The CSV wrapped in the multipart form the import endpoint expects, and the content type naming
 /// the boundary it was built with.
