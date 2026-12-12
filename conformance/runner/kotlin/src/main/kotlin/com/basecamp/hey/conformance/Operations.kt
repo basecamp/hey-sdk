@@ -780,7 +780,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
             Outcome.Unit
         }
         "SyncEntryIcalEvent" -> {
-            client.calendarEvents.syncEntryIcalEvent(path.int64("entryId"), path.int64("icalEventId"), query.int64OrNull("calendar_id"))
+            client.calendarEvents.syncEntryIcalEvent(path.int64("entryId"), path.int64("icalEventId"), case.queryParams.int64OrNull("calendar_id"))
             Outcome.Unit
         }
         "UndoSend" -> asJson(mapOf("entry_id" to client.topics.undoTopicSend(path.int64("topicId"))))

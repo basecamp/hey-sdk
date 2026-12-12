@@ -1683,7 +1683,7 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
                 .sync_entry_ical_event(
                     int64_param(path, "entryId"),
                     int64_param(path, "icalEventId"),
-                    query.get("calendar_id").and_then(Value::as_i64),
+                    case.query_params.get("calendar_id").and_then(Value::as_i64),
                 )
                 .await?;
             Ok(Outcome::Unit)

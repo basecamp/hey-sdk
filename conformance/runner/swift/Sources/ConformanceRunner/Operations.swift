@@ -675,7 +675,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
         return .unit
     case "SyncEntryIcalEvent":
         try await client.calendarEvents.syncEntryIcalEvent(
-            entryId: path.int("entryId"), icalEventId: path.int("icalEventId"), calendarId: query["calendar_id"]?.int)
+            entryId: path.int("entryId"), icalEventId: path.int("icalEventId"), calendarId: testCase.queryParams["calendar_id"]?.int)
         return .unit
     case "UndoSend":
         return try asJSON(["entry_id": try await client.topics.undoTopicSend(topicId: path.int("topicId"))])
