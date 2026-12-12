@@ -553,7 +553,10 @@ class HeyClient internal constructor(
         operation.noCache()
         operation.download = sink
         try {
-            return execute(operation) { sink.finish() }
+            // Whether there is a file is the operation's answer, which its hooks hear; the file's
+            // move into place is file work, done on the I/O dispatcher like its writes.
+            execute(operation) { sink.whole() }
+            return sink.finish()
         } catch (failed: Throwable) {
             sink.discard()
             throw failed

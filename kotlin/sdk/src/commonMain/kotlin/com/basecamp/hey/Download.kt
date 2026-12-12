@@ -9,6 +9,7 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
@@ -258,7 +259,7 @@ internal class DownloadSink(
 
     // Nothing of [part] is kept: the next send asks for the whole body.
     private fun startOver() {
-        discard()
+        deletePart()
         received = 0L
         length = null
         validator = null
@@ -277,11 +278,20 @@ internal class DownloadSink(
      * is. An answer the client read no body of -- a redirect taken for the answer, a status the
      * operation takes for "nothing there" -- left nothing to put there, and is no download.
      */
-    fun finish(): Long {
+    /**
+     * Fails unless a send's body went to [part] whole: the answer had a file to give. Touches no
+     * file, so the client checks it inside the operation, where its hooks hear the failure.
+     */
+    fun whole() {
         if (!wrote) {
             throw HeyException.Api("the answer carried no file to download", httpStatus = null, retryable = false)
         }
-        writing { SystemFileSystem.atomicMove(part, to) }
+    }
+
+    /** Puts [part], whole, in [to]'s place, on the client's I/O dispatcher, and answers its length. */
+    suspend fun finish(): Long {
+        whole()
+        withContext(io) { writing { SystemFileSystem.atomicMove(part, to) } }
         return received
     }
 
@@ -297,8 +307,14 @@ internal class DownloadSink(
         }
     }
 
-    /** Deletes what a send that did not finish left of the body. */
-    fun discard() {
+    /**
+     * Deletes what a send that did not finish left of the body, on the client's I/O dispatcher,
+     * and whether or not the caller was cancelled, since a cancel is one way a send does not finish.
+     */
+    suspend fun discard() = withContext(io + NonCancellable) { deletePart() }
+
+    // Deletes [part], on whatever thread calls it: [receive] already runs on the I/O dispatcher.
+    private fun deletePart() {
         try {
             SystemFileSystem.delete(part, mustExist = false)
         } catch (_: IOException) {
