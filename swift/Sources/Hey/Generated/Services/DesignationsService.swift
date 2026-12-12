@@ -4,6 +4,8 @@
 public final class DesignationsService: BaseService, @unchecked Sendable {
     /// Designate a contact to a box, so everything they send lands there
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - boxId: The box ID
     ///   - body: Request body
@@ -15,6 +17,8 @@ public final class DesignationsService: BaseService, @unchecked Sendable {
     }
 
     /// Remove a designation from a box. The id is the designation's, not the contact's.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - boxId: The box ID

@@ -27,6 +27,8 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     /// the draft stays in Drafts. Reading the page it points to would report that as a success,
     /// so this follows no redirect: a 3xx is an error carrying its status.
     ///
+    /// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
+    ///
     /// - Parameters:
     ///   - entryId: The entry ID
     ///   - body: Request body
@@ -39,6 +41,8 @@ public final class EntriesService: BaseService, @unchecked Sendable {
 
     /// Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
     /// Trashed drafts can be restored.
+    ///
+    /// OAuth scope: `write`.
     public func deleteAllDrafts() async throws {
         let operation = try client.operation(Routes.deleteAllDrafts, [])
         return try await client.sendVoid(operation)
@@ -46,6 +50,8 @@ public final class EntriesService: BaseService, @unchecked Sendable {
 
     /// Trash a draft (Entries::DraftsController#destroy). The id is the draft's entry id,
     /// as ListDrafts reports it.
+    ///
+    /// OAuth scope: `write`.
     ///
     /// - Parameters:
     ///   - entryId: The entry ID
@@ -56,6 +62,8 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     }
 
     /// List draft messages
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
@@ -84,6 +92,8 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     /// organizer has to reactivate it is answered with a redirect too. Neither is a mark, so this
     /// follows no redirect: a 3xx is an error carrying its status.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - entryId: The entry ID
     public func markSpam(entryId: Int) async throws {
@@ -94,6 +104,8 @@ public final class EntriesService: BaseService, @unchecked Sendable {
 
     /// Get a prefilled forward of an entry: subject, quoted body and blank recipients.
     /// Send it with CreateMessage once the recipients are filled in.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - entryId: The entry ID
@@ -106,6 +118,8 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     /// Get a prefilled reply to an entry: the quoted body and, in addressed, the
     /// participating contacts a reply goes to as HEY computes them — the sender moved onto
     /// the To line and the acting user's own addresses, aliases and catch-alls excluded.
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - entryId: The entry ID
@@ -147,6 +161,8 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     /// is the restore. The Go, Rust, Kotlin and Swift conveniences read the Location and answer
     /// a restore or an error that says which; TypeScript's error carries the Location for a
     /// redirect on the API's origin.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
     ///
     /// - Parameters:
     ///   - entryId: The entry ID

@@ -24,6 +24,8 @@ public struct GetMyClearancesOptions: Sendable, Equatable {
 public final class ClearancesService: BaseService, @unchecked Sendable {
     /// Screen several senders out at once. ids is a comma-separated list.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func bulkUpdate(body: BulkUpdateClearancesRequestContent) async throws -> BulkUpdateClearancesResponseContent {
@@ -33,6 +35,8 @@ public final class ClearancesService: BaseService, @unchecked Sendable {
     }
 
     /// Get The Screener — the pending count, and the senders waiting when asked for them
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
@@ -45,6 +49,8 @@ public final class ClearancesService: BaseService, @unchecked Sendable {
 
     /// The senders already screened in or out
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func getMy(options: GetMyClearancesOptions? = nil) async throws -> Page<GetMyClearancesResponseContent> {
@@ -54,6 +60,8 @@ public final class ClearancesService: BaseService, @unchecked Sendable {
     }
 
     /// Clear The Screener — every pending sender is punted and reexamined on their next email
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     public func punt() async throws {
         let operation = try client.operation(Routes.puntClearances, [])
         return try await client.sendVoid(operation)
@@ -63,6 +71,8 @@ public final class ClearancesService: BaseService, @unchecked Sendable {
     ///
     /// designation_box_id files everything they send into that box instead of the Imbox.
     /// spam marks what is already waiting as spam and trains the filter on it.
+    ///
+    /// OAuth scope: `write`.
     ///
     /// - Parameters:
     ///   - clearanceId: The clearance ID
@@ -75,6 +85,8 @@ public final class ClearancesService: BaseService, @unchecked Sendable {
     }
 
     /// Rescreen a sender who was already screened in or out
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - clearanceId: The clearance ID

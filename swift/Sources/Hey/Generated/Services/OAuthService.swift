@@ -10,6 +10,8 @@ public final class OAuthService: BaseService, @unchecked Sendable {
     /// one sent is spent. Keep whichever comes back: presenting a spent one again, past a short
     /// grace, revokes the authorization it came from. Not sent again after a failure: a code is redeemed once.
     ///
+    /// OAuth scope: none; HEY takes it without credentials.
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func createToken(body: CreateTokenRequestContent) async throws -> OAuthToken {
@@ -25,6 +27,8 @@ public final class OAuthService: BaseService, @unchecked Sendable {
     /// revoking it reached, and refuses one another client was handed (invalid_client, 401).
     /// The token goes in the body, never the query, where logs would keep it, so this DELETE has
     /// a payload: HEY reads its params from either, and every SDK's client sends one.
+    ///
+    /// OAuth scope: none; HEY takes it without credentials.
     ///
     /// - Parameters:
     ///   - body: Request body

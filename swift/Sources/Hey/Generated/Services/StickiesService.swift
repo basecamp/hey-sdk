@@ -13,6 +13,8 @@ public struct ListStickiesOptions: Sendable, Equatable {
 public final class StickiesService: BaseService, @unchecked Sendable {
     /// Write a new sticky
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func create(body: StickyRequestContent) async throws -> CreateStickyResponseContent {
@@ -22,6 +24,8 @@ public final class StickiesService: BaseService, @unchecked Sendable {
     }
 
     /// Throw a sticky away
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - stickyId: The sticky ID
@@ -33,6 +37,8 @@ public final class StickiesService: BaseService, @unchecked Sendable {
 
     /// List stickies, newest position first
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func list(options: ListStickiesOptions? = nil) async throws -> ListStickiesResponseContent {
@@ -43,6 +49,8 @@ public final class StickiesService: BaseService, @unchecked Sendable {
 
     /// Reposition a sticky on the board
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func moveSticky(body: MoveStickyRequestContent) async throws {
@@ -52,6 +60,8 @@ public final class StickiesService: BaseService, @unchecked Sendable {
     }
 
     /// Edit a sticky
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - stickyId: The sticky ID

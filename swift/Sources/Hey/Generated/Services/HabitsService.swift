@@ -4,6 +4,8 @@
 public final class HabitsService: BaseService, @unchecked Sendable {
     /// Complete a habit for a day
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - day: The day
     ///   - habitId: The habit ID
@@ -15,6 +17,8 @@ public final class HabitsService: BaseService, @unchecked Sendable {
 
     /// Start a new habit. Answers the created habit as a recording.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func create(body: HabitRequestContent) async throws -> CreateHabitResponseContent {
@@ -24,6 +28,8 @@ public final class HabitsService: BaseService, @unchecked Sendable {
     }
 
     /// Delete a habit. habitId is the recording's id.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - habitId: The habit ID
@@ -35,6 +41,8 @@ public final class HabitsService: BaseService, @unchecked Sendable {
 
     /// Resume a paused habit
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - habitId: The habit ID
     public func resume(habitId: Int) async throws {
@@ -44,6 +52,8 @@ public final class HabitsService: BaseService, @unchecked Sendable {
     }
 
     /// Pause a habit, so it stops appearing on the calendar
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - habitId: The habit ID
@@ -55,6 +65,8 @@ public final class HabitsService: BaseService, @unchecked Sendable {
 
     /// Uncomplete a habit for a day
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - day: The day
     ///   - habitId: The habit ID
@@ -65,6 +77,8 @@ public final class HabitsService: BaseService, @unchecked Sendable {
     }
 
     /// Edit a habit. habitId is the recording's id.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - habitId: The habit ID

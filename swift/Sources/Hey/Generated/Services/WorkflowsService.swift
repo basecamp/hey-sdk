@@ -5,6 +5,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     /// Take every thread you can reach off a workflow stage. Threads you can't reach stay.
     /// Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - workflowId: The workflow ID
     ///   - stageId: The stage ID
@@ -19,6 +21,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     /// HEY's account guards answer a write for an account that needs attention with a 303 to an
     /// account page; this follows no redirect, so the 3xx is an error carrying its status.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func create(body: CreateWorkflowRequestContent) async throws -> CreateWorkflowResponseContent {
@@ -28,6 +32,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     }
 
     /// Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - workflowId: The workflow ID
@@ -42,6 +48,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     /// Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
     /// topic already in the workflow leaves it where it is.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - workflowId: The workflow ID
@@ -55,6 +63,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
 
     /// Delete a workflow and its stages. The threads on it are left alone. Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - workflowId: The workflow ID
     public func delete(workflowId: Int) async throws {
@@ -64,6 +74,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     }
 
     /// Delete a workflow stage. The threads on it leave the workflow. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - workflowId: The workflow ID
@@ -76,6 +88,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
 
     /// Take a topic off a workflow. Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - workflowId: The workflow ID
@@ -87,6 +101,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
 
     /// A workflow with its stages
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - workflowId: The workflow ID
     public func get(workflowId: Int) async throws -> GetWorkflowResponseContent {
@@ -96,6 +112,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     }
 
     /// A workflow stage and the threads on it, in the order the stage shows them.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - workflowId: The workflow ID
@@ -107,12 +125,16 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     }
 
     /// The workflows on every account you can reach, alphabetically. Each carries its account_id.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     public func list() async throws -> ListWorkflowsResponseContent {
         let operation = try client.operation(Routes.listWorkflows, [])
         return try await client.send(operation)
     }
 
     /// The workflows a topic is on, most recently added first, each with the stage the topic is on.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
@@ -123,6 +145,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     }
 
     /// Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - workflowId: The workflow ID
@@ -135,6 +159,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     }
 
     /// Move a staged topic to a workflow stage.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
@@ -150,6 +176,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     /// Move a staged topic to a position on a stage, counting from 0. The stage may be another
     /// of the workflow's stages. Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - workflowId: The workflow ID
     ///   - stageId: The stage ID
@@ -163,6 +191,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
 
     /// Rename a workflow. Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - workflowId: The workflow ID
     ///   - body: Request body
@@ -174,6 +204,8 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     }
 
     /// Rename a workflow stage. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - workflowId: The workflow ID

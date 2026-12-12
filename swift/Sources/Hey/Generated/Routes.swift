@@ -2,7 +2,8 @@
 
 /// Every route the model describes, one per operation, with the behaviour the Smithy model
 /// attaches to it: idempotency, the statuses that mean "nothing there", how it pages, the
-/// retry policy, and whether it goes unsigned or follows no redirect.
+/// retry policy, whether it goes unsigned or follows no redirect, and the OAuth scopes a token
+/// needs to send it.
 public enum Routes {
     /// `POST /postings/box_groups.json`
     public static let addPostingsToBoxGroup = Route(
@@ -20,7 +21,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /advanced_search.json`
@@ -39,7 +46,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /postings/bulk_bubble_up_now.json`
@@ -58,7 +71,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /clearances/bulk.json`
@@ -77,7 +96,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /contacts/{contactId}/bundle.json`
@@ -98,7 +123,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /postings/bubble_up.json`
@@ -117,7 +148,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /workflows/{workflowId}/stages/{stageId}/stagings/destroy_all`
@@ -140,7 +177,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /calendar/todos/{todoId}/completions`
@@ -161,7 +204,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /calendar/days/{day}/habits/{habitId}/completions`
@@ -183,7 +232,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /accounts/{accountId}/cancellation.json`
@@ -204,7 +259,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /boxes/{boxId}/designations.json`
@@ -225,7 +286,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /boxes/{boxId}/groups.json`
@@ -246,7 +313,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /bulk_replies.json`
@@ -265,7 +338,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /calendar/todos.json`
@@ -284,7 +363,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /clips`
@@ -304,7 +389,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /collections`
@@ -324,7 +415,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /contacts.json`
@@ -343,7 +440,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /my/accounts/{accountId}/contact_groups.json`
@@ -364,7 +467,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /rails/active_storage/direct_uploads.json`
@@ -383,7 +492,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /folders`
@@ -402,7 +517,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /postings/folders.json`
@@ -421,7 +542,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /calendar/habits.json`
@@ -440,7 +567,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /messages.json`
@@ -461,7 +594,18 @@ public enum Routes {
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
         lenientSuccess: true,
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+                ScopeGrant(scopes: ["send", "read"]),
+            ],
+            requires: [
+                ScopeRequirement(scope: "send", condition: "delivering_mail"),
+                ScopeRequirement(scope: "write", condition: "triaging_mail"),
+                ScopeRequirement(scope: "full", condition: "addressing_hey_world"),
+            ]
+        )
     )
 
     /// `POST /entries/{entryId}/replies.json`
@@ -484,7 +628,18 @@ public enum Routes {
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
         lenientSuccess: true,
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+                ScopeGrant(scopes: ["send", "read"]),
+            ],
+            requires: [
+                ScopeRequirement(scope: "send", condition: "delivering_mail"),
+                ScopeRequirement(scope: "write", condition: "triaging_mail"),
+                ScopeRequirement(scope: "full", condition: "addressing_hey_world"),
+            ]
+        )
     )
 
     /// `POST /snippets`
@@ -504,7 +659,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /stickies.json`
@@ -523,7 +684,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /sessions/sudo.json`
@@ -543,7 +710,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /calendar/time_tracks.json`
@@ -562,7 +735,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /oauth/tokens.json`
@@ -605,7 +784,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /topics/{topicId}/comments.json`
@@ -626,7 +811,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /workflows`
@@ -646,7 +837,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /workflows/{workflowId}/stages`
@@ -668,7 +865,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /topics/{topicId}/workflows/{workflowId}/stagings`
@@ -691,7 +894,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /world/posts/{postToken}/pins.json`
@@ -732,7 +941,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /boxes/{boxId}/designations/{designationId}`
@@ -754,7 +969,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /boxes/{boxId}/groups/{groupId}`
@@ -776,7 +997,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /calendar/events/{eventId}`
@@ -797,7 +1024,15 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: [
+                ScopeRequirement(scope: "send", condition: "mailing_attendees"),
+            ]
+        )
     )
 
     /// `DELETE /calendar/events/{eventId}/occurrences/{occurrence}`
@@ -819,7 +1054,15 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: [
+                ScopeRequirement(scope: "send", condition: "mailing_attendees"),
+            ]
+        )
     )
 
     /// `DELETE /calendar/todos/{todoId}`
@@ -840,7 +1083,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /clips/{clipId}`
@@ -862,7 +1111,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /collections/{collectionId}`
@@ -884,7 +1139,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /contacts/{contactId}/uploaded_avatar.json`
@@ -905,7 +1166,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /my/accounts/{accountId}/contact_groups/{contactGroupId}`
@@ -927,7 +1194,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /contacts/{contactId}/note.json`
@@ -948,7 +1221,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /entries/drafts/{entryId}`
@@ -969,7 +1248,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /accounts/{accountId}/domains/extenzions/{extenzionId}`
@@ -991,7 +1276,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /calendar/habits/{habitId}`
@@ -1012,7 +1303,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /my/inbound_redeliveries/{inboundRedeliveryId}`
@@ -1033,7 +1330,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /messages/{messageId}`
@@ -1055,7 +1358,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /my/accounts/{accountId}/publications/{publicationId}`
@@ -1077,7 +1386,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /my/accounts/{accountId}/recyclables/{recyclableSgid}`
@@ -1099,7 +1414,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /snippets/{snippetId}`
@@ -1121,7 +1442,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /topics/{topicId}/spam_deletion.json`
@@ -1143,7 +1470,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /stickies/{stickyId}`
@@ -1164,7 +1497,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /calendar/time_tracks/{timeTrackId}`
@@ -1185,7 +1524,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /topics/{topicId}/collecting`
@@ -1207,7 +1552,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /workflows/{workflowId}`
@@ -1229,7 +1580,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /workflows/{workflowId}/stages/{stageId}`
@@ -1252,7 +1609,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /topics/{topicId}/workflows/{workflowId}/stagings`
@@ -1275,7 +1638,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /world/posts/{postToken}`
@@ -1340,7 +1709,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /topics/spam/all.json`
@@ -1359,7 +1734,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /topics/trash/all.json`
@@ -1378,7 +1759,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /my/notification_bells/{notifiableSgid}`
@@ -1399,7 +1786,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /postings/filings.json`
@@ -1418,7 +1811,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /accounts/{accountId}/billing.json`
@@ -1439,7 +1838,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /accounts/{accountId}/invoices/{invoiceId}`
@@ -1461,7 +1866,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /advanced_search_filters.json`
@@ -1480,7 +1891,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /set_aside.json`
@@ -1499,7 +1916,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /my/users/{userId}/auto_responder.json`
@@ -1520,7 +1943,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /boxes/{boxId}`
@@ -1541,7 +1970,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /boxes/{boxId}/groups/{groupId}`
@@ -1563,7 +1998,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /boxes/{boxId}/postings/changes.json`
@@ -1584,7 +2025,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: "page",
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /bubble_up.json`
@@ -1603,7 +2050,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /postings/{postingId}/bundles/unseen.json`
@@ -1624,7 +2077,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /calendar/days/{day}`
@@ -1645,7 +2104,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /calendars/{calendarId}/recordings`
@@ -1666,7 +2131,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .window,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /calendar/weeks/{week}`
@@ -1687,7 +2158,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /calendar/years/{year}`
@@ -1708,7 +2185,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /accounts/{accountId}/catchall.json`
@@ -1729,7 +2212,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /clearances.json`
@@ -1748,7 +2237,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /collections/{collectionId}`
@@ -1769,7 +2264,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /contacts/{contactId}`
@@ -1790,7 +2291,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /my/accounts/{accountId}/contact_groups/{contactGroupId}`
@@ -1812,7 +2319,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /contacts/{contactId}/note.json`
@@ -1833,7 +2346,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /contacts/{contactId}/user.json`
@@ -1854,7 +2373,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /topics/everything.json`
@@ -1873,7 +2398,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /feedbox.json`
@@ -1892,7 +2423,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /folders/{folderId}`
@@ -1913,7 +2450,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /identity.json`
@@ -1932,7 +2475,15 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+                ScopeGrant(scopes: ["write"]),
+                ScopeGrant(scopes: ["send"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /imbox.json`
@@ -1951,7 +2502,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /imbox/seen.json`
@@ -1970,7 +2527,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /calendar/days/{day}/journal_entry`
@@ -1991,7 +2554,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /reply_later.json`
@@ -2010,7 +2579,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /messages/{messageId}`
@@ -2031,7 +2606,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /messages/{messageId}/edit.json`
@@ -2052,7 +2633,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /my/clearances.json`
@@ -2071,7 +2658,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /my/navigation.json`
@@ -2090,7 +2683,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /calendar/ongoing_time_track.json`
@@ -2109,7 +2708,13 @@ public enum Routes {
         emptyOn: [404],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /topics/sent.json`
@@ -2128,7 +2733,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /topics/spam.json`
@@ -2147,7 +2758,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /topics/{topicId}`
@@ -2168,7 +2785,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /topics/{topicId}/comments/new.json`
@@ -2189,7 +2812,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /topics/{topicId}/entries`
@@ -2210,7 +2839,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /topics/nettings.json`
@@ -2229,7 +2864,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /topics/{topicId}/publication.json`
@@ -2250,7 +2891,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /paper_trail.json`
@@ -2269,7 +2916,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /topics/trash.json`
@@ -2288,7 +2941,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /workflows/{workflowId}`
@@ -2309,7 +2968,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /workflows/{workflowId}/stages/{stageId}`
@@ -2331,7 +2996,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /world/lists/{listId}`
@@ -2415,7 +3086,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /my/spam_spotter.json`
@@ -2434,7 +3111,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /my/spam_spotter.json`
@@ -2453,7 +3136,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /autocompletable/contacts/addressable.json`
@@ -2472,7 +3161,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /my/auto_responders.json`
@@ -2491,7 +3186,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /boxes/{boxId}/groups.json`
@@ -2512,7 +3213,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /boxes.json`
@@ -2531,7 +3238,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /calendar/days.json`
@@ -2550,7 +3263,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /calendar/weeks.json`
@@ -2569,7 +3288,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /calendars.json`
@@ -2588,7 +3313,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /clips.json`
@@ -2607,7 +3338,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /collections.json`
@@ -2626,7 +3363,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json`
@@ -2648,7 +3391,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /my/accounts/{accountId}/contact_groups.json`
@@ -2669,7 +3418,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /contacts.json`
@@ -2688,7 +3443,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /entries/drafts.json`
@@ -2707,7 +3468,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /my/inbound_redeliveries.json`
@@ -2726,7 +3493,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /calendar/journal_entries`
@@ -2745,7 +3518,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /my/notification_bells.json`
@@ -2764,7 +3543,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /my/accounts/{accountId}/publications.json`
@@ -2785,7 +3570,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /my/accounts/{accountId}/recyclables.json`
@@ -2806,7 +3597,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /snippets.json`
@@ -2825,7 +3622,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /stickies.json`
@@ -2844,7 +3647,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /calendar/time_tracks/categories.json`
@@ -2863,7 +3672,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /calendar/time_tracks.json`
@@ -2882,7 +3697,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .link,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /topics/{topicId}/workflows`
@@ -2903,7 +3724,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /workflows`
@@ -2922,7 +3749,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /world/lists.json`
@@ -2962,7 +3795,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /entries/{entryId}/status/spam.json`
@@ -2984,7 +3823,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /postings/seen.json`
@@ -3003,7 +3848,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /postings/spam.json`
@@ -3022,7 +3873,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /postings/unseen.json`
@@ -3041,7 +3898,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /topics/{topicId}/status/ham.json`
@@ -3062,7 +3925,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /postings/moves.json`
@@ -3081,7 +3950,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /stickies/moves.json`
@@ -3100,7 +3975,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /topics/{topicId}/moves.json`
@@ -3121,7 +4002,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /workflows/{workflowId}/stage_moves`
@@ -3143,7 +4030,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /topics/{topicId}/workflows/{workflowId}/stagings`
@@ -3166,7 +4059,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /postings/mutings.json`
@@ -3185,7 +4084,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /bulk_replies/new.json`
@@ -3204,7 +4109,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /entries/{entryId}/forwards/new.json`
@@ -3225,7 +4136,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `GET /entries/{entryId}/replies/new.json`
@@ -3246,7 +4163,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /clearances/punt.json`
@@ -3265,7 +4188,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /postings/box_groups.json`
@@ -3284,7 +4213,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /topics/{topicId}`
@@ -3306,7 +4241,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /calendar/events/{eventId}/outbound_replies.json`
@@ -3328,7 +4269,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["send", "read"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /workflows/{workflowId}/stages/{stageId}/staging_moves`
@@ -3351,7 +4298,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /entries/{entryId}/status/active.json`
@@ -3373,7 +4326,15 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: [
+                ScopeRequirement(scope: "send", condition: "reviving_scheduled_delivery"),
+            ]
+        )
     )
 
     /// `PUT /topics/{topicId}/status/active.json`
@@ -3394,7 +4355,15 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: [
+                ScopeRequirement(scope: "send", condition: "reviving_scheduled_delivery"),
+            ]
+        )
     )
 
     /// `DELETE /calendar/habits/{habitId}/stop.json`
@@ -3415,7 +4384,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /contacts/{contactId}/reveal.json`
@@ -3436,7 +4411,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /oauth/tokens.json`
@@ -3476,7 +4457,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /calendar/ongoing_time_track.json`
@@ -3495,7 +4482,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /calendar/habits/{habitId}/stop.json`
@@ -3516,7 +4509,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /calendars/{calendarId}/toggle`
@@ -3537,7 +4536,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /accounts/{accountId}/catchall.json`
@@ -3558,7 +4563,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /my/notification_bells/{notifiableSgid}/toggle`
@@ -3579,7 +4590,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /postings/trash.json`
@@ -3598,7 +4615,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /topics/{topicId}/status/trashed.json`
@@ -3619,7 +4642,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /contacts/{contactId}/bundle.json`
@@ -3640,7 +4669,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /calendar/todos/{todoId}/completions`
@@ -3661,7 +4696,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /calendar/days/{day}/habits/{habitId}/completions`
@@ -3683,7 +4724,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `POST /topics/{topicId}/undo_send.json`
@@ -3704,7 +4751,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 1, baseDelayMs: 1000, retryOn: [])
+        retry: RetryPolicy(max: 1, baseDelayMs: 1000, retryOn: []),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /postings/filings.json`
@@ -3723,7 +4776,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `DELETE /postings/mutings.json`
@@ -3742,7 +4801,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /my/users/{userId}/auto_responder`
@@ -3763,7 +4828,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["full"]),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /identity/auto_time_zone`
@@ -3782,7 +4853,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /calendar/todos/{todoId}`
@@ -3803,7 +4880,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /clearances/{clearanceId}`
@@ -3824,7 +4907,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /collections/{collectionId}`
@@ -3845,7 +4934,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /contacts/{contactId}`
@@ -3866,7 +4961,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /contacts/{contactId}/uploaded_avatar.json`
@@ -3887,7 +4988,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /contacts/{contactId}/clearance.json`
@@ -3908,7 +5015,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /my/accounts/{accountId}/contact_groups/{contactGroupId}`
@@ -3930,7 +5043,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /contacts/{contactId}/note.json`
@@ -3951,7 +5070,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /contacts/{contactId}/user`
@@ -3972,7 +5097,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /identity/default_sender`
@@ -3991,7 +5122,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /calendar/identity/first_week_day`
@@ -4010,7 +5147,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /calendar/habits/{habitId}`
@@ -4031,7 +5174,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /calendar/days/{day}/journal_entry`
@@ -4052,7 +5201,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /messages/{messageId}`
@@ -4075,7 +5230,19 @@ public enum Routes {
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
         lenientSuccess: true,
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"]),
+                ScopeGrant(scopes: ["send", "read"]),
+            ],
+            requires: [
+                ScopeRequirement(scope: "send", condition: "delivering_mail"),
+                ScopeRequirement(scope: "send", condition: "revising_scheduled_draft"),
+                ScopeRequirement(scope: "write", condition: "triaging_mail"),
+                ScopeRequirement(scope: "full", condition: "addressing_hey_world"),
+            ]
+        )
     )
 
     /// `PATCH /my/clearances/{clearanceId}`
@@ -4096,7 +5263,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /my/accounts/{accountId}/recyclables/{recyclableSgid}`
@@ -4118,7 +5291,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /snippets/{snippetId}`
@@ -4140,7 +5319,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /stickies/{stickyId}`
@@ -4161,7 +5346,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /identity/time_format`
@@ -4180,7 +5371,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /calendar/time_tracks/{timeTrackId}`
@@ -4201,7 +5398,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PUT /identity/undo_send`
@@ -4220,7 +5423,13 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /workflows/{workflowId}`
@@ -4242,7 +5451,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /workflows/{workflowId}/stages/{stageId}`
@@ -4265,7 +5480,13 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
-        noRedirect: true
+        noRedirect: true,
+        tokenScope: TokenScope(
+            anyOf: [
+                ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+            ],
+            requires: []
+        )
     )
 
     /// `PATCH /world/posts/{postToken}`

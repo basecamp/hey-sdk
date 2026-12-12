@@ -5,6 +5,8 @@ public final class AttachmentsService: BaseService, @unchecked Sendable {
     /// Create an Active Storage direct upload for an outgoing attachment.
     /// The returned URL is self-authenticating and accepts the raw file bytes via PUT.
     ///
+    /// OAuth scope: `write`.
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func createDirectUpload(body: CreateDirectUploadRequestContent) async throws -> DirectUpload {

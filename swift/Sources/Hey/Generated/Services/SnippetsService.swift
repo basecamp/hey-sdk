@@ -7,6 +7,8 @@ public final class SnippetsService: BaseService, @unchecked Sendable {
     /// HEY's account guards answer a write for an account that needs attention with a 303 to an
     /// account page; this follows no redirect, so the 3xx is an error carrying its status.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func create(body: CreateSnippetRequestContent) async throws -> CreateSnippetResponseContent {
@@ -17,6 +19,8 @@ public final class SnippetsService: BaseService, @unchecked Sendable {
 
     /// Delete a snippet. Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - snippetId: The snippet ID
     public func delete(snippetId: Int) async throws {
@@ -26,12 +30,16 @@ public final class SnippetsService: BaseService, @unchecked Sendable {
     }
 
     /// List snippets, alphabetically
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     public func list() async throws -> ListSnippetsResponseContent {
         let operation = try client.operation(Routes.listSnippets, [])
         return try await client.send(operation)
     }
 
     /// Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - snippetId: The snippet ID

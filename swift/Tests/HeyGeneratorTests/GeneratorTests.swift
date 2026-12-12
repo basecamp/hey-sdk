@@ -107,13 +107,22 @@ final class ModelTests: XCTestCase {
         oauth = "OAuth"
         """
 
-    private func model(_ paths: String, _ schemas: String, behavior: [String: String] = [:]) throws -> Model {
+    /// The scope a fixture's operation is given when its behaviour names none.
+    private static let readScope = #"{"any_of":[{"scopes":["read"]}],"requires":[],"summary":"OAuth scope: `read`."}"#
+
+    /// Builds a model from fixture paths and schemas. An operation's behaviour defaults to a write,
+    /// and one without a `token_scope` is given `read` unless `scoped` is false.
+    private func model(_ paths: String, _ schemas: String, behavior: [String: String] = [:], scoped: Bool = true) throws -> Model {
         let openapi = try JSON.parse(#"{"openapi":"3.1.0","info":{"version":"2026-01-01"},"paths":\#(paths),"components":{"schemas":\#(schemas)}}"#)
         var operations: [String] = []
         for (_, item) in openapi["paths"]?.object ?? [] {
             for (_, operation) in item.object ?? [] {
                 let id = operation["operationId"]?.string ?? ""
-                operations.append("\"\(id)\":\(behavior[id] ?? #"{"readonly": false}"#)")
+                var semantics = behavior[id] ?? #"{"readonly": false}"#
+                if scoped, !semantics.contains("\"token_scope\"") {
+                    semantics = String(semantics.dropLast()) + #","token_scope":\#(Self.readScope)}"#
+                }
+                operations.append("\"\(id)\":\(semantics)")
             }
         }
         let behaviorModel = try JSON.parse("{\"operations\":{\(operations.joined(separator: ","))}}")
@@ -273,6 +282,69 @@ final class ModelTests: XCTestCase {
         XCTAssertTrue(service.contains("public func createToken(body: Owner) async throws -> Owner {"), service)
         let accessors = try XCTUnwrap(files["ServiceAccessors.swift"])
         XCTAssertTrue(accessors.contains("public var oauth: OAuthService { OAuthService(client: self) }"), accessors)
+    }
+
+    func testTheTokenScopeIsCarriedOntoTheRouteAndTheMethodDoc() throws {
+        let paths = String(boxPaths.dropLast()) + #"""
+            ,"/oauth/tokens.json": {"post": {"operationId":"CreateToken","tags":["OAuth"],"x-hey-unsigned":{},"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Owner"}}}},"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Owner"}}}}}}}}
+            """#
+        let summary = "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z), or `send` + `read`. Also `send` when `delivering_mail`."
+        let scope = #"{"any_of":[{"scopes":["write"],"since":"2026-11-12T00:00:00Z"},{"scopes":["send","read"]}],"requires":[{"scope":"send","when":"delivering_mail"}],"summary":"\#(summary)"}"#
+        let model = try model(paths, boxSchemas, behavior: [
+            "MarkBoxSeen": #"{"readonly":false,"token_scope":\#(scope)}"#,
+            // An unsigned operation's token_scope is never read.
+            "CreateToken": #"{"readonly":false,"unsigned":true}"#,
+        ])
+        let operations = model.services.flatMap(\.operations)
+        let seen = try XCTUnwrap(operations.first { $0.id == "MarkBoxSeen" }?.tokenScope)
+        XCTAssertEqual(seen.anyOf.map(\.scopes), [["write"], ["send", "read"]])
+        XCTAssertEqual(seen.anyOf.map(\.since), ["2026-11-12T00:00:00Z", nil])
+        XCTAssertEqual(seen.requires.map { "\($0.scope) when \($0.condition)" }, ["send when delivering_mail"])
+        XCTAssertEqual(seen.summary, summary)
+        XCTAssertNil(try XCTUnwrap(operations.first { $0.id == "CreateToken" }).tokenScope)
+
+        let files = Dictionary(uniqueKeysWithValues: render(model))
+        let routes = try XCTUnwrap(files["Routes.swift"])
+        XCTAssertTrue(routes.contains("""
+                    retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+                    lenientSuccess: true,
+                    tokenScope: TokenScope(
+                        anyOf: [
+                            ScopeGrant(scopes: ["write"], since: "2026-11-12T00:00:00Z"),
+                            ScopeGrant(scopes: ["send", "read"]),
+                        ],
+                        requires: [
+                            ScopeRequirement(scope: "send", condition: "delivering_mail"),
+                        ]
+                    )
+                )
+            """), routes)
+        XCTAssertTrue(routes.contains("""
+                        ScopeGrant(scopes: ["read"]),
+                    ],
+                    requires: []
+                )
+            """), routes)
+        let createToken = try XCTUnwrap(routes.components(separatedBy: "public static let createToken = Route(").last?
+            .components(separatedBy: "    )\n").first)
+        XCTAssertFalse(createToken.contains("tokenScope"), "an unsigned route keeps the empty default")
+        XCTAssertEqual(routes.components(separatedBy: "tokenScope: TokenScope(").count, operations.count, "every signed route carries one")
+
+        let boxes = try XCTUnwrap(files["Services/BoxesService.swift"])
+        XCTAssertTrue(boxes.contains("    /// \(summary)\n    ///\n    /// - Parameters:\n    ///   - boxId: The box ID\n    public func markSeen("), boxes)
+        XCTAssertTrue(boxes.contains("    /// List the boxes\n    ///\n    /// OAuth scope: `read`.\n    public func list("), boxes)
+        let oauth = try XCTUnwrap(files["Services/OAuthService.swift"])
+        XCTAssertTrue(oauth.contains("    /// OAuth scope: none; HEY takes it without credentials.\n    ///\n    /// - Parameters:\n"), oauth)
+    }
+
+    func testASignedOperationWithoutATokenScopeIsRefused() {
+        XCTAssertThrowsError(try model(boxPaths, boxSchemas, scoped: false)) { error in
+            XCTAssertTrue("\(error)".contains("is signed but has no token_scope in behavior-model.json"), "\(error)")
+        }
+        let noGrants = #"{"readonly":false,"token_scope":{"any_of":[],"requires":[],"summary":"OAuth scope: none."}}"#
+        XCTAssertThrowsError(try model(boxPaths, boxSchemas, behavior: ["MarkBoxSeen": noGrants])) { error in
+            XCTAssertTrue("\(error)".contains("MarkBoxSeen has no token_scope.any_of"), "\(error)")
+        }
     }
 
     func testAnHTMLResponseThatIsNotAStringIsRefused() {
@@ -444,8 +516,8 @@ final class ModelTests: XCTestCase {
             "FormResponse", "HTTPHeaders", "HTTPRequest", "HTTPResponse", "HeyClient", "HeyConfig", "HeyError", "HeyHooks",
             "HTTPMethod", "HeyOperation", "InMemoryCache", "Indirect", "JSONValue", "NoCredentials", "NoopHooks", "OperationInfo", "OperationResult",
             "Page", "ParamKind", "ParamRole", "Pagination", "RequestInfo", "RequestResult", "Response", "ResponseCache",
-            "RetryPolicy", "Route", "RouteMatch", "RouteParam", "Router", "Routes", "SensitiveString", "StaticTokenProvider",
-            "TokenProvider", "Transport", "URLSessionTransport",
+            "RetryPolicy", "Route", "RouteMatch", "RouteParam", "Router", "Routes", "ScopeGrant", "ScopeRequirement",
+            "SensitiveString", "StaticTokenProvider", "TokenProvider", "TokenScope", "Transport", "URLSessionTransport",
         ]
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

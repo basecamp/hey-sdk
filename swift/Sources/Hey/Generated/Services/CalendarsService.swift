@@ -17,6 +17,8 @@ public struct GetCalendarRecordingsOptions: Sendable, Equatable {
 public final class CalendarsService: BaseService, @unchecked Sendable {
     /// Get recordings for a calendar
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - calendarId: The calendar ID
     ///   - options: Optional query parameters
@@ -30,6 +32,8 @@ public final class CalendarsService: BaseService, @unchecked Sendable {
     }
 
     /// List calendars
+    ///
+    /// OAuth scope: `read`.
     public func list() async throws -> ListCalendarsResponseContent {
         let operation = try client.operation(Routes.listCalendars, [])
         return try await client.send(operation)
@@ -38,6 +42,8 @@ public final class CalendarsService: BaseService, @unchecked Sendable {
     /// Switch a calendar in or out of the reader's selection, and answer the selection it
     /// left behind. The selection is what every period read is scoped to, so a toggle is how
     /// a client changes which calendars a day, week or year is drawn from.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - calendarId: The calendar ID

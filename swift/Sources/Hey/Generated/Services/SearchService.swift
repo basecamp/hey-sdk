@@ -42,6 +42,8 @@ public final class SearchService: BaseService, @unchecked Sendable {
     /// message with GetMessage). Refinements are the same query parameters the page uses.
     /// The next page, if any, is a Link header.
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func advanced(options: AdvancedSearchOptions? = nil) async throws -> Page<AdvancedSearchResponseContent> {
@@ -63,6 +65,8 @@ public final class SearchService: BaseService, @unchecked Sendable {
     }
 
     /// The advanced search refine form's options: boxes, date ranges, labels and attachment kinds.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     public func getAdvancedFilters() async throws -> GetAdvancedSearchFiltersResponseContent {
         let operation = try client.operation(Routes.getAdvancedSearchFilters, [])
         return try await client.send(operation)

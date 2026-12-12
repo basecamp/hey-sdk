@@ -17,6 +17,56 @@ final class RouteTests: XCTestCase {
         XCTAssertEqual(Routes.getClearances.resource, "Contacts")
     }
 
+    /// Every route carries the scopes the behaviour model gives its operation, grant for grant, and
+    /// an unsigned route, which the model gives none, keeps the empty default.
+    func testEveryRouteCarriesTheBehaviourModelsTokenScope() throws {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("behavior-model.json")
+        let document = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let operations = try XCTUnwrap(document["operations"] as? [String: [String: Any]])
+        XCTAssertEqual(Set(operations.keys), Set(Routes.all.map(\.id)))
+
+        var scoped = 0
+        for route in Routes.all {
+            let semantics = try XCTUnwrap(operations[route.id], route.id)
+            guard let scope = semantics["token_scope"] as? [String: Any] else {
+                XCTAssertEqual(semantics["unsigned"] as? Bool, true, "\(route.id) has no token_scope but is signed")
+                XCTAssertTrue(route.unsigned, route.id)
+                XCTAssertEqual(route.tokenScope, TokenScope(), route.id)
+                continue
+            }
+            scoped += 1
+            XCTAssertFalse(route.unsigned, route.id)
+            let grants = try XCTUnwrap(scope["any_of"] as? [[String: Any]], route.id).map { grant in
+                ScopeGrant(scopes: grant["scopes"] as? [String] ?? [], since: grant["since"] as? String)
+            }
+            let requires = try XCTUnwrap(scope["requires"] as? [[String: Any]], route.id).map { requirement in
+                ScopeRequirement(scope: requirement["scope"] as? String ?? "", condition: requirement["when"] as? String ?? "")
+            }
+            XCTAssertFalse(grants.isEmpty, route.id)
+            XCTAssertEqual(route.tokenScope, TokenScope(anyOf: grants, requires: requires), route.id)
+        }
+        XCTAssertEqual(scoped, 199)
+        XCTAssertEqual(Routes.all.filter { $0.tokenScope == TokenScope() }.map(\.id), ["CreateToken", "RevokeToken"])
+        XCTAssertTrue(Routes.all.contains { $0.tokenScope.anyOf.contains { $0.since != nil } }, "some grant carries a since")
+        XCTAssertTrue(Routes.all.contains { !$0.tokenScope.requires.isEmpty }, "some route carries a requirement")
+    }
+
+    /// Every generated method's doc says what token it takes: the model's summary, or for an
+    /// unsigned route that it takes none.
+    func testEveryGeneratedMethodDocNamesItsScope() throws {
+        let services = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/Hey/Generated/Services")
+        var lines = 0
+        for name in try FileManager.default.contentsOfDirectory(atPath: services.path) where name.hasSuffix(".swift") {
+            let source = try String(contentsOf: services.appendingPathComponent(name), encoding: .utf8)
+            lines += source.components(separatedBy: "    /// OAuth scope: ").count - 1
+        }
+        XCTAssertEqual(lines, Routes.all.count)
+    }
+
     func testFillingAndRecognizingAPath() throws {
         let route = Routes.getBoxGroup
         XCTAssertEqual(try route.fill([1, 2]), "/boxes/1/groups/2")

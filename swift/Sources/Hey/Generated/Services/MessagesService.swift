@@ -28,6 +28,8 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     /// rest. A forward is a new message too: HEY's forward form posts to the same action, so a
     /// forward sent here is answered as any other new message is.
     ///
+    /// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func create(body: CreateMessageRequestContent) async throws -> CreateMessageResponseContent {
@@ -46,6 +48,8 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     /// back when its thread remains active; RestoreTopic restores a trashed thread.
     /// Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - messageId: The message ID
     public func delete(messageId: Int) async throws {
@@ -55,6 +59,8 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     }
 
     /// Get a message
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - messageId: The message ID
@@ -66,6 +72,8 @@ public final class MessagesService: BaseService, @unchecked Sendable {
 
     /// A draft's editable state: content, recipients and scheduled delivery as the
     /// composer would load them (GET /messages/{id}/edit).
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - messageId: The message ID
@@ -96,6 +104,8 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     /// Not naturally idempotent despite the PUT: without the drafted status this request
     /// *delivers*, so a transparent retry after an ambiguous first attempt could send the
     /// message again. The client must not retry it.
+    ///
+    /// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
     ///
     /// - Parameters:
     ///   - messageId: The message ID

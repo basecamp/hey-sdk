@@ -35,6 +35,8 @@ public struct UnfilePostingsOptions: Sendable, Equatable {
 public final class PostingsService: BaseService, @unchecked Sendable {
     /// Add a selection of postings to a Set Aside group
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func addToBoxGroup(body: AddPostingsToBoxGroupRequestContent) async throws {
@@ -44,6 +46,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     }
 
     /// Bubble a selection of postings up right now
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - body: Request body
@@ -55,6 +59,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
 
     /// Pop a selection of postings out of Bubble Up
     ///
+    /// OAuth scope: `write`.
+    ///
     /// - Parameters:
     ///   - postingIds: The `posting_ids` query parameter
     public func cancelBubbleUp(postingIds: String) async throws {
@@ -65,6 +71,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
 
     /// Create a folder (label) and file a selection of postings into it
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func createFolder(body: CreateFolderForPostingsRequestContent) async throws {
@@ -74,6 +82,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     }
 
     /// File a selection of postings into an existing folder (label)
+    ///
+    /// OAuth scope: `write`.
     ///
     /// - Parameters:
     ///   - body: Request body
@@ -92,6 +102,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     /// instead. A box's own `posting_changes_url` carries the `since` and `v` to start from,
     /// and the `Link` header names the next page while one remains and the next `since`
     /// cursor on the last page.
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - boxId: The box ID
@@ -112,6 +124,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     /// A bundle posting groups one contact's unseen mail; this is its contents — the member
     /// postings, newest first, paged by cursor like a box. The posting must be a bundle.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - postingId: The posting ID
     ///   - options: Optional query parameters
@@ -123,6 +137,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     }
 
     /// Mark postings as seen
+    ///
+    /// OAuth scope: `write`.
     ///
     /// - Parameters:
     ///   - body: Request body
@@ -137,6 +153,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     /// Over ten postings the server hands the work to a background job, so the effect is
     /// eventually consistent.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func markSpam(body: MarkPostingsRequestContent) async throws {
@@ -146,6 +164,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     }
 
     /// Mark postings as unseen
+    ///
+    /// OAuth scope: `write`.
     ///
     /// - Parameters:
     ///   - body: Request body
@@ -160,6 +180,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     /// (an ID from ListBoxes; the box `kind` field identifies imbox, feedbox, asidebox,
     /// laterbox, trailbox). Responds 204 No Content.
     ///
+    /// OAuth scope: `write`.
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func movePostings(body: MovePostingsRequestContent) async throws {
@@ -171,6 +193,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     /// Mute postings (bulk) — stop notifications for their threads.
     /// Mirrors HEY's Postings::MutingsController#create. Responds 201 Created.
     ///
+    /// OAuth scope: `write`.
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func mute(body: MarkPostingsRequestContent) async throws {
@@ -180,6 +204,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     }
 
     /// Remove a selection of postings from their Set Aside group
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - postingIds: The `posting_ids` query parameter
@@ -198,6 +224,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     /// without a date, is a server error rather than a validation response, so callers
     /// check both first. Responds 201 Created.
     ///
+    /// OAuth scope: `write`.
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func scheduleBubbleUp(body: SchedulePostingsBubbleUpRequestContent) async throws {
@@ -211,6 +239,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     /// the removal decision as made (shared topics: your access is removed).
     /// Responds 204 No Content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func trash(body: TrashPostingsRequestContent) async throws {
@@ -220,6 +250,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     }
 
     /// Remove a selection of postings from a folder, or from every folder when folder_id is omitted
+    ///
+    /// OAuth scope: `write`.
     ///
     /// - Parameters:
     ///   - postingIds: The `posting_ids` query parameter
@@ -234,6 +266,8 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     /// Unmute postings (bulk).
     /// Mirrors HEY's Postings::MutingsController#destroy. `posting_ids` is sent as a
     /// comma-separated query string because DELETE carries no body. Responds 201 Created.
+    ///
+    /// OAuth scope: `write`.
     ///
     /// - Parameters:
     ///   - postingIds: The `posting_ids` query parameter
