@@ -520,19 +520,24 @@ func (s *TopicsService) Trash(ctx context.Context, topicID int64, confirmDestroy
 				fmt.Sprintf("topic %d is shared; HEY wants confirmation before trashing it", topicID),
 				"Call Trash with confirmDestroy=true to trash it and remove your access")
 		}
+		// HEY answers a trashing it made with a 204 (Topics::StatusController#trashed, for
+		// JSON). No write's redirect is followed, so any other redirect arrives here as the
+		// 3xx itself, and CheckResponse makes it an error carrying its status.
 		return CheckResponse(resp.HTTPResponse)
 	})
 }
 
 // awaitingRemovalConfirmation reports whether HEY answered a trash request by
 // redirecting to the shared-topic removal confirmation page for that topic
-// (/topics/:id/removal/new). The client follows the redirect, so it shows up as a
-// non-2xx response whose final request URL is that page.
+// (/topics/:id/removal/new) on its own origin. No write's redirect is followed, so the
+// redirect is the answer and its Location names the page.
 func awaitingRemovalConfirmation(resp *http.Response, topicID int64) bool {
-	if resp == nil || resp.Request == nil || resp.Request.URL == nil {
+	if resp == nil || resp.Request == nil || resp.Request.URL == nil || resp.StatusCode < 300 || resp.StatusCode >= 400 {
 		return false
 	}
-	return resp.StatusCode >= 300 && resp.Request.URL.Path == fmt.Sprintf("/topics/%d/removal/new", topicID)
+	location, err := resp.Request.URL.Parse(resp.Header.Get("Location"))
+	return err == nil && isSameOrigin(location.String(), resp.Request.URL.String()) &&
+		location.Path == fmt.Sprintf("/topics/%d/removal/new", topicID)
 }
 
 // Restore brings a topic back from the trash or the catch-all.

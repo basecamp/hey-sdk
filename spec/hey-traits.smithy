@@ -146,6 +146,13 @@ structure heySensitive {
 
     /// Whether the value should be redacted in logs (default: true)
     redact: Boolean
+
+    /// Whether the value is a bearer value: holding it grants a capability (a token
+    /// signs requests, a password opens sudo, a signed URL reads what it points at).
+    /// Independent of category. Every SDK renders a bearer member as [REDACTED] where it
+    /// prints its own model and request types, Go included (SECURITY.md "Bearer
+    /// members render redacted").
+    bearer: Boolean
 }
 
 /// Marks an observed response member that can be explicitly JSON null.
