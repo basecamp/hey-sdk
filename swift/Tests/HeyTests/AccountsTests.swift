@@ -23,6 +23,20 @@ final class AccountsTests: XCTestCase {
         XCTAssertEqual(hey.requests.map(\.path), ["/accounts/7/invoices/42.json"])
     }
 
+    func testARefusalForWantOfSudoIsToldApartFromAnyOtherAndNeverRetried() async throws {
+        let hey = mockHey(
+            status(403, #"{"error":"sudo_required","sudo_url":"https://app.hey.com/sessions/sudo/new"}"#),
+            status(403, #"{"error":"sudo_required"}"#),
+            status(403, #"{"error":"Forbidden"}"#))
+        let client = try hey.client()
+        let read = await assertThrows(HeyError.codeSudoRequired, try await client.accounts.getBilling(accountId: 7))
+        XCTAssertEqual(read?.isSudoRequired, true)
+        await assertThrows(HeyError.codeSudoRequired, try await client.accounts.createCancellation(accountId: 7))
+        let owner = await assertThrows(HeyError.codeForbidden, try await client.accounts.getBilling(accountId: 7))
+        XCTAssertEqual(owner?.isSudoRequired, false, "the owner's refusal is not a want of sudo")
+        XCTAssertEqual(hey.requests.count, 3, "a refusal is never sent again")
+    }
+
     func testSudoIsEnteredWithThePasswordOnceAndNeverRetried() async throws {
         let hey = mockHey(status(204), status(429, #"{"error":"rate_limited"}"#))
         let client = try hey.client()

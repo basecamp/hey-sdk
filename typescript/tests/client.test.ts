@@ -54,6 +54,35 @@ describe("HEY transport", () => {
     expect(m.requests[0]!.method).toBe("POST");
     expect(m.requests[0]!.url).toBe("https://app.hey.com/accounts/7/cancellation.json");
   });
+  it("tells a refusal for want of sudo apart from any other 403, on any method", async () => {
+    const sudo = { error: "sudo_required", sudo_url: "https://app.hey.com/sessions/sudo/new" };
+    const read = mock([json(sudo, 403)]);
+    await expect(new HeyClient({ token: "secret", fetch: read.fetch }).getAccountBilling({ path: { accountId: 7 } }))
+      .rejects.toMatchObject({ code: "sudo_required", httpStatus: 403, retryable: false, message: "sudo_required" });
+    expect(read.requests).toHaveLength(1);
+
+    const write = mock([json({ error: "sudo_required", error_description: "Re-enter your password." }, 403)]);
+    await expect(new HeyClient({ token: "secret", fetch: write.fetch }).createAccountCancellation({ path: { accountId: 7 } }))
+      .rejects.toMatchObject({
+        code: "sudo_required",
+        httpStatus: 403,
+        message: "sudo_required: Re-enter your password.",
+        hint: "Enter sudo with createSudoSession, then try again",
+      });
+    expect(write.requests).toHaveLength(1);
+
+    for (const body of [{ error: "Forbidden" }, { message: "sudo_required" }, ["sudo_required"]]) {
+      const other = mock([json(body, 403)]);
+      await expect(new HeyClient({ token: "secret", fetch: other.fetch }).getAccountBilling({ path: { accountId: 7 } }))
+        .rejects.toMatchObject({ code: "forbidden", httpStatus: 403 });
+    }
+    const bare = mock([new Response(null, { status: 403 })]);
+    await expect(new HeyClient({ token: "secret", fetch: bare.fetch }).getAccountBilling({ path: { accountId: 7 } }))
+      .rejects.toMatchObject({ code: "forbidden" });
+    const unprocessable = mock([json({ error: "sudo_required" }, 422)]);
+    await expect(new HeyClient({ token: "secret", fetch: unprocessable.fetch }).createAccountCancellation({ path: { accountId: 7 } }))
+      .rejects.toMatchObject({ code: "validation" });
+  });
   it("enters sudo with the password once, never retrying a refusal", async () => {
     const ok = mock([new Response(null, { status: 204 })]);
     const result = await new HeyClient({ token: "secret", fetch: ok.fetch }).createSudoSession({ body: { password: "secret123456" } });

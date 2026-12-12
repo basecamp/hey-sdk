@@ -171,6 +171,10 @@ HTTP status, and — for auth and scope problems — a hint. `hey.AsError(err)` 
 is `hey.CodeValidation`, its `Message` HEY's reasons joined, and `FieldErrors()` each reason on
 its own: the `Message`, and the `Field` when HEY named one.
 
+A 403 whose body is HEY's `{"error": "sudo_required"}` is `hey.CodeSudoRequired`, not
+`hey.CodeForbidden`, in every SDK: HEY wants the person's password again, so call
+`Identity().CreateSudoSession` and make the call again.
+
 A send HEY keeps as a draft (the account at its sending limit, nobody it could deliver to, a
 delivery it could not queue) is no send: `Messages().Send` (and `Create`), `Entries().CreateReply`
 and `Messages().SendDraft` answer it as an API error with the redirect's status, and its
@@ -295,7 +299,7 @@ Every call answers `Result<_, hey_sdk::Error>`: a stable `ErrorCode` (`NotFound`
 `Forbidden`, `RateLimit`, `Validation`, `Api`, `Usage`, ...), the HTTP status, whether it is
 worth retrying, HEY's `X-Request-Id`, a hint when there was one, and the body HEY answered
 the failure with, for the endpoints that describe a refusal there. A 422's reasons, one per
-entry of HEY's `errors` list, are `field_errors()`.
+entry of HEY's `errors` list, are `field_errors()`. A 403 for want of sudo is `SudoRequired`.
 
 ### Pagination
 
