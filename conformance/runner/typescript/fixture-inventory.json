@@ -443,6 +443,36 @@
       "operation": "DeleteMessage"
     }
   ],
+  "native-app.json": [
+    {
+      "name": "GetAccountFamily reads the family plan",
+      "operation": "GetAccountFamily"
+    },
+    {
+      "name": "GetAccountFamily for an account in no family is a 404, not retried",
+      "operation": "GetAccountFamily"
+    },
+    {
+      "name": "GetStorefrontLocation refused for a token that is no browser's is a 403",
+      "operation": "GetStorefrontLocation"
+    },
+    {
+      "name": "ListEntryIcalEvents sends the chosen calendar and the Link cursor",
+      "operation": "ListEntryIcalEvents"
+    },
+    {
+      "name": "CreateContactNoteTyping posts once and reads no body",
+      "operation": "CreateContactNoteTyping"
+    },
+    {
+      "name": "SendEntryAgain refused is a 422, not sent again",
+      "operation": "SendEntryAgain"
+    },
+    {
+      "name": "SendEntryAgain after a 503 is not sent again",
+      "operation": "SendEntryAgain"
+    }
+  ],
   "oauth.json": [
     {
       "name": "A code is traded for tokens without the client's credentials",

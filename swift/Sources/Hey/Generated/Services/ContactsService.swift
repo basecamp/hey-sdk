@@ -82,6 +82,19 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// Tell HEY the person is editing the contact's note right now, as HEY's page does while
+    /// they type in it: HEY tells whoever has the note open, on the contact's typing stream,
+    /// that they are editing it. It answers 204 with nothing, and 404 for a
+    /// contact the person cannot reach.
+    ///
+    /// - Parameters:
+    ///   - contactId: The contact ID
+    public func createNoteTyping(contactId: Int) async throws {
+        var operation = try client.operation(Routes.createContactNoteTyping, [contactId])
+        operation.resourceId(contactId)
+        return try await client.sendVoid(operation)
+    }
+
     /// Remove a contact's uploaded avatar and return to their default avatar.
     ///
     /// - Parameters:

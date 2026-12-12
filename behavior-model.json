@@ -305,6 +305,18 @@
       "unsigned": false,
       "untrusted_content": true
     },
+    "CreateContactNoteTyping": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "CreateDirectUpload": {
       "destructive": false,
       "idempotent": false,
@@ -1144,6 +1156,24 @@
       "unsigned": false,
       "untrusted_content": true
     },
+    "GetAccountFamily": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
     "GetAccountInvoice": {
       "destructive": false,
       "idempotent": false,
@@ -1829,6 +1859,24 @@
       "unsigned": false,
       "untrusted_content": true
     },
+    "GetStorefrontLocation": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "GetTopic": {
       "destructive": false,
       "idempotent": false,
@@ -2298,6 +2346,27 @@
       "pagination": {
         "style": "link",
         "totalCountHeader": "X-Total-Count"
+      },
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
+    "ListEntryIcalEvents": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "pagination": {
+        "style": "link"
       },
       "readonly": true,
       "retry": {
@@ -2974,6 +3043,18 @@
           429,
           503
         ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "SendEntryAgain": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": true,
+      "readonly": false,
+      "retry": {
+        "max": 0
       },
       "unsigned": false,
       "untrusted_content": false

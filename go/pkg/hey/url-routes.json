@@ -61,6 +61,19 @@
       }
     },
     {
+      "pattern": "/accounts/{accountId}/families",
+      "resource": "Accounts",
+      "operations": {
+        "GET": "GetAccountFamily"
+      },
+      "params": {
+        "accountId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/accounts/{accountId}/invoices/{invoiceId}",
       "resource": "Accounts",
       "operations": {
@@ -676,6 +689,19 @@
       }
     },
     {
+      "pattern": "/contacts/{contactId}/note/typing",
+      "resource": "Contacts",
+      "operations": {
+        "POST": "CreateContactNoteTyping"
+      },
+      "params": {
+        "contactId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/contacts/{contactId}/reveal",
       "resource": "Contacts",
       "operations": {
@@ -750,6 +776,32 @@
       "resource": "Entries",
       "operations": {
         "GET": "NewEntryForward"
+      },
+      "params": {
+        "entryId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/entries/{entryId}/ical_events",
+      "resource": "Calendar Events",
+      "operations": {
+        "GET": "ListEntryIcalEvents"
+      },
+      "params": {
+        "entryId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/entries/{entryId}/redelivery",
+      "resource": "Entries",
+      "operations": {
+        "POST": "SendEntryAgain"
       },
       "params": {
         "entryId": {
@@ -1362,6 +1414,19 @@
       "params": {
         "stickyId": {
           "role": "recording",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/storefront/users/{userId}/location",
+      "resource": "Identity",
+      "operations": {
+        "GET": "GetStorefrontLocation"
+      },
+      "params": {
+        "userId": {
+          "role": "parent",
           "type": "int64"
         }
       }

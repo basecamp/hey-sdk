@@ -2,6 +2,7 @@ package hey
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -134,6 +135,33 @@ func (s *IdentityService) CreateSudoSession(ctx context.Context, password string
 		}
 		return CheckResponse(resp.HTTPResponse)
 	})
+}
+
+// GetStorefrontLocation returns where the storefront takes the account owner to pay for HEY:
+// an address carrying a sign-in token good for 30 seconds, to open at once. The owner of the
+// user's account alone (CodeForbidden otherwise). HEY hands it only to a client that stands in
+// for the person's browser: the iPhone app's token does; a token from the macOS app or the CLI
+// is CodeForbidden, whatever the User-Agent.
+func (s *IdentityService) GetStorefrontLocation(ctx context.Context, userID int64) (result string, err error) {
+	op := OperationInfo{
+		Service: "Identity", Operation: "GetStorefrontLocation",
+		ResourceType: "storefront_location", IsMutation: false, ResourceID: userID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().GetStorefrontLocationWithResponse(ctx, userID)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the storefront's address", resp.StatusCode()))
+		}
+		result = resp.JSON200.Url
+		return nil
+	})
+	return result, err
 }
 
 // JoinSpamCorps enlists you in the HEY Spam Corps. Get serves membership as SpamSpotter.

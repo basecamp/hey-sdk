@@ -6,6 +6,7 @@ import com.basecamp.hey.HeyClient
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CatchallSetting
 import com.basecamp.hey.generated.models.GetAccountBillingResponseContent
+import com.basecamp.hey.generated.models.GetAccountFamilyResponseContent
 import com.basecamp.hey.generated.models.GetAccountInvoiceResponseContent
 import com.basecamp.hey.services.BaseService
 
@@ -48,6 +49,20 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      */
     suspend fun getCatchall(accountId: Long): CatchallSetting {
         val operation = client.operation(Routes.GET_CATCHALL, listOf(accountId))
+        operation.resourceId(accountId)
+        return client.send(operation)
+    }
+
+    /**
+     * The account's HEY for Families plan: whether this account organizes it, who is in it and
+     * who is invited, and how many places are left. A HEY-Native app is answered 404 for an
+     * account in no family; any other client is redirected to the page that starts one. A
+     * refusal of the account (not subscribed, or a HEY for Domains account) is a 403
+     * {"error": "..."} for a HEY-Native app and a redirect for anyone else.
+     * @param accountId The account ID
+     */
+    suspend fun getFamily(accountId: Long): GetAccountFamilyResponseContent {
+        val operation = client.operation(Routes.GET_ACCOUNT_FAMILY, listOf(accountId))
         operation.resourceId(accountId)
         return client.send(operation)
     }

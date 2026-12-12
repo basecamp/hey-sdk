@@ -399,6 +399,24 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
         return try asJSON(try await client.accounts.getBilling(accountId: path.int("accountId")))
     case "GetAccountInvoice":
         return try asJSON(try await client.accounts.getInvoice(accountId: path.int("accountId"), invoiceId: path.int("invoiceId")))
+    case "GetAccountFamily":
+        return try asJSON(try await client.accounts.getFamily(accountId: path.int("accountId")))
+    case "GetStorefrontLocation":
+        return try asJSON(try await client.identity.getStorefrontLocation(userId: path.int("userId")))
+    case "ListEntryIcalEvents":
+        return try await page(
+            client,
+            try await client.calendarEvents.listForEntry(
+                entryId: path.int("entryId"),
+                options: ListEntryIcalEventsOptions(
+                    recentlySelectedCalendarId: query["recently_selected_calendar_id"]?.int, page: query.stringOrNil("page"))),
+            follow)
+    case "CreateContactNoteTyping":
+        try await client.contacts.createNoteTyping(contactId: path.int("contactId"))
+        return .unit
+    case "SendEntryAgain":
+        try await client.entries.sendAgain(entryId: path.int("entryId"))
+        return .unit
     case "CreateAccountCancellation":
         try await client.accounts.createCancellation(accountId: path.int("accountId"))
         return .unit

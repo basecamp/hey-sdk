@@ -808,3 +808,46 @@ func (s *CalendarEventsService) DeleteOccurrence(ctx context.Context, occurrence
 	}
 	return CheckResponse(resp.HTTPResponse)
 }
+
+// EntryIcalEventsPage is one page of the calendar files a message carried, and the opaque
+// cursor for the next page (empty on the last page).
+type EntryIcalEventsPage struct {
+	IcalEvents []generated.EntryIcalEvent `json:"ical_events"`
+	NextPage   string                     `json:"next_page"`
+}
+
+// ListForEntry returns one page of the calendar files a message carried, as the web's
+// invitation card draws each, 50 a page. recentlySelectedCalendarID, when not zero, is the
+// calendar the person last chose, which the picker chooses where it offers it. An empty page
+// argument reads the first page.
+func (s *CalendarEventsService) ListForEntry(ctx context.Context, entryID, recentlySelectedCalendarID int64, page string) (result *EntryIcalEventsPage, err error) {
+	op := OperationInfo{
+		Service: "CalendarEvents", Operation: "ListEntryIcalEvents",
+		ResourceType: "ical_event", IsMutation: false, ResourceID: entryID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		params := &generated.ListEntryIcalEventsParams{}
+		if recentlySelectedCalendarID != 0 {
+			params.RecentlySelectedCalendarId = &recentlySelectedCalendarID
+		}
+		if page != "" {
+			params.Page = &page
+		}
+		resp, rerr := s.client.genClient().ListEntryIcalEventsWithResponse(ctx, entryID, params)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the calendar files", resp.StatusCode()))
+		}
+		result = &EntryIcalEventsPage{
+			IcalEvents: *resp.JSON200,
+			NextPage:   gearedPageFromLink(resp.HTTPResponse.Header.Get("Link")),
+		}
+		return nil
+	})
+	return result, err
+}

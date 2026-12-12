@@ -6,11 +6,19 @@ use crate::client::Client;
 use crate::error::Error;
 use crate::generated::routes;
 use crate::generated::types::*;
+use crate::pagination::Page;
 
 /// Optional query parameters for `DeleteCalendarEventOccurrence`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DeleteCalendarEventOccurrenceParams {
     pub apply_to_future: Option<bool>,
+}
+
+/// Optional query parameters for `ListEntryIcalEvents`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListEntryIcalEventsParams {
+    pub recently_selected_calendar_id: Option<i64>,
+    pub page: Option<String>,
 }
 
 pub struct CalendarEvents<'a> {
@@ -53,6 +61,36 @@ impl<'a> CalendarEvents<'a> {
         operation.resource_id(event_id);
         operation.query_optional("apply_to_future", params.apply_to_future.as_ref());
         self.client.send_unit(operation).await
+    }
+
+    /// List the calendar files a message carried, by when each starts, as the web's invitation
+    /// card draws each: 50 files a page, ordered by attachment, and the next page in the Link
+    /// header. `state` is the card's branch: `reply_received` (a REPLY; `replied_by` is who
+    /// answered, when the reply names its sender), `out_of_date` (a newer revision came on
+    /// `newer_entry_id`), `cancelled`, `changed` (on a calendar since an older revision),
+    /// `on_calendar` (at `recording_id`) and `not_on_calendar`. The words shown are the
+    /// calendar's copy when it is on one at this revision, and the file's own otherwise.
+    ///
+    /// `invitation` is a REQUEST the person can answer, from `sender_email_address`;
+    /// `reply_status` is the answer the card shows chosen. `calendars` is the picker a file not
+    /// on a calendar offers, by name, with `calendar_id` the one chosen for them; a single
+    /// calendar is offered alone, and none means there is no calendar to add it to. 404 when the
+    /// message is not the person's.
+    pub async fn list_for_entry(
+        &self,
+        entry_id: i64,
+        params: &ListEntryIcalEventsParams,
+    ) -> Result<Page<ListEntryIcalEventsResponseContent>, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::LIST_ENTRY_ICAL_EVENTS, &[&entry_id]);
+        operation.resource_id(entry_id);
+        operation.query_optional(
+            "recently_selected_calendar_id",
+            params.recently_selected_calendar_id.as_ref(),
+        );
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
     }
 
     /// Reply to an event on the person's calendar that they were invited to (RSVP). accepted,

@@ -3,7 +3,9 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.Page
 import com.basecamp.hey.generated.Routes
+import com.basecamp.hey.generated.models.ListEntryIcalEventsResponseContent
 import com.basecamp.hey.generated.models.ReplyToCalendarEventRequestContent
 import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
@@ -11,6 +13,12 @@ import com.basecamp.hey.services.BaseService
 /** Options for DeleteCalendarEventOccurrence. */
 data class DeleteCalendarEventOccurrenceOptions(
     val applyToFuture: Boolean? = null,
+)
+
+/** Options for ListEntryIcalEvents. */
+data class ListEntryIcalEventsOptions(
+    val recentlySelectedCalendarId: Long? = null,
+    val page: String? = null,
 )
 
 /**
@@ -43,6 +51,31 @@ open class CalendarEventsService(client: HeyClient) : BaseService(client) {
         operation.resourceId(eventId)
         operation.queryOptional("apply_to_future", options?.applyToFuture)
         return client.sendUnit(operation)
+    }
+
+    /**
+     * List the calendar files a message carried, by when each starts, as the web's invitation
+     * card draws each: 50 files a page, ordered by attachment, and the next page in the Link
+     * header. `state` is the card's branch: `reply_received` (a REPLY; `replied_by` is who
+     * answered, when the reply names its sender), `out_of_date` (a newer revision came on
+     * `newer_entry_id`), `cancelled`, `changed` (on a calendar since an older revision),
+     * `on_calendar` (at `recording_id`) and `not_on_calendar`. The words shown are the
+     * calendar's copy when it is on one at this revision, and the file's own otherwise.
+     *
+     * `invitation` is a REQUEST the person can answer, from `sender_email_address`;
+     * `reply_status` is the answer the card shows chosen. `calendars` is the picker a file not
+     * on a calendar offers, by name, with `calendar_id` the one chosen for them; a single
+     * calendar is offered alone, and none means there is no calendar to add it to. 404 when the
+     * message is not the person's.
+     * @param entryId The entry ID
+     * @param options Optional query parameters
+     */
+    suspend fun listForEntry(entryId: Long, options: ListEntryIcalEventsOptions? = null): Page<ListEntryIcalEventsResponseContent> {
+        val operation = client.operation(Routes.LIST_ENTRY_ICAL_EVENTS, listOf(entryId))
+        operation.resourceId(entryId)
+        operation.queryOptional("recently_selected_calendar_id", options?.recentlySelectedCalendarId)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
     }
 
     /**

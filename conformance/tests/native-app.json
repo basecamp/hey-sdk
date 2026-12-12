@@ -1,0 +1,149 @@
+[
+  {
+    "name": "GetAccountFamily reads the family plan",
+    "description": "Accounts::FamiliesController#show answers JSON to a HEY-Native app: who organizes it, its members and invitations, and the places left.",
+    "operation": "GetAccountFamily",
+    "method": "GET",
+    "path": "/accounts/{accountId}/families.json",
+    "pathParams": {"accountId": 7},
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "organizer": true,
+          "open_slots": 3,
+          "relations": [
+            {"kind": "membership", "organizer": true, "account_name": "Jo", "email_address": "jo@hey.com"},
+            {"kind": "invitation", "organizer": false, "account_name": null, "email_address": "sam@example.com"}
+          ]
+        }
+      }
+    ],
+    "assertions": [
+      {"type": "requestMethod", "expected": "GET"},
+      {"type": "requestPath", "expected": "/accounts/7/families.json"},
+      {"type": "requestCount", "expected": 1},
+      {"type": "responseBody", "path": "open_slots", "expected": 3},
+      {"type": "responseBody", "path": "relations.1.kind", "expected": "invitation"},
+      {"type": "noError"}
+    ],
+    "tags": ["accounts", "families", "native-app"]
+  },
+  {
+    "name": "GetAccountFamily for an account in no family is a 404, not retried",
+    "description": "For a HEY-Native app, haystack answers 404 where the web would redirect to the page that starts a family.",
+    "operation": "GetAccountFamily",
+    "method": "GET",
+    "path": "/accounts/{accountId}/families.json",
+    "pathParams": {"accountId": 7},
+    "mockResponses": [
+      {"status": 404, "body": {"error": "Not Found"}},
+      {"status": 200, "body": {"organizer": false, "open_slots": 0, "relations": []}}
+    ],
+    "assertions": [
+      {"type": "statusCode", "expected": 404},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["accounts", "families", "native-app", "error"]
+  },
+  {
+    "name": "GetStorefrontLocation refused for a token that is no browser's is a 403",
+    "description": "Storefront::LocationsController hands the address only to a client that stands in for the person's browser; a macOS or CLI token is refused.",
+    "operation": "GetStorefrontLocation",
+    "method": "GET",
+    "path": "/storefront/users/{userId}/location.json",
+    "pathParams": {"userId": 1000},
+    "mockResponses": [
+      {"status": 403, "body": {"error": "Forbidden"}},
+      {"status": 200, "body": {"url": "https://app.hey.com/storefront"}}
+    ],
+    "assertions": [
+      {"type": "requestPath", "expected": "/storefront/users/1000/location.json"},
+      {"type": "statusCode", "expected": 403},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["identity", "storefront", "error"]
+  },
+  {
+    "name": "ListEntryIcalEvents sends the chosen calendar and the Link cursor",
+    "description": "Entries::IcalEventsController#index pages by the Link header's page, 50 files a page, and answers a bare array.",
+    "operation": "ListEntryIcalEvents",
+    "method": "GET",
+    "path": "/entries/{entryId}/ical_events.json",
+    "pathParams": {"entryId": 7},
+    "queryParams": {"recently_selected_calendar_id": 5, "page": "2"},
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 1, "entry_id": 7, "method": "REQUEST", "invitation": true, "state": "not_on_calendar",
+            "summary": "Lunch", "starts_at": "2026-12-12T12:00:00Z", "ends_at": "2026-12-12T13:00:00Z", "all_day": false,
+            "organizer": {"email_address": "ann@example.com", "name": "Ann"},
+            "attendees": [{"email_address": "ann@example.com", "name": "Ann", "status": "accepted"}],
+            "calendars": [{"id": 5, "name": "Home", "color": "blue", "kind": "normal"}],
+            "calendar_id": 5
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {"type": "requestPath", "expected": "/entries/7/ical_events.json"},
+      {"type": "requestQuery", "expected": {"recently_selected_calendar_id": "5", "page": "2"}},
+      {"type": "requestCount", "expected": 1},
+      {"type": "noError"}
+    ],
+    "tags": ["calendar-events", "pagination", "link-header"]
+  },
+  {
+    "name": "CreateContactNoteTyping posts once and reads no body",
+    "description": "Contacts::Notes::TypingController#create broadcasts that the person is editing the note and answers 204.",
+    "operation": "CreateContactNoteTyping",
+    "method": "POST",
+    "path": "/contacts/{contactId}/note/typing.json",
+    "pathParams": {"contactId": 88},
+    "mockResponses": [{"status": 204}],
+    "assertions": [
+      {"type": "requestMethod", "expected": "POST"},
+      {"type": "requestPath", "expected": "/contacts/88/note/typing.json"},
+      {"type": "requestCount", "expected": 1},
+      {"type": "noError"}
+    ],
+    "tags": ["contacts", "notes", "mutation"]
+  },
+  {
+    "name": "SendEntryAgain refused is a 422, not sent again",
+    "description": "Entries::RedeliveriesController#create answers 422 when HEY refuses to send the message again.",
+    "operation": "SendEntryAgain",
+    "method": "POST",
+    "path": "/entries/{entryId}/redelivery.json",
+    "pathParams": {"entryId": 9},
+    "mockResponses": [
+      {"status": 422, "body": {"error": "refused"}},
+      {"status": 204}
+    ],
+    "assertions": [
+      {"type": "requestPath", "expected": "/entries/9/redelivery.json"},
+      {"type": "statusCode", "expected": 422},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["entries", "redelivery", "mutation", "error"]
+  },
+  {
+    "name": "SendEntryAgain after a 503 is not sent again",
+    "description": "Sending again delivers mail, so it is never retried.",
+    "operation": "SendEntryAgain",
+    "method": "POST",
+    "path": "/entries/{entryId}/redelivery.json",
+    "pathParams": {"entryId": 9},
+    "mockResponses": [
+      {"status": 503},
+      {"status": 204}
+    ],
+    "assertions": [
+      {"type": "statusCode", "expected": 503},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["entries", "redelivery", "mutation", "retry"]
+  }
+]

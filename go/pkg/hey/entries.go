@@ -495,3 +495,22 @@ func (s *EntriesService) NewForward(ctx context.Context, entryID int64) (result 
 	})
 	return result, err
 }
+
+// SendAgain sends a message HEY gave up delivering again, by its writer, under the same
+// Message-ID and Date. entryID is the DeliveryError note HEY entered, not the message's own.
+// HEY refusing it (not the message's writer, not the newest DeliveryError answering it, the
+// thread no longer held, or the account may not send) is CodeValidation; a note that answers
+// no message HEY mails is CodeNotFound. Never retried: it delivers mail.
+func (s *EntriesService) SendAgain(ctx context.Context, entryID int64) error {
+	op := OperationInfo{
+		Service: "Entries", Operation: "SendEntryAgain",
+		ResourceType: "entry", IsMutation: true, ResourceID: entryID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().SendEntryAgainWithResponse(ctx, entryID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}

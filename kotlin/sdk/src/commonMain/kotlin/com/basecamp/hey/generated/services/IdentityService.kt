@@ -9,6 +9,7 @@ import com.basecamp.hey.generated.models.CreateSudoSessionRequestContent
 import com.basecamp.hey.generated.models.GetAutoResponderResponseContent
 import com.basecamp.hey.generated.models.GetIdentityResponseContent
 import com.basecamp.hey.generated.models.GetNavigationResponseContent
+import com.basecamp.hey.generated.models.GetStorefrontLocationResponseContent
 import com.basecamp.hey.generated.models.ListAutoRespondersResponseContent
 import com.basecamp.hey.generated.models.ListInboundRedeliveriesResponseContent
 import com.basecamp.hey.generated.models.ListNotificationBellsResponseContent
@@ -127,6 +128,20 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      */
     suspend fun getNavigation(): GetNavigationResponseContent {
         val operation = client.operation(Routes.GET_NAVIGATION, listOf())
+        return client.send(operation)
+    }
+
+    /**
+     * Where the storefront takes the account owner to pay for HEY: an address carrying a
+     * sign-in token good for 30 seconds, so it is asked for as the person taps and opened at
+     * once. The owner of the user's account alone (403 otherwise). HEY hands it only to a client
+     * that stands in for the person's browser (the iPhone app's token does; a token from the
+     * macOS app or the CLI is a 403), and it is the same answer whatever the User-Agent.
+     * @param userId The user ID
+     */
+    suspend fun getStorefrontLocation(userId: Long): GetStorefrontLocationResponseContent {
+        val operation = client.operation(Routes.GET_STOREFRONT_LOCATION, listOf(userId))
+        operation.resourceId(userId)
         return client.send(operation)
     }
 

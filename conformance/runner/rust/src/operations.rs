@@ -9,8 +9,8 @@ use hey_sdk::services::{
     UpdateOccurrenceParams,
 };
 use hey_sdk::services::{
-    boxes, calendars, clearances, collections, contacts, entries, folders, journal, postings,
-    search, stickies, time_tracks, topics,
+    boxes, calendar_events, calendars, clearances, collections, contacts, entries, folders,
+    journal, postings, search, stickies, time_tracks, topics,
 };
 use hey_sdk::{Client, Config, Date, Error, Page, SensitiveString, TokenProvider, models};
 use serde::Serialize;
@@ -962,6 +962,45 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 )
                 .await?,
         ),
+        "GetAccountFamily" => json(
+            client
+                .accounts()
+                .get_family(int64_param(path, "accountId"))
+                .await?,
+        ),
+        "GetStorefrontLocation" => json(
+            client
+                .identity()
+                .get_storefront_location(int64_param(path, "userId"))
+                .await?,
+        ),
+        "ListEntryIcalEvents" => {
+            let params = calendar_events::ListEntryIcalEventsParams {
+                recently_selected_calendar_id: query
+                    .get("recently_selected_calendar_id")
+                    .and_then(Value::as_i64),
+                page: string_ptr_param(query, "page"),
+            };
+            let result = client
+                .calendar_events()
+                .list_for_entry(int64_param(path, "entryId"), &params)
+                .await?;
+            page(client, result, follow).await
+        }
+        "CreateContactNoteTyping" => {
+            client
+                .contacts()
+                .create_note_typing(int64_param(path, "contactId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "SendEntryAgain" => {
+            client
+                .entries()
+                .send_again(int64_param(path, "entryId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "CreateAccountCancellation" => {
             client
                 .accounts()

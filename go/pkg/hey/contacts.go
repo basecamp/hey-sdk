@@ -752,3 +752,20 @@ func (s *ContactsService) UpdateUser(ctx context.Context, contactID int64, chang
 		return CheckResponse(resp.HTTPResponse)
 	})
 }
+
+// NoteTyping tells HEY the person is editing the contact's note right now, as HEY's page does
+// while they type: HEY shows "<name> is editing this note right now." to whoever has the note
+// open. CodeNotFound for a contact the person cannot reach.
+func (s *ContactsService) NoteTyping(ctx context.Context, contactID int64) error {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "CreateContactNoteTyping",
+		ResourceType: "note", IsMutation: true, ResourceID: contactID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().CreateContactNoteTypingWithResponse(ctx, contactID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}

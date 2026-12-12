@@ -535,6 +535,109 @@
         "x-hey-untrusted-content": false
       }
     },
+    "/accounts/{accountId}/families.json": {
+      "get": {
+        "description": "The account's HEY for Families plan: whether this account organizes it, who is in it and\nwho is invited, and how many places are left. A HEY-Native app is answered 404 for an\naccount in no family; any other client is redirected to the page that starts one. A\nrefusal of the account (not subscribed, or a HEY for Domains account) is a 403\n{\"error\": \"...\"} for a HEY-Native app and a redirect for anyone else.",
+        "operationId": "GetAccountFamily",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GetAccountFamily 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAccountFamilyResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ForbiddenError 403 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Accounts"
+        ],
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
+      }
+    },
     "/accounts/{accountId}/invoices/{invoiceId}": {
       "get": {
         "description": "Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.\nAccount owner; no sudo.",
@@ -7819,6 +7922,85 @@
         "x-hey-untrusted-content": false
       }
     },
+    "/contacts/{contactId}/note/typing.json": {
+      "post": {
+        "description": "Tell HEY the person is editing the contact's note right now, as HEY's page does while\nthey type in it: HEY tells whoever has the note open, on the contact's typing stream,\nthat they are editing it. It answers 204 with nothing, and 404 for a\ncontact the person cannot reach.",
+        "operationId": "CreateContactNoteTyping",
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "CreateContactNoteTyping 204 response"
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contacts"
+        ],
+        "x-hey-destructive": false,
+        "x-hey-open-world": false,
+        "x-hey-untrusted-content": false
+      }
+    },
     "/contacts/{contactId}/reveal.json": {
       "post": {
         "description": "Put a hidden contact back in the contact list",
@@ -8663,6 +8845,210 @@
           ]
         },
         "x-hey-untrusted-content": true
+      }
+    },
+    "/entries/{entryId}/ical_events.json": {
+      "get": {
+        "description": "List the calendar files a message carried, by when each starts, as the web's invitation\ncard draws each: 50 files a page, ordered by attachment, and the next page in the Link\nheader. `state` is the card's branch: `reply_received` (a REPLY; `replied_by` is who\nanswered, when the reply names its sender), `out_of_date` (a newer revision came on\n`newer_entry_id`), `cancelled`, `changed` (on a calendar since an older revision),\n`on_calendar` (at `recording_id`) and `not_on_calendar`. The words shown are the\ncalendar's copy when it is on one at this revision, and the file's own otherwise.\n\n`invitation` is a REQUEST the person can answer, from `sender_email_address`;\n`reply_status` is the answer the card shows chosen. `calendars` is the picker a file not\non a calendar offers, by name, with `calendar_id` the one chosen for them; a single\ncalendar is offered alone, and none means there is no calendar to add it to. 404 when the\nmessage is not the person's.",
+        "operationId": "ListEntryIcalEvents",
+        "parameters": [
+          {
+            "name": "entryId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "recently_selected_calendar_id",
+            "in": "query",
+            "description": "The calendar the person last chose, which the picker chooses where it offers it; the\nbrowser's cookie of that name stands in for it on the web.",
+            "schema": {
+              "type": "integer",
+              "description": "The calendar the person last chose, which the picker chooses where it offers it; the\nbrowser's cookie of that name stands in for it on the web.",
+              "format": "int64",
+              "x-go-type-skip-optional-pointer": false
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "x-go-type-skip-optional-pointer": false
+            }
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ListEntryIcalEvents 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEntryIcalEventsResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Calendar Events"
+        ],
+        "x-hey-pagination": {
+          "style": "link"
+        },
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
+      }
+    },
+    "/entries/{entryId}/redelivery.json": {
+      "post": {
+        "description": "Send it again: on the DeliveryError note HEY entered when it gave up sending a message,\nsend that message again, by its writer, under the same Message-ID and Date. `entryId` is\nthe DeliveryError note's, never the message's own. 204 when it is pressed (a second press\nwhile the first is on its way counts as pressed); 422 when HEY refuses it (not the\nmessage's writer, not the newest DeliveryError answering it, the thread no longer held, or\nthe account may not send); 404 when the note answers no message HEY mails. HEY answers\nJSON alone here; the web has no such button.",
+        "operationId": "SendEntryAgain",
+        "parameters": [
+          {
+            "name": "entryId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "SendEntryAgain 204 response"
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "UnprocessableEntityError 422 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Entries"
+        ],
+        "x-hey-destructive": false,
+        "x-hey-open-world": true,
+        "x-hey-untrusted-content": false
       }
     },
     "/entries/{entryId}/replies.json": {
@@ -15811,6 +16197,109 @@
         "x-hey-untrusted-content": false
       }
     },
+    "/storefront/users/{userId}/location.json": {
+      "get": {
+        "description": "Where the storefront takes the account owner to pay for HEY: an address carrying a\nsign-in token good for 30 seconds, so it is asked for as the person taps and opened at\nonce. The owner of the user's account alone (403 otherwise). HEY hands it only to a client\nthat stands in for the person's browser (the iPhone app's token does; a token from the\nmacOS app or the CLI is a 403), and it is the same answer whatever the User-Agent.",
+        "operationId": "GetStorefrontLocation",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GetStorefrontLocation 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetStorefrontLocationResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ForbiddenError 403 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Identity"
+        ],
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": false
+      }
+    },
     "/topics/everything.json": {
       "get": {
         "description": "Get all topics (everything view)",
@@ -21923,6 +22412,200 @@
           "id"
         ]
       },
+      "EntryIcalEvent": {
+        "type": "object",
+        "description": "A calendar file a message carried, as the invitation card draws it.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entry_id": {
+            "type": "integer",
+            "description": "The message that carried it.",
+            "format": "int64"
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The file's iTIP method (REQUEST, REPLY, CANCEL or PUBLISH); null for a file that names none.",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "invitation": {
+            "type": "boolean",
+            "description": "Whether it is an invitation the person can answer."
+          },
+          "state": {
+            "$ref": "#/components/schemas/IcalEventState"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "starts_at": {
+            "type": "string",
+            "description": "ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)",
+            "format": "date-time",
+            "x-go-type": "time.Time",
+            "x-go-type-import": {
+              "path": "time"
+            }
+          },
+          "ends_at": {
+            "type": "string",
+            "description": "ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)",
+            "format": "date-time",
+            "x-go-type": "time.Time",
+            "x-go-type-import": {
+              "path": "time"
+            }
+          },
+          "all_day": {
+            "type": "boolean"
+          },
+          "starts_at_time_zone_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "ends_at_time_zone_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "recurrence_description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How it repeats, as \"every week 3 times\"; null when it does not.",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "organizer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IcalEventOrganizer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "attendees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IcalEventAttendee"
+            }
+          },
+          "replied_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IcalEventAttendee"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "newer_entry_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The message carrying the revision that supersedes this one.",
+            "format": "int64",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "recording_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The calendar's copy, when it is on one.",
+            "format": "int64",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "reply_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The answer the card shows chosen; null where it shows none.",
+            "x-hey-nullable": {}
+          },
+          "sender_email_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The address an answer to the invitation goes from.",
+            "x-hey-sensitive": {
+              "category": "pii"
+            },
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "calendars": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IcalEventCalendar"
+            }
+          },
+          "calendar_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The calendar the picker chooses; null when it offers none.",
+            "format": "int64",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          }
+        },
+        "required": [
+          "all_day",
+          "attendees",
+          "calendars",
+          "ends_at",
+          "entry_id",
+          "id",
+          "invitation",
+          "starts_at",
+          "state"
+        ]
+      },
       "Extenzion": {
         "type": "object",
         "description": "Extenzion — external account extension",
@@ -21956,6 +22639,54 @@
         "required": [
           "id"
         ]
+      },
+      "FamilyRelation": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/FamilyRelationKind"
+          },
+          "organizer": {
+            "type": "boolean",
+            "description": "Whether this relation is the plan's organizer."
+          },
+          "account_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account's name; null for an invitation to an address with no account yet.",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "email_address": {
+            "type": "string",
+            "x-hey-sensitive": {
+              "category": "pii"
+            }
+          }
+        },
+        "required": [
+          "email_address",
+          "kind",
+          "organizer"
+        ]
+      },
+      "FamilyRelationKind": {
+        "description": "What a family relation is (haystack app/views/accounts/families/show.json.jbuilder): an\naccount in the plan, or an invitation not yet accepted.",
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "membership",
+              "invitation"
+            ]
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "x-hey-open-enum": true
       },
       "FilePostingsRequestContent": {
         "type": "object",
@@ -22210,6 +22941,32 @@
           "users_count"
         ]
       },
+      "GetAccountFamilyResponseContent": {
+        "type": "object",
+        "properties": {
+          "organizer": {
+            "type": "boolean",
+            "description": "Whether this account organizes the plan."
+          },
+          "relations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FamilyRelation"
+            },
+            "description": "The plan's members and invitations, as haystack's families page lists them."
+          },
+          "open_slots": {
+            "type": "integer",
+            "description": "Places left in the plan for the organizer; 0 for anyone else.",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "open_slots",
+          "organizer",
+          "relations"
+        ]
+      },
       "GetAccountInvoiceResponseContent": {
         "type": "object",
         "properties": {
@@ -22359,6 +23116,21 @@
       "GetSpamTopicsResponseContent": {
         "$ref": "#/components/schemas/TopicListResponse"
       },
+      "GetStorefrontLocationResponseContent": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The storefront's address, carrying its sign-in token.",
+            "x-hey-sensitive": {
+              "category": "credential"
+            }
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
       "GetTopicCommentAudienceResponseContent": {
         "$ref": "#/components/schemas/TopicCommentAudience"
       },
@@ -22422,6 +23194,101 @@
         "required": [
           "calendar_habit"
         ]
+      },
+      "IcalEventAttendee": {
+        "type": "object",
+        "properties": {
+          "email_address": {
+            "type": "string",
+            "x-hey-sensitive": {
+              "category": "pii"
+            }
+          },
+          "name": {
+            "type": "string",
+            "description": "The person's own name for them, else the file's, else the address."
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttendanceStatus"
+          }
+        },
+        "required": [
+          "email_address",
+          "name",
+          "status"
+        ]
+      },
+      "IcalEventCalendar": {
+        "type": "object",
+        "description": "A calendar the picker offers.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CalendarKind"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ]
+      },
+      "IcalEventOrganizer": {
+        "type": "object",
+        "properties": {
+          "email_address": {
+            "type": "string",
+            "x-hey-sensitive": {
+              "category": "pii"
+            }
+          },
+          "name": {
+            "type": "string",
+            "description": "The person's own name for them, else the file's, else the address."
+          }
+        },
+        "required": [
+          "email_address",
+          "name"
+        ]
+      },
+      "IcalEventState": {
+        "description": "The invitation card's branch for a calendar file\n(haystack app/views/entries/calendar/ical_events/_ical_event.json.jbuilder).",
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "reply_received",
+              "out_of_date",
+              "cancelled",
+              "changed",
+              "on_calendar",
+              "not_on_calendar"
+            ]
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "x-hey-open-enum": true
       },
       "Identity": {
         "type": "object",
@@ -22655,6 +23522,12 @@
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/DraftMessage"
+        }
+      },
+      "ListEntryIcalEventsResponseContent": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/EntryIcalEvent"
         }
       },
       "ListInboundRedeliveriesResponseContent": {

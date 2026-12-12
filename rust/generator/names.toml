@@ -48,6 +48,8 @@ MoveTopic = "move_topic"
 MoveWorkflowStaging = "move_staging"
 NewBulkReply = "new_bulk_reply"
 ReplyToCalendarEvent = "reply"
+# A message's calendar files, filed with the calendar events it would add.
+ListEntryIcalEvents = "list_for_entry"
 
 # The noun each service's operations act on, as the hooks report it. Nothing in OpenAPI
 # says it, and every HEY SDK has to name it the same way, so it is written down here. The
@@ -86,6 +88,10 @@ workflows = "workflow"
 # Operations that act on something other than their service's noun.
 [operation_resource_types]
 CreateAccountCancellation = "cancellation"
+CreateContactNoteTyping = "note"
+GetAccountFamily = "family"
+GetStorefrontLocation = "storefront_location"
+ListEntryIcalEvents = "ical_event"
 CreateBoxGroup = "box_group"
 CreateContactGroup = "contact_group"
 CreateSudoSession = "sudo_session"

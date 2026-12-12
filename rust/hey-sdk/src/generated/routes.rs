@@ -483,6 +483,34 @@ pub static CREATE_CONTACT_GROUP: Route = Route {
     },
 };
 
+pub static CREATE_CONTACT_NOTE_TYPING: Route = Route {
+    id: "CreateContactNoteTyping",
+    service: "Contacts",
+    method: Method::POST,
+    path: "/contacts/{contactId}/note/typing.json",
+    pattern: "/contacts/{contactId}/note/typing",
+    resource: "Contacts",
+    resource_type: "note",
+    params: &[RouteParam {
+        name: "contactId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static CREATE_DIRECT_UPLOAD: Route = Route {
     id: "CreateDirectUpload",
     service: "Attachments",
@@ -1837,6 +1865,34 @@ pub static GET_ACCOUNT_BILLING: Route = Route {
     },
 };
 
+pub static GET_ACCOUNT_FAMILY: Route = Route {
+    id: "GetAccountFamily",
+    service: "Accounts",
+    method: Method::GET,
+    path: "/accounts/{accountId}/families.json",
+    pattern: "/accounts/{accountId}/families",
+    resource: "Accounts",
+    resource_type: "family",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static GET_ACCOUNT_INVOICE: Route = Route {
     id: "GetAccountInvoice",
     service: "Accounts",
@@ -2778,6 +2834,34 @@ pub static GET_SPAM_TOPICS: Route = Route {
     },
 };
 
+pub static GET_STOREFRONT_LOCATION: Route = Route {
+    id: "GetStorefrontLocation",
+    service: "Identity",
+    method: Method::GET,
+    path: "/storefront/users/{userId}/location.json",
+    pattern: "/storefront/users/{userId}/location",
+    resource: "Identity",
+    resource_type: "storefront_location",
+    params: &[RouteParam {
+        name: "userId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static GET_TOPIC: Route = Route {
     id: "GetTopic",
     service: "Topics",
@@ -3417,6 +3501,34 @@ pub static LIST_DRAFTS: Route = Route {
     resource: "Entries",
     resource_type: "draft",
     params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_ENTRY_ICAL_EVENTS: Route = Route {
+    id: "ListEntryIcalEvents",
+    service: "CalendarEvents",
+    method: Method::GET,
+    path: "/entries/{entryId}/ical_events.json",
+    pattern: "/entries/{entryId}/ical_events",
+    resource: "Calendar Events",
+    resource_type: "ical_event",
+    params: &[RouteParam {
+        name: "entryId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
     idempotent: true,
     readonly: true,
     html: false,
@@ -4403,6 +4515,34 @@ pub static SCHEDULE_POSTINGS_BUBBLE_UP: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+};
+
+pub static SEND_ENTRY_AGAIN: Route = Route {
+    id: "SendEntryAgain",
+    service: "Entries",
+    method: Method::POST,
+    path: "/entries/{entryId}/redelivery.json",
+    pattern: "/entries/{entryId}/redelivery",
+    resource: "Entries",
+    resource_type: "entry",
+    params: &[RouteParam {
+        name: "entryId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
     },
 };
 
@@ -5482,6 +5622,7 @@ pub static ROUTES: &[&Route] = &[
     &CREATE_COLLECTION,
     &CREATE_CONTACT,
     &CREATE_CONTACT_GROUP,
+    &CREATE_CONTACT_NOTE_TYPING,
     &CREATE_DIRECT_UPLOAD,
     &CREATE_FOLDER,
     &CREATE_FOLDER_FOR_POSTINGS,
@@ -5530,6 +5671,7 @@ pub static ROUTES: &[&Route] = &[
     &ENABLE_NOTIFICATION_BELL,
     &FILE_POSTINGS,
     &GET_ACCOUNT_BILLING,
+    &GET_ACCOUNT_FAMILY,
     &GET_ACCOUNT_INVOICE,
     &GET_ADVANCED_SEARCH_FILTERS,
     &GET_ASIDEBOX,
@@ -5565,6 +5707,7 @@ pub static ROUTES: &[&Route] = &[
     &GET_ONGOING_TIME_TRACK,
     &GET_SENT_TOPICS,
     &GET_SPAM_TOPICS,
+    &GET_STOREFRONT_LOCATION,
     &GET_TOPIC,
     &GET_TOPIC_COMMENT_AUDIENCE,
     &GET_TOPIC_ENTRIES,
@@ -5590,6 +5733,7 @@ pub static ROUTES: &[&Route] = &[
     &LIST_CONTACT_GROUPS,
     &LIST_CONTACTS,
     &LIST_DRAFTS,
+    &LIST_ENTRY_ICAL_EVENTS,
     &LIST_INBOUND_REDELIVERIES,
     &LIST_JOURNAL_ENTRIES,
     &LIST_NOTIFICATION_BELLS,
@@ -5627,6 +5771,7 @@ pub static ROUTES: &[&Route] = &[
     &REVEAL_CONTACT,
     &REVOKE_TOKEN,
     &SCHEDULE_POSTINGS_BUBBLE_UP,
+    &SEND_ENTRY_AGAIN,
     &START_TIME_TRACK,
     &STOP_HABIT,
     &TOGGLE_CALENDAR,
