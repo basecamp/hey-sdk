@@ -424,38 +424,16 @@ func TestTopicsService_TrashSharedTopicNeedsConfirmation(t *testing.T) {
 	}
 }
 
-// A trashing HEY made redirects back to the box. No write's redirect is followed, so the
-// 3xx itself is the answer, and Trash reads it as the trashing it is, sending nothing more.
-func TestTopicsService_TrashRedirectedBackToTheBoxIsATrashing(t *testing.T) {
-	var requests atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests.Add(1)
-		if r.Method == http.MethodPut && r.URL.Path == "/topics/9/status/trashed.json" {
-			w.Header().Set("Location", "http://"+r.Host+"/imbox")
-			w.WriteHeader(http.StatusFound)
-			return
-		}
-		w.WriteHeader(http.StatusTeapot)
-	}))
-	t.Cleanup(srv.Close)
-	c := NewClient(&Config{BaseURL: srv.URL}, &StaticTokenProvider{Token: "t"}, WithMaxRetries(0))
-
-	if err := c.Topics().Trash(context.Background(), 9, true); err != nil {
-		t.Fatalf("expected the redirect back to the box to read as a trashing, got %v", err)
-	}
-	if n := requests.Load(); n != 1 {
-		t.Errorf("sent %d requests, want the PUT alone", n)
-	}
-}
-
-// A redirect that is not HEY sending the caller back stays an error carrying its status: a
-// 307 or 308 asks for the PUT again elsewhere, an account guard's page comes before the
-// action runs, and a redirect off HEY's origin is no answer of HEY's.
+// HEY answers a trashing it made with a 204, so any redirect but the confirmation page is an
+// error carrying its status, sent once: an account guard's page comes before the action runs,
+// and a 307 or 308 asks for the PUT again elsewhere.
 func TestTopicsService_TrashRedirectedAnywhereElseIsAnError(t *testing.T) {
 	for _, tc := range []struct {
 		status   int
 		location string
 	}{
+		{http.StatusFound, "/imbox"},
+		{http.StatusSeeOther, "/imbox"},
 		{http.StatusTemporaryRedirect, "/imbox"},
 		{http.StatusPermanentRedirect, "/imbox"},
 		{http.StatusSeeOther, "/accounts/1/family_reactivations/new"},

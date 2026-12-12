@@ -4404,6 +4404,11 @@ func (c *Client) doer(operationId string) HttpRequestDoer {
 	next := client.CheckRedirect
 	stopping.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if m := via[0].Method; m != http.MethodGet && m != http.MethodHead {
+			// net/http opened the hop's body (GetBody) for a 307 or 308 before asking, and
+			// closes it only if the hop is sent.
+			if req.Body != nil && req.Body != http.NoBody {
+				_ = req.Body.Close()
+			}
 			if req.Response != nil && req.Response.Body != nil {
 				_ = req.Response.Body.Close()
 				req.Response.Body = http.NoBody
@@ -19708,10 +19713,10 @@ type ClientWithResponsesInterface interface {
 	// Trash a topic.
 	//
 	// A shared topic redirects to the removal confirmation page unless confirm_destroy is set,
-	// so always pass it when trashing something that might be shared. A trashing HEY made
-	// redirects back to the box. No SDK follows a write's redirect, so the generated operation
-	// answers either as an API error carrying its status; the Go, Rust, Kotlin and Swift
-	// conveniences tell the confirmation page from the trashing.
+	// so always pass it when trashing something that might be shared. HEY answers a trashing
+	// with 204. No SDK follows a write's redirect, so the generated operation answers the
+	// confirmation redirect as an API error carrying its status, and the Go, Rust, Kotlin and
+	// Swift conveniences as a usage error asking for confirm_destroy.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	TrashTopicWithResponse(ctx context.Context, topicId int64, params *TrashTopicParams, reqEditors ...RequestEditorFn) (*TrashTopicResponse, error)
@@ -37614,10 +37619,10 @@ func (c *ClientWithResponses) MarkTopicHamWithResponse(ctx context.Context, topi
 // Trash a topic.
 //
 // A shared topic redirects to the removal confirmation page unless confirm_destroy is set,
-// so always pass it when trashing something that might be shared. A trashing HEY made
-// redirects back to the box. No SDK follows a write's redirect, so the generated operation
-// answers either as an API error carrying its status; the Go, Rust, Kotlin and Swift
-// conveniences tell the confirmation page from the trashing.
+// so always pass it when trashing something that might be shared. HEY answers a trashing
+// with 204. No SDK follows a write's redirect, so the generated operation answers the
+// confirmation redirect as an API error carrying its status, and the Go, Rust, Kotlin and
+// Swift conveniences as a usage error asking for confirm_destroy.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) TrashTopicWithResponse(ctx context.Context, topicId int64, params *TrashTopicParams, reqEditors ...RequestEditorFn) (*TrashTopicResponse, error) {

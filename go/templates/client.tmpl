@@ -453,6 +453,11 @@ func (c *{{ $clientTypeName }}) doer(operationId string) HttpRequestDoer {
 	next := client.CheckRedirect
 	stopping.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if m := via[0].Method; m != http.MethodGet && m != http.MethodHead {
+			// net/http opened the hop's body (GetBody) for a 307 or 308 before asking, and
+			// closes it only if the hop is sent.
+			if req.Body != nil && req.Body != http.NoBody {
+				_ = req.Body.Close()
+			}
 			if req.Response != nil && req.Response.Body != nil {
 				_ = req.Response.Body.Close()
 				req.Response.Body = http.NoBody

@@ -17599,7 +17599,7 @@
     },
     "/topics/{topicId}/status/trashed.json": {
       "put": {
-        "description": "Trash a topic.\n\nA shared topic redirects to the removal confirmation page unless confirm_destroy is set,\nso always pass it when trashing something that might be shared. A trashing HEY made\nredirects back to the box. No SDK follows a write's redirect, so the generated operation\nanswers either as an API error carrying its status; the Go, Rust, Kotlin and Swift\nconveniences tell the confirmation page from the trashing.",
+        "description": "Trash a topic.\n\nA shared topic redirects to the removal confirmation page unless confirm_destroy is set,\nso always pass it when trashing something that might be shared. HEY answers a trashing\nwith 204. No SDK follows a write's redirect, so the generated operation answers the\nconfirmation redirect as an API error carrying its status, and the Go, Rust, Kotlin and\nSwift conveniences as a usage error asking for confirm_destroy.",
         "operationId": "TrashTopic",
         "parameters": [
           {
