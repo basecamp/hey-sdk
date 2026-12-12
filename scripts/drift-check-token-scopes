@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# drift-check-token-scopes
+#
+# Derives the OAuth token scope every modelled operation needs from haystack's own
+# declarations (spec/token-scope-snapshot.json, written by
+# scripts/generate-token-scope-snapshot) and fails when behavior-model.json, which
+# carries each operation's @heyTokenScope, says anything else.
+#
+# The derivation applies Authenticate::TokenScopes's rules to the declarations:
+#
+#   - An action that asks for no session takes no token: the operation must be
+#     @heyUnsigned and declare no scope.
+#   - A GET reaches any declaration a token covers. A state-changing request counts
+#     only declarations whose first scope is write-capable (a `read` declared on a
+#     write opens nothing).
+#   - No declaration left means only a session-equivalent token reaches it: `full`.
+#   - require_token_scope adds a scope when its predicate holds: `requires`.
+#
+# A condition haystack decides from the request's content, with no declaration to read,
+# is declared in the spec by hand and listed in HAND_CONDITIONS below with where haystack
+# raises it; the check leaves those out of the comparison.
+#
+# The snapshot's scope taxonomy (what each scope implies, which are write-capable) must
+# match behavior-model.json's `token_scopes` too, so a consumer reading the model filters
+# by the rules haystack applies.
+#
+# Usage:
+#   ./scripts/drift-check-token-scopes            # check
+#   ./scripts/drift-check-token-scopes --derive   # print each operation's derived scope
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(dirname "$SCRIPT_DIR")"
+
+COVERAGE_FILE="$ROOT_DIR/spec/route-coverage.json"
+SNAPSHOT_FILE="$ROOT_DIR/spec/token-scope-snapshot.json"
+MODEL_FILE="$ROOT_DIR/behavior-model.json"
+
+# addressing_hey_world: EntryParams#entry_addressed_param raises ScopedHeyWorldAddressing,
+# which the controller turns into insufficient_scope (deny_insufficient_scope), when a
+# scoped token addresses HEY World on a compose or reply.
+HAND_CONDITIONS='["addressing_hey_world"]'
+
+for file in "$COVERAGE_FILE" "$SNAPSHOT_FILE" "$MODEL_FILE"; do
+  [ -f "$file" ] || { echo "ERROR: $file not found."; exit 1; }
+done
+
+MODE=check
+if [ "${1:-}" = "--derive" ]; then
+  MODE=derive
+fi
+
+OUTPUT=$(jq -n -r \
+  --arg mode "$MODE" \
+  --argjson hand "$HAND_CONDITIONS" \
+  --slurpfile coverage "$COVERAGE_FILE" \
+  --slurpfile snapshot "$SNAPSHOT_FILE" \
+  --slurpfile model "$MODEL_FILE" '
+# Paths match as drift-check-forward matches them: parameters by position, whatever their
+# names, and a trailing .json ignored.
+def segments: sub("\\.json$"; "") | split("/") | map(if test("^\\{.+\\}$") or test("^:") then "{_}" else . end);
+
+def match($method; $segs):
+  [ $snapshot[0].routes[]
+    | select(.method == $method)
+    | (.path | segments) as $route
+    | select(($route | length) == ($segs | length))
+    | select([range(0; $segs | length) as $i | $route[$i] == "{_}" or $route[$i] == $segs[$i]] | all)
+    | { route: ., params: ($route | map(select(. == "{_}")) | length) } ]
+  # Rails takes the first route that matches; the literal one is the one that serves a
+  # literal segment (DELETE /entries/drafts/all.json is the drafts#destroy route with
+  # id "all", but only when nothing names "all" outright).
+  | sort_by(.params) | first | .route;
+
+def write_capable: $snapshot[0].scopes.write_capable;
+
+def derive($method):
+  if .authenticated == "never" then { unsigned: true }
+  elif .authenticated != "always" or .enforced != "always" then
+    { error: "session \(.authenticated), scope enforcement \(.enforced): a callback condition decides, which the snapshot cannot evaluate" }
+  else
+    (if $method == "GET" or $method == "HEAD" then .permits
+     else .permits | map(select(.scopes[0] as $s | write_capable | index($s))) end) as $permits
+    | { any_of: (if $permits == [] then [{ scopes: ["full"] }] else $permits end),
+        requires: .requires }
+  end;
+
+def canonical:
+  { any_of: (.any_of | map({ scopes: (.scopes | sort) } + (if .since then { since } else {} end)) | sort),
+    requires: (.requires // [] | sort) };
+
+[ $coverage[0][] as $op
+  | ($op.path | segments) as $segs
+  | match($op.method; $segs) as $route
+  | { id: $op.operationId, method: $op.method, path: $op.path }
+    + (if $route == null then { error: "no route in token-scope-snapshot.json serves it" }
+       else ($route | derive($op.method)) end) ]
+| sort_by(.id) as $derived
+
+| if $mode == "derive" then $derived | map(tojson) | .[]
+  else
+    $model[0].operations as $ops
+    | ($snapshot[0].scopes | { implications, write_capable }) as $taxonomy
+    | [ ($derived[] | select(.error) | "\(.id) (\(.method) \(.path)): \(.error)"),
+        ($derived[] | select(.error | not) | . as $d
+          | $ops[$d.id] as $declared
+          | if $declared == null then "\($d.id): not in behavior-model.json"
+            elif $d.unsigned then
+              if ($declared.unsigned | not) or $declared.token_scope != null then
+                "\($d.id): haystack takes it without a session, so it must be @heyUnsigned with no @heyTokenScope"
+              else empty end
+            elif $declared.unsigned then "\($d.id): haystack asks for a session, but it is @heyUnsigned"
+            elif $declared.token_scope == null then "\($d.id): declares no @heyTokenScope; haystack says \($d | canonical | tojson)"
+            else
+              ($declared.token_scope | .requires |= map(select(.when as $w | $hand | index($w) | not))) as $compared
+              | ($declared.token_scope.requires | map(select(.when as $w | $hand | index($w)))) as $handled
+              | if ($compared | canonical) != ($d | canonical) then
+                  "\($d.id): declares \($compared | canonical | tojson); haystack says \($d | canonical | tojson)"
+                elif $handled != [] and ($d.method == "GET" or ($d.any_of | map(.scopes) == [["full"]])) then
+                  "\($d.id): \($handled | map(.when) | join(", ")) can only refuse a scoped write"
+                else empty end
+            end),
+        (if ($model[0].token_scopes // null) != $taxonomy then
+           "behavior-model.json token_scopes is \($model[0].token_scopes | tojson); haystack says \($taxonomy | tojson)"
+         else empty end) ] as $failures
+    | if $failures == [] then
+        "All \($derived | length) modelled operations declare the token scope haystack \($snapshot[0].sha[0:10]) requires."
+      else
+        ($failures[] | "MISMATCH: \(.)"),
+        "",
+        "\($failures | length) mismatch(es). Fix @heyTokenScope in spec/hey.smithy, or, if haystack moved,",
+        "run make drift-regen HAYSTACK_DIR=... and review spec/token-scope-snapshot.json."
+      end
+  end
+')
+
+echo "$OUTPUT"
+if [ "$MODE" = check ] && grep -q '^MISMATCH: ' <<< "$OUTPUT"; then
+  exit 1
+fi

@@ -115,7 +115,7 @@ test-check-resource-routes:
 # Drift detection
 #------------------------------------------------------------------------------
 
-.PHONY: drift-check drift-check-mvp drift-check-full drift-check-coverage drift-check-forward drift-check-reverse drift-check-shape drift-regen
+.PHONY: drift-check drift-check-mvp drift-check-full drift-check-coverage drift-check-forward drift-check-reverse drift-check-shape drift-check-token-scopes drift-regen
 
 # route-coverage.json is derived from openapi.json and read by both drift checks;
 # a stale file means the gate never sees new operations. Refuse that.
@@ -142,8 +142,14 @@ drift-check-reverse:
 	@echo "==> Drift check (reverse)..."
 	@./scripts/drift-check-reverse
 
-# MVP: coverage freshness + forward + reverse + shape
-drift-check-mvp: drift-check-coverage drift-check-forward drift-check-reverse drift-check-shape
+# Every modelled operation declares the token scope haystack requires of it
+# (spec/token-scope-snapshot.json, read from haystack's controllers by drift-regen)
+drift-check-token-scopes:
+	@echo "==> Drift check (token scopes)..."
+	@./scripts/drift-check-token-scopes
+
+# MVP: coverage freshness + forward + reverse + shape + token scopes
+drift-check-mvp: drift-check-coverage drift-check-forward drift-check-reverse drift-check-shape drift-check-token-scopes
 
 # Full: same as MVP (kept as an alias for check-full)
 drift-check-full: drift-check-mvp
@@ -151,12 +157,13 @@ drift-check-full: drift-check-mvp
 # Convenience alias
 drift-check: drift-check-mvp
 
-# Regenerate route snapshot from local haystack checkout
+# Regenerate the route and token-scope snapshots from local haystack checkout
 drift-regen:
-	@echo "==> Regenerating route snapshot from haystack..."
+	@echo "==> Regenerating route and token-scope snapshots from haystack..."
 	@test -d $(HAYSTACK_DIR) || \
 		{ echo "ERROR: Set HAYSTACK_DIR to your local haystack checkout."; exit 1; }
 	./scripts/generate-route-snapshot $(HAYSTACK_DIR)
+	./scripts/generate-token-scope-snapshot $(HAYSTACK_DIR)
 
 HAYSTACK_DIR ?= $(HOME)/Work/basecamp/haystack
 

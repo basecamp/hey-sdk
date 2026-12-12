@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# generate-token-scope-snapshot
+#
+# Reads what a scoped OAuth token needs for every JSON-capable route from a haystack
+# (HEY Rails app) checkout and writes spec/token-scope-snapshot.json, which
+# scripts/drift-check-token-scopes holds every operation's @heyTokenScope to.
+#
+# Usage:
+#   ./scripts/generate-token-scope-snapshot /path/to/haystack
+#   HAYSTACK_DIR=/path/to/haystack ./scripts/generate-token-scope-snapshot
+#
+# It boots haystack (`bin/rails runner`, no database needed) and reads the controllers'
+# own declarations; see scripts/token-scope-snapshot.rb. `make drift-regen` runs it
+# beside scripts/generate-route-snapshot, from the same checkout.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(dirname "$SCRIPT_DIR")"
+OUTPUT_FILE="$ROOT_DIR/spec/token-scope-snapshot.json"
+
+HAYSTACK_DIR="${1:-${HAYSTACK_DIR:-}}"
+
+if [ -z "$HAYSTACK_DIR" ]; then
+  echo "ERROR: Provide haystack directory as argument or set HAYSTACK_DIR."
+  echo "Usage: $0 /path/to/haystack"
+  exit 1
+fi
+
+if [ ! -f "$HAYSTACK_DIR/config/routes.rb" ]; then
+  echo "ERROR: $HAYSTACK_DIR does not appear to be a Rails app (no config/routes.rb)."
+  exit 1
+fi
+
+SHA=$(git -C "$HAYSTACK_DIR" rev-parse HEAD)
+DATE=$(git -C "$HAYSTACK_DIR" show -s --format=%cs "$SHA")
+
+echo "Reading token scopes from $HAYSTACK_DIR at $SHA..."
+
+TMP_FILE=$(mktemp)
+trap 'rm -f "$TMP_FILE"' EXIT
+
+(
+  cd "$HAYSTACK_DIR"
+  eval "$(mise hook-env 2>/dev/null)" || true
+  bin/rails runner "$SCRIPT_DIR/token-scope-snapshot.rb" "$TMP_FILE" "$SHA" "$DATE"
+)
+
+jq -e '.routes | length > 0' "$TMP_FILE" > /dev/null || { echo "ERROR: no routes read."; exit 1; }
+mv "$TMP_FILE" "$OUTPUT_FILE"
+trap - EXIT
