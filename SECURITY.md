@@ -23,7 +23,10 @@ and keeps its value everywhere else: reading it, encoding it for the wire, compa
   `oauth.Token`, `oauth.ExchangeRequest` and `oauth.RefreshRequest`, has `Format` and
   `LogValue`: every `fmt` verb (`%#v` names the type) and `log/slog`'s text and JSON
   handlers print `[REDACTED]`, on the value, a pointer, and nested in a slice, struct or map.
-  An empty member prints as itself: whether it is set is not the secret. Limits: `slog`'s JSON
+  An empty member prints as itself: whether it is set is not the secret. Limits: `fmt` calls
+  no `Format` on an unexported field, so a struct of yours holding one of these types in an
+  unexported field prints its tokens when the struct itself is formatted (log the value, not
+  the struct that holds it); `slog`'s JSON
   handler encodes a slice, map or struct holding one of these types with `encoding/json`,
   which is the wire encoding and keeps the value; and `hey.Accounts().GetInvoiceURL` answers the
   signed URL as a plain `string`, which prints as itself.

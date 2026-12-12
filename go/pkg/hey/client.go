@@ -387,10 +387,13 @@ func redirectPolicy(next func(req *http.Request, via []*http.Request) error, cal
 		// redirects a shared topic's trash to a confirmation page, and net/http would turn
 		// a 301, 302 or 303 into a bodiless GET whose 200 reads as the write's answer though
 		// nothing was written, or resend a 307 or 308's body wherever it points. via[0] is
-		// the request as sent: req's method is already the rewritten one. A storage
-		// transfer (the attachment upload's PUT, which the hooks see projected) keeps the
-		// hop policy below: it is not a write to HEY.
-		if m := via[0].Method; m != http.MethodGet && m != http.MethodHead && !isProjectedRequest(req.Context()) {
+		// the request as sent: req's method is already the rewritten one. Only a storage
+		// transfer (the attachment upload's PUT to the URL HEY signed) keeps the hop policy
+		// below: it is not a write to HEY. A caller's absolute URL, projected for the hooks
+		// as storage is, is a write like any other. Its body goes unread, so the status
+		// stands alone whatever came with it.
+		if m := via[0].Method; m != http.MethodGet && m != http.MethodHead && !isStorageTransfer(req.Context()) {
+			discardAnswer(req)
 			return refuseHop(req)
 		}
 		// The SDK's own refusals come first, ahead of the caller's policy and the hop

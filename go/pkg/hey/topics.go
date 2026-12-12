@@ -520,6 +520,12 @@ func (s *TopicsService) Trash(ctx context.Context, topicID int64, confirmDestroy
 				fmt.Sprintf("topic %d is shared; HEY wants confirmation before trashing it", topicID),
 				"Call Trash with confirmDestroy=true to trash it and remove your access")
 		}
+		// Any other redirect is HEY's answer to a trashing it made (back to the box the
+		// topic was in), read as Rust's, Kotlin's and Swift's conveniences read it: no
+		// write's redirect is followed, so it arrives here as the 3xx itself.
+		if code := resp.StatusCode(); code >= 300 && code < 400 && code != http.StatusNotModified {
+			return nil
+		}
 		return CheckResponse(resp.HTTPResponse)
 	})
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -31,6 +32,11 @@ import (
 func bearerMembersFromSpec(t *testing.T) map[string][]string {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "openapi.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		// The published module carries no openapi.json; these run in the repository, as
+		// the conformance vectors do (readResolutionVectors).
+		t.Skip("openapi.json is not in the module; the bearer rendering checks run in the repository")
+	}
 	if err != nil {
 		t.Fatalf("read openapi.json: %v", err)
 	}

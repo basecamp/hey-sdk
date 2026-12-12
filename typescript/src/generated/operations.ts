@@ -6493,8 +6493,10 @@ export class GeneratedOperations {
   /** Trash a topic.
    *
    * A shared topic redirects to the removal confirmation page unless confirm_destroy is set,
-   * so always pass it when trashing something that might be shared. No SDK follows that
-   * redirect: it arrives as an API error carrying its status, and the topic is not trashed. */
+   * so always pass it when trashing something that might be shared. A trashing HEY made
+   * redirects back to the box. No SDK follows a write's redirect, so the generated operation
+   * answers either as an API error carrying its status; the Go, Rust, Kotlin and Swift
+   * conveniences tell the confirmation page from the trashing. */
   trashTopic(input: OperationInput<"TrashTopic">, options?: RequestOptions): Promise<OperationResponse<"TrashTopic">> {
     return this.transport.execute("TrashTopic", input, options);
   }

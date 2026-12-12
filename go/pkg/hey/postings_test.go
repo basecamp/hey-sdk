@@ -424,6 +424,30 @@ func TestTopicsService_TrashSharedTopicNeedsConfirmation(t *testing.T) {
 	}
 }
 
+// A trashing HEY made redirects back to the box. No write's redirect is followed, so the
+// 3xx itself is the answer, and Trash reads it as the trashing it is, sending nothing more.
+func TestTopicsService_TrashRedirectedBackToTheBoxIsATrashing(t *testing.T) {
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.Method == http.MethodPut && r.URL.Path == "/topics/9/status/trashed.json" {
+			w.Header().Set("Location", "http://"+r.Host+"/imbox")
+			w.WriteHeader(http.StatusFound)
+			return
+		}
+		w.WriteHeader(http.StatusTeapot)
+	}))
+	t.Cleanup(srv.Close)
+	c := NewClient(&Config{BaseURL: srv.URL}, &StaticTokenProvider{Token: "t"}, WithMaxRetries(0))
+
+	if err := c.Topics().Trash(context.Background(), 9, true); err != nil {
+		t.Fatalf("expected the redirect back to the box to read as a trashing, got %v", err)
+	}
+	if n := requests.Load(); n != 1 {
+		t.Errorf("sent %d requests, want the PUT alone", n)
+	}
+}
+
 // newChangesTestClient serves a box's posting changes feed with the given handler, and
 // answers with the cursor a box's posting_changes_url would carry.
 func newChangesTestClient(t *testing.T, handler http.HandlerFunc) (*Client, PostingChangesCursor) {

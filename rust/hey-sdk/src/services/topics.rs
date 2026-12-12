@@ -29,8 +29,8 @@ impl Topics<'_> {
     /// trashing that quietly did nothing. Confirming trashes the topic and removes your
     /// access to it.
     ///
-    /// The generated [`Topics::trash`] sends the same request from its parts, and follows
-    /// that redirect rather than reading it.
+    /// The generated [`Topics::trash`] sends the same request from its parts, and answers HEY's redirect as an API
+    /// error carrying its status, since no write's redirect is followed.
     pub async fn trash_topic(&self, topic_id: i64, confirm_destroy: bool) -> Result<(), Error> {
         let mut operation = self.client().operation(&routes::TRASH_TOPIC, &[&topic_id]);
         operation.resource_id(topic_id);

@@ -256,12 +256,18 @@ func redirectedWriteServer(t *testing.T, status int) (*httptest.Server, func() [
 // again there. Through the hand-written path and a generated operation alike.
 func TestAWritesRedirectIsItsAnswer(t *testing.T) {
 	for _, status := range []int{301, 302, 303, 307, 308} {
-		for name, send := range map[string]func(*Client) error{
-			"hand-written": func(c *Client) error {
+		for name, send := range map[string]func(c *Client, base string) error{
+			"hand-written": func(c *Client, _ string) error {
 				_, err := c.Post(context.Background(), "/contacts.json", map[string]any{"contact": map[string]any{"name": "Jane"}})
 				return err
 			},
-			"generated": func(c *Client) error {
+			// A caller's absolute URL on HEY's origin is projected for the hooks as a storage
+			// request is, and is a write all the same.
+			"hand-written, absolute": func(c *Client, base string) error {
+				_, err := c.Post(context.Background(), base+"/contacts.json", map[string]any{"contact": map[string]any{"name": "Jane"}})
+				return err
+			},
+			"generated": func(c *Client, _ string) error {
 				_, err := c.Contacts().Create(context.Background(), ContactParams{Name: "Jane", EmailAddress: "jane@example.com"})
 				return err
 			},
@@ -269,7 +275,7 @@ func TestAWritesRedirectIsItsAnswer(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%d", name, status), func(t *testing.T) {
 				server, methods := redirectedWriteServer(t, status)
 				client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "token"}, WithMaxRetries(2))
-				err := send(client)
+				err := send(client, server.URL)
 				var apiErr *Error
 				if !errors.As(err, &apiErr) || apiErr.Code != CodeAPI || apiErr.HTTPStatus != status || apiErr.Retryable {
 					t.Fatalf("expected a non-retryable api_error with status %d, got %#v", status, err)

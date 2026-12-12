@@ -25,8 +25,8 @@ class TopicsService(client: HeyClient) : GeneratedTopicsService(client) {
      * rather than as a trashing that quietly did nothing. Confirming trashes the topic and
      * removes your access to it.
      *
-     * The generated [trash] sends the same request from its parts, and follows that redirect
-     * rather than reading it.
+     * The generated [trash] sends the same request from its parts, and answers HEY's redirect
+     * as an API error carrying its status, since no write's redirect is followed.
      */
     suspend fun trashTopic(topicId: Long, confirmDestroy: Boolean = false) {
         val operation = client.operation(Routes.TRASH_TOPIC, listOf(topicId))

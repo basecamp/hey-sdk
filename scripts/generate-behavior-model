@@ -108,8 +108,8 @@ def condition:
           | {
               path: ("$." + .key),
               category: $s.category,
-              redact: ($s.redact // true),
-              bearer: ($s.bearer // false)
+              redact: (if $s.redact == null then true else $s.redact end),
+              bearer: (if $s.bearer == null then false else $s.bearer end)
             }]
       | select(length > 0)
       | { key: ($struct | split("#")[1]), value: . }
@@ -124,13 +124,17 @@ def condition:
 # Every sensitive member openapi.json carries is one the model carries, and the other way
 # round, with the same category and flags: the SDK generators read x-hey-sensitive, and the
 # model's consumers read redaction, so the two must not tell different stories. Compared
-# as sets of (member, category, redact, bearer): openapi.json names the structures as
-# request and response bodies, not as the Smithy shapes the model keys on.
+# as multisets of (member, category, redact, bearer), one entry per structure that holds
+# the member: openapi.json names the structures as request and response bodies, not as
+# the Smithy shapes the model keys on, but it carries each structure once, so a mark
+# dropped from any one of them changes the count. A null flag defaults as the trait does;
+# an explicit false is kept.
 if [[ -f openapi.json ]]; then
     FROM_OPENAPI=$(jq -c '[.components.schemas[] | (.properties // {}) | to_entries[]
         | select(.value["x-hey-sensitive"] != null) | .value["x-hey-sensitive"] as $s
-        | [.key, $s.category, ($s.redact // true), ($s.bearer // false)]] | unique' openapi.json)
-    FROM_MODEL=$(jq -c '[.redaction[][] | [(.path | ltrimstr("$.")), .category, .redact, .bearer]] | unique' <<<"$GENERATED")
+        | [.key, $s.category, (if $s.redact == null then true else $s.redact end),
+           (if $s.bearer == null then false else $s.bearer end)]] | sort' openapi.json)
+    FROM_MODEL=$(jq -c '[.redaction[][] | [(.path | ltrimstr("$.")), .category, .redact, .bearer]] | sort' <<<"$GENERATED")
     if [[ "$FROM_OPENAPI" != "$FROM_MODEL" ]]; then
         echo "ERROR: the behavior model's redaction and openapi.json's x-hey-sensitive disagree."
         diff <(jq '.[]' -c <<<"$FROM_OPENAPI") <(jq '.[]' -c <<<"$FROM_MODEL") || true

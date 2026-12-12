@@ -17,7 +17,8 @@ extension TopicsService {
     /// access to it.
     ///
     /// The generated ``trash(topicId:options:)`` sends the same request from its parts, and
-    /// follows that redirect rather than reading it.
+    /// answers HEY's redirect as an API error carrying its status, since no write's redirect
+    /// is followed.
     ///
     /// - Throws: ``HeyError/usage(message:hint:)`` when HEY wants the trashing confirmed.
     public func trashTopic(topicId: Int, confirmDestroy: Bool = false) async throws {
