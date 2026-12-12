@@ -418,6 +418,10 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "RestoreEntry":
         try await client.entries.restore(entryId: path.int("entryId"))
         return .unit
+    case "ReplyToCalendarEvent":
+        try await client.calendarEvents.reply(
+            eventId: path.int("eventId"), body: ReplyToCalendarEventRequestContent(calendarEventOutboundReply: calendarEventReply(body)))
+        return .unit
     case "NewEntryForward": return try asJSON(try await client.entries.newForward(entryId: path.int("entryId")))
 
     case "NewBulkReply": return try asJSON(try await client.bulkReplies.newBulkReply(postingIds: query.string("posting_ids")))
@@ -593,6 +597,11 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     case "RestoreEntry":
         try await client.entries.restoreEntry(entryId: path.int("entryId"))
         return .unit
+    // The reply convenience answers whether the reply deleted the event.
+    case "ReplyToCalendarEvent":
+        return try asJSON([
+            "event_deleted": try await client.calendarEvents.replyToCalendarEvent(eventId: path.int("eventId"), reply: calendarEventReply(body))
+        ])
     case "UndoSend":
         return try asJSON(["entry_id": try await client.topics.undoTopicSend(topicId: path.int("topicId"))])
     case "ListBoxes": return try await page(client, try await client.boxes.list(), testCase.followsNextPage)
@@ -698,6 +707,11 @@ private func calendarEventUpdate(_ body: FixtureJSON) -> CalendarEventUpdate {
     CalendarEventUpdate(
         title: body.stringOrNil("title"), startsAt: body.stringOrNil("starts_at"), endsAt: body.stringOrNil("ends_at"),
         allDay: body.boolOrNil("all_day"), startTime: body.stringOrNil("start_time"), endTime: body.stringOrNil("end_time"))
+}
+
+private func calendarEventReply(_ body: FixtureJSON) -> CalendarEventReply {
+    let reply = body["calendar_event_outbound_reply"] ?? .null
+    return CalendarEventReply(status: reply.string("status"), senderEmailAddress: reply.string("sender_email_address"))
 }
 
 private func replyContent(_ body: FixtureJSON) -> ReplyContent {

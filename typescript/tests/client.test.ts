@@ -1,6 +1,6 @@
 import { describe, it, expect, expectTypeOf, vi } from "vitest";
 import { createServer as createNetServer } from "node:net";
-import { HeyClient, HeyError, keptDraftId, publishedToWorld, restoredTopicId, undoneEntryId } from "../src/index.js";
+import { HeyClient, HeyError, calendarEventReplied, keptDraftId, publishedToWorld, restoredTopicId, undoneEntryId } from "../src/index.js";
 import { nextLink, parseJSON, stringifyJSON } from "../src/security.js";
 import { VERSION, API_VERSION } from "../src/version.js";
 import { operationMetadata } from "../src/generated/operations.js";
@@ -612,6 +612,53 @@ describe("HEY transport", () => {
       expect((redirected as HeyError).location).toBeUndefined();
       expect(restoredTopicId((redirected as HeyError).location)).toBeUndefined();
     }
+  });
+  it("follows no redirect from an RSVP, and reads the reply out of its Location", async () => {
+    for (const [status, location, replied] of [
+      [302, "/calendar/events/91", { eventDeleted: false }],
+      [303, "https://app.hey.com/calendar/events/91", { eventDeleted: false }],
+      [302, "/calendar/events", { eventDeleted: true }],
+      [303, "/accounts/5/family_reactivations/new", undefined],
+      [303, "/calendar/events/92", undefined],
+    ] as const) {
+      const m = mock([new Response(null, { status, headers: { Location: location } }), json({}, 200)]);
+      const error = await new HeyClient({ token: "secret", fetch: m.fetch })
+        .replyToCalendarEvent({
+          path: { eventId: 91 },
+          body: { calendar_event_outbound_reply: { status: "declined", sender_email_address: "jason@example.com" } },
+        })
+        .catch((e: HeyError) => e);
+      expect(error).toBeInstanceOf(HeyError);
+      expect((error as HeyError).httpStatus).toBe(status);
+      expect(calendarEventReplied((error as HeyError).location, 91)).toEqual(replied);
+      expect(m.requests).toHaveLength(1);
+      expect(m.requests[0]?.method).toBe("POST");
+      expect(new URL(m.requests[0]!.url).pathname).toBe("/calendar/events/91/outbound_replies.json");
+    }
+  });
+  it("never sends an RSVP again after a 503, and surfaces a scope refusal as forbidden", async () => {
+    const body = { calendar_event_outbound_reply: { status: "accepted", sender_email_address: "jason@example.com" } };
+    const unavailable = mock([json({}, 503), new Response(null, { status: 302, headers: { Location: "/calendar/events/91" } })]);
+    await expect(
+      new HeyClient({ token: "secret", fetch: unavailable.fetch, maxRetries: 3 }).replyToCalendarEvent({ path: { eventId: 91 }, body }),
+    ).rejects.toMatchObject({ httpStatus: 503 });
+    expect(unavailable.requests).toHaveLength(1);
+    const scoped = mock([
+      json({ error: "insufficient_scope", error_description: "The access token's scope does not cover this request.", scope: "send read" }, 403),
+    ]);
+    await expect(
+      new HeyClient({ token: "secret", fetch: scoped.fetch }).replyToCalendarEvent({ path: { eventId: 91 }, body }),
+    ).rejects.toMatchObject({ code: "forbidden", httpStatus: 403 });
+  });
+  it("reads the reply an RSVP's redirect names", () => {
+    for (const l of ["/calendar/events/91", "https://app.hey.com/calendar/events/91", "/calendar/events/91/"])
+      expect(calendarEventReplied(l, 91)).toEqual({ eventDeleted: false });
+    expect(calendarEventReplied("/calendar/events/91", 91n)).toEqual({ eventDeleted: false });
+    for (const l of ["/calendar/events", "https://app.hey.com/calendar/events/"])
+      expect(calendarEventReplied(l, 91)).toEqual({ eventDeleted: true });
+    for (const l of [undefined, "", "/calendar", "/calendar/events/92", "/calendar/events/91/edit", "/calendar/events/abc",
+      "/topics/91", "/accounts/5/family_reactivations/new"])
+      expect(calendarEventReplied(l, 91)).toBeUndefined();
   });
   it("tells a send published to HEY World from a send HEY refused with a redirect", async () => {
     for (const [location, published] of [

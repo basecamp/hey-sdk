@@ -337,4 +337,101 @@ final class CalendarEventsTests: XCTestCase {
         await assertThrows(HeyError.codeAPI, try await failing.client().calendarEvents.update(eventId: 99, update: CalendarEventUpdate(title: "After")))
         XCTAssertEqual(failing.requests.count, 1)
     }
+
+    func testAReplyAnswersWhetherTheRedirectWasToTheEventOrTheCalendar() async throws {
+        for code in [302, 303] {
+            for (location, deleted) in [
+                ("/calendar/events/91", false), ("https://app.hey.com/calendar/events/91", false),
+                ("/calendar/events", true), ("https://app.hey.com/calendar/events/", true),
+            ] {
+                let hey = mockHey(status(code, nil, [("Location", location)]), ok())
+                let log = OperationLog()
+                let answer = try await hey.client(hooks: log) { $0.maxRetries = 3 }.calendarEvents.replyToCalendarEvent(
+                    eventId: 91, reply: CalendarEventReply(status: "accepted", senderEmailAddress: "jason@example.com"))
+                XCTAssertEqual(answer, deleted, "\(code) \(location)")
+                XCTAssertEqual(hey.requests.count, 1, "the redirect is the answer, not followed")
+                XCTAssertEqual(hey.requests[0].method, "POST")
+                XCTAssertEqual(hey.requests[0].path, "/calendar/events/91/outbound_replies.json")
+                let sent = try jsonMember(hey.requests[0].body, "calendar_event_outbound_reply")
+                XCTAssertEqual(sent["status"] as? String, "accepted")
+                XCTAssertEqual(sent["sender_email_address"] as? String, "jason@example.com")
+                XCTAssertEqual(try jsonObject(hey.requests[0].body).count, 1)
+                XCTAssertEqual(log.ended, ["CalendarEvents.ReplyToCalendarEvent:nil"])
+            }
+        }
+    }
+
+    func testARedirectThatRepliedToNothingIsAnErrorThatSaysWhich() async throws {
+        for (location, message) in [
+            ("/accounts/5/family_reactivations/new", "the account is inactive until its family organizer reactivates it, so no reply was sent"),
+            ("/calendar/events/92", "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"),
+            ("/calendar/events/91/edit", "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"),
+            ("/somewhere/else", "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"),
+        ] {
+            for code in [302, 303] {
+                let hey = mockHey(status(code, nil, [("Location", location), ("X-Request-Id", "req-1")]), ok())
+                let log = OperationLog()
+                let client = try hey.client(hooks: log) { $0.maxRetries = 3 }
+                let error = await assertThrows(
+                    HeyError.codeAPI,
+                    try await client.calendarEvents.replyToCalendarEvent(
+                        eventId: 91, reply: CalendarEventReply(status: "declined", senderEmailAddress: "jason@example.com")))
+                XCTAssertEqual(error?.httpStatus, code, location)
+                XCTAssertEqual(error?.requestId, "req-1", location)
+                XCTAssertEqual(error?.isRetryable, false, location)
+                XCTAssertEqual(error?.message, message, location)
+                XCTAssertEqual(hey.requests.count, 1, location)
+                XCTAssertEqual(log.ended, ["CalendarEvents.ReplyToCalendarEvent:api_error"], "the hooks hear the error the caller gets")
+            }
+        }
+    }
+
+    func testAReplyNeitherFollowsNorResendsA307Or308() async throws {
+        for code in [307, 308] {
+            let hey = mockHey(status(code, nil, [("Location", "/calendar/events/91")]), ok())
+            let client = try hey.client { $0.maxRetries = 3 }
+            let error = await assertThrowsHeyError(
+                try await client.calendarEvents.replyToCalendarEvent(
+                    eventId: 91, reply: CalendarEventReply(status: "accepted", senderEmailAddress: "jason@example.com")))
+            XCTAssertEqual(error?.httpStatus, code)
+            XCTAssertEqual(hey.requests.count, 1)
+        }
+    }
+
+    func testAReplyRefusedOrFailedIsSentOnce() async throws {
+        let scope = #"{"error":"insufficient_scope","error_description":"The access token's scope does not cover this request.","scope":"send read"}"#
+        for (answer, code) in [
+            (status(403, scope, [("Content-Type", "application/json")]), HeyError.codeForbidden),
+            (status(404), HeyError.codeNotFound),
+            (status(503), HeyError.codeAPI),
+        ] {
+            let hey = mockHey(answer, status(302, nil, [("Location", "/calendar/events/91")]))
+            let client = try hey.client { $0.maxRetries = 3 }
+            let error = await assertThrows(
+                code,
+                try await client.calendarEvents.replyToCalendarEvent(
+                    eventId: 91, reply: CalendarEventReply(status: "tentative", senderEmailAddress: "jason@example.com")))
+            XCTAssertNotNil(error, code)
+            if code == HeyError.codeForbidden {
+                XCTAssertEqual(error?.httpStatus, 403)
+                XCTAssertTrue(error?.message.contains("The access token's scope does not cover this request.") == true)
+            }
+            XCTAssertEqual(hey.requests.count, 1, "\(code): the reply mails the organizer, so it is never resent")
+        }
+    }
+
+    func testTheReplyIsReadOnlyOutOfTheEventOrTheCalendar() {
+        for (location, deleted) in [
+            ("/calendar/events/91", false), ("https://app.hey.com/calendar/events/91", false), ("/calendar/events/91/", false),
+            ("/calendar/events", true), ("https://app.hey.com/calendar/events", true), ("/calendar/events/", true),
+        ] {
+            XCTAssertEqual(calendarEventReplied(location, eventId: 91), deleted, location)
+        }
+        for location in [
+            "", "/calendar", "/calendar/events/92", "/calendar/events/91/edit", "/calendar/events/abc",
+            "/accounts/5/family_reactivations/new", "/topics/91",
+        ] {
+            XCTAssertNil(calendarEventReplied(location, eventId: 91), location)
+        }
+    }
 }

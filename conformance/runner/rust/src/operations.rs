@@ -1005,6 +1005,18 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 .await?;
             Ok(Outcome::Unit)
         }
+        "ReplyToCalendarEvent" => {
+            client
+                .calendar_events()
+                .reply(
+                    int64_param(path, "eventId"),
+                    &models::ReplyToCalendarEventRequestContent {
+                        calendar_event_outbound_reply: calendar_event_reply(body),
+                    },
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "NewEntryForward" => json(
             client
                 .entries()
@@ -1500,6 +1512,12 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
                 .await?;
             Ok(Outcome::Unit)
         }
+        "ReplyToCalendarEvent" => json(serde_json::json!({
+            "event_deleted": client
+                .calendar_events()
+                .reply_to_calendar_event(int64_param(path, "eventId"), &calendar_event_reply(body))
+                .await?,
+        })),
         "DeleteCalendarEventOccurrence" => {
             let occurrence: OccurrenceId = string_param(path, "occurrenceId").parse()?;
             let scope: OccurrenceScope = string_param(body, "scope").parse()?;
@@ -1720,5 +1738,23 @@ fn draft_content(body: &Params) -> DraftContent {
         cc: string_list_param(body, "cc"),
         bcc: string_list_param(body, "bcc"),
         schedule: None,
+    }
+}
+
+/// The reply a fixture sends under `calendar_event_outbound_reply`.
+fn calendar_event_reply(body: &Params) -> models::CalendarEventReply {
+    let reply = body
+        .get("calendar_event_outbound_reply")
+        .and_then(Value::as_object);
+    let field = |key: &str| {
+        reply
+            .and_then(|reply| reply.get(key))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
+    models::CalendarEventReply {
+        status: field("status"),
+        sender_email_address: field("sender_email_address"),
     }
 }

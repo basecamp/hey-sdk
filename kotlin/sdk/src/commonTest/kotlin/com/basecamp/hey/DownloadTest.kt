@@ -567,7 +567,7 @@ class DownloadTest {
 
         assertEquals(bytes.size.toLong(), written)
         assertContentEquals(bytes, read(to))
-        assertTrue(io.dispatches > 0, "the body is written on the handed dispatcher")
+        assertTrue(io.dispatched, "the body is written on the handed dispatcher")
     }
 
     @Test

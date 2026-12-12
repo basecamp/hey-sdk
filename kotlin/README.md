@@ -297,6 +297,10 @@ queue) is an `Api` error with the redirect's status from `messages.send`, `entri
 `sendDraft`, since sending the message again makes a second draft. It is null for every other
 error, a send's redirect anywhere else included.
 
+A 403 whose body is HEY's `{"error": "sudo_required"}` is a `SudoRequired`, a `Forbidden` of
+its own with the same `forbidden` code: HEY wants the person's password again, so enter sudo
+with `identity.createSudoSession` and make the call again. Any other 403 is a plain `Forbidden`.
+
 ```kotlin
 try {
     client.boxes.get(id)
@@ -325,6 +329,24 @@ read with, so a revalidated page keeps its `Link` and `X-Total-Count`. An answer
 `Cache-Control: no-store` is not held. Entries are held in memory, keyed by the URL and the
 credential together, so one identity's reading is never answered to another; `cache` on the
 builder swaps in a `ResponseCache` of your own.
+
+## Content and rendering versions
+
+Every request names, as `Hey-Content-Version`, the newest dated message-body form the library
+reads, `HeyConfig.CONTENT_VERSION`; HEY reads a request without it as asking for its oldest
+form. HEY names the rendering it currently produces on its answers as `Hey-Rendering-Version`,
+and `client.renderingVersion` is the last one seen on an answer from HEY's own origin (a 304
+included, a redirect's hop elsewhere not), shared with every client `forAccount` derives. It is
+null until one arrives and is never cleared by an answer that names none. Compare it for
+equality only. `noteRenderingVersion` records one the client did not read itself, a sync
+socket's, say, so both sources report one value.
+
+## Dispatchers
+
+`ioDispatcher` (default `Dispatchers.IO`) is where the client does its own file work, and
+`backgroundDispatcher` (default `Dispatchers.Default`) where it runs what outlives a request, a
+credential refresh. An app that keeps pools of its own hands them here; on Kotlin/Native each
+thread of kotlinx.coroutines' own pools lives for the process once made.
 
 ## Hooks
 

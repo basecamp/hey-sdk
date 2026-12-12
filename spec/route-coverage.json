@@ -776,6 +776,11 @@
   },
   {
     "method": "POST",
+    "operationId": "ReplyToCalendarEvent",
+    "path": "/calendar/events/{eventId}/outbound_replies.json"
+  },
+  {
+    "method": "POST",
     "operationId": "RepositionWorkflowStaging",
     "path": "/workflows/{workflowId}/stages/{stageId}/staging_moves"
   },

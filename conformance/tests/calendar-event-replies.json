@@ -1,0 +1,513 @@
+[
+  {
+    "name": "Replying to a calendar event is HEY's redirect to the event, not followed",
+    "description": "Calendar::Events::OutboundRepliesController#create answers an RSVP with a redirect to the event, /calendar/events/{id}. The convenience takes that redirect as the reply, sends the reply under calendar_event_outbound_reply, and follows nothing.",
+    "operation": "ReplyToCalendarEvent",
+    "method": "POST",
+    "path": "/calendar/events/{eventId}/outbound_replies.json",
+    "pathParams": {
+      "eventId": 91
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "accepted",
+        "sender_email_address": "jason@example.com"
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/calendar/events/91",
+          "X-Request-Id": "req-rsvp"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/calendar/events/91/outbound_replies.json"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "calendar_event_outbound_reply": {
+            "status": "accepted",
+            "sender_email_address": "jason@example.com"
+          }
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "event_deleted",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "A decline that deletes the event is HEY's redirect to the calendar, not followed",
+    "description": "A decline on a calendar nobody else is on deletes the event, and HEY redirects to the calendar, /calendar/events, rather than to the event it deleted. That redirect is the reply too, and says the event is gone; following the redirect to the event instead would read a 404 for a reply that went out.",
+    "operation": "ReplyToCalendarEvent",
+    "method": "POST",
+    "path": "/calendar/events/{eventId}/outbound_replies.json",
+    "pathParams": {
+      "eventId": 91
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "declined",
+        "sender_email_address": "jason@example.com"
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "https://app.hey.com/calendar/events",
+          "X-Request-Id": "req-rsvp"
+        }
+      },
+      {
+        "status": 404,
+        "body": {
+          "error": "Not Found"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "event_deleted",
+        "expected": true
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "An RSVP redirected to family reactivation replied to nothing",
+    "description": "An account its family organizer has to reactivate is redirected to the family reactivation page whatever it asked, before the reply is made, so nothing was sent: an api_error with the redirect's status, not retried, carrying the request id.",
+    "operation": "ReplyToCalendarEvent",
+    "method": "POST",
+    "path": "/calendar/events/{eventId}/outbound_replies.json",
+    "pathParams": {
+      "eventId": 91
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "accepted",
+        "sender_email_address": "jason@example.com"
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/5/family_reactivations/new",
+          "X-Request-Id": "req-rsvp"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-rsvp"
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "ReplyToCalendarEvent follows no redirect in the generated operation",
+    "description": "An RSVP's redirect says whether it went through, so the generated operation follows none: the 302 is an error carrying its status, the only request sent.",
+    "operation": "ReplyToCalendarEvent",
+    "method": "POST",
+    "path": "/calendar/events/{eventId}/outbound_replies.json",
+    "pathParams": {
+      "eventId": 91
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "accepted",
+        "sender_email_address": "jason@example.com"
+      }
+    },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/calendar/events/91"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 302
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "redirect"
+    ]
+  },
+  {
+    "name": "ReplyToCalendarEvent under a read-only token is 403 insufficient_scope",
+    "description": "An RSVP mails the organizer, so HEY permits it to a scoped token only when the token covers send as well as read. A token without send is refused with RFC 6750's 403 insufficient_scope naming \"send read\": forbidden, not resent, with HEY's sentence.",
+    "operation": "ReplyToCalendarEvent",
+    "method": "POST",
+    "path": "/calendar/events/{eventId}/outbound_replies.json",
+    "pathParams": {
+      "eventId": 91
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "accepted",
+        "sender_email_address": "jason@example.com"
+      }
+    },
+    "mockResponses": [
+      {
+        "status": 403,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8",
+          "WWW-Authenticate": "Bearer error=\"insufficient_scope\", error_description=\"The access token's scope does not cover this request.\", scope=\"send read\""
+        },
+        "body": {
+          "error": "insufficient_scope",
+          "error_description": "The access token's scope does not cover this request.",
+          "scope": "send read"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "forbidden"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 403
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorMessageContains",
+        "expected": "The access token's scope does not cover this request."
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "forbidden",
+      "structured-error"
+    ]
+  },
+  {
+    "name": "An RSVP under a send-only token is 403 insufficient_scope",
+    "description": "A token that covers send but not read is refused the same way: the reply takes read as well, as a reply to a thread does. The convenience surfaces it as forbidden, not resent, with HEY's sentence.",
+    "operation": "ReplyToCalendarEvent",
+    "method": "POST",
+    "path": "/calendar/events/{eventId}/outbound_replies.json",
+    "pathParams": {
+      "eventId": 91
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "tentative",
+        "sender_email_address": "jason@example.com"
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 403,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8",
+          "WWW-Authenticate": "Bearer error=\"insufficient_scope\", error_description=\"The access token's scope does not cover this request.\", scope=\"send read\""
+        },
+        "body": {
+          "error": "insufficient_scope",
+          "error_description": "The access token's scope does not cover this request.",
+          "scope": "send read"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "forbidden"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 403
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorMessageContains",
+        "expected": "The access token's scope does not cover this request."
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "forbidden",
+      "structured-error",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "ReplyToCalendarEvent for an event not on the person's calendars is 404",
+    "description": "HEY finds the event among the person's own calendar events, so one that is not there is a 404: not_found, not resent.",
+    "operation": "ReplyToCalendarEvent",
+    "method": "POST",
+    "path": "/calendar/events/{eventId}/outbound_replies.json",
+    "pathParams": {
+      "eventId": 91
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "accepted",
+        "sender_email_address": "jason@example.com"
+      }
+    },
+    "mockResponses": [
+      {
+        "status": 404,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "error": "Not Found"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "not_found"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 404
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "not-found"
+    ]
+  },
+  {
+    "name": "An RSVP for an event not on the person's calendars is 404",
+    "description": "The convenience surfaces HEY's 404 for an event that is not the person's as not_found, not resent.",
+    "operation": "ReplyToCalendarEvent",
+    "method": "POST",
+    "path": "/calendar/events/{eventId}/outbound_replies.json",
+    "pathParams": {
+      "eventId": 91
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "declined",
+        "sender_email_address": "jason@example.com"
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 404,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "error": "Not Found"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "not_found"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 404
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "not-found",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "An RSVP is not sent again after a 503 under a client allowing retries",
+    "description": "An RSVP mails the organizer, so one whose outcome is unknown is never repeated: the operation is not idempotent, and a client's retry ceiling cannot make it so.",
+    "operation": "ReplyToCalendarEvent",
+    "method": "POST",
+    "path": "/calendar/events/{eventId}/outbound_replies.json",
+    "pathParams": {
+      "eventId": 91
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "accepted",
+        "sender_email_address": "jason@example.com"
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey",
+      "maxRetries": 3
+    },
+    "mockResponses": [
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      },
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/calendar/events/91"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 503
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "retry",
+      "sdk-layer"
+    ]
+  }
+]

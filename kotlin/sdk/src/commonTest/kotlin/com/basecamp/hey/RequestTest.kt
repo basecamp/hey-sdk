@@ -28,6 +28,7 @@ class RequestTest {
         assertEquals("Bearer test-token", request.header("Authorization"))
         assertEquals("application/json", request.header("Accept"))
         assertEquals(HeyConfig.DEFAULT_USER_AGENT, request.header("User-Agent"))
+        assertEquals(HeyConfig.CONTENT_VERSION, request.header("Hey-Content-Version"))
         assertEquals(listOf(7L), boxes.value.map { it.id })
         assertEquals("Imbox", boxes.value.single().name)
     }
@@ -184,5 +185,117 @@ class RequestTest {
         assertNull(client.timeTracks.getOngoing(), "an oversized 404 the route takes for nothing there is still nothing there")
         val answer = client.sendForm(client.form(Method.POST, "/workflows"))
         assertEquals("/workflows/7", answer.location, "and an oversized redirect a form takes for its answer still answers")
+    }
+
+    @Test
+    fun aClientHasSeenNoRenderingVersionUntilAResponseCarriesOne() = runTest {
+        val hey = mockHey(ok("""[{"id":7,"kind":"imbox","name":"Imbox"}]"""))
+        val client = hey.client()
+        assertNull(client.renderingVersion)
+
+        client.boxes.list()
+        assertNull(client.renderingVersion)
+    }
+
+    @Test
+    fun aResponseNamingARenderingVersionIsRemembered() = runTest {
+        val hey = mockHey(ok("""[]""", mapOf("Hey-Rendering-Version" to "2026-10-08+3")))
+        val client = hey.client()
+
+        client.boxes.list()
+
+        assertEquals("2026-10-08+3", client.renderingVersion)
+    }
+
+    @Test
+    fun aRefusalNamingARenderingVersionIsRememberedToo() = runTest {
+        val hey = mockHey(status(404, """{"error":"Not found"}""", mapOf("Hey-Rendering-Version" to "2026-10-08+3")))
+        val client = hey.client()
+
+        assertFailsWith<HeyException.NotFound> { client.boxes.get(1) }
+
+        assertEquals("2026-10-08+3", client.renderingVersion)
+    }
+
+    @Test
+    fun aResponseMissingTheHeaderKeepsTheRenderingVersionAlreadySeen() = runTest {
+        val hey = mockHey(
+            ok("""[]""", mapOf("Hey-Rendering-Version" to "2026-10-08+3")),
+            ok("""[]"""),
+        )
+        val client = hey.client()
+        client.boxes.list()
+
+        client.boxes.list()
+
+        assertEquals("2026-10-08+3", client.renderingVersion)
+    }
+
+    @Test
+    fun aResponseNamingANewRenderingVersionReplacesTheOneSeen() = runTest {
+        val hey = mockHey(
+            ok("""[]""", mapOf("Hey-Rendering-Version" to "2026-10-08+3")),
+            ok("""[]""", mapOf("Hey-Rendering-Version" to "2026-11-01+1")),
+        )
+        val client = hey.client()
+        client.boxes.list()
+
+        client.boxes.list()
+
+        assertEquals("2026-11-01+1", client.renderingVersion)
+    }
+
+    @Test
+    fun noteRenderingVersionWritesIntoWhatTheClientReads() = runTest {
+        val hey = mockHey(ok("""[]"""))
+        val client = hey.client()
+        assertNull(client.renderingVersion)
+
+        client.noteRenderingVersion("2026-10-08+3")
+        assertEquals("2026-10-08+3", client.renderingVersion)
+
+        client.boxes.list()
+        assertEquals("2026-10-08+3", client.renderingVersion, "an answer naming none leaves the noted one")
+    }
+
+    @Test
+    fun aRenderingVersionOffTheOriginIsNotRemembered() = runTest {
+        val hey = mockHey(
+            status(302, headers = mapOf("Location" to "https://files.example.com/export.json")),
+            ok("""[]""", mapOf("Hey-Rendering-Version" to "2026-10-08+3")),
+        )
+        val client = hey.client()
+
+        client.boxes.list()
+
+        assertEquals(2, hey.requests.size)
+        assertNull(client.renderingVersion)
+    }
+
+    @Test
+    fun aRenderingVersionOnASameOriginRedirectHopIsNoted() = runTest {
+        val hey = mockHey(
+            status(302, headers = mapOf("Location" to "/boxes/all.json", "Hey-Rendering-Version" to "2026-10-08+3")),
+            ok("""[]"""),
+        )
+        val client = hey.client()
+
+        client.boxes.list()
+
+        assertEquals(2, hey.requests.size)
+        assertEquals("2026-10-08+3", client.renderingVersion)
+    }
+
+    @Test
+    fun everyAttemptAndHopNamesTheContentVersion() = runTest {
+        val hey = mockHey(
+            status(503),
+            status(302, headers = mapOf("Location" to "/boxes/all.json")),
+            ok("""[]"""),
+        )
+        hey.client { baseRetryDelay = kotlin.time.Duration.ZERO }.boxes.list()
+
+        assertEquals(3, hey.requests.size)
+        hey.requests.forEach { assertEquals(HeyConfig.CONTENT_VERSION, it.header("Hey-Content-Version"), it.path) }
     }
 }

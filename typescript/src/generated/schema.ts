@@ -513,6 +513,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calendar/events/{eventId}/outbound_replies.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Reply to an event on the person's calendar that they were invited to (RSVP). accepted,
+         *     tentative and declined mail the organizer the answer; needs_action and delegated record
+         *     the person's attendance without mailing anyone. A decline on a calendar nobody else is on
+         *     deletes the event; on a shared one the decline is recorded and the event stays. 404 for an
+         *     event not on the person's calendars, 422 for a status that is none of these or a sender
+         *     address that is not the person's, 400 without calendar_event_outbound_reply. A scoped
+         *     token needs send, as well as read.
+         *
+         *     HEY answers a reply with a redirect and no body, 302 or 303: to the event,
+         *     /calendar/events/{eventId}, or to the calendar, /calendar/events, when a decline deleted
+         *     the event. HEY answers with other redirects when it recorded nothing: to the family
+         *     reactivation page when the account's family organizer has to reactivate it. So this
+         *     follows no redirect, and a 3xx is an error carrying its status; only a redirect to the
+         *     event or the calendar is the reply. The Go, Rust, Kotlin and Swift conveniences read the
+         *     Location and answer the reply or an error that says it was not made; TypeScript's error
+         *     carries the Location for a redirect on the API's origin, which calendarEventReplied
+         *     reads.
+         *
+         *     Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+         */
+        post: operations["ReplyToCalendarEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/calendar/habits.json": {
         parameters: {
             query?: never;
@@ -3488,6 +3525,16 @@ export interface components {
         CalendarDayListPayload: {
             days: components["schemas"]["CalendarPeriod"][];
         };
+        /** @description A reply to a calendar event invitation. */
+        CalendarEventReply: {
+            /**
+             * @description accepted, tentative or declined, which mail the organizer, or needs_action or
+             *     delegated, which do not.
+             */
+            status: string;
+            /** @description One of the person's own addresses, the one the reply goes from. */
+            sender_email_address: string;
+        };
         /**
          * @description A calendar's kind (haystack app/models/calendar.rb, `enum :kind`).
          * @enum {string}
@@ -4928,6 +4975,9 @@ export interface components {
         ReplyMessagePayload: {
             subject?: string;
             content: string;
+        };
+        ReplyToCalendarEventRequestContent: {
+            calendar_event_outbound_reply: components["schemas"]["CalendarEventReply"];
         };
         /** @description Wire format: {id, position}, id being the staging's (StagedTopic.staging_id). */
         RepositionWorkflowStagingRequestContent: {
@@ -7322,6 +7372,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    ReplyToCalendarEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyToCalendarEventRequestContent"];
+            };
+        };
+        responses: {
+            /** @description ReplyToCalendarEvent 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */

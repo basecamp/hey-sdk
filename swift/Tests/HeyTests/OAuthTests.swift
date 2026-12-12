@@ -338,7 +338,7 @@ final class OAuthTests: XCTestCase {
         // The writes whose redirect says what they did or did not do follow none either.
         XCTAssertEqual(
             Set(Routes.all.filter(\.noRedirect).map(\.id)),
-            Set(["CreateToken", "RevokeToken", "CreateMessage", "CreateReply", "DeleteCollection", "DeleteMessage", "MarkEntrySpam", "RenameTopic", "RestoreEntry", "UpdateMessage"])
+            Set(["CreateToken", "RevokeToken", "CreateMessage", "CreateReply", "DeleteCollection", "DeleteMessage", "MarkEntrySpam", "RenameTopic", "ReplyToCalendarEvent", "RestoreEntry", "UpdateMessage"])
                 .union(workflowWrites)
                 .union(["CreateClip", "CreateCollection", "CreateSnippet", "CreateSudoSession", "CreateTopicCollecting", "DeleteClip", "DeleteSpamTopic", "DeleteSnippet", "DeleteTopicCollecting", "UpdateSnippet"]))
         XCTAssertEqual(Routes.createToken.service, "OAuth")

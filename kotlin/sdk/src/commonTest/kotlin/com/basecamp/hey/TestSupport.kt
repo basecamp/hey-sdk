@@ -9,6 +9,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headers
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineDispatcher
@@ -84,14 +85,14 @@ internal fun status(code: Int, body: String? = null, headers: Map<String, String
 
 internal const val IDENTITY = """{"id":1,"primary_contact":{"id":9},"accounts":[{"id":42,"status":"active"},{"id":43,"status":"inactive","purpose":"personal"}],"senders":[{"id":100,"account_id":42,"default":true},{"id":101,"account_id":42},{"id":200,"account_id":7,"default":true}],"all_users":[{"id":1000,"account_id":42},{"id":7000,"account_id":7}]}"""
 
-/** A dispatcher over [inner] that counts what it is handed, so a test sees which dispatcher ran. */
+/** A dispatcher over [inner] that remembers being handed work, so a test sees which dispatcher ran it. */
 internal class CountingDispatcher(private val inner: CoroutineDispatcher) : CoroutineDispatcher() {
-    private val lock = Any()
-    private var count = 0
-    val dispatches: Int get() = synchronized(lock) { count }
+    @Volatile
+    var dispatched: Boolean = false
+        private set
 
     override fun dispatch(context: CoroutineContext, block: Runnable) {
-        synchronized(lock) { count += 1 }
+        dispatched = true
         inner.dispatch(context, block)
     }
 }

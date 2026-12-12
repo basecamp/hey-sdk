@@ -168,6 +168,26 @@ export function restoredTopicId(location: string | undefined): number | bigint |
     : undefined;
 }
 /**
+ * The reply a calendar event's RSVP redirect names (`HeyError.location` on
+ * `replyToCalendarEvent`'s 302 or 303), for the event `eventId` the reply went to: the event,
+ * `/calendar/events/{eventId}`, is the reply, and the calendar, `/calendar/events`, is the reply
+ * having deleted the event (a decline on a calendar nobody else is on). Anything else is HEY
+ * recording nothing and answers undefined: a redirect to the family reactivation page when the
+ * account's family organizer has to reactivate it, or to anywhere else.
+ */
+export function calendarEventReplied(
+  location: string | undefined,
+  eventId: number | bigint,
+): { eventDeleted: boolean } | undefined {
+  const target = locationURL(location);
+  if (!target) return undefined;
+  const segments = target.pathname.replace(/^\/+|\/+$/g, "").split("/");
+  if (segments[0] !== "calendar" || segments[1] !== "events") return undefined;
+  if (segments.length === 2) return { eventDeleted: true };
+  const id = segments.length === 3 ? positiveId(segments[2] ?? "") : undefined;
+  return id !== undefined && BigInt(id) === BigInt(eventId) ? { eventDeleted: false } : undefined;
+}
+/**
  * The entry an undo called back, read out of the redirect `undoTopicSend` answers with
  * (`HeyError.location` on its 302 or 303): `/messages/{id}/edit` for a message on a thread
  * of its own, `/topics/{topicId}?expanded_draft={id}` for a reply. Anything else names no
