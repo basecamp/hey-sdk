@@ -14,13 +14,15 @@ extension TopicsService {
     /// Trashes a topic. HEY will not trash a shared topic without being asked twice: it answers
     /// the removal confirmation page instead, which comes back here as a usage error rather than
     /// as a trashing that quietly did nothing. Confirming trashes the topic and removes your
-    /// access to it.
+    /// access to it. Any other redirect is no trashing, which HEY answers with a 204.
     ///
     /// The generated ``trash(topicId:options:)`` sends the same request from its parts, and
     /// answers HEY's redirect as an API error carrying its status, since no write's redirect
     /// is followed.
     ///
-    /// - Throws: ``HeyError/usage(message:hint:)`` when HEY wants the trashing confirmed.
+    /// - Throws: ``HeyError/usage(message:hint:)`` when HEY wants the trashing confirmed, and
+    ///   ``HeyError/api(message:httpStatus:retryable:detail:)`` with the redirect's `httpStatus`
+    ///   when HEY answers with any other.
     public func trashTopic(topicId: Int, confirmDestroy: Bool = false) async throws {
         var operation = try client.operation(Routes.trashTopic, [topicId])
         operation.resourceId(topicId)
@@ -34,6 +36,11 @@ extension TopicsService {
                 throw HeyError.usage(
                     message: "topic \(topicId) is shared; HEY wants confirmation before trashing it",
                     hint: "Call trashTopic with confirmDestroy: true to trash it and remove your access")
+            }
+            if (300...399).contains(response.status) {
+                throw entryWriteRedirected(
+                    response, entryId: 0, flushes: false, done: "trashed",
+                    otherwise: "HEY answered with a redirect that is not the topic's removal confirmation, so nothing is known to be trashed")
             }
         }
     }
@@ -84,10 +91,12 @@ extension TopicsService {
     }
 
     /// Whether HEY answered by sending the caller to the topic's removal confirmation page, which
-    /// is how it says it will not trash a shared topic unasked. Any other redirect is HEY sending
-    /// the caller back to where the topic was, with the trashing done.
+    /// is how it says it will not trash a shared topic unasked. The page is on HEY's own origin; the
+    /// same path anywhere else asks for nothing.
     private static func awaitingConfirmation(_ response: Response, _ topicId: Int) -> Bool {
-        guard let location = response.header("Location"), let target = resolveReference(response.url, location) else { return false }
+        guard let location = redirectLocation(response), let target = resolveReference(response.url, location),
+              isSameOrigin(target, response.url)
+        else { return false }
         return URLComponents(url: target, resolvingAgainstBaseURL: true)?.percentEncodedPath == "/topics/\(topicId)/removal/new"
     }
 }

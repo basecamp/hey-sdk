@@ -71,6 +71,10 @@ SECURITY.md "A write's redirect is never followed". TypeScript already followed 
   Kotlin and Swift), which answers the entry, or take the 303 as success.
 - **`TrashTopic` without `confirm_destroy`** on a shared topic fails with the redirect's
   status rather than answering the confirmation page as success. Nothing was trashed either way.
+- **The trash convenience** (`Topics().Trash` in Go, `trash_topic` in Rust, `trashTopic` in Kotlin
+  and Swift) fails with the redirect's status on any redirect but the shared-topic confirmation,
+  which is still a usage error. Rust, Kotlin and Swift read such a redirect as the trashing going
+  through, but HEY answers a trashing with 204.
 - Any other generated write HEY answers with a redirect fails the same way. Form writes and the
   conveniences that read HEY's redirect (a restore, an RSVP, a send kept as a draft) are
   unchanged, as is the attachment upload's PUT to storage.

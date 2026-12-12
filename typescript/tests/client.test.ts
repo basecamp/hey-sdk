@@ -741,6 +741,22 @@ describe("HEY transport", () => {
       expect(m.requests).toHaveLength(1);
     }
   });
+  it("takes a trashing's 204 as the trashing and a redirect as none", async () => {
+    const trash = (fetch: typeof globalThis.fetch) =>
+      new HeyClient({ token: "secret", fetch, maxRetries: 3 }).trashTopic({ path: { topicId: 9 } });
+    await trash(mock([new Response(null, { status: 204 })]).fetch);
+    for (const location of ["/topics/9/removal/new", "/imbox", "https://elsewhere.example/topics/9/removal/new"]) {
+      for (const status of [301, 302, 303, 307, 308]) {
+        const m = mock([
+          new Response(null, { status, headers: { Location: location } }),
+          new Response(null, { status: 204 }),
+        ]);
+        await expect(trash(m.fetch), `${status} to ${location}`).rejects.toMatchObject({ code: "api_error", httpStatus: status });
+        expect(m.requests).toHaveLength(1);
+        expect(m.requests[0]!.redirect).toBe("manual");
+      }
+    }
+  });
   it("names the draft HEY kept a send as from the send's redirect, and no other", async () => {
     const sends: [number, string, number | undefined, (c: HeyClient) => Promise<unknown>][] = [
       [303, "/messages/77/edit", 77, (c) => c.createMessage({ body: { acting_sender_id: 5, message: { subject: "s", content: "c" } } })],
