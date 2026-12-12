@@ -30,6 +30,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
     /**
      * Take every thread you can reach off a workflow stage. Threads you can't reach stay.
      * Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param workflowId The workflow ID
      * @param stageId The stage ID
      */
@@ -44,6 +46,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      *
      * HEY's account guards answer a write for an account that needs attention with a 303 to an
      * account page; this follows no redirect, so the 3xx is an error carrying its status.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun create(body: CreateWorkflowRequestContent): CreateWorkflowResponseContent {
@@ -54,6 +58,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param workflowId The workflow ID
      * @param body Request body
      */
@@ -67,6 +73,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
     /**
      * Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
      * topic already in the workflow leaves it where it is.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param topicId The topic ID
      * @param workflowId The workflow ID
      * @param body Request body
@@ -80,6 +88,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Delete a workflow and its stages. The threads on it are left alone. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param workflowId The workflow ID
      */
     suspend fun delete(workflowId: Long): Unit {
@@ -90,6 +100,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Delete a workflow stage. The threads on it leave the workflow. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param workflowId The workflow ID
      * @param stageId The stage ID
      */
@@ -101,6 +113,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Take a topic off a workflow. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param topicId The topic ID
      * @param workflowId The workflow ID
      */
@@ -112,6 +126,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
 
     /**
      * A workflow with its stages
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param workflowId The workflow ID
      */
     suspend fun get(workflowId: Long): GetWorkflowResponseContent {
@@ -122,6 +138,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
 
     /**
      * A workflow stage and the threads on it, in the order the stage shows them.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param workflowId The workflow ID
      * @param stageId The stage ID
      */
@@ -133,6 +151,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
 
     /**
      * The workflows on every account you can reach, alphabetically. Each carries its account_id.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      */
     suspend fun list(): ListWorkflowsResponseContent {
         val operation = client.operation(Routes.LIST_WORKFLOWS, listOf())
@@ -141,6 +161,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
 
     /**
      * The workflows a topic is on, most recently added first, each with the stage the topic is on.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param topicId The topic ID
      */
     suspend fun listTopic(topicId: Long): ListTopicWorkflowsResponseContent {
@@ -151,6 +173,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param workflowId The workflow ID
      * @param body Request body
      */
@@ -163,6 +187,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Move a staged topic to a workflow stage.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param topicId The topic ID
      * @param workflowId The workflow ID
      * @param body Request body
@@ -177,6 +203,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
     /**
      * Move a staged topic to a position on a stage, counting from 0. The stage may be another
      * of the workflow's stages. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param workflowId The workflow ID
      * @param stageId The stage ID
      * @param body Request body
@@ -190,6 +218,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Rename a workflow. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param workflowId The workflow ID
      * @param body Request body
      */
@@ -202,6 +232,8 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Rename a workflow stage. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param workflowId The workflow ID
      * @param stageId The stage ID
      * @param body Request body

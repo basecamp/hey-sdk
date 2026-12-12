@@ -22,6 +22,8 @@ impl<'a> Extenzions<'a> {
 
     /// Delete an extenzion. The id is the extenzion's contact id, the one its app_url
     /// carries. Answers 204; forbidden when the caller cannot edit the extenzion.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn delete(&self, account_id: i64, extenzion_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client

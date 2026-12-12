@@ -22,6 +22,8 @@ open class SnippetsService(client: HeyClient) : BaseService(client) {
      *
      * HEY's account guards answer a write for an account that needs attention with a 303 to an
      * account page; this follows no redirect, so the 3xx is an error carrying its status.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun create(body: CreateSnippetRequestContent): CreateSnippetResponseContent {
@@ -32,6 +34,8 @@ open class SnippetsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Delete a snippet. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param snippetId The snippet ID
      */
     suspend fun delete(snippetId: Long): Unit {
@@ -42,6 +46,8 @@ open class SnippetsService(client: HeyClient) : BaseService(client) {
 
     /**
      * List snippets, alphabetically
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      */
     suspend fun list(): ListSnippetsResponseContent {
         val operation = client.operation(Routes.LIST_SNIPPETS, listOf())
@@ -50,6 +56,8 @@ open class SnippetsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param snippetId The snippet ID
      * @param body Request body
      */

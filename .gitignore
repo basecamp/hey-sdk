@@ -77,3 +77,7 @@ swift/.build/
 swift/.swiftpm/
 .build/
 .swiftpm/
+
+# The smithy-bare-arrays mapper build (its jar is published to spec/lib)
+spec/smithy-bare-arrays/.gradle/
+spec/smithy-bare-arrays/build/

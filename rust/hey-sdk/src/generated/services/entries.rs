@@ -43,6 +43,8 @@ impl<'a> Entries<'a> {
     /// is answered with a 303 to the thread with the draft expanded, or to the draft's editor:
     /// the draft stays in Drafts. Reading the page it points to would report that as a success,
     /// so this follows no redirect: a 3xx is an error carrying its status.
+    ///
+    /// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
     pub async fn create_reply(
         &self,
         entry_id: i64,
@@ -56,6 +58,8 @@ impl<'a> Entries<'a> {
 
     /// Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
     /// Trashed drafts can be restored.
+    ///
+    /// OAuth scope: `write`.
     pub async fn delete_all_drafts(&self) -> Result<(), Error> {
         let operation = self.client.operation(&routes::DELETE_ALL_DRAFTS, &[]);
         self.client.send_unit(operation).await
@@ -63,6 +67,8 @@ impl<'a> Entries<'a> {
 
     /// Trash a draft (Entries::DraftsController#destroy). The id is the draft's entry id,
     /// as ListDrafts reports it.
+    ///
+    /// OAuth scope: `write`.
     pub async fn delete_draft(&self, entry_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::DELETE_DRAFT, &[&entry_id]);
         operation.resource_id(entry_id);
@@ -70,6 +76,8 @@ impl<'a> Entries<'a> {
     }
 
     /// List draft messages
+    ///
+    /// OAuth scope: `read`.
     pub async fn list_drafts(
         &self,
         params: &ListDraftsParams,
@@ -97,6 +105,8 @@ impl<'a> Entries<'a> {
     /// redirect to the draft's editor (/messages/{entryId}/edit); an account whose family
     /// organizer has to reactivate it is answered with a redirect too. Neither is a mark, so this
     /// follows no redirect: a 3xx is an error carrying its status.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn mark_spam(&self, entry_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -107,6 +117,8 @@ impl<'a> Entries<'a> {
 
     /// Get a prefilled forward of an entry: subject, quoted body and blank recipients.
     /// Send it with CreateMessage once the recipients are filled in.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn new_forward(
         &self,
         entry_id: i64,
@@ -121,6 +133,8 @@ impl<'a> Entries<'a> {
     /// Get a prefilled reply to an entry: the quoted body and, in addressed, the
     /// participating contacts a reply goes to as HEY computes them — the sender moved onto
     /// the To line and the acting user's own addresses, aliases and catch-alls excluded.
+    ///
+    /// OAuth scope: `read`.
     pub async fn new_reply(&self, entry_id: i64) -> Result<NewEntryReplyResponseContent, Error> {
         let mut operation = self
             .client
@@ -161,6 +175,8 @@ impl<'a> Entries<'a> {
     /// is the restore. The Go, Rust, Kotlin and Swift conveniences read the Location and answer
     /// a restore or an error that says which; TypeScript's error carries the Location for a
     /// redirect on the API's origin.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
     pub async fn restore(&self, entry_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::RESTORE_ENTRY, &[&entry_id]);
         operation.resource_id(entry_id);

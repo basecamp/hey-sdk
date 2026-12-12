@@ -13,6 +13,8 @@ public struct DeleteCalendarEventOccurrenceOptions: Sendable, Equatable {
 public final class CalendarEventsService: BaseService, @unchecked Sendable {
     /// Delete a calendar event, cancelling it for every attendee. Answers 204.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
+    ///
     /// - Parameters:
     ///   - eventId: The event ID
     public func delete(eventId: Int) async throws {
@@ -25,6 +27,8 @@ public final class CalendarEventsService: BaseService, @unchecked Sendable {
     /// Answers 204. A single day becomes an exception in the series' schedule; with
     /// apply_to_future the series is truncated at the day before, or destroyed if this
     /// was its first day.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
     ///
     /// - Parameters:
     ///   - eventId: The event ID
@@ -56,6 +60,8 @@ public final class CalendarEventsService: BaseService, @unchecked Sendable {
     /// reads.
     ///
     /// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+    ///
+    /// OAuth scope: `send` + `read`.
     ///
     /// - Parameters:
     ///   - eventId: The event ID

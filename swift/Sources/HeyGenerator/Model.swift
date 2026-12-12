@@ -123,6 +123,28 @@ struct Operation {
     let pagination: Pagination
     let pageParameter: String?
     let retry: Retry
+    /// The OAuth scopes a token needs to send it (`token_scope`); nil for an unsigned operation,
+    /// which goes out with no token at all.
+    let tokenScope: TokenScope?
+}
+
+/// The OAuth scopes the behaviour model says an operation needs: any one grant reaches it, and
+/// each requirement adds a scope for a case its `when` names.
+struct TokenScope {
+    let anyOf: [ScopeGrant]
+    let requires: [ScopeRequirement]
+    /// The model's one-line account of the above, which the generated method's doc carries.
+    let summary: String
+}
+
+struct ScopeGrant {
+    let scopes: [String]
+    let since: String?
+}
+
+struct ScopeRequirement {
+    let scope: String
+    let condition: String
 }
 
 struct PathParam {
@@ -388,6 +410,7 @@ private func buildServices(_ openapi: JSON, _ behavior: JSON, _ naming: Naming) 
             guard let readonly = semantics["readonly"]?.bool else {
                 throw GeneratorError("\(id) has no readonly in behavior-model.json")
             }
+            let unsigned = operation["x-hey-unsigned"] != nil
             services[service, default: []].append(Operation(
                 id: id,
                 service: service,
@@ -406,11 +429,12 @@ private func buildServices(_ openapi: JSON, _ behavior: JSON, _ naming: Naming) 
                 readonly: readonly,
                 emptyOn: statusCodes(operation["x-hey-empty-on"]?["statusCodes"]),
                 lenientSuccess: operation["x-hey-lenient-success"] != nil,
-                unsigned: operation["x-hey-unsigned"] != nil,
+                unsigned: unsigned,
                 noRedirect: operation["x-hey-no-redirect"] != nil,
                 pagination: try pagination(semantics),
                 pageParameter: semantics["pagination"]?["pageParameter"]?.string,
-                retry: retry(semantics)
+                retry: retry(semantics),
+                tokenScope: unsigned ? nil : try tokenScope(id, semantics)
             ))
         }
     }
@@ -562,6 +586,37 @@ private func retry(_ semantics: JSON) -> Retry {
         baseDelayMs: retry["base_delay_ms"]?.int ?? 1000,
         on: statusCodes(retry["retry_on"])
     )
+}
+
+/// A signed operation's `token_scope`. One without it fails generation: a method whose doc
+/// cannot say what token it takes, and a route that claims it needs none, would both mislead.
+private func tokenScope(_ id: String, _ semantics: JSON) throws -> TokenScope {
+    guard let scope = semantics["token_scope"] else {
+        throw GeneratorError("\(id) is signed but has no token_scope in behavior-model.json")
+    }
+    guard let summary = scope["summary"]?.string, !summary.isEmpty, !summary.contains("\n") else {
+        throw GeneratorError("\(id) has no one-line token_scope.summary in behavior-model.json")
+    }
+    guard let grants = scope["any_of"]?.array, !grants.isEmpty else {
+        throw GeneratorError("\(id) has no token_scope.any_of in behavior-model.json")
+    }
+    let anyOf = try grants.map { grant -> ScopeGrant in
+        guard let scopes = grant["scopes"]?.array?.compactMap(\.string), !scopes.isEmpty,
+              scopes.count == grant["scopes"]?.array?.count else {
+            throw GeneratorError("\(id) has a token_scope grant without a list of scopes")
+        }
+        if let since = grant["since"], since.string == nil {
+            throw GeneratorError("\(id) has a token_scope grant whose since is not a string")
+        }
+        return ScopeGrant(scopes: scopes, since: grant["since"]?.string)
+    }
+    let requires = try (scope["requires"]?.array ?? []).map { requirement -> ScopeRequirement in
+        guard let name = requirement["scope"]?.string, let condition = requirement["when"]?.string else {
+            throw GeneratorError("\(id) has a token_scope requirement without a scope and a when")
+        }
+        return ScopeRequirement(scope: name, condition: condition)
+    }
+    return TokenScope(anyOf: anyOf, requires: requires, summary: summary)
 }
 
 private func statusCodes(_ codes: JSON?) -> [Int] {

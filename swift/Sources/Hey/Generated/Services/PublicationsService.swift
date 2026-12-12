@@ -14,6 +14,8 @@ public final class PublicationsService: BaseService, @unchecked Sendable {
     /// Turn off a thread's public link. Publishing the thread again makes a new link, so
     /// the old one is gone for good. Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - publicationId: The publication ID
@@ -25,6 +27,8 @@ public final class PublicationsService: BaseService, @unchecked Sendable {
 
     /// Whether a thread is shared with a public link, and the link
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - topicId: The topic ID
     public func get(topicId: Int) async throws -> GetTopicPublicationResponseContent {
@@ -34,6 +38,8 @@ public final class PublicationsService: BaseService, @unchecked Sendable {
     }
 
     /// List the caller's threads shared with a public link in an account, newest first.
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - accountId: The account ID

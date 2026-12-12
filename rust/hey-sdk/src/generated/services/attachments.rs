@@ -23,6 +23,8 @@ impl<'a> Attachments<'a> {
 
     /// Create an Active Storage direct upload for an outgoing attachment.
     /// The returned URL is self-authenticating and accepts the raw file bytes via PUT.
+    ///
+    /// OAuth scope: `write`.
     pub async fn create_direct_upload(
         &self,
         body: &CreateDirectUploadRequestContent,

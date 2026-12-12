@@ -42,6 +42,8 @@ data class UnfilePostingsOptions(
 open class PostingsService(client: HeyClient) : BaseService(client) {
     /**
      * Add a selection of postings to a Set Aside group
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun addToBoxGroup(body: AddPostingsToBoxGroupRequestContent): Unit {
@@ -52,6 +54,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Bubble a selection of postings up right now
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun bubbleUpNow(body: MarkPostingsRequestContent): Unit {
@@ -62,6 +66,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Pop a selection of postings out of Bubble Up
+     *
+     * OAuth scope: `write`.
      * @param postingIds The `posting_ids` query parameter
      */
     suspend fun cancelBubbleUp(postingIds: String): Unit {
@@ -72,6 +78,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Create a folder (label) and file a selection of postings into it
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun createFolder(body: CreateFolderForPostingsRequestContent): Unit {
@@ -82,6 +90,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
 
     /**
      * File a selection of postings into an existing folder (label)
+     *
+     * OAuth scope: `write`.
      * @param body Request body
      */
     suspend fun file(body: FilePostingsRequestContent): Unit {
@@ -100,6 +110,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * instead. A box's own `posting_changes_url` carries the `since` and `v` to start from,
      * and the `Link` header names the next page while one remains and the next `since`
      * cursor on the last page.
+     *
+     * OAuth scope: `read`.
      * @param boxId The box ID
      * @param since The `since` query parameter
      * @param options Optional query parameters
@@ -119,6 +131,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      *
      * A bundle posting groups one contact's unseen mail; this is its contents — the member
      * postings, newest first, paged by cursor like a box. The posting must be a bundle.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param postingId The posting ID
      * @param options Optional query parameters
      */
@@ -131,6 +145,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Mark postings as seen
+     *
+     * OAuth scope: `write`.
      * @param body Request body
      */
     suspend fun markSeen(body: MarkPostingsRequestContent): Unit {
@@ -144,6 +160,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      *
      * Over ten postings the server hands the work to a background job, so the effect is
      * eventually consistent.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun markSpam(body: MarkPostingsRequestContent): Unit {
@@ -154,6 +172,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Mark postings as unseen
+     *
+     * OAuth scope: `write`.
      * @param body Request body
      */
     suspend fun markUnseen(body: MarkPostingsRequestContent): Unit {
@@ -167,6 +187,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * Mirrors HEY's Postings::MovesController: `posting_ids` plus the target `box_id`
      * (an ID from ListBoxes; the box `kind` field identifies imbox, feedbox, asidebox,
      * laterbox, trailbox). Responds 204 No Content.
+     *
+     * OAuth scope: `write`.
      * @param body Request body
      */
     suspend fun movePostings(body: MovePostingsRequestContent): Unit {
@@ -178,6 +200,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
     /**
      * Mute postings (bulk) — stop notifications for their threads.
      * Mirrors HEY's Postings::MutingsController#create. Responds 201 Created.
+     *
+     * OAuth scope: `write`.
      * @param body Request body
      */
     suspend fun mute(body: MarkPostingsRequestContent): Unit {
@@ -188,6 +212,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Remove a selection of postings from their Set Aside group
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param postingIds The `posting_ids` query parameter
      */
     suspend fun removeFromBoxGroup(postingIds: String): Unit {
@@ -205,6 +231,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * day instead, and both hours are UTC over JSON. An unknown slot, or a custom slot
      * without a date, is a server error rather than a validation response, so callers
      * check both first. Responds 201 Created.
+     *
+     * OAuth scope: `write`.
      * @param body Request body
      */
     suspend fun scheduleBubbleUp(body: SchedulePostingsBubbleUpRequestContent): Unit {
@@ -218,6 +246,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * Mirrors HEY's Postings::TrashController. For JSON requests the server treats
      * the removal decision as made (shared topics: your access is removed).
      * Responds 204 No Content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun trash(body: TrashPostingsRequestContent): Unit {
@@ -228,6 +258,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Remove a selection of postings from a folder, or from every folder when folder_id is omitted
+     *
+     * OAuth scope: `write`.
      * @param postingIds The `posting_ids` query parameter
      * @param options Optional query parameters
      */
@@ -242,6 +274,8 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * Unmute postings (bulk).
      * Mirrors HEY's Postings::MutingsController#destroy. `posting_ids` is sent as a
      * comma-separated query string because DELETE carries no body. Responds 201 Created.
+     *
+     * OAuth scope: `write`.
      * @param postingIds The `posting_ids` query parameter
      */
     suspend fun unmute(postingIds: String): Unit {

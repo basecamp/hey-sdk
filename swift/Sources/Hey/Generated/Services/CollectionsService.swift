@@ -17,6 +17,8 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
     /// HEY's account guards answer a write for an account that needs attention with a 303 to an
     /// account page; this follows no redirect, so the 3xx is an error carrying its status.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func create(body: CreateCollectionRequestContent) async throws -> CreateCollectionResponseContent {
@@ -29,6 +31,8 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
     ///
     /// HEY's account guards answer a write for an account that needs attention with a 303 to an
     /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
@@ -46,6 +50,8 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
     /// account page before anything is deleted; that page would read as a success, so this follows
     /// no redirect and the 3xx is an error carrying its status.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - collectionId: The collection ID
     public func delete(collectionId: Int) async throws {
@@ -55,6 +61,8 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
     }
 
     /// Take a topic back out of a collection. A shadowed topic is left alone. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
@@ -68,6 +76,8 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
 
     /// Get a collection and one page of its active, accessible threads
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - collectionId: The collection ID
     ///   - options: Optional query parameters
@@ -79,12 +89,16 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
     }
 
     /// List collections
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     public func list() async throws -> ListCollectionsResponseContent {
         let operation = try client.operation(Routes.listCollections, [])
         return try await client.send(operation)
     }
 
     /// Rename a collection or change its summary
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - collectionId: The collection ID

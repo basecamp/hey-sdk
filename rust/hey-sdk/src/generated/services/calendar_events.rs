@@ -28,6 +28,8 @@ impl<'a> CalendarEvents<'a> {
     }
 
     /// Delete a calendar event, cancelling it for every attendee. Answers 204.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
     pub async fn delete(&self, event_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -40,6 +42,8 @@ impl<'a> CalendarEvents<'a> {
     /// Answers 204. A single day becomes an exception in the series' schedule; with
     /// apply_to_future the series is truncated at the day before, or destroyed if this
     /// was its first day.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
     pub async fn delete_occurrence(
         &self,
         event_id: i64,
@@ -74,6 +78,8 @@ impl<'a> CalendarEvents<'a> {
     /// reads.
     ///
     /// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+    ///
+    /// OAuth scope: `send` + `read`.
     pub async fn reply(
         &self,
         event_id: i64,

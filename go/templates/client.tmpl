@@ -484,10 +484,18 @@ type ClientInterface interface {
 {{$hasParams := .RequiresParamObject -}}
 {{$pathParams := .PathParams -}}
 {{$opid := .OperationId -}}
+{{$tokenScope := index .Spec.Extensions "x-go-token-scope" -}}
     // {{$opid}}{{if .HasBody}}WithBody{{end}} request{{if .HasBody}} with any body{{end}}
+    {{with $tokenScope}}//
+    // {{.}}
+    {{end -}}
     {{$opid}}{{if .HasBody}}WithBody{{end}}(ctx context.Context{{genParamArgs $pathParams}}{{if $hasParams}}, params *{{$opid}}Params{{end}}{{if .HasBody}}, contentType string, body io.Reader{{end}}, reqEditors... RequestEditorFn) (*http.Response, error)
 {{range .Bodies}}
     {{if .IsSupportedByClient -}}
+    // {{$opid}}{{.Suffix}} request
+    {{with $tokenScope}}//
+    // {{.}}
+    {{end -}}
     {{$opid}}{{.Suffix}}(ctx context.Context{{genParamArgs $pathParams}}{{if $hasParams}}, params *{{$opid}}Params{{end}}, body {{$opid}}{{.NameTag}}RequestBody, reqEditors... RequestEditorFn) (*http.Response, error)
     {{end -}}
 {{end}}{{/* range .Bodies */}}
@@ -504,12 +512,16 @@ type ClientInterface interface {
 {{$pathParams := .PathParams -}}
 {{$opid := .OperationId -}}
 {{$isIdempotent := index .Spec.Extensions "x-go-idempotent" -}}
+{{$tokenScope := index .Spec.Extensions "x-go-token-scope" -}}
 
 {{if $isIdempotent}}
 // {{$opid}}{{if .HasBody}}WithBody{{end}} is marked as idempotent and will be retried on transient failures.
 {{else}}
 // {{$opid}}{{if .HasBody}}WithBody{{end}} executes the {{$opid}} operation.
-{{end}}
+{{end -}}
+{{with $tokenScope}}//
+// {{.}}
+{{end -}}
 func (c *{{ $clientTypeName }}) {{$opid}}{{if .HasBody}}WithBody{{end}}(ctx context.Context{{genParamArgs $pathParams}}{{if $hasParams}}, params *{{$opid}}Params{{end}}{{if .HasBody}}, contentType string, body io.Reader{{end}}, reqEditors... RequestEditorFn) (*http.Response, error) {
 {{if .HasBody}}    body, rewind, finish := resendableBody(body)
     defer finish()
@@ -523,6 +535,10 @@ func (c *{{ $clientTypeName }}) {{$opid}}{{if .HasBody}}WithBody{{end}}(ctx cont
 
 {{range .Bodies}}
 {{if .IsSupportedByClient -}}
+// {{$opid}}{{.Suffix}} executes the {{$opid}} operation.
+{{with $tokenScope}}//
+// {{.}}
+{{end -}}
 func (c *{{ $clientTypeName }}) {{$opid}}{{.Suffix}}(ctx context.Context{{genParamArgs $pathParams}}{{if $hasParams}}, params *{{$opid}}Params{{end}}, body {{$opid}}{{.NameTag}}RequestBody, reqEditors... RequestEditorFn) (*http.Response, error) {
     return c.doWithRetry(ctx, func() (*http.Request, error) {
         return New{{$opid}}Request{{.Suffix}}(c.Server{{genParamNames $pathParams}}{{if $hasParams}}, params{{end}}, body)

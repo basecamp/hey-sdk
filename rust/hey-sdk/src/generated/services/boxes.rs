@@ -79,6 +79,8 @@ impl<'a> Boxes<'a> {
     /// Create a Set Aside group out of a selection of postings.
     ///
     /// This endpoint does not split a comma-joined posting_ids string — send an array.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create_group(
         &self,
         box_id: i64,
@@ -91,6 +93,8 @@ impl<'a> Boxes<'a> {
     }
 
     /// Break up a Set Aside group, moving its postings back to Previously Seen
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn delete_group(&self, box_id: i64, group_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -100,6 +104,8 @@ impl<'a> Boxes<'a> {
     }
 
     /// Get a specific box
+    ///
+    /// OAuth scope: `read`.
     pub async fn get(
         &self,
         box_id: i64,
@@ -112,6 +118,8 @@ impl<'a> Boxes<'a> {
     }
 
     /// Get the Set Aside box
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_asidebox(
         &self,
         params: &GetAsideboxParams,
@@ -122,6 +130,8 @@ impl<'a> Boxes<'a> {
     }
 
     /// Get the Bubble Up box
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_bubblebox(
         &self,
         params: &GetBubbleboxParams,
@@ -132,6 +142,8 @@ impl<'a> Boxes<'a> {
     }
 
     /// Get The Feed
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_feedbox(
         &self,
         params: &GetFeedboxParams,
@@ -145,6 +157,8 @@ impl<'a> Boxes<'a> {
     ///
     /// The postings are paged like a folder's: newest observed first, 30 to a page, with the
     /// next page in the Link header and the total in X-Total-Count.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_group(
         &self,
         box_id: i64,
@@ -160,6 +174,8 @@ impl<'a> Boxes<'a> {
     }
 
     /// Get the Imbox
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_imbox(
         &self,
         params: &GetImboxParams,
@@ -170,6 +186,8 @@ impl<'a> Boxes<'a> {
     }
 
     /// Get the Imbox's Previously Seen postings
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_imbox_seen(
         &self,
         params: &GetImboxSeenParams,
@@ -180,6 +198,8 @@ impl<'a> Boxes<'a> {
     }
 
     /// Get the Reply Later box
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_laterbox(
         &self,
         params: &GetLaterboxParams,
@@ -190,6 +210,8 @@ impl<'a> Boxes<'a> {
     }
 
     /// Get the Paper Trail
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_trailbox(
         &self,
         params: &GetTrailboxParams,
@@ -200,12 +222,16 @@ impl<'a> Boxes<'a> {
     }
 
     /// List all boxes
+    ///
+    /// OAuth scope: `read`.
     pub async fn list(&self) -> Result<Page<ListBoxesResponseContent>, Error> {
         let operation = self.client.operation(&routes::LIST_BOXES, &[]);
         self.client.send_page(operation).await
     }
 
     /// List the Set Aside groups in a box
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn list_groups(&self, box_id: i64) -> Result<ListBoxGroupsResponseContent, Error> {
         let mut operation = self.client.operation(&routes::LIST_BOX_GROUPS, &[&box_id]);
         operation.resource_id(box_id);
@@ -213,6 +239,8 @@ impl<'a> Boxes<'a> {
     }
 
     /// Mark everything in a box as seen. The work is queued, so the effect is eventually consistent.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn mark_seen(&self, box_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::MARK_BOX_SEEN, &[&box_id]);
         operation.resource_id(box_id);

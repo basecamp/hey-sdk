@@ -28,6 +28,8 @@ impl<'a> OAuth<'a> {
     /// unchanged, unless HEY rotates the client's refresh tokens, when it is the next one and the
     /// one sent is spent. Keep whichever comes back: presenting a spent one again, past a short
     /// grace, revokes the authorization it came from. Not sent again after a failure: a code is redeemed once.
+    ///
+    /// OAuth scope: none; HEY takes it without credentials.
     pub async fn create_token(
         &self,
         body: &CreateTokenRequestContent,
@@ -44,6 +46,8 @@ impl<'a> OAuth<'a> {
     /// revoking it reached, and refuses one another client was handed (invalid_client, 401).
     /// The token goes in the body, never the query, where logs would keep it, so this DELETE has
     /// a payload: HEY reads its params from either, and every SDK's client sends one.
+    ///
+    /// OAuth scope: none; HEY takes it without credentials.
     pub async fn revoke_token(&self, body: &RevokeTokenRequestContent) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::REVOKE_TOKEN, &[]);
         operation.json(body)?;

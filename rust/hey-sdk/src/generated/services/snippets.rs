@@ -25,6 +25,8 @@ impl<'a> Snippets<'a> {
     ///
     /// HEY's account guards answer a write for an account that needs attention with a 303 to an
     /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create(
         &self,
         body: &CreateSnippetRequestContent,
@@ -35,6 +37,8 @@ impl<'a> Snippets<'a> {
     }
 
     /// Delete a snippet. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete(&self, snippet_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -44,12 +48,16 @@ impl<'a> Snippets<'a> {
     }
 
     /// List snippets, alphabetically
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn list(&self) -> Result<ListSnippetsResponseContent, Error> {
         let operation = self.client.operation(&routes::LIST_SNIPPETS, &[]);
         self.client.send(operation).await
     }
 
     /// Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update(
         &self,
         snippet_id: i64,

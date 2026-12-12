@@ -15,6 +15,8 @@ public final class FoldersService: BaseService, @unchecked Sendable {
     /// label answers that label (200) rather than making a second; a new one answers 201. Both
     /// return the label.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func create(body: CreateFolderRequestContent) async throws -> CreateFolderResponseContent {
@@ -24,6 +26,8 @@ public final class FoldersService: BaseService, @unchecked Sendable {
     }
 
     /// Get a folder (label) and the postings filed in it
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - folderId: The folder ID

@@ -35,18 +35,24 @@ impl<'a> CalendarPeriods<'a> {
     }
 
     /// Get one day
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_day(&self, day: &str) -> Result<GetCalendarDayResponseContent, Error> {
         let operation = self.client.operation(&routes::GET_CALENDAR_DAY, &[&day]);
         self.client.send(operation).await
     }
 
     /// Get one week
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_week(&self, week: &str) -> Result<GetCalendarWeekResponseContent, Error> {
         let operation = self.client.operation(&routes::GET_CALENDAR_WEEK, &[&week]);
         self.client.send(operation).await
     }
 
     /// Get one year as the grid it is drawn as
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_year(&self, year: &str) -> Result<GetCalendarYearResponseContent, Error> {
         let operation = self.client.operation(&routes::GET_CALENDAR_YEAR, &[&year]);
         self.client.send(operation).await
@@ -54,6 +60,8 @@ impl<'a> CalendarPeriods<'a> {
 
     /// List the days from a date onwards. The server picks how many, so this is a window
     /// rather than a page: read the next one by asking from the last day's date.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn list_days(
         &self,
         params: &ListCalendarDaysParams,
@@ -64,6 +72,8 @@ impl<'a> CalendarPeriods<'a> {
     }
 
     /// List the weeks around a date — nine of them, centered on it.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn list_weeks(
         &self,
         params: &ListCalendarWeeksParams,

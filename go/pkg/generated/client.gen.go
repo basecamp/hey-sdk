@@ -4311,771 +4311,1394 @@ func (c *Client) nextDelay(delay time.Duration) time.Duration {
 // The interface specification for the client above.
 type ClientInterface interface {
 	// GetAccountBilling request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetAccountBilling(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateAccountCancellation request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateAccountCancellation(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCatchall request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetCatchall(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ToggleCatchall request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	ToggleCatchall(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteExtenzion request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteExtenzion(ctx context.Context, accountId int64, extenzionId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAccountInvoice request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetAccountInvoice(ctx context.Context, accountId int64, invoiceId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AdvancedSearch request
+	//
+	// OAuth scope: `read`.
 	AdvancedSearch(ctx context.Context, params *AdvancedSearchParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAdvancedSearchFilters request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetAdvancedSearchFilters(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAddressableContacts request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListAddressableContacts(ctx context.Context, params *ListAddressableContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBoxes request
+	//
+	// OAuth scope: `read`.
 	ListBoxes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBox request
+	//
+	// OAuth scope: `read`.
 	GetBox(ctx context.Context, boxId int64, params *GetBoxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateBoxDesignationWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateBoxDesignationWithBody(ctx context.Context, boxId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateBoxDesignation request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateBoxDesignation(ctx context.Context, boxId int64, body CreateBoxDesignationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteBoxDesignation request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteBoxDesignation(ctx context.Context, boxId int64, designationId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBoxGroups request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListBoxGroups(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateBoxGroupWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateBoxGroupWithBody(ctx context.Context, boxId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateBoxGroup request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateBoxGroup(ctx context.Context, boxId int64, body CreateBoxGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteBoxGroup request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteBoxGroup(ctx context.Context, boxId int64, groupId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBoxGroup request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetBoxGroup(ctx context.Context, boxId int64, groupId int64, params *GetBoxGroupParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MarkBoxSeen request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	MarkBoxSeen(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBoxPostingChanges request
+	//
+	// OAuth scope: `read`.
 	GetBoxPostingChanges(ctx context.Context, boxId int64, params *GetBoxPostingChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBubblebox request
+	//
+	// OAuth scope: `read`.
 	GetBubblebox(ctx context.Context, params *GetBubbleboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateBulkReplyWithBody request with any body
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateBulkReplyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateBulkReply request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateBulkReply(ctx context.Context, body CreateBulkReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// NewBulkReply request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	NewBulkReply(ctx context.Context, params *NewBulkReplyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCalendarDays request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListCalendarDays(ctx context.Context, params *ListCalendarDaysParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCalendarDay request
+	//
+	// OAuth scope: `read`.
 	GetCalendarDay(ctx context.Context, day string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UncompleteHabit request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UncompleteHabit(ctx context.Context, day string, habitId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CompleteHabit request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CompleteHabit(ctx context.Context, day string, habitId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetJournalEntry request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetJournalEntry(ctx context.Context, day string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateJournalEntryWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateJournalEntryWithBody(ctx context.Context, day string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateJournalEntry request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateJournalEntry(ctx context.Context, day string, body UpdateJournalEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteCalendarEvent request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
 	DeleteCalendarEvent(ctx context.Context, eventId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteCalendarEventOccurrence request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
 	DeleteCalendarEventOccurrence(ctx context.Context, eventId int64, occurrence string, params *DeleteCalendarEventOccurrenceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReplyToCalendarEventWithBody request with any body
+	//
+	// OAuth scope: `send` + `read`.
 	ReplyToCalendarEventWithBody(ctx context.Context, eventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ReplyToCalendarEvent request
+	//
+	// OAuth scope: `send` + `read`.
 	ReplyToCalendarEvent(ctx context.Context, eventId int64, body ReplyToCalendarEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateHabitWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateHabitWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateHabit request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateHabit(ctx context.Context, body CreateHabitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteHabit request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteHabit(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateHabitWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateHabitWithBody(ctx context.Context, habitId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateHabit request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateHabit(ctx context.Context, habitId int64, body UpdateHabitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ResumeHabit request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	ResumeHabit(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StopHabit request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	StopHabit(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateFirstWeekDayWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateFirstWeekDayWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateFirstWeekDay request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateFirstWeekDay(ctx context.Context, body UpdateFirstWeekDayJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListJournalEntries request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListJournalEntries(ctx context.Context, params *ListJournalEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetOngoingTimeTrack request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetOngoingTimeTrack(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartTimeTrack request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	StartTimeTrack(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListTimeTracks request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListTimeTracks(ctx context.Context, params *ListTimeTracksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateTimeTrackWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateTimeTrackWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateTimeTrack request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateTimeTrack(ctx context.Context, body CreateTimeTrackJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListTimeTrackCategories request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListTimeTrackCategories(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteTimeTrack request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteTimeTrack(ctx context.Context, timeTrackId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateTimeTrackWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateTimeTrackWithBody(ctx context.Context, timeTrackId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateTimeTrack request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateTimeTrack(ctx context.Context, timeTrackId int64, body UpdateTimeTrackJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateCalendarTodoWithBody request with any body
+	//
+	// OAuth scope: `write`.
 	CreateCalendarTodoWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateCalendarTodo request
+	//
+	// OAuth scope: `write`.
 	CreateCalendarTodo(ctx context.Context, body CreateCalendarTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteCalendarTodo request
+	//
+	// OAuth scope: `write`.
 	DeleteCalendarTodo(ctx context.Context, todoId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateCalendarTodoWithBody request with any body
+	//
+	// OAuth scope: `write`.
 	UpdateCalendarTodoWithBody(ctx context.Context, todoId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateCalendarTodo request
+	//
+	// OAuth scope: `write`.
 	UpdateCalendarTodo(ctx context.Context, todoId int64, body UpdateCalendarTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UncompleteCalendarTodo request
+	//
+	// OAuth scope: `write`.
 	UncompleteCalendarTodo(ctx context.Context, todoId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CompleteCalendarTodo request
+	//
+	// OAuth scope: `write`.
 	CompleteCalendarTodo(ctx context.Context, todoId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCalendarWeeks request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListCalendarWeeks(ctx context.Context, params *ListCalendarWeeksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCalendarWeek request
+	//
+	// OAuth scope: `read`.
 	GetCalendarWeek(ctx context.Context, week string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCalendarYear request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetCalendarYear(ctx context.Context, year string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCalendars request
+	//
+	// OAuth scope: `read`.
 	ListCalendars(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCalendarRecordings request
+	//
+	// OAuth scope: `read`.
 	GetCalendarRecordings(ctx context.Context, calendarId int64, params *GetCalendarRecordingsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ToggleCalendar request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	ToggleCalendar(ctx context.Context, calendarId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetClearances request
+	//
+	// OAuth scope: `read`.
 	GetClearances(ctx context.Context, params *GetClearancesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// BulkUpdateClearancesWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	BulkUpdateClearancesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// BulkUpdateClearances request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	BulkUpdateClearances(ctx context.Context, body BulkUpdateClearancesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PuntClearances request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	PuntClearances(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateClearanceWithBody request with any body
+	//
+	// OAuth scope: `write`.
 	UpdateClearanceWithBody(ctx context.Context, clearanceId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateClearance request
+	//
+	// OAuth scope: `write`.
 	UpdateClearance(ctx context.Context, clearanceId int64, body UpdateClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateClipWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateClipWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateClip request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateClip(ctx context.Context, body CreateClipJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListClips request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListClips(ctx context.Context, params *ListClipsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteClip request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteClip(ctx context.Context, clipId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateCollectionWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateCollectionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateCollection request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateCollection(ctx context.Context, body CreateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCollections request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListCollections(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteCollection request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteCollection(ctx context.Context, collectionId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCollection request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetCollection(ctx context.Context, collectionId int64, params *GetCollectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateCollectionWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateCollectionWithBody(ctx context.Context, collectionId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateCollection request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateCollection(ctx context.Context, collectionId int64, body UpdateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListContacts request
+	//
+	// OAuth scope: `read`.
 	ListContacts(ctx context.Context, params *ListContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateContactWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateContactWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateContact request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateContact(ctx context.Context, body CreateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// HideContact request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	HideContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetContact request
+	//
+	// OAuth scope: `read`.
 	GetContact(ctx context.Context, contactId int64, params *GetContactParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateContactWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateContact request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContact(ctx context.Context, contactId int64, body UpdateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UnbundleContact request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UnbundleContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// BundleContact request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	BundleContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateContactClearanceWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactClearanceWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateContactClearance request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactClearance(ctx context.Context, contactId int64, body UpdateContactClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteContactNote request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteContactNote(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetContactNote request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetContactNote(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateContactNoteWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactNoteWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateContactNote request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactNote(ctx context.Context, contactId int64, body UpdateContactNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RevealContact request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	RevealContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteContactAvatar request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteContactAvatar(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateContactAvatarWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactAvatarWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateContactAvatar request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactAvatar(ctx context.Context, contactId int64, body UpdateContactAvatarJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateContactUserWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactUserWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateContactUser request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactUser(ctx context.Context, contactId int64, body UpdateContactUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetContactUser request
+	//
+	// OAuth scope: `read`.
 	GetContactUser(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDrafts request
+	//
+	// OAuth scope: `read`.
 	ListDrafts(ctx context.Context, params *ListDraftsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteAllDrafts request
+	//
+	// OAuth scope: `write`.
 	DeleteAllDrafts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteDraft request
+	//
+	// OAuth scope: `write`.
 	DeleteDraft(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// NewEntryForward request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	NewEntryForward(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateReplyWithBody request with any body
+	//
+	// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 	CreateReplyWithBody(ctx context.Context, entryId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateReply request
+	//
+	// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 	CreateReply(ctx context.Context, entryId int64, body CreateReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// NewEntryReply request
+	//
+	// OAuth scope: `read`.
 	NewEntryReply(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RestoreEntry request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
 	RestoreEntry(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MarkEntrySpam request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MarkEntrySpam(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetFeedbox request
+	//
+	// OAuth scope: `read`.
 	GetFeedbox(ctx context.Context, params *GetFeedboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateFolderWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateFolderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateFolder request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateFolder(ctx context.Context, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetFolder request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetFolder(ctx context.Context, folderId int64, params *GetFolderParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetIdentity request
+	//
+	// OAuth scope: `read`, or `write`, or `send`.
 	GetIdentity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateAutoTimeZoneWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateAutoTimeZoneWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateAutoTimeZone request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateAutoTimeZone(ctx context.Context, body UpdateAutoTimeZoneJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateDefaultSenderWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateDefaultSenderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateDefaultSender request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateDefaultSender(ctx context.Context, body UpdateDefaultSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateTimeFormatWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateTimeFormatWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateTimeFormat request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateTimeFormat(ctx context.Context, body UpdateTimeFormatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateUndoSendWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateUndoSendWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateUndoSend request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateUndoSend(ctx context.Context, body UpdateUndoSendJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetImbox request
+	//
+	// OAuth scope: `read`.
 	GetImbox(ctx context.Context, params *GetImboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetImboxSeen request
+	//
+	// OAuth scope: `read`.
 	GetImboxSeen(ctx context.Context, params *GetImboxSeenParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateMessageWithBody request with any body
+	//
+	// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 	CreateMessageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateMessage request
+	//
+	// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 	CreateMessage(ctx context.Context, body CreateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteMessage request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteMessage(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMessage request
+	//
+	// OAuth scope: `read`.
 	GetMessage(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateMessageWithBody request with any body
+	//
+	// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 	UpdateMessageWithBody(ctx context.Context, messageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateMessage request
+	//
+	// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 	UpdateMessage(ctx context.Context, messageId int64, body UpdateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMessageEdit request
+	//
+	// OAuth scope: `read`.
 	GetMessageEdit(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListContactGroups request
+	//
+	// OAuth scope: `read`.
 	ListContactGroups(ctx context.Context, accountId int64, params *ListContactGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateContactGroupWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateContactGroupWithBody(ctx context.Context, accountId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateContactGroup request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateContactGroup(ctx context.Context, accountId int64, body CreateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteContactGroup request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteContactGroup(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetContactGroup request
+	//
+	// OAuth scope: `read`.
 	GetContactGroup(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateContactGroupWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactGroupWithBody(ctx context.Context, accountId int64, contactGroupId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateContactGroup request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactGroup(ctx context.Context, accountId int64, contactGroupId int64, body UpdateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListContactGroupContacts request
+	//
+	// OAuth scope: `read`.
 	ListContactGroupContacts(ctx context.Context, accountId int64, contactGroupId int64, params *ListContactGroupContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPublications request
+	//
+	// OAuth scope: `read`.
 	ListPublications(ctx context.Context, accountId int64, params *ListPublicationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeletePublication request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeletePublication(ctx context.Context, accountId int64, publicationId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRecyclables request
+	//
+	// OAuth scope: `read`.
 	ListRecyclables(ctx context.Context, accountId int64, params *ListRecyclablesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteRecycler request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteRecycler(ctx context.Context, accountId int64, recyclableSgid string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateRecyclerWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateRecyclerWithBody(ctx context.Context, accountId int64, recyclableSgid string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateRecycler request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateRecycler(ctx context.Context, accountId int64, recyclableSgid string, body UpdateRecyclerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAutoResponders request
+	//
+	// OAuth scope: `read`.
 	ListAutoResponders(ctx context.Context, params *ListAutoRespondersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMyClearances request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetMyClearances(ctx context.Context, params *GetMyClearancesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateMyClearanceWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateMyClearanceWithBody(ctx context.Context, clearanceId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateMyClearance request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateMyClearance(ctx context.Context, clearanceId int64, body UpdateMyClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListInboundRedeliveries request
+	//
+	// OAuth scope: `read`.
 	ListInboundRedeliveries(ctx context.Context, params *ListInboundRedeliveriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteInboundRedelivery request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteInboundRedelivery(ctx context.Context, inboundRedeliveryId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetNavigation request
+	//
+	// OAuth scope: `read`.
 	GetNavigation(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListNotificationBells request
+	//
+	// OAuth scope: `read`.
 	ListNotificationBells(ctx context.Context, params *ListNotificationBellsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DisableNotificationBell request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DisableNotificationBell(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// EnableNotificationBell request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	EnableNotificationBell(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ToggleNotificationBell request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	ToggleNotificationBell(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LeaveSpamCorps request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	LeaveSpamCorps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// JoinSpamCorps request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	JoinSpamCorps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateAutoResponderWithBody request with any body
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	UpdateAutoResponderWithBody(ctx context.Context, userId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateAutoResponder request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	UpdateAutoResponder(ctx context.Context, userId int64, body UpdateAutoResponderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAutoResponder request
+	//
+	// OAuth scope: `read`.
 	GetAutoResponder(ctx context.Context, userId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RevokeTokenWithBody request with any body
+	//
+	// OAuth scope: none; HEY takes it without credentials.
 	RevokeTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RevokeToken request
+	//
+	// OAuth scope: none; HEY takes it without credentials.
 	RevokeToken(ctx context.Context, body RevokeTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateTokenWithBody request with any body
+	//
+	// OAuth scope: none; HEY takes it without credentials.
 	CreateTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateToken request
+	//
+	// OAuth scope: none; HEY takes it without credentials.
 	CreateToken(ctx context.Context, body CreateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTrailbox request
+	//
+	// OAuth scope: `read`.
 	GetTrailbox(ctx context.Context, params *GetTrailboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemovePostingsFromBoxGroup request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	RemovePostingsFromBoxGroup(ctx context.Context, params *RemovePostingsFromBoxGroupParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddPostingsToBoxGroupWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	AddPostingsToBoxGroupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// AddPostingsToBoxGroup request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	AddPostingsToBoxGroup(ctx context.Context, body AddPostingsToBoxGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CancelPostingsBubbleUp request
+	//
+	// OAuth scope: `write`.
 	CancelPostingsBubbleUp(ctx context.Context, params *CancelPostingsBubbleUpParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SchedulePostingsBubbleUpWithBody request with any body
+	//
+	// OAuth scope: `write`.
 	SchedulePostingsBubbleUpWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SchedulePostingsBubbleUp request
+	//
+	// OAuth scope: `write`.
 	SchedulePostingsBubbleUp(ctx context.Context, body SchedulePostingsBubbleUpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// BubbleUpPostingsNowWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	BubbleUpPostingsNowWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// BubbleUpPostingsNow request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	BubbleUpPostingsNow(ctx context.Context, body BubbleUpPostingsNowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UnfilePostings request
+	//
+	// OAuth scope: `write`.
 	UnfilePostings(ctx context.Context, params *UnfilePostingsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// FilePostingsWithBody request with any body
+	//
+	// OAuth scope: `write`.
 	FilePostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// FilePostings request
+	//
+	// OAuth scope: `write`.
 	FilePostings(ctx context.Context, body FilePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateFolderForPostingsWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateFolderForPostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateFolderForPostings request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateFolderForPostings(ctx context.Context, body CreateFolderForPostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MovePostingsWithBody request with any body
+	//
+	// OAuth scope: `write`.
 	MovePostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MovePostings request
+	//
+	// OAuth scope: `write`.
 	MovePostings(ctx context.Context, body MovePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UnmutePostings request
+	//
+	// OAuth scope: `write`.
 	UnmutePostings(ctx context.Context, params *UnmutePostingsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MutePostingsWithBody request with any body
+	//
+	// OAuth scope: `write`.
 	MutePostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MutePostings request
+	//
+	// OAuth scope: `write`.
 	MutePostings(ctx context.Context, body MutePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MarkPostingsSeenWithBody request with any body
+	//
+	// OAuth scope: `write`.
 	MarkPostingsSeenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MarkPostingsSeen request
+	//
+	// OAuth scope: `write`.
 	MarkPostingsSeen(ctx context.Context, body MarkPostingsSeenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MarkPostingsSpamWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MarkPostingsSpamWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MarkPostingsSpam request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MarkPostingsSpam(ctx context.Context, body MarkPostingsSpamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TrashPostingsWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	TrashPostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// TrashPostings request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	TrashPostings(ctx context.Context, body TrashPostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MarkPostingsUnseenWithBody request with any body
+	//
+	// OAuth scope: `write`.
 	MarkPostingsUnseenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MarkPostingsUnseen request
+	//
+	// OAuth scope: `write`.
 	MarkPostingsUnseen(ctx context.Context, body MarkPostingsUnseenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBundleUnseenPostings request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetBundleUnseenPostings(ctx context.Context, postingId int64, params *GetBundleUnseenPostingsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateDirectUploadWithBody request with any body
+	//
+	// OAuth scope: `write`.
 	CreateDirectUploadWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateDirectUpload request
+	//
+	// OAuth scope: `write`.
 	CreateDirectUpload(ctx context.Context, body CreateDirectUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetLaterbox request
+	//
+	// OAuth scope: `read`.
 	GetLaterbox(ctx context.Context, params *GetLaterboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSudoSessionWithBody request with any body
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateSudoSessionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateSudoSession request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateSudoSession(ctx context.Context, body CreateSudoSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAsidebox request
+	//
+	// OAuth scope: `read`.
 	GetAsidebox(ctx context.Context, params *GetAsideboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSnippetWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateSnippetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateSnippet request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateSnippet(ctx context.Context, body CreateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSnippets request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListSnippets(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteSnippet request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteSnippet(ctx context.Context, snippetId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateSnippetWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateSnippetWithBody(ctx context.Context, snippetId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateSnippet request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateSnippet(ctx context.Context, snippetId int64, body UpdateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListStickies request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListStickies(ctx context.Context, params *ListStickiesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateStickyWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateStickyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateSticky request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateSticky(ctx context.Context, body CreateStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MoveStickyWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveStickyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MoveSticky request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveSticky(ctx context.Context, body MoveStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteSticky request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteSticky(ctx context.Context, stickyId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateStickyWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateStickyWithBody(ctx context.Context, stickyId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateSticky request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateSticky(ctx context.Context, stickyId int64, body UpdateStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetEverythingTopics request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetEverythingTopics(ctx context.Context, params *GetEverythingTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTopicNettings request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetTopicNettings(ctx context.Context, params *GetTopicNettingsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSentTopics request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetSentTopics(ctx context.Context, params *GetSentTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSpamTopics request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetSpamTopics(ctx context.Context, params *GetSpamTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// EmptySpam request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	EmptySpam(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTrashTopics request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetTrashTopics(ctx context.Context, params *GetTrashTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// EmptyTrash request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	EmptyTrash(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTopic request
+	//
+	// OAuth scope: `read`.
 	GetTopic(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RenameTopicWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	RenameTopicWithBody(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RenameTopic request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	RenameTopic(ctx context.Context, topicId int64, body RenameTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteTopicCollecting request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteTopicCollecting(ctx context.Context, topicId int64, params *DeleteTopicCollectingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateTopicCollecting request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateTopicCollecting(ctx context.Context, topicId int64, params *CreateTopicCollectingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateTopicCommentWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateTopicCommentWithBody(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateTopicComment request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateTopicComment(ctx context.Context, topicId int64, body CreateTopicCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTopicCommentAudience request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetTopicCommentAudience(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTopicEntries request
+	//
+	// OAuth scope: `read`.
 	GetTopicEntries(ctx context.Context, topicId int64, params *GetTopicEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MoveTopicWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveTopicWithBody(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MoveTopic request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveTopic(ctx context.Context, topicId int64, body MoveTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTopicPublication request
+	//
+	// OAuth scope: `read`.
 	GetTopicPublication(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteSpamTopic request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteSpamTopic(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RestoreTopic request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
 	RestoreTopic(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MarkTopicHam request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MarkTopicHam(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TrashTopic request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	TrashTopic(ctx context.Context, topicId int64, params *TrashTopicParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UndoTopicSend request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UndoTopicSend(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListTopicWorkflows request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListTopicWorkflows(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteWorkflowStaging request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MoveWorkflowStagingWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveWorkflowStagingWithBody(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MoveWorkflowStaging request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, body MoveWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateWorkflowStagingWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateWorkflowStagingWithBody(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateWorkflowStaging request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, body CreateWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListWorkflows request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListWorkflows(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateWorkflowWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateWorkflowWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateWorkflow request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateWorkflow(ctx context.Context, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteWorkflow request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteWorkflow(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorkflow request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorkflow(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateWorkflowWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateWorkflowWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateWorkflow request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateWorkflow(ctx context.Context, workflowId int64, body UpdateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MoveWorkflowStageWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveWorkflowStageWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MoveWorkflowStage request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveWorkflowStage(ctx context.Context, workflowId int64, body MoveWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateWorkflowStageWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateWorkflowStageWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateWorkflowStage request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateWorkflowStage(ctx context.Context, workflowId int64, body CreateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteWorkflowStage request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorkflowStage request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateWorkflowStageWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateWorkflowStageWithBody(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateWorkflowStage request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateWorkflowStage(ctx context.Context, workflowId int64, stageId int64, body UpdateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RepositionWorkflowStagingWithBody request with any body
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	RepositionWorkflowStagingWithBody(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RepositionWorkflowStaging request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	RepositionWorkflowStaging(ctx context.Context, workflowId int64, stageId int64, body RepositionWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ClearWorkflowStage request
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	ClearWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListWorldLists request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListWorldLists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorldList request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorldList(ctx context.Context, listId string, params *GetWorldListParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteWorldPost request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteWorldPost(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorldPost request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorldPost(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateWorldPostWithBody request with any body
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	UpdateWorldPostWithBody(ctx context.Context, postToken string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateWorldPost request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	UpdateWorldPost(ctx context.Context, postToken string, body UpdateWorldPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorldPostEdit request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorldPostEdit(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteWorldPostPin request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateWorldPostPin request
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetAccountBilling is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetAccountBilling(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetAccountBillingRequest(c.Server, accountId)
@@ -5083,7 +5706,8 @@ func (c *Client) GetAccountBilling(ctx context.Context, accountId int64, reqEdit
 }
 
 // CreateAccountCancellation executes the CreateAccountCancellation operation.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) CreateAccountCancellation(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateAccountCancellationRequest(c.Server, accountId)
@@ -5091,7 +5715,8 @@ func (c *Client) CreateAccountCancellation(ctx context.Context, accountId int64,
 }
 
 // GetCatchall is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetCatchall(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetCatchallRequest(c.Server, accountId)
@@ -5099,7 +5724,8 @@ func (c *Client) GetCatchall(ctx context.Context, accountId int64, reqEditors ..
 }
 
 // ToggleCatchall executes the ToggleCatchall operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) ToggleCatchall(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewToggleCatchallRequest(c.Server, accountId)
@@ -5107,7 +5733,8 @@ func (c *Client) ToggleCatchall(ctx context.Context, accountId int64, reqEditors
 }
 
 // DeleteExtenzion is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) DeleteExtenzion(ctx context.Context, accountId int64, extenzionId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteExtenzionRequest(c.Server, accountId, extenzionId)
@@ -5115,7 +5742,8 @@ func (c *Client) DeleteExtenzion(ctx context.Context, accountId int64, extenzion
 }
 
 // GetAccountInvoice is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetAccountInvoice(ctx context.Context, accountId int64, invoiceId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetAccountInvoiceRequest(c.Server, accountId, invoiceId)
@@ -5123,7 +5751,8 @@ func (c *Client) GetAccountInvoice(ctx context.Context, accountId int64, invoice
 }
 
 // AdvancedSearch is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) AdvancedSearch(ctx context.Context, params *AdvancedSearchParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewAdvancedSearchRequest(c.Server, params)
@@ -5131,7 +5760,8 @@ func (c *Client) AdvancedSearch(ctx context.Context, params *AdvancedSearchParam
 }
 
 // GetAdvancedSearchFilters is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetAdvancedSearchFilters(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetAdvancedSearchFiltersRequest(c.Server)
@@ -5139,7 +5769,8 @@ func (c *Client) GetAdvancedSearchFilters(ctx context.Context, reqEditors ...Req
 }
 
 // ListAddressableContacts is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListAddressableContacts(ctx context.Context, params *ListAddressableContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListAddressableContactsRequest(c.Server, params)
@@ -5147,7 +5778,8 @@ func (c *Client) ListAddressableContacts(ctx context.Context, params *ListAddres
 }
 
 // ListBoxes is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) ListBoxes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListBoxesRequest(c.Server)
@@ -5155,7 +5787,8 @@ func (c *Client) ListBoxes(ctx context.Context, reqEditors ...RequestEditorFn) (
 }
 
 // GetBox is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetBox(ctx context.Context, boxId int64, params *GetBoxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetBoxRequest(c.Server, boxId, params)
@@ -5163,7 +5796,8 @@ func (c *Client) GetBox(ctx context.Context, boxId int64, params *GetBoxParams, 
 }
 
 // CreateBoxDesignationWithBody executes the CreateBoxDesignation operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateBoxDesignationWithBody(ctx context.Context, boxId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5175,6 +5809,9 @@ func (c *Client) CreateBoxDesignationWithBody(ctx context.Context, boxId int64, 
 	}, false, "CreateBoxDesignation", reqEditors...)
 }
 
+// CreateBoxDesignation executes the CreateBoxDesignation operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateBoxDesignation(ctx context.Context, boxId int64, body CreateBoxDesignationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateBoxDesignationRequest(c.Server, boxId, body)
@@ -5182,7 +5819,8 @@ func (c *Client) CreateBoxDesignation(ctx context.Context, boxId int64, body Cre
 }
 
 // DeleteBoxDesignation is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteBoxDesignation(ctx context.Context, boxId int64, designationId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteBoxDesignationRequest(c.Server, boxId, designationId)
@@ -5190,7 +5828,8 @@ func (c *Client) DeleteBoxDesignation(ctx context.Context, boxId int64, designat
 }
 
 // ListBoxGroups is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListBoxGroups(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListBoxGroupsRequest(c.Server, boxId)
@@ -5198,7 +5837,8 @@ func (c *Client) ListBoxGroups(ctx context.Context, boxId int64, reqEditors ...R
 }
 
 // CreateBoxGroupWithBody executes the CreateBoxGroup operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateBoxGroupWithBody(ctx context.Context, boxId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5210,6 +5850,9 @@ func (c *Client) CreateBoxGroupWithBody(ctx context.Context, boxId int64, conten
 	}, false, "CreateBoxGroup", reqEditors...)
 }
 
+// CreateBoxGroup executes the CreateBoxGroup operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateBoxGroup(ctx context.Context, boxId int64, body CreateBoxGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateBoxGroupRequest(c.Server, boxId, body)
@@ -5217,7 +5860,8 @@ func (c *Client) CreateBoxGroup(ctx context.Context, boxId int64, body CreateBox
 }
 
 // DeleteBoxGroup is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) DeleteBoxGroup(ctx context.Context, boxId int64, groupId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteBoxGroupRequest(c.Server, boxId, groupId)
@@ -5225,7 +5869,8 @@ func (c *Client) DeleteBoxGroup(ctx context.Context, boxId int64, groupId int64,
 }
 
 // GetBoxGroup is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetBoxGroup(ctx context.Context, boxId int64, groupId int64, params *GetBoxGroupParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetBoxGroupRequest(c.Server, boxId, groupId, params)
@@ -5233,7 +5878,8 @@ func (c *Client) GetBoxGroup(ctx context.Context, boxId int64, groupId int64, pa
 }
 
 // MarkBoxSeen executes the MarkBoxSeen operation.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) MarkBoxSeen(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMarkBoxSeenRequest(c.Server, boxId)
@@ -5241,7 +5887,8 @@ func (c *Client) MarkBoxSeen(ctx context.Context, boxId int64, reqEditors ...Req
 }
 
 // GetBoxPostingChanges is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetBoxPostingChanges(ctx context.Context, boxId int64, params *GetBoxPostingChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetBoxPostingChangesRequest(c.Server, boxId, params)
@@ -5249,7 +5896,8 @@ func (c *Client) GetBoxPostingChanges(ctx context.Context, boxId int64, params *
 }
 
 // GetBubblebox is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetBubblebox(ctx context.Context, params *GetBubbleboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetBubbleboxRequest(c.Server, params)
@@ -5257,7 +5905,8 @@ func (c *Client) GetBubblebox(ctx context.Context, params *GetBubbleboxParams, r
 }
 
 // CreateBulkReplyWithBody executes the CreateBulkReply operation.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) CreateBulkReplyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5269,6 +5918,9 @@ func (c *Client) CreateBulkReplyWithBody(ctx context.Context, contentType string
 	}, false, "CreateBulkReply", reqEditors...)
 }
 
+// CreateBulkReply executes the CreateBulkReply operation.
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) CreateBulkReply(ctx context.Context, body CreateBulkReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateBulkReplyRequest(c.Server, body)
@@ -5276,7 +5928,8 @@ func (c *Client) CreateBulkReply(ctx context.Context, body CreateBulkReplyJSONRe
 }
 
 // NewBulkReply is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) NewBulkReply(ctx context.Context, params *NewBulkReplyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewNewBulkReplyRequest(c.Server, params)
@@ -5284,7 +5937,8 @@ func (c *Client) NewBulkReply(ctx context.Context, params *NewBulkReplyParams, r
 }
 
 // ListCalendarDays is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListCalendarDays(ctx context.Context, params *ListCalendarDaysParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListCalendarDaysRequest(c.Server, params)
@@ -5292,7 +5946,8 @@ func (c *Client) ListCalendarDays(ctx context.Context, params *ListCalendarDaysP
 }
 
 // GetCalendarDay is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetCalendarDay(ctx context.Context, day string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetCalendarDayRequest(c.Server, day)
@@ -5300,7 +5955,8 @@ func (c *Client) GetCalendarDay(ctx context.Context, day string, reqEditors ...R
 }
 
 // UncompleteHabit is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UncompleteHabit(ctx context.Context, day string, habitId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUncompleteHabitRequest(c.Server, day, habitId)
@@ -5308,7 +5964,8 @@ func (c *Client) UncompleteHabit(ctx context.Context, day string, habitId int64,
 }
 
 // CompleteHabit is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CompleteHabit(ctx context.Context, day string, habitId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCompleteHabitRequest(c.Server, day, habitId)
@@ -5316,7 +5973,8 @@ func (c *Client) CompleteHabit(ctx context.Context, day string, habitId int64, r
 }
 
 // GetJournalEntry is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetJournalEntry(ctx context.Context, day string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetJournalEntryRequest(c.Server, day)
@@ -5324,7 +5982,8 @@ func (c *Client) GetJournalEntry(ctx context.Context, day string, reqEditors ...
 }
 
 // UpdateJournalEntryWithBody executes the UpdateJournalEntry operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateJournalEntryWithBody(ctx context.Context, day string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5336,6 +5995,9 @@ func (c *Client) UpdateJournalEntryWithBody(ctx context.Context, day string, con
 	}, false, "UpdateJournalEntry", reqEditors...)
 }
 
+// UpdateJournalEntry executes the UpdateJournalEntry operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateJournalEntry(ctx context.Context, day string, body UpdateJournalEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateJournalEntryRequest(c.Server, day, body)
@@ -5343,7 +6005,8 @@ func (c *Client) UpdateJournalEntry(ctx context.Context, day string, body Update
 }
 
 // DeleteCalendarEvent is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
 func (c *Client) DeleteCalendarEvent(ctx context.Context, eventId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteCalendarEventRequest(c.Server, eventId)
@@ -5351,7 +6014,8 @@ func (c *Client) DeleteCalendarEvent(ctx context.Context, eventId int64, reqEdit
 }
 
 // DeleteCalendarEventOccurrence is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
 func (c *Client) DeleteCalendarEventOccurrence(ctx context.Context, eventId int64, occurrence string, params *DeleteCalendarEventOccurrenceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteCalendarEventOccurrenceRequest(c.Server, eventId, occurrence, params)
@@ -5359,7 +6023,8 @@ func (c *Client) DeleteCalendarEventOccurrence(ctx context.Context, eventId int6
 }
 
 // ReplyToCalendarEventWithBody executes the ReplyToCalendarEvent operation.
-
+//
+// OAuth scope: `send` + `read`.
 func (c *Client) ReplyToCalendarEventWithBody(ctx context.Context, eventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5371,6 +6036,9 @@ func (c *Client) ReplyToCalendarEventWithBody(ctx context.Context, eventId int64
 	}, false, "ReplyToCalendarEvent", reqEditors...)
 }
 
+// ReplyToCalendarEvent executes the ReplyToCalendarEvent operation.
+//
+// OAuth scope: `send` + `read`.
 func (c *Client) ReplyToCalendarEvent(ctx context.Context, eventId int64, body ReplyToCalendarEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewReplyToCalendarEventRequest(c.Server, eventId, body)
@@ -5378,7 +6046,8 @@ func (c *Client) ReplyToCalendarEvent(ctx context.Context, eventId int64, body R
 }
 
 // CreateHabitWithBody executes the CreateHabit operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateHabitWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5390,6 +6059,9 @@ func (c *Client) CreateHabitWithBody(ctx context.Context, contentType string, bo
 	}, false, "CreateHabit", reqEditors...)
 }
 
+// CreateHabit executes the CreateHabit operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateHabit(ctx context.Context, body CreateHabitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateHabitRequest(c.Server, body)
@@ -5397,7 +6069,8 @@ func (c *Client) CreateHabit(ctx context.Context, body CreateHabitJSONRequestBod
 }
 
 // DeleteHabit is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteHabit(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteHabitRequest(c.Server, habitId)
@@ -5405,7 +6078,8 @@ func (c *Client) DeleteHabit(ctx context.Context, habitId int64, reqEditors ...R
 }
 
 // UpdateHabitWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateHabitWithBody(ctx context.Context, habitId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5417,6 +6091,9 @@ func (c *Client) UpdateHabitWithBody(ctx context.Context, habitId int64, content
 	}, true, "UpdateHabit", reqEditors...)
 }
 
+// UpdateHabit executes the UpdateHabit operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateHabit(ctx context.Context, habitId int64, body UpdateHabitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateHabitRequest(c.Server, habitId, body)
@@ -5424,7 +6101,8 @@ func (c *Client) UpdateHabit(ctx context.Context, habitId int64, body UpdateHabi
 }
 
 // ResumeHabit is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) ResumeHabit(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewResumeHabitRequest(c.Server, habitId)
@@ -5432,7 +6110,8 @@ func (c *Client) ResumeHabit(ctx context.Context, habitId int64, reqEditors ...R
 }
 
 // StopHabit executes the StopHabit operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) StopHabit(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewStopHabitRequest(c.Server, habitId)
@@ -5440,7 +6119,8 @@ func (c *Client) StopHabit(ctx context.Context, habitId int64, reqEditors ...Req
 }
 
 // UpdateFirstWeekDayWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateFirstWeekDayWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5452,6 +6132,9 @@ func (c *Client) UpdateFirstWeekDayWithBody(ctx context.Context, contentType str
 	}, true, "UpdateFirstWeekDay", reqEditors...)
 }
 
+// UpdateFirstWeekDay executes the UpdateFirstWeekDay operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateFirstWeekDay(ctx context.Context, body UpdateFirstWeekDayJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateFirstWeekDayRequest(c.Server, body)
@@ -5459,7 +6142,8 @@ func (c *Client) UpdateFirstWeekDay(ctx context.Context, body UpdateFirstWeekDay
 }
 
 // ListJournalEntries is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListJournalEntries(ctx context.Context, params *ListJournalEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListJournalEntriesRequest(c.Server, params)
@@ -5467,7 +6151,8 @@ func (c *Client) ListJournalEntries(ctx context.Context, params *ListJournalEntr
 }
 
 // GetOngoingTimeTrack is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetOngoingTimeTrack(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetOngoingTimeTrackRequest(c.Server)
@@ -5475,7 +6160,8 @@ func (c *Client) GetOngoingTimeTrack(ctx context.Context, reqEditors ...RequestE
 }
 
 // StartTimeTrack executes the StartTimeTrack operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) StartTimeTrack(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewStartTimeTrackRequest(c.Server)
@@ -5483,7 +6169,8 @@ func (c *Client) StartTimeTrack(ctx context.Context, reqEditors ...RequestEditor
 }
 
 // ListTimeTracks is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListTimeTracks(ctx context.Context, params *ListTimeTracksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListTimeTracksRequest(c.Server, params)
@@ -5491,7 +6178,8 @@ func (c *Client) ListTimeTracks(ctx context.Context, params *ListTimeTracksParam
 }
 
 // CreateTimeTrackWithBody executes the CreateTimeTrack operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateTimeTrackWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5503,6 +6191,9 @@ func (c *Client) CreateTimeTrackWithBody(ctx context.Context, contentType string
 	}, false, "CreateTimeTrack", reqEditors...)
 }
 
+// CreateTimeTrack executes the CreateTimeTrack operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateTimeTrack(ctx context.Context, body CreateTimeTrackJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateTimeTrackRequest(c.Server, body)
@@ -5510,7 +6201,8 @@ func (c *Client) CreateTimeTrack(ctx context.Context, body CreateTimeTrackJSONRe
 }
 
 // ListTimeTrackCategories is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListTimeTrackCategories(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListTimeTrackCategoriesRequest(c.Server)
@@ -5518,7 +6210,8 @@ func (c *Client) ListTimeTrackCategories(ctx context.Context, reqEditors ...Requ
 }
 
 // DeleteTimeTrack is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteTimeTrack(ctx context.Context, timeTrackId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteTimeTrackRequest(c.Server, timeTrackId)
@@ -5526,7 +6219,8 @@ func (c *Client) DeleteTimeTrack(ctx context.Context, timeTrackId int64, reqEdit
 }
 
 // UpdateTimeTrackWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateTimeTrackWithBody(ctx context.Context, timeTrackId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5538,6 +6232,9 @@ func (c *Client) UpdateTimeTrackWithBody(ctx context.Context, timeTrackId int64,
 	}, true, "UpdateTimeTrack", reqEditors...)
 }
 
+// UpdateTimeTrack executes the UpdateTimeTrack operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateTimeTrack(ctx context.Context, timeTrackId int64, body UpdateTimeTrackJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateTimeTrackRequest(c.Server, timeTrackId, body)
@@ -5545,7 +6242,8 @@ func (c *Client) UpdateTimeTrack(ctx context.Context, timeTrackId int64, body Up
 }
 
 // CreateCalendarTodoWithBody executes the CreateCalendarTodo operation.
-
+//
+// OAuth scope: `write`.
 func (c *Client) CreateCalendarTodoWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5557,6 +6255,9 @@ func (c *Client) CreateCalendarTodoWithBody(ctx context.Context, contentType str
 	}, false, "CreateCalendarTodo", reqEditors...)
 }
 
+// CreateCalendarTodo executes the CreateCalendarTodo operation.
+//
+// OAuth scope: `write`.
 func (c *Client) CreateCalendarTodo(ctx context.Context, body CreateCalendarTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateCalendarTodoRequest(c.Server, body)
@@ -5564,7 +6265,8 @@ func (c *Client) CreateCalendarTodo(ctx context.Context, body CreateCalendarTodo
 }
 
 // DeleteCalendarTodo is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write`.
 func (c *Client) DeleteCalendarTodo(ctx context.Context, todoId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteCalendarTodoRequest(c.Server, todoId)
@@ -5572,7 +6274,8 @@ func (c *Client) DeleteCalendarTodo(ctx context.Context, todoId int64, reqEditor
 }
 
 // UpdateCalendarTodoWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write`.
 func (c *Client) UpdateCalendarTodoWithBody(ctx context.Context, todoId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5584,6 +6287,9 @@ func (c *Client) UpdateCalendarTodoWithBody(ctx context.Context, todoId int64, c
 	}, true, "UpdateCalendarTodo", reqEditors...)
 }
 
+// UpdateCalendarTodo executes the UpdateCalendarTodo operation.
+//
+// OAuth scope: `write`.
 func (c *Client) UpdateCalendarTodo(ctx context.Context, todoId int64, body UpdateCalendarTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateCalendarTodoRequest(c.Server, todoId, body)
@@ -5591,7 +6297,8 @@ func (c *Client) UpdateCalendarTodo(ctx context.Context, todoId int64, body Upda
 }
 
 // UncompleteCalendarTodo is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write`.
 func (c *Client) UncompleteCalendarTodo(ctx context.Context, todoId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUncompleteCalendarTodoRequest(c.Server, todoId)
@@ -5599,7 +6306,8 @@ func (c *Client) UncompleteCalendarTodo(ctx context.Context, todoId int64, reqEd
 }
 
 // CompleteCalendarTodo is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write`.
 func (c *Client) CompleteCalendarTodo(ctx context.Context, todoId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCompleteCalendarTodoRequest(c.Server, todoId)
@@ -5607,7 +6315,8 @@ func (c *Client) CompleteCalendarTodo(ctx context.Context, todoId int64, reqEdit
 }
 
 // ListCalendarWeeks is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListCalendarWeeks(ctx context.Context, params *ListCalendarWeeksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListCalendarWeeksRequest(c.Server, params)
@@ -5615,7 +6324,8 @@ func (c *Client) ListCalendarWeeks(ctx context.Context, params *ListCalendarWeek
 }
 
 // GetCalendarWeek is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetCalendarWeek(ctx context.Context, week string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetCalendarWeekRequest(c.Server, week)
@@ -5623,7 +6333,8 @@ func (c *Client) GetCalendarWeek(ctx context.Context, week string, reqEditors ..
 }
 
 // GetCalendarYear is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetCalendarYear(ctx context.Context, year string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetCalendarYearRequest(c.Server, year)
@@ -5631,7 +6342,8 @@ func (c *Client) GetCalendarYear(ctx context.Context, year string, reqEditors ..
 }
 
 // ListCalendars is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) ListCalendars(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListCalendarsRequest(c.Server)
@@ -5639,7 +6351,8 @@ func (c *Client) ListCalendars(ctx context.Context, reqEditors ...RequestEditorF
 }
 
 // GetCalendarRecordings is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetCalendarRecordings(ctx context.Context, calendarId int64, params *GetCalendarRecordingsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetCalendarRecordingsRequest(c.Server, calendarId, params)
@@ -5647,7 +6360,8 @@ func (c *Client) GetCalendarRecordings(ctx context.Context, calendarId int64, pa
 }
 
 // ToggleCalendar executes the ToggleCalendar operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) ToggleCalendar(ctx context.Context, calendarId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewToggleCalendarRequest(c.Server, calendarId)
@@ -5655,7 +6369,8 @@ func (c *Client) ToggleCalendar(ctx context.Context, calendarId int64, reqEditor
 }
 
 // GetClearances is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetClearances(ctx context.Context, params *GetClearancesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetClearancesRequest(c.Server, params)
@@ -5663,7 +6378,8 @@ func (c *Client) GetClearances(ctx context.Context, params *GetClearancesParams,
 }
 
 // BulkUpdateClearancesWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) BulkUpdateClearancesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5675,6 +6391,9 @@ func (c *Client) BulkUpdateClearancesWithBody(ctx context.Context, contentType s
 	}, true, "BulkUpdateClearances", reqEditors...)
 }
 
+// BulkUpdateClearances executes the BulkUpdateClearances operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) BulkUpdateClearances(ctx context.Context, body BulkUpdateClearancesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewBulkUpdateClearancesRequest(c.Server, body)
@@ -5682,7 +6401,8 @@ func (c *Client) BulkUpdateClearances(ctx context.Context, body BulkUpdateCleara
 }
 
 // PuntClearances executes the PuntClearances operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) PuntClearances(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewPuntClearancesRequest(c.Server)
@@ -5690,7 +6410,8 @@ func (c *Client) PuntClearances(ctx context.Context, reqEditors ...RequestEditor
 }
 
 // UpdateClearanceWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write`.
 func (c *Client) UpdateClearanceWithBody(ctx context.Context, clearanceId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5702,6 +6423,9 @@ func (c *Client) UpdateClearanceWithBody(ctx context.Context, clearanceId int64,
 	}, true, "UpdateClearance", reqEditors...)
 }
 
+// UpdateClearance executes the UpdateClearance operation.
+//
+// OAuth scope: `write`.
 func (c *Client) UpdateClearance(ctx context.Context, clearanceId int64, body UpdateClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateClearanceRequest(c.Server, clearanceId, body)
@@ -5709,7 +6433,8 @@ func (c *Client) UpdateClearance(ctx context.Context, clearanceId int64, body Up
 }
 
 // CreateClipWithBody executes the CreateClip operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateClipWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5721,6 +6446,9 @@ func (c *Client) CreateClipWithBody(ctx context.Context, contentType string, bod
 	}, false, "CreateClip", reqEditors...)
 }
 
+// CreateClip executes the CreateClip operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateClip(ctx context.Context, body CreateClipJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateClipRequest(c.Server, body)
@@ -5728,7 +6456,8 @@ func (c *Client) CreateClip(ctx context.Context, body CreateClipJSONRequestBody,
 }
 
 // ListClips is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListClips(ctx context.Context, params *ListClipsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListClipsRequest(c.Server, params)
@@ -5736,7 +6465,8 @@ func (c *Client) ListClips(ctx context.Context, params *ListClipsParams, reqEdit
 }
 
 // DeleteClip is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteClip(ctx context.Context, clipId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteClipRequest(c.Server, clipId)
@@ -5744,7 +6474,8 @@ func (c *Client) DeleteClip(ctx context.Context, clipId int64, reqEditors ...Req
 }
 
 // CreateCollectionWithBody executes the CreateCollection operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateCollectionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5756,6 +6487,9 @@ func (c *Client) CreateCollectionWithBody(ctx context.Context, contentType strin
 	}, false, "CreateCollection", reqEditors...)
 }
 
+// CreateCollection executes the CreateCollection operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateCollection(ctx context.Context, body CreateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateCollectionRequest(c.Server, body)
@@ -5763,7 +6497,8 @@ func (c *Client) CreateCollection(ctx context.Context, body CreateCollectionJSON
 }
 
 // ListCollections is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListCollections(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListCollectionsRequest(c.Server)
@@ -5771,7 +6506,8 @@ func (c *Client) ListCollections(ctx context.Context, reqEditors ...RequestEdito
 }
 
 // DeleteCollection is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteCollection(ctx context.Context, collectionId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteCollectionRequest(c.Server, collectionId)
@@ -5779,7 +6515,8 @@ func (c *Client) DeleteCollection(ctx context.Context, collectionId int64, reqEd
 }
 
 // GetCollection is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetCollection(ctx context.Context, collectionId int64, params *GetCollectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetCollectionRequest(c.Server, collectionId, params)
@@ -5787,7 +6524,8 @@ func (c *Client) GetCollection(ctx context.Context, collectionId int64, params *
 }
 
 // UpdateCollectionWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateCollectionWithBody(ctx context.Context, collectionId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5799,6 +6537,9 @@ func (c *Client) UpdateCollectionWithBody(ctx context.Context, collectionId int6
 	}, true, "UpdateCollection", reqEditors...)
 }
 
+// UpdateCollection executes the UpdateCollection operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateCollection(ctx context.Context, collectionId int64, body UpdateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateCollectionRequest(c.Server, collectionId, body)
@@ -5806,7 +6547,8 @@ func (c *Client) UpdateCollection(ctx context.Context, collectionId int64, body 
 }
 
 // ListContacts is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) ListContacts(ctx context.Context, params *ListContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListContactsRequest(c.Server, params)
@@ -5814,7 +6556,8 @@ func (c *Client) ListContacts(ctx context.Context, params *ListContactsParams, r
 }
 
 // CreateContactWithBody executes the CreateContact operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateContactWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5826,6 +6569,9 @@ func (c *Client) CreateContactWithBody(ctx context.Context, contentType string, 
 	}, false, "CreateContact", reqEditors...)
 }
 
+// CreateContact executes the CreateContact operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateContact(ctx context.Context, body CreateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateContactRequest(c.Server, body)
@@ -5833,7 +6579,8 @@ func (c *Client) CreateContact(ctx context.Context, body CreateContactJSONReques
 }
 
 // HideContact is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) HideContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewHideContactRequest(c.Server, contactId)
@@ -5841,7 +6588,8 @@ func (c *Client) HideContact(ctx context.Context, contactId int64, reqEditors ..
 }
 
 // GetContact is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetContact(ctx context.Context, contactId int64, params *GetContactParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetContactRequest(c.Server, contactId, params)
@@ -5849,7 +6597,8 @@ func (c *Client) GetContact(ctx context.Context, contactId int64, params *GetCon
 }
 
 // UpdateContactWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateContactWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5861,6 +6610,9 @@ func (c *Client) UpdateContactWithBody(ctx context.Context, contactId int64, con
 	}, true, "UpdateContact", reqEditors...)
 }
 
+// UpdateContact executes the UpdateContact operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateContact(ctx context.Context, contactId int64, body UpdateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateContactRequest(c.Server, contactId, body)
@@ -5868,7 +6620,8 @@ func (c *Client) UpdateContact(ctx context.Context, contactId int64, body Update
 }
 
 // UnbundleContact is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UnbundleContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUnbundleContactRequest(c.Server, contactId)
@@ -5876,7 +6629,8 @@ func (c *Client) UnbundleContact(ctx context.Context, contactId int64, reqEditor
 }
 
 // BundleContact executes the BundleContact operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) BundleContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewBundleContactRequest(c.Server, contactId)
@@ -5884,7 +6638,8 @@ func (c *Client) BundleContact(ctx context.Context, contactId int64, reqEditors 
 }
 
 // UpdateContactClearanceWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateContactClearanceWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5896,6 +6651,9 @@ func (c *Client) UpdateContactClearanceWithBody(ctx context.Context, contactId i
 	}, true, "UpdateContactClearance", reqEditors...)
 }
 
+// UpdateContactClearance executes the UpdateContactClearance operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateContactClearance(ctx context.Context, contactId int64, body UpdateContactClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateContactClearanceRequest(c.Server, contactId, body)
@@ -5903,7 +6661,8 @@ func (c *Client) UpdateContactClearance(ctx context.Context, contactId int64, bo
 }
 
 // DeleteContactNote is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteContactNote(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteContactNoteRequest(c.Server, contactId)
@@ -5911,7 +6670,8 @@ func (c *Client) DeleteContactNote(ctx context.Context, contactId int64, reqEdit
 }
 
 // GetContactNote is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetContactNote(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetContactNoteRequest(c.Server, contactId)
@@ -5919,7 +6679,8 @@ func (c *Client) GetContactNote(ctx context.Context, contactId int64, reqEditors
 }
 
 // UpdateContactNoteWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateContactNoteWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5931,6 +6692,9 @@ func (c *Client) UpdateContactNoteWithBody(ctx context.Context, contactId int64,
 	}, true, "UpdateContactNote", reqEditors...)
 }
 
+// UpdateContactNote executes the UpdateContactNote operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateContactNote(ctx context.Context, contactId int64, body UpdateContactNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateContactNoteRequest(c.Server, contactId, body)
@@ -5938,7 +6702,8 @@ func (c *Client) UpdateContactNote(ctx context.Context, contactId int64, body Up
 }
 
 // RevealContact executes the RevealContact operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) RevealContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewRevealContactRequest(c.Server, contactId)
@@ -5946,7 +6711,8 @@ func (c *Client) RevealContact(ctx context.Context, contactId int64, reqEditors 
 }
 
 // DeleteContactAvatar is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteContactAvatar(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteContactAvatarRequest(c.Server, contactId)
@@ -5954,7 +6720,8 @@ func (c *Client) DeleteContactAvatar(ctx context.Context, contactId int64, reqEd
 }
 
 // UpdateContactAvatarWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateContactAvatarWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5966,6 +6733,9 @@ func (c *Client) UpdateContactAvatarWithBody(ctx context.Context, contactId int6
 	}, true, "UpdateContactAvatar", reqEditors...)
 }
 
+// UpdateContactAvatar executes the UpdateContactAvatar operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateContactAvatar(ctx context.Context, contactId int64, body UpdateContactAvatarJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateContactAvatarRequest(c.Server, contactId, body)
@@ -5973,7 +6743,8 @@ func (c *Client) UpdateContactAvatar(ctx context.Context, contactId int64, body 
 }
 
 // UpdateContactUserWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateContactUserWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -5985,6 +6756,9 @@ func (c *Client) UpdateContactUserWithBody(ctx context.Context, contactId int64,
 	}, true, "UpdateContactUser", reqEditors...)
 }
 
+// UpdateContactUser executes the UpdateContactUser operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateContactUser(ctx context.Context, contactId int64, body UpdateContactUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateContactUserRequest(c.Server, contactId, body)
@@ -5992,7 +6766,8 @@ func (c *Client) UpdateContactUser(ctx context.Context, contactId int64, body Up
 }
 
 // GetContactUser is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetContactUser(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetContactUserRequest(c.Server, contactId)
@@ -6000,7 +6775,8 @@ func (c *Client) GetContactUser(ctx context.Context, contactId int64, reqEditors
 }
 
 // ListDrafts is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) ListDrafts(ctx context.Context, params *ListDraftsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListDraftsRequest(c.Server, params)
@@ -6008,7 +6784,8 @@ func (c *Client) ListDrafts(ctx context.Context, params *ListDraftsParams, reqEd
 }
 
 // DeleteAllDrafts is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write`.
 func (c *Client) DeleteAllDrafts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteAllDraftsRequest(c.Server)
@@ -6016,7 +6793,8 @@ func (c *Client) DeleteAllDrafts(ctx context.Context, reqEditors ...RequestEdito
 }
 
 // DeleteDraft is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write`.
 func (c *Client) DeleteDraft(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteDraftRequest(c.Server, entryId)
@@ -6024,7 +6802,8 @@ func (c *Client) DeleteDraft(ctx context.Context, entryId int64, reqEditors ...R
 }
 
 // NewEntryForward is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) NewEntryForward(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewNewEntryForwardRequest(c.Server, entryId)
@@ -6032,7 +6811,8 @@ func (c *Client) NewEntryForward(ctx context.Context, entryId int64, reqEditors 
 }
 
 // CreateReplyWithBody executes the CreateReply operation.
-
+//
+// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 func (c *Client) CreateReplyWithBody(ctx context.Context, entryId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6044,6 +6824,9 @@ func (c *Client) CreateReplyWithBody(ctx context.Context, entryId int64, content
 	}, false, "CreateReply", reqEditors...)
 }
 
+// CreateReply executes the CreateReply operation.
+//
+// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 func (c *Client) CreateReply(ctx context.Context, entryId int64, body CreateReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateReplyRequest(c.Server, entryId, body)
@@ -6051,7 +6834,8 @@ func (c *Client) CreateReply(ctx context.Context, entryId int64, body CreateRepl
 }
 
 // NewEntryReply is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) NewEntryReply(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewNewEntryReplyRequest(c.Server, entryId)
@@ -6059,7 +6843,8 @@ func (c *Client) NewEntryReply(ctx context.Context, entryId int64, reqEditors ..
 }
 
 // RestoreEntry executes the RestoreEntry operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
 func (c *Client) RestoreEntry(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewRestoreEntryRequest(c.Server, entryId)
@@ -6067,7 +6852,8 @@ func (c *Client) RestoreEntry(ctx context.Context, entryId int64, reqEditors ...
 }
 
 // MarkEntrySpam executes the MarkEntrySpam operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) MarkEntrySpam(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMarkEntrySpamRequest(c.Server, entryId)
@@ -6075,7 +6861,8 @@ func (c *Client) MarkEntrySpam(ctx context.Context, entryId int64, reqEditors ..
 }
 
 // GetFeedbox is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetFeedbox(ctx context.Context, params *GetFeedboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetFeedboxRequest(c.Server, params)
@@ -6083,7 +6870,8 @@ func (c *Client) GetFeedbox(ctx context.Context, params *GetFeedboxParams, reqEd
 }
 
 // CreateFolderWithBody executes the CreateFolder operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateFolderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6095,6 +6883,9 @@ func (c *Client) CreateFolderWithBody(ctx context.Context, contentType string, b
 	}, false, "CreateFolder", reqEditors...)
 }
 
+// CreateFolder executes the CreateFolder operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateFolder(ctx context.Context, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateFolderRequest(c.Server, body)
@@ -6102,7 +6893,8 @@ func (c *Client) CreateFolder(ctx context.Context, body CreateFolderJSONRequestB
 }
 
 // GetFolder is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetFolder(ctx context.Context, folderId int64, params *GetFolderParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetFolderRequest(c.Server, folderId, params)
@@ -6110,7 +6902,8 @@ func (c *Client) GetFolder(ctx context.Context, folderId int64, params *GetFolde
 }
 
 // GetIdentity is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`, or `write`, or `send`.
 func (c *Client) GetIdentity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetIdentityRequest(c.Server)
@@ -6118,7 +6911,8 @@ func (c *Client) GetIdentity(ctx context.Context, reqEditors ...RequestEditorFn)
 }
 
 // UpdateAutoTimeZoneWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateAutoTimeZoneWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6130,6 +6924,9 @@ func (c *Client) UpdateAutoTimeZoneWithBody(ctx context.Context, contentType str
 	}, true, "UpdateAutoTimeZone", reqEditors...)
 }
 
+// UpdateAutoTimeZone executes the UpdateAutoTimeZone operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateAutoTimeZone(ctx context.Context, body UpdateAutoTimeZoneJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateAutoTimeZoneRequest(c.Server, body)
@@ -6137,7 +6934,8 @@ func (c *Client) UpdateAutoTimeZone(ctx context.Context, body UpdateAutoTimeZone
 }
 
 // UpdateDefaultSenderWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateDefaultSenderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6149,6 +6947,9 @@ func (c *Client) UpdateDefaultSenderWithBody(ctx context.Context, contentType st
 	}, true, "UpdateDefaultSender", reqEditors...)
 }
 
+// UpdateDefaultSender executes the UpdateDefaultSender operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateDefaultSender(ctx context.Context, body UpdateDefaultSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateDefaultSenderRequest(c.Server, body)
@@ -6156,7 +6957,8 @@ func (c *Client) UpdateDefaultSender(ctx context.Context, body UpdateDefaultSend
 }
 
 // UpdateTimeFormatWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateTimeFormatWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6168,6 +6970,9 @@ func (c *Client) UpdateTimeFormatWithBody(ctx context.Context, contentType strin
 	}, true, "UpdateTimeFormat", reqEditors...)
 }
 
+// UpdateTimeFormat executes the UpdateTimeFormat operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateTimeFormat(ctx context.Context, body UpdateTimeFormatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateTimeFormatRequest(c.Server, body)
@@ -6175,7 +6980,8 @@ func (c *Client) UpdateTimeFormat(ctx context.Context, body UpdateTimeFormatJSON
 }
 
 // UpdateUndoSendWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateUndoSendWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6187,6 +6993,9 @@ func (c *Client) UpdateUndoSendWithBody(ctx context.Context, contentType string,
 	}, true, "UpdateUndoSend", reqEditors...)
 }
 
+// UpdateUndoSend executes the UpdateUndoSend operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateUndoSend(ctx context.Context, body UpdateUndoSendJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateUndoSendRequest(c.Server, body)
@@ -6194,7 +7003,8 @@ func (c *Client) UpdateUndoSend(ctx context.Context, body UpdateUndoSendJSONRequ
 }
 
 // GetImbox is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetImbox(ctx context.Context, params *GetImboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetImboxRequest(c.Server, params)
@@ -6202,7 +7012,8 @@ func (c *Client) GetImbox(ctx context.Context, params *GetImboxParams, reqEditor
 }
 
 // GetImboxSeen is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetImboxSeen(ctx context.Context, params *GetImboxSeenParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetImboxSeenRequest(c.Server, params)
@@ -6210,7 +7021,8 @@ func (c *Client) GetImboxSeen(ctx context.Context, params *GetImboxSeenParams, r
 }
 
 // CreateMessageWithBody executes the CreateMessage operation.
-
+//
+// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 func (c *Client) CreateMessageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6222,6 +7034,9 @@ func (c *Client) CreateMessageWithBody(ctx context.Context, contentType string, 
 	}, false, "CreateMessage", reqEditors...)
 }
 
+// CreateMessage executes the CreateMessage operation.
+//
+// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 func (c *Client) CreateMessage(ctx context.Context, body CreateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateMessageRequest(c.Server, body)
@@ -6229,7 +7044,8 @@ func (c *Client) CreateMessage(ctx context.Context, body CreateMessageJSONReques
 }
 
 // DeleteMessage is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) DeleteMessage(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteMessageRequest(c.Server, messageId)
@@ -6237,7 +7053,8 @@ func (c *Client) DeleteMessage(ctx context.Context, messageId int64, reqEditors 
 }
 
 // GetMessage is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetMessage(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetMessageRequest(c.Server, messageId)
@@ -6245,7 +7062,8 @@ func (c *Client) GetMessage(ctx context.Context, messageId int64, reqEditors ...
 }
 
 // UpdateMessageWithBody executes the UpdateMessage operation.
-
+//
+// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 func (c *Client) UpdateMessageWithBody(ctx context.Context, messageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6257,6 +7075,9 @@ func (c *Client) UpdateMessageWithBody(ctx context.Context, messageId int64, con
 	}, false, "UpdateMessage", reqEditors...)
 }
 
+// UpdateMessage executes the UpdateMessage operation.
+//
+// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 func (c *Client) UpdateMessage(ctx context.Context, messageId int64, body UpdateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateMessageRequest(c.Server, messageId, body)
@@ -6264,7 +7085,8 @@ func (c *Client) UpdateMessage(ctx context.Context, messageId int64, body Update
 }
 
 // GetMessageEdit is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetMessageEdit(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetMessageEditRequest(c.Server, messageId)
@@ -6272,7 +7094,8 @@ func (c *Client) GetMessageEdit(ctx context.Context, messageId int64, reqEditors
 }
 
 // ListContactGroups is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) ListContactGroups(ctx context.Context, accountId int64, params *ListContactGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListContactGroupsRequest(c.Server, accountId, params)
@@ -6280,7 +7103,8 @@ func (c *Client) ListContactGroups(ctx context.Context, accountId int64, params 
 }
 
 // CreateContactGroupWithBody executes the CreateContactGroup operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateContactGroupWithBody(ctx context.Context, accountId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6292,6 +7116,9 @@ func (c *Client) CreateContactGroupWithBody(ctx context.Context, accountId int64
 	}, false, "CreateContactGroup", reqEditors...)
 }
 
+// CreateContactGroup executes the CreateContactGroup operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateContactGroup(ctx context.Context, accountId int64, body CreateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateContactGroupRequest(c.Server, accountId, body)
@@ -6299,7 +7126,8 @@ func (c *Client) CreateContactGroup(ctx context.Context, accountId int64, body C
 }
 
 // DeleteContactGroup is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteContactGroup(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteContactGroupRequest(c.Server, accountId, contactGroupId)
@@ -6307,7 +7135,8 @@ func (c *Client) DeleteContactGroup(ctx context.Context, accountId int64, contac
 }
 
 // GetContactGroup is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetContactGroup(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetContactGroupRequest(c.Server, accountId, contactGroupId)
@@ -6315,7 +7144,8 @@ func (c *Client) GetContactGroup(ctx context.Context, accountId int64, contactGr
 }
 
 // UpdateContactGroupWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateContactGroupWithBody(ctx context.Context, accountId int64, contactGroupId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6327,6 +7157,9 @@ func (c *Client) UpdateContactGroupWithBody(ctx context.Context, accountId int64
 	}, true, "UpdateContactGroup", reqEditors...)
 }
 
+// UpdateContactGroup executes the UpdateContactGroup operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateContactGroup(ctx context.Context, accountId int64, contactGroupId int64, body UpdateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateContactGroupRequest(c.Server, accountId, contactGroupId, body)
@@ -6334,7 +7167,8 @@ func (c *Client) UpdateContactGroup(ctx context.Context, accountId int64, contac
 }
 
 // ListContactGroupContacts is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) ListContactGroupContacts(ctx context.Context, accountId int64, contactGroupId int64, params *ListContactGroupContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListContactGroupContactsRequest(c.Server, accountId, contactGroupId, params)
@@ -6342,7 +7176,8 @@ func (c *Client) ListContactGroupContacts(ctx context.Context, accountId int64, 
 }
 
 // ListPublications is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) ListPublications(ctx context.Context, accountId int64, params *ListPublicationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListPublicationsRequest(c.Server, accountId, params)
@@ -6350,7 +7185,8 @@ func (c *Client) ListPublications(ctx context.Context, accountId int64, params *
 }
 
 // DeletePublication is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeletePublication(ctx context.Context, accountId int64, publicationId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeletePublicationRequest(c.Server, accountId, publicationId)
@@ -6358,7 +7194,8 @@ func (c *Client) DeletePublication(ctx context.Context, accountId int64, publica
 }
 
 // ListRecyclables is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) ListRecyclables(ctx context.Context, accountId int64, params *ListRecyclablesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListRecyclablesRequest(c.Server, accountId, params)
@@ -6366,7 +7203,8 @@ func (c *Client) ListRecyclables(ctx context.Context, accountId int64, params *L
 }
 
 // DeleteRecycler is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteRecycler(ctx context.Context, accountId int64, recyclableSgid string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteRecyclerRequest(c.Server, accountId, recyclableSgid)
@@ -6374,7 +7212,8 @@ func (c *Client) DeleteRecycler(ctx context.Context, accountId int64, recyclable
 }
 
 // UpdateRecyclerWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateRecyclerWithBody(ctx context.Context, accountId int64, recyclableSgid string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6386,6 +7225,9 @@ func (c *Client) UpdateRecyclerWithBody(ctx context.Context, accountId int64, re
 	}, true, "UpdateRecycler", reqEditors...)
 }
 
+// UpdateRecycler executes the UpdateRecycler operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateRecycler(ctx context.Context, accountId int64, recyclableSgid string, body UpdateRecyclerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateRecyclerRequest(c.Server, accountId, recyclableSgid, body)
@@ -6393,7 +7235,8 @@ func (c *Client) UpdateRecycler(ctx context.Context, accountId int64, recyclable
 }
 
 // ListAutoResponders is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) ListAutoResponders(ctx context.Context, params *ListAutoRespondersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListAutoRespondersRequest(c.Server, params)
@@ -6401,7 +7244,8 @@ func (c *Client) ListAutoResponders(ctx context.Context, params *ListAutoRespond
 }
 
 // GetMyClearances is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetMyClearances(ctx context.Context, params *GetMyClearancesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetMyClearancesRequest(c.Server, params)
@@ -6409,7 +7253,8 @@ func (c *Client) GetMyClearances(ctx context.Context, params *GetMyClearancesPar
 }
 
 // UpdateMyClearanceWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateMyClearanceWithBody(ctx context.Context, clearanceId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6421,6 +7266,9 @@ func (c *Client) UpdateMyClearanceWithBody(ctx context.Context, clearanceId int6
 	}, true, "UpdateMyClearance", reqEditors...)
 }
 
+// UpdateMyClearance executes the UpdateMyClearance operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateMyClearance(ctx context.Context, clearanceId int64, body UpdateMyClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateMyClearanceRequest(c.Server, clearanceId, body)
@@ -6428,7 +7276,8 @@ func (c *Client) UpdateMyClearance(ctx context.Context, clearanceId int64, body 
 }
 
 // ListInboundRedeliveries is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) ListInboundRedeliveries(ctx context.Context, params *ListInboundRedeliveriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListInboundRedeliveriesRequest(c.Server, params)
@@ -6436,7 +7285,8 @@ func (c *Client) ListInboundRedeliveries(ctx context.Context, params *ListInboun
 }
 
 // DeleteInboundRedelivery is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteInboundRedelivery(ctx context.Context, inboundRedeliveryId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteInboundRedeliveryRequest(c.Server, inboundRedeliveryId)
@@ -6444,7 +7294,8 @@ func (c *Client) DeleteInboundRedelivery(ctx context.Context, inboundRedeliveryI
 }
 
 // GetNavigation is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetNavigation(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetNavigationRequest(c.Server)
@@ -6452,7 +7303,8 @@ func (c *Client) GetNavigation(ctx context.Context, reqEditors ...RequestEditorF
 }
 
 // ListNotificationBells is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) ListNotificationBells(ctx context.Context, params *ListNotificationBellsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListNotificationBellsRequest(c.Server, params)
@@ -6460,7 +7312,8 @@ func (c *Client) ListNotificationBells(ctx context.Context, params *ListNotifica
 }
 
 // DisableNotificationBell is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DisableNotificationBell(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDisableNotificationBellRequest(c.Server, notifiableSgid)
@@ -6468,7 +7321,8 @@ func (c *Client) DisableNotificationBell(ctx context.Context, notifiableSgid str
 }
 
 // EnableNotificationBell is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) EnableNotificationBell(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewEnableNotificationBellRequest(c.Server, notifiableSgid)
@@ -6476,7 +7330,8 @@ func (c *Client) EnableNotificationBell(ctx context.Context, notifiableSgid stri
 }
 
 // ToggleNotificationBell executes the ToggleNotificationBell operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) ToggleNotificationBell(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewToggleNotificationBellRequest(c.Server, notifiableSgid)
@@ -6484,7 +7339,8 @@ func (c *Client) ToggleNotificationBell(ctx context.Context, notifiableSgid stri
 }
 
 // LeaveSpamCorps is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) LeaveSpamCorps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewLeaveSpamCorpsRequest(c.Server)
@@ -6492,7 +7348,8 @@ func (c *Client) LeaveSpamCorps(ctx context.Context, reqEditors ...RequestEditor
 }
 
 // JoinSpamCorps is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) JoinSpamCorps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewJoinSpamCorpsRequest(c.Server)
@@ -6500,7 +7357,8 @@ func (c *Client) JoinSpamCorps(ctx context.Context, reqEditors ...RequestEditorF
 }
 
 // UpdateAutoResponderWithBody executes the UpdateAutoResponder operation.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) UpdateAutoResponderWithBody(ctx context.Context, userId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6512,6 +7370,9 @@ func (c *Client) UpdateAutoResponderWithBody(ctx context.Context, userId int64, 
 	}, false, "UpdateAutoResponder", reqEditors...)
 }
 
+// UpdateAutoResponder executes the UpdateAutoResponder operation.
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) UpdateAutoResponder(ctx context.Context, userId int64, body UpdateAutoResponderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateAutoResponderRequest(c.Server, userId, body)
@@ -6519,7 +7380,8 @@ func (c *Client) UpdateAutoResponder(ctx context.Context, userId int64, body Upd
 }
 
 // GetAutoResponder is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetAutoResponder(ctx context.Context, userId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetAutoResponderRequest(c.Server, userId)
@@ -6527,7 +7389,8 @@ func (c *Client) GetAutoResponder(ctx context.Context, userId int64, reqEditors 
 }
 
 // RevokeTokenWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: none; HEY takes it without credentials.
 func (c *Client) RevokeTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6539,6 +7402,9 @@ func (c *Client) RevokeTokenWithBody(ctx context.Context, contentType string, bo
 	}, true, "RevokeToken", reqEditors...)
 }
 
+// RevokeToken executes the RevokeToken operation.
+//
+// OAuth scope: none; HEY takes it without credentials.
 func (c *Client) RevokeToken(ctx context.Context, body RevokeTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewRevokeTokenRequest(c.Server, body)
@@ -6546,7 +7412,8 @@ func (c *Client) RevokeToken(ctx context.Context, body RevokeTokenJSONRequestBod
 }
 
 // CreateTokenWithBody executes the CreateToken operation.
-
+//
+// OAuth scope: none; HEY takes it without credentials.
 func (c *Client) CreateTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6558,6 +7425,9 @@ func (c *Client) CreateTokenWithBody(ctx context.Context, contentType string, bo
 	}, false, "CreateToken", reqEditors...)
 }
 
+// CreateToken executes the CreateToken operation.
+//
+// OAuth scope: none; HEY takes it without credentials.
 func (c *Client) CreateToken(ctx context.Context, body CreateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateTokenRequest(c.Server, body)
@@ -6565,7 +7435,8 @@ func (c *Client) CreateToken(ctx context.Context, body CreateTokenJSONRequestBod
 }
 
 // GetTrailbox is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetTrailbox(ctx context.Context, params *GetTrailboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetTrailboxRequest(c.Server, params)
@@ -6573,7 +7444,8 @@ func (c *Client) GetTrailbox(ctx context.Context, params *GetTrailboxParams, req
 }
 
 // RemovePostingsFromBoxGroup is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) RemovePostingsFromBoxGroup(ctx context.Context, params *RemovePostingsFromBoxGroupParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewRemovePostingsFromBoxGroupRequest(c.Server, params)
@@ -6581,7 +7453,8 @@ func (c *Client) RemovePostingsFromBoxGroup(ctx context.Context, params *RemoveP
 }
 
 // AddPostingsToBoxGroupWithBody executes the AddPostingsToBoxGroup operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) AddPostingsToBoxGroupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6593,6 +7466,9 @@ func (c *Client) AddPostingsToBoxGroupWithBody(ctx context.Context, contentType 
 	}, false, "AddPostingsToBoxGroup", reqEditors...)
 }
 
+// AddPostingsToBoxGroup executes the AddPostingsToBoxGroup operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) AddPostingsToBoxGroup(ctx context.Context, body AddPostingsToBoxGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewAddPostingsToBoxGroupRequest(c.Server, body)
@@ -6600,7 +7476,8 @@ func (c *Client) AddPostingsToBoxGroup(ctx context.Context, body AddPostingsToBo
 }
 
 // CancelPostingsBubbleUp is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write`.
 func (c *Client) CancelPostingsBubbleUp(ctx context.Context, params *CancelPostingsBubbleUpParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCancelPostingsBubbleUpRequest(c.Server, params)
@@ -6608,7 +7485,8 @@ func (c *Client) CancelPostingsBubbleUp(ctx context.Context, params *CancelPosti
 }
 
 // SchedulePostingsBubbleUpWithBody executes the SchedulePostingsBubbleUp operation.
-
+//
+// OAuth scope: `write`.
 func (c *Client) SchedulePostingsBubbleUpWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6620,6 +7498,9 @@ func (c *Client) SchedulePostingsBubbleUpWithBody(ctx context.Context, contentTy
 	}, false, "SchedulePostingsBubbleUp", reqEditors...)
 }
 
+// SchedulePostingsBubbleUp executes the SchedulePostingsBubbleUp operation.
+//
+// OAuth scope: `write`.
 func (c *Client) SchedulePostingsBubbleUp(ctx context.Context, body SchedulePostingsBubbleUpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewSchedulePostingsBubbleUpRequest(c.Server, body)
@@ -6627,7 +7508,8 @@ func (c *Client) SchedulePostingsBubbleUp(ctx context.Context, body SchedulePost
 }
 
 // BubbleUpPostingsNowWithBody executes the BubbleUpPostingsNow operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) BubbleUpPostingsNowWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6639,6 +7521,9 @@ func (c *Client) BubbleUpPostingsNowWithBody(ctx context.Context, contentType st
 	}, false, "BubbleUpPostingsNow", reqEditors...)
 }
 
+// BubbleUpPostingsNow executes the BubbleUpPostingsNow operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) BubbleUpPostingsNow(ctx context.Context, body BubbleUpPostingsNowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewBubbleUpPostingsNowRequest(c.Server, body)
@@ -6646,7 +7531,8 @@ func (c *Client) BubbleUpPostingsNow(ctx context.Context, body BubbleUpPostingsN
 }
 
 // UnfilePostings is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write`.
 func (c *Client) UnfilePostings(ctx context.Context, params *UnfilePostingsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUnfilePostingsRequest(c.Server, params)
@@ -6654,7 +7540,8 @@ func (c *Client) UnfilePostings(ctx context.Context, params *UnfilePostingsParam
 }
 
 // FilePostingsWithBody executes the FilePostings operation.
-
+//
+// OAuth scope: `write`.
 func (c *Client) FilePostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6666,6 +7553,9 @@ func (c *Client) FilePostingsWithBody(ctx context.Context, contentType string, b
 	}, false, "FilePostings", reqEditors...)
 }
 
+// FilePostings executes the FilePostings operation.
+//
+// OAuth scope: `write`.
 func (c *Client) FilePostings(ctx context.Context, body FilePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewFilePostingsRequest(c.Server, body)
@@ -6673,7 +7563,8 @@ func (c *Client) FilePostings(ctx context.Context, body FilePostingsJSONRequestB
 }
 
 // CreateFolderForPostingsWithBody executes the CreateFolderForPostings operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateFolderForPostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6685,6 +7576,9 @@ func (c *Client) CreateFolderForPostingsWithBody(ctx context.Context, contentTyp
 	}, false, "CreateFolderForPostings", reqEditors...)
 }
 
+// CreateFolderForPostings executes the CreateFolderForPostings operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateFolderForPostings(ctx context.Context, body CreateFolderForPostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateFolderForPostingsRequest(c.Server, body)
@@ -6692,7 +7586,8 @@ func (c *Client) CreateFolderForPostings(ctx context.Context, body CreateFolderF
 }
 
 // MovePostingsWithBody executes the MovePostings operation.
-
+//
+// OAuth scope: `write`.
 func (c *Client) MovePostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6704,6 +7599,9 @@ func (c *Client) MovePostingsWithBody(ctx context.Context, contentType string, b
 	}, false, "MovePostings", reqEditors...)
 }
 
+// MovePostings executes the MovePostings operation.
+//
+// OAuth scope: `write`.
 func (c *Client) MovePostings(ctx context.Context, body MovePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMovePostingsRequest(c.Server, body)
@@ -6711,7 +7609,8 @@ func (c *Client) MovePostings(ctx context.Context, body MovePostingsJSONRequestB
 }
 
 // UnmutePostings is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write`.
 func (c *Client) UnmutePostings(ctx context.Context, params *UnmutePostingsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUnmutePostingsRequest(c.Server, params)
@@ -6719,7 +7618,8 @@ func (c *Client) UnmutePostings(ctx context.Context, params *UnmutePostingsParam
 }
 
 // MutePostingsWithBody executes the MutePostings operation.
-
+//
+// OAuth scope: `write`.
 func (c *Client) MutePostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6731,6 +7631,9 @@ func (c *Client) MutePostingsWithBody(ctx context.Context, contentType string, b
 	}, false, "MutePostings", reqEditors...)
 }
 
+// MutePostings executes the MutePostings operation.
+//
+// OAuth scope: `write`.
 func (c *Client) MutePostings(ctx context.Context, body MutePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMutePostingsRequest(c.Server, body)
@@ -6738,7 +7641,8 @@ func (c *Client) MutePostings(ctx context.Context, body MutePostingsJSONRequestB
 }
 
 // MarkPostingsSeenWithBody executes the MarkPostingsSeen operation.
-
+//
+// OAuth scope: `write`.
 func (c *Client) MarkPostingsSeenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6750,6 +7654,9 @@ func (c *Client) MarkPostingsSeenWithBody(ctx context.Context, contentType strin
 	}, false, "MarkPostingsSeen", reqEditors...)
 }
 
+// MarkPostingsSeen executes the MarkPostingsSeen operation.
+//
+// OAuth scope: `write`.
 func (c *Client) MarkPostingsSeen(ctx context.Context, body MarkPostingsSeenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMarkPostingsSeenRequest(c.Server, body)
@@ -6757,7 +7664,8 @@ func (c *Client) MarkPostingsSeen(ctx context.Context, body MarkPostingsSeenJSON
 }
 
 // MarkPostingsSpamWithBody executes the MarkPostingsSpam operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) MarkPostingsSpamWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6769,6 +7677,9 @@ func (c *Client) MarkPostingsSpamWithBody(ctx context.Context, contentType strin
 	}, false, "MarkPostingsSpam", reqEditors...)
 }
 
+// MarkPostingsSpam executes the MarkPostingsSpam operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) MarkPostingsSpam(ctx context.Context, body MarkPostingsSpamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMarkPostingsSpamRequest(c.Server, body)
@@ -6776,7 +7687,8 @@ func (c *Client) MarkPostingsSpam(ctx context.Context, body MarkPostingsSpamJSON
 }
 
 // TrashPostingsWithBody executes the TrashPostings operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) TrashPostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6788,6 +7700,9 @@ func (c *Client) TrashPostingsWithBody(ctx context.Context, contentType string, 
 	}, false, "TrashPostings", reqEditors...)
 }
 
+// TrashPostings executes the TrashPostings operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) TrashPostings(ctx context.Context, body TrashPostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewTrashPostingsRequest(c.Server, body)
@@ -6795,7 +7710,8 @@ func (c *Client) TrashPostings(ctx context.Context, body TrashPostingsJSONReques
 }
 
 // MarkPostingsUnseenWithBody executes the MarkPostingsUnseen operation.
-
+//
+// OAuth scope: `write`.
 func (c *Client) MarkPostingsUnseenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6807,6 +7723,9 @@ func (c *Client) MarkPostingsUnseenWithBody(ctx context.Context, contentType str
 	}, false, "MarkPostingsUnseen", reqEditors...)
 }
 
+// MarkPostingsUnseen executes the MarkPostingsUnseen operation.
+//
+// OAuth scope: `write`.
 func (c *Client) MarkPostingsUnseen(ctx context.Context, body MarkPostingsUnseenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMarkPostingsUnseenRequest(c.Server, body)
@@ -6814,7 +7733,8 @@ func (c *Client) MarkPostingsUnseen(ctx context.Context, body MarkPostingsUnseen
 }
 
 // GetBundleUnseenPostings is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetBundleUnseenPostings(ctx context.Context, postingId int64, params *GetBundleUnseenPostingsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetBundleUnseenPostingsRequest(c.Server, postingId, params)
@@ -6822,7 +7742,8 @@ func (c *Client) GetBundleUnseenPostings(ctx context.Context, postingId int64, p
 }
 
 // CreateDirectUploadWithBody executes the CreateDirectUpload operation.
-
+//
+// OAuth scope: `write`.
 func (c *Client) CreateDirectUploadWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6834,6 +7755,9 @@ func (c *Client) CreateDirectUploadWithBody(ctx context.Context, contentType str
 	}, false, "CreateDirectUpload", reqEditors...)
 }
 
+// CreateDirectUpload executes the CreateDirectUpload operation.
+//
+// OAuth scope: `write`.
 func (c *Client) CreateDirectUpload(ctx context.Context, body CreateDirectUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateDirectUploadRequest(c.Server, body)
@@ -6841,7 +7765,8 @@ func (c *Client) CreateDirectUpload(ctx context.Context, body CreateDirectUpload
 }
 
 // GetLaterbox is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetLaterbox(ctx context.Context, params *GetLaterboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetLaterboxRequest(c.Server, params)
@@ -6849,7 +7774,8 @@ func (c *Client) GetLaterbox(ctx context.Context, params *GetLaterboxParams, req
 }
 
 // CreateSudoSessionWithBody executes the CreateSudoSession operation.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) CreateSudoSessionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6861,6 +7787,9 @@ func (c *Client) CreateSudoSessionWithBody(ctx context.Context, contentType stri
 	}, false, "CreateSudoSession", reqEditors...)
 }
 
+// CreateSudoSession executes the CreateSudoSession operation.
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) CreateSudoSession(ctx context.Context, body CreateSudoSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateSudoSessionRequest(c.Server, body)
@@ -6868,7 +7797,8 @@ func (c *Client) CreateSudoSession(ctx context.Context, body CreateSudoSessionJS
 }
 
 // GetAsidebox is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetAsidebox(ctx context.Context, params *GetAsideboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetAsideboxRequest(c.Server, params)
@@ -6876,7 +7806,8 @@ func (c *Client) GetAsidebox(ctx context.Context, params *GetAsideboxParams, req
 }
 
 // CreateSnippetWithBody executes the CreateSnippet operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateSnippetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6888,6 +7819,9 @@ func (c *Client) CreateSnippetWithBody(ctx context.Context, contentType string, 
 	}, false, "CreateSnippet", reqEditors...)
 }
 
+// CreateSnippet executes the CreateSnippet operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateSnippet(ctx context.Context, body CreateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateSnippetRequest(c.Server, body)
@@ -6895,7 +7829,8 @@ func (c *Client) CreateSnippet(ctx context.Context, body CreateSnippetJSONReques
 }
 
 // ListSnippets is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListSnippets(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListSnippetsRequest(c.Server)
@@ -6903,7 +7838,8 @@ func (c *Client) ListSnippets(ctx context.Context, reqEditors ...RequestEditorFn
 }
 
 // DeleteSnippet is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteSnippet(ctx context.Context, snippetId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteSnippetRequest(c.Server, snippetId)
@@ -6911,7 +7847,8 @@ func (c *Client) DeleteSnippet(ctx context.Context, snippetId int64, reqEditors 
 }
 
 // UpdateSnippetWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateSnippetWithBody(ctx context.Context, snippetId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6923,6 +7860,9 @@ func (c *Client) UpdateSnippetWithBody(ctx context.Context, snippetId int64, con
 	}, true, "UpdateSnippet", reqEditors...)
 }
 
+// UpdateSnippet executes the UpdateSnippet operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateSnippet(ctx context.Context, snippetId int64, body UpdateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateSnippetRequest(c.Server, snippetId, body)
@@ -6930,7 +7870,8 @@ func (c *Client) UpdateSnippet(ctx context.Context, snippetId int64, body Update
 }
 
 // ListStickies is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListStickies(ctx context.Context, params *ListStickiesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListStickiesRequest(c.Server, params)
@@ -6938,7 +7879,8 @@ func (c *Client) ListStickies(ctx context.Context, params *ListStickiesParams, r
 }
 
 // CreateStickyWithBody executes the CreateSticky operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateStickyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6950,6 +7892,9 @@ func (c *Client) CreateStickyWithBody(ctx context.Context, contentType string, b
 	}, false, "CreateSticky", reqEditors...)
 }
 
+// CreateSticky executes the CreateSticky operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateSticky(ctx context.Context, body CreateStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateStickyRequest(c.Server, body)
@@ -6957,7 +7902,8 @@ func (c *Client) CreateSticky(ctx context.Context, body CreateStickyJSONRequestB
 }
 
 // MoveStickyWithBody executes the MoveSticky operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) MoveStickyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6969,6 +7915,9 @@ func (c *Client) MoveStickyWithBody(ctx context.Context, contentType string, bod
 	}, false, "MoveSticky", reqEditors...)
 }
 
+// MoveSticky executes the MoveSticky operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) MoveSticky(ctx context.Context, body MoveStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMoveStickyRequest(c.Server, body)
@@ -6976,7 +7925,8 @@ func (c *Client) MoveSticky(ctx context.Context, body MoveStickyJSONRequestBody,
 }
 
 // DeleteSticky is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteSticky(ctx context.Context, stickyId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteStickyRequest(c.Server, stickyId)
@@ -6984,7 +7934,8 @@ func (c *Client) DeleteSticky(ctx context.Context, stickyId int64, reqEditors ..
 }
 
 // UpdateStickyWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateStickyWithBody(ctx context.Context, stickyId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -6996,6 +7947,9 @@ func (c *Client) UpdateStickyWithBody(ctx context.Context, stickyId int64, conte
 	}, true, "UpdateSticky", reqEditors...)
 }
 
+// UpdateSticky executes the UpdateSticky operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateSticky(ctx context.Context, stickyId int64, body UpdateStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateStickyRequest(c.Server, stickyId, body)
@@ -7003,7 +7957,8 @@ func (c *Client) UpdateSticky(ctx context.Context, stickyId int64, body UpdateSt
 }
 
 // GetEverythingTopics is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetEverythingTopics(ctx context.Context, params *GetEverythingTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetEverythingTopicsRequest(c.Server, params)
@@ -7011,7 +7966,8 @@ func (c *Client) GetEverythingTopics(ctx context.Context, params *GetEverythingT
 }
 
 // GetTopicNettings is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetTopicNettings(ctx context.Context, params *GetTopicNettingsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetTopicNettingsRequest(c.Server, params)
@@ -7019,7 +7975,8 @@ func (c *Client) GetTopicNettings(ctx context.Context, params *GetTopicNettingsP
 }
 
 // GetSentTopics is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetSentTopics(ctx context.Context, params *GetSentTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetSentTopicsRequest(c.Server, params)
@@ -7027,7 +7984,8 @@ func (c *Client) GetSentTopics(ctx context.Context, params *GetSentTopicsParams,
 }
 
 // GetSpamTopics is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetSpamTopics(ctx context.Context, params *GetSpamTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetSpamTopicsRequest(c.Server, params)
@@ -7035,7 +7993,8 @@ func (c *Client) GetSpamTopics(ctx context.Context, params *GetSpamTopicsParams,
 }
 
 // EmptySpam is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) EmptySpam(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewEmptySpamRequest(c.Server)
@@ -7043,7 +8002,8 @@ func (c *Client) EmptySpam(ctx context.Context, reqEditors ...RequestEditorFn) (
 }
 
 // GetTrashTopics is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetTrashTopics(ctx context.Context, params *GetTrashTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetTrashTopicsRequest(c.Server, params)
@@ -7051,7 +8011,8 @@ func (c *Client) GetTrashTopics(ctx context.Context, params *GetTrashTopicsParam
 }
 
 // EmptyTrash is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) EmptyTrash(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewEmptyTrashRequest(c.Server)
@@ -7059,7 +8020,8 @@ func (c *Client) EmptyTrash(ctx context.Context, reqEditors ...RequestEditorFn) 
 }
 
 // GetTopic is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetTopic(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetTopicRequest(c.Server, topicId)
@@ -7067,7 +8029,8 @@ func (c *Client) GetTopic(ctx context.Context, topicId int64, reqEditors ...Requ
 }
 
 // RenameTopicWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) RenameTopicWithBody(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -7079,6 +8042,9 @@ func (c *Client) RenameTopicWithBody(ctx context.Context, topicId int64, content
 	}, true, "RenameTopic", reqEditors...)
 }
 
+// RenameTopic executes the RenameTopic operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) RenameTopic(ctx context.Context, topicId int64, body RenameTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewRenameTopicRequest(c.Server, topicId, body)
@@ -7086,7 +8052,8 @@ func (c *Client) RenameTopic(ctx context.Context, topicId int64, body RenameTopi
 }
 
 // DeleteTopicCollecting is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteTopicCollecting(ctx context.Context, topicId int64, params *DeleteTopicCollectingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteTopicCollectingRequest(c.Server, topicId, params)
@@ -7094,7 +8061,8 @@ func (c *Client) DeleteTopicCollecting(ctx context.Context, topicId int64, param
 }
 
 // CreateTopicCollecting is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateTopicCollecting(ctx context.Context, topicId int64, params *CreateTopicCollectingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateTopicCollectingRequest(c.Server, topicId, params)
@@ -7102,7 +8070,8 @@ func (c *Client) CreateTopicCollecting(ctx context.Context, topicId int64, param
 }
 
 // CreateTopicCommentWithBody executes the CreateTopicComment operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateTopicCommentWithBody(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -7114,6 +8083,9 @@ func (c *Client) CreateTopicCommentWithBody(ctx context.Context, topicId int64, 
 	}, false, "CreateTopicComment", reqEditors...)
 }
 
+// CreateTopicComment executes the CreateTopicComment operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateTopicComment(ctx context.Context, topicId int64, body CreateTopicCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateTopicCommentRequest(c.Server, topicId, body)
@@ -7121,7 +8093,8 @@ func (c *Client) CreateTopicComment(ctx context.Context, topicId int64, body Cre
 }
 
 // GetTopicCommentAudience is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetTopicCommentAudience(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetTopicCommentAudienceRequest(c.Server, topicId)
@@ -7129,7 +8102,8 @@ func (c *Client) GetTopicCommentAudience(ctx context.Context, topicId int64, req
 }
 
 // GetTopicEntries is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetTopicEntries(ctx context.Context, topicId int64, params *GetTopicEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetTopicEntriesRequest(c.Server, topicId, params)
@@ -7137,7 +8111,8 @@ func (c *Client) GetTopicEntries(ctx context.Context, topicId int64, params *Get
 }
 
 // MoveTopicWithBody executes the MoveTopic operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) MoveTopicWithBody(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -7149,6 +8124,9 @@ func (c *Client) MoveTopicWithBody(ctx context.Context, topicId int64, contentTy
 	}, false, "MoveTopic", reqEditors...)
 }
 
+// MoveTopic executes the MoveTopic operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) MoveTopic(ctx context.Context, topicId int64, body MoveTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMoveTopicRequest(c.Server, topicId, body)
@@ -7156,7 +8134,8 @@ func (c *Client) MoveTopic(ctx context.Context, topicId int64, body MoveTopicJSO
 }
 
 // GetTopicPublication is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `read`.
 func (c *Client) GetTopicPublication(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetTopicPublicationRequest(c.Server, topicId)
@@ -7164,7 +8143,8 @@ func (c *Client) GetTopicPublication(ctx context.Context, topicId int64, reqEdit
 }
 
 // DeleteSpamTopic is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteSpamTopic(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteSpamTopicRequest(c.Server, topicId)
@@ -7172,7 +8152,8 @@ func (c *Client) DeleteSpamTopic(ctx context.Context, topicId int64, reqEditors 
 }
 
 // RestoreTopic executes the RestoreTopic operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
 func (c *Client) RestoreTopic(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewRestoreTopicRequest(c.Server, topicId)
@@ -7180,7 +8161,8 @@ func (c *Client) RestoreTopic(ctx context.Context, topicId int64, reqEditors ...
 }
 
 // MarkTopicHam executes the MarkTopicHam operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) MarkTopicHam(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMarkTopicHamRequest(c.Server, topicId)
@@ -7188,7 +8170,8 @@ func (c *Client) MarkTopicHam(ctx context.Context, topicId int64, reqEditors ...
 }
 
 // TrashTopic is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) TrashTopic(ctx context.Context, topicId int64, params *TrashTopicParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewTrashTopicRequest(c.Server, topicId, params)
@@ -7196,7 +8179,8 @@ func (c *Client) TrashTopic(ctx context.Context, topicId int64, params *TrashTop
 }
 
 // UndoTopicSend executes the UndoTopicSend operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UndoTopicSend(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUndoTopicSendRequest(c.Server, topicId)
@@ -7204,7 +8188,8 @@ func (c *Client) UndoTopicSend(ctx context.Context, topicId int64, reqEditors ..
 }
 
 // ListTopicWorkflows is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListTopicWorkflows(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListTopicWorkflowsRequest(c.Server, topicId)
@@ -7212,7 +8197,8 @@ func (c *Client) ListTopicWorkflows(ctx context.Context, topicId int64, reqEdito
 }
 
 // DeleteWorkflowStaging is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteWorkflowStagingRequest(c.Server, topicId, workflowId)
@@ -7220,7 +8206,8 @@ func (c *Client) DeleteWorkflowStaging(ctx context.Context, topicId int64, workf
 }
 
 // MoveWorkflowStagingWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) MoveWorkflowStagingWithBody(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -7232,6 +8219,9 @@ func (c *Client) MoveWorkflowStagingWithBody(ctx context.Context, topicId int64,
 	}, true, "MoveWorkflowStaging", reqEditors...)
 }
 
+// MoveWorkflowStaging executes the MoveWorkflowStaging operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) MoveWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, body MoveWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMoveWorkflowStagingRequest(c.Server, topicId, workflowId, body)
@@ -7239,7 +8229,8 @@ func (c *Client) MoveWorkflowStaging(ctx context.Context, topicId int64, workflo
 }
 
 // CreateWorkflowStagingWithBody executes the CreateWorkflowStaging operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateWorkflowStagingWithBody(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -7251,6 +8242,9 @@ func (c *Client) CreateWorkflowStagingWithBody(ctx context.Context, topicId int6
 	}, false, "CreateWorkflowStaging", reqEditors...)
 }
 
+// CreateWorkflowStaging executes the CreateWorkflowStaging operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, body CreateWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateWorkflowStagingRequest(c.Server, topicId, workflowId, body)
@@ -7258,7 +8252,8 @@ func (c *Client) CreateWorkflowStaging(ctx context.Context, topicId int64, workf
 }
 
 // ListWorkflows is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListWorkflows(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListWorkflowsRequest(c.Server)
@@ -7266,7 +8261,8 @@ func (c *Client) ListWorkflows(ctx context.Context, reqEditors ...RequestEditorF
 }
 
 // CreateWorkflowWithBody executes the CreateWorkflow operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateWorkflowWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -7278,6 +8274,9 @@ func (c *Client) CreateWorkflowWithBody(ctx context.Context, contentType string,
 	}, false, "CreateWorkflow", reqEditors...)
 }
 
+// CreateWorkflow executes the CreateWorkflow operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateWorkflow(ctx context.Context, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateWorkflowRequest(c.Server, body)
@@ -7285,7 +8284,8 @@ func (c *Client) CreateWorkflow(ctx context.Context, body CreateWorkflowJSONRequ
 }
 
 // DeleteWorkflow is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteWorkflow(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteWorkflowRequest(c.Server, workflowId)
@@ -7293,7 +8293,8 @@ func (c *Client) DeleteWorkflow(ctx context.Context, workflowId int64, reqEditor
 }
 
 // GetWorkflow is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetWorkflow(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetWorkflowRequest(c.Server, workflowId)
@@ -7301,7 +8302,8 @@ func (c *Client) GetWorkflow(ctx context.Context, workflowId int64, reqEditors .
 }
 
 // UpdateWorkflowWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateWorkflowWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -7313,6 +8315,9 @@ func (c *Client) UpdateWorkflowWithBody(ctx context.Context, workflowId int64, c
 	}, true, "UpdateWorkflow", reqEditors...)
 }
 
+// UpdateWorkflow executes the UpdateWorkflow operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateWorkflow(ctx context.Context, workflowId int64, body UpdateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateWorkflowRequest(c.Server, workflowId, body)
@@ -7320,7 +8325,8 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowId int64, body Upda
 }
 
 // MoveWorkflowStageWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) MoveWorkflowStageWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -7332,6 +8338,9 @@ func (c *Client) MoveWorkflowStageWithBody(ctx context.Context, workflowId int64
 	}, true, "MoveWorkflowStage", reqEditors...)
 }
 
+// MoveWorkflowStage executes the MoveWorkflowStage operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) MoveWorkflowStage(ctx context.Context, workflowId int64, body MoveWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMoveWorkflowStageRequest(c.Server, workflowId, body)
@@ -7339,7 +8348,8 @@ func (c *Client) MoveWorkflowStage(ctx context.Context, workflowId int64, body M
 }
 
 // CreateWorkflowStageWithBody executes the CreateWorkflowStage operation.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateWorkflowStageWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -7351,6 +8361,9 @@ func (c *Client) CreateWorkflowStageWithBody(ctx context.Context, workflowId int
 	}, false, "CreateWorkflowStage", reqEditors...)
 }
 
+// CreateWorkflowStage executes the CreateWorkflowStage operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) CreateWorkflowStage(ctx context.Context, workflowId int64, body CreateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateWorkflowStageRequest(c.Server, workflowId, body)
@@ -7358,7 +8371,8 @@ func (c *Client) CreateWorkflowStage(ctx context.Context, workflowId int64, body
 }
 
 // DeleteWorkflowStage is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) DeleteWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteWorkflowStageRequest(c.Server, workflowId, stageId)
@@ -7366,7 +8380,8 @@ func (c *Client) DeleteWorkflowStage(ctx context.Context, workflowId int64, stag
 }
 
 // GetWorkflowStage is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetWorkflowStageRequest(c.Server, workflowId, stageId)
@@ -7374,7 +8389,8 @@ func (c *Client) GetWorkflowStage(ctx context.Context, workflowId int64, stageId
 }
 
 // UpdateWorkflowStageWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateWorkflowStageWithBody(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -7386,6 +8402,9 @@ func (c *Client) UpdateWorkflowStageWithBody(ctx context.Context, workflowId int
 	}, true, "UpdateWorkflowStage", reqEditors...)
 }
 
+// UpdateWorkflowStage executes the UpdateWorkflowStage operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) UpdateWorkflowStage(ctx context.Context, workflowId int64, stageId int64, body UpdateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateWorkflowStageRequest(c.Server, workflowId, stageId, body)
@@ -7393,7 +8412,8 @@ func (c *Client) UpdateWorkflowStage(ctx context.Context, workflowId int64, stag
 }
 
 // RepositionWorkflowStagingWithBody is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) RepositionWorkflowStagingWithBody(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -7405,6 +8425,9 @@ func (c *Client) RepositionWorkflowStagingWithBody(ctx context.Context, workflow
 	}, true, "RepositionWorkflowStaging", reqEditors...)
 }
 
+// RepositionWorkflowStaging executes the RepositionWorkflowStaging operation.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) RepositionWorkflowStaging(ctx context.Context, workflowId int64, stageId int64, body RepositionWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewRepositionWorkflowStagingRequest(c.Server, workflowId, stageId, body)
@@ -7412,7 +8435,8 @@ func (c *Client) RepositionWorkflowStaging(ctx context.Context, workflowId int64
 }
 
 // ClearWorkflowStage is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *Client) ClearWorkflowStage(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewClearWorkflowStageRequest(c.Server, workflowId, stageId)
@@ -7420,7 +8444,8 @@ func (c *Client) ClearWorkflowStage(ctx context.Context, workflowId int64, stage
 }
 
 // ListWorldLists is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) ListWorldLists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListWorldListsRequest(c.Server)
@@ -7428,7 +8453,8 @@ func (c *Client) ListWorldLists(ctx context.Context, reqEditors ...RequestEditor
 }
 
 // GetWorldList is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetWorldList(ctx context.Context, listId string, params *GetWorldListParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetWorldListRequest(c.Server, listId, params)
@@ -7436,7 +8462,8 @@ func (c *Client) GetWorldList(ctx context.Context, listId string, params *GetWor
 }
 
 // DeleteWorldPost is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) DeleteWorldPost(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteWorldPostRequest(c.Server, postToken)
@@ -7444,7 +8471,8 @@ func (c *Client) DeleteWorldPost(ctx context.Context, postToken string, reqEdito
 }
 
 // GetWorldPost is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetWorldPost(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetWorldPostRequest(c.Server, postToken)
@@ -7452,7 +8480,8 @@ func (c *Client) GetWorldPost(ctx context.Context, postToken string, reqEditors 
 }
 
 // UpdateWorldPostWithBody executes the UpdateWorldPost operation.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) UpdateWorldPostWithBody(ctx context.Context, postToken string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
@@ -7464,6 +8493,9 @@ func (c *Client) UpdateWorldPostWithBody(ctx context.Context, postToken string, 
 	}, false, "UpdateWorldPost", reqEditors...)
 }
 
+// UpdateWorldPost executes the UpdateWorldPost operation.
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) UpdateWorldPost(ctx context.Context, postToken string, body UpdateWorldPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateWorldPostRequest(c.Server, postToken, body)
@@ -7471,7 +8503,8 @@ func (c *Client) UpdateWorldPost(ctx context.Context, postToken string, body Upd
 }
 
 // GetWorldPostEdit is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) GetWorldPostEdit(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetWorldPostEditRequest(c.Server, postToken)
@@ -7479,7 +8512,8 @@ func (c *Client) GetWorldPostEdit(ctx context.Context, postToken string, reqEdit
 }
 
 // DeleteWorldPostPin is marked as idempotent and will be retried on transient failures.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) DeleteWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteWorldPostPinRequest(c.Server, postToken)
@@ -7487,7 +8521,8 @@ func (c *Client) DeleteWorldPostPin(ctx context.Context, postToken string, reqEd
 }
 
 // CreateWorldPostPin executes the CreateWorldPostPin operation.
-
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *Client) CreateWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateWorldPostPinRequest(c.Server, postToken)
@@ -17362,6 +18397,8 @@ type ClientWithResponsesInterface interface {
 	// made on. Account owner, in sudo; Queenbee is asked for the invoices.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetAccountBillingWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*GetAccountBillingResponse, error)
 
 	// CreateAccountCancellationWithResponse performs a POST /accounts/{accountId}/cancellation.json (the `CreateAccountCancellation` operationId) request.
@@ -17372,6 +18409,8 @@ type ClientWithResponsesInterface interface {
 	// urls.renewal. Never retried.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateAccountCancellationWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*CreateAccountCancellationResponse, error)
 
 	// GetCatchallWithResponse performs a GET /accounts/{accountId}/catchall.json (the `GetCatchall` operationId) request.
@@ -17381,6 +18420,8 @@ type ClientWithResponsesInterface interface {
 	// or that still has one on; anyone else is refused with a 403.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetCatchallWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*GetCatchallResponse, error)
 
 	// ToggleCatchallWithResponse performs a PATCH /accounts/{accountId}/catchall.json (the `ToggleCatchall` operationId) request.
@@ -17391,6 +18432,8 @@ type ClientWithResponsesInterface interface {
 	// turned back on; HEY deletes caught mail 90 days on.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	ToggleCatchallWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*ToggleCatchallResponse, error)
 
 	// DeleteExtenzionWithResponse performs a DELETE /accounts/{accountId}/domains/extenzions/{extenzionId} (the `DeleteExtenzion` operationId) request.
@@ -17399,6 +18442,8 @@ type ClientWithResponsesInterface interface {
 	// carries. Answers 204; forbidden when the caller cannot edit the extenzion.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteExtenzionWithResponse(ctx context.Context, accountId int64, extenzionId int64, reqEditors ...RequestEditorFn) (*DeleteExtenzionResponse, error)
 
 	// GetAccountInvoiceWithResponse performs a GET /accounts/{accountId}/invoices/{invoiceId} (the `GetAccountInvoice` operationId) request.
@@ -17407,6 +18452,8 @@ type ClientWithResponsesInterface interface {
 	// Account owner; no sudo.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetAccountInvoiceWithResponse(ctx context.Context, accountId int64, invoiceId int64, reqEditors ...RequestEditorFn) (*GetAccountInvoiceResponse, error)
 
 	// AdvancedSearchWithResponse performs a GET /advanced_search.json (the `AdvancedSearch` operationId) request.
@@ -17419,6 +18466,8 @@ type ClientWithResponsesInterface interface {
 	// The next page, if any, is a Link header.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	AdvancedSearchWithResponse(ctx context.Context, params *AdvancedSearchParams, reqEditors ...RequestEditorFn) (*AdvancedSearchResponse, error)
 
 	// GetAdvancedSearchFiltersWithResponse performs a GET /advanced_search_filters.json (the `GetAdvancedSearchFilters` operationId) request.
@@ -17426,6 +18475,8 @@ type ClientWithResponsesInterface interface {
 	// The advanced search refine form's options: boxes, date ranges, labels and attachment kinds.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetAdvancedSearchFiltersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAdvancedSearchFiltersResponse, error)
 
 	// ListAddressableContactsWithResponse performs a GET /autocompletable/contacts/addressable.json (the `ListAddressableContacts` operationId) request.
@@ -17444,6 +18495,8 @@ type ClientWithResponsesInterface interface {
 	// true) and a group with no members still get a row, with an empty `value`.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListAddressableContactsWithResponse(ctx context.Context, params *ListAddressableContactsParams, reqEditors ...RequestEditorFn) (*ListAddressableContactsResponse, error)
 
 	// ListBoxesWithResponse performs a GET /boxes.json (the `ListBoxes` operationId) request.
@@ -17451,6 +18504,8 @@ type ClientWithResponsesInterface interface {
 	// List all boxes.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	ListBoxesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListBoxesResponse, error)
 
 	// GetBoxWithResponse performs a GET /boxes/{boxId} (the `GetBox` operationId) request.
@@ -17458,6 +18513,8 @@ type ClientWithResponsesInterface interface {
 	// Get a specific box.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetBoxWithResponse(ctx context.Context, boxId int64, params *GetBoxParams, reqEditors ...RequestEditorFn) (*GetBoxResponse, error)
 
 	// CreateBoxDesignationWithBodyWithResponse performs a POST /boxes/{boxId}/designations.json (the `CreateBoxDesignation` operationId) request,
@@ -17466,12 +18523,16 @@ type ClientWithResponsesInterface interface {
 	// Designate a contact to a box, so everything they send lands there
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateBoxDesignationWithBodyWithResponse(ctx context.Context, boxId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBoxDesignationResponse, error)
 
 	// CreateBoxDesignationWithResponse performs a POST /boxes/{boxId}/designations.json (the `CreateBoxDesignation` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Designate a contact to a box, so everything they send lands there
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateBoxDesignationWithResponse(ctx context.Context, boxId int64, body CreateBoxDesignationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBoxDesignationResponse, error)
 
 	// DeleteBoxDesignationWithResponse performs a DELETE /boxes/{boxId}/designations/{designationId} (the `DeleteBoxDesignation` operationId) request.
@@ -17479,6 +18540,8 @@ type ClientWithResponsesInterface interface {
 	// Remove a designation from a box. The id is the designation's, not the contact's.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteBoxDesignationWithResponse(ctx context.Context, boxId int64, designationId int64, reqEditors ...RequestEditorFn) (*DeleteBoxDesignationResponse, error)
 
 	// ListBoxGroupsWithResponse performs a GET /boxes/{boxId}/groups.json (the `ListBoxGroups` operationId) request.
@@ -17486,6 +18549,8 @@ type ClientWithResponsesInterface interface {
 	// List the Set Aside groups in a box.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListBoxGroupsWithResponse(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*ListBoxGroupsResponse, error)
 
 	// CreateBoxGroupWithBodyWithResponse performs a POST /boxes/{boxId}/groups.json (the `CreateBoxGroup` operationId) request,
@@ -17496,6 +18561,8 @@ type ClientWithResponsesInterface interface {
 	// This endpoint does not split a comma-joined posting_ids string — send an array.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateBoxGroupWithBodyWithResponse(ctx context.Context, boxId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBoxGroupResponse, error)
 
 	// CreateBoxGroupWithResponse performs a POST /boxes/{boxId}/groups.json (the `CreateBoxGroup` operationId) request.
@@ -17504,6 +18571,8 @@ type ClientWithResponsesInterface interface {
 	// Create a Set Aside group out of a selection of postings.
 	//
 	// This endpoint does not split a comma-joined posting_ids string — send an array.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateBoxGroupWithResponse(ctx context.Context, boxId int64, body CreateBoxGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBoxGroupResponse, error)
 
 	// DeleteBoxGroupWithResponse performs a DELETE /boxes/{boxId}/groups/{groupId} (the `DeleteBoxGroup` operationId) request.
@@ -17511,6 +18580,8 @@ type ClientWithResponsesInterface interface {
 	// Break up a Set Aside group, moving its postings back to Previously Seen
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteBoxGroupWithResponse(ctx context.Context, boxId int64, groupId int64, reqEditors ...RequestEditorFn) (*DeleteBoxGroupResponse, error)
 
 	// GetBoxGroupWithResponse performs a GET /boxes/{boxId}/groups/{groupId} (the `GetBoxGroup` operationId) request.
@@ -17521,6 +18592,8 @@ type ClientWithResponsesInterface interface {
 	// next page in the Link header and the total in X-Total-Count.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetBoxGroupWithResponse(ctx context.Context, boxId int64, groupId int64, params *GetBoxGroupParams, reqEditors ...RequestEditorFn) (*GetBoxGroupResponse, error)
 
 	// MarkBoxSeenWithResponse performs a POST /boxes/{boxId}/observation.json (the `MarkBoxSeen` operationId) request.
@@ -17528,6 +18601,8 @@ type ClientWithResponsesInterface interface {
 	// Mark everything in a box as seen. The work is queued, so the effect is eventually consistent.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	MarkBoxSeenWithResponse(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*MarkBoxSeenResponse, error)
 
 	// GetBoxPostingChangesWithResponse performs a GET /boxes/{boxId}/postings/changes.json (the `GetBoxPostingChanges` operationId) request.
@@ -17543,6 +18618,8 @@ type ClientWithResponsesInterface interface {
 	// cursor on the last page.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetBoxPostingChangesWithResponse(ctx context.Context, boxId int64, params *GetBoxPostingChangesParams, reqEditors ...RequestEditorFn) (*GetBoxPostingChangesResponse, error)
 
 	// GetBubbleboxWithResponse performs a GET /bubble_up.json (the `GetBubblebox` operationId) request.
@@ -17550,6 +18627,8 @@ type ClientWithResponsesInterface interface {
 	// Get the Bubble Up box.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetBubbleboxWithResponse(ctx context.Context, params *GetBubbleboxParams, reqEditors ...RequestEditorFn) (*GetBubbleboxResponse, error)
 
 	// CreateBulkReplyWithBodyWithResponse performs a POST /bulk_replies.json (the `CreateBulkReply` operationId) request,
@@ -17559,6 +18638,8 @@ type ClientWithResponsesInterface interface {
 	// delivery is queued, and delayed while undo is still possible.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateBulkReplyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBulkReplyResponse, error)
 
 	// CreateBulkReplyWithResponse performs a POST /bulk_replies.json (the `CreateBulkReply` operationId) request.
@@ -17566,6 +18647,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Send one reply to every entry. Answers what was sent, not the replies themselves:
 	// delivery is queued, and delayed while undo is still possible.
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateBulkReplyWithResponse(ctx context.Context, body CreateBulkReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBulkReplyResponse, error)
 
 	// NewBulkReplyWithResponse performs a GET /bulk_replies/new.json (the `NewBulkReply` operationId) request.
@@ -17575,6 +18658,8 @@ type ClientWithResponsesInterface interface {
 	// are not the entries you send to — this resolves them.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	NewBulkReplyWithResponse(ctx context.Context, params *NewBulkReplyParams, reqEditors ...RequestEditorFn) (*NewBulkReplyResponse, error)
 
 	// ListCalendarDaysWithResponse performs a GET /calendar/days.json (the `ListCalendarDays` operationId) request.
@@ -17583,6 +18668,8 @@ type ClientWithResponsesInterface interface {
 	// rather than a page: read the next one by asking from the last day's date.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListCalendarDaysWithResponse(ctx context.Context, params *ListCalendarDaysParams, reqEditors ...RequestEditorFn) (*ListCalendarDaysResponse, error)
 
 	// GetCalendarDayWithResponse performs a GET /calendar/days/{day} (the `GetCalendarDay` operationId) request.
@@ -17590,6 +18677,8 @@ type ClientWithResponsesInterface interface {
 	// Get one day.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetCalendarDayWithResponse(ctx context.Context, day string, reqEditors ...RequestEditorFn) (*GetCalendarDayResponse, error)
 
 	// UncompleteHabitWithResponse performs a DELETE /calendar/days/{day}/habits/{habitId}/completions (the `UncompleteHabit` operationId) request.
@@ -17597,6 +18686,8 @@ type ClientWithResponsesInterface interface {
 	// Uncomplete a habit for a day.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UncompleteHabitWithResponse(ctx context.Context, day string, habitId int64, reqEditors ...RequestEditorFn) (*UncompleteHabitResponse, error)
 
 	// CompleteHabitWithResponse performs a POST /calendar/days/{day}/habits/{habitId}/completions (the `CompleteHabit` operationId) request.
@@ -17604,6 +18695,8 @@ type ClientWithResponsesInterface interface {
 	// Complete a habit for a day.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CompleteHabitWithResponse(ctx context.Context, day string, habitId int64, reqEditors ...RequestEditorFn) (*CompleteHabitResponse, error)
 
 	// GetJournalEntryWithResponse performs a GET /calendar/days/{day}/journal_entry (the `GetJournalEntry` operationId) request.
@@ -17611,6 +18704,8 @@ type ClientWithResponsesInterface interface {
 	// Get journal entry for a day.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetJournalEntryWithResponse(ctx context.Context, day string, reqEditors ...RequestEditorFn) (*GetJournalEntryResponse, error)
 
 	// UpdateJournalEntryWithBodyWithResponse performs a PATCH /calendar/days/{day}/journal_entry (the `UpdateJournalEntry` operationId) request,
@@ -17622,6 +18717,8 @@ type ClientWithResponsesInterface interface {
 	// journal wrapper rather than here.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateJournalEntryWithBodyWithResponse(ctx context.Context, day string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateJournalEntryResponse, error)
 
 	// UpdateJournalEntryWithResponse performs a PATCH /calendar/days/{day}/journal_entry (the `UpdateJournalEntry` operationId) request.
@@ -17631,6 +18728,8 @@ type ClientWithResponsesInterface interface {
 	// answers the entry as a recording. Empty content removes the entry instead, and HEY then
 	// answers 204 with no body — which is not this shape, so send that through the SDK's own
 	// journal wrapper rather than here.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateJournalEntryWithResponse(ctx context.Context, day string, body UpdateJournalEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateJournalEntryResponse, error)
 
 	// DeleteCalendarEventWithResponse performs a DELETE /calendar/events/{eventId} (the `DeleteCalendarEvent` operationId) request.
@@ -17638,6 +18737,8 @@ type ClientWithResponsesInterface interface {
 	// Delete a calendar event, cancelling it for every attendee. Answers 204.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
 	DeleteCalendarEventWithResponse(ctx context.Context, eventId int64, reqEditors ...RequestEditorFn) (*DeleteCalendarEventResponse, error)
 
 	// DeleteCalendarEventOccurrenceWithResponse performs a DELETE /calendar/events/{eventId}/occurrences/{occurrence} (the `DeleteCalendarEventOccurrence` operationId) request.
@@ -17648,6 +18749,8 @@ type ClientWithResponsesInterface interface {
 	// was its first day.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
 	DeleteCalendarEventOccurrenceWithResponse(ctx context.Context, eventId int64, occurrence string, params *DeleteCalendarEventOccurrenceParams, reqEditors ...RequestEditorFn) (*DeleteCalendarEventOccurrenceResponse, error)
 
 	// ReplyToCalendarEventWithBodyWithResponse performs a POST /calendar/events/{eventId}/outbound_replies.json (the `ReplyToCalendarEvent` operationId) request,
@@ -17674,6 +18777,8 @@ type ClientWithResponsesInterface interface {
 	// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `send` + `read`.
 	ReplyToCalendarEventWithBodyWithResponse(ctx context.Context, eventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyToCalendarEventResponse, error)
 
 	// ReplyToCalendarEventWithResponse performs a POST /calendar/events/{eventId}/outbound_replies.json (the `ReplyToCalendarEvent` operationId) request.
@@ -17698,6 +18803,8 @@ type ClientWithResponsesInterface interface {
 	// reads.
 	//
 	// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+	//
+	// OAuth scope: `send` + `read`.
 	ReplyToCalendarEventWithResponse(ctx context.Context, eventId int64, body ReplyToCalendarEventJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyToCalendarEventResponse, error)
 
 	// CreateHabitWithBodyWithResponse performs a POST /calendar/habits.json (the `CreateHabit` operationId) request,
@@ -17706,12 +18813,16 @@ type ClientWithResponsesInterface interface {
 	// Start a new habit. Answers the created habit as a recording.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateHabitWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateHabitResponse, error)
 
 	// CreateHabitWithResponse performs a POST /calendar/habits.json (the `CreateHabit` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Start a new habit. Answers the created habit as a recording.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateHabitWithResponse(ctx context.Context, body CreateHabitJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateHabitResponse, error)
 
 	// DeleteHabitWithResponse performs a DELETE /calendar/habits/{habitId} (the `DeleteHabit` operationId) request.
@@ -17719,6 +18830,8 @@ type ClientWithResponsesInterface interface {
 	// Delete a habit. habitId is the recording's id.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteHabitWithResponse(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*DeleteHabitResponse, error)
 
 	// UpdateHabitWithBodyWithResponse performs a PATCH /calendar/habits/{habitId} (the `UpdateHabit` operationId) request,
@@ -17727,12 +18840,16 @@ type ClientWithResponsesInterface interface {
 	// Edit a habit. habitId is the recording's id.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateHabitWithBodyWithResponse(ctx context.Context, habitId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateHabitResponse, error)
 
 	// UpdateHabitWithResponse performs a PATCH /calendar/habits/{habitId} (the `UpdateHabit` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Edit a habit. habitId is the recording's id.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateHabitWithResponse(ctx context.Context, habitId int64, body UpdateHabitJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateHabitResponse, error)
 
 	// ResumeHabitWithResponse performs a DELETE /calendar/habits/{habitId}/stop.json (the `ResumeHabit` operationId) request.
@@ -17740,6 +18857,8 @@ type ClientWithResponsesInterface interface {
 	// Resume a paused habit.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	ResumeHabitWithResponse(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*ResumeHabitResponse, error)
 
 	// StopHabitWithResponse performs a POST /calendar/habits/{habitId}/stop.json (the `StopHabit` operationId) request.
@@ -17747,6 +18866,8 @@ type ClientWithResponsesInterface interface {
 	// Pause a habit, so it stops appearing on the calendar
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	StopHabitWithResponse(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*StopHabitResponse, error)
 
 	// UpdateFirstWeekDayWithBodyWithResponse performs a PUT /calendar/identity/first_week_day (the `UpdateFirstWeekDay` operationId) request,
@@ -17757,6 +18878,8 @@ type ClientWithResponsesInterface interface {
 	// read the same identity preference.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateFirstWeekDayWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateFirstWeekDayResponse, error)
 
 	// UpdateFirstWeekDayWithResponse performs a PUT /calendar/identity/first_week_day (the `UpdateFirstWeekDay` operationId) request.
@@ -17765,6 +18888,8 @@ type ClientWithResponsesInterface interface {
 	// Set which day the identity's calendar weeks start on. Answers the stored
 	// preference. The write reaches every HEY client — web, mobile and this SDK
 	// read the same identity preference.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateFirstWeekDayWithResponse(ctx context.Context, body UpdateFirstWeekDayJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFirstWeekDayResponse, error)
 
 	// ListJournalEntriesWithResponse performs a GET /calendar/journal_entries (the `ListJournalEntries` operationId) request.
@@ -17773,6 +18898,8 @@ type ClientWithResponsesInterface interface {
 	// Pass q to search journal entry content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListJournalEntriesWithResponse(ctx context.Context, params *ListJournalEntriesParams, reqEditors ...RequestEditorFn) (*ListJournalEntriesResponse, error)
 
 	// GetOngoingTimeTrackWithResponse performs a GET /calendar/ongoing_time_track.json (the `GetOngoingTimeTrack` operationId) request.
@@ -17780,6 +18907,8 @@ type ClientWithResponsesInterface interface {
 	// Get the ongoing time track (404 = no active track; see ADR-004)
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetOngoingTimeTrackWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetOngoingTimeTrackResponse, error)
 
 	// StartTimeTrackWithResponse performs a POST /calendar/ongoing_time_track.json (the `StartTimeTrack` operationId) request.
@@ -17790,6 +18919,8 @@ type ClientWithResponsesInterface interface {
 	// which also stops the track.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	StartTimeTrackWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartTimeTrackResponse, error)
 
 	// ListTimeTracksWithResponse performs a GET /calendar/time_tracks.json (the `ListTimeTracks` operationId) request.
@@ -17807,6 +18938,8 @@ type ClientWithResponsesInterface interface {
 	// filter does not need ListTimeTrackCategories as well.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListTimeTracksWithResponse(ctx context.Context, params *ListTimeTracksParams, reqEditors ...RequestEditorFn) (*ListTimeTracksResponse, error)
 
 	// CreateTimeTrackWithBodyWithResponse performs a POST /calendar/time_tracks.json (the `CreateTimeTrack` operationId) request,
@@ -17817,6 +18950,8 @@ type ClientWithResponsesInterface interface {
 	// JSON callers send the fields flat; Rails wraps them into calendar_time_track itself.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateTimeTrackWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTimeTrackResponse, error)
 
 	// CreateTimeTrackWithResponse performs a POST /calendar/time_tracks.json (the `CreateTimeTrack` operationId) request.
@@ -17825,6 +18960,8 @@ type ClientWithResponsesInterface interface {
 	// Record a finished stretch of time.
 	//
 	// JSON callers send the fields flat; Rails wraps them into calendar_time_track itself.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateTimeTrackWithResponse(ctx context.Context, body CreateTimeTrackJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTimeTrackResponse, error)
 
 	// ListTimeTrackCategoriesWithResponse performs a GET /calendar/time_tracks/categories.json (the `ListTimeTrackCategories` operationId) request.
@@ -17832,6 +18969,8 @@ type ClientWithResponsesInterface interface {
 	// List the calendar's time track categories, alphabetically
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListTimeTrackCategoriesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListTimeTrackCategoriesResponse, error)
 
 	// DeleteTimeTrackWithResponse performs a DELETE /calendar/time_tracks/{timeTrackId} (the `DeleteTimeTrack` operationId) request.
@@ -17839,6 +18978,8 @@ type ClientWithResponsesInterface interface {
 	// Delete a time track. The id is the recording's.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteTimeTrackWithResponse(ctx context.Context, timeTrackId int64, reqEditors ...RequestEditorFn) (*DeleteTimeTrackResponse, error)
 
 	// UpdateTimeTrackWithBodyWithResponse performs a PUT /calendar/time_tracks/{timeTrackId} (the `UpdateTimeTrack` operationId) request,
@@ -17853,6 +18994,8 @@ type ClientWithResponsesInterface interface {
 	// alone. A starts_at or ends_at the server cannot parse is a 400, not a 422.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateTimeTrackWithBodyWithResponse(ctx context.Context, timeTrackId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateTimeTrackResponse, error)
 
 	// UpdateTimeTrackWithResponse performs a PUT /calendar/time_tracks/{timeTrackId} (the `UpdateTimeTrack` operationId) request.
@@ -17865,6 +19008,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Only the fields sent are written, so a partial update leaves the rest of the track
 	// alone. A starts_at or ends_at the server cannot parse is a 400, not a 422.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateTimeTrackWithResponse(ctx context.Context, timeTrackId int64, body UpdateTimeTrackJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTimeTrackResponse, error)
 
 	// CreateCalendarTodoWithBodyWithResponse performs a POST /calendar/todos.json (the `CreateCalendarTodo` operationId) request,
@@ -17873,12 +19018,16 @@ type ClientWithResponsesInterface interface {
 	// Create a calendar to-do.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	CreateCalendarTodoWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCalendarTodoResponse, error)
 
 	// CreateCalendarTodoWithResponse performs a POST /calendar/todos.json (the `CreateCalendarTodo` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Create a calendar to-do.
+	//
+	// OAuth scope: `write`.
 	CreateCalendarTodoWithResponse(ctx context.Context, body CreateCalendarTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCalendarTodoResponse, error)
 
 	// DeleteCalendarTodoWithResponse performs a DELETE /calendar/todos/{todoId} (the `DeleteCalendarTodo` operationId) request.
@@ -17886,6 +19035,8 @@ type ClientWithResponsesInterface interface {
 	// Delete a calendar to-do.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	DeleteCalendarTodoWithResponse(ctx context.Context, todoId int64, reqEditors ...RequestEditorFn) (*DeleteCalendarTodoResponse, error)
 
 	// UpdateCalendarTodoWithBodyWithResponse performs a PATCH /calendar/todos/{todoId} (the `UpdateCalendarTodo` operationId) request,
@@ -17896,6 +19047,8 @@ type ClientWithResponsesInterface interface {
 	// changes only what is sent.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	UpdateCalendarTodoWithBodyWithResponse(ctx context.Context, todoId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateCalendarTodoResponse, error)
 
 	// UpdateCalendarTodoWithResponse performs a PATCH /calendar/todos/{todoId} (the `UpdateCalendarTodo` operationId) request.
@@ -17904,6 +19057,8 @@ type ClientWithResponsesInterface interface {
 	// Edit a calendar to-do. todoId is the recording's id, and every field of the payload
 	// is optional: haystack's `wrap_parameters` accepts title, focused and starts_at, and
 	// changes only what is sent.
+	//
+	// OAuth scope: `write`.
 	UpdateCalendarTodoWithResponse(ctx context.Context, todoId int64, body UpdateCalendarTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateCalendarTodoResponse, error)
 
 	// UncompleteCalendarTodoWithResponse performs a DELETE /calendar/todos/{todoId}/completions (the `UncompleteCalendarTodo` operationId) request.
@@ -17911,6 +19066,8 @@ type ClientWithResponsesInterface interface {
 	// Uncomplete a calendar to-do.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	UncompleteCalendarTodoWithResponse(ctx context.Context, todoId int64, reqEditors ...RequestEditorFn) (*UncompleteCalendarTodoResponse, error)
 
 	// CompleteCalendarTodoWithResponse performs a POST /calendar/todos/{todoId}/completions (the `CompleteCalendarTodo` operationId) request.
@@ -17918,6 +19075,8 @@ type ClientWithResponsesInterface interface {
 	// Complete a calendar to-do.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	CompleteCalendarTodoWithResponse(ctx context.Context, todoId int64, reqEditors ...RequestEditorFn) (*CompleteCalendarTodoResponse, error)
 
 	// ListCalendarWeeksWithResponse performs a GET /calendar/weeks.json (the `ListCalendarWeeks` operationId) request.
@@ -17925,6 +19084,8 @@ type ClientWithResponsesInterface interface {
 	// List the weeks around a date — nine of them, centered on it.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListCalendarWeeksWithResponse(ctx context.Context, params *ListCalendarWeeksParams, reqEditors ...RequestEditorFn) (*ListCalendarWeeksResponse, error)
 
 	// GetCalendarWeekWithResponse performs a GET /calendar/weeks/{week} (the `GetCalendarWeek` operationId) request.
@@ -17932,6 +19093,8 @@ type ClientWithResponsesInterface interface {
 	// Get one week.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetCalendarWeekWithResponse(ctx context.Context, week string, reqEditors ...RequestEditorFn) (*GetCalendarWeekResponse, error)
 
 	// GetCalendarYearWithResponse performs a GET /calendar/years/{year} (the `GetCalendarYear` operationId) request.
@@ -17939,6 +19102,8 @@ type ClientWithResponsesInterface interface {
 	// Get one year as the grid it is drawn as.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetCalendarYearWithResponse(ctx context.Context, year string, reqEditors ...RequestEditorFn) (*GetCalendarYearResponse, error)
 
 	// ListCalendarsWithResponse performs a GET /calendars.json (the `ListCalendars` operationId) request.
@@ -17946,6 +19111,8 @@ type ClientWithResponsesInterface interface {
 	// List calendars.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	ListCalendarsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCalendarsResponse, error)
 
 	// GetCalendarRecordingsWithResponse performs a GET /calendars/{calendarId}/recordings (the `GetCalendarRecordings` operationId) request.
@@ -17953,6 +19120,8 @@ type ClientWithResponsesInterface interface {
 	// Get recordings for a calendar.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetCalendarRecordingsWithResponse(ctx context.Context, calendarId int64, params *GetCalendarRecordingsParams, reqEditors ...RequestEditorFn) (*GetCalendarRecordingsResponse, error)
 
 	// ToggleCalendarWithResponse performs a POST /calendars/{calendarId}/toggle (the `ToggleCalendar` operationId) request.
@@ -17962,6 +19131,8 @@ type ClientWithResponsesInterface interface {
 	// a client changes which calendars a day, week or year is drawn from.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	ToggleCalendarWithResponse(ctx context.Context, calendarId int64, reqEditors ...RequestEditorFn) (*ToggleCalendarResponse, error)
 
 	// GetClearancesWithResponse performs a GET /clearances.json (the `GetClearances` operationId) request.
@@ -17969,6 +19140,8 @@ type ClientWithResponsesInterface interface {
 	// Get The Screener — the pending count, and the senders waiting when asked for them
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetClearancesWithResponse(ctx context.Context, params *GetClearancesParams, reqEditors ...RequestEditorFn) (*GetClearancesResponse, error)
 
 	// BulkUpdateClearancesWithBodyWithResponse performs a PATCH /clearances/bulk.json (the `BulkUpdateClearances` operationId) request,
@@ -17977,12 +19150,16 @@ type ClientWithResponsesInterface interface {
 	// Screen several senders out at once. ids is a comma-separated list.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	BulkUpdateClearancesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BulkUpdateClearancesResponse, error)
 
 	// BulkUpdateClearancesWithResponse performs a PATCH /clearances/bulk.json (the `BulkUpdateClearances` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Screen several senders out at once. ids is a comma-separated list.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	BulkUpdateClearancesWithResponse(ctx context.Context, body BulkUpdateClearancesJSONRequestBody, reqEditors ...RequestEditorFn) (*BulkUpdateClearancesResponse, error)
 
 	// PuntClearancesWithResponse performs a POST /clearances/punt.json (the `PuntClearances` operationId) request.
@@ -17990,6 +19167,8 @@ type ClientWithResponsesInterface interface {
 	// Clear The Screener — every pending sender is punted and reexamined on their next email.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	PuntClearancesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PuntClearancesResponse, error)
 
 	// UpdateClearanceWithBodyWithResponse performs a PATCH /clearances/{clearanceId} (the `UpdateClearance` operationId) request,
@@ -18001,6 +19180,8 @@ type ClientWithResponsesInterface interface {
 	// spam marks what is already waiting as spam and trains the filter on it.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	UpdateClearanceWithBodyWithResponse(ctx context.Context, clearanceId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateClearanceResponse, error)
 
 	// UpdateClearanceWithResponse performs a PATCH /clearances/{clearanceId} (the `UpdateClearance` operationId) request.
@@ -18010,6 +19191,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// designation_box_id files everything they send into that box instead of the Imbox.
 	// spam marks what is already waiting as spam and trains the filter on it.
+	//
+	// OAuth scope: `write`.
 	UpdateClearanceWithResponse(ctx context.Context, clearanceId int64, body UpdateClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateClearanceResponse, error)
 
 	// CreateClipWithBodyWithResponse performs a POST /clips (the `CreateClip` operationId) request,
@@ -18021,6 +19204,8 @@ type ClientWithResponsesInterface interface {
 	// account page; this follows no redirect, so the 3xx is an error carrying its status.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateClipWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateClipResponse, error)
 
 	// CreateClipWithResponse performs a POST /clips (the `CreateClip` operationId) request.
@@ -18030,6 +19215,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// HEY's account guards answer a write for an account that needs attention with a 303 to an
 	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateClipWithResponse(ctx context.Context, body CreateClipJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateClipResponse, error)
 
 	// ListClipsWithResponse performs a GET /clips.json (the `ListClips` operationId) request.
@@ -18037,6 +19224,8 @@ type ClientWithResponsesInterface interface {
 	// List clips, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListClipsWithResponse(ctx context.Context, params *ListClipsParams, reqEditors ...RequestEditorFn) (*ListClipsResponse, error)
 
 	// DeleteClipWithResponse performs a DELETE /clips/{clipId} (the `DeleteClip` operationId) request.
@@ -18044,6 +19233,8 @@ type ClientWithResponsesInterface interface {
 	// Delete a clip. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteClipWithResponse(ctx context.Context, clipId int64, reqEditors ...RequestEditorFn) (*DeleteClipResponse, error)
 
 	// CreateCollectionWithBodyWithResponse performs a POST /collections (the `CreateCollection` operationId) request,
@@ -18056,6 +19247,8 @@ type ClientWithResponsesInterface interface {
 	// account page; this follows no redirect, so the 3xx is an error carrying its status.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateCollectionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCollectionResponse, error)
 
 	// CreateCollectionWithResponse performs a POST /collections (the `CreateCollection` operationId) request.
@@ -18066,6 +19259,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// HEY's account guards answer a write for an account that needs attention with a 303 to an
 	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateCollectionWithResponse(ctx context.Context, body CreateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCollectionResponse, error)
 
 	// ListCollectionsWithResponse performs a GET /collections.json (the `ListCollections` operationId) request.
@@ -18073,6 +19268,8 @@ type ClientWithResponsesInterface interface {
 	// List collections.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListCollectionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCollectionsResponse, error)
 
 	// DeleteCollectionWithResponse performs a DELETE /collections/{collectionId} (the `DeleteCollection` operationId) request.
@@ -18084,6 +19281,8 @@ type ClientWithResponsesInterface interface {
 	// no redirect and the 3xx is an error carrying its status.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteCollectionWithResponse(ctx context.Context, collectionId int64, reqEditors ...RequestEditorFn) (*DeleteCollectionResponse, error)
 
 	// GetCollectionWithResponse performs a GET /collections/{collectionId} (the `GetCollection` operationId) request.
@@ -18091,6 +19290,8 @@ type ClientWithResponsesInterface interface {
 	// Get a collection and one page of its active, accessible threads
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetCollectionWithResponse(ctx context.Context, collectionId int64, params *GetCollectionParams, reqEditors ...RequestEditorFn) (*GetCollectionResponse, error)
 
 	// UpdateCollectionWithBodyWithResponse performs a PATCH /collections/{collectionId} (the `UpdateCollection` operationId) request,
@@ -18099,12 +19300,16 @@ type ClientWithResponsesInterface interface {
 	// Rename a collection or change its summary.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateCollectionWithBodyWithResponse(ctx context.Context, collectionId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateCollectionResponse, error)
 
 	// UpdateCollectionWithResponse performs a PATCH /collections/{collectionId} (the `UpdateCollection` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Rename a collection or change its summary.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateCollectionWithResponse(ctx context.Context, collectionId int64, body UpdateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateCollectionResponse, error)
 
 	// ListContactsWithResponse performs a GET /contacts.json (the `ListContacts` operationId) request.
@@ -18112,6 +19317,8 @@ type ClientWithResponsesInterface interface {
 	// List contacts.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	ListContactsWithResponse(ctx context.Context, params *ListContactsParams, reqEditors ...RequestEditorFn) (*ListContactsResponse, error)
 
 	// CreateContactWithBodyWithResponse performs a POST /contacts.json (the `CreateContact` operationId) request,
@@ -18120,12 +19327,16 @@ type ClientWithResponsesInterface interface {
 	// Add a contact. Answers the contact that was created.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateContactWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateContactResponse, error)
 
 	// CreateContactWithResponse performs a POST /contacts.json (the `CreateContact` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Add a contact. Answers the contact that was created.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateContactWithResponse(ctx context.Context, body CreateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateContactResponse, error)
 
 	// HideContactWithResponse performs a DELETE /contacts/{contactId} (the `HideContact` operationId) request.
@@ -18133,6 +19344,8 @@ type ClientWithResponsesInterface interface {
 	// Hide a contact. Nothing is deleted — RevealContact brings them back.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	HideContactWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*HideContactResponse, error)
 
 	// GetContactWithResponse performs a GET /contacts/{contactId} (the `GetContact` operationId) request.
@@ -18140,6 +19353,8 @@ type ClientWithResponsesInterface interface {
 	// Get a contact, with a page of the threads they are on
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetContactWithResponse(ctx context.Context, contactId int64, params *GetContactParams, reqEditors ...RequestEditorFn) (*GetContactResponse, error)
 
 	// UpdateContactWithBodyWithResponse performs a PATCH /contacts/{contactId} (the `UpdateContact` operationId) request,
@@ -18150,6 +19365,8 @@ type ClientWithResponsesInterface interface {
 	// the one addressed — promoting an alias makes the alias primary.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactWithBodyWithResponse(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactResponse, error)
 
 	// UpdateContactWithResponse performs a PATCH /contacts/{contactId} (the `UpdateContact` operationId) request.
@@ -18158,6 +19375,8 @@ type ClientWithResponsesInterface interface {
 	// Edit a contact. HEY rewrites the whole contact, so send every field: a name,
 	// address or alias left out is cleared. Answers the contact, which is not always
 	// the one addressed — promoting an alias makes the alias primary.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactWithResponse(ctx context.Context, contactId int64, body UpdateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactResponse, error)
 
 	// UnbundleContactWithResponse performs a DELETE /contacts/{contactId}/bundle.json (the `UnbundleContact` operationId) request.
@@ -18165,6 +19384,8 @@ type ClientWithResponsesInterface interface {
 	// Stop bundling a contact's mail.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UnbundleContactWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*UnbundleContactResponse, error)
 
 	// BundleContactWithResponse performs a POST /contacts/{contactId}/bundle.json (the `BundleContact` operationId) request.
@@ -18172,6 +19393,8 @@ type ClientWithResponsesInterface interface {
 	// Bundle a contact so their mail arrives grouped.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	BundleContactWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*BundleContactResponse, error)
 
 	// UpdateContactClearanceWithBodyWithResponse performs a PATCH /contacts/{contactId}/clearance.json (the `UpdateContactClearance` operationId) request,
@@ -18180,12 +19403,16 @@ type ClientWithResponsesInterface interface {
 	// Screen a contact in or out. Status is "approved" or "denied".
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactClearanceWithBodyWithResponse(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactClearanceResponse, error)
 
 	// UpdateContactClearanceWithResponse performs a PATCH /contacts/{contactId}/clearance.json (the `UpdateContactClearance` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Screen a contact in or out. Status is "approved" or "denied".
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactClearanceWithResponse(ctx context.Context, contactId int64, body UpdateContactClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactClearanceResponse, error)
 
 	// DeleteContactNoteWithResponse performs a DELETE /contacts/{contactId}/note.json (the `DeleteContactNote` operationId) request.
@@ -18193,6 +19420,8 @@ type ClientWithResponsesInterface interface {
 	// Clear the private note on a contact.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteContactNoteWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*DeleteContactNoteResponse, error)
 
 	// GetContactNoteWithResponse performs a GET /contacts/{contactId}/note.json (the `GetContactNote` operationId) request.
@@ -18200,6 +19429,8 @@ type ClientWithResponsesInterface interface {
 	// Read the private note kept on a contact.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetContactNoteWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*GetContactNoteResponse, error)
 
 	// UpdateContactNoteWithBodyWithResponse performs a PATCH /contacts/{contactId}/note.json (the `UpdateContactNote` operationId) request,
@@ -18208,12 +19439,16 @@ type ClientWithResponsesInterface interface {
 	// Write the private note on a contact, replacing whatever was there
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactNoteWithBodyWithResponse(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactNoteResponse, error)
 
 	// UpdateContactNoteWithResponse performs a PATCH /contacts/{contactId}/note.json (the `UpdateContactNote` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Write the private note on a contact, replacing whatever was there
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactNoteWithResponse(ctx context.Context, contactId int64, body UpdateContactNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactNoteResponse, error)
 
 	// RevealContactWithResponse performs a POST /contacts/{contactId}/reveal.json (the `RevealContact` operationId) request.
@@ -18221,6 +19456,8 @@ type ClientWithResponsesInterface interface {
 	// Put a hidden contact back in the contact list.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	RevealContactWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*RevealContactResponse, error)
 
 	// DeleteContactAvatarWithResponse performs a DELETE /contacts/{contactId}/uploaded_avatar.json (the `DeleteContactAvatar` operationId) request.
@@ -18228,6 +19465,8 @@ type ClientWithResponsesInterface interface {
 	// Remove a contact's uploaded avatar and return to their default avatar.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteContactAvatarWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*DeleteContactAvatarResponse, error)
 
 	// UpdateContactAvatarWithBodyWithResponse performs a PUT /contacts/{contactId}/uploaded_avatar.json (the `UpdateContactAvatar` operationId) request,
@@ -18237,6 +19476,8 @@ type ClientWithResponsesInterface interface {
 	// CreateDirectUpload returns the signed blob ID this operation accepts.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactAvatarWithBodyWithResponse(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactAvatarResponse, error)
 
 	// UpdateContactAvatarWithResponse performs a PUT /contacts/{contactId}/uploaded_avatar.json (the `UpdateContactAvatar` operationId) request.
@@ -18244,6 +19485,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Set a contact's avatar to an already uploaded JPEG or PNG Active Storage blob.
 	// CreateDirectUpload returns the signed blob ID this operation accepts.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactAvatarWithResponse(ctx context.Context, contactId int64, body UpdateContactAvatarJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactAvatarResponse, error)
 
 	// UpdateContactUserWithBodyWithResponse performs a PUT /contacts/{contactId}/user (the `UpdateContactUser` operationId) request,
@@ -18253,6 +19496,8 @@ type ClientWithResponsesInterface interface {
 	// HEY answers 422 when it blocks the name change, and then changes nothing.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactUserWithBodyWithResponse(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactUserResponse, error)
 
 	// UpdateContactUserWithResponse performs a PUT /contacts/{contactId}/user (the `UpdateContactUser` operationId) request.
@@ -18260,6 +19505,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Change the name or name tag of a user in the caller's account. Returns no content.
 	// HEY answers 422 when it blocks the name change, and then changes nothing.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactUserWithResponse(ctx context.Context, contactId int64, body UpdateContactUserJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactUserResponse, error)
 
 	// GetContactUserWithResponse performs a GET /contacts/{contactId}/user.json (the `GetContactUser` operationId) request.
@@ -18267,6 +19514,8 @@ type ClientWithResponsesInterface interface {
 	// Get the name and name tag of a user in the caller's account, by the user's contact.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetContactUserWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*GetContactUserResponse, error)
 
 	// ListDraftsWithResponse performs a GET /entries/drafts.json (the `ListDrafts` operationId) request.
@@ -18274,6 +19523,8 @@ type ClientWithResponsesInterface interface {
 	// List draft messages.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	ListDraftsWithResponse(ctx context.Context, params *ListDraftsParams, reqEditors ...RequestEditorFn) (*ListDraftsResponse, error)
 
 	// DeleteAllDraftsWithResponse performs a DELETE /entries/drafts/all.json (the `DeleteAllDrafts` operationId) request.
@@ -18282,6 +19533,8 @@ type ClientWithResponsesInterface interface {
 	// Trashed drafts can be restored.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	DeleteAllDraftsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteAllDraftsResponse, error)
 
 	// DeleteDraftWithResponse performs a DELETE /entries/drafts/{entryId} (the `DeleteDraft` operationId) request.
@@ -18290,6 +19543,8 @@ type ClientWithResponsesInterface interface {
 	// as ListDrafts reports it.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	DeleteDraftWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*DeleteDraftResponse, error)
 
 	// NewEntryForwardWithResponse performs a GET /entries/{entryId}/forwards/new.json (the `NewEntryForward` operationId) request.
@@ -18298,6 +19553,8 @@ type ClientWithResponsesInterface interface {
 	// Send it with CreateMessage once the recipients are filled in.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	NewEntryForwardWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*NewEntryForwardResponse, error)
 
 	// CreateReplyWithBodyWithResponse performs a POST /entries/{entryId}/replies.json (the `CreateReply` operationId) request,
@@ -18320,6 +19577,8 @@ type ClientWithResponsesInterface interface {
 	// so this follows no redirect: a 3xx is an error carrying its status.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 	CreateReplyWithBodyWithResponse(ctx context.Context, entryId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateReplyResponse, error)
 
 	// CreateReplyWithResponse performs a POST /entries/{entryId}/replies.json (the `CreateReply` operationId) request.
@@ -18340,6 +19599,8 @@ type ClientWithResponsesInterface interface {
 	// is answered with a 303 to the thread with the draft expanded, or to the draft's editor:
 	// the draft stays in Drafts. Reading the page it points to would report that as a success,
 	// so this follows no redirect: a 3xx is an error carrying its status.
+	//
+	// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 	CreateReplyWithResponse(ctx context.Context, entryId int64, body CreateReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateReplyResponse, error)
 
 	// NewEntryReplyWithResponse performs a GET /entries/{entryId}/replies/new.json (the `NewEntryReply` operationId) request.
@@ -18349,6 +19610,8 @@ type ClientWithResponsesInterface interface {
 	// the To line and the acting user's own addresses, aliases and catch-alls excluded.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	NewEntryReplyWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*NewEntryReplyResponse, error)
 
 	// RestoreEntryWithResponse performs a PUT /entries/{entryId}/status/active.json (the `RestoreEntry` operationId) request.
@@ -18387,6 +19650,8 @@ type ClientWithResponsesInterface interface {
 	// redirect on the API's origin.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
 	RestoreEntryWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*RestoreEntryResponse, error)
 
 	// MarkEntrySpamWithResponse performs a PUT /entries/{entryId}/status/spam.json (the `MarkEntrySpam` operationId) request.
@@ -18411,6 +19676,8 @@ type ClientWithResponsesInterface interface {
 	// follows no redirect: a 3xx is an error carrying its status.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MarkEntrySpamWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*MarkEntrySpamResponse, error)
 
 	// GetFeedboxWithResponse performs a GET /feedbox.json (the `GetFeedbox` operationId) request.
@@ -18418,6 +19685,8 @@ type ClientWithResponsesInterface interface {
 	// Get The Feed.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetFeedboxWithResponse(ctx context.Context, params *GetFeedboxParams, reqEditors ...RequestEditorFn) (*GetFeedboxResponse, error)
 
 	// CreateFolderWithBodyWithResponse performs a POST /folders (the `CreateFolder` operationId) request,
@@ -18428,6 +19697,8 @@ type ClientWithResponsesInterface interface {
 	// return the label.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateFolderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error)
 
 	// CreateFolderWithResponse performs a POST /folders (the `CreateFolder` operationId) request.
@@ -18436,6 +19707,8 @@ type ClientWithResponsesInterface interface {
 	// Create a folder (label) on its own, with no postings filed in it. A name that's already a
 	// label answers that label (200) rather than making a second; a new one answers 201. Both
 	// return the label.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateFolderWithResponse(ctx context.Context, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error)
 
 	// GetFolderWithResponse performs a GET /folders/{folderId} (the `GetFolder` operationId) request.
@@ -18443,6 +19716,8 @@ type ClientWithResponsesInterface interface {
 	// Get a folder (label) and the postings filed in it.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetFolderWithResponse(ctx context.Context, folderId int64, params *GetFolderParams, reqEditors ...RequestEditorFn) (*GetFolderResponse, error)
 
 	// GetIdentityWithResponse performs a GET /identity.json (the `GetIdentity` operationId) request.
@@ -18450,6 +19725,8 @@ type ClientWithResponsesInterface interface {
 	// Get the current identity (authenticated user profile).
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`, or `write`, or `send`.
 	GetIdentityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetIdentityResponse, error)
 
 	// UpdateAutoTimeZoneWithBodyWithResponse performs a PUT /identity/auto_time_zone (the `UpdateAutoTimeZone` operationId) request,
@@ -18460,6 +19737,8 @@ type ClientWithResponsesInterface interface {
 	// serves the stored settings as `auto_time_zone` and `time_zone`.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateAutoTimeZoneWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAutoTimeZoneResponse, error)
 
 	// UpdateAutoTimeZoneWithResponse performs a PUT /identity/auto_time_zone (the `UpdateAutoTimeZone` operationId) request.
@@ -18468,6 +19747,8 @@ type ClientWithResponsesInterface interface {
 	// Turn automatic time zone on or off. With a time_zone, HEY stores that zone
 	// too; without one it keeps the current zone. Returns no content; GetIdentity
 	// serves the stored settings as `auto_time_zone` and `time_zone`.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateAutoTimeZoneWithResponse(ctx context.Context, body UpdateAutoTimeZoneJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAutoTimeZoneResponse, error)
 
 	// UpdateDefaultSenderWithBodyWithResponse performs a PUT /identity/default_sender (the `UpdateDefaultSender` operationId) request,
@@ -18479,6 +19760,8 @@ type ClientWithResponsesInterface interface {
 	// sender with `default: true`.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateDefaultSenderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateDefaultSenderResponse, error)
 
 	// UpdateDefaultSenderWithResponse performs a PUT /identity/default_sender (the `UpdateDefaultSender` operationId) request.
@@ -18488,6 +19771,8 @@ type ClientWithResponsesInterface interface {
 	// identity's senders (GetIdentity's `senders`); null sends from the address
 	// last used. Returns no content; GetIdentity marks the stored choice as the
 	// sender with `default: true`.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateDefaultSenderWithResponse(ctx context.Context, body UpdateDefaultSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDefaultSenderResponse, error)
 
 	// UpdateTimeFormatWithBodyWithResponse performs a PUT /identity/time_format (the `UpdateTimeFormat` operationId) request,
@@ -18498,6 +19783,8 @@ type ClientWithResponsesInterface interface {
 	// for the 24-hour clock, false for the 12-hour one.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateTimeFormatWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateTimeFormatResponse, error)
 
 	// UpdateTimeFormatWithResponse performs a PUT /identity/time_format (the `UpdateTimeFormat` operationId) request.
@@ -18506,6 +19793,8 @@ type ClientWithResponsesInterface interface {
 	// Set whether HEY renders times on a 12-hour or a 24-hour clock. Answers the
 	// stored preference. The parameter is the web toggle's, said honestly: true
 	// for the 24-hour clock, false for the 12-hour one.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateTimeFormatWithResponse(ctx context.Context, body UpdateTimeFormatJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTimeFormatResponse, error)
 
 	// UpdateUndoSendWithBodyWithResponse performs a PUT /identity/undo_send (the `UpdateUndoSend` operationId) request,
@@ -18516,6 +19805,8 @@ type ClientWithResponsesInterface interface {
 	// as `undo_send`.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateUndoSendWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateUndoSendResponse, error)
 
 	// UpdateUndoSendWithResponse performs a PUT /identity/undo_send (the `UpdateUndoSend` operationId) request.
@@ -18524,6 +19815,8 @@ type ClientWithResponsesInterface interface {
 	// Turn undo send on or off: with it on, HEY holds outgoing mail briefly so it
 	// can be taken back. Returns no content; GetIdentity serves the stored setting
 	// as `undo_send`.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateUndoSendWithResponse(ctx context.Context, body UpdateUndoSendJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateUndoSendResponse, error)
 
 	// GetImboxWithResponse performs a GET /imbox.json (the `GetImbox` operationId) request.
@@ -18531,6 +19824,8 @@ type ClientWithResponsesInterface interface {
 	// Get the Imbox.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetImboxWithResponse(ctx context.Context, params *GetImboxParams, reqEditors ...RequestEditorFn) (*GetImboxResponse, error)
 
 	// GetImboxSeenWithResponse performs a GET /imbox/seen.json (the `GetImboxSeen` operationId) request.
@@ -18538,6 +19833,8 @@ type ClientWithResponsesInterface interface {
 	// Get the Imbox's Previously Seen postings.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetImboxSeenWithResponse(ctx context.Context, params *GetImboxSeenParams, reqEditors ...RequestEditorFn) (*GetImboxSeenResponse, error)
 
 	// CreateMessageWithBodyWithResponse performs a POST /messages.json (the `CreateMessage` operationId) request,
@@ -18570,6 +19867,8 @@ type ClientWithResponsesInterface interface {
 	// forward sent here is answered as any other new message is.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 	CreateMessageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error)
 
 	// CreateMessageWithResponse performs a POST /messages.json (the `CreateMessage` operationId) request.
@@ -18600,6 +19899,8 @@ type ClientWithResponsesInterface interface {
 	// World's 303 included. The hand-written send conveniences tell the World post from the
 	// rest. A forward is a new message too: HEY's forward form posts to the same action, so a
 	// forward sent here is answered as any other new message is.
+	//
+	// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 	CreateMessageWithResponse(ctx context.Context, body CreateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error)
 
 	// DeleteMessageWithResponse performs a DELETE /messages/{messageId} (the `DeleteMessage` operationId) request.
@@ -18615,6 +19916,8 @@ type ClientWithResponsesInterface interface {
 	// Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteMessageWithResponse(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*DeleteMessageResponse, error)
 
 	// GetMessageWithResponse performs a GET /messages/{messageId} (the `GetMessage` operationId) request.
@@ -18622,6 +19925,8 @@ type ClientWithResponsesInterface interface {
 	// Get a message.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetMessageWithResponse(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*GetMessageResponse, error)
 
 	// UpdateMessageWithBodyWithResponse performs a PUT /messages/{messageId} (the `UpdateMessage` operationId) request,
@@ -18650,6 +19955,8 @@ type ClientWithResponsesInterface interface {
 	// message again. The client must not retry it.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 	UpdateMessageWithBodyWithResponse(ctx context.Context, messageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMessageResponse, error)
 
 	// UpdateMessageWithResponse performs a PUT /messages/{messageId} (the `UpdateMessage` operationId) request.
@@ -18676,6 +19983,8 @@ type ClientWithResponsesInterface interface {
 	// Not naturally idempotent despite the PUT: without the drafted status this request
 	// *delivers*, so a transparent retry after an ambiguous first attempt could send the
 	// message again. The client must not retry it.
+	//
+	// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 	UpdateMessageWithResponse(ctx context.Context, messageId int64, body UpdateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMessageResponse, error)
 
 	// GetMessageEditWithResponse performs a GET /messages/{messageId}/edit.json (the `GetMessageEdit` operationId) request.
@@ -18684,6 +19993,8 @@ type ClientWithResponsesInterface interface {
 	// composer would load them (GET /messages/{id}/edit).
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetMessageEditWithResponse(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*GetMessageEditResponse, error)
 
 	// ListContactGroupsWithResponse performs a GET /my/accounts/{accountId}/contact_groups.json (the `ListContactGroups` operationId) request.
@@ -18692,6 +20003,8 @@ type ClientWithResponsesInterface interface {
 	// its contacts; ListContactGroupContacts lists them.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	ListContactGroupsWithResponse(ctx context.Context, accountId int64, params *ListContactGroupsParams, reqEditors ...RequestEditorFn) (*ListContactGroupsResponse, error)
 
 	// CreateContactGroupWithBodyWithResponse performs a POST /my/accounts/{accountId}/contact_groups.json (the `CreateContactGroup` operationId) request,
@@ -18701,6 +20014,8 @@ type ClientWithResponsesInterface interface {
 	// contacts; HEY refuses more with a 422 and looks up none of them.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateContactGroupWithBodyWithResponse(ctx context.Context, accountId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateContactGroupResponse, error)
 
 	// CreateContactGroupWithResponse performs a POST /my/accounts/{accountId}/contact_groups.json (the `CreateContactGroup` operationId) request.
@@ -18708,6 +20023,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Add a contact group. Answers the group that was created. A group holds at most 1,000
 	// contacts; HEY refuses more with a 422 and looks up none of them.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateContactGroupWithResponse(ctx context.Context, accountId int64, body CreateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateContactGroupResponse, error)
 
 	// DeleteContactGroupWithResponse performs a DELETE /my/accounts/{accountId}/contact_groups/{contactGroupId} (the `DeleteContactGroup` operationId) request.
@@ -18715,6 +20032,8 @@ type ClientWithResponsesInterface interface {
 	// Delete a contact group. The group is gone for good; its contacts stay. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteContactGroupWithResponse(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*DeleteContactGroupResponse, error)
 
 	// GetContactGroupWithResponse performs a GET /my/accounts/{accountId}/contact_groups/{contactGroupId} (the `GetContactGroup` operationId) request.
@@ -18722,6 +20041,8 @@ type ClientWithResponsesInterface interface {
 	// Get one of the caller's contact groups.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetContactGroupWithResponse(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*GetContactGroupResponse, error)
 
 	// UpdateContactGroupWithBodyWithResponse performs a PUT /my/accounts/{accountId}/contact_groups/{contactGroupId} (the `UpdateContactGroup` operationId) request,
@@ -18731,6 +20052,8 @@ type ClientWithResponsesInterface interface {
 	// HEY refuses more with a 422 and changes nothing. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactGroupWithBodyWithResponse(ctx context.Context, accountId int64, contactGroupId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactGroupResponse, error)
 
 	// UpdateContactGroupWithResponse performs a PUT /my/accounts/{accountId}/contact_groups/{contactGroupId} (the `UpdateContactGroup` operationId) request.
@@ -18738,6 +20061,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
 	// HEY refuses more with a 422 and changes nothing. Returns no content.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateContactGroupWithResponse(ctx context.Context, accountId int64, contactGroupId int64, body UpdateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactGroupResponse, error)
 
 	// ListContactGroupContactsWithResponse performs a GET /my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json (the `ListContactGroupContacts` operationId) request.
@@ -18745,6 +20070,8 @@ type ClientWithResponsesInterface interface {
 	// List a contact group's contacts, in the order they were added.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	ListContactGroupContactsWithResponse(ctx context.Context, accountId int64, contactGroupId int64, params *ListContactGroupContactsParams, reqEditors ...RequestEditorFn) (*ListContactGroupContactsResponse, error)
 
 	// ListPublicationsWithResponse performs a GET /my/accounts/{accountId}/publications.json (the `ListPublications` operationId) request.
@@ -18752,6 +20079,8 @@ type ClientWithResponsesInterface interface {
 	// List the caller's threads shared with a public link in an account, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	ListPublicationsWithResponse(ctx context.Context, accountId int64, params *ListPublicationsParams, reqEditors ...RequestEditorFn) (*ListPublicationsResponse, error)
 
 	// DeletePublicationWithResponse performs a DELETE /my/accounts/{accountId}/publications/{publicationId} (the `DeletePublication` operationId) request.
@@ -18760,6 +20089,8 @@ type ClientWithResponsesInterface interface {
 	// the old one is gone for good. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeletePublicationWithResponse(ctx context.Context, accountId int64, publicationId int64, reqEditors ...RequestEditorFn) (*DeletePublicationResponse, error)
 
 	// ListRecyclablesWithResponse performs a GET /my/accounts/{accountId}/recyclables.json (the `ListRecyclables` operationId) request.
@@ -18768,6 +20099,8 @@ type ClientWithResponsesInterface interface {
 	// recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	ListRecyclablesWithResponse(ctx context.Context, accountId int64, params *ListRecyclablesParams, reqEditors ...RequestEditorFn) (*ListRecyclablesResponse, error)
 
 	// DeleteRecyclerWithResponse performs a DELETE /my/accounts/{accountId}/recyclables/{recyclableSgid} (the `DeleteRecycler` operationId) request.
@@ -18775,6 +20108,8 @@ type ClientWithResponsesInterface interface {
 	// Stop recycling a contact's or box's mail. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteRecyclerWithResponse(ctx context.Context, accountId int64, recyclableSgid string, reqEditors ...RequestEditorFn) (*DeleteRecyclerResponse, error)
 
 	// UpdateRecyclerWithBodyWithResponse performs a PUT /my/accounts/{accountId}/recyclables/{recyclableSgid} (the `UpdateRecycler` operationId) request,
@@ -18783,12 +20118,16 @@ type ClientWithResponsesInterface interface {
 	// Recycle a contact's or box's mail after a period. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateRecyclerWithBodyWithResponse(ctx context.Context, accountId int64, recyclableSgid string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRecyclerResponse, error)
 
 	// UpdateRecyclerWithResponse performs a PUT /my/accounts/{accountId}/recyclables/{recyclableSgid} (the `UpdateRecycler` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Recycle a contact's or box's mail after a period. Returns no content.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateRecyclerWithResponse(ctx context.Context, accountId int64, recyclableSgid string, body UpdateRecyclerJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRecyclerResponse, error)
 
 	// ListAutoRespondersWithResponse performs a GET /my/auto_responders.json (the `ListAutoResponders` operationId) request.
@@ -18796,6 +20135,8 @@ type ClientWithResponsesInterface interface {
 	// List the auto responder of every account the identity can reach, newest account first.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	ListAutoRespondersWithResponse(ctx context.Context, params *ListAutoRespondersParams, reqEditors ...RequestEditorFn) (*ListAutoRespondersResponse, error)
 
 	// GetMyClearancesWithResponse performs a GET /my/clearances.json (the `GetMyClearances` operationId) request.
@@ -18803,6 +20144,8 @@ type ClientWithResponsesInterface interface {
 	// The senders already screened in or out.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetMyClearancesWithResponse(ctx context.Context, params *GetMyClearancesParams, reqEditors ...RequestEditorFn) (*GetMyClearancesResponse, error)
 
 	// UpdateMyClearanceWithBodyWithResponse performs a PATCH /my/clearances/{clearanceId} (the `UpdateMyClearance` operationId) request,
@@ -18811,12 +20154,16 @@ type ClientWithResponsesInterface interface {
 	// Rescreen a sender who was already screened in or out.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateMyClearanceWithBodyWithResponse(ctx context.Context, clearanceId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMyClearanceResponse, error)
 
 	// UpdateMyClearanceWithResponse performs a PATCH /my/clearances/{clearanceId} (the `UpdateMyClearance` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Rescreen a sender who was already screened in or out.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateMyClearanceWithResponse(ctx context.Context, clearanceId int64, body UpdateMyClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMyClearanceResponse, error)
 
 	// ListInboundRedeliveriesWithResponse performs a GET /my/inbound_redeliveries.json (the `ListInboundRedeliveries` operationId) request.
@@ -18824,6 +20171,8 @@ type ClientWithResponsesInterface interface {
 	// List the senders whose mail HEY redelivers, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	ListInboundRedeliveriesWithResponse(ctx context.Context, params *ListInboundRedeliveriesParams, reqEditors ...RequestEditorFn) (*ListInboundRedeliveriesResponse, error)
 
 	// DeleteInboundRedeliveryWithResponse performs a DELETE /my/inbound_redeliveries/{inboundRedeliveryId} (the `DeleteInboundRedelivery` operationId) request.
@@ -18831,6 +20180,8 @@ type ClientWithResponsesInterface interface {
 	// Stop redelivering a sender's mail. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteInboundRedeliveryWithResponse(ctx context.Context, inboundRedeliveryId int64, reqEditors ...RequestEditorFn) (*DeleteInboundRedeliveryResponse, error)
 
 	// GetNavigationWithResponse performs a GET /my/navigation.json (the `GetNavigation` operationId) request.
@@ -18838,6 +20189,8 @@ type ClientWithResponsesInterface interface {
 	// Get navigation items.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetNavigationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNavigationResponse, error)
 
 	// ListNotificationBellsWithResponse performs a GET /my/notification_bells.json (the `ListNotificationBells` operationId) request.
@@ -18846,6 +20199,8 @@ type ClientWithResponsesInterface interface {
 	// then newest first, and whether the Imbox does. Every page carries the Imbox.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	ListNotificationBellsWithResponse(ctx context.Context, params *ListNotificationBellsParams, reqEditors ...RequestEditorFn) (*ListNotificationBellsResponse, error)
 
 	// DisableNotificationBellWithResponse performs a DELETE /my/notification_bells/{notifiableSgid} (the `DisableNotificationBell` operationId) request.
@@ -18853,6 +20208,8 @@ type ClientWithResponsesInterface interface {
 	// Stop push notifications for a thread, contact or box. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DisableNotificationBellWithResponse(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*DisableNotificationBellResponse, error)
 
 	// EnableNotificationBellWithResponse performs a PUT /my/notification_bells/{notifiableSgid} (the `EnableNotificationBell` operationId) request.
@@ -18860,6 +20217,8 @@ type ClientWithResponsesInterface interface {
 	// Get push notifications for a thread, contact or box. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	EnableNotificationBellWithResponse(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*EnableNotificationBellResponse, error)
 
 	// ToggleNotificationBellWithResponse performs a POST /my/notification_bells/{notifiableSgid}/toggle (the `ToggleNotificationBell` operationId) request.
@@ -18867,6 +20226,8 @@ type ClientWithResponsesInterface interface {
 	// Flip push notifications for a thread, contact or box. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	ToggleNotificationBellWithResponse(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*ToggleNotificationBellResponse, error)
 
 	// LeaveSpamCorpsWithResponse performs a DELETE /my/spam_spotter.json (the `LeaveSpamCorps` operationId) request.
@@ -18874,6 +20235,8 @@ type ClientWithResponsesInterface interface {
 	// Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	LeaveSpamCorpsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*LeaveSpamCorpsResponse, error)
 
 	// JoinSpamCorpsWithResponse performs a POST /my/spam_spotter.json (the `JoinSpamCorps` operationId) request.
@@ -18882,6 +20245,8 @@ type ClientWithResponsesInterface interface {
 	// serves membership as `spam_spotter`.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	JoinSpamCorpsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*JoinSpamCorpsResponse, error)
 
 	// UpdateAutoResponderWithBodyWithResponse performs a PUT /my/users/{userId}/auto_responder (the `UpdateAutoResponder` operationId) request,
@@ -18892,6 +20257,8 @@ type ClientWithResponsesInterface interface {
 	// mailbox, so the write is not sent again.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	UpdateAutoResponderWithBodyWithResponse(ctx context.Context, userId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAutoResponderResponse, error)
 
 	// UpdateAutoResponderWithResponse performs a PUT /my/users/{userId}/auto_responder (the `UpdateAutoResponder` operationId) request.
@@ -18900,6 +20267,8 @@ type ClientWithResponsesInterface interface {
 	// Change a user's auto responder. Only the fields sent change. Returns no content.
 	// While it is active HEY answers mail with it, which reaches people outside the
 	// mailbox, so the write is not sent again.
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	UpdateAutoResponderWithResponse(ctx context.Context, userId int64, body UpdateAutoResponderJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAutoResponderResponse, error)
 
 	// GetAutoResponderWithResponse performs a GET /my/users/{userId}/auto_responder.json (the `GetAutoResponder` operationId) request.
@@ -18907,6 +20276,8 @@ type ClientWithResponsesInterface interface {
 	// Get one user's auto responder.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetAutoResponderWithResponse(ctx context.Context, userId int64, reqEditors ...RequestEditorFn) (*GetAutoResponderResponse, error)
 
 	// RevokeTokenWithBodyWithResponse performs a DELETE /oauth/tokens.json (the `RevokeToken` operationId) request,
@@ -18921,6 +20292,8 @@ type ClientWithResponsesInterface interface {
 	// a payload: HEY reads its params from either, and every SDK's client sends one.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: none; HEY takes it without credentials.
 	RevokeTokenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RevokeTokenResponse, error)
 
 	// RevokeTokenWithResponse performs a DELETE /oauth/tokens.json (the `RevokeToken` operationId) request.
@@ -18933,6 +20306,8 @@ type ClientWithResponsesInterface interface {
 	// revoking it reached, and refuses one another client was handed (invalid_client, 401).
 	// The token goes in the body, never the query, where logs would keep it, so this DELETE has
 	// a payload: HEY reads its params from either, and every SDK's client sends one.
+	//
+	// OAuth scope: none; HEY takes it without credentials.
 	RevokeTokenWithResponse(ctx context.Context, body RevokeTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*RevokeTokenResponse, error)
 
 	// CreateTokenWithBodyWithResponse performs a POST /oauth/tokens.json (the `CreateToken` operationId) request,
@@ -18947,6 +20322,8 @@ type ClientWithResponsesInterface interface {
 	// grace, revokes the authorization it came from. Not sent again after a failure: a code is redeemed once.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: none; HEY takes it without credentials.
 	CreateTokenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTokenResponse, error)
 
 	// CreateTokenWithResponse performs a POST /oauth/tokens.json (the `CreateToken` operationId) request.
@@ -18959,6 +20336,8 @@ type ClientWithResponsesInterface interface {
 	// unchanged, unless HEY rotates the client's refresh tokens, when it is the next one and the
 	// one sent is spent. Keep whichever comes back: presenting a spent one again, past a short
 	// grace, revokes the authorization it came from. Not sent again after a failure: a code is redeemed once.
+	//
+	// OAuth scope: none; HEY takes it without credentials.
 	CreateTokenWithResponse(ctx context.Context, body CreateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTokenResponse, error)
 
 	// GetTrailboxWithResponse performs a GET /paper_trail.json (the `GetTrailbox` operationId) request.
@@ -18966,6 +20345,8 @@ type ClientWithResponsesInterface interface {
 	// Get the Paper Trail.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetTrailboxWithResponse(ctx context.Context, params *GetTrailboxParams, reqEditors ...RequestEditorFn) (*GetTrailboxResponse, error)
 
 	// RemovePostingsFromBoxGroupWithResponse performs a DELETE /postings/box_groups.json (the `RemovePostingsFromBoxGroup` operationId) request.
@@ -18973,6 +20354,8 @@ type ClientWithResponsesInterface interface {
 	// Remove a selection of postings from their Set Aside group.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	RemovePostingsFromBoxGroupWithResponse(ctx context.Context, params *RemovePostingsFromBoxGroupParams, reqEditors ...RequestEditorFn) (*RemovePostingsFromBoxGroupResponse, error)
 
 	// AddPostingsToBoxGroupWithBodyWithResponse performs a POST /postings/box_groups.json (the `AddPostingsToBoxGroup` operationId) request,
@@ -18981,12 +20364,16 @@ type ClientWithResponsesInterface interface {
 	// Add a selection of postings to a Set Aside group.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	AddPostingsToBoxGroupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddPostingsToBoxGroupResponse, error)
 
 	// AddPostingsToBoxGroupWithResponse performs a POST /postings/box_groups.json (the `AddPostingsToBoxGroup` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Add a selection of postings to a Set Aside group.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	AddPostingsToBoxGroupWithResponse(ctx context.Context, body AddPostingsToBoxGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*AddPostingsToBoxGroupResponse, error)
 
 	// CancelPostingsBubbleUpWithResponse performs a DELETE /postings/bubble_up.json (the `CancelPostingsBubbleUp` operationId) request.
@@ -18994,6 +20381,8 @@ type ClientWithResponsesInterface interface {
 	// Pop a selection of postings out of Bubble Up.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	CancelPostingsBubbleUpWithResponse(ctx context.Context, params *CancelPostingsBubbleUpParams, reqEditors ...RequestEditorFn) (*CancelPostingsBubbleUpResponse, error)
 
 	// SchedulePostingsBubbleUpWithBodyWithResponse performs a POST /postings/bubble_up.json (the `SchedulePostingsBubbleUp` operationId) request,
@@ -19009,6 +20398,8 @@ type ClientWithResponsesInterface interface {
 	// check both first. Responds 201 Created.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	SchedulePostingsBubbleUpWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SchedulePostingsBubbleUpResponse, error)
 
 	// SchedulePostingsBubbleUpWithResponse performs a POST /postings/bubble_up.json (the `SchedulePostingsBubbleUp` operationId) request.
@@ -19022,6 +20413,8 @@ type ClientWithResponsesInterface interface {
 	// day instead, and both hours are UTC over JSON. An unknown slot, or a custom slot
 	// without a date, is a server error rather than a validation response, so callers
 	// check both first. Responds 201 Created.
+	//
+	// OAuth scope: `write`.
 	SchedulePostingsBubbleUpWithResponse(ctx context.Context, body SchedulePostingsBubbleUpJSONRequestBody, reqEditors ...RequestEditorFn) (*SchedulePostingsBubbleUpResponse, error)
 
 	// BubbleUpPostingsNowWithBodyWithResponse performs a POST /postings/bulk_bubble_up_now.json (the `BubbleUpPostingsNow` operationId) request,
@@ -19030,12 +20423,16 @@ type ClientWithResponsesInterface interface {
 	// Bubble a selection of postings up right now.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	BubbleUpPostingsNowWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BubbleUpPostingsNowResponse, error)
 
 	// BubbleUpPostingsNowWithResponse performs a POST /postings/bulk_bubble_up_now.json (the `BubbleUpPostingsNow` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Bubble a selection of postings up right now.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	BubbleUpPostingsNowWithResponse(ctx context.Context, body BubbleUpPostingsNowJSONRequestBody, reqEditors ...RequestEditorFn) (*BubbleUpPostingsNowResponse, error)
 
 	// UnfilePostingsWithResponse performs a DELETE /postings/filings.json (the `UnfilePostings` operationId) request.
@@ -19043,6 +20440,8 @@ type ClientWithResponsesInterface interface {
 	// Remove a selection of postings from a folder, or from every folder when folder_id is omitted
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	UnfilePostingsWithResponse(ctx context.Context, params *UnfilePostingsParams, reqEditors ...RequestEditorFn) (*UnfilePostingsResponse, error)
 
 	// FilePostingsWithBodyWithResponse performs a POST /postings/filings.json (the `FilePostings` operationId) request,
@@ -19051,12 +20450,16 @@ type ClientWithResponsesInterface interface {
 	// File a selection of postings into an existing folder (label).
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	FilePostingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FilePostingsResponse, error)
 
 	// FilePostingsWithResponse performs a POST /postings/filings.json (the `FilePostings` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// File a selection of postings into an existing folder (label).
+	//
+	// OAuth scope: `write`.
 	FilePostingsWithResponse(ctx context.Context, body FilePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*FilePostingsResponse, error)
 
 	// CreateFolderForPostingsWithBodyWithResponse performs a POST /postings/folders.json (the `CreateFolderForPostings` operationId) request,
@@ -19065,12 +20468,16 @@ type ClientWithResponsesInterface interface {
 	// Create a folder (label) and file a selection of postings into it.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateFolderForPostingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFolderForPostingsResponse, error)
 
 	// CreateFolderForPostingsWithResponse performs a POST /postings/folders.json (the `CreateFolderForPostings` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Create a folder (label) and file a selection of postings into it.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateFolderForPostingsWithResponse(ctx context.Context, body CreateFolderForPostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFolderForPostingsResponse, error)
 
 	// MovePostingsWithBodyWithResponse performs a POST /postings/moves.json (the `MovePostings` operationId) request,
@@ -19082,6 +20489,8 @@ type ClientWithResponsesInterface interface {
 	// laterbox, trailbox). Responds 204 No Content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	MovePostingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MovePostingsResponse, error)
 
 	// MovePostingsWithResponse performs a POST /postings/moves.json (the `MovePostings` operationId) request.
@@ -19091,6 +20500,8 @@ type ClientWithResponsesInterface interface {
 	// Mirrors HEY's Postings::MovesController: `posting_ids` plus the target `box_id`
 	// (an ID from ListBoxes; the box `kind` field identifies imbox, feedbox, asidebox,
 	// laterbox, trailbox). Responds 204 No Content.
+	//
+	// OAuth scope: `write`.
 	MovePostingsWithResponse(ctx context.Context, body MovePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*MovePostingsResponse, error)
 
 	// UnmutePostingsWithResponse performs a DELETE /postings/mutings.json (the `UnmutePostings` operationId) request.
@@ -19100,6 +20511,8 @@ type ClientWithResponsesInterface interface {
 	// comma-separated query string because DELETE carries no body. Responds 201 Created.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	UnmutePostingsWithResponse(ctx context.Context, params *UnmutePostingsParams, reqEditors ...RequestEditorFn) (*UnmutePostingsResponse, error)
 
 	// MutePostingsWithBodyWithResponse performs a POST /postings/mutings.json (the `MutePostings` operationId) request,
@@ -19109,6 +20522,8 @@ type ClientWithResponsesInterface interface {
 	// Mirrors HEY's Postings::MutingsController#create. Responds 201 Created.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	MutePostingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MutePostingsResponse, error)
 
 	// MutePostingsWithResponse performs a POST /postings/mutings.json (the `MutePostings` operationId) request.
@@ -19116,6 +20531,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Mute postings (bulk) — stop notifications for their threads.
 	// Mirrors HEY's Postings::MutingsController#create. Responds 201 Created.
+	//
+	// OAuth scope: `write`.
 	MutePostingsWithResponse(ctx context.Context, body MutePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*MutePostingsResponse, error)
 
 	// MarkPostingsSeenWithBodyWithResponse performs a POST /postings/seen.json (the `MarkPostingsSeen` operationId) request,
@@ -19124,12 +20541,16 @@ type ClientWithResponsesInterface interface {
 	// Mark postings as seen.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	MarkPostingsSeenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkPostingsSeenResponse, error)
 
 	// MarkPostingsSeenWithResponse performs a POST /postings/seen.json (the `MarkPostingsSeen` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Mark postings as seen.
+	//
+	// OAuth scope: `write`.
 	MarkPostingsSeenWithResponse(ctx context.Context, body MarkPostingsSeenJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkPostingsSeenResponse, error)
 
 	// MarkPostingsSpamWithBodyWithResponse performs a POST /postings/spam.json (the `MarkPostingsSpam` operationId) request,
@@ -19141,6 +20562,8 @@ type ClientWithResponsesInterface interface {
 	// eventually consistent.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MarkPostingsSpamWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkPostingsSpamResponse, error)
 
 	// MarkPostingsSpamWithResponse performs a POST /postings/spam.json (the `MarkPostingsSpam` operationId) request.
@@ -19150,6 +20573,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Over ten postings the server hands the work to a background job, so the effect is
 	// eventually consistent.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MarkPostingsSpamWithResponse(ctx context.Context, body MarkPostingsSpamJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkPostingsSpamResponse, error)
 
 	// TrashPostingsWithBodyWithResponse performs a POST /postings/trash.json (the `TrashPostings` operationId) request,
@@ -19161,6 +20586,8 @@ type ClientWithResponsesInterface interface {
 	// Responds 204 No Content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	TrashPostingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TrashPostingsResponse, error)
 
 	// TrashPostingsWithResponse performs a POST /postings/trash.json (the `TrashPostings` operationId) request.
@@ -19170,6 +20597,8 @@ type ClientWithResponsesInterface interface {
 	// Mirrors HEY's Postings::TrashController. For JSON requests the server treats
 	// the removal decision as made (shared topics: your access is removed).
 	// Responds 204 No Content.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	TrashPostingsWithResponse(ctx context.Context, body TrashPostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*TrashPostingsResponse, error)
 
 	// MarkPostingsUnseenWithBodyWithResponse performs a POST /postings/unseen.json (the `MarkPostingsUnseen` operationId) request,
@@ -19178,12 +20607,16 @@ type ClientWithResponsesInterface interface {
 	// Mark postings as unseen.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	MarkPostingsUnseenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkPostingsUnseenResponse, error)
 
 	// MarkPostingsUnseenWithResponse performs a POST /postings/unseen.json (the `MarkPostingsUnseen` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Mark postings as unseen.
+	//
+	// OAuth scope: `write`.
 	MarkPostingsUnseenWithResponse(ctx context.Context, body MarkPostingsUnseenJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkPostingsUnseenResponse, error)
 
 	// GetBundleUnseenPostingsWithResponse performs a GET /postings/{postingId}/bundles/unseen.json (the `GetBundleUnseenPostings` operationId) request.
@@ -19194,6 +20627,8 @@ type ClientWithResponsesInterface interface {
 	// postings, newest first, paged by cursor like a box. The posting must be a bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetBundleUnseenPostingsWithResponse(ctx context.Context, postingId int64, params *GetBundleUnseenPostingsParams, reqEditors ...RequestEditorFn) (*GetBundleUnseenPostingsResponse, error)
 
 	// CreateDirectUploadWithBodyWithResponse performs a POST /rails/active_storage/direct_uploads.json (the `CreateDirectUpload` operationId) request,
@@ -19203,6 +20638,8 @@ type ClientWithResponsesInterface interface {
 	// The returned URL is self-authenticating and accepts the raw file bytes via PUT.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write`.
 	CreateDirectUploadWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDirectUploadResponse, error)
 
 	// CreateDirectUploadWithResponse performs a POST /rails/active_storage/direct_uploads.json (the `CreateDirectUpload` operationId) request.
@@ -19210,6 +20647,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Create an Active Storage direct upload for an outgoing attachment.
 	// The returned URL is self-authenticating and accepts the raw file bytes via PUT.
+	//
+	// OAuth scope: `write`.
 	CreateDirectUploadWithResponse(ctx context.Context, body CreateDirectUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDirectUploadResponse, error)
 
 	// GetLaterboxWithResponse performs a GET /reply_later.json (the `GetLaterbox` operationId) request.
@@ -19217,6 +20656,8 @@ type ClientWithResponsesInterface interface {
 	// Get the Reply Later box.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetLaterboxWithResponse(ctx context.Context, params *GetLaterboxParams, reqEditors ...RequestEditorFn) (*GetLaterboxResponse, error)
 
 	// CreateSudoSessionWithBodyWithResponse performs a POST /sessions/sudo.json (the `CreateSudoSession` operationId) request,
@@ -19229,6 +20670,8 @@ type ClientWithResponsesInterface interface {
 	// {"error": "rate_limited"}. Never retried: each try counts against the limit.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateSudoSessionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSudoSessionResponse, error)
 
 	// CreateSudoSessionWithResponse performs a POST /sessions/sudo.json (the `CreateSudoSession` operationId) request.
@@ -19239,6 +20682,8 @@ type ClientWithResponsesInterface interface {
 	// {"error": "invalid_password"}, a right one that has been breached a 422
 	// {"error": "password_change_required"} with no sudo, and too many tries a 429
 	// {"error": "rate_limited"}. Never retried: each try counts against the limit.
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateSudoSessionWithResponse(ctx context.Context, body CreateSudoSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSudoSessionResponse, error)
 
 	// GetAsideboxWithResponse performs a GET /set_aside.json (the `GetAsidebox` operationId) request.
@@ -19246,6 +20691,8 @@ type ClientWithResponsesInterface interface {
 	// Get the Set Aside box.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetAsideboxWithResponse(ctx context.Context, params *GetAsideboxParams, reqEditors ...RequestEditorFn) (*GetAsideboxResponse, error)
 
 	// CreateSnippetWithBodyWithResponse performs a POST /snippets (the `CreateSnippet` operationId) request,
@@ -19257,6 +20704,8 @@ type ClientWithResponsesInterface interface {
 	// account page; this follows no redirect, so the 3xx is an error carrying its status.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateSnippetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSnippetResponse, error)
 
 	// CreateSnippetWithResponse performs a POST /snippets (the `CreateSnippet` operationId) request.
@@ -19266,6 +20715,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// HEY's account guards answer a write for an account that needs attention with a 303 to an
 	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateSnippetWithResponse(ctx context.Context, body CreateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSnippetResponse, error)
 
 	// ListSnippetsWithResponse performs a GET /snippets.json (the `ListSnippets` operationId) request.
@@ -19273,6 +20724,8 @@ type ClientWithResponsesInterface interface {
 	// List snippets, alphabetically
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListSnippetsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSnippetsResponse, error)
 
 	// DeleteSnippetWithResponse performs a DELETE /snippets/{snippetId} (the `DeleteSnippet` operationId) request.
@@ -19280,6 +20733,8 @@ type ClientWithResponsesInterface interface {
 	// Delete a snippet. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteSnippetWithResponse(ctx context.Context, snippetId int64, reqEditors ...RequestEditorFn) (*DeleteSnippetResponse, error)
 
 	// UpdateSnippetWithBodyWithResponse performs a PATCH /snippets/{snippetId} (the `UpdateSnippet` operationId) request,
@@ -19288,12 +20743,16 @@ type ClientWithResponsesInterface interface {
 	// Rename a snippet or change its content. Fields left out are left alone. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateSnippetWithBodyWithResponse(ctx context.Context, snippetId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSnippetResponse, error)
 
 	// UpdateSnippetWithResponse performs a PATCH /snippets/{snippetId} (the `UpdateSnippet` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateSnippetWithResponse(ctx context.Context, snippetId int64, body UpdateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSnippetResponse, error)
 
 	// ListStickiesWithResponse performs a GET /stickies.json (the `ListStickies` operationId) request.
@@ -19301,6 +20760,8 @@ type ClientWithResponsesInterface interface {
 	// List stickies, newest position first
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListStickiesWithResponse(ctx context.Context, params *ListStickiesParams, reqEditors ...RequestEditorFn) (*ListStickiesResponse, error)
 
 	// CreateStickyWithBodyWithResponse performs a POST /stickies.json (the `CreateSticky` operationId) request,
@@ -19309,12 +20770,16 @@ type ClientWithResponsesInterface interface {
 	// Write a new sticky.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateStickyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateStickyResponse, error)
 
 	// CreateStickyWithResponse performs a POST /stickies.json (the `CreateSticky` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Write a new sticky.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateStickyWithResponse(ctx context.Context, body CreateStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateStickyResponse, error)
 
 	// MoveStickyWithBodyWithResponse performs a POST /stickies/moves.json (the `MoveSticky` operationId) request,
@@ -19323,12 +20788,16 @@ type ClientWithResponsesInterface interface {
 	// Reposition a sticky on the board.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveStickyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveStickyResponse, error)
 
 	// MoveStickyWithResponse performs a POST /stickies/moves.json (the `MoveSticky` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Reposition a sticky on the board.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveStickyWithResponse(ctx context.Context, body MoveStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveStickyResponse, error)
 
 	// DeleteStickyWithResponse performs a DELETE /stickies/{stickyId} (the `DeleteSticky` operationId) request.
@@ -19336,6 +20805,8 @@ type ClientWithResponsesInterface interface {
 	// Throw a sticky away.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteStickyWithResponse(ctx context.Context, stickyId int64, reqEditors ...RequestEditorFn) (*DeleteStickyResponse, error)
 
 	// UpdateStickyWithBodyWithResponse performs a PATCH /stickies/{stickyId} (the `UpdateSticky` operationId) request,
@@ -19344,12 +20815,16 @@ type ClientWithResponsesInterface interface {
 	// Edit a sticky.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateStickyWithBodyWithResponse(ctx context.Context, stickyId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateStickyResponse, error)
 
 	// UpdateStickyWithResponse performs a PATCH /stickies/{stickyId} (the `UpdateSticky` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Edit a sticky.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateStickyWithResponse(ctx context.Context, stickyId int64, body UpdateStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateStickyResponse, error)
 
 	// GetEverythingTopicsWithResponse performs a GET /topics/everything.json (the `GetEverythingTopics` operationId) request.
@@ -19357,6 +20832,8 @@ type ClientWithResponsesInterface interface {
 	// Get all topics (everything view).
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetEverythingTopicsWithResponse(ctx context.Context, params *GetEverythingTopicsParams, reqEditors ...RequestEditorFn) (*GetEverythingTopicsResponse, error)
 
 	// GetTopicNettingsWithResponse performs a GET /topics/nettings.json (the `GetTopicNettings` operationId) request.
@@ -19367,6 +20844,8 @@ type ClientWithResponsesInterface interface {
 	// passed back as `after`.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetTopicNettingsWithResponse(ctx context.Context, params *GetTopicNettingsParams, reqEditors ...RequestEditorFn) (*GetTopicNettingsResponse, error)
 
 	// GetSentTopicsWithResponse performs a GET /topics/sent.json (the `GetSentTopics` operationId) request.
@@ -19374,6 +20853,8 @@ type ClientWithResponsesInterface interface {
 	// Get sent topics.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetSentTopicsWithResponse(ctx context.Context, params *GetSentTopicsParams, reqEditors ...RequestEditorFn) (*GetSentTopicsResponse, error)
 
 	// GetSpamTopicsWithResponse performs a GET /topics/spam.json (the `GetSpamTopics` operationId) request.
@@ -19381,6 +20862,8 @@ type ClientWithResponsesInterface interface {
 	// Get spam topics.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetSpamTopicsWithResponse(ctx context.Context, params *GetSpamTopicsParams, reqEditors ...RequestEditorFn) (*GetSpamTopicsResponse, error)
 
 	// EmptySpamWithResponse performs a DELETE /topics/spam/all.json (the `EmptySpam` operationId) request.
@@ -19388,6 +20871,8 @@ type ClientWithResponsesInterface interface {
 	// Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	EmptySpamWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*EmptySpamResponse, error)
 
 	// GetTrashTopicsWithResponse performs a GET /topics/trash.json (the `GetTrashTopics` operationId) request.
@@ -19395,6 +20880,8 @@ type ClientWithResponsesInterface interface {
 	// Get trash topics.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetTrashTopicsWithResponse(ctx context.Context, params *GetTrashTopicsParams, reqEditors ...RequestEditorFn) (*GetTrashTopicsResponse, error)
 
 	// EmptyTrashWithResponse performs a DELETE /topics/trash/all.json (the `EmptyTrash` operationId) request.
@@ -19402,6 +20889,8 @@ type ClientWithResponsesInterface interface {
 	// Empty the trash. Runs synchronously, so it can take a while on a large mailbox.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	EmptyTrashWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*EmptyTrashResponse, error)
 
 	// GetTopicWithResponse performs a GET /topics/{topicId} (the `GetTopic` operationId) request.
@@ -19409,6 +20898,8 @@ type ClientWithResponsesInterface interface {
 	// Get a topic.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetTopicWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*GetTopicResponse, error)
 
 	// RenameTopicWithBodyWithResponse performs a PATCH /topics/{topicId} (the `RenameTopic` operationId) request,
@@ -19422,6 +20913,8 @@ type ClientWithResponsesInterface interface {
 	// is an error carrying its status.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	RenameTopicWithBodyWithResponse(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameTopicResponse, error)
 
 	// RenameTopicWithResponse performs a PATCH /topics/{topicId} (the `RenameTopic` operationId) request.
@@ -19433,6 +20926,8 @@ type ClientWithResponsesInterface interface {
 	// A topic merged into another is not renamed: HEY answers with a 303 to the topic it was
 	// merged into, whose page would read as a success, so this follows no redirect and the 3xx
 	// is an error carrying its status.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	RenameTopicWithResponse(ctx context.Context, topicId int64, body RenameTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameTopicResponse, error)
 
 	// DeleteTopicCollectingWithResponse performs a DELETE /topics/{topicId}/collecting (the `DeleteTopicCollecting` operationId) request.
@@ -19440,6 +20935,8 @@ type ClientWithResponsesInterface interface {
 	// Take a topic back out of a collection. A shadowed topic is left alone. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteTopicCollectingWithResponse(ctx context.Context, topicId int64, params *DeleteTopicCollectingParams, reqEditors ...RequestEditorFn) (*DeleteTopicCollectingResponse, error)
 
 	// CreateTopicCollectingWithResponse performs a POST /topics/{topicId}/collecting (the `CreateTopicCollecting` operationId) request.
@@ -19450,6 +20947,8 @@ type ClientWithResponsesInterface interface {
 	// account page; this follows no redirect, so the 3xx is an error carrying its status.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateTopicCollectingWithResponse(ctx context.Context, topicId int64, params *CreateTopicCollectingParams, reqEditors ...RequestEditorFn) (*CreateTopicCollectingResponse, error)
 
 	// CreateTopicCommentWithBodyWithResponse performs a POST /topics/{topicId}/comments.json (the `CreateTopicComment` operationId) request,
@@ -19465,6 +20964,8 @@ type ClientWithResponsesInterface interface {
 	// sending it. Blank content answers 422.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateTopicCommentWithBodyWithResponse(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTopicCommentResponse, error)
 
 	// CreateTopicCommentWithResponse performs a POST /topics/{topicId}/comments.json (the `CreateTopicComment` operationId) request.
@@ -19478,6 +20979,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// The content is HTML, as HEY's composer writes it, so escape plain text before
 	// sending it. Blank content answers 422.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateTopicCommentWithResponse(ctx context.Context, topicId int64, body CreateTopicCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTopicCommentResponse, error)
 
 	// GetTopicCommentAudienceWithResponse performs a GET /topics/{topicId}/comments/new.json (the `GetTopicCommentAudience` operationId) request.
@@ -19486,6 +20989,8 @@ type ClientWithResponsesInterface interface {
 	// nothing is written. The same answer CreateTopicComment gives with the note.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetTopicCommentAudienceWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*GetTopicCommentAudienceResponse, error)
 
 	// GetTopicEntriesWithResponse performs a GET /topics/{topicId}/entries (the `GetTopicEntries` operationId) request.
@@ -19493,6 +20998,8 @@ type ClientWithResponsesInterface interface {
 	// Get entries for a topic.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetTopicEntriesWithResponse(ctx context.Context, topicId int64, params *GetTopicEntriesParams, reqEditors ...RequestEditorFn) (*GetTopicEntriesResponse, error)
 
 	// MoveTopicWithBodyWithResponse performs a POST /topics/{topicId}/moves.json (the `MoveTopic` operationId) request,
@@ -19503,6 +21010,8 @@ type ClientWithResponsesInterface interface {
 	// Answers 204 without moving anything when the acting user has no posting for the topic.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveTopicWithBodyWithResponse(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveTopicResponse, error)
 
 	// MoveTopicWithResponse performs a POST /topics/{topicId}/moves.json (the `MoveTopic` operationId) request.
@@ -19511,6 +21020,8 @@ type ClientWithResponsesInterface interface {
 	// Move a topic to another box.
 	//
 	// Answers 204 without moving anything when the acting user has no posting for the topic.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveTopicWithResponse(ctx context.Context, topicId int64, body MoveTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveTopicResponse, error)
 
 	// GetTopicPublicationWithResponse performs a GET /topics/{topicId}/publication.json (the `GetTopicPublication` operationId) request.
@@ -19518,6 +21029,8 @@ type ClientWithResponsesInterface interface {
 	// Whether a thread is shared with a public link, and the link
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `read`.
 	GetTopicPublicationWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*GetTopicPublicationResponse, error)
 
 	// DeleteSpamTopicWithResponse performs a POST /topics/{topicId}/spam_deletion.json (the `DeleteSpamTopic` operationId) request.
@@ -19527,6 +21040,8 @@ type ClientWithResponsesInterface interface {
 	// client can delete exactly the threads the person saw in Spam and nothing that arrived later.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteSpamTopicWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*DeleteSpamTopicResponse, error)
 
 	// RestoreTopicWithResponse performs a PUT /topics/{topicId}/status/active.json (the `RestoreTopic` operationId) request.
@@ -19539,6 +21054,8 @@ type ClientWithResponsesInterface interface {
 	// failure, as no open-world write is.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
 	RestoreTopicWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*RestoreTopicResponse, error)
 
 	// MarkTopicHamWithResponse performs a PUT /topics/{topicId}/status/ham.json (the `MarkTopicHam` operationId) request.
@@ -19556,6 +21073,8 @@ type ClientWithResponsesInterface interface {
 	// approval.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MarkTopicHamWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*MarkTopicHamResponse, error)
 
 	// TrashTopicWithResponse performs a PUT /topics/{topicId}/status/trashed.json (the `TrashTopic` operationId) request.
@@ -19566,6 +21085,8 @@ type ClientWithResponsesInterface interface {
 	// so always pass it when trashing something that might be shared.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	TrashTopicWithResponse(ctx context.Context, topicId int64, params *TrashTopicParams, reqEditors ...RequestEditorFn) (*TrashTopicResponse, error)
 
 	// UndoTopicSendWithResponse performs a POST /topics/{topicId}/undo_send.json (the `UndoTopicSend` operationId) request.
@@ -19592,6 +21113,8 @@ type ClientWithResponsesInterface interface {
 	// Never sent again after a failure: a second undo calls back the next delayed entry.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UndoTopicSendWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*UndoTopicSendResponse, error)
 
 	// ListTopicWorkflowsWithResponse performs a GET /topics/{topicId}/workflows (the `ListTopicWorkflows` operationId) request.
@@ -19599,6 +21122,8 @@ type ClientWithResponsesInterface interface {
 	// The workflows a topic is on, most recently added first, each with the stage the topic is on.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListTopicWorkflowsWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*ListTopicWorkflowsResponse, error)
 
 	// DeleteWorkflowStagingWithResponse performs a DELETE /topics/{topicId}/workflows/{workflowId}/stagings (the `DeleteWorkflowStaging` operationId) request.
@@ -19606,6 +21131,8 @@ type ClientWithResponsesInterface interface {
 	// Take a topic off a workflow. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, reqEditors ...RequestEditorFn) (*DeleteWorkflowStagingResponse, error)
 
 	// MoveWorkflowStagingWithBodyWithResponse performs a PATCH /topics/{topicId}/workflows/{workflowId}/stagings (the `MoveWorkflowStaging` operationId) request,
@@ -19614,12 +21141,16 @@ type ClientWithResponsesInterface interface {
 	// Move a staged topic to a workflow stage.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveWorkflowStagingWithBodyWithResponse(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveWorkflowStagingResponse, error)
 
 	// MoveWorkflowStagingWithResponse performs a PATCH /topics/{topicId}/workflows/{workflowId}/stagings (the `MoveWorkflowStaging` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Move a staged topic to a workflow stage.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, body MoveWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveWorkflowStagingResponse, error)
 
 	// CreateWorkflowStagingWithBodyWithResponse performs a POST /topics/{topicId}/workflows/{workflowId}/stagings (the `CreateWorkflowStaging` operationId) request,
@@ -19629,6 +21160,8 @@ type ClientWithResponsesInterface interface {
 	// topic already in the workflow leaves it where it is.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateWorkflowStagingWithBodyWithResponse(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowStagingResponse, error)
 
 	// CreateWorkflowStagingWithResponse performs a POST /topics/{topicId}/workflows/{workflowId}/stagings (the `CreateWorkflowStaging` operationId) request.
@@ -19636,6 +21169,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
 	// topic already in the workflow leaves it where it is.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, body CreateWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowStagingResponse, error)
 
 	// ListWorkflowsWithResponse performs a GET /workflows (the `ListWorkflows` operationId) request.
@@ -19643,6 +21178,8 @@ type ClientWithResponsesInterface interface {
 	// The workflows on every account you can reach, alphabetically. Each carries its account_id.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListWorkflowsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWorkflowsResponse, error)
 
 	// CreateWorkflowWithBodyWithResponse performs a POST /workflows (the `CreateWorkflow` operationId) request,
@@ -19654,6 +21191,8 @@ type ClientWithResponsesInterface interface {
 	// account page; this follows no redirect, so the 3xx is an error carrying its status.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateWorkflowWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowResponse, error)
 
 	// CreateWorkflowWithResponse performs a POST /workflows (the `CreateWorkflow` operationId) request.
@@ -19663,6 +21202,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// HEY's account guards answer a write for an account that needs attention with a 303 to an
 	// account page; this follows no redirect, so the 3xx is an error carrying its status.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateWorkflowWithResponse(ctx context.Context, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowResponse, error)
 
 	// DeleteWorkflowWithResponse performs a DELETE /workflows/{workflowId} (the `DeleteWorkflow` operationId) request.
@@ -19670,6 +21211,8 @@ type ClientWithResponsesInterface interface {
 	// Delete a workflow and its stages. The threads on it are left alone. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteWorkflowWithResponse(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*DeleteWorkflowResponse, error)
 
 	// GetWorkflowWithResponse performs a GET /workflows/{workflowId} (the `GetWorkflow` operationId) request.
@@ -19677,6 +21220,8 @@ type ClientWithResponsesInterface interface {
 	// A workflow with its stages.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorkflowWithResponse(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*GetWorkflowResponse, error)
 
 	// UpdateWorkflowWithBodyWithResponse performs a PATCH /workflows/{workflowId} (the `UpdateWorkflow` operationId) request,
@@ -19685,12 +21230,16 @@ type ClientWithResponsesInterface interface {
 	// Rename a workflow. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateWorkflowWithBodyWithResponse(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowResponse, error)
 
 	// UpdateWorkflowWithResponse performs a PATCH /workflows/{workflowId} (the `UpdateWorkflow` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Rename a workflow. Returns no content.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateWorkflowWithResponse(ctx context.Context, workflowId int64, body UpdateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowResponse, error)
 
 	// MoveWorkflowStageWithBodyWithResponse performs a POST /workflows/{workflowId}/stage_moves (the `MoveWorkflowStage` operationId) request,
@@ -19699,12 +21248,16 @@ type ClientWithResponsesInterface interface {
 	// Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveWorkflowStageWithBodyWithResponse(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveWorkflowStageResponse, error)
 
 	// MoveWorkflowStageWithResponse performs a POST /workflows/{workflowId}/stage_moves (the `MoveWorkflowStage` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	MoveWorkflowStageWithResponse(ctx context.Context, workflowId int64, body MoveWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveWorkflowStageResponse, error)
 
 	// CreateWorkflowStageWithBodyWithResponse performs a POST /workflows/{workflowId}/stages (the `CreateWorkflowStage` operationId) request,
@@ -19713,12 +21266,16 @@ type ClientWithResponsesInterface interface {
 	// Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateWorkflowStageWithBodyWithResponse(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowStageResponse, error)
 
 	// CreateWorkflowStageWithResponse performs a POST /workflows/{workflowId}/stages (the `CreateWorkflowStage` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	CreateWorkflowStageWithResponse(ctx context.Context, workflowId int64, body CreateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowStageResponse, error)
 
 	// DeleteWorkflowStageWithResponse performs a DELETE /workflows/{workflowId}/stages/{stageId} (the `DeleteWorkflowStage` operationId) request.
@@ -19726,6 +21283,8 @@ type ClientWithResponsesInterface interface {
 	// Delete a workflow stage. The threads on it leave the workflow. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	DeleteWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*DeleteWorkflowStageResponse, error)
 
 	// GetWorkflowStageWithResponse performs a GET /workflows/{workflowId}/stages/{stageId} (the `GetWorkflowStage` operationId) request.
@@ -19733,6 +21292,8 @@ type ClientWithResponsesInterface interface {
 	// A workflow stage and the threads on it, in the order the stage shows them.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*GetWorkflowStageResponse, error)
 
 	// UpdateWorkflowStageWithBodyWithResponse performs a PATCH /workflows/{workflowId}/stages/{stageId} (the `UpdateWorkflowStage` operationId) request,
@@ -19741,12 +21302,16 @@ type ClientWithResponsesInterface interface {
 	// Rename a workflow stage. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateWorkflowStageWithBodyWithResponse(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowStageResponse, error)
 
 	// UpdateWorkflowStageWithResponse performs a PATCH /workflows/{workflowId}/stages/{stageId} (the `UpdateWorkflowStage` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Rename a workflow stage. Returns no content.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	UpdateWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, body UpdateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowStageResponse, error)
 
 	// RepositionWorkflowStagingWithBodyWithResponse performs a POST /workflows/{workflowId}/stages/{stageId}/staging_moves (the `RepositionWorkflowStaging` operationId) request,
@@ -19756,6 +21321,8 @@ type ClientWithResponsesInterface interface {
 	// of the workflow's stages. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	RepositionWorkflowStagingWithBodyWithResponse(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RepositionWorkflowStagingResponse, error)
 
 	// RepositionWorkflowStagingWithResponse performs a POST /workflows/{workflowId}/stages/{stageId}/staging_moves (the `RepositionWorkflowStaging` operationId) request.
@@ -19763,6 +21330,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Move a staged topic to a position on a stage, counting from 0. The stage may be another
 	// of the workflow's stages. Returns no content.
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	RepositionWorkflowStagingWithResponse(ctx context.Context, workflowId int64, stageId int64, body RepositionWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*RepositionWorkflowStagingResponse, error)
 
 	// ClearWorkflowStageWithResponse performs a DELETE /workflows/{workflowId}/stages/{stageId}/stagings/destroy_all (the `ClearWorkflowStage` operationId) request.
@@ -19771,6 +21340,8 @@ type ClientWithResponsesInterface interface {
 	// Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 	ClearWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*ClearWorkflowStageResponse, error)
 
 	// ListWorldListsWithResponse performs a GET /world/lists.json (the `ListWorldLists` operationId) request.
@@ -19778,6 +21349,8 @@ type ClientWithResponsesInterface interface {
 	// The person's HEY World lists, each with how many posts and confirmed subscribers it has.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	ListWorldListsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWorldListsResponse, error)
 
 	// GetWorldListWithResponse performs a GET /world/lists/{listId} (the `GetWorldList` operationId) request.
@@ -19787,6 +21360,8 @@ type ClientWithResponsesInterface interface {
 	// comes from the Accept header, and the next page from the Link header.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorldListWithResponse(ctx context.Context, listId string, params *GetWorldListParams, reqEditors ...RequestEditorFn) (*GetWorldListResponse, error)
 
 	// DeleteWorldPostWithResponse performs a DELETE /world/posts/{postToken} (the `DeleteWorldPost` operationId) request.
@@ -19794,6 +21369,8 @@ type ClientWithResponsesInterface interface {
 	// Delete a post from HEY World. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteWorldPostWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*DeleteWorldPostResponse, error)
 
 	// GetWorldPostWithResponse performs a GET /world/posts/{postToken} (the `GetWorldPost` operationId) request.
@@ -19801,6 +21378,8 @@ type ClientWithResponsesInterface interface {
 	// A post of the person's, with its content as HEY World shows it.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorldPostWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*GetWorldPostResponse, error)
 
 	// UpdateWorldPostWithBodyWithResponse performs a PATCH /world/posts/{postToken} (the `UpdateWorldPost` operationId) request,
@@ -19810,6 +21389,8 @@ type ClientWithResponsesInterface interface {
 	// minute. A refusal is a 422 with the reasons by field.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	UpdateWorldPostWithBodyWithResponse(ctx context.Context, postToken string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorldPostResponse, error)
 
 	// UpdateWorldPostWithResponse performs a PATCH /world/posts/{postToken} (the `UpdateWorldPost` operationId) request.
@@ -19817,6 +21398,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Change a post's subject or content and read it back. HEY World shows the change within a
 	// minute. A refusal is a 422 with the reasons by field.
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	UpdateWorldPostWithResponse(ctx context.Context, postToken string, body UpdateWorldPostJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorldPostResponse, error)
 
 	// GetWorldPostEditWithResponse performs a GET /world/posts/{postToken}/edit.json (the `GetWorldPostEdit` operationId) request.
@@ -19824,6 +21407,8 @@ type ClientWithResponsesInterface interface {
 	// A post's subject and content as its editor takes them, for UpdateWorldPost.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	GetWorldPostEditWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*GetWorldPostEditResponse, error)
 
 	// DeleteWorldPostPinWithResponse performs a DELETE /world/posts/{postToken}/pins.json (the `DeleteWorldPostPin` operationId) request.
@@ -19831,6 +21416,8 @@ type ClientWithResponsesInterface interface {
 	// Unpin a post on HEY World. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	DeleteWorldPostPinWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*DeleteWorldPostPinResponse, error)
 
 	// CreateWorldPostPinWithResponse performs a POST /world/posts/{postToken}/pins.json (the `CreateWorldPostPin` operationId) request.
@@ -19838,6 +21425,8 @@ type ClientWithResponsesInterface interface {
 	// Pin a post to the top of its list on HEY World. Returns no content.
 	//
 	// Returns a wrapper object for the known response body format(s).
+	//
+	// OAuth scope: `full` (HEY's own apps only).
 	CreateWorldPostPinWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*CreateWorldPostPinResponse, error)
 }
 
@@ -33814,6 +35403,8 @@ func (r CreateWorldPostPinResponse) ContentType() string {
 // made on. Account owner, in sudo; Queenbee is asked for the invoices.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetAccountBillingWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*GetAccountBillingResponse, error) {
 	rsp, err := c.GetAccountBilling(ctx, accountId, reqEditors...)
 	if err != nil {
@@ -33830,6 +35421,8 @@ func (c *ClientWithResponses) GetAccountBillingWithResponse(ctx context.Context,
 // urls.renewal. Never retried.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) CreateAccountCancellationWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*CreateAccountCancellationResponse, error) {
 	rsp, err := c.CreateAccountCancellation(ctx, accountId, reqEditors...)
 	if err != nil {
@@ -33845,6 +35438,8 @@ func (c *ClientWithResponses) CreateAccountCancellationWithResponse(ctx context.
 // or that still has one on; anyone else is refused with a 403.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetCatchallWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*GetCatchallResponse, error) {
 	rsp, err := c.GetCatchall(ctx, accountId, reqEditors...)
 	if err != nil {
@@ -33861,6 +35456,8 @@ func (c *ClientWithResponses) GetCatchallWithResponse(ctx context.Context, accou
 // turned back on; HEY deletes caught mail 90 days on.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) ToggleCatchallWithResponse(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*ToggleCatchallResponse, error) {
 	rsp, err := c.ToggleCatchall(ctx, accountId, reqEditors...)
 	if err != nil {
@@ -33875,6 +35472,8 @@ func (c *ClientWithResponses) ToggleCatchallWithResponse(ctx context.Context, ac
 // carries. Answers 204; forbidden when the caller cannot edit the extenzion.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) DeleteExtenzionWithResponse(ctx context.Context, accountId int64, extenzionId int64, reqEditors ...RequestEditorFn) (*DeleteExtenzionResponse, error) {
 	rsp, err := c.DeleteExtenzion(ctx, accountId, extenzionId, reqEditors...)
 	if err != nil {
@@ -33889,6 +35488,8 @@ func (c *ClientWithResponses) DeleteExtenzionWithResponse(ctx context.Context, a
 // Account owner; no sudo.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetAccountInvoiceWithResponse(ctx context.Context, accountId int64, invoiceId int64, reqEditors ...RequestEditorFn) (*GetAccountInvoiceResponse, error) {
 	rsp, err := c.GetAccountInvoice(ctx, accountId, invoiceId, reqEditors...)
 	if err != nil {
@@ -33907,6 +35508,8 @@ func (c *ClientWithResponses) GetAccountInvoiceWithResponse(ctx context.Context,
 // The next page, if any, is a Link header.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) AdvancedSearchWithResponse(ctx context.Context, params *AdvancedSearchParams, reqEditors ...RequestEditorFn) (*AdvancedSearchResponse, error) {
 	rsp, err := c.AdvancedSearch(ctx, params, reqEditors...)
 	if err != nil {
@@ -33920,6 +35523,8 @@ func (c *ClientWithResponses) AdvancedSearchWithResponse(ctx context.Context, pa
 // The advanced search refine form's options: boxes, date ranges, labels and attachment kinds.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetAdvancedSearchFiltersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAdvancedSearchFiltersResponse, error) {
 	rsp, err := c.GetAdvancedSearchFilters(ctx, reqEditors...)
 	if err != nil {
@@ -33944,6 +35549,8 @@ func (c *ClientWithResponses) GetAdvancedSearchFiltersWithResponse(ctx context.C
 // true) and a group with no members still get a row, with an empty `value`.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListAddressableContactsWithResponse(ctx context.Context, params *ListAddressableContactsParams, reqEditors ...RequestEditorFn) (*ListAddressableContactsResponse, error) {
 	rsp, err := c.ListAddressableContacts(ctx, params, reqEditors...)
 	if err != nil {
@@ -33957,6 +35564,8 @@ func (c *ClientWithResponses) ListAddressableContactsWithResponse(ctx context.Co
 // List all boxes.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) ListBoxesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListBoxesResponse, error) {
 	rsp, err := c.ListBoxes(ctx, reqEditors...)
 	if err != nil {
@@ -33970,6 +35579,8 @@ func (c *ClientWithResponses) ListBoxesWithResponse(ctx context.Context, reqEdit
 // Get a specific box.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetBoxWithResponse(ctx context.Context, boxId int64, params *GetBoxParams, reqEditors ...RequestEditorFn) (*GetBoxResponse, error) {
 	rsp, err := c.GetBox(ctx, boxId, params, reqEditors...)
 	if err != nil {
@@ -33984,6 +35595,8 @@ func (c *ClientWithResponses) GetBoxWithResponse(ctx context.Context, boxId int6
 // # Designate a contact to a box, so everything they send lands there
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateBoxDesignationWithBodyWithResponse(ctx context.Context, boxId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBoxDesignationResponse, error) {
 	rsp, err := c.CreateBoxDesignationWithBody(ctx, boxId, contentType, body, reqEditors...)
 	if err != nil {
@@ -33995,7 +35608,9 @@ func (c *ClientWithResponses) CreateBoxDesignationWithBodyWithResponse(ctx conte
 // CreateBoxDesignationWithResponse performs a POST /boxes/{boxId}/designations.json (the `CreateBoxDesignation` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Designate a contact to a box, so everything they send lands there
+// # Designate a contact to a box, so everything they send lands there
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateBoxDesignationWithResponse(ctx context.Context, boxId int64, body CreateBoxDesignationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBoxDesignationResponse, error) {
 	rsp, err := c.CreateBoxDesignation(ctx, boxId, body, reqEditors...)
 	if err != nil {
@@ -34009,6 +35624,8 @@ func (c *ClientWithResponses) CreateBoxDesignationWithResponse(ctx context.Conte
 // Remove a designation from a box. The id is the designation's, not the contact's.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteBoxDesignationWithResponse(ctx context.Context, boxId int64, designationId int64, reqEditors ...RequestEditorFn) (*DeleteBoxDesignationResponse, error) {
 	rsp, err := c.DeleteBoxDesignation(ctx, boxId, designationId, reqEditors...)
 	if err != nil {
@@ -34022,6 +35639,8 @@ func (c *ClientWithResponses) DeleteBoxDesignationWithResponse(ctx context.Conte
 // List the Set Aside groups in a box.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListBoxGroupsWithResponse(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*ListBoxGroupsResponse, error) {
 	rsp, err := c.ListBoxGroups(ctx, boxId, reqEditors...)
 	if err != nil {
@@ -34038,6 +35657,8 @@ func (c *ClientWithResponses) ListBoxGroupsWithResponse(ctx context.Context, box
 // This endpoint does not split a comma-joined posting_ids string — send an array.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateBoxGroupWithBodyWithResponse(ctx context.Context, boxId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBoxGroupResponse, error) {
 	rsp, err := c.CreateBoxGroupWithBody(ctx, boxId, contentType, body, reqEditors...)
 	if err != nil {
@@ -34052,6 +35673,8 @@ func (c *ClientWithResponses) CreateBoxGroupWithBodyWithResponse(ctx context.Con
 // Create a Set Aside group out of a selection of postings.
 //
 // This endpoint does not split a comma-joined posting_ids string — send an array.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateBoxGroupWithResponse(ctx context.Context, boxId int64, body CreateBoxGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBoxGroupResponse, error) {
 	rsp, err := c.CreateBoxGroup(ctx, boxId, body, reqEditors...)
 	if err != nil {
@@ -34065,6 +35688,8 @@ func (c *ClientWithResponses) CreateBoxGroupWithResponse(ctx context.Context, bo
 // # Break up a Set Aside group, moving its postings back to Previously Seen
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) DeleteBoxGroupWithResponse(ctx context.Context, boxId int64, groupId int64, reqEditors ...RequestEditorFn) (*DeleteBoxGroupResponse, error) {
 	rsp, err := c.DeleteBoxGroup(ctx, boxId, groupId, reqEditors...)
 	if err != nil {
@@ -34081,6 +35706,8 @@ func (c *ClientWithResponses) DeleteBoxGroupWithResponse(ctx context.Context, bo
 // next page in the Link header and the total in X-Total-Count.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetBoxGroupWithResponse(ctx context.Context, boxId int64, groupId int64, params *GetBoxGroupParams, reqEditors ...RequestEditorFn) (*GetBoxGroupResponse, error) {
 	rsp, err := c.GetBoxGroup(ctx, boxId, groupId, params, reqEditors...)
 	if err != nil {
@@ -34094,6 +35721,8 @@ func (c *ClientWithResponses) GetBoxGroupWithResponse(ctx context.Context, boxId
 // Mark everything in a box as seen. The work is queued, so the effect is eventually consistent.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) MarkBoxSeenWithResponse(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*MarkBoxSeenResponse, error) {
 	rsp, err := c.MarkBoxSeen(ctx, boxId, reqEditors...)
 	if err != nil {
@@ -34115,6 +35744,8 @@ func (c *ClientWithResponses) MarkBoxSeenWithResponse(ctx context.Context, boxId
 // cursor on the last page.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetBoxPostingChangesWithResponse(ctx context.Context, boxId int64, params *GetBoxPostingChangesParams, reqEditors ...RequestEditorFn) (*GetBoxPostingChangesResponse, error) {
 	rsp, err := c.GetBoxPostingChanges(ctx, boxId, params, reqEditors...)
 	if err != nil {
@@ -34128,6 +35759,8 @@ func (c *ClientWithResponses) GetBoxPostingChangesWithResponse(ctx context.Conte
 // Get the Bubble Up box.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetBubbleboxWithResponse(ctx context.Context, params *GetBubbleboxParams, reqEditors ...RequestEditorFn) (*GetBubbleboxResponse, error) {
 	rsp, err := c.GetBubblebox(ctx, params, reqEditors...)
 	if err != nil {
@@ -34143,6 +35776,8 @@ func (c *ClientWithResponses) GetBubbleboxWithResponse(ctx context.Context, para
 // delivery is queued, and delayed while undo is still possible.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) CreateBulkReplyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBulkReplyResponse, error) {
 	rsp, err := c.CreateBulkReplyWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -34156,6 +35791,8 @@ func (c *ClientWithResponses) CreateBulkReplyWithBodyWithResponse(ctx context.Co
 //
 // Send one reply to every entry. Answers what was sent, not the replies themselves:
 // delivery is queued, and delayed while undo is still possible.
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) CreateBulkReplyWithResponse(ctx context.Context, body CreateBulkReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBulkReplyResponse, error) {
 	rsp, err := c.CreateBulkReply(ctx, body, reqEditors...)
 	if err != nil {
@@ -34171,6 +35808,8 @@ func (c *ClientWithResponses) CreateBulkReplyWithResponse(ctx context.Context, b
 // are not the entries you send to — this resolves them.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) NewBulkReplyWithResponse(ctx context.Context, params *NewBulkReplyParams, reqEditors ...RequestEditorFn) (*NewBulkReplyResponse, error) {
 	rsp, err := c.NewBulkReply(ctx, params, reqEditors...)
 	if err != nil {
@@ -34185,6 +35824,8 @@ func (c *ClientWithResponses) NewBulkReplyWithResponse(ctx context.Context, para
 // rather than a page: read the next one by asking from the last day's date.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListCalendarDaysWithResponse(ctx context.Context, params *ListCalendarDaysParams, reqEditors ...RequestEditorFn) (*ListCalendarDaysResponse, error) {
 	rsp, err := c.ListCalendarDays(ctx, params, reqEditors...)
 	if err != nil {
@@ -34198,6 +35839,8 @@ func (c *ClientWithResponses) ListCalendarDaysWithResponse(ctx context.Context, 
 // Get one day.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetCalendarDayWithResponse(ctx context.Context, day string, reqEditors ...RequestEditorFn) (*GetCalendarDayResponse, error) {
 	rsp, err := c.GetCalendarDay(ctx, day, reqEditors...)
 	if err != nil {
@@ -34211,6 +35854,8 @@ func (c *ClientWithResponses) GetCalendarDayWithResponse(ctx context.Context, da
 // Uncomplete a habit for a day.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UncompleteHabitWithResponse(ctx context.Context, day string, habitId int64, reqEditors ...RequestEditorFn) (*UncompleteHabitResponse, error) {
 	rsp, err := c.UncompleteHabit(ctx, day, habitId, reqEditors...)
 	if err != nil {
@@ -34224,6 +35869,8 @@ func (c *ClientWithResponses) UncompleteHabitWithResponse(ctx context.Context, d
 // Complete a habit for a day.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CompleteHabitWithResponse(ctx context.Context, day string, habitId int64, reqEditors ...RequestEditorFn) (*CompleteHabitResponse, error) {
 	rsp, err := c.CompleteHabit(ctx, day, habitId, reqEditors...)
 	if err != nil {
@@ -34237,6 +35884,8 @@ func (c *ClientWithResponses) CompleteHabitWithResponse(ctx context.Context, day
 // Get journal entry for a day.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetJournalEntryWithResponse(ctx context.Context, day string, reqEditors ...RequestEditorFn) (*GetJournalEntryResponse, error) {
 	rsp, err := c.GetJournalEntry(ctx, day, reqEditors...)
 	if err != nil {
@@ -34254,6 +35903,8 @@ func (c *ClientWithResponses) GetJournalEntryWithResponse(ctx context.Context, d
 // journal wrapper rather than here.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateJournalEntryWithBodyWithResponse(ctx context.Context, day string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateJournalEntryResponse, error) {
 	rsp, err := c.UpdateJournalEntryWithBody(ctx, day, contentType, body, reqEditors...)
 	if err != nil {
@@ -34269,6 +35920,8 @@ func (c *ClientWithResponses) UpdateJournalEntryWithBodyWithResponse(ctx context
 // answers the entry as a recording. Empty content removes the entry instead, and HEY then
 // answers 204 with no body — which is not this shape, so send that through the SDK's own
 // journal wrapper rather than here.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateJournalEntryWithResponse(ctx context.Context, day string, body UpdateJournalEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateJournalEntryResponse, error) {
 	rsp, err := c.UpdateJournalEntry(ctx, day, body, reqEditors...)
 	if err != nil {
@@ -34282,6 +35935,8 @@ func (c *ClientWithResponses) UpdateJournalEntryWithResponse(ctx context.Context
 // Delete a calendar event, cancelling it for every attendee. Answers 204.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
 func (c *ClientWithResponses) DeleteCalendarEventWithResponse(ctx context.Context, eventId int64, reqEditors ...RequestEditorFn) (*DeleteCalendarEventResponse, error) {
 	rsp, err := c.DeleteCalendarEvent(ctx, eventId, reqEditors...)
 	if err != nil {
@@ -34298,6 +35953,8 @@ func (c *ClientWithResponses) DeleteCalendarEventWithResponse(ctx context.Contex
 // was its first day.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
 func (c *ClientWithResponses) DeleteCalendarEventOccurrenceWithResponse(ctx context.Context, eventId int64, occurrence string, params *DeleteCalendarEventOccurrenceParams, reqEditors ...RequestEditorFn) (*DeleteCalendarEventOccurrenceResponse, error) {
 	rsp, err := c.DeleteCalendarEventOccurrence(ctx, eventId, occurrence, params, reqEditors...)
 	if err != nil {
@@ -34330,6 +35987,8 @@ func (c *ClientWithResponses) DeleteCalendarEventOccurrenceWithResponse(ctx cont
 // Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `send` + `read`.
 func (c *ClientWithResponses) ReplyToCalendarEventWithBodyWithResponse(ctx context.Context, eventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyToCalendarEventResponse, error) {
 	rsp, err := c.ReplyToCalendarEventWithBody(ctx, eventId, contentType, body, reqEditors...)
 	if err != nil {
@@ -34360,6 +36019,8 @@ func (c *ClientWithResponses) ReplyToCalendarEventWithBodyWithResponse(ctx conte
 // reads.
 //
 // Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+//
+// OAuth scope: `send` + `read`.
 func (c *ClientWithResponses) ReplyToCalendarEventWithResponse(ctx context.Context, eventId int64, body ReplyToCalendarEventJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyToCalendarEventResponse, error) {
 	rsp, err := c.ReplyToCalendarEvent(ctx, eventId, body, reqEditors...)
 	if err != nil {
@@ -34374,6 +36035,8 @@ func (c *ClientWithResponses) ReplyToCalendarEventWithResponse(ctx context.Conte
 // Start a new habit. Answers the created habit as a recording.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateHabitWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateHabitResponse, error) {
 	rsp, err := c.CreateHabitWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -34386,6 +36049,8 @@ func (c *ClientWithResponses) CreateHabitWithBodyWithResponse(ctx context.Contex
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Start a new habit. Answers the created habit as a recording.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateHabitWithResponse(ctx context.Context, body CreateHabitJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateHabitResponse, error) {
 	rsp, err := c.CreateHabit(ctx, body, reqEditors...)
 	if err != nil {
@@ -34399,6 +36064,8 @@ func (c *ClientWithResponses) CreateHabitWithResponse(ctx context.Context, body 
 // Delete a habit. habitId is the recording's id.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteHabitWithResponse(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*DeleteHabitResponse, error) {
 	rsp, err := c.DeleteHabit(ctx, habitId, reqEditors...)
 	if err != nil {
@@ -34413,6 +36080,8 @@ func (c *ClientWithResponses) DeleteHabitWithResponse(ctx context.Context, habit
 // Edit a habit. habitId is the recording's id.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateHabitWithBodyWithResponse(ctx context.Context, habitId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateHabitResponse, error) {
 	rsp, err := c.UpdateHabitWithBody(ctx, habitId, contentType, body, reqEditors...)
 	if err != nil {
@@ -34425,6 +36094,8 @@ func (c *ClientWithResponses) UpdateHabitWithBodyWithResponse(ctx context.Contex
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Edit a habit. habitId is the recording's id.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateHabitWithResponse(ctx context.Context, habitId int64, body UpdateHabitJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateHabitResponse, error) {
 	rsp, err := c.UpdateHabit(ctx, habitId, body, reqEditors...)
 	if err != nil {
@@ -34438,6 +36109,8 @@ func (c *ClientWithResponses) UpdateHabitWithResponse(ctx context.Context, habit
 // Resume a paused habit.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) ResumeHabitWithResponse(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*ResumeHabitResponse, error) {
 	rsp, err := c.ResumeHabit(ctx, habitId, reqEditors...)
 	if err != nil {
@@ -34451,6 +36124,8 @@ func (c *ClientWithResponses) ResumeHabitWithResponse(ctx context.Context, habit
 // # Pause a habit, so it stops appearing on the calendar
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) StopHabitWithResponse(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*StopHabitResponse, error) {
 	rsp, err := c.StopHabit(ctx, habitId, reqEditors...)
 	if err != nil {
@@ -34467,6 +36142,8 @@ func (c *ClientWithResponses) StopHabitWithResponse(ctx context.Context, habitId
 // read the same identity preference.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateFirstWeekDayWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateFirstWeekDayResponse, error) {
 	rsp, err := c.UpdateFirstWeekDayWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -34481,6 +36158,8 @@ func (c *ClientWithResponses) UpdateFirstWeekDayWithBodyWithResponse(ctx context
 // Set which day the identity's calendar weeks start on. Answers the stored
 // preference. The write reaches every HEY client — web, mobile and this SDK
 // read the same identity preference.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateFirstWeekDayWithResponse(ctx context.Context, body UpdateFirstWeekDayJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFirstWeekDayResponse, error) {
 	rsp, err := c.UpdateFirstWeekDay(ctx, body, reqEditors...)
 	if err != nil {
@@ -34495,6 +36174,8 @@ func (c *ClientWithResponses) UpdateFirstWeekDayWithResponse(ctx context.Context
 // Pass q to search journal entry content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListJournalEntriesWithResponse(ctx context.Context, params *ListJournalEntriesParams, reqEditors ...RequestEditorFn) (*ListJournalEntriesResponse, error) {
 	rsp, err := c.ListJournalEntries(ctx, params, reqEditors...)
 	if err != nil {
@@ -34508,6 +36189,8 @@ func (c *ClientWithResponses) ListJournalEntriesWithResponse(ctx context.Context
 // Get the ongoing time track (404 = no active track; see ADR-004)
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetOngoingTimeTrackWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetOngoingTimeTrackResponse, error) {
 	rsp, err := c.GetOngoingTimeTrack(ctx, reqEditors...)
 	if err != nil {
@@ -34524,6 +36207,8 @@ func (c *ClientWithResponses) GetOngoingTimeTrackWithResponse(ctx context.Contex
 // which also stops the track.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) StartTimeTrackWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartTimeTrackResponse, error) {
 	rsp, err := c.StartTimeTrack(ctx, reqEditors...)
 	if err != nil {
@@ -34547,6 +36232,8 @@ func (c *ClientWithResponses) StartTimeTrackWithResponse(ctx context.Context, re
 // filter does not need ListTimeTrackCategories as well.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListTimeTracksWithResponse(ctx context.Context, params *ListTimeTracksParams, reqEditors ...RequestEditorFn) (*ListTimeTracksResponse, error) {
 	rsp, err := c.ListTimeTracks(ctx, params, reqEditors...)
 	if err != nil {
@@ -34563,6 +36250,8 @@ func (c *ClientWithResponses) ListTimeTracksWithResponse(ctx context.Context, pa
 // JSON callers send the fields flat; Rails wraps them into calendar_time_track itself.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateTimeTrackWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTimeTrackResponse, error) {
 	rsp, err := c.CreateTimeTrackWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -34577,6 +36266,8 @@ func (c *ClientWithResponses) CreateTimeTrackWithBodyWithResponse(ctx context.Co
 // Record a finished stretch of time.
 //
 // JSON callers send the fields flat; Rails wraps them into calendar_time_track itself.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateTimeTrackWithResponse(ctx context.Context, body CreateTimeTrackJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTimeTrackResponse, error) {
 	rsp, err := c.CreateTimeTrack(ctx, body, reqEditors...)
 	if err != nil {
@@ -34590,6 +36281,8 @@ func (c *ClientWithResponses) CreateTimeTrackWithResponse(ctx context.Context, b
 // # List the calendar's time track categories, alphabetically
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListTimeTrackCategoriesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListTimeTrackCategoriesResponse, error) {
 	rsp, err := c.ListTimeTrackCategories(ctx, reqEditors...)
 	if err != nil {
@@ -34603,6 +36296,8 @@ func (c *ClientWithResponses) ListTimeTrackCategoriesWithResponse(ctx context.Co
 // Delete a time track. The id is the recording's.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteTimeTrackWithResponse(ctx context.Context, timeTrackId int64, reqEditors ...RequestEditorFn) (*DeleteTimeTrackResponse, error) {
 	rsp, err := c.DeleteTimeTrack(ctx, timeTrackId, reqEditors...)
 	if err != nil {
@@ -34623,6 +36318,8 @@ func (c *ClientWithResponses) DeleteTimeTrackWithResponse(ctx context.Context, t
 // alone. A starts_at or ends_at the server cannot parse is a 400, not a 422.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateTimeTrackWithBodyWithResponse(ctx context.Context, timeTrackId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateTimeTrackResponse, error) {
 	rsp, err := c.UpdateTimeTrackWithBody(ctx, timeTrackId, contentType, body, reqEditors...)
 	if err != nil {
@@ -34641,6 +36338,8 @@ func (c *ClientWithResponses) UpdateTimeTrackWithBodyWithResponse(ctx context.Co
 //
 // Only the fields sent are written, so a partial update leaves the rest of the track
 // alone. A starts_at or ends_at the server cannot parse is a 400, not a 422.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateTimeTrackWithResponse(ctx context.Context, timeTrackId int64, body UpdateTimeTrackJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTimeTrackResponse, error) {
 	rsp, err := c.UpdateTimeTrack(ctx, timeTrackId, body, reqEditors...)
 	if err != nil {
@@ -34655,6 +36354,8 @@ func (c *ClientWithResponses) UpdateTimeTrackWithResponse(ctx context.Context, t
 // Create a calendar to-do.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) CreateCalendarTodoWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCalendarTodoResponse, error) {
 	rsp, err := c.CreateCalendarTodoWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -34667,6 +36368,8 @@ func (c *ClientWithResponses) CreateCalendarTodoWithBodyWithResponse(ctx context
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Create a calendar to-do.
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) CreateCalendarTodoWithResponse(ctx context.Context, body CreateCalendarTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCalendarTodoResponse, error) {
 	rsp, err := c.CreateCalendarTodo(ctx, body, reqEditors...)
 	if err != nil {
@@ -34680,6 +36383,8 @@ func (c *ClientWithResponses) CreateCalendarTodoWithResponse(ctx context.Context
 // Delete a calendar to-do.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) DeleteCalendarTodoWithResponse(ctx context.Context, todoId int64, reqEditors ...RequestEditorFn) (*DeleteCalendarTodoResponse, error) {
 	rsp, err := c.DeleteCalendarTodo(ctx, todoId, reqEditors...)
 	if err != nil {
@@ -34696,6 +36401,8 @@ func (c *ClientWithResponses) DeleteCalendarTodoWithResponse(ctx context.Context
 // changes only what is sent.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) UpdateCalendarTodoWithBodyWithResponse(ctx context.Context, todoId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateCalendarTodoResponse, error) {
 	rsp, err := c.UpdateCalendarTodoWithBody(ctx, todoId, contentType, body, reqEditors...)
 	if err != nil {
@@ -34710,6 +36417,8 @@ func (c *ClientWithResponses) UpdateCalendarTodoWithBodyWithResponse(ctx context
 // Edit a calendar to-do. todoId is the recording's id, and every field of the payload
 // is optional: haystack's `wrap_parameters` accepts title, focused and starts_at, and
 // changes only what is sent.
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) UpdateCalendarTodoWithResponse(ctx context.Context, todoId int64, body UpdateCalendarTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateCalendarTodoResponse, error) {
 	rsp, err := c.UpdateCalendarTodo(ctx, todoId, body, reqEditors...)
 	if err != nil {
@@ -34723,6 +36432,8 @@ func (c *ClientWithResponses) UpdateCalendarTodoWithResponse(ctx context.Context
 // Uncomplete a calendar to-do.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) UncompleteCalendarTodoWithResponse(ctx context.Context, todoId int64, reqEditors ...RequestEditorFn) (*UncompleteCalendarTodoResponse, error) {
 	rsp, err := c.UncompleteCalendarTodo(ctx, todoId, reqEditors...)
 	if err != nil {
@@ -34736,6 +36447,8 @@ func (c *ClientWithResponses) UncompleteCalendarTodoWithResponse(ctx context.Con
 // Complete a calendar to-do.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) CompleteCalendarTodoWithResponse(ctx context.Context, todoId int64, reqEditors ...RequestEditorFn) (*CompleteCalendarTodoResponse, error) {
 	rsp, err := c.CompleteCalendarTodo(ctx, todoId, reqEditors...)
 	if err != nil {
@@ -34749,6 +36462,8 @@ func (c *ClientWithResponses) CompleteCalendarTodoWithResponse(ctx context.Conte
 // List the weeks around a date — nine of them, centered on it.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListCalendarWeeksWithResponse(ctx context.Context, params *ListCalendarWeeksParams, reqEditors ...RequestEditorFn) (*ListCalendarWeeksResponse, error) {
 	rsp, err := c.ListCalendarWeeks(ctx, params, reqEditors...)
 	if err != nil {
@@ -34762,6 +36477,8 @@ func (c *ClientWithResponses) ListCalendarWeeksWithResponse(ctx context.Context,
 // Get one week.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetCalendarWeekWithResponse(ctx context.Context, week string, reqEditors ...RequestEditorFn) (*GetCalendarWeekResponse, error) {
 	rsp, err := c.GetCalendarWeek(ctx, week, reqEditors...)
 	if err != nil {
@@ -34775,6 +36492,8 @@ func (c *ClientWithResponses) GetCalendarWeekWithResponse(ctx context.Context, w
 // Get one year as the grid it is drawn as.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetCalendarYearWithResponse(ctx context.Context, year string, reqEditors ...RequestEditorFn) (*GetCalendarYearResponse, error) {
 	rsp, err := c.GetCalendarYear(ctx, year, reqEditors...)
 	if err != nil {
@@ -34788,6 +36507,8 @@ func (c *ClientWithResponses) GetCalendarYearWithResponse(ctx context.Context, y
 // List calendars.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) ListCalendarsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCalendarsResponse, error) {
 	rsp, err := c.ListCalendars(ctx, reqEditors...)
 	if err != nil {
@@ -34801,6 +36522,8 @@ func (c *ClientWithResponses) ListCalendarsWithResponse(ctx context.Context, req
 // Get recordings for a calendar.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetCalendarRecordingsWithResponse(ctx context.Context, calendarId int64, params *GetCalendarRecordingsParams, reqEditors ...RequestEditorFn) (*GetCalendarRecordingsResponse, error) {
 	rsp, err := c.GetCalendarRecordings(ctx, calendarId, params, reqEditors...)
 	if err != nil {
@@ -34816,6 +36539,8 @@ func (c *ClientWithResponses) GetCalendarRecordingsWithResponse(ctx context.Cont
 // a client changes which calendars a day, week or year is drawn from.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) ToggleCalendarWithResponse(ctx context.Context, calendarId int64, reqEditors ...RequestEditorFn) (*ToggleCalendarResponse, error) {
 	rsp, err := c.ToggleCalendar(ctx, calendarId, reqEditors...)
 	if err != nil {
@@ -34829,6 +36554,8 @@ func (c *ClientWithResponses) ToggleCalendarWithResponse(ctx context.Context, ca
 // # Get The Screener — the pending count, and the senders waiting when asked for them
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetClearancesWithResponse(ctx context.Context, params *GetClearancesParams, reqEditors ...RequestEditorFn) (*GetClearancesResponse, error) {
 	rsp, err := c.GetClearances(ctx, params, reqEditors...)
 	if err != nil {
@@ -34843,6 +36570,8 @@ func (c *ClientWithResponses) GetClearancesWithResponse(ctx context.Context, par
 // Screen several senders out at once. ids is a comma-separated list.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) BulkUpdateClearancesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BulkUpdateClearancesResponse, error) {
 	rsp, err := c.BulkUpdateClearancesWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -34855,6 +36584,8 @@ func (c *ClientWithResponses) BulkUpdateClearancesWithBodyWithResponse(ctx conte
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Screen several senders out at once. ids is a comma-separated list.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) BulkUpdateClearancesWithResponse(ctx context.Context, body BulkUpdateClearancesJSONRequestBody, reqEditors ...RequestEditorFn) (*BulkUpdateClearancesResponse, error) {
 	rsp, err := c.BulkUpdateClearances(ctx, body, reqEditors...)
 	if err != nil {
@@ -34868,6 +36599,8 @@ func (c *ClientWithResponses) BulkUpdateClearancesWithResponse(ctx context.Conte
 // Clear The Screener — every pending sender is punted and reexamined on their next email.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) PuntClearancesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PuntClearancesResponse, error) {
 	rsp, err := c.PuntClearances(ctx, reqEditors...)
 	if err != nil {
@@ -34885,6 +36618,8 @@ func (c *ClientWithResponses) PuntClearancesWithResponse(ctx context.Context, re
 // spam marks what is already waiting as spam and trains the filter on it.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) UpdateClearanceWithBodyWithResponse(ctx context.Context, clearanceId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateClearanceResponse, error) {
 	rsp, err := c.UpdateClearanceWithBody(ctx, clearanceId, contentType, body, reqEditors...)
 	if err != nil {
@@ -34900,6 +36635,8 @@ func (c *ClientWithResponses) UpdateClearanceWithBodyWithResponse(ctx context.Co
 //
 // designation_box_id files everything they send into that box instead of the Imbox.
 // spam marks what is already waiting as spam and trains the filter on it.
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) UpdateClearanceWithResponse(ctx context.Context, clearanceId int64, body UpdateClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateClearanceResponse, error) {
 	rsp, err := c.UpdateClearance(ctx, clearanceId, body, reqEditors...)
 	if err != nil {
@@ -34917,6 +36654,8 @@ func (c *ClientWithResponses) UpdateClearanceWithResponse(ctx context.Context, c
 // account page; this follows no redirect, so the 3xx is an error carrying its status.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateClipWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateClipResponse, error) {
 	rsp, err := c.CreateClipWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -34932,6 +36671,8 @@ func (c *ClientWithResponses) CreateClipWithBodyWithResponse(ctx context.Context
 //
 // HEY's account guards answer a write for an account that needs attention with a 303 to an
 // account page; this follows no redirect, so the 3xx is an error carrying its status.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateClipWithResponse(ctx context.Context, body CreateClipJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateClipResponse, error) {
 	rsp, err := c.CreateClip(ctx, body, reqEditors...)
 	if err != nil {
@@ -34945,6 +36686,8 @@ func (c *ClientWithResponses) CreateClipWithResponse(ctx context.Context, body C
 // # List clips, newest first
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListClipsWithResponse(ctx context.Context, params *ListClipsParams, reqEditors ...RequestEditorFn) (*ListClipsResponse, error) {
 	rsp, err := c.ListClips(ctx, params, reqEditors...)
 	if err != nil {
@@ -34958,6 +36701,8 @@ func (c *ClientWithResponses) ListClipsWithResponse(ctx context.Context, params 
 // Delete a clip. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteClipWithResponse(ctx context.Context, clipId int64, reqEditors ...RequestEditorFn) (*DeleteClipResponse, error) {
 	rsp, err := c.DeleteClip(ctx, clipId, reqEditors...)
 	if err != nil {
@@ -34976,6 +36721,8 @@ func (c *ClientWithResponses) DeleteClipWithResponse(ctx context.Context, clipId
 // account page; this follows no redirect, so the 3xx is an error carrying its status.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateCollectionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCollectionResponse, error) {
 	rsp, err := c.CreateCollectionWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -34992,6 +36739,8 @@ func (c *ClientWithResponses) CreateCollectionWithBodyWithResponse(ctx context.C
 //
 // HEY's account guards answer a write for an account that needs attention with a 303 to an
 // account page; this follows no redirect, so the 3xx is an error carrying its status.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateCollectionWithResponse(ctx context.Context, body CreateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCollectionResponse, error) {
 	rsp, err := c.CreateCollection(ctx, body, reqEditors...)
 	if err != nil {
@@ -35005,6 +36754,8 @@ func (c *ClientWithResponses) CreateCollectionWithResponse(ctx context.Context, 
 // List collections.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListCollectionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCollectionsResponse, error) {
 	rsp, err := c.ListCollections(ctx, reqEditors...)
 	if err != nil {
@@ -35022,6 +36773,8 @@ func (c *ClientWithResponses) ListCollectionsWithResponse(ctx context.Context, r
 // no redirect and the 3xx is an error carrying its status.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteCollectionWithResponse(ctx context.Context, collectionId int64, reqEditors ...RequestEditorFn) (*DeleteCollectionResponse, error) {
 	rsp, err := c.DeleteCollection(ctx, collectionId, reqEditors...)
 	if err != nil {
@@ -35035,6 +36788,8 @@ func (c *ClientWithResponses) DeleteCollectionWithResponse(ctx context.Context, 
 // # Get a collection and one page of its active, accessible threads
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetCollectionWithResponse(ctx context.Context, collectionId int64, params *GetCollectionParams, reqEditors ...RequestEditorFn) (*GetCollectionResponse, error) {
 	rsp, err := c.GetCollection(ctx, collectionId, params, reqEditors...)
 	if err != nil {
@@ -35049,6 +36804,8 @@ func (c *ClientWithResponses) GetCollectionWithResponse(ctx context.Context, col
 // Rename a collection or change its summary.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateCollectionWithBodyWithResponse(ctx context.Context, collectionId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateCollectionResponse, error) {
 	rsp, err := c.UpdateCollectionWithBody(ctx, collectionId, contentType, body, reqEditors...)
 	if err != nil {
@@ -35061,6 +36818,8 @@ func (c *ClientWithResponses) UpdateCollectionWithBodyWithResponse(ctx context.C
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Rename a collection or change its summary.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateCollectionWithResponse(ctx context.Context, collectionId int64, body UpdateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateCollectionResponse, error) {
 	rsp, err := c.UpdateCollection(ctx, collectionId, body, reqEditors...)
 	if err != nil {
@@ -35074,6 +36833,8 @@ func (c *ClientWithResponses) UpdateCollectionWithResponse(ctx context.Context, 
 // List contacts.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) ListContactsWithResponse(ctx context.Context, params *ListContactsParams, reqEditors ...RequestEditorFn) (*ListContactsResponse, error) {
 	rsp, err := c.ListContacts(ctx, params, reqEditors...)
 	if err != nil {
@@ -35088,6 +36849,8 @@ func (c *ClientWithResponses) ListContactsWithResponse(ctx context.Context, para
 // Add a contact. Answers the contact that was created.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateContactWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateContactResponse, error) {
 	rsp, err := c.CreateContactWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -35100,6 +36863,8 @@ func (c *ClientWithResponses) CreateContactWithBodyWithResponse(ctx context.Cont
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Add a contact. Answers the contact that was created.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateContactWithResponse(ctx context.Context, body CreateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateContactResponse, error) {
 	rsp, err := c.CreateContact(ctx, body, reqEditors...)
 	if err != nil {
@@ -35113,6 +36878,8 @@ func (c *ClientWithResponses) CreateContactWithResponse(ctx context.Context, bod
 // Hide a contact. Nothing is deleted — RevealContact brings them back.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) HideContactWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*HideContactResponse, error) {
 	rsp, err := c.HideContact(ctx, contactId, reqEditors...)
 	if err != nil {
@@ -35126,6 +36893,8 @@ func (c *ClientWithResponses) HideContactWithResponse(ctx context.Context, conta
 // # Get a contact, with a page of the threads they are on
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetContactWithResponse(ctx context.Context, contactId int64, params *GetContactParams, reqEditors ...RequestEditorFn) (*GetContactResponse, error) {
 	rsp, err := c.GetContact(ctx, contactId, params, reqEditors...)
 	if err != nil {
@@ -35142,6 +36911,8 @@ func (c *ClientWithResponses) GetContactWithResponse(ctx context.Context, contac
 // the one addressed — promoting an alias makes the alias primary.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateContactWithBodyWithResponse(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactResponse, error) {
 	rsp, err := c.UpdateContactWithBody(ctx, contactId, contentType, body, reqEditors...)
 	if err != nil {
@@ -35156,6 +36927,8 @@ func (c *ClientWithResponses) UpdateContactWithBodyWithResponse(ctx context.Cont
 // Edit a contact. HEY rewrites the whole contact, so send every field: a name,
 // address or alias left out is cleared. Answers the contact, which is not always
 // the one addressed — promoting an alias makes the alias primary.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateContactWithResponse(ctx context.Context, contactId int64, body UpdateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactResponse, error) {
 	rsp, err := c.UpdateContact(ctx, contactId, body, reqEditors...)
 	if err != nil {
@@ -35169,6 +36942,8 @@ func (c *ClientWithResponses) UpdateContactWithResponse(ctx context.Context, con
 // Stop bundling a contact's mail.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UnbundleContactWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*UnbundleContactResponse, error) {
 	rsp, err := c.UnbundleContact(ctx, contactId, reqEditors...)
 	if err != nil {
@@ -35182,6 +36957,8 @@ func (c *ClientWithResponses) UnbundleContactWithResponse(ctx context.Context, c
 // Bundle a contact so their mail arrives grouped.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) BundleContactWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*BundleContactResponse, error) {
 	rsp, err := c.BundleContact(ctx, contactId, reqEditors...)
 	if err != nil {
@@ -35196,6 +36973,8 @@ func (c *ClientWithResponses) BundleContactWithResponse(ctx context.Context, con
 // Screen a contact in or out. Status is "approved" or "denied".
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateContactClearanceWithBodyWithResponse(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactClearanceResponse, error) {
 	rsp, err := c.UpdateContactClearanceWithBody(ctx, contactId, contentType, body, reqEditors...)
 	if err != nil {
@@ -35208,6 +36987,8 @@ func (c *ClientWithResponses) UpdateContactClearanceWithBodyWithResponse(ctx con
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Screen a contact in or out. Status is "approved" or "denied".
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateContactClearanceWithResponse(ctx context.Context, contactId int64, body UpdateContactClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactClearanceResponse, error) {
 	rsp, err := c.UpdateContactClearance(ctx, contactId, body, reqEditors...)
 	if err != nil {
@@ -35221,6 +37002,8 @@ func (c *ClientWithResponses) UpdateContactClearanceWithResponse(ctx context.Con
 // Clear the private note on a contact.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteContactNoteWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*DeleteContactNoteResponse, error) {
 	rsp, err := c.DeleteContactNote(ctx, contactId, reqEditors...)
 	if err != nil {
@@ -35234,6 +37017,8 @@ func (c *ClientWithResponses) DeleteContactNoteWithResponse(ctx context.Context,
 // Read the private note kept on a contact.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetContactNoteWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*GetContactNoteResponse, error) {
 	rsp, err := c.GetContactNote(ctx, contactId, reqEditors...)
 	if err != nil {
@@ -35248,6 +37033,8 @@ func (c *ClientWithResponses) GetContactNoteWithResponse(ctx context.Context, co
 // # Write the private note on a contact, replacing whatever was there
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateContactNoteWithBodyWithResponse(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactNoteResponse, error) {
 	rsp, err := c.UpdateContactNoteWithBody(ctx, contactId, contentType, body, reqEditors...)
 	if err != nil {
@@ -35259,7 +37046,9 @@ func (c *ClientWithResponses) UpdateContactNoteWithBodyWithResponse(ctx context.
 // UpdateContactNoteWithResponse performs a PATCH /contacts/{contactId}/note.json (the `UpdateContactNote` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Write the private note on a contact, replacing whatever was there
+// # Write the private note on a contact, replacing whatever was there
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateContactNoteWithResponse(ctx context.Context, contactId int64, body UpdateContactNoteJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactNoteResponse, error) {
 	rsp, err := c.UpdateContactNote(ctx, contactId, body, reqEditors...)
 	if err != nil {
@@ -35273,6 +37062,8 @@ func (c *ClientWithResponses) UpdateContactNoteWithResponse(ctx context.Context,
 // Put a hidden contact back in the contact list.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) RevealContactWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*RevealContactResponse, error) {
 	rsp, err := c.RevealContact(ctx, contactId, reqEditors...)
 	if err != nil {
@@ -35286,6 +37077,8 @@ func (c *ClientWithResponses) RevealContactWithResponse(ctx context.Context, con
 // Remove a contact's uploaded avatar and return to their default avatar.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteContactAvatarWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*DeleteContactAvatarResponse, error) {
 	rsp, err := c.DeleteContactAvatar(ctx, contactId, reqEditors...)
 	if err != nil {
@@ -35301,6 +37094,8 @@ func (c *ClientWithResponses) DeleteContactAvatarWithResponse(ctx context.Contex
 // CreateDirectUpload returns the signed blob ID this operation accepts.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateContactAvatarWithBodyWithResponse(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactAvatarResponse, error) {
 	rsp, err := c.UpdateContactAvatarWithBody(ctx, contactId, contentType, body, reqEditors...)
 	if err != nil {
@@ -35314,6 +37109,8 @@ func (c *ClientWithResponses) UpdateContactAvatarWithBodyWithResponse(ctx contex
 //
 // Set a contact's avatar to an already uploaded JPEG or PNG Active Storage blob.
 // CreateDirectUpload returns the signed blob ID this operation accepts.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateContactAvatarWithResponse(ctx context.Context, contactId int64, body UpdateContactAvatarJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactAvatarResponse, error) {
 	rsp, err := c.UpdateContactAvatar(ctx, contactId, body, reqEditors...)
 	if err != nil {
@@ -35329,6 +37126,8 @@ func (c *ClientWithResponses) UpdateContactAvatarWithResponse(ctx context.Contex
 // HEY answers 422 when it blocks the name change, and then changes nothing.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateContactUserWithBodyWithResponse(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactUserResponse, error) {
 	rsp, err := c.UpdateContactUserWithBody(ctx, contactId, contentType, body, reqEditors...)
 	if err != nil {
@@ -35342,6 +37141,8 @@ func (c *ClientWithResponses) UpdateContactUserWithBodyWithResponse(ctx context.
 //
 // Change the name or name tag of a user in the caller's account. Returns no content.
 // HEY answers 422 when it blocks the name change, and then changes nothing.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateContactUserWithResponse(ctx context.Context, contactId int64, body UpdateContactUserJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactUserResponse, error) {
 	rsp, err := c.UpdateContactUser(ctx, contactId, body, reqEditors...)
 	if err != nil {
@@ -35355,6 +37156,8 @@ func (c *ClientWithResponses) UpdateContactUserWithResponse(ctx context.Context,
 // Get the name and name tag of a user in the caller's account, by the user's contact.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetContactUserWithResponse(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*GetContactUserResponse, error) {
 	rsp, err := c.GetContactUser(ctx, contactId, reqEditors...)
 	if err != nil {
@@ -35368,6 +37171,8 @@ func (c *ClientWithResponses) GetContactUserWithResponse(ctx context.Context, co
 // List draft messages.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) ListDraftsWithResponse(ctx context.Context, params *ListDraftsParams, reqEditors ...RequestEditorFn) (*ListDraftsResponse, error) {
 	rsp, err := c.ListDrafts(ctx, params, reqEditors...)
 	if err != nil {
@@ -35382,6 +37187,8 @@ func (c *ClientWithResponses) ListDraftsWithResponse(ctx context.Context, params
 // Trashed drafts can be restored.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) DeleteAllDraftsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteAllDraftsResponse, error) {
 	rsp, err := c.DeleteAllDrafts(ctx, reqEditors...)
 	if err != nil {
@@ -35396,6 +37203,8 @@ func (c *ClientWithResponses) DeleteAllDraftsWithResponse(ctx context.Context, r
 // as ListDrafts reports it.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) DeleteDraftWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*DeleteDraftResponse, error) {
 	rsp, err := c.DeleteDraft(ctx, entryId, reqEditors...)
 	if err != nil {
@@ -35410,6 +37219,8 @@ func (c *ClientWithResponses) DeleteDraftWithResponse(ctx context.Context, entry
 // Send it with CreateMessage once the recipients are filled in.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) NewEntryForwardWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*NewEntryForwardResponse, error) {
 	rsp, err := c.NewEntryForward(ctx, entryId, reqEditors...)
 	if err != nil {
@@ -35438,6 +37249,8 @@ func (c *ClientWithResponses) NewEntryForwardWithResponse(ctx context.Context, e
 // so this follows no redirect: a 3xx is an error carrying its status.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 func (c *ClientWithResponses) CreateReplyWithBodyWithResponse(ctx context.Context, entryId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateReplyResponse, error) {
 	rsp, err := c.CreateReplyWithBody(ctx, entryId, contentType, body, reqEditors...)
 	if err != nil {
@@ -35464,6 +37277,8 @@ func (c *ClientWithResponses) CreateReplyWithBodyWithResponse(ctx context.Contex
 // is answered with a 303 to the thread with the draft expanded, or to the draft's editor:
 // the draft stays in Drafts. Reading the page it points to would report that as a success,
 // so this follows no redirect: a 3xx is an error carrying its status.
+//
+// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 func (c *ClientWithResponses) CreateReplyWithResponse(ctx context.Context, entryId int64, body CreateReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateReplyResponse, error) {
 	rsp, err := c.CreateReply(ctx, entryId, body, reqEditors...)
 	if err != nil {
@@ -35479,6 +37294,8 @@ func (c *ClientWithResponses) CreateReplyWithResponse(ctx context.Context, entry
 // the To line and the acting user's own addresses, aliases and catch-alls excluded.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) NewEntryReplyWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*NewEntryReplyResponse, error) {
 	rsp, err := c.NewEntryReply(ctx, entryId, reqEditors...)
 	if err != nil {
@@ -35523,6 +37340,8 @@ func (c *ClientWithResponses) NewEntryReplyWithResponse(ctx context.Context, ent
 // redirect on the API's origin.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
 func (c *ClientWithResponses) RestoreEntryWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*RestoreEntryResponse, error) {
 	rsp, err := c.RestoreEntry(ctx, entryId, reqEditors...)
 	if err != nil {
@@ -35553,6 +37372,8 @@ func (c *ClientWithResponses) RestoreEntryWithResponse(ctx context.Context, entr
 // follows no redirect: a 3xx is an error carrying its status.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) MarkEntrySpamWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*MarkEntrySpamResponse, error) {
 	rsp, err := c.MarkEntrySpam(ctx, entryId, reqEditors...)
 	if err != nil {
@@ -35566,6 +37387,8 @@ func (c *ClientWithResponses) MarkEntrySpamWithResponse(ctx context.Context, ent
 // Get The Feed.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetFeedboxWithResponse(ctx context.Context, params *GetFeedboxParams, reqEditors ...RequestEditorFn) (*GetFeedboxResponse, error) {
 	rsp, err := c.GetFeedbox(ctx, params, reqEditors...)
 	if err != nil {
@@ -35582,6 +37405,8 @@ func (c *ClientWithResponses) GetFeedboxWithResponse(ctx context.Context, params
 // return the label.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateFolderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error) {
 	rsp, err := c.CreateFolderWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -35596,6 +37421,8 @@ func (c *ClientWithResponses) CreateFolderWithBodyWithResponse(ctx context.Conte
 // Create a folder (label) on its own, with no postings filed in it. A name that's already a
 // label answers that label (200) rather than making a second; a new one answers 201. Both
 // return the label.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateFolderWithResponse(ctx context.Context, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error) {
 	rsp, err := c.CreateFolder(ctx, body, reqEditors...)
 	if err != nil {
@@ -35609,6 +37436,8 @@ func (c *ClientWithResponses) CreateFolderWithResponse(ctx context.Context, body
 // Get a folder (label) and the postings filed in it.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetFolderWithResponse(ctx context.Context, folderId int64, params *GetFolderParams, reqEditors ...RequestEditorFn) (*GetFolderResponse, error) {
 	rsp, err := c.GetFolder(ctx, folderId, params, reqEditors...)
 	if err != nil {
@@ -35622,6 +37451,8 @@ func (c *ClientWithResponses) GetFolderWithResponse(ctx context.Context, folderI
 // Get the current identity (authenticated user profile).
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`, or `write`, or `send`.
 func (c *ClientWithResponses) GetIdentityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetIdentityResponse, error) {
 	rsp, err := c.GetIdentity(ctx, reqEditors...)
 	if err != nil {
@@ -35638,6 +37469,8 @@ func (c *ClientWithResponses) GetIdentityWithResponse(ctx context.Context, reqEd
 // serves the stored settings as `auto_time_zone` and `time_zone`.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateAutoTimeZoneWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAutoTimeZoneResponse, error) {
 	rsp, err := c.UpdateAutoTimeZoneWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -35652,6 +37485,8 @@ func (c *ClientWithResponses) UpdateAutoTimeZoneWithBodyWithResponse(ctx context
 // Turn automatic time zone on or off. With a time_zone, HEY stores that zone
 // too; without one it keeps the current zone. Returns no content; GetIdentity
 // serves the stored settings as `auto_time_zone` and `time_zone`.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateAutoTimeZoneWithResponse(ctx context.Context, body UpdateAutoTimeZoneJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAutoTimeZoneResponse, error) {
 	rsp, err := c.UpdateAutoTimeZone(ctx, body, reqEditors...)
 	if err != nil {
@@ -35669,6 +37504,8 @@ func (c *ClientWithResponses) UpdateAutoTimeZoneWithResponse(ctx context.Context
 // sender with `default: true`.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateDefaultSenderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateDefaultSenderResponse, error) {
 	rsp, err := c.UpdateDefaultSenderWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -35684,6 +37521,8 @@ func (c *ClientWithResponses) UpdateDefaultSenderWithBodyWithResponse(ctx contex
 // identity's senders (GetIdentity's `senders`); null sends from the address
 // last used. Returns no content; GetIdentity marks the stored choice as the
 // sender with `default: true`.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateDefaultSenderWithResponse(ctx context.Context, body UpdateDefaultSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDefaultSenderResponse, error) {
 	rsp, err := c.UpdateDefaultSender(ctx, body, reqEditors...)
 	if err != nil {
@@ -35700,6 +37539,8 @@ func (c *ClientWithResponses) UpdateDefaultSenderWithResponse(ctx context.Contex
 // for the 24-hour clock, false for the 12-hour one.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateTimeFormatWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateTimeFormatResponse, error) {
 	rsp, err := c.UpdateTimeFormatWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -35714,6 +37555,8 @@ func (c *ClientWithResponses) UpdateTimeFormatWithBodyWithResponse(ctx context.C
 // Set whether HEY renders times on a 12-hour or a 24-hour clock. Answers the
 // stored preference. The parameter is the web toggle's, said honestly: true
 // for the 24-hour clock, false for the 12-hour one.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateTimeFormatWithResponse(ctx context.Context, body UpdateTimeFormatJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTimeFormatResponse, error) {
 	rsp, err := c.UpdateTimeFormat(ctx, body, reqEditors...)
 	if err != nil {
@@ -35730,6 +37573,8 @@ func (c *ClientWithResponses) UpdateTimeFormatWithResponse(ctx context.Context, 
 // as `undo_send`.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateUndoSendWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateUndoSendResponse, error) {
 	rsp, err := c.UpdateUndoSendWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -35744,6 +37589,8 @@ func (c *ClientWithResponses) UpdateUndoSendWithBodyWithResponse(ctx context.Con
 // Turn undo send on or off: with it on, HEY holds outgoing mail briefly so it
 // can be taken back. Returns no content; GetIdentity serves the stored setting
 // as `undo_send`.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateUndoSendWithResponse(ctx context.Context, body UpdateUndoSendJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateUndoSendResponse, error) {
 	rsp, err := c.UpdateUndoSend(ctx, body, reqEditors...)
 	if err != nil {
@@ -35757,6 +37604,8 @@ func (c *ClientWithResponses) UpdateUndoSendWithResponse(ctx context.Context, bo
 // Get the Imbox.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetImboxWithResponse(ctx context.Context, params *GetImboxParams, reqEditors ...RequestEditorFn) (*GetImboxResponse, error) {
 	rsp, err := c.GetImbox(ctx, params, reqEditors...)
 	if err != nil {
@@ -35770,6 +37619,8 @@ func (c *ClientWithResponses) GetImboxWithResponse(ctx context.Context, params *
 // Get the Imbox's Previously Seen postings.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetImboxSeenWithResponse(ctx context.Context, params *GetImboxSeenParams, reqEditors ...RequestEditorFn) (*GetImboxSeenResponse, error) {
 	rsp, err := c.GetImboxSeen(ctx, params, reqEditors...)
 	if err != nil {
@@ -35808,6 +37659,8 @@ func (c *ClientWithResponses) GetImboxSeenWithResponse(ctx context.Context, para
 // forward sent here is answered as any other new message is.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 func (c *ClientWithResponses) CreateMessageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error) {
 	rsp, err := c.CreateMessageWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -35844,6 +37697,8 @@ func (c *ClientWithResponses) CreateMessageWithBodyWithResponse(ctx context.Cont
 // World's 303 included. The hand-written send conveniences tell the World post from the
 // rest. A forward is a new message too: HEY's forward form posts to the same action, so a
 // forward sent here is answered as any other new message is.
+//
+// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 func (c *ClientWithResponses) CreateMessageWithResponse(ctx context.Context, body CreateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMessageResponse, error) {
 	rsp, err := c.CreateMessage(ctx, body, reqEditors...)
 	if err != nil {
@@ -35865,6 +37720,8 @@ func (c *ClientWithResponses) CreateMessageWithResponse(ctx context.Context, bod
 // Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) DeleteMessageWithResponse(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*DeleteMessageResponse, error) {
 	rsp, err := c.DeleteMessage(ctx, messageId, reqEditors...)
 	if err != nil {
@@ -35878,6 +37735,8 @@ func (c *ClientWithResponses) DeleteMessageWithResponse(ctx context.Context, mes
 // Get a message.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetMessageWithResponse(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*GetMessageResponse, error) {
 	rsp, err := c.GetMessage(ctx, messageId, reqEditors...)
 	if err != nil {
@@ -35912,6 +37771,8 @@ func (c *ClientWithResponses) GetMessageWithResponse(ctx context.Context, messag
 // message again. The client must not retry it.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 func (c *ClientWithResponses) UpdateMessageWithBodyWithResponse(ctx context.Context, messageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMessageResponse, error) {
 	rsp, err := c.UpdateMessageWithBody(ctx, messageId, contentType, body, reqEditors...)
 	if err != nil {
@@ -35944,6 +37805,8 @@ func (c *ClientWithResponses) UpdateMessageWithBodyWithResponse(ctx context.Cont
 // Not naturally idempotent despite the PUT: without the drafted status this request
 // *delivers*, so a transparent retry after an ambiguous first attempt could send the
 // message again. The client must not retry it.
+//
+// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
 func (c *ClientWithResponses) UpdateMessageWithResponse(ctx context.Context, messageId int64, body UpdateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMessageResponse, error) {
 	rsp, err := c.UpdateMessage(ctx, messageId, body, reqEditors...)
 	if err != nil {
@@ -35958,6 +37821,8 @@ func (c *ClientWithResponses) UpdateMessageWithResponse(ctx context.Context, mes
 // composer would load them (GET /messages/{id}/edit).
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetMessageEditWithResponse(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*GetMessageEditResponse, error) {
 	rsp, err := c.GetMessageEdit(ctx, messageId, reqEditors...)
 	if err != nil {
@@ -35972,6 +37837,8 @@ func (c *ClientWithResponses) GetMessageEditWithResponse(ctx context.Context, me
 // its contacts; ListContactGroupContacts lists them.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) ListContactGroupsWithResponse(ctx context.Context, accountId int64, params *ListContactGroupsParams, reqEditors ...RequestEditorFn) (*ListContactGroupsResponse, error) {
 	rsp, err := c.ListContactGroups(ctx, accountId, params, reqEditors...)
 	if err != nil {
@@ -35987,6 +37854,8 @@ func (c *ClientWithResponses) ListContactGroupsWithResponse(ctx context.Context,
 // contacts; HEY refuses more with a 422 and looks up none of them.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateContactGroupWithBodyWithResponse(ctx context.Context, accountId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateContactGroupResponse, error) {
 	rsp, err := c.CreateContactGroupWithBody(ctx, accountId, contentType, body, reqEditors...)
 	if err != nil {
@@ -36000,6 +37869,8 @@ func (c *ClientWithResponses) CreateContactGroupWithBodyWithResponse(ctx context
 //
 // Add a contact group. Answers the group that was created. A group holds at most 1,000
 // contacts; HEY refuses more with a 422 and looks up none of them.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateContactGroupWithResponse(ctx context.Context, accountId int64, body CreateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateContactGroupResponse, error) {
 	rsp, err := c.CreateContactGroup(ctx, accountId, body, reqEditors...)
 	if err != nil {
@@ -36013,6 +37884,8 @@ func (c *ClientWithResponses) CreateContactGroupWithResponse(ctx context.Context
 // Delete a contact group. The group is gone for good; its contacts stay. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteContactGroupWithResponse(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*DeleteContactGroupResponse, error) {
 	rsp, err := c.DeleteContactGroup(ctx, accountId, contactGroupId, reqEditors...)
 	if err != nil {
@@ -36026,6 +37899,8 @@ func (c *ClientWithResponses) DeleteContactGroupWithResponse(ctx context.Context
 // Get one of the caller's contact groups.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetContactGroupWithResponse(ctx context.Context, accountId int64, contactGroupId int64, reqEditors ...RequestEditorFn) (*GetContactGroupResponse, error) {
 	rsp, err := c.GetContactGroup(ctx, accountId, contactGroupId, reqEditors...)
 	if err != nil {
@@ -36041,6 +37916,8 @@ func (c *ClientWithResponses) GetContactGroupWithResponse(ctx context.Context, a
 // HEY refuses more with a 422 and changes nothing. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateContactGroupWithBodyWithResponse(ctx context.Context, accountId int64, contactGroupId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateContactGroupResponse, error) {
 	rsp, err := c.UpdateContactGroupWithBody(ctx, accountId, contactGroupId, contentType, body, reqEditors...)
 	if err != nil {
@@ -36054,6 +37931,8 @@ func (c *ClientWithResponses) UpdateContactGroupWithBodyWithResponse(ctx context
 //
 // Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
 // HEY refuses more with a 422 and changes nothing. Returns no content.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateContactGroupWithResponse(ctx context.Context, accountId int64, contactGroupId int64, body UpdateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateContactGroupResponse, error) {
 	rsp, err := c.UpdateContactGroup(ctx, accountId, contactGroupId, body, reqEditors...)
 	if err != nil {
@@ -36067,6 +37946,8 @@ func (c *ClientWithResponses) UpdateContactGroupWithResponse(ctx context.Context
 // List a contact group's contacts, in the order they were added.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) ListContactGroupContactsWithResponse(ctx context.Context, accountId int64, contactGroupId int64, params *ListContactGroupContactsParams, reqEditors ...RequestEditorFn) (*ListContactGroupContactsResponse, error) {
 	rsp, err := c.ListContactGroupContacts(ctx, accountId, contactGroupId, params, reqEditors...)
 	if err != nil {
@@ -36080,6 +37961,8 @@ func (c *ClientWithResponses) ListContactGroupContactsWithResponse(ctx context.C
 // List the caller's threads shared with a public link in an account, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) ListPublicationsWithResponse(ctx context.Context, accountId int64, params *ListPublicationsParams, reqEditors ...RequestEditorFn) (*ListPublicationsResponse, error) {
 	rsp, err := c.ListPublications(ctx, accountId, params, reqEditors...)
 	if err != nil {
@@ -36094,6 +37977,8 @@ func (c *ClientWithResponses) ListPublicationsWithResponse(ctx context.Context, 
 // the old one is gone for good. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeletePublicationWithResponse(ctx context.Context, accountId int64, publicationId int64, reqEditors ...RequestEditorFn) (*DeletePublicationResponse, error) {
 	rsp, err := c.DeletePublication(ctx, accountId, publicationId, reqEditors...)
 	if err != nil {
@@ -36108,6 +37993,8 @@ func (c *ClientWithResponses) DeletePublicationWithResponse(ctx context.Context,
 // recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) ListRecyclablesWithResponse(ctx context.Context, accountId int64, params *ListRecyclablesParams, reqEditors ...RequestEditorFn) (*ListRecyclablesResponse, error) {
 	rsp, err := c.ListRecyclables(ctx, accountId, params, reqEditors...)
 	if err != nil {
@@ -36121,6 +38008,8 @@ func (c *ClientWithResponses) ListRecyclablesWithResponse(ctx context.Context, a
 // Stop recycling a contact's or box's mail. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteRecyclerWithResponse(ctx context.Context, accountId int64, recyclableSgid string, reqEditors ...RequestEditorFn) (*DeleteRecyclerResponse, error) {
 	rsp, err := c.DeleteRecycler(ctx, accountId, recyclableSgid, reqEditors...)
 	if err != nil {
@@ -36135,6 +38024,8 @@ func (c *ClientWithResponses) DeleteRecyclerWithResponse(ctx context.Context, ac
 // Recycle a contact's or box's mail after a period. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateRecyclerWithBodyWithResponse(ctx context.Context, accountId int64, recyclableSgid string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRecyclerResponse, error) {
 	rsp, err := c.UpdateRecyclerWithBody(ctx, accountId, recyclableSgid, contentType, body, reqEditors...)
 	if err != nil {
@@ -36147,6 +38038,8 @@ func (c *ClientWithResponses) UpdateRecyclerWithBodyWithResponse(ctx context.Con
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Recycle a contact's or box's mail after a period. Returns no content.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateRecyclerWithResponse(ctx context.Context, accountId int64, recyclableSgid string, body UpdateRecyclerJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRecyclerResponse, error) {
 	rsp, err := c.UpdateRecycler(ctx, accountId, recyclableSgid, body, reqEditors...)
 	if err != nil {
@@ -36160,6 +38053,8 @@ func (c *ClientWithResponses) UpdateRecyclerWithResponse(ctx context.Context, ac
 // List the auto responder of every account the identity can reach, newest account first.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) ListAutoRespondersWithResponse(ctx context.Context, params *ListAutoRespondersParams, reqEditors ...RequestEditorFn) (*ListAutoRespondersResponse, error) {
 	rsp, err := c.ListAutoResponders(ctx, params, reqEditors...)
 	if err != nil {
@@ -36173,6 +38068,8 @@ func (c *ClientWithResponses) ListAutoRespondersWithResponse(ctx context.Context
 // The senders already screened in or out.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetMyClearancesWithResponse(ctx context.Context, params *GetMyClearancesParams, reqEditors ...RequestEditorFn) (*GetMyClearancesResponse, error) {
 	rsp, err := c.GetMyClearances(ctx, params, reqEditors...)
 	if err != nil {
@@ -36187,6 +38084,8 @@ func (c *ClientWithResponses) GetMyClearancesWithResponse(ctx context.Context, p
 // Rescreen a sender who was already screened in or out.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateMyClearanceWithBodyWithResponse(ctx context.Context, clearanceId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMyClearanceResponse, error) {
 	rsp, err := c.UpdateMyClearanceWithBody(ctx, clearanceId, contentType, body, reqEditors...)
 	if err != nil {
@@ -36199,6 +38098,8 @@ func (c *ClientWithResponses) UpdateMyClearanceWithBodyWithResponse(ctx context.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Rescreen a sender who was already screened in or out.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateMyClearanceWithResponse(ctx context.Context, clearanceId int64, body UpdateMyClearanceJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMyClearanceResponse, error) {
 	rsp, err := c.UpdateMyClearance(ctx, clearanceId, body, reqEditors...)
 	if err != nil {
@@ -36212,6 +38113,8 @@ func (c *ClientWithResponses) UpdateMyClearanceWithResponse(ctx context.Context,
 // List the senders whose mail HEY redelivers, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) ListInboundRedeliveriesWithResponse(ctx context.Context, params *ListInboundRedeliveriesParams, reqEditors ...RequestEditorFn) (*ListInboundRedeliveriesResponse, error) {
 	rsp, err := c.ListInboundRedeliveries(ctx, params, reqEditors...)
 	if err != nil {
@@ -36225,6 +38128,8 @@ func (c *ClientWithResponses) ListInboundRedeliveriesWithResponse(ctx context.Co
 // Stop redelivering a sender's mail. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteInboundRedeliveryWithResponse(ctx context.Context, inboundRedeliveryId int64, reqEditors ...RequestEditorFn) (*DeleteInboundRedeliveryResponse, error) {
 	rsp, err := c.DeleteInboundRedelivery(ctx, inboundRedeliveryId, reqEditors...)
 	if err != nil {
@@ -36238,6 +38143,8 @@ func (c *ClientWithResponses) DeleteInboundRedeliveryWithResponse(ctx context.Co
 // Get navigation items.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetNavigationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNavigationResponse, error) {
 	rsp, err := c.GetNavigation(ctx, reqEditors...)
 	if err != nil {
@@ -36252,6 +38159,8 @@ func (c *ClientWithResponses) GetNavigationWithResponse(ctx context.Context, req
 // then newest first, and whether the Imbox does. Every page carries the Imbox.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) ListNotificationBellsWithResponse(ctx context.Context, params *ListNotificationBellsParams, reqEditors ...RequestEditorFn) (*ListNotificationBellsResponse, error) {
 	rsp, err := c.ListNotificationBells(ctx, params, reqEditors...)
 	if err != nil {
@@ -36265,6 +38174,8 @@ func (c *ClientWithResponses) ListNotificationBellsWithResponse(ctx context.Cont
 // Stop push notifications for a thread, contact or box. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DisableNotificationBellWithResponse(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*DisableNotificationBellResponse, error) {
 	rsp, err := c.DisableNotificationBell(ctx, notifiableSgid, reqEditors...)
 	if err != nil {
@@ -36278,6 +38189,8 @@ func (c *ClientWithResponses) DisableNotificationBellWithResponse(ctx context.Co
 // Get push notifications for a thread, contact or box. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) EnableNotificationBellWithResponse(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*EnableNotificationBellResponse, error) {
 	rsp, err := c.EnableNotificationBell(ctx, notifiableSgid, reqEditors...)
 	if err != nil {
@@ -36291,6 +38204,8 @@ func (c *ClientWithResponses) EnableNotificationBellWithResponse(ctx context.Con
 // Flip push notifications for a thread, contact or box. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) ToggleNotificationBellWithResponse(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*ToggleNotificationBellResponse, error) {
 	rsp, err := c.ToggleNotificationBell(ctx, notifiableSgid, reqEditors...)
 	if err != nil {
@@ -36304,6 +38219,8 @@ func (c *ClientWithResponses) ToggleNotificationBellWithResponse(ctx context.Con
 // Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) LeaveSpamCorpsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*LeaveSpamCorpsResponse, error) {
 	rsp, err := c.LeaveSpamCorps(ctx, reqEditors...)
 	if err != nil {
@@ -36318,6 +38235,8 @@ func (c *ClientWithResponses) LeaveSpamCorpsWithResponse(ctx context.Context, re
 // serves membership as `spam_spotter`.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) JoinSpamCorpsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*JoinSpamCorpsResponse, error) {
 	rsp, err := c.JoinSpamCorps(ctx, reqEditors...)
 	if err != nil {
@@ -36334,6 +38253,8 @@ func (c *ClientWithResponses) JoinSpamCorpsWithResponse(ctx context.Context, req
 // mailbox, so the write is not sent again.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) UpdateAutoResponderWithBodyWithResponse(ctx context.Context, userId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAutoResponderResponse, error) {
 	rsp, err := c.UpdateAutoResponderWithBody(ctx, userId, contentType, body, reqEditors...)
 	if err != nil {
@@ -36348,6 +38269,8 @@ func (c *ClientWithResponses) UpdateAutoResponderWithBodyWithResponse(ctx contex
 // Change a user's auto responder. Only the fields sent change. Returns no content.
 // While it is active HEY answers mail with it, which reaches people outside the
 // mailbox, so the write is not sent again.
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) UpdateAutoResponderWithResponse(ctx context.Context, userId int64, body UpdateAutoResponderJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAutoResponderResponse, error) {
 	rsp, err := c.UpdateAutoResponder(ctx, userId, body, reqEditors...)
 	if err != nil {
@@ -36361,6 +38284,8 @@ func (c *ClientWithResponses) UpdateAutoResponderWithResponse(ctx context.Contex
 // Get one user's auto responder.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetAutoResponderWithResponse(ctx context.Context, userId int64, reqEditors ...RequestEditorFn) (*GetAutoResponderResponse, error) {
 	rsp, err := c.GetAutoResponder(ctx, userId, reqEditors...)
 	if err != nil {
@@ -36381,6 +38306,8 @@ func (c *ClientWithResponses) GetAutoResponderWithResponse(ctx context.Context, 
 // a payload: HEY reads its params from either, and every SDK's client sends one.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: none; HEY takes it without credentials.
 func (c *ClientWithResponses) RevokeTokenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RevokeTokenResponse, error) {
 	rsp, err := c.RevokeTokenWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36399,6 +38326,8 @@ func (c *ClientWithResponses) RevokeTokenWithBodyWithResponse(ctx context.Contex
 // revoking it reached, and refuses one another client was handed (invalid_client, 401).
 // The token goes in the body, never the query, where logs would keep it, so this DELETE has
 // a payload: HEY reads its params from either, and every SDK's client sends one.
+//
+// OAuth scope: none; HEY takes it without credentials.
 func (c *ClientWithResponses) RevokeTokenWithResponse(ctx context.Context, body RevokeTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*RevokeTokenResponse, error) {
 	rsp, err := c.RevokeToken(ctx, body, reqEditors...)
 	if err != nil {
@@ -36419,6 +38348,8 @@ func (c *ClientWithResponses) RevokeTokenWithResponse(ctx context.Context, body 
 // grace, revokes the authorization it came from. Not sent again after a failure: a code is redeemed once.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: none; HEY takes it without credentials.
 func (c *ClientWithResponses) CreateTokenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTokenResponse, error) {
 	rsp, err := c.CreateTokenWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36437,6 +38368,8 @@ func (c *ClientWithResponses) CreateTokenWithBodyWithResponse(ctx context.Contex
 // unchanged, unless HEY rotates the client's refresh tokens, when it is the next one and the
 // one sent is spent. Keep whichever comes back: presenting a spent one again, past a short
 // grace, revokes the authorization it came from. Not sent again after a failure: a code is redeemed once.
+//
+// OAuth scope: none; HEY takes it without credentials.
 func (c *ClientWithResponses) CreateTokenWithResponse(ctx context.Context, body CreateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTokenResponse, error) {
 	rsp, err := c.CreateToken(ctx, body, reqEditors...)
 	if err != nil {
@@ -36450,6 +38383,8 @@ func (c *ClientWithResponses) CreateTokenWithResponse(ctx context.Context, body 
 // Get the Paper Trail.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetTrailboxWithResponse(ctx context.Context, params *GetTrailboxParams, reqEditors ...RequestEditorFn) (*GetTrailboxResponse, error) {
 	rsp, err := c.GetTrailbox(ctx, params, reqEditors...)
 	if err != nil {
@@ -36463,6 +38398,8 @@ func (c *ClientWithResponses) GetTrailboxWithResponse(ctx context.Context, param
 // Remove a selection of postings from their Set Aside group.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) RemovePostingsFromBoxGroupWithResponse(ctx context.Context, params *RemovePostingsFromBoxGroupParams, reqEditors ...RequestEditorFn) (*RemovePostingsFromBoxGroupResponse, error) {
 	rsp, err := c.RemovePostingsFromBoxGroup(ctx, params, reqEditors...)
 	if err != nil {
@@ -36477,6 +38414,8 @@ func (c *ClientWithResponses) RemovePostingsFromBoxGroupWithResponse(ctx context
 // Add a selection of postings to a Set Aside group.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) AddPostingsToBoxGroupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddPostingsToBoxGroupResponse, error) {
 	rsp, err := c.AddPostingsToBoxGroupWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36489,6 +38428,8 @@ func (c *ClientWithResponses) AddPostingsToBoxGroupWithBodyWithResponse(ctx cont
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Add a selection of postings to a Set Aside group.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) AddPostingsToBoxGroupWithResponse(ctx context.Context, body AddPostingsToBoxGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*AddPostingsToBoxGroupResponse, error) {
 	rsp, err := c.AddPostingsToBoxGroup(ctx, body, reqEditors...)
 	if err != nil {
@@ -36502,6 +38443,8 @@ func (c *ClientWithResponses) AddPostingsToBoxGroupWithResponse(ctx context.Cont
 // Pop a selection of postings out of Bubble Up.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) CancelPostingsBubbleUpWithResponse(ctx context.Context, params *CancelPostingsBubbleUpParams, reqEditors ...RequestEditorFn) (*CancelPostingsBubbleUpResponse, error) {
 	rsp, err := c.CancelPostingsBubbleUp(ctx, params, reqEditors...)
 	if err != nil {
@@ -36523,6 +38466,8 @@ func (c *ClientWithResponses) CancelPostingsBubbleUpWithResponse(ctx context.Con
 // check both first. Responds 201 Created.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) SchedulePostingsBubbleUpWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SchedulePostingsBubbleUpResponse, error) {
 	rsp, err := c.SchedulePostingsBubbleUpWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36542,6 +38487,8 @@ func (c *ClientWithResponses) SchedulePostingsBubbleUpWithBodyWithResponse(ctx c
 // day instead, and both hours are UTC over JSON. An unknown slot, or a custom slot
 // without a date, is a server error rather than a validation response, so callers
 // check both first. Responds 201 Created.
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) SchedulePostingsBubbleUpWithResponse(ctx context.Context, body SchedulePostingsBubbleUpJSONRequestBody, reqEditors ...RequestEditorFn) (*SchedulePostingsBubbleUpResponse, error) {
 	rsp, err := c.SchedulePostingsBubbleUp(ctx, body, reqEditors...)
 	if err != nil {
@@ -36556,6 +38503,8 @@ func (c *ClientWithResponses) SchedulePostingsBubbleUpWithResponse(ctx context.C
 // Bubble a selection of postings up right now.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) BubbleUpPostingsNowWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BubbleUpPostingsNowResponse, error) {
 	rsp, err := c.BubbleUpPostingsNowWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36568,6 +38517,8 @@ func (c *ClientWithResponses) BubbleUpPostingsNowWithBodyWithResponse(ctx contex
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Bubble a selection of postings up right now.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) BubbleUpPostingsNowWithResponse(ctx context.Context, body BubbleUpPostingsNowJSONRequestBody, reqEditors ...RequestEditorFn) (*BubbleUpPostingsNowResponse, error) {
 	rsp, err := c.BubbleUpPostingsNow(ctx, body, reqEditors...)
 	if err != nil {
@@ -36581,6 +38532,8 @@ func (c *ClientWithResponses) BubbleUpPostingsNowWithResponse(ctx context.Contex
 // Remove a selection of postings from a folder, or from every folder when folder_id is omitted
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) UnfilePostingsWithResponse(ctx context.Context, params *UnfilePostingsParams, reqEditors ...RequestEditorFn) (*UnfilePostingsResponse, error) {
 	rsp, err := c.UnfilePostings(ctx, params, reqEditors...)
 	if err != nil {
@@ -36595,6 +38548,8 @@ func (c *ClientWithResponses) UnfilePostingsWithResponse(ctx context.Context, pa
 // File a selection of postings into an existing folder (label).
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) FilePostingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FilePostingsResponse, error) {
 	rsp, err := c.FilePostingsWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36607,6 +38562,8 @@ func (c *ClientWithResponses) FilePostingsWithBodyWithResponse(ctx context.Conte
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // File a selection of postings into an existing folder (label).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) FilePostingsWithResponse(ctx context.Context, body FilePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*FilePostingsResponse, error) {
 	rsp, err := c.FilePostings(ctx, body, reqEditors...)
 	if err != nil {
@@ -36621,6 +38578,8 @@ func (c *ClientWithResponses) FilePostingsWithResponse(ctx context.Context, body
 // Create a folder (label) and file a selection of postings into it.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateFolderForPostingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFolderForPostingsResponse, error) {
 	rsp, err := c.CreateFolderForPostingsWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36633,6 +38592,8 @@ func (c *ClientWithResponses) CreateFolderForPostingsWithBodyWithResponse(ctx co
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Create a folder (label) and file a selection of postings into it.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateFolderForPostingsWithResponse(ctx context.Context, body CreateFolderForPostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFolderForPostingsResponse, error) {
 	rsp, err := c.CreateFolderForPostings(ctx, body, reqEditors...)
 	if err != nil {
@@ -36650,6 +38611,8 @@ func (c *ClientWithResponses) CreateFolderForPostingsWithResponse(ctx context.Co
 // laterbox, trailbox). Responds 204 No Content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) MovePostingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MovePostingsResponse, error) {
 	rsp, err := c.MovePostingsWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36665,6 +38628,8 @@ func (c *ClientWithResponses) MovePostingsWithBodyWithResponse(ctx context.Conte
 // Mirrors HEY's Postings::MovesController: `posting_ids` plus the target `box_id`
 // (an ID from ListBoxes; the box `kind` field identifies imbox, feedbox, asidebox,
 // laterbox, trailbox). Responds 204 No Content.
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) MovePostingsWithResponse(ctx context.Context, body MovePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*MovePostingsResponse, error) {
 	rsp, err := c.MovePostings(ctx, body, reqEditors...)
 	if err != nil {
@@ -36680,6 +38645,8 @@ func (c *ClientWithResponses) MovePostingsWithResponse(ctx context.Context, body
 // comma-separated query string because DELETE carries no body. Responds 201 Created.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) UnmutePostingsWithResponse(ctx context.Context, params *UnmutePostingsParams, reqEditors ...RequestEditorFn) (*UnmutePostingsResponse, error) {
 	rsp, err := c.UnmutePostings(ctx, params, reqEditors...)
 	if err != nil {
@@ -36695,6 +38662,8 @@ func (c *ClientWithResponses) UnmutePostingsWithResponse(ctx context.Context, pa
 // Mirrors HEY's Postings::MutingsController#create. Responds 201 Created.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) MutePostingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MutePostingsResponse, error) {
 	rsp, err := c.MutePostingsWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36708,6 +38677,8 @@ func (c *ClientWithResponses) MutePostingsWithBodyWithResponse(ctx context.Conte
 //
 // Mute postings (bulk) — stop notifications for their threads.
 // Mirrors HEY's Postings::MutingsController#create. Responds 201 Created.
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) MutePostingsWithResponse(ctx context.Context, body MutePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*MutePostingsResponse, error) {
 	rsp, err := c.MutePostings(ctx, body, reqEditors...)
 	if err != nil {
@@ -36722,6 +38693,8 @@ func (c *ClientWithResponses) MutePostingsWithResponse(ctx context.Context, body
 // Mark postings as seen.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) MarkPostingsSeenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkPostingsSeenResponse, error) {
 	rsp, err := c.MarkPostingsSeenWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36734,6 +38707,8 @@ func (c *ClientWithResponses) MarkPostingsSeenWithBodyWithResponse(ctx context.C
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Mark postings as seen.
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) MarkPostingsSeenWithResponse(ctx context.Context, body MarkPostingsSeenJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkPostingsSeenResponse, error) {
 	rsp, err := c.MarkPostingsSeen(ctx, body, reqEditors...)
 	if err != nil {
@@ -36751,6 +38726,8 @@ func (c *ClientWithResponses) MarkPostingsSeenWithResponse(ctx context.Context, 
 // eventually consistent.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) MarkPostingsSpamWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkPostingsSpamResponse, error) {
 	rsp, err := c.MarkPostingsSpamWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36766,6 +38743,8 @@ func (c *ClientWithResponses) MarkPostingsSpamWithBodyWithResponse(ctx context.C
 //
 // Over ten postings the server hands the work to a background job, so the effect is
 // eventually consistent.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) MarkPostingsSpamWithResponse(ctx context.Context, body MarkPostingsSpamJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkPostingsSpamResponse, error) {
 	rsp, err := c.MarkPostingsSpam(ctx, body, reqEditors...)
 	if err != nil {
@@ -36783,6 +38762,8 @@ func (c *ClientWithResponses) MarkPostingsSpamWithResponse(ctx context.Context, 
 // Responds 204 No Content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) TrashPostingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TrashPostingsResponse, error) {
 	rsp, err := c.TrashPostingsWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36798,6 +38779,8 @@ func (c *ClientWithResponses) TrashPostingsWithBodyWithResponse(ctx context.Cont
 // Mirrors HEY's Postings::TrashController. For JSON requests the server treats
 // the removal decision as made (shared topics: your access is removed).
 // Responds 204 No Content.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) TrashPostingsWithResponse(ctx context.Context, body TrashPostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*TrashPostingsResponse, error) {
 	rsp, err := c.TrashPostings(ctx, body, reqEditors...)
 	if err != nil {
@@ -36812,6 +38795,8 @@ func (c *ClientWithResponses) TrashPostingsWithResponse(ctx context.Context, bod
 // Mark postings as unseen.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) MarkPostingsUnseenWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkPostingsUnseenResponse, error) {
 	rsp, err := c.MarkPostingsUnseenWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36824,6 +38809,8 @@ func (c *ClientWithResponses) MarkPostingsUnseenWithBodyWithResponse(ctx context
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Mark postings as unseen.
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) MarkPostingsUnseenWithResponse(ctx context.Context, body MarkPostingsUnseenJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkPostingsUnseenResponse, error) {
 	rsp, err := c.MarkPostingsUnseen(ctx, body, reqEditors...)
 	if err != nil {
@@ -36840,6 +38827,8 @@ func (c *ClientWithResponses) MarkPostingsUnseenWithResponse(ctx context.Context
 // postings, newest first, paged by cursor like a box. The posting must be a bundle.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetBundleUnseenPostingsWithResponse(ctx context.Context, postingId int64, params *GetBundleUnseenPostingsParams, reqEditors ...RequestEditorFn) (*GetBundleUnseenPostingsResponse, error) {
 	rsp, err := c.GetBundleUnseenPostings(ctx, postingId, params, reqEditors...)
 	if err != nil {
@@ -36855,6 +38844,8 @@ func (c *ClientWithResponses) GetBundleUnseenPostingsWithResponse(ctx context.Co
 // The returned URL is self-authenticating and accepts the raw file bytes via PUT.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) CreateDirectUploadWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDirectUploadResponse, error) {
 	rsp, err := c.CreateDirectUploadWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36868,6 +38859,8 @@ func (c *ClientWithResponses) CreateDirectUploadWithBodyWithResponse(ctx context
 //
 // Create an Active Storage direct upload for an outgoing attachment.
 // The returned URL is self-authenticating and accepts the raw file bytes via PUT.
+//
+// OAuth scope: `write`.
 func (c *ClientWithResponses) CreateDirectUploadWithResponse(ctx context.Context, body CreateDirectUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDirectUploadResponse, error) {
 	rsp, err := c.CreateDirectUpload(ctx, body, reqEditors...)
 	if err != nil {
@@ -36881,6 +38874,8 @@ func (c *ClientWithResponses) CreateDirectUploadWithResponse(ctx context.Context
 // Get the Reply Later box.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetLaterboxWithResponse(ctx context.Context, params *GetLaterboxParams, reqEditors ...RequestEditorFn) (*GetLaterboxResponse, error) {
 	rsp, err := c.GetLaterbox(ctx, params, reqEditors...)
 	if err != nil {
@@ -36899,6 +38894,8 @@ func (c *ClientWithResponses) GetLaterboxWithResponse(ctx context.Context, param
 // {"error": "rate_limited"}. Never retried: each try counts against the limit.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) CreateSudoSessionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSudoSessionResponse, error) {
 	rsp, err := c.CreateSudoSessionWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36915,6 +38912,8 @@ func (c *ClientWithResponses) CreateSudoSessionWithBodyWithResponse(ctx context.
 // {"error": "invalid_password"}, a right one that has been breached a 422
 // {"error": "password_change_required"} with no sudo, and too many tries a 429
 // {"error": "rate_limited"}. Never retried: each try counts against the limit.
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) CreateSudoSessionWithResponse(ctx context.Context, body CreateSudoSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSudoSessionResponse, error) {
 	rsp, err := c.CreateSudoSession(ctx, body, reqEditors...)
 	if err != nil {
@@ -36928,6 +38927,8 @@ func (c *ClientWithResponses) CreateSudoSessionWithResponse(ctx context.Context,
 // Get the Set Aside box.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetAsideboxWithResponse(ctx context.Context, params *GetAsideboxParams, reqEditors ...RequestEditorFn) (*GetAsideboxResponse, error) {
 	rsp, err := c.GetAsidebox(ctx, params, reqEditors...)
 	if err != nil {
@@ -36945,6 +38946,8 @@ func (c *ClientWithResponses) GetAsideboxWithResponse(ctx context.Context, param
 // account page; this follows no redirect, so the 3xx is an error carrying its status.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateSnippetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSnippetResponse, error) {
 	rsp, err := c.CreateSnippetWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -36960,6 +38963,8 @@ func (c *ClientWithResponses) CreateSnippetWithBodyWithResponse(ctx context.Cont
 //
 // HEY's account guards answer a write for an account that needs attention with a 303 to an
 // account page; this follows no redirect, so the 3xx is an error carrying its status.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateSnippetWithResponse(ctx context.Context, body CreateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSnippetResponse, error) {
 	rsp, err := c.CreateSnippet(ctx, body, reqEditors...)
 	if err != nil {
@@ -36973,6 +38978,8 @@ func (c *ClientWithResponses) CreateSnippetWithResponse(ctx context.Context, bod
 // # List snippets, alphabetically
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListSnippetsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSnippetsResponse, error) {
 	rsp, err := c.ListSnippets(ctx, reqEditors...)
 	if err != nil {
@@ -36986,6 +38993,8 @@ func (c *ClientWithResponses) ListSnippetsWithResponse(ctx context.Context, reqE
 // Delete a snippet. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteSnippetWithResponse(ctx context.Context, snippetId int64, reqEditors ...RequestEditorFn) (*DeleteSnippetResponse, error) {
 	rsp, err := c.DeleteSnippet(ctx, snippetId, reqEditors...)
 	if err != nil {
@@ -37000,6 +39009,8 @@ func (c *ClientWithResponses) DeleteSnippetWithResponse(ctx context.Context, sni
 // Rename a snippet or change its content. Fields left out are left alone. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateSnippetWithBodyWithResponse(ctx context.Context, snippetId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSnippetResponse, error) {
 	rsp, err := c.UpdateSnippetWithBody(ctx, snippetId, contentType, body, reqEditors...)
 	if err != nil {
@@ -37012,6 +39023,8 @@ func (c *ClientWithResponses) UpdateSnippetWithBodyWithResponse(ctx context.Cont
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateSnippetWithResponse(ctx context.Context, snippetId int64, body UpdateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSnippetResponse, error) {
 	rsp, err := c.UpdateSnippet(ctx, snippetId, body, reqEditors...)
 	if err != nil {
@@ -37025,6 +39038,8 @@ func (c *ClientWithResponses) UpdateSnippetWithResponse(ctx context.Context, sni
 // # List stickies, newest position first
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListStickiesWithResponse(ctx context.Context, params *ListStickiesParams, reqEditors ...RequestEditorFn) (*ListStickiesResponse, error) {
 	rsp, err := c.ListStickies(ctx, params, reqEditors...)
 	if err != nil {
@@ -37039,6 +39054,8 @@ func (c *ClientWithResponses) ListStickiesWithResponse(ctx context.Context, para
 // Write a new sticky.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateStickyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateStickyResponse, error) {
 	rsp, err := c.CreateStickyWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -37051,6 +39068,8 @@ func (c *ClientWithResponses) CreateStickyWithBodyWithResponse(ctx context.Conte
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Write a new sticky.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateStickyWithResponse(ctx context.Context, body CreateStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateStickyResponse, error) {
 	rsp, err := c.CreateSticky(ctx, body, reqEditors...)
 	if err != nil {
@@ -37065,6 +39084,8 @@ func (c *ClientWithResponses) CreateStickyWithResponse(ctx context.Context, body
 // Reposition a sticky on the board.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) MoveStickyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveStickyResponse, error) {
 	rsp, err := c.MoveStickyWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -37077,6 +39098,8 @@ func (c *ClientWithResponses) MoveStickyWithBodyWithResponse(ctx context.Context
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Reposition a sticky on the board.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) MoveStickyWithResponse(ctx context.Context, body MoveStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveStickyResponse, error) {
 	rsp, err := c.MoveSticky(ctx, body, reqEditors...)
 	if err != nil {
@@ -37090,6 +39113,8 @@ func (c *ClientWithResponses) MoveStickyWithResponse(ctx context.Context, body M
 // Throw a sticky away.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteStickyWithResponse(ctx context.Context, stickyId int64, reqEditors ...RequestEditorFn) (*DeleteStickyResponse, error) {
 	rsp, err := c.DeleteSticky(ctx, stickyId, reqEditors...)
 	if err != nil {
@@ -37104,6 +39129,8 @@ func (c *ClientWithResponses) DeleteStickyWithResponse(ctx context.Context, stic
 // Edit a sticky.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateStickyWithBodyWithResponse(ctx context.Context, stickyId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateStickyResponse, error) {
 	rsp, err := c.UpdateStickyWithBody(ctx, stickyId, contentType, body, reqEditors...)
 	if err != nil {
@@ -37116,6 +39143,8 @@ func (c *ClientWithResponses) UpdateStickyWithBodyWithResponse(ctx context.Conte
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Edit a sticky.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateStickyWithResponse(ctx context.Context, stickyId int64, body UpdateStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateStickyResponse, error) {
 	rsp, err := c.UpdateSticky(ctx, stickyId, body, reqEditors...)
 	if err != nil {
@@ -37129,6 +39158,8 @@ func (c *ClientWithResponses) UpdateStickyWithResponse(ctx context.Context, stic
 // Get all topics (everything view).
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetEverythingTopicsWithResponse(ctx context.Context, params *GetEverythingTopicsParams, reqEditors ...RequestEditorFn) (*GetEverythingTopicsResponse, error) {
 	rsp, err := c.GetEverythingTopics(ctx, params, reqEditors...)
 	if err != nil {
@@ -37145,6 +39176,8 @@ func (c *ClientWithResponses) GetEverythingTopicsWithResponse(ctx context.Contex
 // passed back as `after`.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetTopicNettingsWithResponse(ctx context.Context, params *GetTopicNettingsParams, reqEditors ...RequestEditorFn) (*GetTopicNettingsResponse, error) {
 	rsp, err := c.GetTopicNettings(ctx, params, reqEditors...)
 	if err != nil {
@@ -37158,6 +39191,8 @@ func (c *ClientWithResponses) GetTopicNettingsWithResponse(ctx context.Context, 
 // Get sent topics.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetSentTopicsWithResponse(ctx context.Context, params *GetSentTopicsParams, reqEditors ...RequestEditorFn) (*GetSentTopicsResponse, error) {
 	rsp, err := c.GetSentTopics(ctx, params, reqEditors...)
 	if err != nil {
@@ -37171,6 +39206,8 @@ func (c *ClientWithResponses) GetSentTopicsWithResponse(ctx context.Context, par
 // Get spam topics.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetSpamTopicsWithResponse(ctx context.Context, params *GetSpamTopicsParams, reqEditors ...RequestEditorFn) (*GetSpamTopicsResponse, error) {
 	rsp, err := c.GetSpamTopics(ctx, params, reqEditors...)
 	if err != nil {
@@ -37184,6 +39221,8 @@ func (c *ClientWithResponses) GetSpamTopicsWithResponse(ctx context.Context, par
 // Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) EmptySpamWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*EmptySpamResponse, error) {
 	rsp, err := c.EmptySpam(ctx, reqEditors...)
 	if err != nil {
@@ -37197,6 +39236,8 @@ func (c *ClientWithResponses) EmptySpamWithResponse(ctx context.Context, reqEdit
 // Get trash topics.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetTrashTopicsWithResponse(ctx context.Context, params *GetTrashTopicsParams, reqEditors ...RequestEditorFn) (*GetTrashTopicsResponse, error) {
 	rsp, err := c.GetTrashTopics(ctx, params, reqEditors...)
 	if err != nil {
@@ -37210,6 +39251,8 @@ func (c *ClientWithResponses) GetTrashTopicsWithResponse(ctx context.Context, pa
 // Empty the trash. Runs synchronously, so it can take a while on a large mailbox.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) EmptyTrashWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*EmptyTrashResponse, error) {
 	rsp, err := c.EmptyTrash(ctx, reqEditors...)
 	if err != nil {
@@ -37223,6 +39266,8 @@ func (c *ClientWithResponses) EmptyTrashWithResponse(ctx context.Context, reqEdi
 // Get a topic.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetTopicWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*GetTopicResponse, error) {
 	rsp, err := c.GetTopic(ctx, topicId, reqEditors...)
 	if err != nil {
@@ -37242,6 +39287,8 @@ func (c *ClientWithResponses) GetTopicWithResponse(ctx context.Context, topicId 
 // is an error carrying its status.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) RenameTopicWithBodyWithResponse(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameTopicResponse, error) {
 	rsp, err := c.RenameTopicWithBody(ctx, topicId, contentType, body, reqEditors...)
 	if err != nil {
@@ -37259,6 +39306,8 @@ func (c *ClientWithResponses) RenameTopicWithBodyWithResponse(ctx context.Contex
 // A topic merged into another is not renamed: HEY answers with a 303 to the topic it was
 // merged into, whose page would read as a success, so this follows no redirect and the 3xx
 // is an error carrying its status.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) RenameTopicWithResponse(ctx context.Context, topicId int64, body RenameTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameTopicResponse, error) {
 	rsp, err := c.RenameTopic(ctx, topicId, body, reqEditors...)
 	if err != nil {
@@ -37272,6 +39321,8 @@ func (c *ClientWithResponses) RenameTopicWithResponse(ctx context.Context, topic
 // Take a topic back out of a collection. A shadowed topic is left alone. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteTopicCollectingWithResponse(ctx context.Context, topicId int64, params *DeleteTopicCollectingParams, reqEditors ...RequestEditorFn) (*DeleteTopicCollectingResponse, error) {
 	rsp, err := c.DeleteTopicCollecting(ctx, topicId, params, reqEditors...)
 	if err != nil {
@@ -37288,6 +39339,8 @@ func (c *ClientWithResponses) DeleteTopicCollectingWithResponse(ctx context.Cont
 // account page; this follows no redirect, so the 3xx is an error carrying its status.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateTopicCollectingWithResponse(ctx context.Context, topicId int64, params *CreateTopicCollectingParams, reqEditors ...RequestEditorFn) (*CreateTopicCollectingResponse, error) {
 	rsp, err := c.CreateTopicCollecting(ctx, topicId, params, reqEditors...)
 	if err != nil {
@@ -37309,6 +39362,8 @@ func (c *ClientWithResponses) CreateTopicCollectingWithResponse(ctx context.Cont
 // sending it. Blank content answers 422.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateTopicCommentWithBodyWithResponse(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTopicCommentResponse, error) {
 	rsp, err := c.CreateTopicCommentWithBody(ctx, topicId, contentType, body, reqEditors...)
 	if err != nil {
@@ -37328,6 +39383,8 @@ func (c *ClientWithResponses) CreateTopicCommentWithBodyWithResponse(ctx context
 //
 // The content is HTML, as HEY's composer writes it, so escape plain text before
 // sending it. Blank content answers 422.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateTopicCommentWithResponse(ctx context.Context, topicId int64, body CreateTopicCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTopicCommentResponse, error) {
 	rsp, err := c.CreateTopicComment(ctx, topicId, body, reqEditors...)
 	if err != nil {
@@ -37342,6 +39399,8 @@ func (c *ClientWithResponses) CreateTopicCommentWithResponse(ctx context.Context
 // nothing is written. The same answer CreateTopicComment gives with the note.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetTopicCommentAudienceWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*GetTopicCommentAudienceResponse, error) {
 	rsp, err := c.GetTopicCommentAudience(ctx, topicId, reqEditors...)
 	if err != nil {
@@ -37355,6 +39414,8 @@ func (c *ClientWithResponses) GetTopicCommentAudienceWithResponse(ctx context.Co
 // Get entries for a topic.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetTopicEntriesWithResponse(ctx context.Context, topicId int64, params *GetTopicEntriesParams, reqEditors ...RequestEditorFn) (*GetTopicEntriesResponse, error) {
 	rsp, err := c.GetTopicEntries(ctx, topicId, params, reqEditors...)
 	if err != nil {
@@ -37371,6 +39432,8 @@ func (c *ClientWithResponses) GetTopicEntriesWithResponse(ctx context.Context, t
 // Answers 204 without moving anything when the acting user has no posting for the topic.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) MoveTopicWithBodyWithResponse(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveTopicResponse, error) {
 	rsp, err := c.MoveTopicWithBody(ctx, topicId, contentType, body, reqEditors...)
 	if err != nil {
@@ -37385,6 +39448,8 @@ func (c *ClientWithResponses) MoveTopicWithBodyWithResponse(ctx context.Context,
 // Move a topic to another box.
 //
 // Answers 204 without moving anything when the acting user has no posting for the topic.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) MoveTopicWithResponse(ctx context.Context, topicId int64, body MoveTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveTopicResponse, error) {
 	rsp, err := c.MoveTopic(ctx, topicId, body, reqEditors...)
 	if err != nil {
@@ -37398,6 +39463,8 @@ func (c *ClientWithResponses) MoveTopicWithResponse(ctx context.Context, topicId
 // # Whether a thread is shared with a public link, and the link
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `read`.
 func (c *ClientWithResponses) GetTopicPublicationWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*GetTopicPublicationResponse, error) {
 	rsp, err := c.GetTopicPublication(ctx, topicId, reqEditors...)
 	if err != nil {
@@ -37413,6 +39480,8 @@ func (c *ClientWithResponses) GetTopicPublicationWithResponse(ctx context.Contex
 // client can delete exactly the threads the person saw in Spam and nothing that arrived later.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteSpamTopicWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*DeleteSpamTopicResponse, error) {
 	rsp, err := c.DeleteSpamTopic(ctx, topicId, reqEditors...)
 	if err != nil {
@@ -37431,6 +39500,8 @@ func (c *ClientWithResponses) DeleteSpamTopicWithResponse(ctx context.Context, t
 // failure, as no open-world write is.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
 func (c *ClientWithResponses) RestoreTopicWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*RestoreTopicResponse, error) {
 	rsp, err := c.RestoreTopic(ctx, topicId, reqEditors...)
 	if err != nil {
@@ -37454,6 +39525,8 @@ func (c *ClientWithResponses) RestoreTopicWithResponse(ctx context.Context, topi
 // approval.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) MarkTopicHamWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*MarkTopicHamResponse, error) {
 	rsp, err := c.MarkTopicHam(ctx, topicId, reqEditors...)
 	if err != nil {
@@ -37470,6 +39543,8 @@ func (c *ClientWithResponses) MarkTopicHamWithResponse(ctx context.Context, topi
 // so always pass it when trashing something that might be shared.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) TrashTopicWithResponse(ctx context.Context, topicId int64, params *TrashTopicParams, reqEditors ...RequestEditorFn) (*TrashTopicResponse, error) {
 	rsp, err := c.TrashTopic(ctx, topicId, params, reqEditors...)
 	if err != nil {
@@ -37502,6 +39577,8 @@ func (c *ClientWithResponses) TrashTopicWithResponse(ctx context.Context, topicI
 // Never sent again after a failure: a second undo calls back the next delayed entry.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UndoTopicSendWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*UndoTopicSendResponse, error) {
 	rsp, err := c.UndoTopicSend(ctx, topicId, reqEditors...)
 	if err != nil {
@@ -37515,6 +39592,8 @@ func (c *ClientWithResponses) UndoTopicSendWithResponse(ctx context.Context, top
 // The workflows a topic is on, most recently added first, each with the stage the topic is on.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListTopicWorkflowsWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*ListTopicWorkflowsResponse, error) {
 	rsp, err := c.ListTopicWorkflows(ctx, topicId, reqEditors...)
 	if err != nil {
@@ -37528,6 +39607,8 @@ func (c *ClientWithResponses) ListTopicWorkflowsWithResponse(ctx context.Context
 // Take a topic off a workflow. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, reqEditors ...RequestEditorFn) (*DeleteWorkflowStagingResponse, error) {
 	rsp, err := c.DeleteWorkflowStaging(ctx, topicId, workflowId, reqEditors...)
 	if err != nil {
@@ -37542,6 +39623,8 @@ func (c *ClientWithResponses) DeleteWorkflowStagingWithResponse(ctx context.Cont
 // Move a staged topic to a workflow stage.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) MoveWorkflowStagingWithBodyWithResponse(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveWorkflowStagingResponse, error) {
 	rsp, err := c.MoveWorkflowStagingWithBody(ctx, topicId, workflowId, contentType, body, reqEditors...)
 	if err != nil {
@@ -37554,6 +39637,8 @@ func (c *ClientWithResponses) MoveWorkflowStagingWithBodyWithResponse(ctx contex
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Move a staged topic to a workflow stage.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) MoveWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, body MoveWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveWorkflowStagingResponse, error) {
 	rsp, err := c.MoveWorkflowStaging(ctx, topicId, workflowId, body, reqEditors...)
 	if err != nil {
@@ -37569,6 +39654,8 @@ func (c *ClientWithResponses) MoveWorkflowStagingWithResponse(ctx context.Contex
 // topic already in the workflow leaves it where it is.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateWorkflowStagingWithBodyWithResponse(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowStagingResponse, error) {
 	rsp, err := c.CreateWorkflowStagingWithBody(ctx, topicId, workflowId, contentType, body, reqEditors...)
 	if err != nil {
@@ -37582,6 +39669,8 @@ func (c *ClientWithResponses) CreateWorkflowStagingWithBodyWithResponse(ctx cont
 //
 // Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
 // topic already in the workflow leaves it where it is.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateWorkflowStagingWithResponse(ctx context.Context, topicId int64, workflowId int64, body CreateWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowStagingResponse, error) {
 	rsp, err := c.CreateWorkflowStaging(ctx, topicId, workflowId, body, reqEditors...)
 	if err != nil {
@@ -37595,6 +39684,8 @@ func (c *ClientWithResponses) CreateWorkflowStagingWithResponse(ctx context.Cont
 // The workflows on every account you can reach, alphabetically. Each carries its account_id.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListWorkflowsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWorkflowsResponse, error) {
 	rsp, err := c.ListWorkflows(ctx, reqEditors...)
 	if err != nil {
@@ -37612,6 +39703,8 @@ func (c *ClientWithResponses) ListWorkflowsWithResponse(ctx context.Context, req
 // account page; this follows no redirect, so the 3xx is an error carrying its status.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateWorkflowWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowResponse, error) {
 	rsp, err := c.CreateWorkflowWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
@@ -37627,6 +39720,8 @@ func (c *ClientWithResponses) CreateWorkflowWithBodyWithResponse(ctx context.Con
 //
 // HEY's account guards answer a write for an account that needs attention with a 303 to an
 // account page; this follows no redirect, so the 3xx is an error carrying its status.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateWorkflowWithResponse(ctx context.Context, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowResponse, error) {
 	rsp, err := c.CreateWorkflow(ctx, body, reqEditors...)
 	if err != nil {
@@ -37640,6 +39735,8 @@ func (c *ClientWithResponses) CreateWorkflowWithResponse(ctx context.Context, bo
 // Delete a workflow and its stages. The threads on it are left alone. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteWorkflowWithResponse(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*DeleteWorkflowResponse, error) {
 	rsp, err := c.DeleteWorkflow(ctx, workflowId, reqEditors...)
 	if err != nil {
@@ -37653,6 +39750,8 @@ func (c *ClientWithResponses) DeleteWorkflowWithResponse(ctx context.Context, wo
 // A workflow with its stages.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetWorkflowWithResponse(ctx context.Context, workflowId int64, reqEditors ...RequestEditorFn) (*GetWorkflowResponse, error) {
 	rsp, err := c.GetWorkflow(ctx, workflowId, reqEditors...)
 	if err != nil {
@@ -37667,6 +39766,8 @@ func (c *ClientWithResponses) GetWorkflowWithResponse(ctx context.Context, workf
 // Rename a workflow. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateWorkflowWithBodyWithResponse(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowResponse, error) {
 	rsp, err := c.UpdateWorkflowWithBody(ctx, workflowId, contentType, body, reqEditors...)
 	if err != nil {
@@ -37679,6 +39780,8 @@ func (c *ClientWithResponses) UpdateWorkflowWithBodyWithResponse(ctx context.Con
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Rename a workflow. Returns no content.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateWorkflowWithResponse(ctx context.Context, workflowId int64, body UpdateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowResponse, error) {
 	rsp, err := c.UpdateWorkflow(ctx, workflowId, body, reqEditors...)
 	if err != nil {
@@ -37693,6 +39796,8 @@ func (c *ClientWithResponses) UpdateWorkflowWithResponse(ctx context.Context, wo
 // Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) MoveWorkflowStageWithBodyWithResponse(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveWorkflowStageResponse, error) {
 	rsp, err := c.MoveWorkflowStageWithBody(ctx, workflowId, contentType, body, reqEditors...)
 	if err != nil {
@@ -37705,6 +39810,8 @@ func (c *ClientWithResponses) MoveWorkflowStageWithBodyWithResponse(ctx context.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) MoveWorkflowStageWithResponse(ctx context.Context, workflowId int64, body MoveWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveWorkflowStageResponse, error) {
 	rsp, err := c.MoveWorkflowStage(ctx, workflowId, body, reqEditors...)
 	if err != nil {
@@ -37719,6 +39826,8 @@ func (c *ClientWithResponses) MoveWorkflowStageWithResponse(ctx context.Context,
 // Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateWorkflowStageWithBodyWithResponse(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowStageResponse, error) {
 	rsp, err := c.CreateWorkflowStageWithBody(ctx, workflowId, contentType, body, reqEditors...)
 	if err != nil {
@@ -37731,6 +39840,8 @@ func (c *ClientWithResponses) CreateWorkflowStageWithBodyWithResponse(ctx contex
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) CreateWorkflowStageWithResponse(ctx context.Context, workflowId int64, body CreateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowStageResponse, error) {
 	rsp, err := c.CreateWorkflowStage(ctx, workflowId, body, reqEditors...)
 	if err != nil {
@@ -37744,6 +39855,8 @@ func (c *ClientWithResponses) CreateWorkflowStageWithResponse(ctx context.Contex
 // Delete a workflow stage. The threads on it leave the workflow. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) DeleteWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*DeleteWorkflowStageResponse, error) {
 	rsp, err := c.DeleteWorkflowStage(ctx, workflowId, stageId, reqEditors...)
 	if err != nil {
@@ -37757,6 +39870,8 @@ func (c *ClientWithResponses) DeleteWorkflowStageWithResponse(ctx context.Contex
 // A workflow stage and the threads on it, in the order the stage shows them.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*GetWorkflowStageResponse, error) {
 	rsp, err := c.GetWorkflowStage(ctx, workflowId, stageId, reqEditors...)
 	if err != nil {
@@ -37771,6 +39886,8 @@ func (c *ClientWithResponses) GetWorkflowStageWithResponse(ctx context.Context, 
 // Rename a workflow stage. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateWorkflowStageWithBodyWithResponse(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowStageResponse, error) {
 	rsp, err := c.UpdateWorkflowStageWithBody(ctx, workflowId, stageId, contentType, body, reqEditors...)
 	if err != nil {
@@ -37783,6 +39900,8 @@ func (c *ClientWithResponses) UpdateWorkflowStageWithBodyWithResponse(ctx contex
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Rename a workflow stage. Returns no content.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) UpdateWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, body UpdateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowStageResponse, error) {
 	rsp, err := c.UpdateWorkflowStage(ctx, workflowId, stageId, body, reqEditors...)
 	if err != nil {
@@ -37798,6 +39917,8 @@ func (c *ClientWithResponses) UpdateWorkflowStageWithResponse(ctx context.Contex
 // of the workflow's stages. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) RepositionWorkflowStagingWithBodyWithResponse(ctx context.Context, workflowId int64, stageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RepositionWorkflowStagingResponse, error) {
 	rsp, err := c.RepositionWorkflowStagingWithBody(ctx, workflowId, stageId, contentType, body, reqEditors...)
 	if err != nil {
@@ -37811,6 +39932,8 @@ func (c *ClientWithResponses) RepositionWorkflowStagingWithBodyWithResponse(ctx 
 //
 // Move a staged topic to a position on a stage, counting from 0. The stage may be another
 // of the workflow's stages. Returns no content.
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) RepositionWorkflowStagingWithResponse(ctx context.Context, workflowId int64, stageId int64, body RepositionWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*RepositionWorkflowStagingResponse, error) {
 	rsp, err := c.RepositionWorkflowStaging(ctx, workflowId, stageId, body, reqEditors...)
 	if err != nil {
@@ -37825,6 +39948,8 @@ func (c *ClientWithResponses) RepositionWorkflowStagingWithResponse(ctx context.
 // Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
 func (c *ClientWithResponses) ClearWorkflowStageWithResponse(ctx context.Context, workflowId int64, stageId int64, reqEditors ...RequestEditorFn) (*ClearWorkflowStageResponse, error) {
 	rsp, err := c.ClearWorkflowStage(ctx, workflowId, stageId, reqEditors...)
 	if err != nil {
@@ -37838,6 +39963,8 @@ func (c *ClientWithResponses) ClearWorkflowStageWithResponse(ctx context.Context
 // The person's HEY World lists, each with how many posts and confirmed subscribers it has.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) ListWorldListsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWorldListsResponse, error) {
 	rsp, err := c.ListWorldLists(ctx, reqEditors...)
 	if err != nil {
@@ -37853,6 +39980,8 @@ func (c *ClientWithResponses) ListWorldListsWithResponse(ctx context.Context, re
 // comes from the Accept header, and the next page from the Link header.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetWorldListWithResponse(ctx context.Context, listId string, params *GetWorldListParams, reqEditors ...RequestEditorFn) (*GetWorldListResponse, error) {
 	rsp, err := c.GetWorldList(ctx, listId, params, reqEditors...)
 	if err != nil {
@@ -37866,6 +39995,8 @@ func (c *ClientWithResponses) GetWorldListWithResponse(ctx context.Context, list
 // Delete a post from HEY World. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) DeleteWorldPostWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*DeleteWorldPostResponse, error) {
 	rsp, err := c.DeleteWorldPost(ctx, postToken, reqEditors...)
 	if err != nil {
@@ -37879,6 +40010,8 @@ func (c *ClientWithResponses) DeleteWorldPostWithResponse(ctx context.Context, p
 // A post of the person's, with its content as HEY World shows it.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetWorldPostWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*GetWorldPostResponse, error) {
 	rsp, err := c.GetWorldPost(ctx, postToken, reqEditors...)
 	if err != nil {
@@ -37894,6 +40027,8 @@ func (c *ClientWithResponses) GetWorldPostWithResponse(ctx context.Context, post
 // minute. A refusal is a 422 with the reasons by field.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) UpdateWorldPostWithBodyWithResponse(ctx context.Context, postToken string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorldPostResponse, error) {
 	rsp, err := c.UpdateWorldPostWithBody(ctx, postToken, contentType, body, reqEditors...)
 	if err != nil {
@@ -37907,6 +40042,8 @@ func (c *ClientWithResponses) UpdateWorldPostWithBodyWithResponse(ctx context.Co
 //
 // Change a post's subject or content and read it back. HEY World shows the change within a
 // minute. A refusal is a 422 with the reasons by field.
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) UpdateWorldPostWithResponse(ctx context.Context, postToken string, body UpdateWorldPostJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorldPostResponse, error) {
 	rsp, err := c.UpdateWorldPost(ctx, postToken, body, reqEditors...)
 	if err != nil {
@@ -37920,6 +40057,8 @@ func (c *ClientWithResponses) UpdateWorldPostWithResponse(ctx context.Context, p
 // A post's subject and content as its editor takes them, for UpdateWorldPost.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) GetWorldPostEditWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*GetWorldPostEditResponse, error) {
 	rsp, err := c.GetWorldPostEdit(ctx, postToken, reqEditors...)
 	if err != nil {
@@ -37933,6 +40072,8 @@ func (c *ClientWithResponses) GetWorldPostEditWithResponse(ctx context.Context, 
 // Unpin a post on HEY World. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) DeleteWorldPostPinWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*DeleteWorldPostPinResponse, error) {
 	rsp, err := c.DeleteWorldPostPin(ctx, postToken, reqEditors...)
 	if err != nil {
@@ -37946,6 +40087,8 @@ func (c *ClientWithResponses) DeleteWorldPostPinWithResponse(ctx context.Context
 // Pin a post to the top of its list on HEY World. Returns no content.
 //
 // Returns a wrapper object for the known response body format(s).
+//
+// OAuth scope: `full` (HEY's own apps only).
 func (c *ClientWithResponses) CreateWorldPostPinWithResponse(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*CreateWorldPostPinResponse, error) {
 	rsp, err := c.CreateWorldPostPin(ctx, postToken, reqEditors...)
 	if err != nil {

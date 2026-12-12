@@ -44,6 +44,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     /// {"error": "password_change_required"} with no sudo, and too many tries a 429
     /// {"error": "rate_limited"}. Never retried: each try counts against the limit.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func createSudoSession(body: CreateSudoSessionRequestContent) async throws {
@@ -54,6 +56,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
 
     /// Stop redelivering a sender's mail. Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - inboundRedeliveryId: The inbound redelivery ID
     public func deleteInboundRedelivery(inboundRedeliveryId: Int) async throws {
@@ -63,6 +67,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     }
 
     /// Stop recycling a contact's or box's mail. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - accountId: The account ID
@@ -75,6 +81,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
 
     /// Stop push notifications for a thread, contact or box. Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - notifiableSgid: The notifiable sgid
     public func disableNotificationBell(notifiableSgid: String) async throws {
@@ -84,6 +92,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
 
     /// Get push notifications for a thread, contact or box. Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - notifiableSgid: The notifiable sgid
     public func enableNotificationBell(notifiableSgid: String) async throws {
@@ -92,12 +102,16 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     }
 
     /// Get the current identity (authenticated user profile)
+    ///
+    /// OAuth scope: `read`, or `write`, or `send`.
     public func get() async throws -> GetIdentityResponseContent {
         let operation = try client.operation(Routes.getIdentity, [])
         return try await client.send(operation)
     }
 
     /// Get one user's auto responder.
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - userId: The user ID
@@ -108,6 +122,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     }
 
     /// Get navigation items
+    ///
+    /// OAuth scope: `read`.
     public func getNavigation() async throws -> GetNavigationResponseContent {
         let operation = try client.operation(Routes.getNavigation, [])
         return try await client.send(operation)
@@ -115,18 +131,24 @@ public final class IdentityService: BaseService, @unchecked Sendable {
 
     /// Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
     /// serves membership as `spam_spotter`.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     public func joinSpamCorps() async throws {
         let operation = try client.operation(Routes.joinSpamCorps, [])
         return try await client.sendVoid(operation)
     }
 
     /// Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     public func leaveSpamCorps() async throws {
         let operation = try client.operation(Routes.leaveSpamCorps, [])
         return try await client.sendVoid(operation)
     }
 
     /// List the auto responder of every account the identity can reach, newest account first.
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
@@ -137,6 +159,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     }
 
     /// List the senders whose mail HEY redelivers, newest first.
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
@@ -149,6 +173,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     /// List the threads, contacts, domains and collections that notify the identity, by kind and
     /// then newest first, and whether the Imbox does. Every page carries the Imbox.
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func listNotificationBells(options: ListNotificationBellsOptions? = nil) async throws -> Page<ListNotificationBellsResponseContent> {
@@ -159,6 +185,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
 
     /// List what an account recycles: the Feed, on every page; the contacts and domains with a
     /// recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - accountId: The account ID
@@ -172,6 +200,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
 
     /// Flip push notifications for a thread, contact or box. Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - notifiableSgid: The notifiable sgid
     public func toggleNotificationBell(notifiableSgid: String) async throws {
@@ -182,6 +212,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     /// Change a user's auto responder. Only the fields sent change. Returns no content.
     /// While it is active HEY answers mail with it, which reaches people outside the
     /// mailbox, so the write is not sent again.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - userId: The user ID
@@ -197,6 +229,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     /// too; without one it keeps the current zone. Returns no content; GetIdentity
     /// serves the stored settings as `auto_time_zone` and `time_zone`.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func updateAutoTimeZone(body: UpdateAutoTimeZoneRequestContent) async throws {
@@ -210,6 +244,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     /// last used. Returns no content; GetIdentity marks the stored choice as the
     /// sender with `default: true`.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func updateDefaultSender(body: UpdateDefaultSenderRequestContent) async throws {
@@ -222,6 +258,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     /// preference. The write reaches every HEY client — web, mobile and this SDK
     /// read the same identity preference.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func updateFirstWeekDay(body: UpdateFirstWeekDayRequestContent) async throws -> UpdateFirstWeekDayResponseContent {
@@ -231,6 +269,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     }
 
     /// Recycle a contact's or box's mail after a period. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - accountId: The account ID
@@ -247,6 +287,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     /// stored preference. The parameter is the web toggle's, said honestly: true
     /// for the 24-hour clock, false for the 12-hour one.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func updateTimeFormat(body: UpdateTimeFormatRequestContent) async throws -> UpdateTimeFormatResponseContent {
@@ -258,6 +300,8 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     /// Turn undo send on or off: with it on, HEY holds outgoing mail briefly so it
     /// can be taken back. Returns no content; GetIdentity serves the stored setting
     /// as `undo_send`.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - body: Request body

@@ -9,11 +9,14 @@ import com.basecamp.hey.ParamRole
 import com.basecamp.hey.RetryPolicy
 import com.basecamp.hey.Route
 import com.basecamp.hey.RouteParam
+import com.basecamp.hey.ScopeGrant
+import com.basecamp.hey.ScopeRequirement
+import com.basecamp.hey.TokenScope
 
 /**
  * Every route the model describes, one per operation, with the behaviour the Smithy model
  * attaches to it: idempotency, the statuses that mean "nothing there", how it pages, and
- * the retry policy.
+ * the retry policy, and the OAuth scopes a token needs for it.
  */
 object Routes {
     /** `POST /postings/box_groups.json` */
@@ -33,6 +36,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `GET /advanced_search.json` */
@@ -52,6 +60,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `POST /postings/bulk_bubble_up_now.json` */
@@ -71,6 +84,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /clearances/bulk.json` */
@@ -90,6 +108,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /contacts/{contactId}/bundle.json` */
@@ -111,6 +134,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /postings/bubble_up.json` */
@@ -130,6 +158,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `DELETE /workflows/{workflowId}/stages/{stageId}/stagings/destroy_all` */
@@ -153,6 +186,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /calendar/todos/{todoId}/completions` */
@@ -174,6 +212,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `POST /calendar/days/{day}/habits/{habitId}/completions` */
@@ -196,6 +239,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /accounts/{accountId}/cancellation.json` */
@@ -217,6 +265,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `POST /boxes/{boxId}/designations.json` */
@@ -238,6 +291,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /boxes/{boxId}/groups.json` */
@@ -259,6 +317,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /bulk_replies.json` */
@@ -278,6 +341,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `POST /calendar/todos.json` */
@@ -297,6 +365,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `POST /clips` */
@@ -317,6 +390,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /collections` */
@@ -337,6 +415,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /contacts.json` */
@@ -356,6 +439,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /my/accounts/{accountId}/contact_groups.json` */
@@ -377,6 +465,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /rails/active_storage/direct_uploads.json` */
@@ -396,6 +489,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `POST /folders` */
@@ -415,6 +513,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /postings/folders.json` */
@@ -434,6 +537,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /calendar/habits.json` */
@@ -453,6 +561,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /messages.json` */
@@ -474,6 +587,17 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         lenientSuccess = true,
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+                ScopeGrant(listOf("send", "read")),
+            ),
+            requires = listOf(
+                ScopeRequirement("send", "delivering_mail"),
+                ScopeRequirement("write", "triaging_mail"),
+                ScopeRequirement("full", "addressing_hey_world"),
+            ),
+        ),
     )
 
     /** `POST /entries/{entryId}/replies.json` */
@@ -497,6 +621,17 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         lenientSuccess = true,
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+                ScopeGrant(listOf("send", "read")),
+            ),
+            requires = listOf(
+                ScopeRequirement("send", "delivering_mail"),
+                ScopeRequirement("write", "triaging_mail"),
+                ScopeRequirement("full", "addressing_hey_world"),
+            ),
+        ),
     )
 
     /** `POST /snippets` */
@@ -517,6 +652,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /stickies.json` */
@@ -536,6 +676,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /sessions/sudo.json` */
@@ -556,6 +701,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `POST /calendar/time_tracks.json` */
@@ -575,6 +725,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /oauth/tokens.json` */
@@ -618,6 +773,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /topics/{topicId}/comments.json` */
@@ -639,6 +799,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /workflows` */
@@ -659,6 +824,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /workflows/{workflowId}/stages` */
@@ -681,6 +851,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /topics/{topicId}/workflows/{workflowId}/stagings` */
@@ -704,6 +879,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /world/posts/{postToken}/pins.json` */
@@ -726,6 +906,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `DELETE /entries/drafts/all.json` */
@@ -745,6 +930,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `DELETE /boxes/{boxId}/designations/{designationId}` */
@@ -767,6 +957,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /boxes/{boxId}/groups/{groupId}` */
@@ -789,6 +984,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `DELETE /calendar/events/{eventId}` */
@@ -810,6 +1010,14 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+            requires = listOf(
+                ScopeRequirement("send", "mailing_attendees"),
+            ),
+        ),
     )
 
     /** `DELETE /calendar/events/{eventId}/occurrences/{occurrence}` */
@@ -832,6 +1040,14 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+            requires = listOf(
+                ScopeRequirement("send", "mailing_attendees"),
+            ),
+        ),
     )
 
     /** `DELETE /calendar/todos/{todoId}` */
@@ -853,6 +1069,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `DELETE /clips/{clipId}` */
@@ -875,6 +1096,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /collections/{collectionId}` */
@@ -897,6 +1123,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /contacts/{contactId}/uploaded_avatar.json` */
@@ -918,6 +1149,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /my/accounts/{accountId}/contact_groups/{contactGroupId}` */
@@ -940,6 +1176,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /contacts/{contactId}/note.json` */
@@ -961,6 +1202,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /entries/drafts/{entryId}` */
@@ -982,6 +1228,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `DELETE /accounts/{accountId}/domains/extenzions/{extenzionId}` */
@@ -1004,6 +1255,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `DELETE /calendar/habits/{habitId}` */
@@ -1025,6 +1281,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /my/inbound_redeliveries/{inboundRedeliveryId}` */
@@ -1046,6 +1307,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /messages/{messageId}` */
@@ -1068,6 +1334,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `DELETE /my/accounts/{accountId}/publications/{publicationId}` */
@@ -1090,6 +1361,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /my/accounts/{accountId}/recyclables/{recyclableSgid}` */
@@ -1112,6 +1388,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /snippets/{snippetId}` */
@@ -1134,6 +1415,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /topics/{topicId}/spam_deletion.json` */
@@ -1156,6 +1442,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /stickies/{stickyId}` */
@@ -1177,6 +1468,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /calendar/time_tracks/{timeTrackId}` */
@@ -1198,6 +1494,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /topics/{topicId}/collecting` */
@@ -1220,6 +1521,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /workflows/{workflowId}` */
@@ -1242,6 +1548,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /workflows/{workflowId}/stages/{stageId}` */
@@ -1265,6 +1576,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /topics/{topicId}/workflows/{workflowId}/stagings` */
@@ -1288,6 +1604,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /world/posts/{postToken}` */
@@ -1310,6 +1631,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `DELETE /world/posts/{postToken}/pins.json` */
@@ -1332,6 +1658,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `DELETE /my/notification_bells/{notifiableSgid}` */
@@ -1353,6 +1684,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /topics/spam/all.json` */
@@ -1372,6 +1708,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /topics/trash/all.json` */
@@ -1391,6 +1732,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /my/notification_bells/{notifiableSgid}` */
@@ -1412,6 +1758,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /postings/filings.json` */
@@ -1431,6 +1782,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `GET /accounts/{accountId}/billing.json` */
@@ -1452,6 +1808,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /accounts/{accountId}/invoices/{invoiceId}` */
@@ -1474,6 +1835,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /advanced_search_filters.json` */
@@ -1493,6 +1859,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /set_aside.json` */
@@ -1512,6 +1883,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /my/users/{userId}/auto_responder.json` */
@@ -1533,6 +1909,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /boxes/{boxId}` */
@@ -1554,6 +1935,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /boxes/{boxId}/groups/{groupId}` */
@@ -1576,6 +1962,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /boxes/{boxId}/postings/changes.json` */
@@ -1597,6 +1988,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = "page",
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /bubble_up.json` */
@@ -1616,6 +2012,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /postings/{postingId}/bundles/unseen.json` */
@@ -1637,6 +2038,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /calendar/days/{day}` */
@@ -1658,6 +2064,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /calendars/{calendarId}/recordings` */
@@ -1679,6 +2090,11 @@ object Routes {
         pagination = Pagination.WINDOW,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /calendar/weeks/{week}` */
@@ -1700,6 +2116,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /calendar/years/{year}` */
@@ -1721,6 +2142,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /accounts/{accountId}/catchall.json` */
@@ -1742,6 +2168,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /clearances.json` */
@@ -1761,6 +2192,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /collections/{collectionId}` */
@@ -1782,6 +2218,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /contacts/{contactId}` */
@@ -1803,6 +2244,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /my/accounts/{accountId}/contact_groups/{contactGroupId}` */
@@ -1825,6 +2271,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /contacts/{contactId}/note.json` */
@@ -1846,6 +2297,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /contacts/{contactId}/user.json` */
@@ -1867,6 +2323,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /topics/everything.json` */
@@ -1886,6 +2347,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /feedbox.json` */
@@ -1905,6 +2371,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /folders/{folderId}` */
@@ -1926,6 +2397,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /identity.json` */
@@ -1945,6 +2421,13 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+                ScopeGrant(listOf("write")),
+                ScopeGrant(listOf("send")),
+            ),
+        ),
     )
 
     /** `GET /imbox.json` */
@@ -1964,6 +2447,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /imbox/seen.json` */
@@ -1983,6 +2471,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /calendar/days/{day}/journal_entry` */
@@ -2004,6 +2497,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /reply_later.json` */
@@ -2023,6 +2521,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /messages/{messageId}` */
@@ -2044,6 +2547,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /messages/{messageId}/edit.json` */
@@ -2065,6 +2573,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /my/clearances.json` */
@@ -2084,6 +2597,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /my/navigation.json` */
@@ -2103,6 +2621,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /calendar/ongoing_time_track.json` */
@@ -2122,6 +2645,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /topics/sent.json` */
@@ -2141,6 +2669,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /topics/spam.json` */
@@ -2160,6 +2693,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /topics/{topicId}` */
@@ -2181,6 +2719,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /topics/{topicId}/comments/new.json` */
@@ -2202,6 +2745,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /topics/{topicId}/entries` */
@@ -2223,6 +2771,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /topics/nettings.json` */
@@ -2242,6 +2795,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /topics/{topicId}/publication.json` */
@@ -2263,6 +2821,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /paper_trail.json` */
@@ -2282,6 +2845,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /topics/trash.json` */
@@ -2301,6 +2869,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /workflows/{workflowId}` */
@@ -2322,6 +2895,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /workflows/{workflowId}/stages/{stageId}` */
@@ -2344,6 +2922,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /world/lists/{listId}` */
@@ -2365,6 +2948,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /world/posts/{postToken}` */
@@ -2386,6 +2974,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /world/posts/{postToken}/edit.json` */
@@ -2407,6 +3000,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `DELETE /contacts/{contactId}` */
@@ -2428,6 +3026,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /my/spam_spotter.json` */
@@ -2447,6 +3050,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /my/spam_spotter.json` */
@@ -2466,6 +3074,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `GET /autocompletable/contacts/addressable.json` */
@@ -2485,6 +3098,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /my/auto_responders.json` */
@@ -2504,6 +3122,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /boxes/{boxId}/groups.json` */
@@ -2525,6 +3148,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /boxes.json` */
@@ -2544,6 +3172,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /calendar/days.json` */
@@ -2563,6 +3196,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /calendar/weeks.json` */
@@ -2582,6 +3220,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /calendars.json` */
@@ -2601,6 +3244,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /clips.json` */
@@ -2620,6 +3268,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /collections.json` */
@@ -2639,6 +3292,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json` */
@@ -2661,6 +3319,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /my/accounts/{accountId}/contact_groups.json` */
@@ -2682,6 +3345,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /contacts.json` */
@@ -2701,6 +3369,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /entries/drafts.json` */
@@ -2720,6 +3393,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /my/inbound_redeliveries.json` */
@@ -2739,6 +3417,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /calendar/journal_entries` */
@@ -2758,6 +3441,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /my/notification_bells.json` */
@@ -2777,6 +3465,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /my/accounts/{accountId}/publications.json` */
@@ -2798,6 +3491,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /my/accounts/{accountId}/recyclables.json` */
@@ -2819,6 +3517,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `GET /snippets.json` */
@@ -2838,6 +3541,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /stickies.json` */
@@ -2857,6 +3565,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /calendar/time_tracks/categories.json` */
@@ -2876,6 +3589,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /calendar/time_tracks.json` */
@@ -2895,6 +3613,11 @@ object Routes {
         pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /topics/{topicId}/workflows` */
@@ -2916,6 +3639,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /workflows` */
@@ -2935,6 +3663,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /world/lists.json` */
@@ -2954,6 +3687,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `POST /boxes/{boxId}/observation.json` */
@@ -2975,6 +3713,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `PUT /entries/{entryId}/status/spam.json` */
@@ -2997,6 +3740,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /postings/seen.json` */
@@ -3016,6 +3764,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `POST /postings/spam.json` */
@@ -3035,6 +3788,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /postings/unseen.json` */
@@ -3054,6 +3812,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `PUT /topics/{topicId}/status/ham.json` */
@@ -3075,6 +3838,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /postings/moves.json` */
@@ -3094,6 +3862,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `POST /stickies/moves.json` */
@@ -3113,6 +3886,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /topics/{topicId}/moves.json` */
@@ -3134,6 +3912,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /workflows/{workflowId}/stage_moves` */
@@ -3156,6 +3939,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /topics/{topicId}/workflows/{workflowId}/stagings` */
@@ -3179,6 +3967,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /postings/mutings.json` */
@@ -3198,6 +3991,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `GET /bulk_replies/new.json` */
@@ -3217,6 +4015,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /entries/{entryId}/forwards/new.json` */
@@ -3238,6 +4041,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `GET /entries/{entryId}/replies/new.json` */
@@ -3259,6 +4067,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("read")),
+            ),
+        ),
     )
 
     /** `POST /clearances/punt.json` */
@@ -3278,6 +4091,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /postings/box_groups.json` */
@@ -3297,6 +4115,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /topics/{topicId}` */
@@ -3319,6 +4142,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /calendar/events/{eventId}/outbound_replies.json` */
@@ -3341,6 +4169,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("send", "read")),
+            ),
+        ),
     )
 
     /** `POST /workflows/{workflowId}/stages/{stageId}/staging_moves` */
@@ -3364,6 +4197,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /entries/{entryId}/status/active.json` */
@@ -3386,6 +4224,14 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+            requires = listOf(
+                ScopeRequirement("send", "reviving_scheduled_delivery"),
+            ),
+        ),
     )
 
     /** `PUT /topics/{topicId}/status/active.json` */
@@ -3407,6 +4253,14 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+            requires = listOf(
+                ScopeRequirement("send", "reviving_scheduled_delivery"),
+            ),
+        ),
     )
 
     /** `DELETE /calendar/habits/{habitId}/stop.json` */
@@ -3428,6 +4282,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /contacts/{contactId}/reveal.json` */
@@ -3449,6 +4308,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /oauth/tokens.json` */
@@ -3489,6 +4353,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `POST /calendar/ongoing_time_track.json` */
@@ -3508,6 +4377,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /calendar/habits/{habitId}/stop.json` */
@@ -3529,6 +4403,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /calendars/{calendarId}/toggle` */
@@ -3550,6 +4429,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /accounts/{accountId}/catchall.json` */
@@ -3571,6 +4455,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /my/notification_bells/{notifiableSgid}/toggle` */
@@ -3592,6 +4481,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /postings/trash.json` */
@@ -3611,6 +4505,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /topics/{topicId}/status/trashed.json` */
@@ -3632,6 +4531,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /contacts/{contactId}/bundle.json` */
@@ -3653,6 +4557,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /calendar/todos/{todoId}/completions` */
@@ -3674,6 +4583,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `DELETE /calendar/days/{day}/habits/{habitId}/completions` */
@@ -3696,6 +4610,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `POST /topics/{topicId}/undo_send.json` */
@@ -3717,6 +4636,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 1, baseDelayMs = 1000L, retryOn = emptyList()),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `DELETE /postings/filings.json` */
@@ -3736,6 +4660,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `DELETE /postings/mutings.json` */
@@ -3755,6 +4684,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `PUT /my/users/{userId}/auto_responder` */
@@ -3776,6 +4710,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** `PUT /identity/auto_time_zone` */
@@ -3795,6 +4734,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /calendar/todos/{todoId}` */
@@ -3816,6 +4760,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `PATCH /clearances/{clearanceId}` */
@@ -3837,6 +4786,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+            ),
+        ),
     )
 
     /** `PATCH /collections/{collectionId}` */
@@ -3858,6 +4812,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /contacts/{contactId}` */
@@ -3879,6 +4838,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /contacts/{contactId}/uploaded_avatar.json` */
@@ -3900,6 +4864,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /contacts/{contactId}/clearance.json` */
@@ -3921,6 +4890,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /my/accounts/{accountId}/contact_groups/{contactGroupId}` */
@@ -3943,6 +4917,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /contacts/{contactId}/note.json` */
@@ -3964,6 +4943,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /contacts/{contactId}/user` */
@@ -3985,6 +4969,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /identity/default_sender` */
@@ -4004,6 +4993,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /calendar/identity/first_week_day` */
@@ -4023,6 +5017,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /calendar/habits/{habitId}` */
@@ -4044,6 +5043,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /calendar/days/{day}/journal_entry` */
@@ -4065,6 +5069,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /messages/{messageId}` */
@@ -4088,6 +5097,18 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         lenientSuccess = true,
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write")),
+                ScopeGrant(listOf("send", "read")),
+            ),
+            requires = listOf(
+                ScopeRequirement("send", "delivering_mail"),
+                ScopeRequirement("send", "revising_scheduled_draft"),
+                ScopeRequirement("write", "triaging_mail"),
+                ScopeRequirement("full", "addressing_hey_world"),
+            ),
+        ),
     )
 
     /** `PATCH /my/clearances/{clearanceId}` */
@@ -4109,6 +5130,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /my/accounts/{accountId}/recyclables/{recyclableSgid}` */
@@ -4131,6 +5157,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /snippets/{snippetId}` */
@@ -4153,6 +5184,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /stickies/{stickyId}` */
@@ -4174,6 +5210,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /identity/time_format` */
@@ -4193,6 +5234,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /calendar/time_tracks/{timeTrackId}` */
@@ -4214,6 +5260,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PUT /identity/undo_send` */
@@ -4233,6 +5284,11 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /workflows/{workflowId}` */
@@ -4255,6 +5311,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /workflows/{workflowId}/stages/{stageId}` */
@@ -4278,6 +5339,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            ),
+        ),
     )
 
     /** `PATCH /world/posts/{postToken}` */
@@ -4300,6 +5366,11 @@ object Routes {
         pageParameter = null,
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
         noRedirect = true,
+        tokenScope = TokenScope(
+            anyOf = listOf(
+                ScopeGrant(listOf("full")),
+            ),
+        ),
     )
 
     /** Every route, in operation id order. */

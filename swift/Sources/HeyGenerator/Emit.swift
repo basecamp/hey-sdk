@@ -260,7 +260,8 @@ func renderRoutes(_ model: Model) -> String {
     out += """
     /// Every route the model describes, one per operation, with the behaviour the Smithy model
     /// attaches to it: idempotency, the statuses that mean "nothing there", how it pages, the
-    /// retry policy, and whether it goes unsigned or follows no redirect.
+    /// retry policy, whether it goes unsigned or follows no redirect, and the OAuth scopes a token
+    /// needs to send it.
     public enum Routes {
 
     """
@@ -291,10 +292,11 @@ func renderRoutes(_ model: Model) -> String {
         out += "        pagination: .\(operation.pagination == .none ? "unpaged" : operation.pagination.rawValue),\n"
         out += "        pageParameter: \(operation.pageParameter.map(literal) ?? "nil"),\n"
         out += "        retry: RetryPolicy(max: \(operation.retry.max), baseDelayMs: \(operation.retry.baseDelayMs), retryOn: \(intList(operation.retry.on)))"
-        // The flags default to false, so a route writes only the ones it carries.
-        let flags = [("lenientSuccess", operation.lenientSuccess), ("unsigned", operation.unsigned), ("noRedirect", operation.noRedirect)]
+        // The flags default to false and the scope to none, so a route writes only what it carries.
+        var trailing = [("lenientSuccess", operation.lenientSuccess), ("unsigned", operation.unsigned), ("noRedirect", operation.noRedirect)]
             .filter(\.1).map { "        \($0.0): true" }
-        out += (flags.isEmpty ? "" : ",\n" + flags.joined(separator: ",\n")) + "\n"
+        if let scope = operation.tokenScope { trailing.append(renderTokenScope(scope)) }
+        out += (trailing.isEmpty ? "" : ",\n" + trailing.joined(separator: ",\n")) + "\n"
         out += "    )\n\n"
     }
     out += "    /// Every route, in operation id order.\n"
@@ -304,6 +306,27 @@ func renderRoutes(_ model: Model) -> String {
     }
     out += "    ]\n}\n"
     return out
+}
+
+/// A route's `tokenScope:` argument, one grant and one requirement to a line.
+private func renderTokenScope(_ scope: TokenScope) -> String {
+    var out = "        tokenScope: TokenScope(\n"
+    out += "            anyOf: [\n"
+    for grant in scope.anyOf {
+        let scopes = "[" + grant.scopes.map(literal).joined(separator: ", ") + "]"
+        out += "                ScopeGrant(scopes: \(scopes)\(grant.since.map { ", since: \(literal($0))" } ?? "")),\n"
+    }
+    out += "            ],\n"
+    if scope.requires.isEmpty {
+        out += "            requires: []\n"
+    } else {
+        out += "            requires: [\n"
+        for requirement in scope.requires {
+            out += "                ScopeRequirement(scope: \(literal(requirement.scope)), condition: \(literal(requirement.condition))),\n"
+        }
+        out += "            ]\n"
+    }
+    return out + "        )"
 }
 
 private func intList(_ values: [Int]) -> String { "[" + values.map(String.init).joined(separator: ", ") + "]" }
@@ -393,6 +416,9 @@ private func methodDoc(_ operation: Operation) -> String {
     if let description = operation.description?.trimmingCharacters(in: .whitespacesAndNewlines), !description.isEmpty {
         lines.append(description)
     }
+    // What token the method takes, in the behaviour model's own words.
+    if !lines.isEmpty { lines.append("") }
+    lines.append(operation.tokenScope?.summary ?? unsignedScopeSummary)
     var parameters: [String] = []
     for param in operation.pathParams {
         parameters.append("\(identifier(param.wireName)): The \(humanReadable(param.wireName))")
@@ -409,6 +435,9 @@ private func methodDoc(_ operation: Operation) -> String {
     }
     return lines.joined(separator: "\n")
 }
+
+/// The doc line an unsigned method carries in place of a `token_scope` summary.
+let unsignedScopeSummary = "OAuth scope: none; HEY takes it without credentials."
 
 private func humanReadable(_ name: String) -> String {
     if name.hasSuffix("Id") {

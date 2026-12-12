@@ -31,6 +31,8 @@ impl<'a> Folders<'a> {
     /// Create a folder (label) on its own, with no postings filed in it. A name that's already a
     /// label answers that label (200) rather than making a second; a new one answers 201. Both
     /// return the label.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create(
         &self,
         body: &CreateFolderRequestContent,
@@ -41,6 +43,8 @@ impl<'a> Folders<'a> {
     }
 
     /// Get a folder (label) and the postings filed in it
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get(
         &self,
         folder_id: i64,

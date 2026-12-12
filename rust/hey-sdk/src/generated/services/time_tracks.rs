@@ -32,6 +32,8 @@ impl<'a> TimeTracks<'a> {
     /// Record a finished stretch of time.
     ///
     /// JSON callers send the fields flat; Rails wraps them into calendar_time_track itself.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create(
         &self,
         body: &TimeTrackRequestContent,
@@ -42,6 +44,8 @@ impl<'a> TimeTracks<'a> {
     }
 
     /// Delete a time track. The id is the recording's.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete(&self, time_track_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -51,6 +55,8 @@ impl<'a> TimeTracks<'a> {
     }
 
     /// Get the ongoing time track (404 = no active track; see ADR-004)
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_ongoing(&self) -> Result<Option<GetOngoingTimeTrackResponseContent>, Error> {
         let operation = self.client.operation(&routes::GET_ONGOING_TIME_TRACK, &[]);
         self.client.send_optional(operation).await
@@ -67,6 +73,8 @@ impl<'a> TimeTracks<'a> {
     ///
     /// The calendar's categories come back alongside the tracks, so showing or applying the
     /// filter does not need ListTimeTrackCategories as well.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn list(
         &self,
         params: &ListTimeTracksParams,
@@ -78,6 +86,8 @@ impl<'a> TimeTracks<'a> {
     }
 
     /// List the calendar's time track categories, alphabetically
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn list_categories(&self) -> Result<ListTimeTrackCategoriesResponseContent, Error> {
         let operation = self
             .client
@@ -89,6 +99,8 @@ impl<'a> TimeTracks<'a> {
     /// Calendar::OngoingTimeTracksController#create ignores request parameters and
     /// starts a track with defaults; use UpdateTimeTrack to set notes and category_title,
     /// which also stops the track.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn start(&self) -> Result<StartTimeTrackResponseContent, Error> {
         let operation = self.client.operation(&routes::START_TIME_TRACK, &[]);
         self.client.send(operation).await
@@ -101,6 +113,8 @@ impl<'a> TimeTracks<'a> {
     ///
     /// Only the fields sent are written, so a partial update leaves the rest of the track
     /// alone. A starts_at or ends_at the server cannot parse is a 400, not a 422.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update(
         &self,
         time_track_id: i64,

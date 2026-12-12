@@ -29,13 +29,22 @@ class ModelTest {
             for (item in (openapi["paths"] as JsonObject).values) {
                 for (operation in (item as JsonObject).values) {
                     val id = (operation as JsonObject).string("operationId")!!
-                    put(id, Json.parseToJsonElement(behavior[id] ?: """{"readonly": false}"""))
+                    val semantics = Json.parseToJsonElement(behavior[id] ?: """{"readonly": false}""") as JsonObject
+                    // A signed operation must carry its scopes; one the test says nothing about reads.
+                    val scoped = if ("x-hey-unsigned" in operation || "token_scope" in semantics) {
+                        semantics
+                    } else {
+                        JsonObject(semantics + ("token_scope" to Json.parseToJsonElement(readScope)))
+                    }
+                    put(id, scoped)
                 }
             }
         }
         val behaviorModel = buildJsonObject { put("operations", operations) }
         return Model.build(openapi, behaviorModel, Naming.parse(names))
     }
+
+    private val readScope = """{"any_of":[{"scopes":["read"]}],"requires":[],"summary":"OAuth scope: `read`."}"""
 
     private val boxSchemas = """{
         "Box": {"type":"object","properties":{"id":{"type":"integer","format":"int64"},"kind":{"type":"string"},"owner":{"${'$'}ref":"#/components/schemas/Owner"},"created_at":{"type":"string","format":"date-time"},"trial_ends_on":{"type":"string","format":"date"},"seen_at":{"type":"string"},"renewed_on":{"type":"string"},"start_date":{"type":"string","format":"date"},"stamps":{"type":"array","items":{"type":"string","format":"date-time"}},"email_address":{"type":"string","x-hey-sensitive":{"category":"pii"}},"labels":{"type":"array","items":{"type":"string"}},"extra":{"type":"object"},"counts":{"type":"object","additionalProperties":{"type":"integer","format":"int32"}}},"required":["id","kind"],"x-hey-polymorphic":{"discriminator":"kind","variants":{"topic":["name"],"Calendar::Event":[]},"discriminatorValues":{"Calendar::Event":["CalendarEvent","Calendar::Event"]}}},
@@ -397,5 +406,71 @@ class ModelTest {
         assertContains(routes, "resourceType = \"token\",")
         assertContains(files.getValue("models/OAuthToken.kt"), "val accessToken: SensitiveString,")
         assertContains(files.getValue("models/CreateTokenRequestContent.kt"), "val code: SensitiveString? = null,")
+    }
+
+    private val sendScope =
+        """{"any_of":[{"scopes":["write"],"since":"2026-11-12T00:00:00Z"},{"scopes":["send","read"]}],""" +
+            """"requires":[{"scope":"send","when":"delivering_mail"}],""" +
+            """"summary":"OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z), or `send` + `read`. Also `send` when `delivering_mail`."}"""
+
+    @Test
+    fun tokenScopesAreReadAndWrittenOnRoutesAndMethods() {
+        val model = model(boxPaths, boxSchemas, mapOf("GetBox" to """{"readonly":true,"token_scope":$sendScope}"""))
+        val boxes = model.services.first { it.name == "boxes" }.operations
+        val get = boxes.single { it.id == "GetBox" }
+        val scope = get.tokenScope!!
+        assertEquals(listOf(listOf("write") to "2026-11-12T00:00:00Z", listOf("send", "read") to null), scope.anyOf.map { it.scopes to it.since })
+        assertEquals(listOf("send" to "delivering_mail"), scope.requires.map { it.scope to it.condition })
+        assertEquals(null, boxes.single { it.id == "MarkBoxSeen" }.tokenScope, "an unsigned operation needs no scope")
+
+        val files = render(model)
+        val routes = files.getValue("Routes.kt")
+        val getBox = routes.substringAfter("val GET_BOX: Route = Route(").substringBefore("\n    )\n")
+        assertContains(
+            getBox,
+            """
+            |        tokenScope = TokenScope(
+            |            anyOf = listOf(
+            |                ScopeGrant(listOf("write"), since = "2026-11-12T00:00:00Z"),
+            |                ScopeGrant(listOf("send", "read")),
+            |            ),
+            |            requires = listOf(
+            |                ScopeRequirement("send", "delivering_mail"),
+            |            ),
+            |        ),
+            """.trimMargin(),
+        )
+        val listBoxes = routes.substringAfter("val LIST_BOXES: Route = Route(").substringBefore("\n    )\n")
+        assertContains(listBoxes, "                ScopeGrant(listOf(\"read\")),\n            ),\n        ),")
+        assertFalse("requires" in listBoxes, "an empty requires is left to the default:\n$listBoxes")
+        val markSeen = routes.substringAfter("val MARK_BOX_SEEN: Route = Route(").substringBefore("\n    )\n")
+        assertFalse("tokenScope" in markSeen, "an unsigned route keeps the empty default:\n$markSeen")
+
+        val service = files.getValue("services/BoxesService.kt")
+        assertContains(
+            service,
+            "    /**\n     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z), or `send` + `read`. Also `send` when `delivering_mail`.\n" +
+                "     * @param boxId The box ID\n",
+        )
+        assertContains(service, "     * OAuth scope: none; HEY takes it without credentials.\n     * @param boxId The box ID\n     */\n    suspend fun markSeen(")
+        assertContains(service, "     * List the boxes\n     *\n     * OAuth scope: `read`.\n     */\n    suspend fun list(", "the line follows the description as a paragraph of its own")
+    }
+
+    @Test
+    fun aSignedOperationWithoutAScopeIsRefusedAndAnUnsignedOneWithOneToo() {
+        val missing = assertFailsWith<GeneratorException> {
+            model(boxPaths, boxSchemas, mapOf("GetBox" to """{"readonly":true,"token_scope":null}"""))
+        }
+        assertContains(missing.message!!, "GetBox is signed but has no token_scope")
+
+        val contradicted = assertFailsWith<GeneratorException> {
+            model(boxPaths, boxSchemas, mapOf("MarkBoxSeen" to """{"readonly":false,"token_scope":$readScope}"""))
+        }
+        assertContains(contradicted.message!!, "MarkBoxSeen is unsigned but behavior-model.json gives it a token_scope")
+
+        val empty = assertFailsWith<GeneratorException> {
+            model(boxPaths, boxSchemas, mapOf("GetBox" to """{"readonly":true,"token_scope":{"any_of":[],"requires":[],"summary":"OAuth scope: none."}}"""))
+        }
+        assertContains(empty.message!!, "GetBox: token_scope grants nothing")
     }
 }

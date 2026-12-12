@@ -32,6 +32,8 @@ open class TimeTracksService(client: HeyClient) : BaseService(client) {
      * Record a finished stretch of time.
      *
      * JSON callers send the fields flat; Rails wraps them into calendar_time_track itself.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun create(body: TimeTrackRequestContent): CreateTimeTrackResponseContent {
@@ -42,6 +44,8 @@ open class TimeTracksService(client: HeyClient) : BaseService(client) {
 
     /**
      * Delete a time track. The id is the recording's.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param timeTrackId The time track ID
      */
     suspend fun delete(timeTrackId: Long): Unit {
@@ -52,6 +56,8 @@ open class TimeTracksService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get the ongoing time track (404 = no active track; see ADR-004)
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      */
     suspend fun getOngoing(): GetOngoingTimeTrackResponseContent? {
         val operation = client.operation(Routes.GET_ONGOING_TIME_TRACK, listOf())
@@ -70,6 +76,8 @@ open class TimeTracksService(client: HeyClient) : BaseService(client) {
      *
      * The calendar's categories come back alongside the tracks, so showing or applying the
      * filter does not need ListTimeTrackCategories as well.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param options Optional query parameters
      */
     suspend fun list(options: ListTimeTracksOptions? = null): Page<ListTimeTracksResponseContent> {
@@ -81,6 +89,8 @@ open class TimeTracksService(client: HeyClient) : BaseService(client) {
 
     /**
      * List the calendar's time track categories, alphabetically
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      */
     suspend fun listCategories(): ListTimeTrackCategoriesResponseContent {
         val operation = client.operation(Routes.LIST_TIME_TRACK_CATEGORIES, listOf())
@@ -92,6 +102,8 @@ open class TimeTracksService(client: HeyClient) : BaseService(client) {
      * Calendar::OngoingTimeTracksController#create ignores request parameters and
      * starts a track with defaults; use UpdateTimeTrack to set notes and category_title,
      * which also stops the track.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      */
     suspend fun start(): StartTimeTrackResponseContent {
         val operation = client.operation(Routes.START_TIME_TRACK, listOf())
@@ -106,6 +118,8 @@ open class TimeTracksService(client: HeyClient) : BaseService(client) {
      *
      * Only the fields sent are written, so a partial update leaves the rest of the track
      * alone. A starts_at or ends_at the server cannot parse is a 400, not a 422.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param timeTrackId The time track ID
      * @param body Request body
      */

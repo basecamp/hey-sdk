@@ -32,6 +32,8 @@ impl<'a> Clips<'a> {
     ///
     /// HEY's account guards answer a write for an account that needs attention with a 303 to an
     /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create(
         &self,
         body: &CreateClipRequestContent,
@@ -42,6 +44,8 @@ impl<'a> Clips<'a> {
     }
 
     /// Delete a clip. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete(&self, clip_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::DELETE_CLIP, &[&clip_id]);
         operation.resource_id(clip_id);
@@ -49,6 +53,8 @@ impl<'a> Clips<'a> {
     }
 
     /// List clips, newest first
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn list(
         &self,
         params: &ListClipsParams,

@@ -74,6 +74,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// The content is HTML, as HEY's composer writes it, so escape plain text before
     /// sending it. Blank content answers 422.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - body: Request body
@@ -88,6 +90,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// left Spam since (marked not spam, say) is left alone, and the call still succeeds, so a
     /// client can delete exactly the threads the person saw in Spam and nothing that arrived later.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - topicId: The topic ID
     public func deleteSpam(topicId: Int) async throws {
@@ -97,18 +101,24 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     }
 
     /// Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     public func emptySpam() async throws {
         let operation = try client.operation(Routes.emptySpam, [])
         return try await client.sendVoid(operation)
     }
 
     /// Empty the trash. Runs synchronously, so it can take a while on a large mailbox.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     public func emptyTrash() async throws {
         let operation = try client.operation(Routes.emptyTrash, [])
         return try await client.sendVoid(operation)
     }
 
     /// Get a topic
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
@@ -121,6 +131,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// Who a note on a topic would reach, as HEY's composer shows it before posting:
     /// nothing is written. The same answer CreateTopicComment gives with the note.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - topicId: The topic ID
     public func getCommentAudience(topicId: Int) async throws -> GetTopicCommentAudienceResponseContent {
@@ -130,6 +142,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     }
 
     /// Get entries for a topic
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
@@ -142,6 +156,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     }
 
     /// Get all topics (everything view)
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
@@ -156,6 +172,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
     /// passed back as `after`.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func getNettings(options: GetTopicNettingsOptions? = nil) async throws -> GetTopicNettingsResponseContent {
@@ -165,6 +183,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     }
 
     /// Get sent topics
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
@@ -176,6 +196,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
 
     /// Get spam topics
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func getSpam(options: GetSpamTopicsOptions? = nil) async throws -> Page<GetSpamTopicsResponseContent> {
@@ -185,6 +207,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     }
 
     /// Get trash topics
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
@@ -206,6 +230,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// thread spam again (MarkEntrySpam) puts it back, and screening the sender out reverses the
     /// approval.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - topicId: The topic ID
     public func markHam(topicId: Int) async throws {
@@ -217,6 +243,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// Move a topic to another box.
     ///
     /// Answers 204 without moving anything when the acting user has no posting for the topic.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
@@ -235,6 +263,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// merged into, whose page would read as a success, so this follows no redirect and the 3xx
     /// is an error carrying its status.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - body: Request body
@@ -252,6 +282,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
     /// failure, as no open-world write is.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
+    ///
     /// - Parameters:
     ///   - topicId: The topic ID
     public func restore(topicId: Int) async throws {
@@ -264,6 +296,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// A shared topic redirects to the removal confirmation page unless confirm_destroy is set,
     /// so always pass it when trashing something that might be shared.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
@@ -295,6 +329,8 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// HEY answers 400 and changes nothing. A scoped token needs write.
     ///
     /// Never sent again after a failure: a second undo calls back the next delayed entry.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - topicId: The topic ID

@@ -40,6 +40,8 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
      * is answered with a 303 to the thread with the draft expanded, or to the draft's editor:
      * the draft stays in Drafts. Reading the page it points to would report that as a success,
      * so this follows no redirect: a 3xx is an error carrying its status.
+     *
+     * OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
      * @param entryId The entry ID
      * @param body Request body
      */
@@ -53,6 +55,8 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
     /**
      * Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
      * Trashed drafts can be restored.
+     *
+     * OAuth scope: `write`.
      */
     suspend fun deleteAllDrafts(): Unit {
         val operation = client.operation(Routes.DELETE_ALL_DRAFTS, listOf())
@@ -62,6 +66,8 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
     /**
      * Trash a draft (Entries::DraftsController#destroy). The id is the draft's entry id,
      * as ListDrafts reports it.
+     *
+     * OAuth scope: `write`.
      * @param entryId The entry ID
      */
     suspend fun deleteDraft(entryId: Long): Unit {
@@ -72,6 +78,8 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
 
     /**
      * List draft messages
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun listDrafts(options: ListDraftsOptions? = null): Page<ListDraftsResponseContent> {
@@ -99,6 +107,8 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
      * redirect to the draft's editor (/messages/{entryId}/edit); an account whose family
      * organizer has to reactivate it is answered with a redirect too. Neither is a mark, so this
      * follows no redirect: a 3xx is an error carrying its status.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param entryId The entry ID
      */
     suspend fun markSpam(entryId: Long): Unit {
@@ -110,6 +120,8 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
     /**
      * Get a prefilled forward of an entry: subject, quoted body and blank recipients.
      * Send it with CreateMessage once the recipients are filled in.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param entryId The entry ID
      */
     suspend fun newForward(entryId: Long): NewEntryForwardResponseContent {
@@ -122,6 +134,8 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
      * Get a prefilled reply to an entry: the quoted body and, in addressed, the
      * participating contacts a reply goes to as HEY computes them — the sender moved onto
      * the To line and the acting user's own addresses, aliases and catch-alls excluded.
+     *
+     * OAuth scope: `read`.
      * @param entryId The entry ID
      */
     suspend fun newReply(entryId: Long): NewEntryReplyResponseContent {
@@ -163,6 +177,8 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
      * is the restore. The Go, Rust, Kotlin and Swift conveniences read the Location and answer
      * a restore or an error that says which; TypeScript's error carries the Location for a
      * redirect on the API's origin.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
      * @param entryId The entry ID
      */
     suspend fun restore(entryId: Long): Unit {

@@ -23,6 +23,8 @@ open class PublicationsService(client: HeyClient) : BaseService(client) {
     /**
      * Turn off a thread's public link. Publishing the thread again makes a new link, so
      * the old one is gone for good. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param accountId The account ID
      * @param publicationId The publication ID
      */
@@ -34,6 +36,8 @@ open class PublicationsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Whether a thread is shared with a public link, and the link
+     *
+     * OAuth scope: `read`.
      * @param topicId The topic ID
      */
     suspend fun get(topicId: Long): GetTopicPublicationResponseContent {
@@ -44,6 +48,8 @@ open class PublicationsService(client: HeyClient) : BaseService(client) {
 
     /**
      * List the caller's threads shared with a public link in an account, newest first.
+     *
+     * OAuth scope: `read`.
      * @param accountId The account ID
      * @param options Optional query parameters
      */

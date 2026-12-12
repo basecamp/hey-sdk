@@ -27,6 +27,8 @@ open class ClipsService(client: HeyClient) : BaseService(client) {
      *
      * HEY's account guards answer a write for an account that needs attention with a 303 to an
      * account page; this follows no redirect, so the 3xx is an error carrying its status.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun create(body: CreateClipRequestContent): CreateClipResponseContent {
@@ -37,6 +39,8 @@ open class ClipsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Delete a clip. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param clipId The clip ID
      */
     suspend fun delete(clipId: Long): Unit {
@@ -47,6 +51,8 @@ open class ClipsService(client: HeyClient) : BaseService(client) {
 
     /**
      * List clips, newest first
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param options Optional query parameters
      */
     suspend fun list(options: ListClipsOptions? = null): Page<ListClipsResponseContent> {

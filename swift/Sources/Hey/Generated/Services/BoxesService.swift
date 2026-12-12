@@ -87,6 +87,8 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///
     /// This endpoint does not split a comma-joined posting_ids string — send an array.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - boxId: The box ID
     ///   - body: Request body
@@ -99,6 +101,8 @@ public final class BoxesService: BaseService, @unchecked Sendable {
 
     /// Break up a Set Aside group, moving its postings back to Previously Seen
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - boxId: The box ID
     ///   - groupId: The group ID
@@ -109,6 +113,8 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     }
 
     /// Get a specific box
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - boxId: The box ID
@@ -122,6 +128,8 @@ public final class BoxesService: BaseService, @unchecked Sendable {
 
     /// Get the Set Aside box
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func getAsidebox(options: GetAsideboxOptions? = nil) async throws -> GetAsideboxResponseContent {
@@ -132,6 +140,8 @@ public final class BoxesService: BaseService, @unchecked Sendable {
 
     /// Get the Bubble Up box
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func getBubblebox(options: GetBubbleboxOptions? = nil) async throws -> GetBubbleboxResponseContent {
@@ -141,6 +151,8 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     }
 
     /// Get The Feed
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
@@ -155,6 +167,8 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     /// The postings are paged like a folder's: newest observed first, 30 to a page, with the
     /// next page in the Link header and the total in X-Total-Count.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - boxId: The box ID
     ///   - groupId: The group ID
@@ -168,6 +182,8 @@ public final class BoxesService: BaseService, @unchecked Sendable {
 
     /// Get the Imbox
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func getImbox(options: GetImboxOptions? = nil) async throws -> GetImboxResponseContent {
@@ -177,6 +193,8 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     }
 
     /// Get the Imbox's Previously Seen postings
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
@@ -188,6 +206,8 @@ public final class BoxesService: BaseService, @unchecked Sendable {
 
     /// Get the Reply Later box
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func getLaterbox(options: GetLaterboxOptions? = nil) async throws -> GetLaterboxResponseContent {
@@ -198,6 +218,8 @@ public final class BoxesService: BaseService, @unchecked Sendable {
 
     /// Get the Paper Trail
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func getTrailbox(options: GetTrailboxOptions? = nil) async throws -> GetTrailboxResponseContent {
@@ -207,12 +229,16 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     }
 
     /// List all boxes
+    ///
+    /// OAuth scope: `read`.
     public func list() async throws -> Page<ListBoxesResponseContent> {
         let operation = try client.operation(Routes.listBoxes, [])
         return try await client.sendPage(operation)
     }
 
     /// List the Set Aside groups in a box
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - boxId: The box ID
@@ -223,6 +249,8 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     }
 
     /// Mark everything in a box as seen. The work is queued, so the effect is eventually consistent.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - boxId: The box ID

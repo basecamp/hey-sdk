@@ -32,6 +32,24 @@ metadata validators = [
     }
     {
         name: "EmitEachSelector"
+        id: "HeyTokenScopeUndeclared"
+        severity: "DANGER"
+        message: "Every signed operation must declare @heyTokenScope, the OAuth scope HEY requires of its token; see hey-traits.smithy."
+        configuration: {
+            selector: "operation :not([trait|hey.traits#heyUnsigned]) :not([trait|hey.traits#heyTokenScope])"
+        }
+    }
+    {
+        name: "EmitEachSelector"
+        id: "HeyTokenScopeOnUnsigned"
+        severity: "DANGER"
+        message: "An @heyUnsigned operation takes no token, so it declares no @heyTokenScope."
+        configuration: {
+            selector: "operation [trait|hey.traits#heyUnsigned] [trait|hey.traits#heyTokenScope]"
+        }
+    }
+    {
+        name: "EmitEachSelector"
         id: "HeyOpenWorldRetried"
         severity: "DANGER"
         message: "An open-world operation must not be resent: a retry after an ambiguous first attempt can deliver twice. Declare @heyIdempotent(natural: false) to opt a PUT out of the verb's retries."
@@ -51,6 +69,7 @@ metadata validators = [
 
 namespace hey.traits
 
+use smithy.api#authDefinition
 use smithy.api#documentation
 use smithy.api#length
 use smithy.api#trait
@@ -364,4 +383,145 @@ list ResourceRoutePaths {
 
 list ResourceRouteLabels {
     member: String
+}
+
+// ============================================================================
+// OAuth token scopes — what a caller's token must hold for each operation
+// ============================================================================
+//
+// HEY's access tokens carry a scope. A `full` token is session-equivalent and reaches
+// every operation; it is what HEY's own first-party apps hold, and no other client is
+// granted it. A narrower token reaches only the controller actions that declare a scope
+// it covers, and anything else is refused 403 insufficient_scope. @heyTokenScope records
+// that declaration for every signed operation, so a client building a tool catalog can
+// offer only what its token can do.
+//
+// scripts/drift-check-token-scopes derives every operation's scope from haystack's own
+// declarations (spec/token-scope-snapshot.json) and fails on any difference.
+// The OpenAPI document carries `anyOf` as each operation's `security` alternatives under
+// the `oauth2` scheme (@heyOAuth2); behavior-model.json carries the whole trait as
+// `token_scope`, with the scope taxonomy as `token_scopes`.
+
+/// HEY's OAuth 2.0 authorization, as the service's auth scheme. The OpenAPI document
+/// writes it as the `oauth2` security scheme: the authorization code flow (PKCE, S256)
+/// at these endpoints, relative to the server, with every HeyScope and its documentation
+/// as the flow's scopes. Each signed operation's `security` names the scopes its
+/// @heyTokenScope declares. HEY also offers the device authorization grant (RFC 8628) at
+/// /oauth/device_authorizations, which OpenAPI 3.1 has no flow for.
+@trait(selector: "service")
+@authDefinition
+structure heyOAuth2 {
+    @required
+    authorizationUrl: String
+
+    @required
+    tokenUrl: String
+
+    refreshUrl: String
+
+    /// The security scheme's description.
+    description: String
+}
+
+/// The OAuth scope a token must hold for a signed operation. `anyOf` lists the grants that
+/// reach it, any one of which will do; `requires` adds a scope a request needs when it
+/// does the riskier thing a condition names.
+///
+/// A scope covers what it implies: `full` covers every other scope, `write` covers
+/// `read`, and nothing but `full` covers `send`. An operation no scoped token reaches
+/// declares `anyOf: [{scopes: ["full"]}]`: only a first-party app's token calls it.
+///
+/// Mirrors haystack's Authenticate::TokenScopes: each `permit_token_scope` that applies
+/// to the request is one grant (its `with:` scopes joining the declared one, its `since:`
+/// carried as `since`), and each `require_token_scope` is one requirement (its `if:`
+/// predicate as `when`). A write counts only grants whose first scope can write, so a
+/// `read` declared on a write is left out, as haystack ignores it.
+@trait(selector: "operation")
+structure heyTokenScope {
+    /// The grants that reach the operation. Any one will do.
+    @required
+    @length(min: 1)
+    anyOf: HeyScopeGrants
+
+    /// Further scopes the request needs when it does what a condition names.
+    requires: HeyScopeRequirements
+}
+
+@length(min: 1)
+list HeyScopeGrants {
+    member: HeyScopeGrant
+}
+
+/// One grant: the token must hold (or imply) every scope listed.
+structure HeyScopeGrant {
+    @required
+    @length(min: 1)
+    scopes: HeyScopeList
+
+    /// An RFC 3339 instant. The grant reaches only tokens whose authorization the person
+    /// approved at or after it: it was added when the scope's consent text widened, so an
+    /// app approved under the narrower text is refused insufficient_scope and asks again.
+    since: String
+}
+
+@length(min: 1)
+list HeyScopeList {
+    member: HeyScope
+}
+
+/// HEY's OAuth scopes (haystack app/models/oauth/scope.rb).
+enum HeyScope {
+    /// Full access to the HEY account, as a signed-in session has. First-party apps only:
+    /// HEY never advertises it and grants it to no other client. Covers every other scope.
+    FULL = "full"
+
+    /// Read email, contacts and calendars, with attachments, drafts, The Screener, to-dos,
+    /// habits, time tracking and the journal.
+    READ = "read"
+
+    /// Change things without mailing anyone: drafts, organizing email and The Screener,
+    /// contacts, settings, calendars, to-dos, habits, time tracking and the journal,
+    /// sharing with people on the account, and erasing email for good. Covers read.
+    WRITE = "write"
+
+    /// Send email as the person, now or scheduled. Covers nothing else, and only full
+    /// covers it.
+    SEND = "send"
+}
+
+list HeyScopeRequirements {
+    member: HeyScopeRequirement
+}
+
+/// A scope the request needs when `when` holds.
+structure HeyScopeRequirement {
+    @required
+    scope: HeyScope
+
+    @required
+    when: HeyScopeCondition
+}
+
+/// What a request does that takes a further scope (haystack's require_token_scope
+/// predicates, and the refusals it raises from the request's content).
+enum HeyScopeCondition {
+    /// The request delivers mail, now or scheduled: anything but a plain draft.
+    DELIVERING_MAIL = "delivering_mail"
+
+    /// The request triages the sender's own thread as it sends: marks it done, pops it, or
+    /// schedules it to bubble up.
+    TRIAGING_MAIL = "triaging_mail"
+
+    /// The request revises a draft that is scheduled to send.
+    REVISING_SCHEDULED_DRAFT = "revising_scheduled_draft"
+
+    /// Restoring the record revives a scheduled delivery.
+    REVIVING_SCHEDULED_DELIVERY = "reviving_scheduled_delivery"
+
+    /// The change emails the event's attendees.
+    MAILING_ATTENDEES = "mailing_attendees"
+
+    /// The message is addressed to HEY World, which publishes it rather than mailing it.
+    /// No mail scope covers publishing.
+    ADDRESSING_HEY_WORLD = "addressing_hey_world"
 }

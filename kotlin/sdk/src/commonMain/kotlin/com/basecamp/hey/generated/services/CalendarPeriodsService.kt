@@ -30,6 +30,8 @@ data class ListCalendarWeeksOptions(
 open class CalendarPeriodsService(client: HeyClient) : BaseService(client) {
     /**
      * Get one day
+     *
+     * OAuth scope: `read`.
      * @param day The day
      */
     suspend fun getDay(day: String): GetCalendarDayResponseContent {
@@ -39,6 +41,8 @@ open class CalendarPeriodsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get one week
+     *
+     * OAuth scope: `read`.
      * @param week The week
      */
     suspend fun getWeek(week: String): GetCalendarWeekResponseContent {
@@ -48,6 +52,8 @@ open class CalendarPeriodsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get one year as the grid it is drawn as
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param year The year
      */
     suspend fun getYear(year: String): GetCalendarYearResponseContent {
@@ -58,6 +64,8 @@ open class CalendarPeriodsService(client: HeyClient) : BaseService(client) {
     /**
      * List the days from a date onwards. The server picks how many, so this is a window
      * rather than a page: read the next one by asking from the last day's date.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param options Optional query parameters
      */
     suspend fun listDays(options: ListCalendarDaysOptions? = null): ListCalendarDaysResponseContent {
@@ -68,6 +76,8 @@ open class CalendarPeriodsService(client: HeyClient) : BaseService(client) {
 
     /**
      * List the weeks around a date — nine of them, centered on it.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param options Optional query parameters
      */
     suspend fun listWeeks(options: ListCalendarWeeksOptions? = null): ListCalendarWeeksResponseContent {

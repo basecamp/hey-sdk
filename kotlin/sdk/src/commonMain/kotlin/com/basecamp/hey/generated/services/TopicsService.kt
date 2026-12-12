@@ -70,6 +70,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      *
      * The content is HTML, as HEY's composer writes it, so escape plain text before
      * sending it. Blank content answers 422.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param topicId The topic ID
      * @param body Request body
      */
@@ -84,6 +86,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * Delete one thread from Spam, as emptying Spam does for each of its threads. A thread that has
      * left Spam since (marked not spam, say) is left alone, and the call still succeeds, so a
      * client can delete exactly the threads the person saw in Spam and nothing that arrived later.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param topicId The topic ID
      */
     suspend fun deleteSpam(topicId: Long): Unit {
@@ -94,6 +98,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      */
     suspend fun emptySpam(): Unit {
         val operation = client.operation(Routes.EMPTY_SPAM, listOf())
@@ -102,6 +108,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Empty the trash. Runs synchronously, so it can take a while on a large mailbox.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      */
     suspend fun emptyTrash(): Unit {
         val operation = client.operation(Routes.EMPTY_TRASH, listOf())
@@ -110,6 +118,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get a topic
+     *
+     * OAuth scope: `read`.
      * @param topicId The topic ID
      */
     suspend fun get(topicId: Long): GetTopicResponseContent {
@@ -121,6 +131,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
     /**
      * Who a note on a topic would reach, as HEY's composer shows it before posting:
      * nothing is written. The same answer CreateTopicComment gives with the note.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param topicId The topic ID
      */
     suspend fun getCommentAudience(topicId: Long): GetTopicCommentAudienceResponseContent {
@@ -131,6 +143,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get entries for a topic
+     *
+     * OAuth scope: `read`.
      * @param topicId The topic ID
      * @param options Optional query parameters
      */
@@ -143,6 +157,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get all topics (everything view)
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param options Optional query parameters
      */
     suspend fun getEverything(options: GetEverythingTopicsOptions? = null): Page<GetEverythingTopicsResponseContent> {
@@ -156,6 +172,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * (Topics::NettingsController#index). Only an account owner with Catch-all turned on can
      * read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
      * passed back as `after`.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param options Optional query parameters
      */
     suspend fun getNettings(options: GetTopicNettingsOptions? = null): GetTopicNettingsResponseContent {
@@ -166,6 +184,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get sent topics
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param options Optional query parameters
      */
     suspend fun getSent(options: GetSentTopicsOptions? = null): Page<GetSentTopicsResponseContent> {
@@ -176,6 +196,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get spam topics
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param options Optional query parameters
      */
     suspend fun getSpam(options: GetSpamTopicsOptions? = null): Page<GetSpamTopicsResponseContent> {
@@ -186,6 +208,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get trash topics
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param options Optional query parameters
      */
     suspend fun getTrash(options: GetTrashTopicsOptions? = null): Page<GetTrashTopicsResponseContent> {
@@ -206,6 +230,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * due. Not resent after a failure, as no open-world write is. Not destructive: marking the
      * thread spam again (MarkEntrySpam) puts it back, and screening the sender out reverses the
      * approval.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param topicId The topic ID
      */
     suspend fun markHam(topicId: Long): Unit {
@@ -218,6 +244,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * Move a topic to another box.
      *
      * Answers 204 without moving anything when the acting user has no posting for the topic.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param topicId The topic ID
      * @param body Request body
      */
@@ -235,6 +263,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * A topic merged into another is not renamed: HEY answers with a 303 to the topic it was
      * merged into, whose page would read as a success, so this follows no redirect and the 3xx
      * is an error carrying its status.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param topicId The topic ID
      * @param body Request body
      */
@@ -252,6 +282,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
      * when it comes due; a scoped token needs send for that, as well as write. Not resent after a
      * failure, as no open-world write is.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
      * @param topicId The topic ID
      */
     suspend fun restore(topicId: Long): Unit {
@@ -265,6 +297,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      *
      * A shared topic redirects to the removal confirmation page unless confirm_destroy is set,
      * so always pass it when trashing something that might be shared.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param topicId The topic ID
      * @param options Optional query parameters
      */
@@ -296,6 +330,8 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * HEY answers 400 and changes nothing. A scoped token needs write.
      *
      * Never sent again after a failure: a second undo calls back the next delayed entry.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param topicId The topic ID
      */
     suspend fun undoSend(topicId: Long): Unit {

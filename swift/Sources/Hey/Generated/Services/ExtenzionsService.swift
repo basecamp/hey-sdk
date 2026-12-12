@@ -5,6 +5,8 @@ public final class ExtenzionsService: BaseService, @unchecked Sendable {
     /// Delete an extenzion. The id is the extenzion's contact id, the one its app_url
     /// carries. Answers 204; forbidden when the caller cannot edit the extenzion.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - extenzionId: The extenzion ID

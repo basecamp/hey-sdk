@@ -30,6 +30,8 @@ impl<'a> Publications<'a> {
 
     /// Turn off a thread's public link. Publishing the thread again makes a new link, so
     /// the old one is gone for good. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete(&self, account_id: i64, publication_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -39,6 +41,8 @@ impl<'a> Publications<'a> {
     }
 
     /// Whether a thread is shared with a public link, and the link
+    ///
+    /// OAuth scope: `read`.
     pub async fn get(&self, topic_id: i64) -> Result<GetTopicPublicationResponseContent, Error> {
         let mut operation = self
             .client
@@ -48,6 +52,8 @@ impl<'a> Publications<'a> {
     }
 
     /// List the caller's threads shared with a public link in an account, newest first.
+    ///
+    /// OAuth scope: `read`.
     pub async fn list(
         &self,
         account_id: i64,

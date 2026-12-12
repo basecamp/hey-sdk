@@ -16,6 +16,8 @@ public final class ClipsService: BaseService, @unchecked Sendable {
     /// HEY's account guards answer a write for an account that needs attention with a 303 to an
     /// account page; this follows no redirect, so the 3xx is an error carrying its status.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func create(body: CreateClipRequestContent) async throws -> CreateClipResponseContent {
@@ -26,6 +28,8 @@ public final class ClipsService: BaseService, @unchecked Sendable {
 
     /// Delete a clip. Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - clipId: The clip ID
     public func delete(clipId: Int) async throws {
@@ -35,6 +39,8 @@ public final class ClipsService: BaseService, @unchecked Sendable {
     }
 
     /// List clips, newest first
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - options: Optional query parameters

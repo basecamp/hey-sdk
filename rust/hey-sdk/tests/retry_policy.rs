@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use hey_sdk::http::Method;
 use hey_sdk::models::CreateMessageRequestContent;
-use hey_sdk::routes::{self, Pagination, Retry, Route};
+use hey_sdk::routes::{self, Pagination, Retry, Route, ScopeGrant, TokenScope};
 use hey_sdk::{Client, Config, StaticTokenProvider};
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path, query_param};
@@ -37,6 +37,13 @@ const fn route(retry: Retry) -> Route {
         no_redirect: false,
         pagination: Pagination::None,
         retry,
+        token_scope: TokenScope {
+            any_of: &[ScopeGrant {
+                scopes: &["read"],
+                since: None,
+            }],
+            requires: &[],
+        },
     }
 }
 

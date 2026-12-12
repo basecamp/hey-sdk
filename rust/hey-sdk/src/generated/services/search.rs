@@ -46,6 +46,8 @@ impl<'a> Search<'a> {
     /// the topic, its posting id, and the matching entries as summaries (no bodies; read a
     /// message with GetMessage). Refinements are the same query parameters the page uses.
     /// The next page, if any, is a Link header.
+    ///
+    /// OAuth scope: `read`.
     pub async fn advanced(
         &self,
         params: &AdvancedSearchParams,
@@ -68,6 +70,8 @@ impl<'a> Search<'a> {
     }
 
     /// The advanced search refine form's options: boxes, date ranges, labels and attachment kinds.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_advanced_filters(
         &self,
     ) -> Result<GetAdvancedSearchFiltersResponseContent, Error> {

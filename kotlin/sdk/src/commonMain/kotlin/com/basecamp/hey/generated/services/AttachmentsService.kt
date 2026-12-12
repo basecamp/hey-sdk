@@ -18,6 +18,8 @@ open class AttachmentsService(client: HeyClient) : BaseService(client) {
     /**
      * Create an Active Storage direct upload for an outgoing attachment.
      * The returned URL is self-authenticating and accepts the raw file bytes via PUT.
+     *
+     * OAuth scope: `write`.
      * @param body Request body
      */
     suspend fun createDirectUpload(body: CreateDirectUploadRequestContent): DirectUpload {

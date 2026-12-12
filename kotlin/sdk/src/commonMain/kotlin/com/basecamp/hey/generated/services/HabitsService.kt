@@ -20,6 +20,8 @@ import com.basecamp.hey.services.BaseService
 open class HabitsService(client: HeyClient) : BaseService(client) {
     /**
      * Complete a habit for a day
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param day The day
      * @param habitId The habit ID
      */
@@ -31,6 +33,8 @@ open class HabitsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Start a new habit. Answers the created habit as a recording.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun create(body: HabitRequestContent): CreateHabitResponseContent {
@@ -41,6 +45,8 @@ open class HabitsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Delete a habit. habitId is the recording's id.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param habitId The habit ID
      */
     suspend fun delete(habitId: Long): Unit {
@@ -51,6 +57,8 @@ open class HabitsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Resume a paused habit
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param habitId The habit ID
      */
     suspend fun resume(habitId: Long): Unit {
@@ -61,6 +69,8 @@ open class HabitsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Pause a habit, so it stops appearing on the calendar
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param habitId The habit ID
      */
     suspend fun stop(habitId: Long): Unit {
@@ -71,6 +81,8 @@ open class HabitsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Uncomplete a habit for a day
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param day The day
      * @param habitId The habit ID
      */
@@ -82,6 +94,8 @@ open class HabitsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Edit a habit. habitId is the recording's id.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param habitId The habit ID
      * @param body Request body
      */

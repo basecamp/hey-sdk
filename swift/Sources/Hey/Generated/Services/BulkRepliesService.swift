@@ -5,6 +5,8 @@ public final class BulkRepliesService: BaseService, @unchecked Sendable {
     /// Send one reply to every entry. Answers what was sent, not the replies themselves:
     /// delivery is queued, and delayed while undo is still possible.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func create(body: BulkReplyRequestContent) async throws -> CreateBulkReplyResponseContent {
@@ -16,6 +18,8 @@ public final class BulkRepliesService: BaseService, @unchecked Sendable {
     /// Work out which entries a bulk reply would answer. HEY replies to the last replyable
     /// entry of each thread, skipping threads with no reply address, so the postings you hold
     /// are not the entries you send to — this resolves them.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - postingIds: The `posting_ids` query parameter

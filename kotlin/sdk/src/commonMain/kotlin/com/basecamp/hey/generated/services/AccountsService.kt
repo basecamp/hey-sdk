@@ -20,6 +20,8 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * sudo. A paid account whose HEY renewal is running is a 409 {"error": "renewal_active"} with
      * nothing written: that renewal is canceled on the web first, at GetAccountBilling's
      * urls.renewal. Never retried.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param accountId The account ID
      */
     suspend fun createCancellation(accountId: Long): Unit {
@@ -32,6 +34,8 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * The plan an account is on, as haystack's billing page shows it: the subscription, the
      * card on file, HEY for Families, the invoices and the web pages a change of any of them is
      * made on. Account owner, in sudo; Queenbee is asked for the invoices.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param accountId The account ID
      */
     suspend fun getBilling(accountId: Long): GetAccountBillingResponseContent {
@@ -44,6 +48,8 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
      * account's owner can read it, and only on an account that can have one (on its own domain)
      * or that still has one on; anyone else is refused with a 403.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param accountId The account ID
      */
     suspend fun getCatchall(accountId: Long): CatchallSetting {
@@ -55,6 +61,8 @@ class AccountsService(client: HeyClient) : BaseService(client) {
     /**
      * Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
      * Account owner; no sudo.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param accountId The account ID
      * @param invoiceId The invoice ID
      */
@@ -69,6 +77,8 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * (Accounts::CatchallsController#update). Owner-only, and turning it on needs an account on its
      * own domain; both are refused with a 403. Turning it off hides what it caught until it is
      * turned back on; HEY deletes caught mail 90 days on.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param accountId The account ID
      */
     suspend fun toggleCatchall(accountId: Long): CatchallSetting {

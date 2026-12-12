@@ -28,6 +28,8 @@ impl<'a> Stickies<'a> {
     }
 
     /// Write a new sticky
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create(
         &self,
         body: &StickyRequestContent,
@@ -38,6 +40,8 @@ impl<'a> Stickies<'a> {
     }
 
     /// Throw a sticky away
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete(&self, sticky_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::DELETE_STICKY, &[&sticky_id]);
         operation.resource_id(sticky_id);
@@ -45,6 +49,8 @@ impl<'a> Stickies<'a> {
     }
 
     /// List stickies, newest position first
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn list(
         &self,
         params: &ListStickiesParams,
@@ -55,6 +61,8 @@ impl<'a> Stickies<'a> {
     }
 
     /// Reposition a sticky on the board
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn move_sticky(&self, body: &MoveStickyRequestContent) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::MOVE_STICKY, &[]);
         operation.json(body)?;
@@ -62,6 +70,8 @@ impl<'a> Stickies<'a> {
     }
 
     /// Edit a sticky
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update(
         &self,
         sticky_id: i64,

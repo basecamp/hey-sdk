@@ -54,6 +54,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Bundle a contact so their mail arrives grouped
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn bundle(&self, contact_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -63,6 +65,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Add a contact. Answers the contact that was created.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create(
         &self,
         body: &CreateContactRequestContent,
@@ -74,6 +78,8 @@ impl<'a> Contacts<'a> {
 
     /// Add a contact group. Answers the group that was created. A group holds at most 1,000
     /// contacts; HEY refuses more with a 422 and looks up none of them.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create_group(
         &self,
         account_id: i64,
@@ -88,6 +94,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Remove a contact's uploaded avatar and return to their default avatar.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete_avatar(&self, contact_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -97,6 +105,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Delete a contact group. The group is gone for good; its contacts stay. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete_group(&self, account_id: i64, contact_group_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(
             &routes::DELETE_CONTACT_GROUP,
@@ -107,6 +117,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Clear the private note on a contact
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete_note(&self, contact_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -116,6 +128,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Get a contact, with a page of the threads they are on
+    ///
+    /// OAuth scope: `read`.
     pub async fn get(
         &self,
         contact_id: i64,
@@ -128,6 +142,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Get one of the caller's contact groups.
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_group(
         &self,
         account_id: i64,
@@ -142,6 +158,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Read the private note kept on a contact
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_note(&self, contact_id: i64) -> Result<GetContactNoteResponseContent, Error> {
         let mut operation = self
             .client
@@ -151,6 +169,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Get the name and name tag of a user in the caller's account, by the user's contact.
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_user(&self, contact_id: i64) -> Result<GetContactUserResponseContent, Error> {
         let mut operation = self
             .client
@@ -160,6 +180,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Hide a contact. Nothing is deleted — RevealContact brings them back.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn hide(&self, contact_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::HIDE_CONTACT, &[&contact_id]);
         operation.resource_id(contact_id);
@@ -167,6 +189,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// List contacts
+    ///
+    /// OAuth scope: `read`.
     pub async fn list(
         &self,
         params: &ListContactsParams,
@@ -189,6 +213,8 @@ impl<'a> Contacts<'a> {
     /// "@domain" for an account and "Contact group with N people" for a group.
     /// An account with nobody but the identity on it (unless `include_self` is
     /// true) and a group with no members still get a row, with an empty `value`.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn list_addressable(
         &self,
         params: &ListAddressableContactsParams,
@@ -201,6 +227,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// List a contact group's contacts, in the order they were added.
+    ///
+    /// OAuth scope: `read`.
     pub async fn list_group(
         &self,
         account_id: i64,
@@ -218,6 +246,8 @@ impl<'a> Contacts<'a> {
 
     /// List the caller's contact groups in an account, by name. Each group carries the number of
     /// its contacts; ListContactGroupContacts lists them.
+    ///
+    /// OAuth scope: `read`.
     pub async fn list_groups(
         &self,
         account_id: i64,
@@ -232,6 +262,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Put a hidden contact back in the contact list
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn reveal(&self, contact_id: i64) -> Result<RevealContactResponseContent, Error> {
         let mut operation = self
             .client
@@ -241,6 +273,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Stop bundling a contact's mail
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn unbundle(&self, contact_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -252,6 +286,8 @@ impl<'a> Contacts<'a> {
     /// Edit a contact. HEY rewrites the whole contact, so send every field: a name,
     /// address or alias left out is cleared. Answers the contact, which is not always
     /// the one addressed — promoting an alias makes the alias primary.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update(
         &self,
         contact_id: i64,
@@ -267,6 +303,8 @@ impl<'a> Contacts<'a> {
 
     /// Set a contact's avatar to an already uploaded JPEG or PNG Active Storage blob.
     /// CreateDirectUpload returns the signed blob ID this operation accepts.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_avatar(
         &self,
         contact_id: i64,
@@ -281,6 +319,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Screen a contact in or out. Status is "approved" or "denied".
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_clearance(
         &self,
         contact_id: i64,
@@ -296,6 +336,8 @@ impl<'a> Contacts<'a> {
 
     /// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
     /// HEY refuses more with a 422 and changes nothing. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_group(
         &self,
         account_id: i64,
@@ -312,6 +354,8 @@ impl<'a> Contacts<'a> {
     }
 
     /// Write the private note on a contact, replacing whatever was there
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_note(
         &self,
         contact_id: i64,
@@ -327,6 +371,8 @@ impl<'a> Contacts<'a> {
 
     /// Change the name or name tag of a user in the caller's account. Returns no content.
     /// HEY answers 422 when it blocks the name change, and then changes nothing.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_user(
         &self,
         contact_id: i64,

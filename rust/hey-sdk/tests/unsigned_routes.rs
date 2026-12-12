@@ -14,7 +14,7 @@ use bytes::Bytes;
 use hey_sdk::http::header::AUTHORIZATION;
 use hey_sdk::http::{HeaderValue, Method, Request};
 use hey_sdk::models::{CreateTokenRequestContent, RevokeTokenRequestContent};
-use hey_sdk::routes::{Pagination, Retry, Route};
+use hey_sdk::routes::{Pagination, Retry, Route, ScopeGrant, TokenScope};
 use hey_sdk::{AuthStrategy, Client, Config, Error, ErrorCode, SensitiveString, TokenProvider};
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path};
@@ -46,6 +46,10 @@ static UNSIGNED_READ: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[],
     },
+    token_scope: TokenScope {
+        any_of: &[],
+        requires: &[],
+    },
 };
 
 static SIGNED_NO_REDIRECT: Route = Route {
@@ -69,6 +73,13 @@ static SIGNED_NO_REDIRECT: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 

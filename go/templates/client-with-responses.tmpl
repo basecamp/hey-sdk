@@ -42,17 +42,24 @@ type ClientWithResponsesInterface interface {
 {{- $opidSuffix = "WithBody" -}}
 {{- end -}}
 {{$deprecationComment := .DeprecationComment -}}
+{{$tokenScope := index .Spec.Extensions "x-go-token-scope" -}}
     {{ if .HasBody }}
         {{ .GenerateFunctionComment $opid "WithBodyWithResponse" true }}
     {{ else }}
         {{ .GenerateFunctionComment $opid "WithResponse" true }}
     {{ end -}}
+    {{with $tokenScope}}//
+    // {{.}}
+    {{end -}}
     {{with $deprecationComment}}//
     {{.}}
     {{end -}}{{$opid}}{{if .HasBody}}WithBody{{end}}WithResponse(ctx context.Context{{genParamArgs .PathParams}}{{if .RequiresParamObject}}, params *{{$opid}}Params{{end}}{{if .HasBody}}, contentType string, body io.Reader{{end}}, reqEditors... RequestEditorFn) (*{{genResponseTypeName $opid}}, error)
 {{range .Bodies}}
     {{if .IsSupportedByClient -}}
         {{ .GenerateFunctionComment $opid $parent (printf "%sWithResponse" .Suffix) true }}
+        {{with $tokenScope}}//
+        // {{.}}
+        {{end -}}
         {{with $deprecationComment}}//
         {{.}}
         {{end -}}{{$opid}}{{.Suffix}}WithResponse(ctx context.Context{{genParamArgs $pathParams}}{{if $hasParams}}, params *{{$opid}}Params{{end}}, body {{$opid}}{{.NameTag}}RequestBody, reqEditors... RequestEditorFn) (*{{genResponseTypeName $opid}}, error)
@@ -144,6 +151,7 @@ func (r {{genResponseTypeName $opid | ucFirst}}) ContentType() string {
 {{- $opidSuffix = "WithBody" -}}
 {{- end -}}
 {{$deprecationComment := .DeprecationComment -}}
+{{$tokenScope := index .Spec.Extensions "x-go-token-scope" -}}
 {{/* Generate client methods (with responses)*/}}
 
 {{ if .HasBody }}
@@ -151,6 +159,9 @@ func (r {{genResponseTypeName $opid | ucFirst}}) ContentType() string {
 {{ else }}
     {{ .GenerateFunctionComment $opid "WithResponse" true }}
 {{ end -}}
+{{with $tokenScope}}//
+// {{.}}
+{{end -}}
 {{with $deprecationComment}}//
 {{.}}
 {{end -}}func (c *ClientWithResponses) {{$opid}}{{if .HasBody}}WithBody{{end}}WithResponse(ctx context.Context{{genParamArgs .PathParams}}{{if .RequiresParamObject}}, params *{{$opid}}Params{{end}}{{if .HasBody}}, contentType string, body io.Reader{{end}}, reqEditors... RequestEditorFn) (*{{genResponseTypeName $opid}}, error){
@@ -167,6 +178,9 @@ func (r {{genResponseTypeName $opid | ucFirst}}) ContentType() string {
 {{range .Bodies}}
 {{if .IsSupportedByClient -}}
 {{ .GenerateFunctionComment $opid $parent (printf "%sWithResponse" .Suffix) true }}
+{{with $tokenScope}}//
+// {{.}}
+{{end -}}
 {{with $deprecationComment}}{{.}}
 {{end -}}func (c *ClientWithResponses) {{$opid}}{{.Suffix}}WithResponse(ctx context.Context{{genParamArgs $pathParams}}{{if $hasParams}}, params *{{$opid}}Params{{end}}, body {{$opid}}{{.NameTag}}RequestBody, reqEditors... RequestEditorFn) (*{{genResponseTypeName $opid}}, error) {
     rsp, err := c.{{$opid}}{{.Suffix}}(ctx{{genParamNames $pathParams}}{{if $hasParams}}, params{{end}}, body, reqEditors...)

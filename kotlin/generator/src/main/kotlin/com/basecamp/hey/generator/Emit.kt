@@ -276,11 +276,14 @@ fun renderRoutes(model: Model): String = buildString {
     appendLine("import com.basecamp.hey.RetryPolicy")
     appendLine("import com.basecamp.hey.Route")
     appendLine("import com.basecamp.hey.RouteParam")
+    appendLine("import com.basecamp.hey.ScopeGrant")
+    appendLine("import com.basecamp.hey.ScopeRequirement")
+    appendLine("import com.basecamp.hey.TokenScope")
     appendLine()
     appendLine("/**")
     appendLine(" * Every route the model describes, one per operation, with the behaviour the Smithy model")
     appendLine(" * attaches to it: idempotency, the statuses that mean \"nothing there\", how it pages, and")
-    appendLine(" * the retry policy.")
+    appendLine(" * the retry policy, and the OAuth scopes a token needs for it.")
     appendLine(" */")
     appendLine("object Routes {")
     val operations = model.services.flatMap { it.operations }.sortedBy { it.id }
@@ -313,6 +316,7 @@ fun renderRoutes(model: Model): String = buildString {
         if (operation.lenientSuccess) appendLine("        lenientSuccess = true,")
         if (operation.unsigned) appendLine("        unsigned = true,")
         if (operation.noRedirect) appendLine("        noRedirect = true,")
+        operation.tokenScope?.let { renderTokenScope(this, it) }
         appendLine("    )")
         appendLine()
     }
@@ -324,6 +328,26 @@ fun renderRoutes(model: Model): String = buildString {
     appendLine("    )")
     appendLine("}")
 }
+
+private fun renderTokenScope(out: StringBuilder, scope: TokenScope) {
+    out.appendLine("        tokenScope = TokenScope(")
+    out.appendLine("            anyOf = listOf(")
+    for (grant in scope.anyOf) {
+        val since = grant.since?.let { ", since = ${literal(it)}" } ?: ""
+        out.appendLine("                ScopeGrant(${stringList(grant.scopes)}$since),")
+    }
+    out.appendLine("            ),")
+    if (scope.requires.isNotEmpty()) {
+        out.appendLine("            requires = listOf(")
+        for (requirement in scope.requires) {
+            out.appendLine("                ScopeRequirement(${literal(requirement.scope)}, ${literal(requirement.condition)}),")
+        }
+        out.appendLine("            ),")
+    }
+    out.appendLine("        ),")
+}
+
+private fun stringList(values: List<String>): String = "listOf(${values.joinToString(", ") { literal(it) }})"
 
 private fun intList(values: List<Int>): String =
     if (values.isEmpty()) "emptyList()" else "listOf(${values.joinToString(", ")})"
@@ -416,7 +440,9 @@ private fun renderMethod(out: StringBuilder, operation: Operation) {
 }
 
 private fun methodDoc(operation: Operation): String = buildString {
-    operation.description?.trim()?.takeIf { it.isNotEmpty() }?.let { append(it) }
+    operation.description?.trim()?.takeIf { it.isNotEmpty() }?.let { append(it).append("\n\n") }
+    // The line every SDK writes on the method, as the behaviour model words it.
+    append(operation.tokenScope?.summary ?: UNSIGNED_SCOPE_SUMMARY)
     for (param in operation.pathParams) {
         if (isNotEmpty()) append("\n")
         append("@param ${fieldIdent(param.wireName).trim('`')} The ${param.wireName.toHumanReadable()}")

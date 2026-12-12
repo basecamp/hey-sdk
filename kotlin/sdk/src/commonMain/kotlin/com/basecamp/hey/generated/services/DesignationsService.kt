@@ -16,6 +16,8 @@ import com.basecamp.hey.services.BaseService
 open class DesignationsService(client: HeyClient) : BaseService(client) {
     /**
      * Designate a contact to a box, so everything they send lands there
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param boxId The box ID
      * @param body Request body
      */
@@ -28,6 +30,8 @@ open class DesignationsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Remove a designation from a box. The id is the designation's, not the contact's.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param boxId The box ID
      * @param designationId The designation ID
      */

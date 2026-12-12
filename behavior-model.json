@@ -17,6 +17,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -38,6 +50,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -55,6 +78,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -74,6 +109,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -91,6 +138,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -110,6 +169,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -127,6 +197,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -146,6 +228,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -164,6 +257,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -175,6 +280,17 @@
       "readonly": false,
       "retry": {
         "max": 0
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -194,6 +310,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -212,6 +340,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -223,6 +363,17 @@
       "readonly": false,
       "retry": {
         "max": 0
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -242,6 +393,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -254,6 +416,18 @@
       "retry": {
         "max": 0
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -265,6 +439,18 @@
       "readonly": false,
       "retry": {
         "max": 0
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -284,6 +470,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -302,6 +500,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -314,6 +524,17 @@
       "retry": {
         "max": 0
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -325,6 +546,18 @@
       "readonly": false,
       "retry": {
         "max": 0
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -344,6 +577,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -361,6 +606,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -390,6 +647,36 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          },
+          {
+            "scopes": [
+              "send",
+              "read"
+            ]
+          }
+        ],
+        "requires": [
+          {
+            "scope": "send",
+            "when": "delivering_mail"
+          },
+          {
+            "scope": "write",
+            "when": "triaging_mail"
+          },
+          {
+            "scope": "full",
+            "when": "addressing_hey_world"
+          }
+        ],
+        "summary": "OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -418,6 +705,36 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          },
+          {
+            "scopes": [
+              "send",
+              "read"
+            ]
+          }
+        ],
+        "requires": [
+          {
+            "scope": "send",
+            "when": "delivering_mail"
+          },
+          {
+            "scope": "write",
+            "when": "triaging_mail"
+          },
+          {
+            "scope": "full",
+            "when": "addressing_hey_world"
+          }
+        ],
+        "summary": "OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -429,6 +746,18 @@
       "readonly": false,
       "retry": {
         "max": 0
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -448,6 +777,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -459,6 +800,17 @@
       "readonly": false,
       "retry": {
         "max": 0
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -477,6 +829,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -511,6 +875,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -529,6 +905,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -540,6 +928,18 @@
       "readonly": false,
       "retry": {
         "max": 0
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -553,6 +953,18 @@
       "retry": {
         "max": 0
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -565,6 +977,18 @@
       "retry": {
         "max": 0
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -576,6 +1000,17 @@
       "readonly": false,
       "retry": {
         "max": 0
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -595,6 +1030,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -612,6 +1058,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -631,6 +1089,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -648,6 +1117,23 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [
+          {
+            "scope": "send",
+            "when": "mailing_attendees"
+          }
+        ],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -667,6 +1153,23 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [
+          {
+            "scope": "send",
+            "when": "mailing_attendees"
+          }
+        ],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -684,6 +1187,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -703,6 +1217,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -720,6 +1246,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -739,6 +1277,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -756,6 +1306,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -775,6 +1337,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -792,6 +1366,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -811,6 +1396,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -828,6 +1424,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -847,6 +1455,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -864,6 +1484,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -883,6 +1514,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -900,6 +1543,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -919,6 +1574,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -936,6 +1603,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -955,6 +1634,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -972,6 +1663,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -991,6 +1694,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -1008,6 +1723,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1027,6 +1754,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -1045,6 +1784,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -1057,6 +1808,17 @@
       "retry": {
         "max": 0
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -1068,6 +1830,17 @@
       "readonly": false,
       "retry": {
         "max": 0
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1087,6 +1860,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -1104,6 +1889,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1123,6 +1920,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -1140,6 +1949,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1159,6 +1980,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -1176,6 +2008,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1195,6 +2038,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -1212,6 +2066,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1231,6 +2096,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1248,6 +2124,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1271,6 +2158,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1292,6 +2190,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1316,6 +2225,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1333,6 +2253,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1356,6 +2287,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1373,6 +2315,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1395,6 +2348,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1412,6 +2376,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1431,6 +2406,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1448,6 +2434,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1471,6 +2468,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1492,6 +2500,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1515,6 +2534,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1532,6 +2562,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1551,6 +2592,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -1568,6 +2620,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1591,6 +2654,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1608,6 +2682,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1631,6 +2716,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1648,6 +2744,27 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          },
+          {
+            "scopes": [
+              "write"
+            ]
+          },
+          {
+            "scopes": [
+              "send"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`, or `write`, or `send`."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1667,6 +2784,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1684,6 +2812,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1703,6 +2842,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -1720,6 +2870,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1739,6 +2900,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1756,6 +2928,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1779,6 +2962,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1796,6 +2990,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1817,6 +3022,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -1840,6 +3056,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1862,6 +3089,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1880,6 +3118,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1897,6 +3146,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1920,6 +3180,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -1937,6 +3208,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1956,6 +3238,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -1973,6 +3266,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -1996,6 +3300,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -2014,6 +3329,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2031,6 +3357,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -2053,6 +3390,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2070,6 +3418,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2089,6 +3448,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2106,6 +3476,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2125,6 +3507,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2143,6 +3537,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2160,6 +3566,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -2182,6 +3599,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2199,6 +3627,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2222,6 +3661,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2239,6 +3689,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -2258,6 +3719,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -2275,6 +3747,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -2298,6 +3781,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -2315,6 +3809,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2337,6 +3842,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -2357,6 +3873,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -2380,6 +3907,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -2402,6 +3940,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -2422,6 +3971,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -2444,6 +4004,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2464,6 +4035,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -2486,6 +4068,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -2507,6 +4100,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -2524,6 +4128,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2543,6 +4158,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2560,6 +4186,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2582,6 +4219,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2599,6 +4247,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2618,6 +4277,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2635,6 +4305,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2654,6 +4335,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2671,6 +4363,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2690,6 +4394,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2707,6 +4422,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2726,6 +4453,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2743,6 +4481,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2762,6 +4512,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2779,6 +4540,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2798,6 +4571,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2810,6 +4595,18 @@
       "retry": {
         "max": 0
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2821,6 +4618,18 @@
       "readonly": false,
       "retry": {
         "max": 0
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2840,6 +4649,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2857,6 +4677,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -2876,6 +4707,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -2893,6 +4735,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `read`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -2912,6 +4765,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2929,6 +4794,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2948,6 +4825,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2966,6 +4855,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "send",
+              "read"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `send` + `read`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -2977,6 +4878,18 @@
       "readonly": false,
       "retry": {
         "max": 0
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -2996,6 +4909,23 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [
+          {
+            "scope": "send",
+            "when": "reviving_scheduled_delivery"
+          }
+        ],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3013,6 +4943,23 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [
+          {
+            "scope": "send",
+            "when": "reviving_scheduled_delivery"
+          }
+        ],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3032,6 +4979,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3049,6 +5008,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -3086,6 +5057,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3103,6 +5085,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3122,6 +5116,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3139,6 +5145,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3158,6 +5176,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3175,6 +5205,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3194,6 +5236,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3211,6 +5265,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3230,6 +5296,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3247,6 +5325,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3266,6 +5355,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3280,6 +5381,18 @@
         "base_delay_ms": 1000,
         "max": 1,
         "retry_on": []
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3299,6 +5412,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3316,6 +5440,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3335,6 +5470,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3352,6 +5498,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3371,6 +5529,17 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3388,6 +5557,17 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write`."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -3407,6 +5587,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3424,6 +5616,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -3443,6 +5647,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": true
     },
@@ -3460,6 +5676,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3479,6 +5707,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3496,6 +5736,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3515,6 +5767,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3532,6 +5796,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3551,6 +5827,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3569,6 +5857,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3586,6 +5886,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3615,6 +5927,40 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ]
+          },
+          {
+            "scopes": [
+              "send",
+              "read"
+            ]
+          }
+        ],
+        "requires": [
+          {
+            "scope": "send",
+            "when": "delivering_mail"
+          },
+          {
+            "scope": "send",
+            "when": "revising_scheduled_draft"
+          },
+          {
+            "scope": "write",
+            "when": "triaging_mail"
+          },
+          {
+            "scope": "full",
+            "when": "addressing_hey_world"
+          }
+        ],
+        "summary": "OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3632,6 +5978,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": true
@@ -3651,6 +6009,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3668,6 +6038,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3687,6 +6069,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3704,6 +6098,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3723,6 +6129,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3740,6 +6158,18 @@
           429,
           503
         ]
+      },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
       },
       "unsigned": false,
       "untrusted_content": false
@@ -3759,6 +6189,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3777,6 +6219,18 @@
           503
         ]
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "write"
+            ],
+            "since": "2026-11-12T00:00:00Z"
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z)."
+      },
       "unsigned": false,
       "untrusted_content": false
     },
@@ -3789,9 +6243,39 @@
       "retry": {
         "max": 0
       },
+      "token_scope": {
+        "any_of": [
+          {
+            "scopes": [
+              "full"
+            ]
+          }
+        ],
+        "requires": [],
+        "summary": "OAuth scope: `full` (HEY's own apps only)."
+      },
       "unsigned": false,
       "untrusted_content": false
     }
+  },
+  "token_scopes": {
+    "implications": {
+      "full": [
+        "read",
+        "write",
+        "send"
+      ],
+      "read": [],
+      "send": [],
+      "write": [
+        "read"
+      ]
+    },
+    "write_capable": [
+      "full",
+      "write",
+      "send"
+    ]
   },
   "version": "1.0.0"
 }

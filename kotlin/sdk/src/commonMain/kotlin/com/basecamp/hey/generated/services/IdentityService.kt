@@ -57,6 +57,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * {"error": "invalid_password"}, a right one that has been breached a 422
      * {"error": "password_change_required"} with no sudo, and too many tries a 429
      * {"error": "rate_limited"}. Never retried: each try counts against the limit.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param body Request body
      */
     suspend fun createSudoSession(body: CreateSudoSessionRequestContent): Unit {
@@ -67,6 +69,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
 
     /**
      * Stop redelivering a sender's mail. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param inboundRedeliveryId The inbound redelivery ID
      */
     suspend fun deleteInboundRedelivery(inboundRedeliveryId: Long): Unit {
@@ -77,6 +81,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
 
     /**
      * Stop recycling a contact's or box's mail. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param accountId The account ID
      * @param recyclableSgid The recyclable sgid
      */
@@ -88,6 +94,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
 
     /**
      * Stop push notifications for a thread, contact or box. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param notifiableSgid The notifiable sgid
      */
     suspend fun disableNotificationBell(notifiableSgid: String): Unit {
@@ -97,6 +105,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get push notifications for a thread, contact or box. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param notifiableSgid The notifiable sgid
      */
     suspend fun enableNotificationBell(notifiableSgid: String): Unit {
@@ -106,6 +116,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get the current identity (authenticated user profile)
+     *
+     * OAuth scope: `read`, or `write`, or `send`.
      */
     suspend fun get(): GetIdentityResponseContent {
         val operation = client.operation(Routes.GET_IDENTITY, listOf())
@@ -114,6 +126,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get one user's auto responder.
+     *
+     * OAuth scope: `read`.
      * @param userId The user ID
      */
     suspend fun getAutoResponder(userId: Long): GetAutoResponderResponseContent {
@@ -124,6 +138,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get navigation items
+     *
+     * OAuth scope: `read`.
      */
     suspend fun getNavigation(): GetNavigationResponseContent {
         val operation = client.operation(Routes.GET_NAVIGATION, listOf())
@@ -133,6 +149,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
     /**
      * Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
      * serves membership as `spam_spotter`.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      */
     suspend fun joinSpamCorps(): Unit {
         val operation = client.operation(Routes.JOIN_SPAM_CORPS, listOf())
@@ -141,6 +159,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
 
     /**
      * Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      */
     suspend fun leaveSpamCorps(): Unit {
         val operation = client.operation(Routes.LEAVE_SPAM_CORPS, listOf())
@@ -149,6 +169,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
 
     /**
      * List the auto responder of every account the identity can reach, newest account first.
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun listAutoResponders(options: ListAutoRespondersOptions? = null): Page<ListAutoRespondersResponseContent> {
@@ -159,6 +181,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
 
     /**
      * List the senders whose mail HEY redelivers, newest first.
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun listInboundRedeliveries(options: ListInboundRedeliveriesOptions? = null): Page<ListInboundRedeliveriesResponseContent> {
@@ -170,6 +194,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
     /**
      * List the threads, contacts, domains and collections that notify the identity, by kind and
      * then newest first, and whether the Imbox does. Every page carries the Imbox.
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun listNotificationBells(options: ListNotificationBellsOptions? = null): Page<ListNotificationBellsResponseContent> {
@@ -181,6 +207,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
     /**
      * List what an account recycles: the Feed, on every page; the contacts and domains with a
      * recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
+     *
+     * OAuth scope: `read`.
      * @param accountId The account ID
      * @param options Optional query parameters
      */
@@ -193,6 +221,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
 
     /**
      * Flip push notifications for a thread, contact or box. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param notifiableSgid The notifiable sgid
      */
     suspend fun toggleNotificationBell(notifiableSgid: String): Unit {
@@ -204,6 +234,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * Change a user's auto responder. Only the fields sent change. Returns no content.
      * While it is active HEY answers mail with it, which reaches people outside the
      * mailbox, so the write is not sent again.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param userId The user ID
      * @param body Request body
      */
@@ -218,6 +250,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * Turn automatic time zone on or off. With a time_zone, HEY stores that zone
      * too; without one it keeps the current zone. Returns no content; GetIdentity
      * serves the stored settings as `auto_time_zone` and `time_zone`.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun updateAutoTimeZone(body: UpdateAutoTimeZoneRequestContent): Unit {
@@ -231,6 +265,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * identity's senders (GetIdentity's `senders`); null sends from the address
      * last used. Returns no content; GetIdentity marks the stored choice as the
      * sender with `default: true`.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun updateDefaultSender(body: UpdateDefaultSenderRequestContent): Unit {
@@ -243,6 +279,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * Set which day the identity's calendar weeks start on. Answers the stored
      * preference. The write reaches every HEY client — web, mobile and this SDK
      * read the same identity preference.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun updateFirstWeekDay(body: UpdateFirstWeekDayRequestContent): UpdateFirstWeekDayResponseContent {
@@ -253,6 +291,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
 
     /**
      * Recycle a contact's or box's mail after a period. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param accountId The account ID
      * @param recyclableSgid The recyclable sgid
      * @param body Request body
@@ -268,6 +308,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * Set whether HEY renders times on a 12-hour or a 24-hour clock. Answers the
      * stored preference. The parameter is the web toggle's, said honestly: true
      * for the 24-hour clock, false for the 12-hour one.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun updateTimeFormat(body: UpdateTimeFormatRequestContent): UpdateTimeFormatResponseContent {
@@ -280,6 +322,8 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * Turn undo send on or off: with it on, HEY holds outgoing mail briefly so it
      * can be taken back. Returns no content; GetIdentity serves the stored setting
      * as `undo_send`.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun updateUndoSend(body: UpdateUndoSendRequestContent): Unit {

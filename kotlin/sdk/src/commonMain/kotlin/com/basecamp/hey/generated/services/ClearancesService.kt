@@ -35,6 +35,8 @@ data class GetMyClearancesOptions(
 open class ClearancesService(client: HeyClient) : BaseService(client) {
     /**
      * Screen several senders out at once. ids is a comma-separated list.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun bulkUpdate(body: BulkUpdateClearancesRequestContent): BulkUpdateClearancesResponseContent {
@@ -45,6 +47,8 @@ open class ClearancesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get The Screener — the pending count, and the senders waiting when asked for them
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun get(options: GetClearancesOptions? = null): Page<GetClearancesResponseContent> {
@@ -56,6 +60,8 @@ open class ClearancesService(client: HeyClient) : BaseService(client) {
 
     /**
      * The senders already screened in or out
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param options Optional query parameters
      */
     suspend fun getMy(options: GetMyClearancesOptions? = null): Page<GetMyClearancesResponseContent> {
@@ -66,6 +72,8 @@ open class ClearancesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Clear The Screener — every pending sender is punted and reexamined on their next email
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      */
     suspend fun punt(): Unit {
         val operation = client.operation(Routes.PUNT_CLEARANCES, listOf())
@@ -77,6 +85,8 @@ open class ClearancesService(client: HeyClient) : BaseService(client) {
      *
      * designation_box_id files everything they send into that box instead of the Imbox.
      * spam marks what is already waiting as spam and trains the filter on it.
+     *
+     * OAuth scope: `write`.
      * @param clearanceId The clearance ID
      * @param body Request body
      */
@@ -89,6 +99,8 @@ open class ClearancesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Rescreen a sender who was already screened in or out
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param clearanceId The clearance ID
      * @param body Request body
      */

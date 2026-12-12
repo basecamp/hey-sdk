@@ -24,6 +24,8 @@ public struct ListCalendarWeeksOptions: Sendable, Equatable {
 public final class CalendarPeriodsService: BaseService, @unchecked Sendable {
     /// Get one day
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - day: The day
     public func getDay(day: String) async throws -> GetCalendarDayResponseContent {
@@ -33,6 +35,8 @@ public final class CalendarPeriodsService: BaseService, @unchecked Sendable {
 
     /// Get one week
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - week: The week
     public func getWeek(week: String) async throws -> GetCalendarWeekResponseContent {
@@ -41,6 +45,8 @@ public final class CalendarPeriodsService: BaseService, @unchecked Sendable {
     }
 
     /// Get one year as the grid it is drawn as
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - year: The year
@@ -52,6 +58,8 @@ public final class CalendarPeriodsService: BaseService, @unchecked Sendable {
     /// List the days from a date onwards. The server picks how many, so this is a window
     /// rather than a page: read the next one by asking from the last day's date.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func listDays(options: ListCalendarDaysOptions? = nil) async throws -> ListCalendarDaysResponseContent {
@@ -61,6 +69,8 @@ public final class CalendarPeriodsService: BaseService, @unchecked Sendable {
     }
 
     /// List the weeks around a date — nine of them, centered on it.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     ///
     /// - Parameters:
     ///   - options: Optional query parameters

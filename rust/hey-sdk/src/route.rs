@@ -55,6 +55,9 @@ pub struct Route {
     pub pagination: Pagination,
     /// The retry policy the model attaches to the route.
     pub retry: Retry,
+    /// The OAuth scopes a token needs for HEY to take the route. Empty for an
+    /// [`unsigned`](Route::unsigned) route, which HEY takes without credentials.
+    pub token_scope: TokenScope,
 }
 
 /// One `{param}` placeholder in a route's path.
@@ -114,6 +117,40 @@ pub struct Retry {
     pub base_delay_ms: u64,
     /// The statuses that are worth another attempt.
     pub retry_on: &'static [u16],
+}
+
+/// The OAuth scopes a token needs for HEY to take a route, as the behavior model states
+/// them. Any one grant in [`TokenScope::any_of`] reaches the route; the token has to hold
+/// every scope that grant names. `full` covers every other scope and `write` covers `read`.
+/// A route whose only grant is `full` is reachable only by HEY's own apps. An
+/// [`unsigned`](Route::unsigned) route has no grants and no requirements.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TokenScope {
+    /// The grants that each reach the route on their own.
+    pub any_of: &'static [ScopeGrant],
+    /// Scopes the route needs on top of a grant, each only when the request does what
+    /// [`ScopeRequirement::when`] names: `send` when it delivers mail.
+    pub requires: &'static [ScopeRequirement],
+}
+
+/// One set of scopes that reaches a route: a token holding all of them may send it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScopeGrant {
+    /// The scopes the token must hold, every one of them: `write`, or `send` and `read`.
+    pub scopes: &'static [&'static str],
+    /// The grant reaches the route only through an authorization approved since this
+    /// instant, in RFC 3339; a token from an earlier authorization with the same scopes is
+    /// refused. `None` when any authorization holding the scopes will do.
+    pub since: Option<&'static str>,
+}
+
+/// A scope a route needs beyond its grant, but only for some requests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScopeRequirement {
+    /// The scope the token must also hold: `send`.
+    pub scope: &'static str,
+    /// What the request does that calls for it, as the model names it: `delivering_mail`.
+    pub when: &'static str,
 }
 
 const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC

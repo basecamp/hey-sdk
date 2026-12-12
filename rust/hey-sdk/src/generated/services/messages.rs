@@ -46,6 +46,8 @@ impl<'a> Messages<'a> {
     /// World's 303 included. The hand-written send conveniences tell the World post from the
     /// rest. A forward is a new message too: HEY's forward form posts to the same action, so a
     /// forward sent here is answered as any other new message is.
+    ///
+    /// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
     pub async fn create(
         &self,
         body: &CreateMessageRequestContent,
@@ -64,6 +66,8 @@ impl<'a> Messages<'a> {
     /// HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
     /// back when its thread remains active; RestoreTopic restores a trashed thread.
     /// Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn delete(&self, message_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -73,6 +77,8 @@ impl<'a> Messages<'a> {
     }
 
     /// Get a message
+    ///
+    /// OAuth scope: `read`.
     pub async fn get(&self, message_id: i64) -> Result<GetMessageResponseContent, Error> {
         let mut operation = self.client.operation(&routes::GET_MESSAGE, &[&message_id]);
         operation.resource_id(message_id);
@@ -81,6 +87,8 @@ impl<'a> Messages<'a> {
 
     /// A draft's editable state: content, recipients and scheduled delivery as the
     /// composer would load them (GET /messages/{id}/edit).
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_edit(&self, message_id: i64) -> Result<GetMessageEditResponseContent, Error> {
         let mut operation = self
             .client
@@ -110,6 +118,8 @@ impl<'a> Messages<'a> {
     /// Not naturally idempotent despite the PUT: without the drafted status this request
     /// *delivers*, so a transparent retry after an ambiguous first attempt could send the
     /// message again. The client must not retry it.
+    ///
+    /// OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
     pub async fn update(
         &self,
         message_id: i64,

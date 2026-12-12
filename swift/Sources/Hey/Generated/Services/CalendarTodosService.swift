@@ -4,6 +4,8 @@
 public final class CalendarTodosService: BaseService, @unchecked Sendable {
     /// Complete a calendar to-do
     ///
+    /// OAuth scope: `write`.
+    ///
     /// - Parameters:
     ///   - todoId: The todo ID
     public func complete(todoId: Int) async throws -> CompleteCalendarTodoResponseContent {
@@ -13,6 +15,8 @@ public final class CalendarTodosService: BaseService, @unchecked Sendable {
     }
 
     /// Create a calendar to-do
+    ///
+    /// OAuth scope: `write`.
     ///
     /// - Parameters:
     ///   - body: Request body
@@ -24,6 +28,8 @@ public final class CalendarTodosService: BaseService, @unchecked Sendable {
 
     /// Delete a calendar to-do
     ///
+    /// OAuth scope: `write`.
+    ///
     /// - Parameters:
     ///   - todoId: The todo ID
     public func delete(todoId: Int) async throws {
@@ -33,6 +39,8 @@ public final class CalendarTodosService: BaseService, @unchecked Sendable {
     }
 
     /// Uncomplete a calendar to-do
+    ///
+    /// OAuth scope: `write`.
     ///
     /// - Parameters:
     ///   - todoId: The todo ID
@@ -45,6 +53,8 @@ public final class CalendarTodosService: BaseService, @unchecked Sendable {
     /// Edit a calendar to-do. todoId is the recording's id, and every field of the payload
     /// is optional: haystack's `wrap_parameters` accepts title, focused and starts_at, and
     /// changes only what is sent.
+    ///
+    /// OAuth scope: `write`.
     ///
     /// - Parameters:
     ///   - todoId: The todo ID

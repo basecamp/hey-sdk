@@ -51,6 +51,8 @@ public struct ListContactGroupsOptions: Sendable, Equatable {
 public final class ContactsService: BaseService, @unchecked Sendable {
     /// Bundle a contact so their mail arrives grouped
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - contactId: The contact ID
     public func bundle(contactId: Int) async throws {
@@ -60,6 +62,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     }
 
     /// Add a contact. Answers the contact that was created.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - body: Request body
@@ -71,6 +75,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
 
     /// Add a contact group. Answers the group that was created. A group holds at most 1,000
     /// contacts; HEY refuses more with a 422 and looks up none of them.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - accountId: The account ID
@@ -84,6 +90,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
 
     /// Remove a contact's uploaded avatar and return to their default avatar.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - contactId: The contact ID
     public func deleteAvatar(contactId: Int) async throws {
@@ -93,6 +101,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     }
 
     /// Delete a contact group. The group is gone for good; its contacts stay. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - accountId: The account ID
@@ -105,6 +115,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
 
     /// Clear the private note on a contact
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - contactId: The contact ID
     public func deleteNote(contactId: Int) async throws {
@@ -114,6 +126,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     }
 
     /// Get a contact, with a page of the threads they are on
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
@@ -127,6 +141,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
 
     /// Get one of the caller's contact groups.
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - contactGroupId: The contact group ID
@@ -138,6 +154,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
 
     /// Read the private note kept on a contact
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - contactId: The contact ID
     public func getNote(contactId: Int) async throws -> GetContactNoteResponseContent {
@@ -147,6 +165,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     }
 
     /// Get the name and name tag of a user in the caller's account, by the user's contact.
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
@@ -158,6 +178,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
 
     /// Hide a contact. Nothing is deleted — RevealContact brings them back.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - contactId: The contact ID
     public func hide(contactId: Int) async throws {
@@ -167,6 +189,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     }
 
     /// List contacts
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
@@ -190,6 +214,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// An account with nobody but the identity on it (unless `include_self` is
     /// true) and a group with no members still get a row, with an empty `value`.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func listAddressable(options: ListAddressableContactsOptions? = nil) async throws -> ListAddressableContactsResponseContent {
@@ -199,6 +225,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     }
 
     /// List a contact group's contacts, in the order they were added.
+    ///
+    /// OAuth scope: `read`.
     ///
     /// - Parameters:
     ///   - accountId: The account ID
@@ -214,6 +242,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// List the caller's contact groups in an account, by name. Each group carries the number of
     /// its contacts; ListContactGroupContacts lists them.
     ///
+    /// OAuth scope: `read`.
+    ///
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - options: Optional query parameters
@@ -226,6 +256,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
 
     /// Put a hidden contact back in the contact list
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - contactId: The contact ID
     public func reveal(contactId: Int) async throws -> RevealContactResponseContent {
@@ -235,6 +267,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     }
 
     /// Stop bundling a contact's mail
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
@@ -247,6 +281,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// Edit a contact. HEY rewrites the whole contact, so send every field: a name,
     /// address or alias left out is cleared. Answers the contact, which is not always
     /// the one addressed — promoting an alias makes the alias primary.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
@@ -261,6 +297,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// Set a contact's avatar to an already uploaded JPEG or PNG Active Storage blob.
     /// CreateDirectUpload returns the signed blob ID this operation accepts.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - contactId: The contact ID
     ///   - body: Request body
@@ -272,6 +310,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     }
 
     /// Screen a contact in or out. Status is "approved" or "denied".
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
@@ -286,6 +326,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
     /// HEY refuses more with a 422 and changes nothing. Returns no content.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - contactGroupId: The contact group ID
@@ -299,6 +341,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
 
     /// Write the private note on a contact, replacing whatever was there
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - contactId: The contact ID
     ///   - body: Request body
@@ -311,6 +355,8 @@ public final class ContactsService: BaseService, @unchecked Sendable {
 
     /// Change the name or name tag of a user in the caller's account. Returns no content.
     /// HEY answers 422 when it blocks the name change, and then changes nothing.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - contactId: The contact ID

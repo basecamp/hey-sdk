@@ -76,6 +76,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
      * Create a Set Aside group out of a selection of postings.
      *
      * This endpoint does not split a comma-joined posting_ids string — send an array.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param boxId The box ID
      * @param body Request body
      */
@@ -88,6 +90,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Break up a Set Aside group, moving its postings back to Previously Seen
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param boxId The box ID
      * @param groupId The group ID
      */
@@ -99,6 +103,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get a specific box
+     *
+     * OAuth scope: `read`.
      * @param boxId The box ID
      * @param options Optional query parameters
      */
@@ -111,6 +117,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get the Set Aside box
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun getAsidebox(options: GetAsideboxOptions? = null): GetAsideboxResponseContent {
@@ -121,6 +129,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get the Bubble Up box
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun getBubblebox(options: GetBubbleboxOptions? = null): GetBubbleboxResponseContent {
@@ -131,6 +141,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get The Feed
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun getFeedbox(options: GetFeedboxOptions? = null): GetFeedboxResponseContent {
@@ -144,6 +156,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
      *
      * The postings are paged like a folder's: newest observed first, 30 to a page, with the
      * next page in the Link header and the total in X-Total-Count.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param boxId The box ID
      * @param groupId The group ID
      * @param options Optional query parameters
@@ -157,6 +171,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get the Imbox
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun getImbox(options: GetImboxOptions? = null): GetImboxResponseContent {
@@ -167,6 +183,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get the Imbox's Previously Seen postings
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun getImboxSeen(options: GetImboxSeenOptions? = null): GetImboxSeenResponseContent {
@@ -177,6 +195,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get the Reply Later box
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun getLaterbox(options: GetLaterboxOptions? = null): GetLaterboxResponseContent {
@@ -187,6 +207,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get the Paper Trail
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun getTrailbox(options: GetTrailboxOptions? = null): GetTrailboxResponseContent {
@@ -197,6 +219,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
 
     /**
      * List all boxes
+     *
+     * OAuth scope: `read`.
      */
     suspend fun list(): Page<ListBoxesResponseContent> {
         val operation = client.operation(Routes.LIST_BOXES, listOf())
@@ -205,6 +229,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
 
     /**
      * List the Set Aside groups in a box
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param boxId The box ID
      */
     suspend fun listGroups(boxId: Long): ListBoxGroupsResponseContent {
@@ -215,6 +241,8 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Mark everything in a box as seen. The work is queued, so the effect is eventually consistent.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param boxId The box ID
      */
     suspend fun markSeen(boxId: Long): Unit {

@@ -5242,7 +5242,9 @@ export class GeneratedOperations {
   constructor(protected transport: Transport) {}
   /** The plan an account is on, as haystack's billing page shows it: the subscription, the
    * card on file, HEY for Families, the invoices and the web pages a change of any of them is
-   * made on. Account owner, in sudo; Queenbee is asked for the invoices. */
+   * made on. Account owner, in sudo; Queenbee is asked for the invoices.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getAccountBilling(input: OperationInput<"GetAccountBilling">, options?: RequestOptions): Promise<OperationResponse<"GetAccountBilling">> {
     return this.transport.execute("GetAccountBilling", input, options);
   }
@@ -5250,14 +5252,18 @@ export class GeneratedOperations {
   /** Close the account, as HEY web's cancellation page does; it answers 204. Account owner, in
    * sudo. A paid account whose HEY renewal is running is a 409 {"error": "renewal_active"} with
    * nothing written: that renewal is canceled on the web first, at GetAccountBilling's
-   * urls.renewal. Never retried. */
+   * urls.renewal. Never retried.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   createAccountCancellation(input: OperationInput<"CreateAccountCancellation">, options?: RequestOptions): Promise<OperationResponse<"CreateAccountCancellation">> {
     return this.transport.execute("CreateAccountCancellation", input, options);
   }
 
   /** Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
    * account's owner can read it, and only on an account that can have one (on its own domain)
-   * or that still has one on; anyone else is refused with a 403. */
+   * or that still has one on; anyone else is refused with a 403.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getCatchall(input: OperationInput<"GetCatchall">, options?: RequestOptions): Promise<OperationResponse<"GetCatchall">> {
     return this.transport.execute("GetCatchall", input, options);
   }
@@ -5265,19 +5271,25 @@ export class GeneratedOperations {
   /** Flip an account's Catch-all, exactly as HEY web's toggle does, answering its state after
    * (Accounts::CatchallsController#update). Owner-only, and turning it on needs an account on its
    * own domain; both are refused with a 403. Turning it off hides what it caught until it is
-   * turned back on; HEY deletes caught mail 90 days on. */
+   * turned back on; HEY deletes caught mail 90 days on.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   toggleCatchall(input: OperationInput<"ToggleCatchall">, options?: RequestOptions): Promise<OperationResponse<"ToggleCatchall">> {
     return this.transport.execute("ToggleCatchall", input, options);
   }
 
   /** Delete an extenzion. The id is the extenzion's contact id, the one its app_url
-   * carries. Answers 204; forbidden when the caller cannot edit the extenzion. */
+   * carries. Answers 204; forbidden when the caller cannot edit the extenzion.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   deleteExtenzion(input: OperationInput<"DeleteExtenzion">, options?: RequestOptions): Promise<OperationResponse<"DeleteExtenzion">> {
     return this.transport.execute("DeleteExtenzion", input, options);
   }
 
   /** Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
-   * Account owner; no sudo. */
+   * Account owner; no sudo.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getAccountInvoice(input: OperationInput<"GetAccountInvoice">, options?: RequestOptions): Promise<OperationResponse<"GetAccountInvoice">> {
     return this.transport.execute("GetAccountInvoice", input, options);
   }
@@ -5287,12 +5299,16 @@ export class GeneratedOperations {
    * Advanced search: message matches grouped by topic as the search page shows them —
    * the topic, its posting id, and the matching entries as summaries (no bodies; read a
    * message with GetMessage). Refinements are the same query parameters the page uses.
-   * The next page, if any, is a Link header. */
+   * The next page, if any, is a Link header.
+   *
+   * OAuth scope: `read`. */
   advancedSearch(input: OperationInput<"AdvancedSearch"> = {}, options?: RequestOptions): Promise<OperationResponse<"AdvancedSearch">> {
     return this.transport.execute("AdvancedSearch", input, options);
   }
 
-  /** The advanced search refine form's options: boxes, date ranges, labels and attachment kinds. */
+  /** The advanced search refine form's options: boxes, date ranges, labels and attachment kinds.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getAdvancedSearchFilters(input: OperationInput<"GetAdvancedSearchFilters"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetAdvancedSearchFilters">> {
     return this.transport.execute("GetAdvancedSearchFilters", input, options);
   }
@@ -5308,44 +5324,60 @@ export class GeneratedOperations {
    * is the name to show (the address itself when there is no name); `detail` is
    * "@domain" for an account and "Contact group with N people" for a group.
    * An account with nobody but the identity on it (unless `include_self` is
-   * true) and a group with no members still get a row, with an empty `value`. */
+   * true) and a group with no members still get a row, with an empty `value`.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listAddressableContacts(input: OperationInput<"ListAddressableContacts"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListAddressableContacts">> {
     return this.transport.execute("ListAddressableContacts", input, options);
   }
 
-  /** List all boxes */
+  /** List all boxes
+   *
+   * OAuth scope: `read`. */
   listBoxes(input: OperationInput<"ListBoxes"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListBoxes">> {
     return this.transport.execute("ListBoxes", input, options);
   }
 
-  /** Get a specific box */
+  /** Get a specific box
+   *
+   * OAuth scope: `read`. */
   getBox(input: OperationInput<"GetBox">, options?: RequestOptions): Promise<OperationResponse<"GetBox">> {
     return this.transport.execute("GetBox", input, options);
   }
 
-  /** Designate a contact to a box, so everything they send lands there */
+  /** Designate a contact to a box, so everything they send lands there
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createBoxDesignation(input: OperationInput<"CreateBoxDesignation">, options?: RequestOptions): Promise<OperationResponse<"CreateBoxDesignation">> {
     return this.transport.execute("CreateBoxDesignation", input, options);
   }
 
-  /** Remove a designation from a box. The id is the designation's, not the contact's. */
+  /** Remove a designation from a box. The id is the designation's, not the contact's.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteBoxDesignation(input: OperationInput<"DeleteBoxDesignation">, options?: RequestOptions): Promise<OperationResponse<"DeleteBoxDesignation">> {
     return this.transport.execute("DeleteBoxDesignation", input, options);
   }
 
-  /** List the Set Aside groups in a box */
+  /** List the Set Aside groups in a box
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listBoxGroups(input: OperationInput<"ListBoxGroups">, options?: RequestOptions): Promise<OperationResponse<"ListBoxGroups">> {
     return this.transport.execute("ListBoxGroups", input, options);
   }
 
   /** Create a Set Aside group out of a selection of postings.
    *
-   * This endpoint does not split a comma-joined posting_ids string — send an array. */
+   * This endpoint does not split a comma-joined posting_ids string — send an array.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createBoxGroup(input: OperationInput<"CreateBoxGroup">, options?: RequestOptions): Promise<OperationResponse<"CreateBoxGroup">> {
     return this.transport.execute("CreateBoxGroup", input, options);
   }
 
-  /** Break up a Set Aside group, moving its postings back to Previously Seen */
+  /** Break up a Set Aside group, moving its postings back to Previously Seen
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   deleteBoxGroup(input: OperationInput<"DeleteBoxGroup">, options?: RequestOptions): Promise<OperationResponse<"DeleteBoxGroup">> {
     return this.transport.execute("DeleteBoxGroup", input, options);
   }
@@ -5353,12 +5385,16 @@ export class GeneratedOperations {
   /** Read one Set Aside group with the postings in it.
    *
    * The postings are paged like a folder's: newest observed first, 30 to a page, with the
-   * next page in the Link header and the total in X-Total-Count. */
+   * next page in the Link header and the total in X-Total-Count.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getBoxGroup(input: OperationInput<"GetBoxGroup">, options?: RequestOptions): Promise<OperationResponse<"GetBoxGroup">> {
     return this.transport.execute("GetBoxGroup", input, options);
   }
 
-  /** Mark everything in a box as seen. The work is queued, so the effect is eventually consistent. */
+  /** Mark everything in a box as seen. The work is queued, so the effect is eventually consistent.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   markBoxSeen(input: OperationInput<"MarkBoxSeen">, options?: RequestOptions): Promise<OperationResponse<"MarkBoxSeen">> {
     return this.transport.execute("MarkBoxSeen", input, options);
   }
@@ -5371,51 +5407,69 @@ export class GeneratedOperations {
    * behind for an increment to carry the difference, which means read the box in full
    * instead. A box's own `posting_changes_url` carries the `since` and `v` to start from,
    * and the `Link` header names the next page while one remains and the next `since`
-   * cursor on the last page. */
+   * cursor on the last page.
+   *
+   * OAuth scope: `read`. */
   getBoxPostingChanges(input: OperationInput<"GetBoxPostingChanges">, options?: RequestOptions): Promise<OperationResponse<"GetBoxPostingChanges">> {
     return this.transport.execute("GetBoxPostingChanges", input, options);
   }
 
-  /** Get the Bubble Up box */
+  /** Get the Bubble Up box
+   *
+   * OAuth scope: `read`. */
   getBubblebox(input: OperationInput<"GetBubblebox"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetBubblebox">> {
     return this.transport.execute("GetBubblebox", input, options);
   }
 
   /** Send one reply to every entry. Answers what was sent, not the replies themselves:
-   * delivery is queued, and delayed while undo is still possible. */
+   * delivery is queued, and delayed while undo is still possible.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   createBulkReply(input: OperationInput<"CreateBulkReply">, options?: RequestOptions): Promise<OperationResponse<"CreateBulkReply">> {
     return this.transport.execute("CreateBulkReply", input, options);
   }
 
   /** Work out which entries a bulk reply would answer. HEY replies to the last replyable
    * entry of each thread, skipping threads with no reply address, so the postings you hold
-   * are not the entries you send to — this resolves them. */
+   * are not the entries you send to — this resolves them.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   newBulkReply(input: OperationInput<"NewBulkReply">, options?: RequestOptions): Promise<OperationResponse<"NewBulkReply">> {
     return this.transport.execute("NewBulkReply", input, options);
   }
 
   /** List the days from a date onwards. The server picks how many, so this is a window
-   * rather than a page: read the next one by asking from the last day's date. */
+   * rather than a page: read the next one by asking from the last day's date.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listCalendarDays(input: OperationInput<"ListCalendarDays"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListCalendarDays">> {
     return this.transport.execute("ListCalendarDays", input, options);
   }
 
-  /** Get one day */
+  /** Get one day
+   *
+   * OAuth scope: `read`. */
   getCalendarDay(input: OperationInput<"GetCalendarDay">, options?: RequestOptions): Promise<OperationResponse<"GetCalendarDay">> {
     return this.transport.execute("GetCalendarDay", input, options);
   }
 
-  /** Uncomplete a habit for a day */
+  /** Uncomplete a habit for a day
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   uncompleteHabit(input: OperationInput<"UncompleteHabit">, options?: RequestOptions): Promise<OperationResponse<"UncompleteHabit">> {
     return this.transport.execute("UncompleteHabit", input, options);
   }
 
-  /** Complete a habit for a day */
+  /** Complete a habit for a day
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   completeHabit(input: OperationInput<"CompleteHabit">, options?: RequestOptions): Promise<OperationResponse<"CompleteHabit">> {
     return this.transport.execute("CompleteHabit", input, options);
   }
 
-  /** Get journal entry for a day */
+  /** Get journal entry for a day
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getJournalEntry(input: OperationInput<"GetJournalEntry">, options?: RequestOptions): Promise<OperationResponse<"GetJournalEntry">> {
     return this.transport.execute("GetJournalEntry", input, options);
   }
@@ -5423,12 +5477,16 @@ export class GeneratedOperations {
   /** Update the journal entry for a day: writes it, creating it if the day has none, and
    * answers the entry as a recording. Empty content removes the entry instead, and HEY then
    * answers 204 with no body — which is not this shape, so send that through the SDK's own
-   * journal wrapper rather than here. */
+   * journal wrapper rather than here.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateJournalEntry(input: OperationInput<"UpdateJournalEntry">, options?: RequestOptions): Promise<OperationResponse<"UpdateJournalEntry">> {
     return this.transport.execute("UpdateJournalEntry", input, options);
   }
 
-  /** Delete a calendar event, cancelling it for every attendee. Answers 204. */
+  /** Delete a calendar event, cancelling it for every attendee. Answers 204.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`. */
   deleteCalendarEvent(input: OperationInput<"DeleteCalendarEvent">, options?: RequestOptions): Promise<OperationResponse<"DeleteCalendarEvent">> {
     return this.transport.execute("DeleteCalendarEvent", input, options);
   }
@@ -5436,7 +5494,9 @@ export class GeneratedOperations {
   /** Delete one day of a repeating event, or that day and every one after it.
    * Answers 204. A single day becomes an exception in the series' schedule; with
    * apply_to_future the series is truncated at the day before, or destroyed if this
-   * was its first day. */
+   * was its first day.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`. */
   deleteCalendarEventOccurrence(input: OperationInput<"DeleteCalendarEventOccurrence">, options?: RequestOptions): Promise<OperationResponse<"DeleteCalendarEventOccurrence">> {
     return this.transport.execute("DeleteCalendarEventOccurrence", input, options);
   }
@@ -5459,50 +5519,68 @@ export class GeneratedOperations {
    * carries the Location for a redirect on the API's origin, which calendarEventReplied
    * reads.
    *
-   * Open-world: it mails the organizer. Not resent after a failure, as no open-world write is. */
+   * Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+   *
+   * OAuth scope: `send` + `read`. */
   replyToCalendarEvent(input: OperationInput<"ReplyToCalendarEvent">, options?: RequestOptions): Promise<OperationResponse<"ReplyToCalendarEvent">> {
     return this.transport.execute("ReplyToCalendarEvent", input, options);
   }
 
-  /** Start a new habit. Answers the created habit as a recording. */
+  /** Start a new habit. Answers the created habit as a recording.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createHabit(input: OperationInput<"CreateHabit">, options?: RequestOptions): Promise<OperationResponse<"CreateHabit">> {
     return this.transport.execute("CreateHabit", input, options);
   }
 
-  /** Delete a habit. habitId is the recording's id. */
+  /** Delete a habit. habitId is the recording's id.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteHabit(input: OperationInput<"DeleteHabit">, options?: RequestOptions): Promise<OperationResponse<"DeleteHabit">> {
     return this.transport.execute("DeleteHabit", input, options);
   }
 
-  /** Edit a habit. habitId is the recording's id. */
+  /** Edit a habit. habitId is the recording's id.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateHabit(input: OperationInput<"UpdateHabit">, options?: RequestOptions): Promise<OperationResponse<"UpdateHabit">> {
     return this.transport.execute("UpdateHabit", input, options);
   }
 
-  /** Resume a paused habit */
+  /** Resume a paused habit
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   resumeHabit(input: OperationInput<"ResumeHabit">, options?: RequestOptions): Promise<OperationResponse<"ResumeHabit">> {
     return this.transport.execute("ResumeHabit", input, options);
   }
 
-  /** Pause a habit, so it stops appearing on the calendar */
+  /** Pause a habit, so it stops appearing on the calendar
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   stopHabit(input: OperationInput<"StopHabit">, options?: RequestOptions): Promise<OperationResponse<"StopHabit">> {
     return this.transport.execute("StopHabit", input, options);
   }
 
   /** Set which day the identity's calendar weeks start on. Answers the stored
    * preference. The write reaches every HEY client — web, mobile and this SDK
-   * read the same identity preference. */
+   * read the same identity preference.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateFirstWeekDay(input: OperationInput<"UpdateFirstWeekDay">, options?: RequestOptions): Promise<OperationResponse<"UpdateFirstWeekDay">> {
     return this.transport.execute("UpdateFirstWeekDay", input, options);
   }
 
   /** List journal entries newest first. The next page, if any, is a Link header.
-   * Pass q to search journal entry content. */
+   * Pass q to search journal entry content.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listJournalEntries(input: OperationInput<"ListJournalEntries"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListJournalEntries">> {
     return this.transport.execute("ListJournalEntries", input, options);
   }
 
-  /** Get the ongoing time track (404 = no active track; see ADR-004) */
+  /** Get the ongoing time track (404 = no active track; see ADR-004)
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getOngoingTimeTrack(input: OperationInput<"GetOngoingTimeTrack"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetOngoingTimeTrack">> {
     return this.transport.execute("GetOngoingTimeTrack", input, options);
   }
@@ -5510,7 +5588,9 @@ export class GeneratedOperations {
   /** Start a new time track. Takes no body: haystack's
    * Calendar::OngoingTimeTracksController#create ignores request parameters and
    * starts a track with defaults; use UpdateTimeTrack to set notes and category_title,
-   * which also stops the track. */
+   * which also stops the track.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   startTimeTrack(input: OperationInput<"StartTimeTrack"> = {}, options?: RequestOptions): Promise<OperationResponse<"StartTimeTrack">> {
     return this.transport.execute("StartTimeTrack", input, options);
   }
@@ -5525,24 +5605,32 @@ export class GeneratedOperations {
    * category by that id.
    *
    * The calendar's categories come back alongside the tracks, so showing or applying the
-   * filter does not need ListTimeTrackCategories as well. */
+   * filter does not need ListTimeTrackCategories as well.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listTimeTracks(input: OperationInput<"ListTimeTracks"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListTimeTracks">> {
     return this.transport.execute("ListTimeTracks", input, options);
   }
 
   /** Record a finished stretch of time.
    *
-   * JSON callers send the fields flat; Rails wraps them into calendar_time_track itself. */
+   * JSON callers send the fields flat; Rails wraps them into calendar_time_track itself.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createTimeTrack(input: OperationInput<"CreateTimeTrack">, options?: RequestOptions): Promise<OperationResponse<"CreateTimeTrack">> {
     return this.transport.execute("CreateTimeTrack", input, options);
   }
 
-  /** List the calendar's time track categories, alphabetically */
+  /** List the calendar's time track categories, alphabetically
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listTimeTrackCategories(input: OperationInput<"ListTimeTrackCategories"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListTimeTrackCategories">> {
     return this.transport.execute("ListTimeTrackCategories", input, options);
   }
 
-  /** Delete a time track. The id is the recording's. */
+  /** Delete a time track. The id is the recording's.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteTimeTrack(input: OperationInput<"DeleteTimeTrack">, options?: RequestOptions): Promise<OperationResponse<"DeleteTimeTrack">> {
     return this.transport.execute("DeleteTimeTrack", input, options);
   }
@@ -5553,81 +5641,111 @@ export class GeneratedOperations {
    * be used to adjust a running track: it stops it.
    *
    * Only the fields sent are written, so a partial update leaves the rest of the track
-   * alone. A starts_at or ends_at the server cannot parse is a 400, not a 422. */
+   * alone. A starts_at or ends_at the server cannot parse is a 400, not a 422.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateTimeTrack(input: OperationInput<"UpdateTimeTrack">, options?: RequestOptions): Promise<OperationResponse<"UpdateTimeTrack">> {
     return this.transport.execute("UpdateTimeTrack", input, options);
   }
 
-  /** Create a calendar to-do */
+  /** Create a calendar to-do
+   *
+   * OAuth scope: `write`. */
   createCalendarTodo(input: OperationInput<"CreateCalendarTodo">, options?: RequestOptions): Promise<OperationResponse<"CreateCalendarTodo">> {
     return this.transport.execute("CreateCalendarTodo", input, options);
   }
 
-  /** Delete a calendar to-do */
+  /** Delete a calendar to-do
+   *
+   * OAuth scope: `write`. */
   deleteCalendarTodo(input: OperationInput<"DeleteCalendarTodo">, options?: RequestOptions): Promise<OperationResponse<"DeleteCalendarTodo">> {
     return this.transport.execute("DeleteCalendarTodo", input, options);
   }
 
   /** Edit a calendar to-do. todoId is the recording's id, and every field of the payload
    * is optional: haystack's `wrap_parameters` accepts title, focused and starts_at, and
-   * changes only what is sent. */
+   * changes only what is sent.
+   *
+   * OAuth scope: `write`. */
   updateCalendarTodo(input: OperationInput<"UpdateCalendarTodo">, options?: RequestOptions): Promise<OperationResponse<"UpdateCalendarTodo">> {
     return this.transport.execute("UpdateCalendarTodo", input, options);
   }
 
-  /** Uncomplete a calendar to-do */
+  /** Uncomplete a calendar to-do
+   *
+   * OAuth scope: `write`. */
   uncompleteCalendarTodo(input: OperationInput<"UncompleteCalendarTodo">, options?: RequestOptions): Promise<OperationResponse<"UncompleteCalendarTodo">> {
     return this.transport.execute("UncompleteCalendarTodo", input, options);
   }
 
-  /** Complete a calendar to-do */
+  /** Complete a calendar to-do
+   *
+   * OAuth scope: `write`. */
   completeCalendarTodo(input: OperationInput<"CompleteCalendarTodo">, options?: RequestOptions): Promise<OperationResponse<"CompleteCalendarTodo">> {
     return this.transport.execute("CompleteCalendarTodo", input, options);
   }
 
-  /** List the weeks around a date — nine of them, centered on it. */
+  /** List the weeks around a date — nine of them, centered on it.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listCalendarWeeks(input: OperationInput<"ListCalendarWeeks"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListCalendarWeeks">> {
     return this.transport.execute("ListCalendarWeeks", input, options);
   }
 
-  /** Get one week */
+  /** Get one week
+   *
+   * OAuth scope: `read`. */
   getCalendarWeek(input: OperationInput<"GetCalendarWeek">, options?: RequestOptions): Promise<OperationResponse<"GetCalendarWeek">> {
     return this.transport.execute("GetCalendarWeek", input, options);
   }
 
-  /** Get one year as the grid it is drawn as */
+  /** Get one year as the grid it is drawn as
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getCalendarYear(input: OperationInput<"GetCalendarYear">, options?: RequestOptions): Promise<OperationResponse<"GetCalendarYear">> {
     return this.transport.execute("GetCalendarYear", input, options);
   }
 
-  /** List calendars */
+  /** List calendars
+   *
+   * OAuth scope: `read`. */
   listCalendars(input: OperationInput<"ListCalendars"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListCalendars">> {
     return this.transport.execute("ListCalendars", input, options);
   }
 
-  /** Get recordings for a calendar */
+  /** Get recordings for a calendar
+   *
+   * OAuth scope: `read`. */
   getCalendarRecordings(input: OperationInput<"GetCalendarRecordings">, options?: RequestOptions): Promise<OperationResponse<"GetCalendarRecordings">> {
     return this.transport.execute("GetCalendarRecordings", input, options);
   }
 
   /** Switch a calendar in or out of the reader's selection, and answer the selection it
    * left behind. The selection is what every period read is scoped to, so a toggle is how
-   * a client changes which calendars a day, week or year is drawn from. */
+   * a client changes which calendars a day, week or year is drawn from.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   toggleCalendar(input: OperationInput<"ToggleCalendar">, options?: RequestOptions): Promise<OperationResponse<"ToggleCalendar">> {
     return this.transport.execute("ToggleCalendar", input, options);
   }
 
-  /** Get The Screener — the pending count, and the senders waiting when asked for them */
+  /** Get The Screener — the pending count, and the senders waiting when asked for them
+   *
+   * OAuth scope: `read`. */
   getClearances(input: OperationInput<"GetClearances"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetClearances">> {
     return this.transport.execute("GetClearances", input, options);
   }
 
-  /** Screen several senders out at once. ids is a comma-separated list. */
+  /** Screen several senders out at once. ids is a comma-separated list.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   bulkUpdateClearances(input: OperationInput<"BulkUpdateClearances">, options?: RequestOptions): Promise<OperationResponse<"BulkUpdateClearances">> {
     return this.transport.execute("BulkUpdateClearances", input, options);
   }
 
-  /** Clear The Screener — every pending sender is punted and reexamined on their next email */
+  /** Clear The Screener — every pending sender is punted and reexamined on their next email
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   puntClearances(input: OperationInput<"PuntClearances"> = {}, options?: RequestOptions): Promise<OperationResponse<"PuntClearances">> {
     return this.transport.execute("PuntClearances", input, options);
   }
@@ -5635,7 +5753,9 @@ export class GeneratedOperations {
   /** Screen a sender in or out of The Screener
    *
    * designation_box_id files everything they send into that box instead of the Imbox.
-   * spam marks what is already waiting as spam and trains the filter on it. */
+   * spam marks what is already waiting as spam and trains the filter on it.
+   *
+   * OAuth scope: `write`. */
   updateClearance(input: OperationInput<"UpdateClearance">, options?: RequestOptions): Promise<OperationResponse<"UpdateClearance">> {
     return this.transport.execute("UpdateClearance", input, options);
   }
@@ -5643,17 +5763,23 @@ export class GeneratedOperations {
   /** Clip part of an entry. Returns the new clip.
    *
    * HEY's account guards answer a write for an account that needs attention with a 303 to an
-   * account page; this follows no redirect, so the 3xx is an error carrying its status. */
+   * account page; this follows no redirect, so the 3xx is an error carrying its status.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createClip(input: OperationInput<"CreateClip">, options?: RequestOptions): Promise<OperationResponse<"CreateClip">> {
     return this.transport.execute("CreateClip", input, options);
   }
 
-  /** List clips, newest first */
+  /** List clips, newest first
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listClips(input: OperationInput<"ListClips"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListClips">> {
     return this.transport.execute("ListClips", input, options);
   }
 
-  /** Delete a clip. Returns no content. */
+  /** Delete a clip. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteClip(input: OperationInput<"DeleteClip">, options?: RequestOptions): Promise<OperationResponse<"DeleteClip">> {
     return this.transport.execute("DeleteClip", input, options);
   }
@@ -5662,12 +5788,16 @@ export class GeneratedOperations {
    * collection.
    *
    * HEY's account guards answer a write for an account that needs attention with a 303 to an
-   * account page; this follows no redirect, so the 3xx is an error carrying its status. */
+   * account page; this follows no redirect, so the 3xx is an error carrying its status.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createCollection(input: OperationInput<"CreateCollection">, options?: RequestOptions): Promise<OperationResponse<"CreateCollection">> {
     return this.transport.execute("CreateCollection", input, options);
   }
 
-  /** List collections */
+  /** List collections
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listCollections(input: OperationInput<"ListCollections"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListCollections">> {
     return this.transport.execute("ListCollections", input, options);
   }
@@ -5676,124 +5806,170 @@ export class GeneratedOperations {
    *
    * HEY's account guards answer a write for an account that needs attention with a 303 to an
    * account page before anything is deleted; that page would read as a success, so this follows
-   * no redirect and the 3xx is an error carrying its status. */
+   * no redirect and the 3xx is an error carrying its status.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteCollection(input: OperationInput<"DeleteCollection">, options?: RequestOptions): Promise<OperationResponse<"DeleteCollection">> {
     return this.transport.execute("DeleteCollection", input, options);
   }
 
-  /** Get a collection and one page of its active, accessible threads */
+  /** Get a collection and one page of its active, accessible threads
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getCollection(input: OperationInput<"GetCollection">, options?: RequestOptions): Promise<OperationResponse<"GetCollection">> {
     return this.transport.execute("GetCollection", input, options);
   }
 
-  /** Rename a collection or change its summary */
+  /** Rename a collection or change its summary
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateCollection(input: OperationInput<"UpdateCollection">, options?: RequestOptions): Promise<OperationResponse<"UpdateCollection">> {
     return this.transport.execute("UpdateCollection", input, options);
   }
 
-  /** List contacts */
+  /** List contacts
+   *
+   * OAuth scope: `read`. */
   listContacts(input: OperationInput<"ListContacts"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListContacts">> {
     return this.transport.execute("ListContacts", input, options);
   }
 
-  /** Add a contact. Answers the contact that was created. */
+  /** Add a contact. Answers the contact that was created.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createContact(input: OperationInput<"CreateContact">, options?: RequestOptions): Promise<OperationResponse<"CreateContact">> {
     return this.transport.execute("CreateContact", input, options);
   }
 
-  /** Hide a contact. Nothing is deleted — RevealContact brings them back. */
+  /** Hide a contact. Nothing is deleted — RevealContact brings them back.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   hideContact(input: OperationInput<"HideContact">, options?: RequestOptions): Promise<OperationResponse<"HideContact">> {
     return this.transport.execute("HideContact", input, options);
   }
 
-  /** Get a contact, with a page of the threads they are on */
+  /** Get a contact, with a page of the threads they are on
+   *
+   * OAuth scope: `read`. */
   getContact(input: OperationInput<"GetContact">, options?: RequestOptions): Promise<OperationResponse<"GetContact">> {
     return this.transport.execute("GetContact", input, options);
   }
 
   /** Edit a contact. HEY rewrites the whole contact, so send every field: a name,
    * address or alias left out is cleared. Answers the contact, which is not always
-   * the one addressed — promoting an alias makes the alias primary. */
+   * the one addressed — promoting an alias makes the alias primary.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateContact(input: OperationInput<"UpdateContact">, options?: RequestOptions): Promise<OperationResponse<"UpdateContact">> {
     return this.transport.execute("UpdateContact", input, options);
   }
 
-  /** Stop bundling a contact's mail */
+  /** Stop bundling a contact's mail
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   unbundleContact(input: OperationInput<"UnbundleContact">, options?: RequestOptions): Promise<OperationResponse<"UnbundleContact">> {
     return this.transport.execute("UnbundleContact", input, options);
   }
 
-  /** Bundle a contact so their mail arrives grouped */
+  /** Bundle a contact so their mail arrives grouped
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   bundleContact(input: OperationInput<"BundleContact">, options?: RequestOptions): Promise<OperationResponse<"BundleContact">> {
     return this.transport.execute("BundleContact", input, options);
   }
 
-  /** Screen a contact in or out. Status is "approved" or "denied". */
+  /** Screen a contact in or out. Status is "approved" or "denied".
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateContactClearance(input: OperationInput<"UpdateContactClearance">, options?: RequestOptions): Promise<OperationResponse<"UpdateContactClearance">> {
     return this.transport.execute("UpdateContactClearance", input, options);
   }
 
-  /** Clear the private note on a contact */
+  /** Clear the private note on a contact
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteContactNote(input: OperationInput<"DeleteContactNote">, options?: RequestOptions): Promise<OperationResponse<"DeleteContactNote">> {
     return this.transport.execute("DeleteContactNote", input, options);
   }
 
-  /** Read the private note kept on a contact */
+  /** Read the private note kept on a contact
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getContactNote(input: OperationInput<"GetContactNote">, options?: RequestOptions): Promise<OperationResponse<"GetContactNote">> {
     return this.transport.execute("GetContactNote", input, options);
   }
 
-  /** Write the private note on a contact, replacing whatever was there */
+  /** Write the private note on a contact, replacing whatever was there
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateContactNote(input: OperationInput<"UpdateContactNote">, options?: RequestOptions): Promise<OperationResponse<"UpdateContactNote">> {
     return this.transport.execute("UpdateContactNote", input, options);
   }
 
-  /** Put a hidden contact back in the contact list */
+  /** Put a hidden contact back in the contact list
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   revealContact(input: OperationInput<"RevealContact">, options?: RequestOptions): Promise<OperationResponse<"RevealContact">> {
     return this.transport.execute("RevealContact", input, options);
   }
 
-  /** Remove a contact's uploaded avatar and return to their default avatar. */
+  /** Remove a contact's uploaded avatar and return to their default avatar.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteContactAvatar(input: OperationInput<"DeleteContactAvatar">, options?: RequestOptions): Promise<OperationResponse<"DeleteContactAvatar">> {
     return this.transport.execute("DeleteContactAvatar", input, options);
   }
 
   /** Set a contact's avatar to an already uploaded JPEG or PNG Active Storage blob.
-   * CreateDirectUpload returns the signed blob ID this operation accepts. */
+   * CreateDirectUpload returns the signed blob ID this operation accepts.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateContactAvatar(input: OperationInput<"UpdateContactAvatar">, options?: RequestOptions): Promise<OperationResponse<"UpdateContactAvatar">> {
     return this.transport.execute("UpdateContactAvatar", input, options);
   }
 
   /** Change the name or name tag of a user in the caller's account. Returns no content.
-   * HEY answers 422 when it blocks the name change, and then changes nothing. */
+   * HEY answers 422 when it blocks the name change, and then changes nothing.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateContactUser(input: OperationInput<"UpdateContactUser">, options?: RequestOptions): Promise<OperationResponse<"UpdateContactUser">> {
     return this.transport.execute("UpdateContactUser", input, options);
   }
 
-  /** Get the name and name tag of a user in the caller's account, by the user's contact. */
+  /** Get the name and name tag of a user in the caller's account, by the user's contact.
+   *
+   * OAuth scope: `read`. */
   getContactUser(input: OperationInput<"GetContactUser">, options?: RequestOptions): Promise<OperationResponse<"GetContactUser">> {
     return this.transport.execute("GetContactUser", input, options);
   }
 
-  /** List draft messages */
+  /** List draft messages
+   *
+   * OAuth scope: `read`. */
   listDrafts(input: OperationInput<"ListDrafts"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListDrafts">> {
     return this.transport.execute("ListDrafts", input, options);
   }
 
   /** Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
-   * Trashed drafts can be restored. */
+   * Trashed drafts can be restored.
+   *
+   * OAuth scope: `write`. */
   deleteAllDrafts(input: OperationInput<"DeleteAllDrafts"> = {}, options?: RequestOptions): Promise<OperationResponse<"DeleteAllDrafts">> {
     return this.transport.execute("DeleteAllDrafts", input, options);
   }
 
   /** Trash a draft (Entries::DraftsController#destroy). The id is the draft's entry id,
-   * as ListDrafts reports it. */
+   * as ListDrafts reports it.
+   *
+   * OAuth scope: `write`. */
   deleteDraft(input: OperationInput<"DeleteDraft">, options?: RequestOptions): Promise<OperationResponse<"DeleteDraft">> {
     return this.transport.execute("DeleteDraft", input, options);
   }
 
   /** Get a prefilled forward of an entry: subject, quoted body and blank recipients.
-   * Send it with CreateMessage once the recipients are filled in. */
+   * Send it with CreateMessage once the recipients are filled in.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   newEntryForward(input: OperationInput<"NewEntryForward">, options?: RequestOptions): Promise<OperationResponse<"NewEntryForward">> {
     return this.transport.execute("NewEntryForward", input, options);
   }
@@ -5812,14 +5988,18 @@ export class GeneratedOperations {
    * it could deliver to, the account at its sending limit, or a delivery it could not queue)
    * is answered with a 303 to the thread with the draft expanded, or to the draft's editor:
    * the draft stays in Drafts. Reading the page it points to would report that as a success,
-   * so this follows no redirect: a 3xx is an error carrying its status. */
+   * so this follows no redirect: a 3xx is an error carrying its status.
+   *
+   * OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`. */
   createReply(input: OperationInput<"CreateReply">, options?: RequestOptions): Promise<OperationResponse<"CreateReply">> {
     return this.transport.execute("CreateReply", input, options);
   }
 
   /** Get a prefilled reply to an entry: the quoted body and, in addressed, the
    * participating contacts a reply goes to as HEY computes them — the sender moved onto
-   * the To line and the acting user's own addresses, aliases and catch-alls excluded. */
+   * the To line and the acting user's own addresses, aliases and catch-alls excluded.
+   *
+   * OAuth scope: `read`. */
   newEntryReply(input: OperationInput<"NewEntryReply">, options?: RequestOptions): Promise<OperationResponse<"NewEntryReply">> {
     return this.transport.execute("NewEntryReply", input, options);
   }
@@ -5855,7 +6035,9 @@ export class GeneratedOperations {
    * is an error carrying its status; only a redirect to /topics/{topicId}, the thread alone,
    * is the restore. The Go, Rust, Kotlin and Swift conveniences read the Location and answer
    * a restore or an error that says which; TypeScript's error carries the Location for a
-   * redirect on the API's origin. */
+   * redirect on the API's origin.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`. */
   restoreEntry(input: OperationInput<"RestoreEntry">, options?: RequestOptions): Promise<OperationResponse<"RestoreEntry">> {
     return this.transport.execute("RestoreEntry", input, options);
   }
@@ -5877,36 +6059,48 @@ export class GeneratedOperations {
    * send fails any other way, HEY marks nothing, keeps holding the message, and answers a
    * redirect to the draft's editor (/messages/{entryId}/edit); an account whose family
    * organizer has to reactivate it is answered with a redirect too. Neither is a mark, so this
-   * follows no redirect: a 3xx is an error carrying its status. */
+   * follows no redirect: a 3xx is an error carrying its status.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   markEntrySpam(input: OperationInput<"MarkEntrySpam">, options?: RequestOptions): Promise<OperationResponse<"MarkEntrySpam">> {
     return this.transport.execute("MarkEntrySpam", input, options);
   }
 
-  /** Get The Feed */
+  /** Get The Feed
+   *
+   * OAuth scope: `read`. */
   getFeedbox(input: OperationInput<"GetFeedbox"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetFeedbox">> {
     return this.transport.execute("GetFeedbox", input, options);
   }
 
   /** Create a folder (label) on its own, with no postings filed in it. A name that's already a
    * label answers that label (200) rather than making a second; a new one answers 201. Both
-   * return the label. */
+   * return the label.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createFolder(input: OperationInput<"CreateFolder">, options?: RequestOptions): Promise<OperationResponse<"CreateFolder">> {
     return this.transport.execute("CreateFolder", input, options);
   }
 
-  /** Get a folder (label) and the postings filed in it */
+  /** Get a folder (label) and the postings filed in it
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getFolder(input: OperationInput<"GetFolder">, options?: RequestOptions): Promise<OperationResponse<"GetFolder">> {
     return this.transport.execute("GetFolder", input, options);
   }
 
-  /** Get the current identity (authenticated user profile) */
+  /** Get the current identity (authenticated user profile)
+   *
+   * OAuth scope: `read`, or `write`, or `send`. */
   getIdentity(input: OperationInput<"GetIdentity"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetIdentity">> {
     return this.transport.execute("GetIdentity", input, options);
   }
 
   /** Turn automatic time zone on or off. With a time_zone, HEY stores that zone
    * too; without one it keeps the current zone. Returns no content; GetIdentity
-   * serves the stored settings as `auto_time_zone` and `time_zone`. */
+   * serves the stored settings as `auto_time_zone` and `time_zone`.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateAutoTimeZone(input: OperationInput<"UpdateAutoTimeZone">, options?: RequestOptions): Promise<OperationResponse<"UpdateAutoTimeZone">> {
     return this.transport.execute("UpdateAutoTimeZone", input, options);
   }
@@ -5914,31 +6108,41 @@ export class GeneratedOperations {
   /** Choose the address new mail is sent from. A contact_id names one of the
    * identity's senders (GetIdentity's `senders`); null sends from the address
    * last used. Returns no content; GetIdentity marks the stored choice as the
-   * sender with `default: true`. */
+   * sender with `default: true`.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateDefaultSender(input: OperationInput<"UpdateDefaultSender">, options?: RequestOptions): Promise<OperationResponse<"UpdateDefaultSender">> {
     return this.transport.execute("UpdateDefaultSender", input, options);
   }
 
   /** Set whether HEY renders times on a 12-hour or a 24-hour clock. Answers the
    * stored preference. The parameter is the web toggle's, said honestly: true
-   * for the 24-hour clock, false for the 12-hour one. */
+   * for the 24-hour clock, false for the 12-hour one.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateTimeFormat(input: OperationInput<"UpdateTimeFormat">, options?: RequestOptions): Promise<OperationResponse<"UpdateTimeFormat">> {
     return this.transport.execute("UpdateTimeFormat", input, options);
   }
 
   /** Turn undo send on or off: with it on, HEY holds outgoing mail briefly so it
    * can be taken back. Returns no content; GetIdentity serves the stored setting
-   * as `undo_send`. */
+   * as `undo_send`.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateUndoSend(input: OperationInput<"UpdateUndoSend">, options?: RequestOptions): Promise<OperationResponse<"UpdateUndoSend">> {
     return this.transport.execute("UpdateUndoSend", input, options);
   }
 
-  /** Get the Imbox */
+  /** Get the Imbox
+   *
+   * OAuth scope: `read`. */
   getImbox(input: OperationInput<"GetImbox"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetImbox">> {
     return this.transport.execute("GetImbox", input, options);
   }
 
-  /** Get the Imbox's Previously Seen postings */
+  /** Get the Imbox's Previously Seen postings
+   *
+   * OAuth scope: `read`. */
   getImboxSeen(input: OperationInput<"GetImboxSeen"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetImboxSeen">> {
     return this.transport.execute("GetImboxSeen", input, options);
   }
@@ -5967,7 +6171,9 @@ export class GeneratedOperations {
    * that as a success, so this follows no redirect: a 3xx is an error carrying its status,
    * World's 303 included. The hand-written send conveniences tell the World post from the
    * rest. A forward is a new message too: HEY's forward form posts to the same action, so a
-   * forward sent here is answered as any other new message is. */
+   * forward sent here is answered as any other new message is.
+   *
+   * OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`. */
   createMessage(input: OperationInput<"CreateMessage">, options?: RequestOptions): Promise<OperationResponse<"CreateMessage">> {
     return this.transport.execute("CreateMessage", input, options);
   }
@@ -5980,12 +6186,16 @@ export class GeneratedOperations {
    *
    * HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
    * back when its thread remains active; RestoreTopic restores a trashed thread.
-   * Unlike DeleteDraft, this accepts sent and received messages as well as drafts. */
+   * Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   deleteMessage(input: OperationInput<"DeleteMessage">, options?: RequestOptions): Promise<OperationResponse<"DeleteMessage">> {
     return this.transport.execute("DeleteMessage", input, options);
   }
 
-  /** Get a message */
+  /** Get a message
+   *
+   * OAuth scope: `read`. */
   getMessage(input: OperationInput<"GetMessage">, options?: RequestOptions): Promise<OperationResponse<"GetMessage">> {
     return this.transport.execute("GetMessage", input, options);
   }
@@ -6010,147 +6220,201 @@ export class GeneratedOperations {
    *
    * Not naturally idempotent despite the PUT: without the drafted status this request
    * *delivers*, so a transparent retry after an ambiguous first attempt could send the
-   * message again. The client must not retry it. */
+   * message again. The client must not retry it.
+   *
+   * OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`. */
   updateMessage(input: OperationInput<"UpdateMessage">, options?: RequestOptions): Promise<OperationResponse<"UpdateMessage">> {
     return this.transport.execute("UpdateMessage", input, options);
   }
 
   /** A draft's editable state: content, recipients and scheduled delivery as the
-   * composer would load them (GET /messages/{id}/edit). */
+   * composer would load them (GET /messages/{id}/edit).
+   *
+   * OAuth scope: `read`. */
   getMessageEdit(input: OperationInput<"GetMessageEdit">, options?: RequestOptions): Promise<OperationResponse<"GetMessageEdit">> {
     return this.transport.execute("GetMessageEdit", input, options);
   }
 
   /** List the caller's contact groups in an account, by name. Each group carries the number of
-   * its contacts; ListContactGroupContacts lists them. */
+   * its contacts; ListContactGroupContacts lists them.
+   *
+   * OAuth scope: `read`. */
   listContactGroups(input: OperationInput<"ListContactGroups">, options?: RequestOptions): Promise<OperationResponse<"ListContactGroups">> {
     return this.transport.execute("ListContactGroups", input, options);
   }
 
   /** Add a contact group. Answers the group that was created. A group holds at most 1,000
-   * contacts; HEY refuses more with a 422 and looks up none of them. */
+   * contacts; HEY refuses more with a 422 and looks up none of them.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createContactGroup(input: OperationInput<"CreateContactGroup">, options?: RequestOptions): Promise<OperationResponse<"CreateContactGroup">> {
     return this.transport.execute("CreateContactGroup", input, options);
   }
 
-  /** Delete a contact group. The group is gone for good; its contacts stay. Returns no content. */
+  /** Delete a contact group. The group is gone for good; its contacts stay. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteContactGroup(input: OperationInput<"DeleteContactGroup">, options?: RequestOptions): Promise<OperationResponse<"DeleteContactGroup">> {
     return this.transport.execute("DeleteContactGroup", input, options);
   }
 
-  /** Get one of the caller's contact groups. */
+  /** Get one of the caller's contact groups.
+   *
+   * OAuth scope: `read`. */
   getContactGroup(input: OperationInput<"GetContactGroup">, options?: RequestOptions): Promise<OperationResponse<"GetContactGroup">> {
     return this.transport.execute("GetContactGroup", input, options);
   }
 
   /** Change a contact group. Only the fields sent change. A group holds at most 1,000 contacts;
-   * HEY refuses more with a 422 and changes nothing. Returns no content. */
+   * HEY refuses more with a 422 and changes nothing. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateContactGroup(input: OperationInput<"UpdateContactGroup">, options?: RequestOptions): Promise<OperationResponse<"UpdateContactGroup">> {
     return this.transport.execute("UpdateContactGroup", input, options);
   }
 
-  /** List a contact group's contacts, in the order they were added. */
+  /** List a contact group's contacts, in the order they were added.
+   *
+   * OAuth scope: `read`. */
   listContactGroupContacts(input: OperationInput<"ListContactGroupContacts">, options?: RequestOptions): Promise<OperationResponse<"ListContactGroupContacts">> {
     return this.transport.execute("ListContactGroupContacts", input, options);
   }
 
-  /** List the caller's threads shared with a public link in an account, newest first. */
+  /** List the caller's threads shared with a public link in an account, newest first.
+   *
+   * OAuth scope: `read`. */
   listPublications(input: OperationInput<"ListPublications">, options?: RequestOptions): Promise<OperationResponse<"ListPublications">> {
     return this.transport.execute("ListPublications", input, options);
   }
 
   /** Turn off a thread's public link. Publishing the thread again makes a new link, so
-   * the old one is gone for good. Returns no content. */
+   * the old one is gone for good. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deletePublication(input: OperationInput<"DeletePublication">, options?: RequestOptions): Promise<OperationResponse<"DeletePublication">> {
     return this.transport.execute("DeletePublication", input, options);
   }
 
   /** List what an account recycles: the Feed, on every page; the contacts and domains with a
-   * recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling. */
+   * recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
+   *
+   * OAuth scope: `read`. */
   listRecyclables(input: OperationInput<"ListRecyclables">, options?: RequestOptions): Promise<OperationResponse<"ListRecyclables">> {
     return this.transport.execute("ListRecyclables", input, options);
   }
 
-  /** Stop recycling a contact's or box's mail. Returns no content. */
+  /** Stop recycling a contact's or box's mail. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteRecycler(input: OperationInput<"DeleteRecycler">, options?: RequestOptions): Promise<OperationResponse<"DeleteRecycler">> {
     return this.transport.execute("DeleteRecycler", input, options);
   }
 
-  /** Recycle a contact's or box's mail after a period. Returns no content. */
+  /** Recycle a contact's or box's mail after a period. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateRecycler(input: OperationInput<"UpdateRecycler">, options?: RequestOptions): Promise<OperationResponse<"UpdateRecycler">> {
     return this.transport.execute("UpdateRecycler", input, options);
   }
 
-  /** List the auto responder of every account the identity can reach, newest account first. */
+  /** List the auto responder of every account the identity can reach, newest account first.
+   *
+   * OAuth scope: `read`. */
   listAutoResponders(input: OperationInput<"ListAutoResponders"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListAutoResponders">> {
     return this.transport.execute("ListAutoResponders", input, options);
   }
 
-  /** The senders already screened in or out */
+  /** The senders already screened in or out
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getMyClearances(input: OperationInput<"GetMyClearances"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetMyClearances">> {
     return this.transport.execute("GetMyClearances", input, options);
   }
 
-  /** Rescreen a sender who was already screened in or out */
+  /** Rescreen a sender who was already screened in or out
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateMyClearance(input: OperationInput<"UpdateMyClearance">, options?: RequestOptions): Promise<OperationResponse<"UpdateMyClearance">> {
     return this.transport.execute("UpdateMyClearance", input, options);
   }
 
-  /** List the senders whose mail HEY redelivers, newest first. */
+  /** List the senders whose mail HEY redelivers, newest first.
+   *
+   * OAuth scope: `read`. */
   listInboundRedeliveries(input: OperationInput<"ListInboundRedeliveries"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListInboundRedeliveries">> {
     return this.transport.execute("ListInboundRedeliveries", input, options);
   }
 
-  /** Stop redelivering a sender's mail. Returns no content. */
+  /** Stop redelivering a sender's mail. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteInboundRedelivery(input: OperationInput<"DeleteInboundRedelivery">, options?: RequestOptions): Promise<OperationResponse<"DeleteInboundRedelivery">> {
     return this.transport.execute("DeleteInboundRedelivery", input, options);
   }
 
-  /** Get navigation items */
+  /** Get navigation items
+   *
+   * OAuth scope: `read`. */
   getNavigation(input: OperationInput<"GetNavigation"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetNavigation">> {
     return this.transport.execute("GetNavigation", input, options);
   }
 
   /** List the threads, contacts, domains and collections that notify the identity, by kind and
-   * then newest first, and whether the Imbox does. Every page carries the Imbox. */
+   * then newest first, and whether the Imbox does. Every page carries the Imbox.
+   *
+   * OAuth scope: `read`. */
   listNotificationBells(input: OperationInput<"ListNotificationBells"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListNotificationBells">> {
     return this.transport.execute("ListNotificationBells", input, options);
   }
 
-  /** Stop push notifications for a thread, contact or box. Returns no content. */
+  /** Stop push notifications for a thread, contact or box. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   disableNotificationBell(input: OperationInput<"DisableNotificationBell">, options?: RequestOptions): Promise<OperationResponse<"DisableNotificationBell">> {
     return this.transport.execute("DisableNotificationBell", input, options);
   }
 
-  /** Get push notifications for a thread, contact or box. Returns no content. */
+  /** Get push notifications for a thread, contact or box. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   enableNotificationBell(input: OperationInput<"EnableNotificationBell">, options?: RequestOptions): Promise<OperationResponse<"EnableNotificationBell">> {
     return this.transport.execute("EnableNotificationBell", input, options);
   }
 
-  /** Flip push notifications for a thread, contact or box. Returns no content. */
+  /** Flip push notifications for a thread, contact or box. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   toggleNotificationBell(input: OperationInput<"ToggleNotificationBell">, options?: RequestOptions): Promise<OperationResponse<"ToggleNotificationBell">> {
     return this.transport.execute("ToggleNotificationBell", input, options);
   }
 
-  /** Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content. */
+  /** Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   leaveSpamCorps(input: OperationInput<"LeaveSpamCorps"> = {}, options?: RequestOptions): Promise<OperationResponse<"LeaveSpamCorps">> {
     return this.transport.execute("LeaveSpamCorps", input, options);
   }
 
   /** Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
-   * serves membership as `spam_spotter`. */
+   * serves membership as `spam_spotter`.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   joinSpamCorps(input: OperationInput<"JoinSpamCorps"> = {}, options?: RequestOptions): Promise<OperationResponse<"JoinSpamCorps">> {
     return this.transport.execute("JoinSpamCorps", input, options);
   }
 
   /** Change a user's auto responder. Only the fields sent change. Returns no content.
    * While it is active HEY answers mail with it, which reaches people outside the
-   * mailbox, so the write is not sent again. */
+   * mailbox, so the write is not sent again.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   updateAutoResponder(input: OperationInput<"UpdateAutoResponder">, options?: RequestOptions): Promise<OperationResponse<"UpdateAutoResponder">> {
     return this.transport.execute("UpdateAutoResponder", input, options);
   }
 
-  /** Get one user's auto responder. */
+  /** Get one user's auto responder.
+   *
+   * OAuth scope: `read`. */
   getAutoResponder(input: OperationInput<"GetAutoResponder">, options?: RequestOptions): Promise<OperationResponse<"GetAutoResponder">> {
     return this.transport.execute("GetAutoResponder", input, options);
   }
@@ -6161,7 +6425,9 @@ export class GeneratedOperations {
    * from before authorizations were recorded ends the session behind it. HEY answers 200 {} for a token that names nothing, the point of
    * revoking it reached, and refuses one another client was handed (invalid_client, 401).
    * The token goes in the body, never the query, where logs would keep it, so this DELETE has
-   * a payload: HEY reads its params from either, and every SDK's client sends one. */
+   * a payload: HEY reads its params from either, and every SDK's client sends one.
+   *
+   * OAuth scope: none; HEY takes it without credentials. */
   revokeToken(input: OperationInput<"RevokeToken">, options?: RequestOptions): Promise<OperationResponse<"RevokeToken">> {
     return this.transport.execute("RevokeToken", input, options);
   }
@@ -6172,27 +6438,37 @@ export class GeneratedOperations {
    * for. A refresh answers a refresh token beside the new access token: the one it was sent,
    * unchanged, unless HEY rotates the client's refresh tokens, when it is the next one and the
    * one sent is spent. Keep whichever comes back: presenting a spent one again, past a short
-   * grace, revokes the authorization it came from. Not sent again after a failure: a code is redeemed once. */
+   * grace, revokes the authorization it came from. Not sent again after a failure: a code is redeemed once.
+   *
+   * OAuth scope: none; HEY takes it without credentials. */
   createToken(input: OperationInput<"CreateToken">, options?: RequestOptions): Promise<OperationResponse<"CreateToken">> {
     return this.transport.execute("CreateToken", input, options);
   }
 
-  /** Get the Paper Trail */
+  /** Get the Paper Trail
+   *
+   * OAuth scope: `read`. */
   getTrailbox(input: OperationInput<"GetTrailbox"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetTrailbox">> {
     return this.transport.execute("GetTrailbox", input, options);
   }
 
-  /** Remove a selection of postings from their Set Aside group */
+  /** Remove a selection of postings from their Set Aside group
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   removePostingsFromBoxGroup(input: OperationInput<"RemovePostingsFromBoxGroup">, options?: RequestOptions): Promise<OperationResponse<"RemovePostingsFromBoxGroup">> {
     return this.transport.execute("RemovePostingsFromBoxGroup", input, options);
   }
 
-  /** Add a selection of postings to a Set Aside group */
+  /** Add a selection of postings to a Set Aside group
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   addPostingsToBoxGroup(input: OperationInput<"AddPostingsToBoxGroup">, options?: RequestOptions): Promise<OperationResponse<"AddPostingsToBoxGroup">> {
     return this.transport.execute("AddPostingsToBoxGroup", input, options);
   }
 
-  /** Pop a selection of postings out of Bubble Up */
+  /** Pop a selection of postings out of Bubble Up
+   *
+   * OAuth scope: `write`. */
   cancelPostingsBubbleUp(input: OperationInput<"CancelPostingsBubbleUp">, options?: RequestOptions): Promise<OperationResponse<"CancelPostingsBubbleUp">> {
     return this.transport.execute("CancelPostingsBubbleUp", input, options);
   }
@@ -6204,27 +6480,37 @@ export class GeneratedOperations {
    * at HEY's morning hour. The today slot lands at HEY's evening hour of the current
    * day instead, and both hours are UTC over JSON. An unknown slot, or a custom slot
    * without a date, is a server error rather than a validation response, so callers
-   * check both first. Responds 201 Created. */
+   * check both first. Responds 201 Created.
+   *
+   * OAuth scope: `write`. */
   schedulePostingsBubbleUp(input: OperationInput<"SchedulePostingsBubbleUp">, options?: RequestOptions): Promise<OperationResponse<"SchedulePostingsBubbleUp">> {
     return this.transport.execute("SchedulePostingsBubbleUp", input, options);
   }
 
-  /** Bubble a selection of postings up right now */
+  /** Bubble a selection of postings up right now
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   bubbleUpPostingsNow(input: OperationInput<"BubbleUpPostingsNow">, options?: RequestOptions): Promise<OperationResponse<"BubbleUpPostingsNow">> {
     return this.transport.execute("BubbleUpPostingsNow", input, options);
   }
 
-  /** Remove a selection of postings from a folder, or from every folder when folder_id is omitted */
+  /** Remove a selection of postings from a folder, or from every folder when folder_id is omitted
+   *
+   * OAuth scope: `write`. */
   unfilePostings(input: OperationInput<"UnfilePostings">, options?: RequestOptions): Promise<OperationResponse<"UnfilePostings">> {
     return this.transport.execute("UnfilePostings", input, options);
   }
 
-  /** File a selection of postings into an existing folder (label) */
+  /** File a selection of postings into an existing folder (label)
+   *
+   * OAuth scope: `write`. */
   filePostings(input: OperationInput<"FilePostings">, options?: RequestOptions): Promise<OperationResponse<"FilePostings">> {
     return this.transport.execute("FilePostings", input, options);
   }
 
-  /** Create a folder (label) and file a selection of postings into it */
+  /** Create a folder (label) and file a selection of postings into it
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createFolderForPostings(input: OperationInput<"CreateFolderForPostings">, options?: RequestOptions): Promise<OperationResponse<"CreateFolderForPostings">> {
     return this.transport.execute("CreateFolderForPostings", input, options);
   }
@@ -6232,25 +6518,33 @@ export class GeneratedOperations {
   /** Move postings to a box (bulk).
    * Mirrors HEY's Postings::MovesController: `posting_ids` plus the target `box_id`
    * (an ID from ListBoxes; the box `kind` field identifies imbox, feedbox, asidebox,
-   * laterbox, trailbox). Responds 204 No Content. */
+   * laterbox, trailbox). Responds 204 No Content.
+   *
+   * OAuth scope: `write`. */
   movePostings(input: OperationInput<"MovePostings">, options?: RequestOptions): Promise<OperationResponse<"MovePostings">> {
     return this.transport.execute("MovePostings", input, options);
   }
 
   /** Unmute postings (bulk).
    * Mirrors HEY's Postings::MutingsController#destroy. `posting_ids` is sent as a
-   * comma-separated query string because DELETE carries no body. Responds 201 Created. */
+   * comma-separated query string because DELETE carries no body. Responds 201 Created.
+   *
+   * OAuth scope: `write`. */
   unmutePostings(input: OperationInput<"UnmutePostings">, options?: RequestOptions): Promise<OperationResponse<"UnmutePostings">> {
     return this.transport.execute("UnmutePostings", input, options);
   }
 
   /** Mute postings (bulk) — stop notifications for their threads.
-   * Mirrors HEY's Postings::MutingsController#create. Responds 201 Created. */
+   * Mirrors HEY's Postings::MutingsController#create. Responds 201 Created.
+   *
+   * OAuth scope: `write`. */
   mutePostings(input: OperationInput<"MutePostings">, options?: RequestOptions): Promise<OperationResponse<"MutePostings">> {
     return this.transport.execute("MutePostings", input, options);
   }
 
-  /** Mark postings as seen */
+  /** Mark postings as seen
+   *
+   * OAuth scope: `write`. */
   markPostingsSeen(input: OperationInput<"MarkPostingsSeen">, options?: RequestOptions): Promise<OperationResponse<"MarkPostingsSeen">> {
     return this.transport.execute("MarkPostingsSeen", input, options);
   }
@@ -6258,7 +6552,9 @@ export class GeneratedOperations {
   /** Mark a selection of postings as spam.
    *
    * Over ten postings the server hands the work to a background job, so the effect is
-   * eventually consistent. */
+   * eventually consistent.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   markPostingsSpam(input: OperationInput<"MarkPostingsSpam">, options?: RequestOptions): Promise<OperationResponse<"MarkPostingsSpam">> {
     return this.transport.execute("MarkPostingsSpam", input, options);
   }
@@ -6266,12 +6562,16 @@ export class GeneratedOperations {
   /** Move postings to the trash (bulk).
    * Mirrors HEY's Postings::TrashController. For JSON requests the server treats
    * the removal decision as made (shared topics: your access is removed).
-   * Responds 204 No Content. */
+   * Responds 204 No Content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   trashPostings(input: OperationInput<"TrashPostings">, options?: RequestOptions): Promise<OperationResponse<"TrashPostings">> {
     return this.transport.execute("TrashPostings", input, options);
   }
 
-  /** Mark postings as unseen */
+  /** Mark postings as unseen
+   *
+   * OAuth scope: `write`. */
   markPostingsUnseen(input: OperationInput<"MarkPostingsUnseen">, options?: RequestOptions): Promise<OperationResponse<"MarkPostingsUnseen">> {
     return this.transport.execute("MarkPostingsUnseen", input, options);
   }
@@ -6279,18 +6579,24 @@ export class GeneratedOperations {
   /** List the unseen postings inside a bundle posting.
    *
    * A bundle posting groups one contact's unseen mail; this is its contents — the member
-   * postings, newest first, paged by cursor like a box. The posting must be a bundle. */
+   * postings, newest first, paged by cursor like a box. The posting must be a bundle.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getBundleUnseenPostings(input: OperationInput<"GetBundleUnseenPostings">, options?: RequestOptions): Promise<OperationResponse<"GetBundleUnseenPostings">> {
     return this.transport.execute("GetBundleUnseenPostings", input, options);
   }
 
   /** Create an Active Storage direct upload for an outgoing attachment.
-   * The returned URL is self-authenticating and accepts the raw file bytes via PUT. */
+   * The returned URL is self-authenticating and accepts the raw file bytes via PUT.
+   *
+   * OAuth scope: `write`. */
   createDirectUpload(input: OperationInput<"CreateDirectUpload">, options?: RequestOptions): Promise<OperationResponse<"CreateDirectUpload">> {
     return this.transport.execute("CreateDirectUpload", input, options);
   }
 
-  /** Get the Reply Later box */
+  /** Get the Reply Later box
+   *
+   * OAuth scope: `read`. */
   getLaterbox(input: OperationInput<"GetLaterbox"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetLaterbox">> {
     return this.transport.execute("GetLaterbox", input, options);
   }
@@ -6299,12 +6605,16 @@ export class GeneratedOperations {
    * it answers 204, and the refused call is made again. A wrong password is a 422
    * {"error": "invalid_password"}, a right one that has been breached a 422
    * {"error": "password_change_required"} with no sudo, and too many tries a 429
-   * {"error": "rate_limited"}. Never retried: each try counts against the limit. */
+   * {"error": "rate_limited"}. Never retried: each try counts against the limit.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   createSudoSession(input: OperationInput<"CreateSudoSession">, options?: RequestOptions): Promise<OperationResponse<"CreateSudoSession">> {
     return this.transport.execute("CreateSudoSession", input, options);
   }
 
-  /** Get the Set Aside box */
+  /** Get the Set Aside box
+   *
+   * OAuth scope: `read`. */
   getAsidebox(input: OperationInput<"GetAsidebox"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetAsidebox">> {
     return this.transport.execute("GetAsidebox", input, options);
   }
@@ -6312,52 +6622,72 @@ export class GeneratedOperations {
   /** Create a snippet. Returns the new snippet.
    *
    * HEY's account guards answer a write for an account that needs attention with a 303 to an
-   * account page; this follows no redirect, so the 3xx is an error carrying its status. */
+   * account page; this follows no redirect, so the 3xx is an error carrying its status.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createSnippet(input: OperationInput<"CreateSnippet">, options?: RequestOptions): Promise<OperationResponse<"CreateSnippet">> {
     return this.transport.execute("CreateSnippet", input, options);
   }
 
-  /** List snippets, alphabetically */
+  /** List snippets, alphabetically
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listSnippets(input: OperationInput<"ListSnippets"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListSnippets">> {
     return this.transport.execute("ListSnippets", input, options);
   }
 
-  /** Delete a snippet. Returns no content. */
+  /** Delete a snippet. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteSnippet(input: OperationInput<"DeleteSnippet">, options?: RequestOptions): Promise<OperationResponse<"DeleteSnippet">> {
     return this.transport.execute("DeleteSnippet", input, options);
   }
 
-  /** Rename a snippet or change its content. Fields left out are left alone. Returns no content. */
+  /** Rename a snippet or change its content. Fields left out are left alone. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateSnippet(input: OperationInput<"UpdateSnippet">, options?: RequestOptions): Promise<OperationResponse<"UpdateSnippet">> {
     return this.transport.execute("UpdateSnippet", input, options);
   }
 
-  /** List stickies, newest position first */
+  /** List stickies, newest position first
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listStickies(input: OperationInput<"ListStickies"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListStickies">> {
     return this.transport.execute("ListStickies", input, options);
   }
 
-  /** Write a new sticky */
+  /** Write a new sticky
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createSticky(input: OperationInput<"CreateSticky">, options?: RequestOptions): Promise<OperationResponse<"CreateSticky">> {
     return this.transport.execute("CreateSticky", input, options);
   }
 
-  /** Reposition a sticky on the board */
+  /** Reposition a sticky on the board
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   moveSticky(input: OperationInput<"MoveSticky">, options?: RequestOptions): Promise<OperationResponse<"MoveSticky">> {
     return this.transport.execute("MoveSticky", input, options);
   }
 
-  /** Throw a sticky away */
+  /** Throw a sticky away
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteSticky(input: OperationInput<"DeleteSticky">, options?: RequestOptions): Promise<OperationResponse<"DeleteSticky">> {
     return this.transport.execute("DeleteSticky", input, options);
   }
 
-  /** Edit a sticky */
+  /** Edit a sticky
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateSticky(input: OperationInput<"UpdateSticky">, options?: RequestOptions): Promise<OperationResponse<"UpdateSticky">> {
     return this.transport.execute("UpdateSticky", input, options);
   }
 
-  /** Get all topics (everything view) */
+  /** Get all topics (everything view)
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getEverythingTopics(input: OperationInput<"GetEverythingTopics"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetEverythingTopics">> {
     return this.transport.execute("GetEverythingTopics", input, options);
   }
@@ -6365,37 +6695,51 @@ export class GeneratedOperations {
   /** Get the Catch-all: threads sent to addresses on your own domain that nobody has
    * (Topics::NettingsController#index). Only an account owner with Catch-all turned on can
    * read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
-   * passed back as `after`. */
+   * passed back as `after`.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getTopicNettings(input: OperationInput<"GetTopicNettings"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetTopicNettings">> {
     return this.transport.execute("GetTopicNettings", input, options);
   }
 
-  /** Get sent topics */
+  /** Get sent topics
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getSentTopics(input: OperationInput<"GetSentTopics"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetSentTopics">> {
     return this.transport.execute("GetSentTopics", input, options);
   }
 
-  /** Get spam topics */
+  /** Get spam topics
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getSpamTopics(input: OperationInput<"GetSpamTopics"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetSpamTopics">> {
     return this.transport.execute("GetSpamTopics", input, options);
   }
 
-  /** Empty the spam box. Runs synchronously, so it can take a while on a large mailbox. */
+  /** Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   emptySpam(input: OperationInput<"EmptySpam"> = {}, options?: RequestOptions): Promise<OperationResponse<"EmptySpam">> {
     return this.transport.execute("EmptySpam", input, options);
   }
 
-  /** Get trash topics */
+  /** Get trash topics
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getTrashTopics(input: OperationInput<"GetTrashTopics"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetTrashTopics">> {
     return this.transport.execute("GetTrashTopics", input, options);
   }
 
-  /** Empty the trash. Runs synchronously, so it can take a while on a large mailbox. */
+  /** Empty the trash. Runs synchronously, so it can take a while on a large mailbox.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   emptyTrash(input: OperationInput<"EmptyTrash"> = {}, options?: RequestOptions): Promise<OperationResponse<"EmptyTrash">> {
     return this.transport.execute("EmptyTrash", input, options);
   }
 
-  /** Get a topic */
+  /** Get a topic
+   *
+   * OAuth scope: `read`. */
   getTopic(input: OperationInput<"GetTopic">, options?: RequestOptions): Promise<OperationResponse<"GetTopic">> {
     return this.transport.execute("GetTopic", input, options);
   }
@@ -6405,12 +6749,16 @@ export class GeneratedOperations {
    *
    * A topic merged into another is not renamed: HEY answers with a 303 to the topic it was
    * merged into, whose page would read as a success, so this follows no redirect and the 3xx
-   * is an error carrying its status. */
+   * is an error carrying its status.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   renameTopic(input: OperationInput<"RenameTopic">, options?: RequestOptions): Promise<OperationResponse<"RenameTopic">> {
     return this.transport.execute("RenameTopic", input, options);
   }
 
-  /** Take a topic back out of a collection. A shadowed topic is left alone. Returns no content. */
+  /** Take a topic back out of a collection. A shadowed topic is left alone. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteTopicCollecting(input: OperationInput<"DeleteTopicCollecting">, options?: RequestOptions): Promise<OperationResponse<"DeleteTopicCollecting">> {
     return this.transport.execute("DeleteTopicCollecting", input, options);
   }
@@ -6418,7 +6766,9 @@ export class GeneratedOperations {
   /** File a topic into a collection. Returns no content.
    *
    * HEY's account guards answer a write for an account that needs attention with a 303 to an
-   * account page; this follows no redirect, so the 3xx is an error carrying its status. */
+   * account page; this follows no redirect, so the 3xx is an error carrying its status.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createTopicCollecting(input: OperationInput<"CreateTopicCollecting">, options?: RequestOptions): Promise<OperationResponse<"CreateTopicCollecting">> {
     return this.transport.execute("CreateTopicCollecting", input, options);
   }
@@ -6430,37 +6780,49 @@ export class GeneratedOperations {
    * GetTopicCommentAudience answers before posting.
    *
    * The content is HTML, as HEY's composer writes it, so escape plain text before
-   * sending it. Blank content answers 422. */
+   * sending it. Blank content answers 422.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createTopicComment(input: OperationInput<"CreateTopicComment">, options?: RequestOptions): Promise<OperationResponse<"CreateTopicComment">> {
     return this.transport.execute("CreateTopicComment", input, options);
   }
 
   /** Who a note on a topic would reach, as HEY's composer shows it before posting:
-   * nothing is written. The same answer CreateTopicComment gives with the note. */
+   * nothing is written. The same answer CreateTopicComment gives with the note.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getTopicCommentAudience(input: OperationInput<"GetTopicCommentAudience">, options?: RequestOptions): Promise<OperationResponse<"GetTopicCommentAudience">> {
     return this.transport.execute("GetTopicCommentAudience", input, options);
   }
 
-  /** Get entries for a topic */
+  /** Get entries for a topic
+   *
+   * OAuth scope: `read`. */
   getTopicEntries(input: OperationInput<"GetTopicEntries">, options?: RequestOptions): Promise<OperationResponse<"GetTopicEntries">> {
     return this.transport.execute("GetTopicEntries", input, options);
   }
 
   /** Move a topic to another box.
    *
-   * Answers 204 without moving anything when the acting user has no posting for the topic. */
+   * Answers 204 without moving anything when the acting user has no posting for the topic.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   moveTopic(input: OperationInput<"MoveTopic">, options?: RequestOptions): Promise<OperationResponse<"MoveTopic">> {
     return this.transport.execute("MoveTopic", input, options);
   }
 
-  /** Whether a thread is shared with a public link, and the link */
+  /** Whether a thread is shared with a public link, and the link
+   *
+   * OAuth scope: `read`. */
   getTopicPublication(input: OperationInput<"GetTopicPublication">, options?: RequestOptions): Promise<OperationResponse<"GetTopicPublication">> {
     return this.transport.execute("GetTopicPublication", input, options);
   }
 
   /** Delete one thread from Spam, as emptying Spam does for each of its threads. A thread that has
    * left Spam since (marked not spam, say) is left alone, and the call still succeeds, so a
-   * client can delete exactly the threads the person saw in Spam and nothing that arrived later. */
+   * client can delete exactly the threads the person saw in Spam and nothing that arrived later.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteSpamTopic(input: OperationInput<"DeleteSpamTopic">, options?: RequestOptions): Promise<OperationResponse<"DeleteSpamTopic">> {
     return this.transport.execute("DeleteSpamTopic", input, options);
   }
@@ -6470,7 +6832,9 @@ export class GeneratedOperations {
    *
    * Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
    * when it comes due; a scoped token needs send for that, as well as write. Not resent after a
-   * failure, as no open-world write is. */
+   * failure, as no open-world write is.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`. */
   restoreTopic(input: OperationInput<"RestoreTopic">, options?: RequestOptions): Promise<OperationResponse<"RestoreTopic">> {
     return this.transport.execute("RestoreTopic", input, options);
   }
@@ -6485,7 +6849,9 @@ export class GeneratedOperations {
    * HEY holds back only while its thread is in the trash, so the draft goes when it comes
    * due. Not resent after a failure, as no open-world write is. Not destructive: marking the
    * thread spam again (MarkEntrySpam) puts it back, and screening the sender out reverses the
-   * approval. */
+   * approval.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   markTopicHam(input: OperationInput<"MarkTopicHam">, options?: RequestOptions): Promise<OperationResponse<"MarkTopicHam">> {
     return this.transport.execute("MarkTopicHam", input, options);
   }
@@ -6493,7 +6859,9 @@ export class GeneratedOperations {
   /** Trash a topic.
    *
    * A shared topic redirects to the removal confirmation page unless confirm_destroy is set,
-   * so always pass it when trashing something that might be shared. */
+   * so always pass it when trashing something that might be shared.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   trashTopic(input: OperationInput<"TrashTopic">, options?: RequestOptions): Promise<OperationResponse<"TrashTopic">> {
     return this.transport.execute("TrashTopic", input, options);
   }
@@ -6517,33 +6885,45 @@ export class GeneratedOperations {
    * With nothing left to call back (the delay ran out and the message went, or none was held)
    * HEY answers 400 and changes nothing. A scoped token needs write.
    *
-   * Never sent again after a failure: a second undo calls back the next delayed entry. */
+   * Never sent again after a failure: a second undo calls back the next delayed entry.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   undoTopicSend(input: OperationInput<"UndoTopicSend">, options?: RequestOptions): Promise<OperationResponse<"UndoTopicSend">> {
     return this.transport.execute("UndoTopicSend", input, options);
   }
 
-  /** The workflows a topic is on, most recently added first, each with the stage the topic is on. */
+  /** The workflows a topic is on, most recently added first, each with the stage the topic is on.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listTopicWorkflows(input: OperationInput<"ListTopicWorkflows">, options?: RequestOptions): Promise<OperationResponse<"ListTopicWorkflows">> {
     return this.transport.execute("ListTopicWorkflows", input, options);
   }
 
-  /** Take a topic off a workflow. Returns no content. */
+  /** Take a topic off a workflow. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteWorkflowStaging(input: OperationInput<"DeleteWorkflowStaging">, options?: RequestOptions): Promise<OperationResponse<"DeleteWorkflowStaging">> {
     return this.transport.execute("DeleteWorkflowStaging", input, options);
   }
 
-  /** Move a staged topic to a workflow stage. */
+  /** Move a staged topic to a workflow stage.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   moveWorkflowStaging(input: OperationInput<"MoveWorkflowStaging">, options?: RequestOptions): Promise<OperationResponse<"MoveWorkflowStaging">> {
     return this.transport.execute("MoveWorkflowStaging", input, options);
   }
 
   /** Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
-   * topic already in the workflow leaves it where it is. */
+   * topic already in the workflow leaves it where it is.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createWorkflowStaging(input: OperationInput<"CreateWorkflowStaging">, options?: RequestOptions): Promise<OperationResponse<"CreateWorkflowStaging">> {
     return this.transport.execute("CreateWorkflowStaging", input, options);
   }
 
-  /** The workflows on every account you can reach, alphabetically. Each carries its account_id. */
+  /** The workflows on every account you can reach, alphabetically. Each carries its account_id.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listWorkflows(input: OperationInput<"ListWorkflows"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListWorkflows">> {
     return this.transport.execute("ListWorkflows", input, options);
   }
@@ -6551,102 +6931,140 @@ export class GeneratedOperations {
   /** Create a workflow with one Untitled stage. Without an account_id, HEY uses your first account.
    *
    * HEY's account guards answer a write for an account that needs attention with a 303 to an
-   * account page; this follows no redirect, so the 3xx is an error carrying its status. */
+   * account page; this follows no redirect, so the 3xx is an error carrying its status.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createWorkflow(input: OperationInput<"CreateWorkflow">, options?: RequestOptions): Promise<OperationResponse<"CreateWorkflow">> {
     return this.transport.execute("CreateWorkflow", input, options);
   }
 
-  /** Delete a workflow and its stages. The threads on it are left alone. Returns no content. */
+  /** Delete a workflow and its stages. The threads on it are left alone. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteWorkflow(input: OperationInput<"DeleteWorkflow">, options?: RequestOptions): Promise<OperationResponse<"DeleteWorkflow">> {
     return this.transport.execute("DeleteWorkflow", input, options);
   }
 
-  /** A workflow with its stages */
+  /** A workflow with its stages
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getWorkflow(input: OperationInput<"GetWorkflow">, options?: RequestOptions): Promise<OperationResponse<"GetWorkflow">> {
     return this.transport.execute("GetWorkflow", input, options);
   }
 
-  /** Rename a workflow. Returns no content. */
+  /** Rename a workflow. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateWorkflow(input: OperationInput<"UpdateWorkflow">, options?: RequestOptions): Promise<OperationResponse<"UpdateWorkflow">> {
     return this.transport.execute("UpdateWorkflow", input, options);
   }
 
-  /** Move a stage to a position among the workflow's stages, counting from 0. Returns no content. */
+  /** Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   moveWorkflowStage(input: OperationInput<"MoveWorkflowStage">, options?: RequestOptions): Promise<OperationResponse<"MoveWorkflowStage">> {
     return this.transport.execute("MoveWorkflowStage", input, options);
   }
 
-  /** Add a stage at the end of a workflow. Without a name, HEY names it Untitled. */
+  /** Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   createWorkflowStage(input: OperationInput<"CreateWorkflowStage">, options?: RequestOptions): Promise<OperationResponse<"CreateWorkflowStage">> {
     return this.transport.execute("CreateWorkflowStage", input, options);
   }
 
-  /** Delete a workflow stage. The threads on it leave the workflow. Returns no content. */
+  /** Delete a workflow stage. The threads on it leave the workflow. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   deleteWorkflowStage(input: OperationInput<"DeleteWorkflowStage">, options?: RequestOptions): Promise<OperationResponse<"DeleteWorkflowStage">> {
     return this.transport.execute("DeleteWorkflowStage", input, options);
   }
 
-  /** A workflow stage and the threads on it, in the order the stage shows them. */
+  /** A workflow stage and the threads on it, in the order the stage shows them.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getWorkflowStage(input: OperationInput<"GetWorkflowStage">, options?: RequestOptions): Promise<OperationResponse<"GetWorkflowStage">> {
     return this.transport.execute("GetWorkflowStage", input, options);
   }
 
-  /** Rename a workflow stage. Returns no content. */
+  /** Rename a workflow stage. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   updateWorkflowStage(input: OperationInput<"UpdateWorkflowStage">, options?: RequestOptions): Promise<OperationResponse<"UpdateWorkflowStage">> {
     return this.transport.execute("UpdateWorkflowStage", input, options);
   }
 
   /** Move a staged topic to a position on a stage, counting from 0. The stage may be another
-   * of the workflow's stages. Returns no content. */
+   * of the workflow's stages. Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   repositionWorkflowStaging(input: OperationInput<"RepositionWorkflowStaging">, options?: RequestOptions): Promise<OperationResponse<"RepositionWorkflowStaging">> {
     return this.transport.execute("RepositionWorkflowStaging", input, options);
   }
 
   /** Take every thread you can reach off a workflow stage. Threads you can't reach stay.
-   * Returns no content. */
+   * Returns no content.
+   *
+   * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). */
   clearWorkflowStage(input: OperationInput<"ClearWorkflowStage">, options?: RequestOptions): Promise<OperationResponse<"ClearWorkflowStage">> {
     return this.transport.execute("ClearWorkflowStage", input, options);
   }
 
-  /** The person's HEY World lists, each with how many posts and confirmed subscribers it has. */
+  /** The person's HEY World lists, each with how many posts and confirmed subscribers it has.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   listWorldLists(input: OperationInput<"ListWorldLists"> = {}, options?: RequestOptions): Promise<OperationResponse<"ListWorldLists">> {
     return this.transport.execute("ListWorldLists", input, options);
   }
 
   /** One HEY World list: the author, the pinned posts, then a page of the rest, newest first. The
    * list is named by its author's address, dot and all, so the path takes no `.json`: the JSON
-   * comes from the Accept header, and the next page from the Link header. */
+   * comes from the Accept header, and the next page from the Link header.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getWorldList(input: OperationInput<"GetWorldList">, options?: RequestOptions): Promise<OperationResponse<"GetWorldList">> {
     return this.transport.execute("GetWorldList", input, options);
   }
 
-  /** Delete a post from HEY World. Returns no content. */
+  /** Delete a post from HEY World. Returns no content.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   deleteWorldPost(input: OperationInput<"DeleteWorldPost">, options?: RequestOptions): Promise<OperationResponse<"DeleteWorldPost">> {
     return this.transport.execute("DeleteWorldPost", input, options);
   }
 
-  /** A post of the person's, with its content as HEY World shows it. */
+  /** A post of the person's, with its content as HEY World shows it.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getWorldPost(input: OperationInput<"GetWorldPost">, options?: RequestOptions): Promise<OperationResponse<"GetWorldPost">> {
     return this.transport.execute("GetWorldPost", input, options);
   }
 
   /** Change a post's subject or content and read it back. HEY World shows the change within a
-   * minute. A refusal is a 422 with the reasons by field. */
+   * minute. A refusal is a 422 with the reasons by field.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   updateWorldPost(input: OperationInput<"UpdateWorldPost">, options?: RequestOptions): Promise<OperationResponse<"UpdateWorldPost">> {
     return this.transport.execute("UpdateWorldPost", input, options);
   }
 
-  /** A post's subject and content as its editor takes them, for UpdateWorldPost. */
+  /** A post's subject and content as its editor takes them, for UpdateWorldPost.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   getWorldPostEdit(input: OperationInput<"GetWorldPostEdit">, options?: RequestOptions): Promise<OperationResponse<"GetWorldPostEdit">> {
     return this.transport.execute("GetWorldPostEdit", input, options);
   }
 
-  /** Unpin a post on HEY World. Returns no content. */
+  /** Unpin a post on HEY World. Returns no content.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   deleteWorldPostPin(input: OperationInput<"DeleteWorldPostPin">, options?: RequestOptions): Promise<OperationResponse<"DeleteWorldPostPin">> {
     return this.transport.execute("DeleteWorldPostPin", input, options);
   }
 
-  /** Pin a post to the top of its list on HEY World. Returns no content. */
+  /** Pin a post to the top of its list on HEY World. Returns no content.
+   *
+   * OAuth scope: `full` (HEY's own apps only). */
   createWorldPostPin(input: OperationInput<"CreateWorldPostPin">, options?: RequestOptions): Promise<OperationResponse<"CreateWorldPostPin">> {
     return this.transport.execute("CreateWorldPostPin", input, options);
   }

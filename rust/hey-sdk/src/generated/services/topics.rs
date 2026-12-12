@@ -72,6 +72,8 @@ impl<'a> Topics<'a> {
     ///
     /// The content is HTML, as HEY's composer writes it, so escape plain text before
     /// sending it. Blank content answers 422.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create_comment(
         &self,
         topic_id: i64,
@@ -88,6 +90,8 @@ impl<'a> Topics<'a> {
     /// Delete one thread from Spam, as emptying Spam does for each of its threads. A thread that has
     /// left Spam since (marked not spam, say) is left alone, and the call still succeeds, so a
     /// client can delete exactly the threads the person saw in Spam and nothing that arrived later.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete_spam(&self, topic_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -97,18 +101,24 @@ impl<'a> Topics<'a> {
     }
 
     /// Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn empty_spam(&self) -> Result<(), Error> {
         let operation = self.client.operation(&routes::EMPTY_SPAM, &[]);
         self.client.send_unit(operation).await
     }
 
     /// Empty the trash. Runs synchronously, so it can take a while on a large mailbox.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn empty_trash(&self) -> Result<(), Error> {
         let operation = self.client.operation(&routes::EMPTY_TRASH, &[]);
         self.client.send_unit(operation).await
     }
 
     /// Get a topic
+    ///
+    /// OAuth scope: `read`.
     pub async fn get(&self, topic_id: i64) -> Result<GetTopicResponseContent, Error> {
         let mut operation = self.client.operation(&routes::GET_TOPIC, &[&topic_id]);
         operation.resource_id(topic_id);
@@ -117,6 +127,8 @@ impl<'a> Topics<'a> {
 
     /// Who a note on a topic would reach, as HEY's composer shows it before posting:
     /// nothing is written. The same answer CreateTopicComment gives with the note.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_comment_audience(
         &self,
         topic_id: i64,
@@ -129,6 +141,8 @@ impl<'a> Topics<'a> {
     }
 
     /// Get entries for a topic
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_entries(
         &self,
         topic_id: i64,
@@ -143,6 +157,8 @@ impl<'a> Topics<'a> {
     }
 
     /// Get all topics (everything view)
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_everything(
         &self,
         params: &GetEverythingTopicsParams,
@@ -156,6 +172,8 @@ impl<'a> Topics<'a> {
     /// (Topics::NettingsController#index). Only an account owner with Catch-all turned on can
     /// read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
     /// passed back as `after`.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_nettings(
         &self,
         params: &GetTopicNettingsParams,
@@ -166,6 +184,8 @@ impl<'a> Topics<'a> {
     }
 
     /// Get sent topics
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_sent(
         &self,
         params: &GetSentTopicsParams,
@@ -176,6 +196,8 @@ impl<'a> Topics<'a> {
     }
 
     /// Get spam topics
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_spam(
         &self,
         params: &GetSpamTopicsParams,
@@ -186,6 +208,8 @@ impl<'a> Topics<'a> {
     }
 
     /// Get trash topics
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_trash(
         &self,
         params: &GetTrashTopicsParams,
@@ -206,6 +230,8 @@ impl<'a> Topics<'a> {
     /// due. Not resent after a failure, as no open-world write is. Not destructive: marking the
     /// thread spam again (MarkEntrySpam) puts it back, and screening the sender out reverses the
     /// approval.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn mark_ham(&self, topic_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::MARK_TOPIC_HAM, &[&topic_id]);
         operation.resource_id(topic_id);
@@ -215,6 +241,8 @@ impl<'a> Topics<'a> {
     /// Move a topic to another box.
     ///
     /// Answers 204 without moving anything when the acting user has no posting for the topic.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn move_topic(
         &self,
         topic_id: i64,
@@ -232,6 +260,8 @@ impl<'a> Topics<'a> {
     /// A topic merged into another is not renamed: HEY answers with a 303 to the topic it was
     /// merged into, whose page would read as a success, so this follows no redirect and the 3xx
     /// is an error carrying its status.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn rename(
         &self,
         topic_id: i64,
@@ -249,6 +279,8 @@ impl<'a> Topics<'a> {
     /// Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
     /// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
     /// failure, as no open-world write is.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `reviving_scheduled_delivery`.
     pub async fn restore(&self, topic_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::RESTORE_TOPIC, &[&topic_id]);
         operation.resource_id(topic_id);
@@ -259,6 +291,8 @@ impl<'a> Topics<'a> {
     ///
     /// A shared topic redirects to the removal confirmation page unless confirm_destroy is set,
     /// so always pass it when trashing something that might be shared.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn trash(&self, topic_id: i64, params: &TrashTopicParams) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::TRASH_TOPIC, &[&topic_id]);
         operation.resource_id(topic_id);
@@ -286,6 +320,8 @@ impl<'a> Topics<'a> {
     /// HEY answers 400 and changes nothing. A scoped token needs write.
     ///
     /// Never sent again after a failure: a second undo calls back the next delayed entry.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn undo_send(&self, topic_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client

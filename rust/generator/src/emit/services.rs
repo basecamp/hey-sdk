@@ -114,6 +114,14 @@ fn render_method(out: &mut String, operation: &Operation) {
     }
 
     out.push_str(&doc_comment(operation.description.as_deref(), "    "));
+    if operation
+        .description
+        .as_deref()
+        .is_some_and(|description| !description.trim().is_empty())
+    {
+        out.push_str("    ///\n");
+    }
+    writeln!(out, "    /// {}", scope_line(operation)).unwrap();
     writeln!(
         out,
         "    pub async fn {}({}) -> Result<{}, Error> {{",
@@ -181,6 +189,17 @@ fn render_method(out: &mut String, operation: &Operation) {
     .unwrap();
     out.push_str("    }\n\n");
 }
+
+/// The line every SDK writes on the operation's method: the model's own summary of the
+/// scopes a token needs, or, for an unsigned operation, that it needs none.
+fn scope_line(operation: &Operation) -> &str {
+    operation
+        .token_scope
+        .as_ref()
+        .map_or(UNSIGNED_SCOPE, |scope| scope.summary.as_str())
+}
+
+const UNSIGNED_SCOPE: &str = "OAuth scope: none; HEY takes it without credentials.";
 
 /// The path parameter that names the record the operation acts on: the id in the last
 /// segment when the path ends in one, and otherwise the outermost parent's — the box a

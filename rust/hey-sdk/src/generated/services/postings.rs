@@ -43,6 +43,8 @@ impl<'a> Postings<'a> {
     }
 
     /// Add a selection of postings to a Set Aside group
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn add_to_box_group(
         &self,
         body: &AddPostingsToBoxGroupRequestContent,
@@ -55,6 +57,8 @@ impl<'a> Postings<'a> {
     }
 
     /// Bubble a selection of postings up right now
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn bubble_up_now(&self, body: &MarkPostingsRequestContent) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::BUBBLE_UP_POSTINGS_NOW, &[]);
         operation.json(body)?;
@@ -62,6 +66,8 @@ impl<'a> Postings<'a> {
     }
 
     /// Pop a selection of postings out of Bubble Up
+    ///
+    /// OAuth scope: `write`.
     pub async fn cancel_bubble_up(&self, posting_ids: &str) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -71,6 +77,8 @@ impl<'a> Postings<'a> {
     }
 
     /// Create a folder (label) and file a selection of postings into it
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create_folder(
         &self,
         body: &CreateFolderForPostingsRequestContent,
@@ -83,6 +91,8 @@ impl<'a> Postings<'a> {
     }
 
     /// File a selection of postings into an existing folder (label)
+    ///
+    /// OAuth scope: `write`.
     pub async fn file(&self, body: &FilePostingsRequestContent) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::FILE_POSTINGS, &[]);
         operation.json(body)?;
@@ -98,6 +108,8 @@ impl<'a> Postings<'a> {
     /// instead. A box's own `posting_changes_url` carries the `since` and `v` to start from,
     /// and the `Link` header names the next page while one remains and the next `since`
     /// cursor on the last page.
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_box_changes(
         &self,
         box_id: i64,
@@ -119,6 +131,8 @@ impl<'a> Postings<'a> {
     ///
     /// A bundle posting groups one contact's unseen mail; this is its contents — the member
     /// postings, newest first, paged by cursor like a box. The posting must be a bundle.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_bundle_unseen(
         &self,
         posting_id: i64,
@@ -133,6 +147,8 @@ impl<'a> Postings<'a> {
     }
 
     /// Mark postings as seen
+    ///
+    /// OAuth scope: `write`.
     pub async fn mark_seen(&self, body: &MarkPostingsRequestContent) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::MARK_POSTINGS_SEEN, &[]);
         operation.json(body)?;
@@ -143,6 +159,8 @@ impl<'a> Postings<'a> {
     ///
     /// Over ten postings the server hands the work to a background job, so the effect is
     /// eventually consistent.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn mark_spam(&self, body: &MarkPostingsRequestContent) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::MARK_POSTINGS_SPAM, &[]);
         operation.json(body)?;
@@ -150,6 +168,8 @@ impl<'a> Postings<'a> {
     }
 
     /// Mark postings as unseen
+    ///
+    /// OAuth scope: `write`.
     pub async fn mark_unseen(&self, body: &MarkPostingsRequestContent) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::MARK_POSTINGS_UNSEEN, &[]);
         operation.json(body)?;
@@ -160,6 +180,8 @@ impl<'a> Postings<'a> {
     /// Mirrors HEY's Postings::MovesController: `posting_ids` plus the target `box_id`
     /// (an ID from ListBoxes; the box `kind` field identifies imbox, feedbox, asidebox,
     /// laterbox, trailbox). Responds 204 No Content.
+    ///
+    /// OAuth scope: `write`.
     pub async fn move_postings(&self, body: &MovePostingsRequestContent) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::MOVE_POSTINGS, &[]);
         operation.json(body)?;
@@ -168,6 +190,8 @@ impl<'a> Postings<'a> {
 
     /// Mute postings (bulk) — stop notifications for their threads.
     /// Mirrors HEY's Postings::MutingsController#create. Responds 201 Created.
+    ///
+    /// OAuth scope: `write`.
     pub async fn mute(&self, body: &MarkPostingsRequestContent) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::MUTE_POSTINGS, &[]);
         operation.json(body)?;
@@ -175,6 +199,8 @@ impl<'a> Postings<'a> {
     }
 
     /// Remove a selection of postings from their Set Aside group
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn remove_from_box_group(&self, posting_ids: &str) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -191,6 +217,8 @@ impl<'a> Postings<'a> {
     /// day instead, and both hours are UTC over JSON. An unknown slot, or a custom slot
     /// without a date, is a server error rather than a validation response, so callers
     /// check both first. Responds 201 Created.
+    ///
+    /// OAuth scope: `write`.
     pub async fn schedule_bubble_up(
         &self,
         body: &SchedulePostingsBubbleUpRequestContent,
@@ -206,6 +234,8 @@ impl<'a> Postings<'a> {
     /// Mirrors HEY's Postings::TrashController. For JSON requests the server treats
     /// the removal decision as made (shared topics: your access is removed).
     /// Responds 204 No Content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn trash(&self, body: &TrashPostingsRequestContent) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::TRASH_POSTINGS, &[]);
         operation.json(body)?;
@@ -213,6 +243,8 @@ impl<'a> Postings<'a> {
     }
 
     /// Remove a selection of postings from a folder, or from every folder when folder_id is omitted
+    ///
+    /// OAuth scope: `write`.
     pub async fn unfile(
         &self,
         posting_ids: &str,
@@ -227,6 +259,8 @@ impl<'a> Postings<'a> {
     /// Unmute postings (bulk).
     /// Mirrors HEY's Postings::MutingsController#destroy. `posting_ids` is sent as a
     /// comma-separated query string because DELETE carries no body. Responds 201 Created.
+    ///
+    /// OAuth scope: `write`.
     pub async fn unmute(&self, posting_ids: &str) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::UNMUTE_POSTINGS, &[]);
         operation.query("posting_ids", posting_ids);

@@ -31,6 +31,12 @@
 # and alias lists that are empty-but-non-nil and rely on the key being left out. No schema
 # is on both sides today; one that became so would keep omitempty.
 #
+# Each operation also carries x-go-token-scope, the line go/templates writes into its
+# methods' doc comments: the behavior model's token_scope summary, or for an unsigned
+# operation the note that HEY takes it without credentials. A signed operation the model
+# gives no token_scope fails the build, as a method that says nothing of the scope it
+# needs is the omission this line exists to stop.
+#
 # An operation with no behavior-model.json entry fails the build, as it does in the
 # TypeScript generator.
 #
@@ -76,6 +82,14 @@ jq --slurpfile model "$MODEL_FILE" '
                   $semantics.readonly == true
                   or $semantics.idempotent == true
                   or ($method | IN("get", "head", "put", "delete"))
+                end
+              )
+            | .value["x-go-token-scope"] = (
+                if $semantics.unsigned == true then
+                  "OAuth scope: none; HEY takes it without credentials."
+                else
+                  ($semantics.token_scope.summary
+                    // error("\($id) is signed but has no token_scope in behavior-model.json"))
                 end
               )
             | if .value.parameters then

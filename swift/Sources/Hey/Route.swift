@@ -51,6 +51,50 @@ public struct RetryPolicy: Sendable, Equatable {
     }
 }
 
+/// One set of OAuth scopes that, held together, lets a token send a route.
+public struct ScopeGrant: Sendable, Equatable, Hashable {
+    /// The scopes the token must hold, every one of them: `["send", "read"]`. `full` covers every
+    /// other scope, and `write` covers `read`.
+    public var scopes: [String]
+    /// When HEY began honouring this grant for the route, as an RFC 3339 instant, or nil when it
+    /// always has. A token authorized before then is judged by the route's other grants.
+    public var since: String?
+
+    public init(scopes: [String], since: String? = nil) {
+        self.scopes = scopes
+        self.since = since
+    }
+}
+
+/// A scope a route needs on top of its grant in one case: `send` when the request delivers mail.
+public struct ScopeRequirement: Sendable, Equatable, Hashable {
+    /// The scope the case needs.
+    public var scope: String
+    /// The case, as the behaviour model names it (its `when`): `delivering_mail`.
+    public var condition: String
+
+    public init(scope: String, condition: String) {
+        self.scope = scope
+        self.condition = condition
+    }
+}
+
+/// The OAuth scopes a token needs to send a route, as the behaviour model gives them. Any one
+/// grant in ``anyOf`` reaches the route; each requirement in ``requires`` adds a scope for the
+/// case it names. A route whose only grant is `["full"]` is reachable by HEY's own apps alone.
+/// Empty, the default, for a route that goes ``Route/unsigned``, which takes no token at all.
+public struct TokenScope: Sendable, Equatable, Hashable {
+    /// The grants, any one of which reaches the route.
+    public var anyOf: [ScopeGrant]
+    /// The scopes the route needs besides its grant, each in the case it names.
+    public var requires: [ScopeRequirement]
+
+    public init(anyOf: [ScopeGrant] = [], requires: [ScopeRequirement] = []) {
+        self.anyOf = anyOf
+        self.requires = requires
+    }
+}
+
 /// One `{param}` placeholder in a route's path.
 public struct RouteParam: Sendable, Equatable {
     /// The placeholder's name as it appears in the path: `boxId`.
@@ -119,12 +163,17 @@ public struct Route: Sendable, Equatable {
     /// nothing sent to the `Location` and nothing retried. Its body carries secrets a 307 or 308
     /// would carry wherever it pointed.
     public var noRedirect: Bool
+    /// The OAuth scopes a token needs to send the route; empty for an ``unsigned`` one. The SDK
+    /// sends whatever token it has and leaves the judgment to HEY: this says what a token should
+    /// be asked for, not what the client refuses.
+    public var tokenScope: TokenScope
 
     public init(
         id: String, service: String, method: HTTPMethod, path: String, pattern: String, resource: String,
         resourceType: String, params: [RouteParam], idempotent: Bool, readonly: Bool, html: Bool,
         emptyOn: [Int], pagination: Pagination, pageParameter: String?, retry: RetryPolicy,
-        lenientSuccess: Bool = false, unsigned: Bool = false, noRedirect: Bool = false
+        lenientSuccess: Bool = false, unsigned: Bool = false, noRedirect: Bool = false,
+        tokenScope: TokenScope = TokenScope()
     ) {
         self.id = id
         self.service = service
@@ -144,6 +193,7 @@ public struct Route: Sendable, Equatable {
         self.lenientSuccess = lenientSuccess
         self.unsigned = unsigned
         self.noRedirect = noRedirect
+        self.tokenScope = tokenScope
     }
 
     /// Substitutes the path parameters, in order, percent-encoding each value.

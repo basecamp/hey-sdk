@@ -40,6 +40,45 @@ data class RetryPolicy(
     val retryOn: List<Int>,
 )
 
+/**
+ * The OAuth scopes a token needs for HEY to take a route, as the behaviour model reads them
+ * from haystack's controllers. Any one of [anyOf] reaches the route, and every condition in
+ * [requires] that applies must be met besides. `full` covers every other scope and `write`
+ * covers `read`; a route whose only grant is `full` is open only to HEY's own apps.
+ *
+ * An unsigned route, which goes with no credentials, keeps the empty default: no grants and no
+ * requirements.
+ */
+data class TokenScope(
+    /** The grants that reach the route; a token holding every scope of any one of them does. */
+    val anyOf: List<ScopeGrant> = emptyList(),
+    /** Scopes the route needs besides a grant, each only when its condition holds. */
+    val requires: List<ScopeRequirement> = emptyList(),
+)
+
+/** One way to reach a route: a set of scopes a token must hold together. */
+data class ScopeGrant(
+    /** The scopes, all of which the token must hold: `write`, or `send` and `read`. */
+    val scopes: List<String>,
+    /**
+     * The grant reaches the route only through an authorization the person approved since this
+     * ISO 8601 instant (`2026-11-12T00:00:00Z`); a token from an earlier approval with the same
+     * scopes is refused. Null when any approval holding the scopes will do.
+     */
+    val since: String? = null,
+)
+
+/**
+ * A scope a route needs only in some cases, on top of a grant: `send` when the write delivers
+ * mail. The model calls the case `when`; it is [condition] here, `when` being a Kotlin keyword.
+ */
+data class ScopeRequirement(
+    /** The scope needed. */
+    val scope: String,
+    /** The case it is needed in, as the model names it: `delivering_mail`. */
+    val condition: String,
+)
+
 /** One `{param}` placeholder in a route's path. */
 data class RouteParam(
     /** The placeholder's name as it appears in the path: `boxId`. */
@@ -107,6 +146,12 @@ data class Route(
      * points.
      */
     val noRedirect: Boolean = false,
+    /**
+     * The OAuth scopes a token needs for HEY to take the route. Informational: the client sends
+     * the route whatever scopes its token holds, and HEY is the judge. Empty for an [unsigned]
+     * route.
+     */
+    val tokenScope: TokenScope = TokenScope(),
 ) {
     /**
      * Substitutes the path parameters, in order, percent-encoding each value.

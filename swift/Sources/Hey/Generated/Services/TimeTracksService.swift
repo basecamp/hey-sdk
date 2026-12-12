@@ -17,6 +17,8 @@ public final class TimeTracksService: BaseService, @unchecked Sendable {
     ///
     /// JSON callers send the fields flat; Rails wraps them into calendar_time_track itself.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - body: Request body
     public func create(body: TimeTrackRequestContent) async throws -> CreateTimeTrackResponseContent {
@@ -27,6 +29,8 @@ public final class TimeTracksService: BaseService, @unchecked Sendable {
 
     /// Delete a time track. The id is the recording's.
     ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
+    ///
     /// - Parameters:
     ///   - timeTrackId: The time track ID
     public func delete(timeTrackId: Int) async throws {
@@ -36,6 +40,8 @@ public final class TimeTracksService: BaseService, @unchecked Sendable {
     }
 
     /// Get the ongoing time track (404 = no active track; see ADR-004)
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     public func getOngoing() async throws -> GetOngoingTimeTrackResponseContent? {
         let operation = try client.operation(Routes.getOngoingTimeTrack, [])
         return try await client.sendOptional(operation)
@@ -53,6 +59,8 @@ public final class TimeTracksService: BaseService, @unchecked Sendable {
     /// The calendar's categories come back alongside the tracks, so showing or applying the
     /// filter does not need ListTimeTrackCategories as well.
     ///
+    /// OAuth scope: `full` (HEY's own apps only).
+    ///
     /// - Parameters:
     ///   - options: Optional query parameters
     public func list(options: ListTimeTracksOptions? = nil) async throws -> Page<ListTimeTracksResponseContent> {
@@ -63,6 +71,8 @@ public final class TimeTracksService: BaseService, @unchecked Sendable {
     }
 
     /// List the calendar's time track categories, alphabetically
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     public func listCategories() async throws -> ListTimeTrackCategoriesResponseContent {
         let operation = try client.operation(Routes.listTimeTrackCategories, [])
         return try await client.send(operation)
@@ -72,6 +82,8 @@ public final class TimeTracksService: BaseService, @unchecked Sendable {
     /// Calendar::OngoingTimeTracksController#create ignores request parameters and
     /// starts a track with defaults; use UpdateTimeTrack to set notes and category_title,
     /// which also stops the track.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     public func start() async throws -> StartTimeTrackResponseContent {
         let operation = try client.operation(Routes.startTimeTrack, [])
         return try await client.send(operation)
@@ -84,6 +96,8 @@ public final class TimeTracksService: BaseService, @unchecked Sendable {
     ///
     /// Only the fields sent are written, so a partial update leaves the rest of the track
     /// alone. A starts_at or ends_at the server cannot parse is a 400, not a 422.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     ///
     /// - Parameters:
     ///   - timeTrackId: The time track ID

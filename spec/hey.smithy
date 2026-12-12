@@ -32,7 +32,6 @@ namespace hey
 use smithy.api#documentation
 use smithy.api#auth
 use smithy.api#http
-use smithy.api#httpBearerAuth
 use smithy.api#httpLabel
 use smithy.api#httpQuery
 use smithy.api#httpPayload
@@ -64,6 +63,8 @@ use hey.traits#heyNoRedirect
 use hey.traits#heyAccountScope
 use hey.traits#heyWireFormat
 use hey.traits#heyResourceRoute
+use hey.traits#heyTokenScope
+use hey.traits#heyOAuth2
 
 /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 @timestampFormat("date-time")
@@ -135,7 +136,19 @@ enum TimeFormat {
 
 /// HEY API
 @restJson1
-@httpBearerAuth
+@heyOAuth2(
+    authorizationUrl: "/oauth/authorizations/new"
+    tokenUrl: "/oauth/tokens"
+    refreshUrl: "/oauth/tokens"
+    description: """
+        HEY's OAuth 2.0 access tokens, sent as bearer tokens. Each operation's security lists \
+        the grants that reach it, any one of which will do. A scope covers what it implies: \
+        full covers read, write and send, and write covers read. full is session-equivalent \
+        and held only by HEY's own apps; an operation whose only grant is full is beyond any \
+        other client's token. behavior-model.json carries what a security requirement cannot \
+        say: a grant that reaches only authorizations approved since an instant, and a scope \
+        a request needs for what it does, such as send when it delivers rather than drafts."""
+)
 @heyAccountScope(query: "filtered_account_id")
 service HEY {
     version: "2026-12-09"
@@ -1449,6 +1462,7 @@ structure AdvancedSearchFilters {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
 @heyResourceRoute(kind: "Identity")
+@heyTokenScope(anyOf: [{scopes: ["read"]}, {scopes: ["write"]}, {scopes: ["send"]}])
 operation GetIdentity {
     output: GetIdentityOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -1488,6 +1502,7 @@ structure Identity {
 @tags(["Identity"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetNavigation {
     output: GetNavigationOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -1508,6 +1523,7 @@ structure GetNavigationOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateFirstWeekDay {
     input: UpdateFirstWeekDayInput
     output: UpdateFirstWeekDayOutput
@@ -1553,6 +1569,7 @@ structure FirstWeekDayPreference {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateTimeFormat {
     input: UpdateTimeFormatInput
     output: UpdateTimeFormatOutput
@@ -1591,6 +1608,7 @@ structure TimeFormatPreference {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateUndoSend {
     input: UpdateUndoSendInput
     errors: [UnauthorizedError, BadRequestError, InternalServerError, ServiceUnavailableError]
@@ -1617,6 +1635,7 @@ structure UpdateUndoSendRequestContent {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation JoinSpamCorps {
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
 }
@@ -1629,6 +1648,7 @@ operation JoinSpamCorps {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation LeaveSpamCorps {
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
 }
@@ -1644,6 +1664,7 @@ operation LeaveSpamCorps {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateDefaultSender {
     input: UpdateDefaultSenderInput
     errors: [UnauthorizedError, BadRequestError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -1680,6 +1701,7 @@ structure DefaultSenderParams {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateAutoTimeZone {
     input: UpdateAutoTimeZoneInput
     errors: [UnauthorizedError, BadRequestError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -1730,6 +1752,7 @@ enum RecyclerPeriod {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link")
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation ListAutoResponders {
     input: PagedInput
     output: ListAutoRespondersOutput
@@ -1777,6 +1800,7 @@ structure AutoResponder {
 @tags(["Identity"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetAutoResponder {
     input: GetAutoResponderInput
     output: GetAutoResponderOutput
@@ -1804,6 +1828,7 @@ structure GetAutoResponderOutput {
 @heyDestructive(false)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation UpdateAutoResponder {
     input: UpdateAutoResponderInput
     errors: [UnauthorizedError, BadRequestError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -1844,6 +1869,7 @@ structure AutoResponderParams {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation ListNotificationBells {
     input: PagedInput
     output: ListNotificationBellsOutput
@@ -1907,6 +1933,7 @@ structure NotificationBell {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation EnableNotificationBell {
     input: NotificationBellInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -1920,6 +1947,7 @@ operation EnableNotificationBell {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DisableNotificationBell {
     input: NotificationBellInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -1932,6 +1960,7 @@ operation DisableNotificationBell {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation ToggleNotificationBell {
     input: NotificationBellInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -1951,6 +1980,7 @@ structure NotificationBellInput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation ListInboundRedeliveries {
     input: PagedInput
     output: ListInboundRedeliveriesOutput
@@ -2000,6 +2030,7 @@ structure InboundRedelivery {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteInboundRedelivery {
     input: DeleteInboundRedeliveryInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -2019,6 +2050,7 @@ structure DeleteInboundRedeliveryInput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation ListRecyclables {
     input: ListRecyclablesInput
     output: ListRecyclablesOutput
@@ -2084,6 +2116,7 @@ structure Recyclable {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateRecycler {
     input: UpdateRecyclerInput
     errors: [UnauthorizedError, BadRequestError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -2118,6 +2151,7 @@ structure UpdateRecyclerRequestContent {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteRecycler {
     input: DeleteRecyclerInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -2141,6 +2175,7 @@ structure DeleteRecyclerInput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation ListContactGroups {
     input: ListContactGroupsInput
     output: ListContactGroupsOutput
@@ -2187,6 +2222,7 @@ structure ContactGroup {
 @tags(["Contacts"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetContactGroup {
     input: ContactGroupInput
     output: GetContactGroupOutput
@@ -2215,6 +2251,7 @@ structure GetContactGroupOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation ListContactGroupContacts {
     input: ListContactGroupContactsInput
     output: ListContactGroupContactsOutput
@@ -2252,6 +2289,7 @@ structure ContactGroupContactsResponse {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateContactGroup {
     input: CreateContactGroupInput
     output: CreateContactGroupOutput
@@ -2305,6 +2343,7 @@ structure ContactGroupResponse {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateContactGroup {
     input: UpdateContactGroupInput
     errors: [UnauthorizedError, BadRequestError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -2332,6 +2371,7 @@ structure UpdateContactGroupInput {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteContactGroup {
     input: DeleteContactGroupInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -2353,6 +2393,7 @@ structure DeleteContactGroupInput {
 @tags(["Contacts"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetContactUser {
     input: GetContactUserInput
     output: GetContactUserOutput
@@ -2398,6 +2439,7 @@ structure NameTag {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateContactUser {
     input: UpdateContactUserInput
     errors: [UnauthorizedError, BadRequestError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -2442,6 +2484,7 @@ structure NameTagParams {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation ListPublications {
     input: ListPublicationsInput
     output: ListPublicationsOutput
@@ -2496,6 +2539,7 @@ structure Publication {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeletePublication {
     input: DeletePublicationInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -2522,6 +2566,7 @@ structure DeletePublicationInput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation ListBoxes {
     output: ListBoxesOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -2540,6 +2585,7 @@ structure ListBoxesOutput {
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Box")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetBox {
     input: GetBoxInput
     output: GetBoxOutput
@@ -2567,6 +2613,7 @@ structure GetBoxOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Imbox", paths: ["/"])
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetImbox {
     input: GetNamedBoxInput
     output: GetNamedBoxOutput
@@ -2590,6 +2637,7 @@ structure GetNamedBoxOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "ImboxSeen")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetImboxSeen {
     input: GetNamedBoxInput
     output: GetImboxSeenOutput
@@ -2608,6 +2656,7 @@ structure GetImboxSeenOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Feedbox")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetFeedbox {
     input: GetNamedBoxInput
     output: GetFeedboxOutput
@@ -2626,6 +2675,7 @@ structure GetFeedboxOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Trailbox")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetTrailbox {
     input: GetNamedBoxInput
     output: GetTrailboxOutput
@@ -2644,6 +2694,7 @@ structure GetTrailboxOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Asidebox")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetAsidebox {
     input: GetNamedBoxInput
     output: GetAsideboxOutput
@@ -2662,6 +2713,7 @@ structure GetAsideboxOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Laterbox")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetLaterbox {
     input: GetNamedBoxInput
     output: GetLaterboxOutput
@@ -2680,6 +2732,7 @@ structure GetLaterboxOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Bubblebox")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetBubblebox {
     input: GetNamedBoxInput
     output: GetBubbleboxOutput
@@ -2702,6 +2755,7 @@ structure GetBubbleboxOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Topic")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetTopic {
     input: GetTopicInput
     output: GetTopicOutput
@@ -2733,6 +2787,7 @@ structure GetTopicOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation RenameTopic {
     input: RenameTopicInput
     errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -2766,6 +2821,7 @@ structure TopicNamePayload {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetTopicEntries {
     input: GetTopicEntriesInput
     output: GetTopicEntriesOutput
@@ -2793,6 +2849,7 @@ structure GetTopicEntriesOutput {
 @tags(["Topics"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetTopicCommentAudience {
     input: GetTopicInput
     output: GetTopicCommentAudienceOutput
@@ -2828,6 +2885,7 @@ structure TopicCommentAudience {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateTopicComment {
     input: CreateTopicCommentInput
     output: CreateTopicCommentOutput
@@ -2868,6 +2926,7 @@ structure CreateTopicCommentOutput {
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "SentTopics")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetSentTopics {
     input: PagedInput
     output: GetSentTopicsOutput
@@ -2892,6 +2951,7 @@ structure GetSentTopicsOutput {
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "SpamTopics")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetSpamTopics {
     input: PagedInput
     output: GetSpamTopicsOutput
@@ -2911,6 +2971,7 @@ structure GetSpamTopicsOutput {
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "TrashTopics")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetTrashTopics {
     input: PagedInput
     output: GetTrashTopicsOutput
@@ -2930,6 +2991,7 @@ structure GetTrashTopicsOutput {
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "EverythingTopics")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetEverythingTopics {
     input: PagedInput
     output: GetEverythingTopicsOutput
@@ -2951,6 +3013,7 @@ structure GetEverythingTopicsOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "TopicNettings")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetTopicNettings {
     input: GetTopicNettingsInput
     output: GetTopicNettingsOutput
@@ -2987,6 +3050,7 @@ structure TopicNettingsResponse {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
 @heyResourceRoute(kind: "Catchall")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetCatchall {
     input: CatchallInput
     output: CatchallOutput
@@ -3003,6 +3067,7 @@ operation GetCatchall {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation ToggleCatchall {
     input: CatchallInput
     output: CatchallOutput
@@ -3082,6 +3147,7 @@ structure NettingEntry {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Message")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetMessage {
     input: GetMessageInput
     output: GetMessageOutput
@@ -3136,6 +3202,14 @@ structure GetMessageOutput {
 ])
 @heyUntrustedContent(false)
 @heyLenientSuccess
+@heyTokenScope(
+    anyOf: [{scopes: ["write"]}, {scopes: ["send", "read"]}],
+    requires: [
+        {scope: "send", when: "delivering_mail"}
+        {scope: "write", when: "triaging_mail"}
+        {scope: "full", when: "addressing_hey_world"}
+    ]
+)
 operation CreateMessage {
     input: CreateMessageInput
     output: CreateMessageOutput
@@ -3237,6 +3311,15 @@ structure MessagePayload {
 ])
 @heyUntrustedContent(false)
 @heyLenientSuccess
+@heyTokenScope(
+    anyOf: [{scopes: ["write"]}, {scopes: ["send", "read"]}],
+    requires: [
+        {scope: "send", when: "delivering_mail"}
+        {scope: "send", when: "revising_scheduled_draft"}
+        {scope: "write", when: "triaging_mail"}
+        {scope: "full", when: "addressing_hey_world"}
+    ]
+)
 operation UpdateMessage {
     input: UpdateMessageInput
     output: UpdateMessageOutput
@@ -3275,6 +3358,7 @@ structure UpdateMessageInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation DeleteMessage {
     input: DeleteMessageInput
     errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -3294,6 +3378,7 @@ structure DeleteMessageInput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Draft")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetMessageEdit {
     input: GetMessageEditInput
     output: GetMessageEditOutput
@@ -3345,6 +3430,7 @@ structure MessageEditState {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation CreateDirectUpload {
     input: CreateDirectUploadInput
     output: CreateDirectUploadOutput
@@ -3451,6 +3537,7 @@ list EmailAddressList {
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Drafts")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation ListDrafts {
     input: PagedInput
     output: ListDraftsOutput
@@ -3471,6 +3558,7 @@ structure ListDraftsOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation DeleteDraft {
     input: DeleteDraftInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -3491,6 +3579,7 @@ structure DeleteDraftInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation DeleteAllDrafts {
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
 }
@@ -3522,6 +3611,14 @@ operation DeleteAllDrafts {
 ])
 @heyUntrustedContent(false)
 @heyLenientSuccess
+@heyTokenScope(
+    anyOf: [{scopes: ["write"]}, {scopes: ["send", "read"]}],
+    requires: [
+        {scope: "send", when: "delivering_mail"}
+        {scope: "write", when: "triaging_mail"}
+        {scope: "full", when: "addressing_hey_world"}
+    ]
+)
 operation CreateReply {
     input: CreateReplyInput
     output: CreateReplyOutput
@@ -3541,6 +3638,7 @@ structure CreateReplyOutput {
 @tags(["Entries"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation NewEntryReply {
     input: EntryStatusInput
     output: NewEntryReplyOutput
@@ -3599,6 +3697,7 @@ structure ReplyMessagePayload {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation ListContacts {
     input: ListContactsInput
     output: ListContactsOutput
@@ -3626,6 +3725,7 @@ structure ListContactsOutput {
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Contact")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetContact {
     input: GetContactInput
     output: GetContactOutput
@@ -3690,6 +3790,7 @@ structure GetContactOutput {
 @tags(["Contacts"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListAddressableContacts {
     input: ListAddressableContactsInput
     output: ListAddressableContactsOutput
@@ -3725,6 +3826,7 @@ list AddressableContactRowList {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateContact {
     input: CreateContactInput
     output: ContactWriteOutput
@@ -3747,6 +3849,7 @@ structure CreateContactInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateContact {
     input: UpdateContactInput
     output: ContactWriteOutput
@@ -3771,6 +3874,7 @@ structure UpdateContactInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation HideContact {
     input: ContactActionInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -3783,6 +3887,7 @@ operation HideContact {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation RevealContact {
     input: ContactActionInput
     output: ContactWriteOutput
@@ -3832,6 +3937,7 @@ structure ContactWriteOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateContactAvatar {
     input: UpdateContactAvatarInput
     output: ContactWriteOutput
@@ -3867,6 +3973,7 @@ structure ContactAvatarPayload {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteContactAvatar {
     input: ContactActionInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -3879,6 +3986,7 @@ operation DeleteContactAvatar {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
 @heyResourceRoute(kind: "ContactNote")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetContactNote {
     input: ContactActionInput
     output: GetContactNoteOutput
@@ -3911,6 +4019,7 @@ structure ContactNote {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateContactNote {
     input: UpdateContactNoteInput
     output: GetContactNoteOutput
@@ -3946,6 +4055,7 @@ structure ContactNotePayload {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteContactNote {
     input: ContactActionInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -3964,6 +4074,7 @@ operation DeleteContactNote {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation DeleteExtenzion {
     input: DeleteExtenzionInput
     errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -4014,6 +4125,7 @@ structure SudoForbiddenError {
 @heyResourceRoute(kind: "Billing")
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetAccountBilling {
     input: GetAccountBillingInput
     output: GetAccountBillingOutput
@@ -4189,6 +4301,7 @@ enum BillingFrequency {
 @tags(["Accounts"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetAccountInvoice {
     input: GetAccountInvoiceInput
     output: GetAccountInvoiceOutput
@@ -4221,6 +4334,7 @@ structure GetAccountInvoiceOutput {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation CreateAccountCancellation {
     input: CreateAccountCancellationInput
     errors: [UnauthorizedError, SudoForbiddenError, NotFoundError, ConflictError, InternalServerError, ServiceUnavailableError]
@@ -4243,6 +4357,7 @@ structure CreateAccountCancellationInput {
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
 @heyNoRedirect
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation CreateSudoSession {
     input: CreateSudoSessionInput
     errors: [UnauthorizedError, ForbiddenError, SudoPasswordRefusedError, SudoRateLimitedError, InternalServerError, ServiceUnavailableError]
@@ -4292,6 +4407,7 @@ structure CreateSudoSessionRequestContent {
 @tags(["Calendars"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation ListCalendars {
     output: ListCalendarsOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -4309,6 +4425,7 @@ structure ListCalendarsOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "window")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetCalendarRecordings {
     input: GetCalendarRecordingsInput
     output: GetCalendarRecordingsOutput
@@ -4344,6 +4461,7 @@ structure GetCalendarRecordingsOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation ToggleCalendar {
     input: ToggleCalendarInput
     output: ToggleCalendarOutput
@@ -4373,6 +4491,12 @@ structure ToggleCalendarOutput {
 @heyDestructive(true)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(
+    anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}],
+    requires: [
+        {scope: "send", when: "mailing_attendees"}
+    ]
+)
 operation DeleteCalendarEvent {
     input: DeleteCalendarEventInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -4395,6 +4519,12 @@ structure DeleteCalendarEventInput {
 @heyDestructive(true)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(
+    anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}],
+    requires: [
+        {scope: "send", when: "mailing_attendees"}
+    ]
+)
 operation DeleteCalendarEventOccurrence {
     input: DeleteCalendarEventOccurrenceInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -4441,6 +4571,7 @@ structure DeleteCalendarEventOccurrenceInput {
 @heyDestructive(true)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["send", "read"]}])
 operation ReplyToCalendarEvent {
     input: ReplyToCalendarEventInput
     errors: [BadRequestError, UnauthorizedError, ForbiddenError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -4487,6 +4618,7 @@ structure CalendarEventReply {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "CalendarDay", dates: ["day"])
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetCalendarDay {
     input: GetCalendarDayInput
     output: GetCalendarDayOutput
@@ -4511,6 +4643,7 @@ structure GetCalendarDayOutput {
 @tags(["Calendar Periods"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListCalendarDays {
     input: ListCalendarDaysInput
     output: ListCalendarDaysOutput
@@ -4535,6 +4668,7 @@ structure ListCalendarDaysOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "CalendarWeek", dates: ["week"])
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetCalendarWeek {
     input: GetCalendarWeekInput
     output: GetCalendarWeekOutput
@@ -4559,6 +4693,7 @@ structure GetCalendarWeekOutput {
 @tags(["Calendar Periods"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListCalendarWeeks {
     input: ListCalendarWeeksInput
     output: ListCalendarWeeksOutput
@@ -4587,6 +4722,7 @@ structure ListCalendarWeeksOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "CalendarYear", dates: ["year"])
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetCalendarYear {
     input: GetCalendarYearInput
     output: GetCalendarYearOutput
@@ -4616,6 +4752,7 @@ structure GetCalendarYearOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation CreateCalendarTodo {
     input: CreateCalendarTodoInput
     output: CreateCalendarTodoOutput
@@ -4657,6 +4794,7 @@ structure CreateCalendarTodoOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation UpdateCalendarTodo {
     input: UpdateCalendarTodoInput
     output: UpdateCalendarTodoOutput
@@ -4703,6 +4841,7 @@ structure UpdateCalendarTodoOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation CompleteCalendarTodo {
     input: CalendarTodoCompletionInput
     output: CalendarTodoCompletionOutput
@@ -4728,6 +4867,7 @@ structure CalendarTodoCompletionOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation UncompleteCalendarTodo {
     input: CalendarTodoCompletionInput
     output: CalendarTodoCompletionOutput
@@ -4742,6 +4882,7 @@ operation UncompleteCalendarTodo {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation DeleteCalendarTodo {
     input: DeleteCalendarTodoInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -4765,6 +4906,7 @@ structure DeleteCalendarTodoInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CompleteHabit {
     input: HabitCompletionInput
     output: HabitCompletionOutput
@@ -4794,6 +4936,7 @@ structure HabitCompletionOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UncompleteHabit {
     input: HabitCompletionInput
     output: HabitCompletionOutput
@@ -4821,6 +4964,7 @@ operation UncompleteHabit {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link")
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListTimeTracks {
     input: ListTimeTracksInput
     output: ListTimeTracksOutput
@@ -4854,6 +4998,7 @@ structure TrackedTime {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyEmptyOn(statusCodes: [404])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetOngoingTimeTrack {
     output: GetOngoingTimeTrackOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -4874,6 +5019,7 @@ structure GetOngoingTimeTrackOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation StartTimeTrack {
     output: StartTimeTrackOutput
     errors: [UnauthorizedError, ConflictError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -4902,6 +5048,7 @@ structure StartTimeTrackOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateTimeTrack {
     input: UpdateTimeTrackInput
     output: UpdateTimeTrackOutput
@@ -4962,6 +5109,7 @@ structure UpdateTimeTrackOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link")
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListJournalEntries {
     input: ListJournalEntriesInput
     output: ListJournalEntriesOutput
@@ -4988,6 +5136,7 @@ structure ListJournalEntriesOutput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
 @heyResourceRoute(kind: "JournalEntry", dates: ["day"])
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetJournalEntry {
     input: JournalEntryInput
     output: GetJournalEntryOutput
@@ -5015,6 +5164,7 @@ structure GetJournalEntryOutput {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateJournalEntry {
     input: UpdateJournalEntryInput
     output: UpdateJournalEntryOutput
@@ -5063,6 +5213,7 @@ structure JournalEntryPayload {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation AdvancedSearch {
     input: AdvancedSearchInput
     output: AdvancedSearchOutput
@@ -5142,6 +5293,7 @@ list SearchMatchList {
 @tags(["Search"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetAdvancedSearchFilters {
     output: GetAdvancedSearchFiltersOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -5163,6 +5315,7 @@ structure GetAdvancedSearchFiltersOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation MarkPostingsSeen {
     input: MarkPostingsInput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -5175,6 +5328,7 @@ operation MarkPostingsSeen {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation MarkPostingsUnseen {
     input: MarkPostingsInput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -5201,6 +5355,7 @@ structure MarkPostingsRequestContent {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation MovePostings {
     input: MovePostingsInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5230,6 +5385,7 @@ structure MovePostingsRequestContent {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation TrashPostings {
     input: TrashPostingsInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5258,6 +5414,7 @@ structure TrashPostingsRequestContent {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation MutePostings {
     input: MarkPostingsInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5273,6 +5430,7 @@ operation MutePostings {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation UnmutePostings {
     input: UnmutePostingsInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5378,6 +5536,7 @@ string PostingIdsParam
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "BundleUnseenPostings")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetBundleUnseenPostings {
     input: GetBundleUnseenPostingsInput
     output: GetBundleUnseenPostingsOutput
@@ -5415,6 +5574,7 @@ structure GetBundleUnseenPostingsOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation MarkPostingsSpam {
     input: MarkPostingsInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5434,6 +5594,7 @@ structure PostingSelectionInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation AddPostingsToBoxGroup {
     input: AddPostingsToBoxGroupInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5464,6 +5625,7 @@ structure AddPostingsToBoxGroupRequestContent {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation RemovePostingsFromBoxGroup {
     input: PostingSelectionInput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -5476,6 +5638,7 @@ operation RemovePostingsFromBoxGroup {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation FilePostings {
     input: FilePostingsInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5503,6 +5666,7 @@ structure FilePostingsRequestContent {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation UnfilePostings {
     input: UnfilePostingsInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5524,6 +5688,7 @@ structure UnfilePostingsInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateFolderForPostings {
     input: CreateFolderForPostingsInput
     errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -5559,6 +5724,7 @@ structure FolderPayload {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation CancelPostingsBubbleUp {
     input: PostingSelectionInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5571,6 +5737,7 @@ operation CancelPostingsBubbleUp {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation BubbleUpPostingsNow {
     input: MarkPostingsInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5590,6 +5757,7 @@ operation BubbleUpPostingsNow {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation SchedulePostingsBubbleUp {
     input: SchedulePostingsBubbleUpInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5626,6 +5794,7 @@ structure SchedulePostingsBubbleUpRequestContent {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation TrashTopic {
     input: TrashTopicInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5653,6 +5822,12 @@ structure TrashTopicInput {
 @heyDestructive(false)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(
+    anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}],
+    requires: [
+        {scope: "send", when: "reviving_scheduled_delivery"}
+    ]
+)
 operation RestoreTopic {
     input: TopicStatusInput
     errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5684,6 +5859,7 @@ operation RestoreTopic {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UndoTopicSend {
     input: TopicStatusInput
     errors: [BadRequestError, UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5707,6 +5883,7 @@ operation UndoTopicSend {
 @heyDestructive(false)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation MarkTopicHam {
     input: TopicStatusInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5726,6 +5903,7 @@ structure TopicStatusInput {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation EmptyTrash {
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
 }
@@ -5738,6 +5916,7 @@ operation EmptyTrash {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation EmptySpam {
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
 }
@@ -5753,6 +5932,7 @@ operation EmptySpam {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteSpamTopic {
     input: DeleteSpamTopicInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5773,6 +5953,7 @@ structure DeleteSpamTopicInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation MoveTopic {
     input: MoveTopicInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5823,6 +6004,7 @@ structure MoveTopicRequestContent {
 @heyDestructive(true)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation MarkEntrySpam {
     input: EntryStatusInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5868,6 +6050,12 @@ operation MarkEntrySpam {
 @heyDestructive(false)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(
+    anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}],
+    requires: [
+        {scope: "send", when: "reviving_scheduled_delivery"}
+    ]
+)
 operation RestoreEntry {
     input: EntryStatusInput
     errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -5886,6 +6074,7 @@ structure EntryStatusInput {
 @tags(["Entries"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation NewEntryForward {
     input: EntryStatusInput
     output: NewEntryForwardOutput
@@ -5909,6 +6098,7 @@ structure NewEntryForwardOutput {
 @tags(["Bulk Reply"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation NewBulkReply {
     input: NewBulkReplyInput
     output: NewBulkReplyOutput
@@ -5963,6 +6153,7 @@ structure BulkReplyEntry {
 @heyDestructive(false)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation CreateBulkReply {
     input: CreateBulkReplyInput
     output: CreateBulkReplyOutput
@@ -6020,6 +6211,7 @@ structure BulkReplyDelivery {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation BundleContact {
     input: ContactActionInput
     errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -6033,6 +6225,7 @@ operation BundleContact {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UnbundleContact {
     input: ContactActionInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -6052,6 +6245,7 @@ structure ContactActionInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateContactClearance {
     input: UpdateContactClearanceInput
     errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -6081,6 +6275,7 @@ structure UpdateContactClearanceRequestContent {
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Clearances")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetClearances {
     input: GetClearancesInput
     output: GetClearancesOutput
@@ -6111,6 +6306,7 @@ structure GetClearancesOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["write"]}])
 operation UpdateClearance {
     input: UpdateClearanceInput
     output: UpdateClearanceOutput
@@ -6150,6 +6346,7 @@ structure UpdateClearanceOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation BulkUpdateClearances {
     input: BulkUpdateClearancesInput
     output: BulkUpdateClearancesOutput
@@ -6184,6 +6381,7 @@ structure BulkUpdateClearancesOutput {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation PuntClearances {
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
 }
@@ -6195,6 +6393,7 @@ operation PuntClearances {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetMyClearances {
     input: PagedInput
     output: GetMyClearancesOutput
@@ -6214,6 +6413,7 @@ structure GetMyClearancesOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateMyClearance {
     input: UpdateMyClearanceInput
     output: UpdateMyClearanceOutput
@@ -6251,6 +6451,7 @@ structure UpdateMyClearanceOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateBoxDesignation {
     input: CreateBoxDesignationInput
     errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -6279,6 +6480,7 @@ structure CreateBoxDesignationRequestContent {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteBoxDesignation {
     input: DeleteBoxDesignationInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -6309,6 +6511,7 @@ structure DeleteBoxDesignationInput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count", pageParameter: "page")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetBoxPostingChanges {
     input: GetBoxPostingChangesInput
     output: GetBoxPostingChangesOutput
@@ -6361,6 +6564,7 @@ list DeletedPostingList {
 @tags(["Boxes"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListBoxGroups {
     input: BoxGroupsInput
     output: ListBoxGroupsOutput
@@ -6389,6 +6593,7 @@ structure ListBoxGroupsOutput {
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "BoxGroup")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetBoxGroup {
     input: GetBoxGroupInput
     output: GetBoxGroupOutput
@@ -6422,6 +6627,7 @@ structure GetBoxGroupOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateBoxGroup {
     input: CreateBoxGroupInput
     output: CreateBoxGroupOutput
@@ -6456,6 +6662,7 @@ structure CreateBoxGroupOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation DeleteBoxGroup {
     input: DeleteBoxGroupInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -6478,6 +6685,7 @@ structure DeleteBoxGroupInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation MarkBoxSeen {
     input: MarkBoxSeenInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -6501,6 +6709,7 @@ structure MarkBoxSeenInput {
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Folder")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetFolder {
     input: GetFolderInput
     output: GetFolderOutput
@@ -6529,6 +6738,7 @@ structure GetFolderOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateFolder {
     input: CreateFolderInput
     output: FolderWriteOutput
@@ -6568,6 +6778,7 @@ structure FolderWriteOutput {
 @tags(["Collections"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListCollections {
     output: ListCollectionsOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -6586,6 +6797,7 @@ structure ListCollectionsOutput {
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "Collection")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetCollection {
     input: GetCollectionInput
     output: GetCollectionOutput
@@ -6617,6 +6829,7 @@ structure GetCollectionOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateCollection {
     input: CreateCollectionInput
     output: CollectionWriteOutput
@@ -6661,6 +6874,7 @@ structure CollectionWriteOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateTopicCollecting {
     input: TopicCollectingInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -6675,6 +6889,7 @@ operation CreateTopicCollecting {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteTopicCollecting {
     input: TopicCollectingInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -6698,6 +6913,7 @@ structure TopicCollectingInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateCollection {
     input: UpdateCollectionInput
     errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -6726,6 +6942,7 @@ structure UpdateCollectionInput {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteCollection {
     input: DeleteCollectionInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -6758,6 +6975,7 @@ structure CollectionPayload {
 @tags(["Stickies"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListStickies {
     input: ListStickiesInput
     output: ListStickiesOutput
@@ -6782,6 +7000,7 @@ structure ListStickiesOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateSticky {
     input: CreateStickyInput
     output: StickyOutput
@@ -6818,6 +7037,7 @@ structure StickyOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateSticky {
     input: UpdateStickyInput
     output: StickyOutput
@@ -6842,6 +7062,7 @@ structure UpdateStickyInput {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteSticky {
     input: DeleteStickyInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -6860,6 +7081,7 @@ structure DeleteStickyInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation MoveSticky {
     input: MoveStickyInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -6893,6 +7115,7 @@ structure MoveStickyRequestContent {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateTimeTrack {
     input: CreateTimeTrackInput
     output: CreateTimeTrackOutput
@@ -6929,6 +7152,7 @@ structure CreateTimeTrackOutput {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteTimeTrack {
     input: DeleteTimeTrackInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -6951,6 +7175,7 @@ structure DeleteTimeTrackInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateHabit {
     input: CreateHabitInput
     output: CreateHabitOutput
@@ -6991,6 +7216,7 @@ structure HabitPayload {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateHabit {
     input: UpdateHabitInput
     output: UpdateHabitOutput
@@ -7021,6 +7247,7 @@ structure UpdateHabitInput {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteHabit {
     input: HabitInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -7039,6 +7266,7 @@ structure HabitInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation StopHabit {
     input: HabitInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -7052,6 +7280,7 @@ operation StopHabit {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation ResumeHabit {
     input: HabitInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -7067,6 +7296,7 @@ operation ResumeHabit {
 @tags(["Calendar Time Tracks"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListTimeTrackCategories {
     output: ListTimeTrackCategoriesOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -7096,6 +7326,7 @@ list TimeTrackCategoryList {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link", totalCountHeader: "X-Total-Count")
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListClips {
     input: PagedInput
     output: ListClipsOutput
@@ -7141,6 +7372,7 @@ list ClipList {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(true)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateClip {
     input: CreateClipInput
     output: ClipWriteOutput
@@ -7183,6 +7415,7 @@ structure ClipWriteOutput {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteClip {
     input: DeleteClipInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -7200,6 +7433,7 @@ structure DeleteClipInput {
 @tags(["Snippets"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListSnippets {
     output: ListSnippetsOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -7236,6 +7470,7 @@ list SnippetList {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateSnippet {
     input: CreateSnippetInput
     output: SnippetWriteOutput
@@ -7278,6 +7513,7 @@ structure SnippetWriteOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateSnippet {
     input: UpdateSnippetInput
     errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -7315,6 +7551,7 @@ structure OptionalSnippetParams {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteSnippet {
     input: DeleteSnippetInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -7333,6 +7570,7 @@ structure DeleteSnippetInput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
 @heyResourceRoute(kind: "Workflow")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetWorkflow {
     input: GetWorkflowInput
     output: GetWorkflowOutput
@@ -7346,6 +7584,7 @@ operation GetWorkflow {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 @heyResourceRoute(kind: "WorkflowStage")
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetWorkflowStage {
     input: GetWorkflowStageInput
     output: GetWorkflowStageOutput
@@ -7385,6 +7624,7 @@ structure GetWorkflowOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateWorkflowStaging {
     input: CreateWorkflowStagingInput
     errors: [UnauthorizedError, ForbiddenError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -7421,6 +7661,7 @@ structure OptionalWorkflowStagingPayload {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation MoveWorkflowStaging {
     input: MoveWorkflowStagingInput
     errors: [UnauthorizedError, ForbiddenError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -7456,6 +7697,7 @@ structure WorkflowStagingPayload {
 @tags(["Workflows"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListWorkflows {
     output: ListWorkflowsOutput
     errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
@@ -7476,6 +7718,7 @@ structure ListWorkflowsOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateWorkflow {
     input: CreateWorkflowInput
     output: WorkflowWriteOutput
@@ -7516,6 +7759,7 @@ structure WorkflowWriteOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateWorkflow {
     input: UpdateWorkflowInput
     errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -7546,6 +7790,7 @@ structure UpdateWorkflowRequestContent {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteWorkflow {
     input: DeleteWorkflowInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -7564,6 +7809,7 @@ structure DeleteWorkflowInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation CreateWorkflowStage {
     input: CreateWorkflowStageInput
     output: WorkflowStageWriteOutput
@@ -7603,6 +7849,7 @@ structure WorkflowStageWriteOutput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation UpdateWorkflowStage {
     input: UpdateWorkflowStageInput
     errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
@@ -7642,6 +7889,7 @@ structure WorkflowStageParams {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteWorkflowStage {
     input: DeleteWorkflowStageInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -7665,6 +7913,7 @@ structure DeleteWorkflowStageInput {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation MoveWorkflowStage {
     input: MoveWorkflowStageInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -7699,6 +7948,7 @@ structure MoveWorkflowStageRequestContent {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation ClearWorkflowStage {
     input: ClearWorkflowStageInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -7720,6 +7970,7 @@ structure ClearWorkflowStageInput {
 @tags(["Workflows"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListTopicWorkflows {
     input: ListTopicWorkflowsInput
     output: ListTopicWorkflowsOutput
@@ -7767,6 +8018,7 @@ list TopicWorkflowList {
 @heyDestructive(false)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation RepositionWorkflowStaging {
     input: RepositionWorkflowStagingInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -7805,6 +8057,7 @@ structure RepositionWorkflowStagingRequestContent {
 @heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["write"], since: "2026-11-12T00:00:00Z"}])
 operation DeleteWorkflowStaging {
     input: DeleteWorkflowStagingInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -7827,6 +8080,7 @@ structure DeleteWorkflowStagingInput {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
 @heyResourceRoute(kind: "TopicPublication")
+@heyTokenScope(anyOf: [{scopes: ["read"]}])
 operation GetTopicPublication {
     input: GetTopicPublicationInput
     output: GetTopicPublicationOutput
@@ -8052,6 +8306,7 @@ structure OAuthTooManyRequestsError {
 @tags(["World"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation ListWorldLists {
     output: ListWorldListsOutput
     errors: [UnauthorizedError, WorldIneligibleError, InternalServerError, ServiceUnavailableError]
@@ -8100,6 +8355,7 @@ structure WorldListSummary {
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyPagination(style: "link")
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetWorldList {
     input: GetWorldListInput
     output: GetWorldListOutput
@@ -8193,6 +8449,7 @@ structure WorldPostRow {
 @tags(["World"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetWorldPost {
     input: GetWorldPostInput
     output: GetWorldPostOutput
@@ -8263,6 +8520,7 @@ structure WorldPost {
 @tags(["World"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation GetWorldPostEdit {
     input: GetWorldPostEditInput
     output: GetWorldPostEditOutput
@@ -8311,6 +8569,7 @@ structure WorldPostEdit {
 @heyDestructive(false)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation UpdateWorldPost {
     input: UpdateWorldPostInput
     output: UpdateWorldPostOutput
@@ -8352,6 +8611,7 @@ structure UpdateWorldPostOutput {
 @heyDestructive(true)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation DeleteWorldPost {
     input: DeleteWorldPostInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -8371,6 +8631,7 @@ structure DeleteWorldPostInput {
 @heyDestructive(false)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation CreateWorldPostPin {
     input: CreateWorldPostPinInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
@@ -8390,6 +8651,7 @@ structure CreateWorldPostPinInput {
 @heyDestructive(false)
 @heyOpenWorld(true)
 @heyUntrustedContent(false)
+@heyTokenScope(anyOf: [{scopes: ["full"]}])
 operation DeleteWorldPostPin {
     input: DeleteWorldPostPinInput
     errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
