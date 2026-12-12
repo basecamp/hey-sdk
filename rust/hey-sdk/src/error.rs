@@ -72,11 +72,6 @@ pub enum ErrorCode {
     Auth,
     /// The credentials are good but do not reach this far.
     Forbidden,
-    /// HEY wants the person's password again before this: a 403 whose body is
-    /// `{"error": "sudo_required"}`. Enter sudo with `identity().create_sudo_session` and make
-    /// the call again. Every other 403 is [`ErrorCode::Forbidden`]; both leave with
-    /// [`EXIT_FORBIDDEN`].
-    SudoRequired,
     /// Too many calls, whether HEY said so with a 429 or the client's own limiter refused it.
     RateLimit,
     /// No answer came at all: a connection, DNS or timeout failure.
@@ -94,6 +89,12 @@ pub enum ErrorCode {
     CircuitOpen,
     /// The scope already has as many calls in flight as its bulkhead allows.
     BulkheadFull,
+    // Last, so no variant before it changes its discriminant.
+    /// HEY wants the person's password again before this: a 403 whose body is
+    /// `{"error": "sudo_required"}`. Enter sudo with `identity().create_sudo_session` and make
+    /// the call again. Every other 403 is [`ErrorCode::Forbidden`]; both leave with
+    /// [`EXIT_FORBIDDEN`].
+    SudoRequired,
 }
 
 impl ErrorCode {
