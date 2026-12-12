@@ -5,6 +5,7 @@
 use crate::client::Client;
 use crate::error::Error;
 use crate::generated::routes;
+use crate::generated::types::*;
 
 /// Optional query parameters for `DeleteCalendarEventOccurrence`.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -51,6 +52,38 @@ impl<'a> CalendarEvents<'a> {
         );
         operation.resource_id(event_id);
         operation.query_optional("apply_to_future", params.apply_to_future.as_ref());
+        self.client.send_unit(operation).await
+    }
+
+    /// Reply to an event on the person's calendar that they were invited to (RSVP). accepted,
+    /// tentative and declined mail the organizer the answer; needs_action and delegated record
+    /// the person's attendance without mailing anyone. A decline on a calendar nobody else is on
+    /// deletes the event; on a shared one the decline is recorded and the event stays. 404 for an
+    /// event not on the person's calendars, 422 for a status that is none of these or a sender
+    /// address that is not the person's, 400 without calendar_event_outbound_reply. A scoped
+    /// token needs send, as well as read.
+    ///
+    /// HEY answers a reply with a redirect and no body, 302 or 303: to the event,
+    /// /calendar/events/{eventId}, or to the calendar, /calendar/events, when a decline deleted
+    /// the event. HEY answers with other redirects when it recorded nothing: to the family
+    /// reactivation page when the account's family organizer has to reactivate it. So this
+    /// follows no redirect, and a 3xx is an error carrying its status; only a redirect to the
+    /// event or the calendar is the reply. The Go, Rust, Kotlin and Swift conveniences read the
+    /// Location and answer the reply or an error that says it was not made; TypeScript's error
+    /// carries the Location for a redirect on the API's origin, which calendarEventReplied
+    /// reads.
+    ///
+    /// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+    pub async fn reply(
+        &self,
+        event_id: i64,
+        body: &ReplyToCalendarEventRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::REPLY_TO_CALENDAR_EVENT, &[&event_id]);
+        operation.resource_id(event_id);
+        operation.json(body)?;
         self.client.send_unit(operation).await
     }
 }

@@ -58,6 +58,7 @@ import com.basecamp.hey.generated.models.MoveTopicRequestContent
 import com.basecamp.hey.generated.models.MoveWorkflowStagingRequestContent
 import com.basecamp.hey.generated.models.MovePostingsRequestContent
 import com.basecamp.hey.generated.models.ReplyMessagePayload
+import com.basecamp.hey.generated.models.ReplyToCalendarEventRequestContent
 import com.basecamp.hey.generated.models.SchedulePostingsBubbleUpRequestContent
 import com.basecamp.hey.generated.models.StickyPayload
 import com.basecamp.hey.generated.models.StickyRequestContent
@@ -66,6 +67,7 @@ import com.basecamp.hey.generated.models.TopicCommentPayload
 import com.basecamp.hey.generated.models.TrashPostingsRequestContent
 import com.basecamp.hey.generated.models.UpdateClearanceRequestContent
 import com.basecamp.hey.generated.models.RenameTopicRequestContent
+import com.basecamp.hey.generated.models.CalendarEventReply
 import com.basecamp.hey.generated.models.RevokeTokenRequestContent
 import com.basecamp.hey.generated.models.TopicNamePayload
 import com.basecamp.hey.generated.models.UpdateCollectionRequestContent
@@ -536,6 +538,10 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             client.entries.restore(path.int64("entryId"))
             Outcome.Unit
         }
+        "ReplyToCalendarEvent" -> {
+            client.calendarEvents.reply(path.int64("eventId"), ReplyToCalendarEventRequestContent(calendarEventOutboundReply = calendarEventReply(body)))
+            Outcome.Unit
+        }
         "NewEntryForward" -> asJson(client.entries.newForward(path.int64("entryId")))
 
         "NewBulkReply" -> asJson(client.bulkReplies.newBulkReply(query.string("posting_ids")))
@@ -681,6 +687,10 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
             client.entries.restoreEntry(path.int64("entryId"))
             Outcome.Unit
         }
+        // The RSVP convenience answers whether the reply deleted the event, as Go's and Rust's do.
+        "ReplyToCalendarEvent" -> asJson(
+            mapOf("event_deleted" to client.calendarEvents.replyToCalendarEvent(path.int64("eventId"), calendarEventReply(body))),
+        )
         "UndoSend" -> asJson(mapOf("entry_id" to client.topics.undoTopicSend(path.int64("topicId"))))
         "ListBoxes" -> page(client, client.boxes.list(), case.followsNextPage)
         "GetWorkflowStage" -> asJson(client.workflows.stage(path.int64("workflowId"), path.int64("stageId")))
@@ -797,6 +807,12 @@ private fun calendarEventUpdate(body: JsonObject): CalendarEventUpdate = Calenda
     startTime = body.stringOrNull("start_time"),
     endTime = body.stringOrNull("end_time"),
 )
+
+/** The reply a case sends, read out of its `calendar_event_outbound_reply`. */
+private fun calendarEventReply(body: JsonObject): CalendarEventReply {
+    val reply = body["calendar_event_outbound_reply"] as? JsonObject ?: JsonObject(emptyMap())
+    return CalendarEventReply(status = reply.string("status"), senderEmailAddress = reply.string("sender_email_address"))
+}
 
 private fun replyContent(body: JsonObject): ReplyContent = ReplyContent(
     actingSenderId = body.int64("acting_sender_id"),

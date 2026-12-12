@@ -156,6 +156,7 @@
     "PuntClearances",
     "RemovePostingsFromBoxGroup",
     "RenameTopic",
+    "ReplyToCalendarEvent",
     "RepositionWorkflowStaging",
     "RestoreEntry",
     "RestoreTopic",

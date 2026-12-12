@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 class RouteTest {
     @Test
     fun everyOperationHasOneRoute() {
-        assertEquals(200, Routes.ALL.size)
+        assertEquals(201, Routes.ALL.size)
         assertEquals(Routes.ALL.size, Routes.ALL.map { it.id }.toSet().size)
         assertTrue(Routes.ALL.all { it.retry.max >= 0 })
         assertEquals(false, Routes.GET_WORKFLOW_STAGE.html, "HEY answers the stage as JSON")
@@ -34,7 +34,7 @@ class RouteTest {
         )
         assertEquals(tokenEndpoint, Routes.ALL.filter { it.unsigned }.map { it.id }.toSet())
         assertEquals(
-            tokenEndpoint + setOf("CreateMessage", "CreateReply", "DeleteCollection", "DeleteMessage", "MarkEntrySpam", "RenameTopic", "RestoreEntry", "UpdateMessage") +
+            tokenEndpoint + setOf("CreateMessage", "CreateReply", "DeleteCollection", "DeleteMessage", "MarkEntrySpam", "RenameTopic", "ReplyToCalendarEvent", "RestoreEntry", "UpdateMessage") +
                 setOf("CreateClip", "CreateCollection", "CreateSnippet", "CreateSudoSession", "CreateTopicCollecting", "DeleteClip", "DeleteSpamTopic", "DeleteSnippet", "DeleteTopicCollecting", "UpdateSnippet") + workflowWrites,
             Routes.ALL.filter { it.noRedirect }.map { it.id }.toSet(),
         )

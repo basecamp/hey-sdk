@@ -3173,6 +3173,28 @@ object Routes {
         noRedirect = true,
     )
 
+    /** `POST /calendar/events/{eventId}/outbound_replies.json` */
+    val REPLY_TO_CALENDAR_EVENT: Route = Route(
+        id = "ReplyToCalendarEvent",
+        service = "CalendarEvents",
+        method = Method.POST,
+        path = "/calendar/events/{eventId}/outbound_replies.json",
+        pattern = "/calendar/events/{eventId}/outbound_replies",
+        resource = "Calendar Events",
+        resourceType = "calendar_event",
+        params = listOf(
+            RouteParam("eventId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
     /** `POST /workflows/{workflowId}/stages/{stageId}/staging_moves` */
     val REPOSITION_WORKFLOW_STAGING: Route = Route(
         id = "RepositionWorkflowStaging",
@@ -4267,6 +4289,7 @@ object Routes {
         PUNT_CLEARANCES,
         REMOVE_POSTINGS_FROM_BOX_GROUP,
         RENAME_TOPIC,
+        REPLY_TO_CALENDAR_EVENT,
         REPOSITION_WORKFLOW_STAGING,
         RESTORE_ENTRY,
         RESTORE_TOPIC,

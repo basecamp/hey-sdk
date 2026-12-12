@@ -607,6 +607,16 @@ type CalendarDayListPayload struct {
 	Days []CalendarPeriod `json:"days"`
 }
 
+// CalendarEventReply A reply to a calendar event invitation.
+type CalendarEventReply struct {
+	// SenderEmailAddress One of the person's own addresses, the one the reply goes from.
+	SenderEmailAddress string `json:"sender_email_address"`
+
+	// Status accepted, tentative or declined, which mail the organizer, or needs_action or
+	// delegated, which do not.
+	Status string `json:"status"`
+}
+
 // CalendarKind A calendar's kind (haystack app/models/calendar.rb, `enum :kind`).
 type CalendarKind string
 
@@ -2331,6 +2341,12 @@ type ReplyMessagePayload struct {
 	Subject string `json:"subject,omitempty"`
 }
 
+// ReplyToCalendarEventRequestContent defines model for ReplyToCalendarEventRequestContent.
+type ReplyToCalendarEventRequestContent struct {
+	// CalendarEventOutboundReply A reply to a calendar event invitation.
+	CalendarEventOutboundReply CalendarEventReply `json:"calendar_event_outbound_reply"`
+}
+
 // RepositionWorkflowStagingRequestContent Wire format: {id, position}, id being the staging's (StagedTopic.staging_id).
 type RepositionWorkflowStagingRequestContent struct {
 	Id       int64 `json:"id"`
@@ -3278,6 +3294,9 @@ type CreateBulkReplyJSONRequestBody = BulkReplyRequestContent
 // UpdateJournalEntryJSONRequestBody defines body for UpdateJournalEntry for application/json ContentType.
 type UpdateJournalEntryJSONRequestBody = UpdateJournalEntryRequestContent
 
+// ReplyToCalendarEventJSONRequestBody defines body for ReplyToCalendarEvent for application/json ContentType.
+type ReplyToCalendarEventJSONRequestBody = ReplyToCalendarEventRequestContent
+
 // CreateHabitJSONRequestBody defines body for CreateHabit for application/json ContentType.
 type CreateHabitJSONRequestBody = HabitRequestContent
 
@@ -3549,6 +3568,7 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"UpdateJournalEntry":            {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteCalendarEvent":           {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteCalendarEventOccurrence": {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"ReplyToCalendarEvent":          {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"CreateHabit":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteHabit":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateHabit":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -4226,6 +4246,11 @@ type ClientInterface interface {
 
 	// DeleteCalendarEventOccurrence request
 	DeleteCalendarEventOccurrence(ctx context.Context, eventId int64, occurrence string, params *DeleteCalendarEventOccurrenceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplyToCalendarEventWithBody request with any body
+	ReplyToCalendarEventWithBody(ctx context.Context, eventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ReplyToCalendarEvent(ctx context.Context, eventId int64, body ReplyToCalendarEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateHabitWithBody request with any body
 	CreateHabitWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5144,6 +5169,25 @@ func (c *Client) DeleteCalendarEventOccurrence(ctx context.Context, eventId int6
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewDeleteCalendarEventOccurrenceRequest(c.Server, eventId, occurrence, params)
 	}, true, "DeleteCalendarEventOccurrence", reqEditors...)
+}
+
+// ReplyToCalendarEventWithBody executes the ReplyToCalendarEvent operation.
+
+func (c *Client) ReplyToCalendarEventWithBody(ctx context.Context, eventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewReplyToCalendarEventRequestWithBody(c.Server, eventId, contentType, body)
+	}, false, "ReplyToCalendarEvent", reqEditors...)
+}
+
+func (c *Client) ReplyToCalendarEvent(ctx context.Context, eventId int64, body ReplyToCalendarEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewReplyToCalendarEventRequest(c.Server, eventId, body)
+	}, false, "ReplyToCalendarEvent", reqEditors...)
 }
 
 // CreateHabitWithBody executes the CreateHabit operation.
@@ -8686,6 +8730,53 @@ func NewDeleteCalendarEventOccurrenceRequest(server string, eventId int64, occur
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewReplyToCalendarEventRequest calls the generic ReplyToCalendarEvent builder with application/json body
+func NewReplyToCalendarEventRequest(server string, eventId int64, body ReplyToCalendarEventJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplyToCalendarEventRequestWithBody(server, eventId, "application/json", bodyReader)
+}
+
+// NewReplyToCalendarEventRequestWithBody generates requests for ReplyToCalendarEvent with any type of body
+func NewReplyToCalendarEventRequestWithBody(server string, eventId int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "eventId", runtime.ParamLocationPath, eventId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/calendar/events/%s/outbound_replies.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -15910,6 +16001,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"UpdateJournalEntry":            {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteCalendarEvent":           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteCalendarEventOccurrence": {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"ReplyToCalendarEvent":          {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"CreateHabit":                   {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteHabit":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateHabit":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -16987,6 +17079,56 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	DeleteCalendarEventOccurrenceWithResponse(ctx context.Context, eventId int64, occurrence string, params *DeleteCalendarEventOccurrenceParams, reqEditors ...RequestEditorFn) (*DeleteCalendarEventOccurrenceResponse, error)
+
+	// ReplyToCalendarEventWithBodyWithResponse performs a POST /calendar/events/{eventId}/outbound_replies.json (the `ReplyToCalendarEvent` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Reply to an event on the person's calendar that they were invited to (RSVP). accepted,
+	// tentative and declined mail the organizer the answer; needs_action and delegated record
+	// the person's attendance without mailing anyone. A decline on a calendar nobody else is on
+	// deletes the event; on a shared one the decline is recorded and the event stays. 404 for an
+	// event not on the person's calendars, 422 for a status that is none of these or a sender
+	// address that is not the person's, 400 without calendar_event_outbound_reply. A scoped
+	// token needs send, as well as read.
+	//
+	// HEY answers a reply with a redirect and no body, 302 or 303: to the event,
+	// /calendar/events/{eventId}, or to the calendar, /calendar/events, when a decline deleted
+	// the event. HEY answers with other redirects when it recorded nothing: to the family
+	// reactivation page when the account's family organizer has to reactivate it. So this
+	// follows no redirect, and a 3xx is an error carrying its status; only a redirect to the
+	// event or the calendar is the reply. The Go, Rust, Kotlin and Swift conveniences read the
+	// Location and answer the reply or an error that says it was not made; TypeScript's error
+	// carries the Location for a redirect on the API's origin, which calendarEventReplied
+	// reads.
+	//
+	// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ReplyToCalendarEventWithBodyWithResponse(ctx context.Context, eventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyToCalendarEventResponse, error)
+
+	// ReplyToCalendarEventWithResponse performs a POST /calendar/events/{eventId}/outbound_replies.json (the `ReplyToCalendarEvent` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Reply to an event on the person's calendar that they were invited to (RSVP). accepted,
+	// tentative and declined mail the organizer the answer; needs_action and delegated record
+	// the person's attendance without mailing anyone. A decline on a calendar nobody else is on
+	// deletes the event; on a shared one the decline is recorded and the event stays. 404 for an
+	// event not on the person's calendars, 422 for a status that is none of these or a sender
+	// address that is not the person's, 400 without calendar_event_outbound_reply. A scoped
+	// token needs send, as well as read.
+	//
+	// HEY answers a reply with a redirect and no body, 302 or 303: to the event,
+	// /calendar/events/{eventId}, or to the calendar, /calendar/events, when a decline deleted
+	// the event. HEY answers with other redirects when it recorded nothing: to the family
+	// reactivation page when the account's family organizer has to reactivate it. So this
+	// follows no redirect, and a 3xx is an error carrying its status; only a redirect to the
+	// event or the calendar is the reply. The Go, Rust, Kotlin and Swift conveniences read the
+	// Location and answer the reply or an error that says it was not made; TypeScript's error
+	// carries the Location for a redirect on the API's origin, which calendarEventReplied
+	// reads.
+	//
+	// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+	ReplyToCalendarEventWithResponse(ctx context.Context, eventId int64, body ReplyToCalendarEventJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyToCalendarEventResponse, error)
 
 	// CreateHabitWithBodyWithResponse performs a POST /calendar/habits.json (the `CreateHabit` operationId) request,
 	// with any type of body and a specified content type.
@@ -21098,6 +21240,89 @@ func (r DeleteCalendarEventOccurrenceResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteCalendarEventOccurrenceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplyToCalendarEventResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequestErrorResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReplyToCalendarEventResponse) GetJSON400() *BadRequestErrorResponseContent {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReplyToCalendarEventResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReplyToCalendarEventResponse) GetJSON403() *ForbiddenErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReplyToCalendarEventResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ReplyToCalendarEventResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ReplyToCalendarEventResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReplyToCalendarEventResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplyToCalendarEventResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplyToCalendarEventResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplyToCalendarEventResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplyToCalendarEventResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32899,6 +33124,68 @@ func (c *ClientWithResponses) DeleteCalendarEventOccurrenceWithResponse(ctx cont
 	return ParseDeleteCalendarEventOccurrenceResponse(rsp)
 }
 
+// ReplyToCalendarEventWithBodyWithResponse performs a POST /calendar/events/{eventId}/outbound_replies.json (the `ReplyToCalendarEvent` operationId) request,
+// with any type of body and a specified content type.
+//
+// Reply to an event on the person's calendar that they were invited to (RSVP). accepted,
+// tentative and declined mail the organizer the answer; needs_action and delegated record
+// the person's attendance without mailing anyone. A decline on a calendar nobody else is on
+// deletes the event; on a shared one the decline is recorded and the event stays. 404 for an
+// event not on the person's calendars, 422 for a status that is none of these or a sender
+// address that is not the person's, 400 without calendar_event_outbound_reply. A scoped
+// token needs send, as well as read.
+//
+// HEY answers a reply with a redirect and no body, 302 or 303: to the event,
+// /calendar/events/{eventId}, or to the calendar, /calendar/events, when a decline deleted
+// the event. HEY answers with other redirects when it recorded nothing: to the family
+// reactivation page when the account's family organizer has to reactivate it. So this
+// follows no redirect, and a 3xx is an error carrying its status; only a redirect to the
+// event or the calendar is the reply. The Go, Rust, Kotlin and Swift conveniences read the
+// Location and answer the reply or an error that says it was not made; TypeScript's error
+// carries the Location for a redirect on the API's origin, which calendarEventReplied
+// reads.
+//
+// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ReplyToCalendarEventWithBodyWithResponse(ctx context.Context, eventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyToCalendarEventResponse, error) {
+	rsp, err := c.ReplyToCalendarEventWithBody(ctx, eventId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyToCalendarEventResponse(rsp)
+}
+
+// ReplyToCalendarEventWithResponse performs a POST /calendar/events/{eventId}/outbound_replies.json (the `ReplyToCalendarEvent` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Reply to an event on the person's calendar that they were invited to (RSVP). accepted,
+// tentative and declined mail the organizer the answer; needs_action and delegated record
+// the person's attendance without mailing anyone. A decline on a calendar nobody else is on
+// deletes the event; on a shared one the decline is recorded and the event stays. 404 for an
+// event not on the person's calendars, 422 for a status that is none of these or a sender
+// address that is not the person's, 400 without calendar_event_outbound_reply. A scoped
+// token needs send, as well as read.
+//
+// HEY answers a reply with a redirect and no body, 302 or 303: to the event,
+// /calendar/events/{eventId}, or to the calendar, /calendar/events, when a decline deleted
+// the event. HEY answers with other redirects when it recorded nothing: to the family
+// reactivation page when the account's family organizer has to reactivate it. So this
+// follows no redirect, and a 3xx is an error carrying its status; only a redirect to the
+// event or the calendar is the reply. The Go, Rust, Kotlin and Swift conveniences read the
+// Location and answer the reply or an error that says it was not made; TypeScript's error
+// carries the Location for a redirect on the API's origin, which calendarEventReplied
+// reads.
+//
+// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+func (c *ClientWithResponses) ReplyToCalendarEventWithResponse(ctx context.Context, eventId int64, body ReplyToCalendarEventJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyToCalendarEventResponse, error) {
+	rsp, err := c.ReplyToCalendarEvent(ctx, eventId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyToCalendarEventResponse(rsp)
+}
+
 // CreateHabitWithBodyWithResponse performs a POST /calendar/habits.json (the `CreateHabit` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -38285,6 +38572,94 @@ func ParseDeleteCalendarEventOccurrenceResponse(rsp *http.Response) (*DeleteCale
 				return nil, err
 			}
 			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseReplyToCalendarEventResponse parses an HTTP response from a ReplyToCalendarEventWithResponse call
+func ParseReplyToCalendarEventResponse(rsp *http.Response) (*ReplyToCalendarEventResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &ReplyToCalendarEventResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplyToCalendarEventResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*ReplyToCalendarEventResponse, error) {
+		switch {
+		case rsp.StatusCode == 200:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+			var dest BadRequestErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON400 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest ForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent

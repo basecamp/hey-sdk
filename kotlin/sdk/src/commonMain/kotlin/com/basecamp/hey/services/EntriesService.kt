@@ -198,4 +198,5 @@ internal fun redirectsToWorldPost(response: Response): Boolean {
  */
 private fun isPostToken(token: String): Boolean = token.isNotEmpty() && token.all { it in '0'..'9' || it in 'a'..'f' }
 
-private val ENTRY_LOCATION_BASE = Url("https://hey.invalid/")
+/** The base a `Location`, often a path rather than a whole URL, is read against: only its path and query are looked at. */
+internal val ENTRY_LOCATION_BASE = Url("https://hey.invalid/")

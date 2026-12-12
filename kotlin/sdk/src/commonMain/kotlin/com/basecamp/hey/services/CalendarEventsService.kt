@@ -5,11 +5,16 @@ import com.basecamp.hey.HeyException
 import com.basecamp.hey.Method
 import com.basecamp.hey.OperationInfo
 import com.basecamp.hey.Response
+import com.basecamp.hey.generated.Routes
+import com.basecamp.hey.generated.models.CalendarEventReply
 import com.basecamp.hey.generated.models.Recording
+import com.basecamp.hey.generated.models.ReplyToCalendarEventRequestContent
 import com.basecamp.hey.generated.services.DeleteCalendarEventOccurrenceOptions
 import com.basecamp.hey.FormSuccess
 import com.basecamp.hey.submitForm
 import com.basecamp.hey.heyJson
+import com.basecamp.hey.json
+import com.basecamp.hey.resolveReference
 import com.basecamp.hey.writeInfo
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -470,6 +475,72 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
             DeleteCalendarEventOccurrenceOptions(applyToFuture = scope == OccurrenceScope.THIS_AND_FOLLOWING),
         )
     }
+
+    /**
+     * Replies to an event on the person's calendar that they were invited to (RSVP), from
+     * `reply.senderEmailAddress`, one of the person's own addresses. `accepted`, `tentative`
+     * and `declined` mail the organizer; `needs_action` and `delegated` record the attendance
+     * alone. A decline on a calendar nobody else is on deletes the event, and the answer, true
+     * then, says so.
+     *
+     * HEY answers a reply with a redirect to the event, `/calendar/events/{id}`, or to the
+     * calendar, `/calendar/events`, when a decline deleted it, which this takes as the answer
+     * rather than follow ([calendarEventReplied]). Any other redirect is HEY recording nothing,
+     * a [HeyException.Api] whose `httpStatus` is the redirect's: one to the family reactivation
+     * page when the account's family organizer has to reactivate it. A token scoped short of
+     * send and read is refused with [HeyException.Forbidden]. The reply mails the organizer, so
+     * it is never sent twice.
+     *
+     * The generated [GeneratedCalendarEventsService.reply] follows no redirect, so every answer
+     * HEY gives it is an error carrying the 3xx, a reply's included.
+     */
+    suspend fun replyToCalendarEvent(eventId: Long, reply: CalendarEventReply): Boolean {
+        val operation = client.operation(Routes.REPLY_TO_CALENDAR_EVENT, listOf(eventId))
+        operation.resourceId(eventId)
+        operation.json(ReplyToCalendarEventRequestContent(calendarEventOutboundReply = reply))
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        return client.asOperation(operation.info) {
+            val response = client.execute(operation)
+            redirectLocation(response)?.let { calendarEventReplied(it, eventId) }
+                ?: throw replyRedirected(response)
+        }
+    }
+}
+
+/**
+ * The reply a calendar event's RSVP redirect names, for a caller holding that `Location` and
+ * the event [eventId] the reply went to: the event, `/calendar/events/{eventId}`, is the reply
+ * (false), and the calendar, `/calendar/events`, is the reply having deleted the event (true,
+ * a decline on a calendar nobody else is on). Anything else answers null, which is no reply.
+ */
+fun calendarEventReplied(location: String, eventId: Long): Boolean? {
+    val target = resolveReference(ENTRY_LOCATION_BASE, location) ?: return null
+    val segments = target.encodedPath.trim('/').split('/')
+    return when {
+        segments == listOf("calendar", "events") -> true
+        segments.size == 3 && segments[0] == "calendar" && segments[1] == "events" && segments[2].toLongOrNull() == eventId -> false
+        else -> null
+    }
+}
+
+/**
+ * The error for a redirect HEY answered an RSVP with in place of making it. The redirect's own
+ * status is the error's, and the `Location` is not quoted.
+ */
+private fun replyRedirected(response: Response): HeyException {
+    val segments = redirectLocation(response)
+        ?.let { resolveReference(ENTRY_LOCATION_BASE, it) }
+        ?.encodedPath?.trim('/')?.split('/')
+        .orEmpty()
+    val family = segments.size == 4 && segments[0] == "accounts" && segments[2] == "family_reactivations" && segments[3] == "new"
+    val message = if (family) {
+        "the account is inactive until its family organizer reactivates it, so no reply was sent"
+    } else {
+        "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"
+    }
+    return HeyException.Api(message, httpStatus = response.status, retryable = false, requestId = response.header("X-Request-Id"))
 }
 
 internal fun updateFields(update: CalendarEventUpdate): List<Pair<String, String>> {

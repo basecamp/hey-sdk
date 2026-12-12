@@ -4183,6 +4183,34 @@ pub static RENAME_TOPIC: Route = Route {
     },
 };
 
+pub static REPLY_TO_CALENDAR_EVENT: Route = Route {
+    id: "ReplyToCalendarEvent",
+    service: "CalendarEvents",
+    method: Method::POST,
+    path: "/calendar/events/{eventId}/outbound_replies.json",
+    pattern: "/calendar/events/{eventId}/outbound_replies",
+    resource: "Calendar Events",
+    resource_type: "calendar_event",
+    params: &[RouteParam {
+        name: "eventId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static REPOSITION_WORKFLOW_STAGING: Route = Route {
     id: "RepositionWorkflowStaging",
     service: "Workflows",
@@ -5591,6 +5619,7 @@ pub static ROUTES: &[&Route] = &[
     &PUNT_CLEARANCES,
     &REMOVE_POSTINGS_FROM_BOX_GROUP,
     &RENAME_TOPIC,
+    &REPLY_TO_CALENDAR_EVENT,
     &REPOSITION_WORKFLOW_STAGING,
     &RESTORE_ENTRY,
     &RESTORE_TOPIC,

@@ -78,7 +78,7 @@ pub use calendar_changes::{
 pub use calendar_events::{
     CalendarEventUpdate, Countdown, CountdownUnit, CreateCalendarEventParams, EventContent,
     OccurrenceId, OccurrenceScope, Repeat, RepeatFrequency, RepeatUntil, UpdateCalendarEventParams,
-    UpdateOccurrenceParams,
+    UpdateOccurrenceParams, calendar_event_replied,
 };
 pub use calendar_todos::TodoChanges;
 pub use calendars::{CalendarList, ListedCalendar};

@@ -655,3 +655,61 @@ private func addTimeZones(_ fields: inout [(String, String)], _ start: String, _
 private func addReminders(_ fields: inout [(String, String)], _ name: String, _ reminders: [Duration]) {
     for reminder in reminders { fields.append((name, String(reminder.components.seconds))) }
 }
+
+/// Replying to an event invitation, whose redirect says whether HEY recorded the reply.
+extension CalendarEventsService {
+    /// Answers an event on the person's calendar that they were invited to (RSVP), from
+    /// `reply.senderEmailAddress`, one of the person's own addresses. `accepted`, `tentative` and
+    /// `declined` mail the organizer; `needs_action` and `delegated` record the attendance alone. A
+    /// decline on a calendar nobody else is on deletes the event, and the answer, `true` then, says
+    /// so.
+    ///
+    /// HEY answers a reply with a redirect to the event, `/calendar/events/{id}`, or to the calendar,
+    /// `/calendar/events`, when a decline deleted it, which this takes as the answer rather than
+    /// follow (`calendarEventReplied(_:eventId:)`). The reply mails the organizer, so it is never sent
+    /// twice. The generated `reply(eventId:body:)` follows no redirect, so every answer HEY gives it
+    /// is an error carrying the 3xx, a reply's included.
+    ///
+    /// - Throws: `HeyError.api` whose `httpStatus` is the redirect's for any other redirect, HEY
+    ///   recording nothing: one to the family reactivation page when the account's family organizer
+    ///   has to reactivate it. `HeyError.forbidden` for a token scoped short of send and read.
+    @discardableResult
+    public func replyToCalendarEvent(eventId: Int, reply: CalendarEventReply) async throws -> Bool {
+        var operation = try client.operation(Routes.replyToCalendarEvent, [eventId])
+        operation.resourceId(eventId)
+        try operation.json(ReplyToCalendarEventRequestContent(calendarEventOutboundReply: reply))
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        return try await client.asOperation(operation.info) {
+            let response = try await client.execute(operation)
+            if let location = redirectLocation(response), let deleted = calendarEventReplied(location, eventId: eventId) {
+                return deleted
+            }
+            throw replyRedirected(response)
+        }
+    }
+}
+
+/// The reply a calendar event's RSVP redirect names, for a caller holding that `Location` and the
+/// event `eventId` the reply went to: the event, `/calendar/events/{eventId}`, is the reply
+/// (`false`), and the calendar, `/calendar/events`, is the reply having deleted the event (`true`,
+/// a decline on a calendar nobody else is on). Anything else answers nil, no reply.
+public func calendarEventReplied(_ location: String, eventId: Int) -> Bool? {
+    guard let components = locationComponents(location) else { return nil }
+    let segments = pathSegments(components)
+    if segments == ["calendar", "events"] { return true }
+    if segments.count == 3, segments[0] == "calendar", segments[1] == "events", Int(segments[2]) == eventId { return false }
+    return nil
+}
+
+/// The error for a redirect HEY answered an RSVP with in place of making it. The redirect's own
+/// status is the error's, and the `Location` is not quoted.
+private func replyRedirected(_ response: Response) -> HeyError {
+    let segments = redirectLocation(response).flatMap(locationComponents).map(pathSegments) ?? []
+    let family = segments.count == 4 && segments[0] == "accounts" && segments[2] == "family_reactivations" && segments[3] == "new"
+    let message = family
+        ? "the account is inactive until its family organizer reactivates it, so no reply was sent"
+        : "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"
+    return .api(message: message, httpStatus: response.status, retryable: false, detail: ErrorDetail(requestId: response.header("X-Request-Id")))
+}
