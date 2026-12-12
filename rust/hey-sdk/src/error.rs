@@ -89,6 +89,12 @@ pub enum ErrorCode {
     CircuitOpen,
     /// The scope already has as many calls in flight as its bulkhead allows.
     BulkheadFull,
+    // Last, so no variant before it changes its discriminant.
+    /// HEY wants the person's password again before this: a 403 whose body is
+    /// `{"error": "sudo_required"}`. Enter sudo with `identity().create_sudo_session` and make
+    /// the call again. Every other 403 is [`ErrorCode::Forbidden`]; both leave with
+    /// [`EXIT_FORBIDDEN`].
+    SudoRequired,
 }
 
 impl ErrorCode {
@@ -99,6 +105,7 @@ impl ErrorCode {
             ErrorCode::NotFound => "not_found",
             ErrorCode::Auth => "auth_required",
             ErrorCode::Forbidden => "forbidden",
+            ErrorCode::SudoRequired => "sudo_required",
             ErrorCode::RateLimit => "rate_limit",
             ErrorCode::Network => "network",
             ErrorCode::Api => "api_error",
@@ -119,7 +126,7 @@ impl ErrorCode {
             ErrorCode::Usage => EXIT_USAGE,
             ErrorCode::NotFound => EXIT_NOT_FOUND,
             ErrorCode::Auth => EXIT_AUTH,
-            ErrorCode::Forbidden => EXIT_FORBIDDEN,
+            ErrorCode::Forbidden | ErrorCode::SudoRequired => EXIT_FORBIDDEN,
             ErrorCode::RateLimit => EXIT_RATE_LIMIT,
             ErrorCode::Network => EXIT_NETWORK,
             ErrorCode::Validation | ErrorCode::Conflict => EXIT_VALIDATION,
@@ -359,6 +366,9 @@ impl Error {
     ) -> Error {
         let error = match status.as_u16() {
             401 => Error::auth("authentication required"),
+            403 if asks_for_sudo(body) => {
+                Error::new(ErrorCode::SudoRequired, "sudo required").with_status(403)
+            }
             403 if method != Method::GET => Error::forbidden_scope(),
             403 => Error::forbidden("access denied"),
             404 => Error::new(ErrorCode::NotFound, "resource not found").with_status(404),
@@ -690,6 +700,20 @@ fn seconds_until(until: jiff::Timestamp, now: jiff::Timestamp) -> Option<u64> {
     let whole = left.as_secs();
     let started = left > jiff::SignedDuration::from_secs(whole);
     u64::try_from(if started { whole + 1 } else { whole }).ok()
+}
+
+/// Whether a 403's body is HEY's `{"error": "sudo_required"}`: the session is out of sudo,
+/// rather than the person not being allowed. Only a JSON object's `error` member names it.
+fn asks_for_sudo(body: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(body)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("error")
+                .and_then(serde_json::Value::as_str)
+                .map(|error| error == "sudo_required")
+        })
+        .unwrap_or(false)
 }
 
 /// What a refusal in RFC 6749's shape (§5.2), as HEY's token endpoint sends it, says: its

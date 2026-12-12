@@ -41,6 +41,34 @@ final class ErrorMappingTests: XCTestCase {
         XCTAssertEqual(HeyError.ambiguous(resource: "box", matches: [], hint: nil).exitCode, 8)
     }
 
+    func testARefusalForWantOfSudoIsAForbiddenWithACodeOfItsOwn() throws {
+        for method in [HTTPMethod.get, .post] {
+            let sudo = map(403, #"{"error":"sudo_required","sudo_url":"https://app.hey.com/sessions/sudo/new"}"#, method: method)
+            guard case .forbidden = sudo else { return XCTFail("a switch that treats every refusal alike still matches it: \(sudo)") }
+            XCTAssertTrue(sudo.isSudoRequired, "\(method)")
+            XCTAssertEqual(sudo.code, HeyError.codeSudoRequired)
+            XCTAssertEqual(sudo.code, "sudo_required", "the code every HEY SDK reports")
+            XCTAssertEqual(sudo.exitCode, 4)
+            XCTAssertEqual(sudo.httpStatus, 403)
+            XCTAssertFalse(sudo.isRetryable)
+            XCTAssertEqual(sudo.message, "sudo required")
+            XCTAssertEqual(sudo.hint, "sudo_required")
+            XCTAssertTrue(try XCTUnwrap(sudo.bodyText).contains("sudo_url"), "the body is kept for a caller that wants sudo_url")
+            let described = map(403, #"{"error":"sudo_required","error_description":"Re-enter your password."}"#, method: method)
+            XCTAssertEqual(described.code, HeyError.codeSudoRequired)
+            XCTAssertEqual(described.message, "sudo required: Re-enter your password.", "HEY's description reaches the message")
+        }
+        let owner = map(403, #"{"error":"Forbidden"}"#)
+        XCTAssertEqual(owner.code, HeyError.codeForbidden, "any other refusal keeps forbidden")
+        XCTAssertFalse(owner.isSudoRequired)
+        XCTAssertEqual(map(403).code, HeyError.codeForbidden, "a bare 403 is not one")
+        XCTAssertEqual(map(403, #"{"message":"sudo_required"}"#).code, HeyError.codeForbidden, "only HEY's error member names it")
+        XCTAssertEqual(map(403, #"["sudo_required"]"#).code, HeyError.codeForbidden, "only an object's error member names it")
+        XCTAssertEqual(map(422, #"{"error":"sudo_required"}"#).code, HeyError.codeValidation, "only a 403 is one")
+        XCTAssertFalse(map(422, #"{"error":"sudo_required"}"#).isSudoRequired)
+        XCTAssertEqual(HeyError.exitCode(for: HeyError.codeSudoRequired), 4)
+    }
+
     func testTheRequestIdAndTheBodyAreKept() {
         let error = map(404, #"{"error":"Not found"}"#, [("X-Request-Id", "req-123")])
         XCTAssertEqual(error.requestId, "req-123")

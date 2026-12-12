@@ -201,12 +201,74 @@
       {
         "type": "requestCount",
         "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "sudo_required"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 403
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
       }
     ],
     "tags": [
       "accounts",
       "billing",
       "sudo"
+    ]
+  },
+  {
+    "name": "CreateAccountCancellation out of sudo is sudo_required and carries HEY's description",
+    "description": "A write refused for want of sudo is sudo_required, not a forbidden blaming the token's scope, and an error_description HEY sends with it reaches the message.",
+    "operation": "CreateAccountCancellation",
+    "method": "POST",
+    "path": "/accounts/{accountId}/cancellation.json",
+    "pathParams": {
+      "accountId": 7
+    },
+    "mockResponses": [
+      {
+        "status": 403,
+        "body": {
+          "error": "sudo_required",
+          "error_description": "Re-enter your password to continue."
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "sudo_required"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 403
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorMessageContains",
+        "expected": "Re-enter your password to continue."
+      }
+    ],
+    "tags": [
+      "accounts",
+      "sudo",
+      "errors"
     ]
   },
   {

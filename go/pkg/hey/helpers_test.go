@@ -1,7 +1,10 @@
 package hey
 
 import (
+	"errors"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -117,5 +120,44 @@ func TestCheckResponseEmptyOn(t *testing.T) {
 
 	if err := checkResponseEmptyOn(nil, []int{404}); err != nil {
 		t.Fatalf("expected nil for nil response, got %v", err)
+	}
+}
+
+// A 403 is a want of sudo only when its body is a JSON object whose error is sudo_required;
+// any other 403 stays a plain refusal, and no other status is one.
+func TestCheckResponse_SudoRequired(t *testing.T) {
+	cases := []struct {
+		status   int
+		body     string
+		wantCode string
+		wantMsg  string
+	}{
+		{403, `{"error":"sudo_required","sudo_url":"https://app.hey.com/sessions/sudo/new"}`, CodeSudoRequired, "HEY needs your password for this"},
+		{403, `{"error":"sudo_required","error_description":"Re-enter your password."}`, CodeSudoRequired, "Re-enter your password."},
+		{403, `{"error":"Forbidden"}`, CodeForbidden, ""},
+		{403, ``, CodeForbidden, ""},
+		{403, `{"message":"sudo_required"}`, CodeForbidden, ""},
+		{403, `["sudo_required"]`, CodeForbidden, ""},
+		{422, `{"error":"sudo_required"}`, CodeValidation, ""},
+	}
+	for _, tc := range cases {
+		resp := &http.Response{
+			StatusCode: tc.status,
+			Header:     http.Header{"Content-Type": {"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(tc.body)),
+		}
+		var e *Error
+		if !errors.As(CheckResponse(resp), &e) {
+			t.Fatalf("%d %s: not an *Error", tc.status, tc.body)
+		}
+		if e.Code != tc.wantCode || e.HTTPStatus != tc.status || e.Retryable {
+			t.Errorf("%d %s: code %q status %d retryable %v, want %q %d false", tc.status, tc.body, e.Code, e.HTTPStatus, e.Retryable, tc.wantCode, tc.status)
+		}
+		if tc.wantMsg != "" && e.Message != tc.wantMsg {
+			t.Errorf("%d %s: message %q, want %q", tc.status, tc.body, e.Message, tc.wantMsg)
+		}
+		if tc.wantCode == CodeSudoRequired && e.ExitCode() != ExitForbidden {
+			t.Errorf("%s: exit code %d, want %d", tc.body, e.ExitCode(), ExitForbidden)
+		}
 	}
 }

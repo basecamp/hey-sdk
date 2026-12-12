@@ -228,7 +228,8 @@ class ErrorMappingTest {
             val sudo = map(403, """{"error":"sudo_required","sudo_url":"https://app.hey.com/sessions/sudo/new"}""", method)
             assertIs<HeyException.SudoRequired>(sudo, "$method")
             assertIs<HeyException.Forbidden>(sudo, "a caller treating every refusal alike still catches it")
-            assertEquals(HeyException.CODE_FORBIDDEN, sudo.code)
+            assertEquals(HeyException.CODE_SUDO_REQUIRED, sudo.code)
+            assertEquals("sudo_required", sudo.code, "the code every HEY SDK reports")
             assertEquals(4, sudo.exitCode)
             assertEquals(403, sudo.httpStatus)
             assertEquals(false, sudo.retryable)
@@ -242,6 +243,7 @@ class ErrorMappingTest {
         }
         val owner = map(403, """{"error":"Forbidden"}""")
         assertIs<HeyException.Forbidden>(owner)
+        assertEquals(HeyException.CODE_FORBIDDEN, owner.code, "any other refusal keeps forbidden")
         assertEquals(false, owner is HeyException.SudoRequired, "any other refusal is not one")
         val bare = map(403)
         assertIs<HeyException.Forbidden>(bare)

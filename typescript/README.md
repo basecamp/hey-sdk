@@ -154,6 +154,9 @@ await auth.revokeToken({ body: { client_id, token: tokens!.access_token } });
 `HeyError` has `code`, `httpStatus`, `retryable`, `requestId`, `hint` and `cause`, and on a
 422 `fieldErrors`: each reason HEY gave, in order, with the `message` and the `field` when HEY
 named one.
+A 403 whose body is HEY's `{"error": "sudo_required"}` has the code `sudo_required` rather
+than `forbidden`: HEY wants the person's password again, so enter sudo with `createSudoSession`
+and make the call again.
 Error messages are bounded and HTML error pages are not echoed. `retryable` describes
 the error, not permission to replay a mutation. Only model-declared safe operations
 retry 429/503 with Retry-After/exponential delay. Explicit `natural: false` overrides
