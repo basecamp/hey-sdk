@@ -206,14 +206,16 @@ internal class WinHttpWebSocket(
 
             val data = if (buffer.get().isEmpty()) null else buffer.addressOf(0)
 
-            if (WinHttpWebSocketSend(
-                    hWebSocket,
-                    type,
-                    data,
-                    buffer.get().size.convert()
-                ) != 0u
-            ) {
-                throw getWinHttpException("Unable to send data to WebSocket")
+            // WinHttpWebSocketSend and WinHttpWebSocketShutdown return their error rather than set
+            // the thread's last one, which Ktor's engine read instead (VENDORED.md).
+            val error = WinHttpWebSocketSend(
+                hWebSocket,
+                type,
+                data,
+                buffer.get().size.convert()
+            )
+            if (error != 0u) {
+                throw getWinHttpException("Unable to send data to WebSocket", error)
             }
         }
     }
@@ -222,14 +224,14 @@ internal class WinHttpWebSocket(
         val reasonBytes = reason.ifEmpty { null }?.toByteArray()
         val buffer = reasonBytes?.pin()
         try {
-            if (WinHttpWebSocketShutdown(
-                    hWebSocket,
-                    code.convert(),
-                    buffer?.addressOf(0),
-                    reasonBytes?.size?.convert() ?: 0u
-                ) != 0u
-            ) {
-                throw getWinHttpException("Unable to close WebSocket")
+            val error = WinHttpWebSocketShutdown(
+                hWebSocket,
+                code.convert(),
+                buffer?.addressOf(0),
+                reasonBytes?.size?.convert() ?: 0u
+            )
+            if (error != 0u) {
+                throw getWinHttpException("Unable to close WebSocket", error)
             }
         } finally {
             buffer?.unpin()

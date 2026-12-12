@@ -26,6 +26,13 @@ Changed from Ktor's:
 - only a 101 response completes a WebSocket upgrade; every refusal keeps its HTTP status and
   headers, so a WebSocket transport built on it can ask for a token refresh or honor
   `Retry-After`.
+- each request's handle takes that request's timeouts, where Ktor's set them once, on the
+  session, from whichever request came first: a client's storage upload asks for no socket
+  timeout and its API requests for the client's, and both go through one session; an infinite
+  timeout reaches WinHttp as -1 by saying so rather than by `Long.MAX_VALUE.toInt()` wrapping;
+- `DATA_AVAILABLE`'s byte count is read as the `DWORD` WinHttp hands it, not eight bytes;
+- a WebSocket send or shutdown that fails reports the error its WinHttp call returned, not the
+  thread's last error, which those calls do not set.
 
 The continuation and handle changes prevent crashes. Every operation registers its handlers in one map, keyed by status alone, so
 a request's or a WebSocket send's own handler and the shared `RequestError` one can both fire for
@@ -48,6 +55,14 @@ non-101 responses through the HTTP path keeps the original refusal and its heade
 `HeyClient` uses this engine on Windows for every request, and `HeyEngine.factory` hands it to an
 app's own Ktor clients, its WebSocket ones among them. Drop the copy, and go back to Ktor's engine,
 once a Ktor release resumes each operation once in `WinHttpRequest` and `WinHttpWebSocket`, keeps
-each handle's context until its `HANDLE_CLOSING`, returns refused upgrades as HTTP responses, and
-sets a WebSocket's keepalive interval or lets a caller set it; Ktor's own engine keeps WinHttp's
-30 s.
+each handle's context until its `HANDLE_CLOSING`, returns refused upgrades as HTTP responses,
+sets a WebSocket's keepalive interval or lets a caller set it (Ktor's own engine keeps WinHttp's
+30 s), and sets each request's timeouts on its own handle, since the client's storage upload
+depends on its own. The last two changes in the list are corrections of what a failure reads
+and what memory a read touches; neither changes what a caller sees, so they don't hold the copy
+back on their own.
+
+Left as Ktor has it: WinHttp answers a peer's pings and sends the keepalive itself, and hands
+neither pings nor pongs to the engine, so a `Frame.Ping` or `Frame.Pong` sent on the socket goes
+out as a binary message, and a Ktor `pingInterval` times a healthy connection out. A WebSocket
+client on this engine leaves `pingInterval` unset and relies on the keepalive above.

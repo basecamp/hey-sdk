@@ -5,6 +5,8 @@
 package com.basecamp.hey.winhttp.internal
 
 import com.basecamp.hey.winhttp.*
+import io.ktor.client.plugins.HttpTimeoutCapability
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.websocket.WEBSOCKETS_KEY
 import io.ktor.client.request.*
 import io.ktor.http.*
@@ -56,6 +58,7 @@ internal class WinHttpRequest(
 
         hRequest = connect.openRequest(data.method, data.url, httpVersion)
             ?: throw getWinHttpException("Unable to open request")
+        setTimeouts(data)
         requestContext = WinHttpHandleContext(connect)
         setContext()
 
@@ -181,7 +184,8 @@ internal class WinHttpRequest(
     suspend fun queryDataAvailable(): Int {
         return closeableCoroutine(connect, ERROR_FAILED_TO_QUERY_DATA) { continuation ->
             connect.on(WinHttpCallbackStatus.DataAvailable) { statusInfo, _ ->
-                val dataSize = statusInfo!!.reinterpret<ULongVar>().pointed.value
+                // WinHTTP hands DATA_AVAILABLE a DWORD; Ktor's read eight bytes of it (VENDORED.md).
+                val dataSize = statusInfo!!.reinterpret<DWORDVar>().pointed.value
                 continuation.resumeOnce(dataSize.convert())
             }
 
@@ -246,6 +250,30 @@ internal class WinHttpRequest(
     private fun keepAlive(hWebsocket: COpaquePointer) = memScoped {
         val interval = alloc<UIntVar> { value = WEB_SOCKET_KEEPALIVE_MS }
         WinHttpSetOption(hWebsocket, WINHTTP_OPTION_WEB_SOCKET_KEEPALIVE_INTERVAL, interval.ptr, UINT_SIZE)
+    }
+
+    // Ktor's engine set the timeouts once, on the session, from whichever request came first, so a
+    // later request asking for others went with the first one's (VENDORED.md). Each request's
+    // handle takes its own here: WinHTTP takes them on a request handle as on a session's.
+    private fun setTimeouts(data: HttpRequestData) {
+        val resolveTimeout = 10_000
+        var connectTimeout = 60_000
+        var sendTimeout = 30_000
+        var receiveTimeout = 30_000
+
+        data.getCapabilityOrNull(HttpTimeoutCapability)?.let { timeoutExtension ->
+            timeoutExtension.connectTimeoutMillis?.let { value ->
+                connectTimeout = winHttpTimeout(value)
+            }
+            timeoutExtension.socketTimeoutMillis?.let { value ->
+                sendTimeout = winHttpTimeout(value)
+                receiveTimeout = winHttpTimeout(value)
+            }
+        }
+
+        if (WinHttpSetTimeouts(hRequest, resolveTimeout, connectTimeout, sendTimeout, receiveTimeout) == 0) {
+            throw getWinHttpException("Unable to set request timeouts")
+        }
     }
 
     /**
@@ -424,3 +452,9 @@ internal class WinHttpRequest(
         private const val ERROR_FAILED_TO_READ_RESPONSE = "Failed to read response data"
     }
 }
+
+// HttpTimeoutConfig.INFINITE_TIMEOUT_MS is Long.MAX_VALUE, which reached WinHTTP as -1 in Ktor's
+// engine only because toInt() wraps it. WinHTTP reads -1 as no limit; say so, and hold any other
+// value to an Int rather than wrap it.
+private fun winHttpTimeout(millis: Long): Int =
+    if (millis == HttpTimeoutConfig.INFINITE_TIMEOUT_MS) -1 else millis.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
