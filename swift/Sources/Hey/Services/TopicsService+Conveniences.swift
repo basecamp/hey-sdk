@@ -50,8 +50,9 @@ extension TopicsService {
     /// than follow it, and reads the entry with ``undoneEntryId(_:)``. The entry is nil when the
     /// redirect names none. It is never sent twice.
     ///
-    /// The generated ``undoSend(topicId:)`` sends the same request and follows the redirect, which
-    /// says the undo went through and not which entry it was.
+    /// The generated ``undoSend(topicId:)`` sends the same request, and answers HEY's 303 as an API error
+    /// whose status is 303, since no write's redirect is followed: that says the undo went through
+    /// and not which entry it was.
     ///
     /// - Throws: ``HeyError/api(message:httpStatus:retryable:detail:)`` with `httpStatus` 400 once
     ///   the delay has run out and the message has gone, or when nothing was held; nothing was

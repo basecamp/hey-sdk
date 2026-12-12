@@ -6493,7 +6493,8 @@ export class GeneratedOperations {
   /** Trash a topic.
    *
    * A shared topic redirects to the removal confirmation page unless confirm_destroy is set,
-   * so always pass it when trashing something that might be shared. */
+   * so always pass it when trashing something that might be shared. No SDK follows that
+   * redirect: it arrives as an API error carrying its status, and the topic is not trashed. */
   trashTopic(input: OperationInput<"TrashTopic">, options?: RequestOptions): Promise<OperationResponse<"TrashTopic">> {
     return this.transport.execute("TrashTopic", input, options);
   }
@@ -6509,11 +6510,10 @@ export class GeneratedOperations {
    *
    * HEY answers a success with a redirect and no body, 303 to the draft: /messages/{entryId}/edit
    * for a new message, /topics/{topicId}?expanded_draft={entryId} for a reply. That Location
-   * is the only place HEY names the entry it called back. A generated client follows the
-   * redirect and reads the draft or its thread, which says the undo went through and not
-   * which entry it was; the Go, Rust, Kotlin and Swift conveniences send it without
-   * following and answer the entry. TypeScript's client follows no redirect: there the 303
-   * arrives as an error whose status is 303, and that status is the undo having gone through.
+   * is the only place HEY names the entry it called back. No SDK follows a write's redirect,
+   * so the generated method answers the 303 as an API error whose status is 303, and that
+   * status is the undo having gone through; the Go, Rust, Kotlin and Swift conveniences read
+   * its Location and answer the entry.
    * With nothing left to call back (the delay ran out and the message went, or none was held)
    * HEY answers 400 and changes nothing. A scoped token needs write.
    *

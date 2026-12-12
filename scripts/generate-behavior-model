@@ -2,7 +2,8 @@
 # generate-behavior-model — Extract operation semantics from Smithy AST
 #
 # Reads: spec/build/smithy/source/model/model.json (produced by smithy build)
-# Writes: behavior-model.json
+# Writes: behavior-model.json (operation semantics, then the redaction rules and the
+#         sensitive types the spec declares)
 set -euo pipefail
 
 SPEC_DIR="spec"
@@ -92,8 +93,50 @@ def condition:
         else {} end)
       )
     }) | from_entries
+  ),
+  # Sensitive members (@heySensitive), by the structure that holds them: each with its
+  # category, whether logging redacts it (the trait says true when it says nothing), and
+  # whether it is a bearer value every SDK renders as [REDACTED]. The same form as
+  # fizzy-sdk, which declares its sensitive members the same way.
+  "redaction": (
+    [.shapes | to_entries[]
+      | select(.value.type == "structure" and .value.members != null)
+      | .key as $struct
+      | [.value.members | to_entries[]
+          | select(.value.traits["hey.traits#heySensitive"] != null)
+          | .value.traits["hey.traits#heySensitive"] as $s
+          | {
+              path: ("$." + .key),
+              category: $s.category,
+              redact: ($s.redact // true),
+              bearer: ($s.bearer // false)
+            }]
+      | select(length > 0)
+      | { key: ($struct | split("#")[1]), value: . }
+    ] | from_entries
+  ),
+  # Shapes carrying Smithy own @sensitive trait. None today: HEY marks members instead.
+  "sensitiveTypes": (
+    [.shapes | to_entries[] | select(.value.traits["smithy.api#sensitive"] != null) | .key | split("#")[1]] | sort
   )
 }' "$AST_FILE")
+
+# Every sensitive member openapi.json carries is one the model carries, and the other way
+# round, with the same category and flags: the SDK generators read x-hey-sensitive, and the
+# model's consumers read redaction, so the two must not tell different stories. Compared
+# as sets of (member, category, redact, bearer): openapi.json names the structures as
+# request and response bodies, not as the Smithy shapes the model keys on.
+if [[ -f openapi.json ]]; then
+    FROM_OPENAPI=$(jq -c '[.components.schemas[] | (.properties // {}) | to_entries[]
+        | select(.value["x-hey-sensitive"] != null) | .value["x-hey-sensitive"] as $s
+        | [.key, $s.category, ($s.redact // true), ($s.bearer // false)]] | unique' openapi.json)
+    FROM_MODEL=$(jq -c '[.redaction[][] | [(.path | ltrimstr("$.")), .category, .redact, .bearer]] | unique' <<<"$GENERATED")
+    if [[ "$FROM_OPENAPI" != "$FROM_MODEL" ]]; then
+        echo "ERROR: the behavior model's redaction and openapi.json's x-hey-sensitive disagree."
+        diff <(jq '.[]' -c <<<"$FROM_OPENAPI") <(jq '.[]' -c <<<"$FROM_MODEL") || true
+        exit 1
+    fi
+fi
 
 if $CHECK_MODE; then
     if [[ ! -f "$OUTPUT_FILE" ]]; then

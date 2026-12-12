@@ -68,8 +68,9 @@ impl Topics<'_> {
     /// [`crate::ErrorCode::Api`] error whose `http_status` is 400, and nothing was changed.
     /// It is never sent twice.
     ///
-    /// The generated [`Topics::undo_send`] sends the same request and follows the redirect,
-    /// which says the undo went through and not which entry it was.
+    /// The generated [`Topics::undo_send`] sends the same request, and answers HEY's 303 as an API error
+    /// whose status is 303, since no write's redirect is followed: that says the undo went through
+    /// and not which entry it was.
     pub async fn undo_topic_send(&self, topic_id: i64) -> Result<Option<i64>, Error> {
         let mut operation = self
             .client()

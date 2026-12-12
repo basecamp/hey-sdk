@@ -1128,6 +1128,23 @@ type CreateSudoSessionRequestContent struct {
 	Password string `json:"password"`
 }
 
+// Format renders every bearer member of CreateSudoSessionRequestContent as [REDACTED].
+func (v CreateSudoSessionRequestContent) Format(f fmt.State, verb rune) {
+	type plain CreateSudoSessionRequestContent
+	formatRedacted(f, verb, "generated.plain", "generated.CreateSudoSessionRequestContent", plain(v.redacted()))
+}
+
+// LogValue renders every bearer member of CreateSudoSessionRequestContent as [REDACTED] in slog.
+func (v CreateSudoSessionRequestContent) LogValue() slog.Value {
+	type plain CreateSudoSessionRequestContent
+	return slog.AnyValue(plain(v.redacted()))
+}
+
+func (v CreateSudoSessionRequestContent) redacted() CreateSudoSessionRequestContent {
+	v.Password = redactedMember(v.Password)
+	return v
+}
+
 // CreateTimeTrackResponseContent Recording — polymorphic by `type`, with direct and namespaced calendar wire values
 type CreateTimeTrackResponseContent = Recording
 
@@ -1154,6 +1171,25 @@ type CreateTokenRequestContent struct {
 
 	// RefreshToken The refresh token to trade (refresh_token).
 	RefreshToken string `json:"refresh_token,omitempty"`
+}
+
+// Format renders every bearer member of CreateTokenRequestContent as [REDACTED].
+func (v CreateTokenRequestContent) Format(f fmt.State, verb rune) {
+	type plain CreateTokenRequestContent
+	formatRedacted(f, verb, "generated.plain", "generated.CreateTokenRequestContent", plain(v.redacted()))
+}
+
+// LogValue renders every bearer member of CreateTokenRequestContent as [REDACTED] in slog.
+func (v CreateTokenRequestContent) LogValue() slog.Value {
+	type plain CreateTokenRequestContent
+	return slog.AnyValue(plain(v.redacted()))
+}
+
+func (v CreateTokenRequestContent) redacted() CreateTokenRequestContent {
+	v.Code = redactedMember(v.Code)
+	v.CodeVerifier = redactedMember(v.CodeVerifier)
+	v.RefreshToken = redactedMember(v.RefreshToken)
+	return v
 }
 
 // CreateTopicCommentRequestContent Wire format: {comment: {content: "<div>…</div>"}}
@@ -1404,6 +1440,23 @@ type GetAccountBillingResponseContent struct {
 type GetAccountInvoiceResponseContent struct {
 	// Url Signed: whoever holds it reads the invoice.
 	Url string `json:"url"`
+}
+
+// Format renders every bearer member of GetAccountInvoiceResponseContent as [REDACTED].
+func (v GetAccountInvoiceResponseContent) Format(f fmt.State, verb rune) {
+	type plain GetAccountInvoiceResponseContent
+	formatRedacted(f, verb, "generated.plain", "generated.GetAccountInvoiceResponseContent", plain(v.redacted()))
+}
+
+// LogValue renders every bearer member of GetAccountInvoiceResponseContent as [REDACTED] in slog.
+func (v GetAccountInvoiceResponseContent) LogValue() slog.Value {
+	type plain GetAccountInvoiceResponseContent
+	return slog.AnyValue(plain(v.redacted()))
+}
+
+func (v GetAccountInvoiceResponseContent) redacted() GetAccountInvoiceResponseContent {
+	v.Url = redactedMember(v.Url)
+	return v
 }
 
 // GetAdvancedSearchFiltersResponseContent AdvancedSearchFilters — the options the advanced search refine form offers
@@ -2086,6 +2139,24 @@ type OAuthToken struct {
 	TokenType string `json:"token_type"`
 }
 
+// Format renders every bearer member of OAuthToken as [REDACTED].
+func (v OAuthToken) Format(f fmt.State, verb rune) {
+	type plain OAuthToken
+	formatRedacted(f, verb, "generated.plain", "generated.OAuthToken", plain(v.redacted()))
+}
+
+// LogValue renders every bearer member of OAuthToken as [REDACTED] in slog.
+func (v OAuthToken) LogValue() slog.Value {
+	type plain OAuthToken
+	return slog.AnyValue(plain(v.redacted()))
+}
+
+func (v OAuthToken) redacted() OAuthToken {
+	v.AccessToken = redactedMember(v.AccessToken)
+	v.RefreshToken = redactedMember(v.RefreshToken)
+	return v
+}
+
 // OAuthTooManyRequestsErrorResponseContent rate_limit_exceeded: too many failed grants within the hour.
 type OAuthTooManyRequestsErrorResponseContent struct {
 	Error            string `json:"error"`
@@ -2375,6 +2446,23 @@ type RevokeTokenRequestContent struct {
 
 	// Token The access or refresh token to revoke.
 	Token string `json:"token"`
+}
+
+// Format renders every bearer member of RevokeTokenRequestContent as [REDACTED].
+func (v RevokeTokenRequestContent) Format(f fmt.State, verb rune) {
+	type plain RevokeTokenRequestContent
+	formatRedacted(f, verb, "generated.plain", "generated.RevokeTokenRequestContent", plain(v.redacted()))
+}
+
+// LogValue renders every bearer member of RevokeTokenRequestContent as [REDACTED] in slog.
+func (v RevokeTokenRequestContent) LogValue() slog.Value {
+	type plain RevokeTokenRequestContent
+	return slog.AnyValue(plain(v.redacted()))
+}
+
+func (v RevokeTokenRequestContent) redacted() RevokeTokenRequestContent {
+	v.Token = redactedMember(v.Token)
+	return v
 }
 
 // SchedulePostingsBubbleUpRequestContent defines model for SchedulePostingsBubbleUpRequestContent.
@@ -3141,6 +3229,39 @@ func (s SensitiveString) LogValue() slog.Value {
 // Value returns the actual string value when needed for API calls.
 func (s SensitiveString) Value() string {
 	return string(s)
+}
+
+// redactedText is what a bearer member renders as.
+const redactedText = "[REDACTED]"
+
+// redactedMember is a bearer member's stand-in: [REDACTED], or the value itself when it
+// is empty or nil, as SensitiveString renders, since whether it is set is not the
+// secret. The constraint keeps the template from compiling against a bearer member of
+// any other type, where a stand-in would be a silent miss.
+func redactedMember[T string | *string](v T) T {
+	switch p := any(&v).(type) {
+	case *string:
+		if *p != "" {
+			*p = redactedText
+		}
+	case **string:
+		if *p != nil && **p != "" {
+			s := redactedText
+			*p = &s
+		}
+	}
+	return v
+}
+
+// formatRedacted writes v, a redacted copy typed as a method-less local type, under the
+// verb and flags fmt called Format with. Under %#v it names the public type rather than
+// the local one.
+func formatRedacted(f fmt.State, verb rune, plainName, publicName string, v any) {
+	out := fmt.Sprintf(fmt.FormatString(f, verb), v)
+	if verb == 'v' && f.Flag('#') {
+		out = strings.Replace(out, plainName+"{", publicName+"{", 1)
+	}
+	_, _ = fmt.Fprint(f, out)
 }
 
 // AdvancedSearchParams defines parameters for AdvancedSearch.
@@ -19563,7 +19684,8 @@ type ClientWithResponsesInterface interface {
 	// Trash a topic.
 	//
 	// A shared topic redirects to the removal confirmation page unless confirm_destroy is set,
-	// so always pass it when trashing something that might be shared.
+	// so always pass it when trashing something that might be shared. No SDK follows that
+	// redirect: it arrives as an API error carrying its status, and the topic is not trashed.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	TrashTopicWithResponse(ctx context.Context, topicId int64, params *TrashTopicParams, reqEditors ...RequestEditorFn) (*TrashTopicResponse, error)
@@ -19581,11 +19703,10 @@ type ClientWithResponsesInterface interface {
 	//
 	// HEY answers a success with a redirect and no body, 303 to the draft: /messages/{entryId}/edit
 	// for a new message, /topics/{topicId}?expanded_draft={entryId} for a reply. That Location
-	// is the only place HEY names the entry it called back. A generated client follows the
-	// redirect and reads the draft or its thread, which says the undo went through and not
-	// which entry it was; the Go, Rust, Kotlin and Swift conveniences send it without
-	// following and answer the entry. TypeScript's client follows no redirect: there the 303
-	// arrives as an error whose status is 303, and that status is the undo having gone through.
+	// is the only place HEY names the entry it called back. No SDK follows a write's redirect,
+	// so the generated method answers the 303 as an API error whose status is 303, and that
+	// status is the undo having gone through; the Go, Rust, Kotlin and Swift conveniences read
+	// its Location and answer the entry.
 	// With nothing left to call back (the delay ran out and the message went, or none was held)
 	// HEY answers 400 and changes nothing. A scoped token needs write.
 	//
@@ -37467,7 +37588,8 @@ func (c *ClientWithResponses) MarkTopicHamWithResponse(ctx context.Context, topi
 // Trash a topic.
 //
 // A shared topic redirects to the removal confirmation page unless confirm_destroy is set,
-// so always pass it when trashing something that might be shared.
+// so always pass it when trashing something that might be shared. No SDK follows that
+// redirect: it arrives as an API error carrying its status, and the topic is not trashed.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) TrashTopicWithResponse(ctx context.Context, topicId int64, params *TrashTopicParams, reqEditors ...RequestEditorFn) (*TrashTopicResponse, error) {
@@ -37491,11 +37613,10 @@ func (c *ClientWithResponses) TrashTopicWithResponse(ctx context.Context, topicI
 //
 // HEY answers a success with a redirect and no body, 303 to the draft: /messages/{entryId}/edit
 // for a new message, /topics/{topicId}?expanded_draft={entryId} for a reply. That Location
-// is the only place HEY names the entry it called back. A generated client follows the
-// redirect and reads the draft or its thread, which says the undo went through and not
-// which entry it was; the Go, Rust, Kotlin and Swift conveniences send it without
-// following and answer the entry. TypeScript's client follows no redirect: there the 303
-// arrives as an error whose status is 303, and that status is the undo having gone through.
+// is the only place HEY names the entry it called back. No SDK follows a write's redirect,
+// so the generated method answers the 303 as an API error whose status is 303, and that
+// status is the undo having gone through; the Go, Rust, Kotlin and Swift conveniences read
+// its Location and answer the entry.
 // With nothing left to call back (the delay ran out and the message went, or none was held)
 // HEY answers 400 and changes nothing. A scoped token needs write.
 //

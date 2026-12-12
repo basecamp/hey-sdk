@@ -382,6 +382,17 @@ func redirectPolicy(next func(req *http.Request, via []*http.Request) error, cal
 		if operationMetadataOf(req).NoRedirect || redirectIsAnswer(req.Context()) {
 			return refuseHop(req)
 		}
+		// A write to HEY is never followed, on any origin: its 3xx is its answer, an
+		// api_error carrying its status (basecamp-sdk SPEC §13 "Redirect Handling"). HEY
+		// redirects a shared topic's trash to a confirmation page, and net/http would turn
+		// a 301, 302 or 303 into a bodiless GET whose 200 reads as the write's answer though
+		// nothing was written, or resend a 307 or 308's body wherever it points. via[0] is
+		// the request as sent: req's method is already the rewritten one. A storage
+		// transfer (the attachment upload's PUT, which the hooks see projected) keeps the
+		// hop policy below: it is not a write to HEY.
+		if m := via[0].Method; m != http.MethodGet && m != http.MethodHead && !isProjectedRequest(req.Context()) {
+			return refuseHop(req)
+		}
 		// The SDK's own refusals come first, ahead of the caller's policy and the hop
 		// limit, so a forbidden hop is always the 3xx answer, an api_error carrying its
 		// status rather than an error naming the Location or one the retry loop resends.
@@ -496,17 +507,11 @@ func (c *Client) refreshCredentials(ctx context.Context) bool {
 }
 
 // resendAfter401 is the generated client's refresher hook: it refreshes as
-// refreshCredentials does, and answers whether to send the operation again. A write HEY
-// answered with a redirect may already be made (a 302 or 303 can answer a write that went
-// through), and only its hop was refused: the refresh serves the requests after it, and the
-// write is not risked twice, so the 401 is the caller's.
+// refreshCredentials does, and answers whether to send the operation again. Only a read's
+// redirect is followed (redirectPolicy), so a 401 is never a hop of a write that already
+// went through, and a renewal always earns the resend.
 func (c *Client) resendAfter401(ctx context.Context) bool {
-	renewed := c.refreshCredentials(ctx)
-	if state := redirectStateFromContext(ctx); state != nil && state.followed &&
-		!generated.IsIdempotent(generated.OperationFromContext(ctx)) {
-		return false
-	}
-	return renewed
+	return c.refreshCredentials(ctx)
 }
 
 // answer401 is refreshCredentials with the reason a request got no answer: ctx.Err() when
@@ -1416,11 +1421,9 @@ func (c *Client) singleRequest(ctx context.Context, method, url string, body any
 			if err != nil {
 				return nil, err
 			}
-			// Renewed for every request after it, but a POST or PATCH HEY answered with a
-			// redirect may already be made (a 302 or 303 can answer a write that went through):
-			// sent again it could be made twice, so its hop's 401 is the caller's.
-			wentThrough := redirected.followed && (method == http.MethodPost || method == http.MethodPatch)
-			if renewed && !wentThrough {
+			// A followed redirect is a read's alone: a write's 3xx is its answer
+			// (redirectPolicy), so a 401 here is never a hop of a write that went through.
+			if renewed {
 				return nil, &Error{
 					Code:      CodeAuth,
 					Message:   "Token refreshed",

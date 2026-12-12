@@ -131,8 +131,6 @@ final class RedirectTests: XCTestCase {
         let hey = mockHey(
             status(302, nil, [("Location", "/boxes/all.json")]),
             ok("[]"),
-            status(303, nil, [("Location", "/postings/seen.json")]),
-            ok(""),
             status(302, nil, [("Location", "https://files.example.com/export.json")]),
             ok("[]"))
         let client = try hey.client(auth: SigningAuth())
@@ -140,15 +138,8 @@ final class RedirectTests: XCTestCase {
         XCTAssertEqual(hey.requests[0].header("X-Signature"), "GET /boxes.json")
         XCTAssertEqual(hey.requests[1].header("X-Signature"), "GET /boxes/all.json", "signed again for the URL the hop goes to")
 
-        var post = client.request(.post, "/postings/mark")
-        post.jsonBody(Data("{}".utf8))
-        try await client.execute(post)
-        XCTAssertEqual(hey.requests[2].header("X-Signature"), "POST /postings/mark.json")
-        XCTAssertEqual(hey.requests[3].method, "GET", "a 303 turns the POST into a GET")
-        XCTAssertEqual(hey.requests[3].header("X-Signature"), "GET /postings/seen.json", "and the signature says so")
-
         _ = try await client.boxes.list()
-        XCTAssertNil(hey.requests[5].header("X-Signature"), "a hop off the origin is never signed")
+        XCTAssertNil(hey.requests[3].header("X-Signature"), "a hop off the origin is never signed")
     }
 
     func testAStrategyThatCannotSignAHopFailsAsItselfAndIsNotResent() async throws {
@@ -190,44 +181,31 @@ final class RedirectTests: XCTestCase {
         }
     }
 
-    func testA301Or302TurnsOnlyAPostIntoAGet() async throws {
-        for code in [301, 302] {
-            let hey = mockHey(status(code, nil, [("Location", "/moved.json")]), ok("{}"), status(code, nil, [("Location", "/moved.json")]), ok("{}"))
-            let client = try hey.client()
-            var put = client.request(.put, "/thing")
-            put.jsonBody(Data(#"{"a":1}"#.utf8))
-            try await client.execute(put)
-            XCTAssertEqual(hey.requests[1].method, "PUT", "a \(code) leaves a PUT a PUT")
-            XCTAssertEqual(hey.requests[1].body, #"{"a":1}"#, "with its body")
-            XCTAssertEqual(hey.requests[1].header("Content-Type"), "application/json")
-            var post = client.request(.post, "/thing")
-            post.jsonBody(Data(#"{"a":1}"#.utf8))
-            try await client.execute(post)
-            XCTAssertEqual(hey.requests[3].method, "GET", "and turns a POST into a GET")
-            XCTAssertEqual(hey.requests[3].body, "")
-            XCTAssertNil(hey.requests[3].header("Content-Type"), "without what described the body it dropped")
+    /// A write's redirect is never followed, on its own origin as on any other: the 3xx is the
+    /// answer, a non-retryable error carrying its status, and nothing goes to the Location
+    /// (basecamp-sdk SPEC §13 "Redirect Handling"). Followed, a 301, 302 or 303 would read the page
+    /// it points at as the write's answer, and a 307 or 308 would send the write again there. Nor
+    /// is it sent again for a refreshed token: there was no hop to refuse.
+    func testAWritesRedirectIsItsAnswer() async throws {
+        for method in [HTTPMethod.post, .put, .patch, .delete] {
+            for code in [301, 302, 303, 307, 308] {
+                for location in ["/moved.json", "https://elsewhere.example.com/moved.json"] {
+                    let hey = mockHey(status(code, nil, [("Location", location)]), ok("{}"))
+                    let client = try hey.client()
+                    var write = client.request(method, "/thing")
+                    write.jsonBody(Data(#"{"a":1}"#.utf8))
+                    let error = await assertThrows(HeyError.codeAPI, try await client.execute(write))
+                    XCTAssertEqual(error?.httpStatus, code, "\(method) \(code) to \(location)")
+                    XCTAssertEqual(error?.isRetryable, false)
+                    XCTAssertEqual(hey.requests.map(\.method), [method.rawValue], "\(method) \(code) to \(location) is never followed")
+                }
+            }
         }
-        let hey = mockHey(status(303, nil, [("Location", "/answer.json")]), ok("{}"))
-        let client = try hey.client()
-        try await client.execute(client.request(.delete, "/thing"))
-        XCTAssertEqual(hey.requests[1].method, "GET", "a 303 says fetch the answer, whatever the method")
-    }
-
-    func testAHopThatDropsTheBodyDropsEveryContentHeader() async throws {
-        let hey = mockHey(status(303, nil, [("Location", "/answer.json")]), ok("{}"))
-        let client = try hey.client()
-        var put = client.request(.put, "/thing")
-        put.bodyBytes(contentType: "application/pdf", Data("hello".utf8))
-        put.header("Content-MD5", "XUFAKrxLKna5cZ2REBfFkg==")
-        put.header("Content-Disposition", #"inline; filename="a.pdf""#)
-        put.header("Digest", "md5=x")
-        put.header("X-Kept", "yes")
-        try await client.execute(put)
-        let hop = hey.requests[1]
-        for name in ["Content-Type", "Content-MD5", "Content-Disposition", "Digest"] {
-            XCTAssertNil(hop.header(name), "\(name) described bytes the hop no longer carries")
-        }
-        XCTAssertEqual(hop.header("X-Kept"), "yes")
+        let hey = mockHey(status(303, nil, [("Location", "/contacts/1.json")]), ok(#"{"id":1}"#))
+        let body = CreateContactRequestContent(contact: ContactPayload(name: "Jane", emailAddress: SensitiveString("jane@example.com")))
+        let error = await assertThrows(HeyError.codeAPI, try await hey.client().contacts.create(body: body))
+        XCTAssertEqual(error?.httpStatus, 303)
+        XCTAssertEqual(hey.requests.map(\.method), ["POST"], "a generated write follows none either")
     }
 
     func testTenHopsIsTheMost() async throws {

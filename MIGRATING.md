@@ -53,6 +53,39 @@ sudo operations are new since 0.40.0, so no released caller saw `forbidden` for 
 - **Go.** The code is unchanged. An `error_description` HEY sends with it is now the
   `Message`, as for any other status, and its `error` the `OAuthCode`.
 
+### A write's redirect is never followed
+
+A redirect is followed only for a read. A write (any method but GET or HEAD) answered with a
+3xx, on HEY's origin or any other, now fails with an API error carrying the redirect's status,
+not retried, with nothing sent to the `Location`. Before, Go, Rust, Kotlin and Swift followed
+it: a 301, 302 or 303 became a GET whose 200 read as the write's success (a 301 or 302 kept a
+PUT or DELETE and sent it again), and a 307 or 308 sent the write and its body again. See
+SECURITY.md "A write's redirect is never followed". TypeScript already followed none.
+
+**What breaks:**
+
+- **The generated Undo Send** (`UndoTopicSend` / `undoSend` / `undo_send`) now fails with
+  status 303 when the undo went through, where it used to answer the draft HEY redirected to.
+  Use the convenience (`Topics().UndoSend` in Go, `undo_topic_send` in Rust, `undoTopicSend` in
+  Kotlin and Swift), which answers the entry, or take the 303 as success.
+- **`TrashTopic` without `confirm_destroy`** on a shared topic fails with the redirect's
+  status rather than answering the confirmation page as success. Nothing was trashed either way.
+- Any other generated write HEY answers with a redirect fails the same way. Form writes and the
+  conveniences that read HEY's redirect (a restore, an RSVP, a send kept as a draft) are
+  unchanged, as is the attachment upload's PUT to storage.
+
+### Bearer values print as `[REDACTED]`
+
+The spec marks the OAuth codes and tokens, the sudo password and an invoice's signed URL as
+bearer members (`x-hey-sensitive.bearer`, and `behavior-model.json` now carries a `redaction`
+section). In Go, the generated types that hold one (`CreateTokenRequestContent`,
+`CreateSudoSessionRequestContent`, `OAuthToken`, `RevokeTokenRequestContent`,
+`GetAccountInvoiceResponseContent`) and `hey.Credentials`, `oauth.Token`,
+`oauth.ExchangeRequest` and `oauth.RefreshRequest` gain `Format` and `LogValue`, so `fmt` and
+`log/slog` print those members as `[REDACTED]`; read the field to get the value. In Swift,
+`SensitiveString` has no mirror children, so `dump` and `Mirror` no longer reach its value;
+call `expose()`. Rust and Kotlin already printed these members redacted.
+
 ### Snippets, collections and clips are written through HEY's JSON API
 
 Creating, editing and deleting a snippet, creating a collection, filing a thread into a

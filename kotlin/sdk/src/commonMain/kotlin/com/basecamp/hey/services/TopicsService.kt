@@ -62,8 +62,9 @@ class TopicsService(client: HeyClient) : GeneratedTopicsService(client) {
      * gone, or when nothing was held, HEY answers 400: a [HeyException.Api] whose
      * `httpStatus` is 400, and nothing was changed. It is never sent twice.
      *
-     * The generated [undoSend] sends the same request and follows the redirect, which says
-     * the undo went through and not which entry it was.
+     * The generated [undoSend] sends the same request, and answers HEY's 303 as an API error
+     * whose status is 303, since no write's redirect is followed: that says the undo went through
+     * and not which entry it was.
      */
     suspend fun undoTopicSend(topicId: Long): Long? {
         val operation = client.operation(Routes.UNDO_TOPIC_SEND, listOf(topicId))

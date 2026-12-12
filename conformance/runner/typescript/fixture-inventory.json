@@ -181,7 +181,7 @@
       "operation": "UpdateCalendarEvent"
     },
     {
-      "name": "A write answered through a redirect whose hop is refused is refreshed but not sent again",
+      "name": "A write answered with a redirect is not followed, so nothing is refreshed or sent again",
       "operation": "CreateCalendarTodo"
     }
   ],
@@ -1447,6 +1447,28 @@
     {
       "name": "ImportWorldSubscribers sent back to the upload form imported nothing",
       "operation": "ImportWorldSubscribers"
+    }
+  ],
+  "write-redirects.json": [
+    {
+      "name": "A write answered with a 301 is not followed: the 301 is its answer",
+      "operation": "CreateCalendarTodo"
+    },
+    {
+      "name": "A write answered with a 302 is not followed: the 302 is its answer",
+      "operation": "CreateCalendarTodo"
+    },
+    {
+      "name": "A write answered with a 303 is not followed: the 303 is its answer",
+      "operation": "CreateCalendarTodo"
+    },
+    {
+      "name": "A write answered with a 307 is not followed: the 307 is its answer",
+      "operation": "CreateCalendarTodo"
+    },
+    {
+      "name": "A write answered with a 308 is not followed: the 308 is its answer",
+      "operation": "CreateCalendarTodo"
     }
   ]
 }
