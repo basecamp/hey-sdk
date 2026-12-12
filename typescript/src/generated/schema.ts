@@ -1230,8 +1230,8 @@ export interface paths {
         put?: never;
         /**
          * @description Tell HEY the person is editing the contact's note right now, as HEY's page does while
-         *     they type in it: HEY broadcasts "<name> is editing this note right now." on the contact's
-         *     typing stream to whoever has the note open. It answers 204 with nothing, and 404 for a
+         *     they type in it: HEY tells whoever has the note open, on the contact's typing stream,
+         *     that they are editing it. It answers 204 with nothing, and 404 for a
          *     contact the person cannot reach.
          */
         post: operations["CreateContactNoteTyping"];

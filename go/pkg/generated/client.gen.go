@@ -18111,8 +18111,8 @@ type ClientWithResponsesInterface interface {
 	// CreateContactNoteTypingWithResponse performs a POST /contacts/{contactId}/note/typing.json (the `CreateContactNoteTyping` operationId) request.
 	//
 	// Tell HEY the person is editing the contact's note right now, as HEY's page does while
-	// they type in it: HEY broadcasts "<name> is editing this note right now." on the contact's
-	// typing stream to whoever has the note open. It answers 204 with nothing, and 404 for a
+	// they type in it: HEY tells whoever has the note open, on the contact's typing stream,
+	// that they are editing it. It answers 204 with nothing, and 404 for a
 	// contact the person cannot reach.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -34973,8 +34973,8 @@ func (c *ClientWithResponses) UpdateContactNoteWithResponse(ctx context.Context,
 // CreateContactNoteTypingWithResponse performs a POST /contacts/{contactId}/note/typing.json (the `CreateContactNoteTyping` operationId) request.
 //
 // Tell HEY the person is editing the contact's note right now, as HEY's page does while
-// they type in it: HEY broadcasts "<name> is editing this note right now." on the contact's
-// typing stream to whoever has the note open. It answers 204 with nothing, and 404 for a
+// they type in it: HEY tells whoever has the note open, on the contact's typing stream,
+// that they are editing it. It answers 204 with nothing, and 404 for a
 // contact the person cannot reach.
 //
 // Returns a wrapper object for the known response body format(s).

@@ -7924,7 +7924,7 @@
     },
     "/contacts/{contactId}/note/typing.json": {
       "post": {
-        "description": "Tell HEY the person is editing the contact's note right now, as HEY's page does while\nthey type in it: HEY broadcasts \"<name> is editing this note right now.\" on the contact's\ntyping stream to whoever has the note open. It answers 204 with nothing, and 404 for a\ncontact the person cannot reach.",
+        "description": "Tell HEY the person is editing the contact's note right now, as HEY's page does while\nthey type in it: HEY tells whoever has the note open, on the contact's typing stream,\nthat they are editing it. It answers 204 with nothing, and 404 for a\ncontact the person cannot reach.",
         "operationId": "CreateContactNoteTyping",
         "parameters": [
           {
