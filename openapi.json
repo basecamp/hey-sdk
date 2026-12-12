@@ -102,6 +102,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Accounts"
         ],
@@ -211,6 +218,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Accounts"
         ],
@@ -307,6 +321,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Accounts"
         ],
@@ -411,6 +432,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Accounts"
         ],
@@ -518,6 +546,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Extenzions"
         ],
@@ -632,6 +667,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Accounts"
         ],
@@ -814,6 +856,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Search"
         ],
@@ -878,6 +927,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Search"
         ],
@@ -975,6 +1031,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -1036,6 +1099,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -1154,6 +1224,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -1267,6 +1344,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -1364,6 +1448,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -1459,6 +1550,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -1560,6 +1658,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -1657,6 +1762,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -1767,6 +1879,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -1860,6 +1979,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -1997,6 +2123,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -2084,6 +2217,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -2168,6 +2308,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Bulk Reply"
         ],
@@ -2268,6 +2415,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Bulk Reply"
         ],
@@ -2352,6 +2506,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Periods"
         ],
@@ -2444,6 +2605,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Periods"
         ],
@@ -2551,6 +2719,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Habits"
         ],
@@ -2652,6 +2827,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Habits"
         ],
@@ -2749,6 +2931,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Journal"
         ],
@@ -2865,6 +3054,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Journal"
         ],
@@ -2953,6 +3149,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Events"
         ],
@@ -3061,6 +3264,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Events"
         ],
@@ -3189,6 +3399,14 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "send",
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Events"
         ],
@@ -3273,6 +3491,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Habits"
         ],
@@ -3374,6 +3599,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Habits"
         ],
@@ -3487,6 +3719,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Habits"
         ],
@@ -3575,6 +3814,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Habits"
         ],
@@ -3661,6 +3907,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Habits"
         ],
@@ -3744,6 +3997,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -3849,6 +4109,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Journal"
         ],
@@ -3913,6 +4180,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Time Tracks"
         ],
@@ -4010,6 +4284,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Time Tracks"
         ],
@@ -4126,6 +4407,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Time Tracks"
         ],
@@ -4218,6 +4506,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Time Tracks"
         ],
@@ -4294,6 +4589,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Time Tracks"
         ],
@@ -4393,6 +4695,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Time Tracks"
         ],
@@ -4516,6 +4825,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Time Tracks"
         ],
@@ -4599,6 +4915,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Todos"
         ],
@@ -4700,6 +5023,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Todos"
         ],
@@ -4813,6 +5143,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Todos"
         ],
@@ -4908,6 +5245,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Todos"
         ],
@@ -5001,6 +5345,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Todos"
         ],
@@ -5100,6 +5451,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Periods"
         ],
@@ -5194,6 +5552,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Periods"
         ],
@@ -5294,6 +5659,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Calendar Periods"
         ],
@@ -5361,6 +5733,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Calendars"
         ],
@@ -5491,6 +5870,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Calendars"
         ],
@@ -5587,6 +5973,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Calendars"
         ],
@@ -5679,6 +6072,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -5767,6 +6167,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -5836,6 +6243,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -5964,6 +6378,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -6057,6 +6478,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Clips"
         ],
@@ -6146,6 +6574,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Clips"
         ],
@@ -6236,6 +6671,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Clips"
         ],
@@ -6320,6 +6762,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Collections"
         ],
@@ -6388,6 +6837,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Collections"
         ],
@@ -6487,6 +6943,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Collections"
         ],
@@ -6589,6 +7052,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Collections"
         ],
@@ -6700,6 +7170,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Collections"
         ],
@@ -6792,6 +7269,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -6885,6 +7369,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -6986,6 +7477,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -7087,6 +7585,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -7215,6 +7720,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -7303,6 +7815,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -7399,6 +7918,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -7507,6 +8033,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -7595,6 +8128,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -7688,6 +8228,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -7802,6 +8349,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -7897,6 +8451,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -7985,6 +8546,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -8098,6 +8666,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -8216,6 +8791,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -8311,6 +8893,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -8393,6 +8982,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Entries"
         ],
@@ -8454,6 +9050,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Entries"
         ],
@@ -8555,6 +9158,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Entries"
         ],
@@ -8650,6 +9260,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Entries"
         ],
@@ -8763,6 +9380,19 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          },
+          {
+            "oauth2": [
+              "send",
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Entries"
         ],
@@ -8870,6 +9500,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Entries"
         ],
@@ -8966,6 +9603,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Entries"
         ],
@@ -9058,6 +9702,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Entries"
         ],
@@ -9146,6 +9797,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -9230,6 +9888,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Folders"
         ],
@@ -9337,6 +10002,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Folders"
         ],
@@ -9405,6 +10077,23 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          },
+          {
+            "oauth2": [
+              "write"
+            ]
+          },
+          {
+            "oauth2": [
+              "send"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -9505,6 +10194,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -9604,6 +10300,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -9690,6 +10393,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -9779,6 +10489,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -9876,6 +10593,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -9964,6 +10688,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -10048,6 +10779,19 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          },
+          {
+            "oauth2": [
+              "send",
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Messages"
         ],
@@ -10171,6 +10915,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Messages"
         ],
@@ -10265,6 +11016,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Messages"
         ],
@@ -10379,6 +11137,19 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          },
+          {
+            "oauth2": [
+              "send",
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Messages"
         ],
@@ -10489,6 +11260,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Messages"
         ],
@@ -10593,6 +11371,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -10717,6 +11502,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -10814,6 +11606,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -10916,6 +11715,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -11039,6 +11845,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -11151,6 +11964,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -11255,6 +12075,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Publications"
         ],
@@ -11353,6 +12180,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Publications"
         ],
@@ -11456,6 +12290,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -11553,6 +12394,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -11677,6 +12525,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -11761,6 +12616,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -11846,6 +12708,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -11963,6 +12832,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Contacts"
         ],
@@ -12047,6 +12923,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -12136,6 +13019,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -12199,6 +13089,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -12294,6 +13191,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -12384,6 +13288,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -12471,6 +13382,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -12560,6 +13478,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -12616,6 +13541,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -12683,6 +13615,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -12814,6 +13753,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -12912,6 +13858,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -13184,6 +14137,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -13264,6 +14224,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -13338,6 +14305,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -13440,6 +14414,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -13514,6 +14495,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -13603,6 +14591,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -13714,6 +14709,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -13788,6 +14790,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -13887,6 +14896,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -13976,6 +14992,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -14078,6 +15101,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -14152,6 +15182,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -14231,6 +15268,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -14320,6 +15364,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -14409,6 +15460,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -14488,6 +15546,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -14604,6 +15669,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Postings"
         ],
@@ -14692,6 +15764,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Attachments"
         ],
@@ -14780,6 +15859,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -14877,6 +15963,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Identity"
         ],
@@ -14966,6 +16059,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Boxes"
         ],
@@ -15050,6 +16150,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Snippets"
         ],
@@ -15118,6 +16225,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Snippets"
         ],
@@ -15217,6 +16331,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Snippets"
         ],
@@ -15324,6 +16445,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Snippets"
         ],
@@ -15412,6 +16540,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Stickies"
         ],
@@ -15491,6 +16626,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Stickies"
         ],
@@ -15580,6 +16722,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Stickies"
         ],
@@ -15681,6 +16830,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Stickies"
         ],
@@ -15794,6 +16950,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Stickies"
         ],
@@ -15878,6 +17041,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -15979,6 +17149,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -16064,6 +17241,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -16153,6 +17337,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -16214,6 +17405,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -16311,6 +17509,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -16372,6 +17577,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -16480,6 +17692,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -16587,6 +17806,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -16685,6 +17911,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Collections"
         ],
@@ -16781,6 +18014,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Collections"
         ],
@@ -16897,6 +18137,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -16992,6 +18239,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -17093,6 +18347,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -17193,6 +18454,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -17298,6 +18566,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "read"
+            ]
+          }
+        ],
         "tags": [
           "Publications"
         ],
@@ -17387,6 +18662,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -17486,6 +18768,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -17577,6 +18866,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -17676,6 +18972,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -17784,6 +19087,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Topics"
         ],
@@ -17876,6 +19186,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -17971,6 +19288,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -18097,6 +19421,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -18213,6 +19544,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -18268,6 +19606,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -18370,6 +19715,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -18463,6 +19815,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -18557,6 +19916,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -18664,6 +20030,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -18763,6 +20136,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -18869,6 +20249,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -18958,6 +20345,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -19061,6 +20455,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -19177,6 +20578,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -19287,6 +20695,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -19376,6 +20791,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "write"
+            ]
+          }
+        ],
         "tags": [
           "Workflows"
         ],
@@ -19450,6 +20872,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -19575,6 +21004,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -19663,6 +21099,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -19747,6 +21190,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -19857,6 +21307,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -19946,6 +21403,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -20031,6 +21495,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -20108,6 +21579,13 @@
             }
           }
         },
+        "security": [
+          {
+            "oauth2": [
+              "full"
+            ]
+          }
+        ],
         "tags": [
           "World"
         ],
@@ -26723,16 +28201,30 @@
       }
     },
     "securitySchemes": {
-      "smithy.api.httpBearerAuth": {
-        "type": "http",
-        "description": "HTTP Bearer authentication",
-        "scheme": "Bearer"
+      "oauth2": {
+        "type": "oauth2",
+        "description": "HEY's OAuth 2.0 access tokens, sent as bearer tokens. Each operation's security lists the grants that reach it, any one of which will do. A scope covers what it implies: full covers read, write and send, and write covers read. full is session-equivalent and held only by HEY's own apps; an operation whose only grant is full is beyond any other client's token. behavior-model.json carries what a security requirement cannot say: a grant that reaches only authorizations approved since an instant, and a scope a request needs for what it does, such as send when it delivers rather than drafts.",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "/oauth/authorizations/new",
+            "tokenUrl": "/oauth/tokens",
+            "refreshUrl": "/oauth/tokens",
+            "scopes": {
+              "full": "Full access to the HEY account, as a signed-in session has. First-party apps only: HEY never advertises it and grants it to no other client. Covers every other scope.",
+              "read": "Read email, contacts and calendars, with attachments, drafts, The Screener, to-dos, habits, time tracking and the journal.",
+              "write": "Change things without mailing anyone: drafts, organizing email and The Screener, contacts, settings, calendars, to-dos, habits, time tracking and the journal, sharing with people on the account, and erasing email for good. Covers read.",
+              "send": "Send email as the person, now or scheduled. Covers nothing else, and only full covers it."
+            }
+          }
+        }
       }
     }
   },
   "security": [
     {
-      "smithy.api.httpBearerAuth": []
+      "oauth2": [
+        "full"
+      ]
     }
   ],
   "x-hey-account-scope": {

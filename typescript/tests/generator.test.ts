@@ -328,25 +328,41 @@ it("carries each operation's unsigned and no-redirect flags into the behavior mo
   expect(behavior.operations.CreateToken).toMatchObject({ unsigned: true, no_redirect: true });
   expect(behavior.operations.RevokeToken).toMatchObject({ unsigned: true, no_redirect: true });
 });
-it("declares bearer auth on every signed operation and none on an unsigned one", () => {
-  // Generic OpenAPI tooling reads credentials from the standard security fields, not from
-  // x-hey-unsigned, so the two must say the same thing about every operation.
+it("declares each signed operation's token scope as its oauth2 security, and none on an unsigned one", () => {
+  // Generic OpenAPI tooling reads credentials and scopes from the standard security fields,
+  // not from x-hey-unsigned or the behavior model, so they must say the same thing about
+  // every operation: no security where HEY takes no token, otherwise one requirement per
+  // grant in the operation's token_scope.
   const s = spec as unknown as {
     security?: unknown;
-    components: { securitySchemes?: Record<string, { type?: string; scheme?: string }> };
+    components: {
+      securitySchemes?: Record<
+        string,
+        { type?: string; flows?: { authorizationCode?: { scopes?: Record<string, string> } } }
+      >;
+    };
   };
   const schemes = s.components.securitySchemes ?? {};
-  expect(Object.values(schemes).map((x) => [x.type, x.scheme?.toLowerCase()])).toEqual([
-    ["http", "bearer"],
-  ]);
-  const bearer = [{ [Object.keys(schemes)[0]!]: [] }];
-  expect(s.security).toEqual(bearer);
+  expect(Object.keys(schemes)).toEqual(["oauth2"]);
+  expect(schemes.oauth2!.type).toBe("oauth2");
+  expect(Object.keys(schemes.oauth2!.flows?.authorizationCode?.scopes ?? {}).sort()).toEqual(
+    Object.keys(behavior.token_scopes.implications).sort(),
+  );
+  // HEY refuses a scoped token any action that declares no scope: the default is full.
+  expect(s.security).toEqual([{ oauth2: ["full"] }]);
   for (const item of Object.values(spec.paths))
     for (const o of Object.values(item) as Record<string, unknown>[]) {
       const id = o.operationId as string | undefined;
       if (!id) continue;
+      const declared = (
+        behavior.operations as Record<string, { token_scope?: { any_of: { scopes: string[] }[] } }>
+      )[id]!.token_scope;
       const effective = "security" in o ? o.security : s.security;
-      expect(effective, id).toEqual(o["x-hey-unsigned"] !== undefined ? [] : bearer);
+      expect(effective, id).toEqual(
+        o["x-hey-unsigned"] !== undefined
+          ? []
+          : declared!.any_of.map((grant) => ({ oauth2: grant.scopes })),
+      );
     }
 });
 it("marks the operations whose refusals are RFC 6749's", () => {

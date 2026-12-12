@@ -3,7 +3,7 @@
   "component": {
     "group": "com.basecamp",
     "module": "smithy-bare-arrays",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "attributes": {
       "org.gradle.status": "release"
     }
@@ -25,13 +25,13 @@
       },
       "files": [
         {
-          "name": "smithy-bare-arrays-1.2.0.jar",
-          "url": "smithy-bare-arrays-1.2.0.jar",
-          "size": 11228,
-          "sha512": "38ea7713a2842bad1943fb2e0970ceb4548e1b0b20aff0fd653bf31d676dff90449d9f910588b4fbf5a683a4a5516d07d82ca58085f7217f6a457d5673941d24",
-          "sha256": "29e0d987930b906c45b48167ab96c3e91c0282237096914e9bfeef680816580f",
-          "sha1": "7dfa408938307bf92b2fc1af3705a151227911a8",
-          "md5": "c54c9dc92d0261dd24613ac985240e69"
+          "name": "smithy-bare-arrays-1.3.0.jar",
+          "url": "smithy-bare-arrays-1.3.0.jar",
+          "size": 18403,
+          "sha512": "fe86539254679b34bb027db0a3d57735a48c96c1c880ea2c4693f195e14d9c3c8112abfbf6a7998cf23b036282d3f7c1170edc2903024d6162b71db5eb784b3e",
+          "sha256": "f25ec9e3a0d9d38394780b2a4a948b450c2beb867fccb5a854fbbf1fe5cd143c",
+          "sha1": "addb578fade6e6feb4d7abae8fbfc2679f3e11af",
+          "md5": "b3c42b3f3ead22e9f43745d0f5f99936"
         }
       ]
     },
@@ -55,13 +55,13 @@
       ],
       "files": [
         {
-          "name": "smithy-bare-arrays-1.2.0.jar",
-          "url": "smithy-bare-arrays-1.2.0.jar",
-          "size": 11228,
-          "sha512": "38ea7713a2842bad1943fb2e0970ceb4548e1b0b20aff0fd653bf31d676dff90449d9f910588b4fbf5a683a4a5516d07d82ca58085f7217f6a457d5673941d24",
-          "sha256": "29e0d987930b906c45b48167ab96c3e91c0282237096914e9bfeef680816580f",
-          "sha1": "7dfa408938307bf92b2fc1af3705a151227911a8",
-          "md5": "c54c9dc92d0261dd24613ac985240e69"
+          "name": "smithy-bare-arrays-1.3.0.jar",
+          "url": "smithy-bare-arrays-1.3.0.jar",
+          "size": 18403,
+          "sha512": "fe86539254679b34bb027db0a3d57735a48c96c1c880ea2c4693f195e14d9c3c8112abfbf6a7998cf23b036282d3f7c1170edc2903024d6162b71db5eb784b3e",
+          "sha256": "f25ec9e3a0d9d38394780b2a4a948b450c2beb867fccb5a854fbbf1fe5cd143c",
+          "sha1": "addb578fade6e6feb4d7abae8fbfc2679f3e11af",
+          "md5": "b3c42b3f3ead22e9f43745d0f5f99936"
         }
       ]
     }
