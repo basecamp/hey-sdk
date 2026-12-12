@@ -71,6 +71,44 @@
       "operation": "ListBoxes"
     }
   ],
+  "calendar-event-replies.json": [
+    {
+      "name": "Replying to a calendar event is HEY's redirect to the event, not followed",
+      "operation": "ReplyToCalendarEvent"
+    },
+    {
+      "name": "A decline that deletes the event is HEY's redirect to the calendar, not followed",
+      "operation": "ReplyToCalendarEvent"
+    },
+    {
+      "name": "An RSVP redirected to family reactivation replied to nothing",
+      "operation": "ReplyToCalendarEvent"
+    },
+    {
+      "name": "ReplyToCalendarEvent follows no redirect in the generated operation",
+      "operation": "ReplyToCalendarEvent"
+    },
+    {
+      "name": "ReplyToCalendarEvent under a read-only token is 403 insufficient_scope",
+      "operation": "ReplyToCalendarEvent"
+    },
+    {
+      "name": "An RSVP under a send-only token is 403 insufficient_scope",
+      "operation": "ReplyToCalendarEvent"
+    },
+    {
+      "name": "ReplyToCalendarEvent for an event not on the person's calendars is 404",
+      "operation": "ReplyToCalendarEvent"
+    },
+    {
+      "name": "An RSVP for an event not on the person's calendars is 404",
+      "operation": "ReplyToCalendarEvent"
+    },
+    {
+      "name": "An RSVP is not sent again after a 503 under a client allowing retries",
+      "operation": "ReplyToCalendarEvent"
+    }
+  ],
   "calendar-events.json": [
     {
       "name": "All-day calendar event updates omit clock times",

@@ -34,6 +34,7 @@ import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -161,6 +162,21 @@ class HeyClientBuilder {
      */
     var engine: HttpClientEngine? = null
 
+    /**
+     * Where the client does its own file work: kotlinx.coroutines' `Dispatchers.IO` unless the
+     * app hands its own. On Kotlin/Native each of that pool's threads, once made, lives for the
+     * process and wakes 10 times a second with nothing to do, so an app that keeps pools of its
+     * own hands one here.
+     */
+    var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+    /**
+     * Where the client runs what outlives a request, a refresh of its credentials:
+     * kotlinx.coroutines' `Dispatchers.Default` unless the app hands its own, for the same reason
+     * as [ioDispatcher].
+     */
+    var backgroundDispatcher: CoroutineDispatcher = Dispatchers.Default
+
     /** Set a static access token. */
     fun accessToken(token: String) {
         tokenProvider = StaticTokenProvider(token)
@@ -230,6 +246,8 @@ class HeyClientBuilder {
             hooks = hooks,
             timeSource = timeSource,
             storageStall = storageStallTimeout,
+            io = ioDispatcher,
+            background = backgroundDispatcher,
         )
         return HeyClient(shared, null, ScopeState(), root = true)
     }
@@ -267,6 +285,9 @@ internal class Shared(
     val timeSource: TimeSource,
     /** The storage hop's stall bound ([HeyClientBuilder.storageStallTimeout]). */
     val storageStall: Duration = STORAGE_STALL_TIMEOUT,
+    /** Where the client's own file work runs ([HeyClientBuilder.ioDispatcher]). */
+    val io: CoroutineDispatcher = Dispatchers.IO,
+    background: CoroutineDispatcher = Dispatchers.Default,
 ) {
     /** How many times the credentials have been refreshed, so a 401 answered after someone else refreshed is resent rather than refreshed again. */
     @Volatile
@@ -291,6 +312,10 @@ internal class Shared(
     /** The bearer the SDK's own strategy last put on a request, so a token the provider rotates of its own accord is seen for the renewal it is. Null until a signing, and again after a refresh. */
     var lastBearer: String? = null
 
+    /** The last [RENDERING_VERSION_HEADER] seen on any response from HEY's origin. Null until one has arrived; a response missing the header never clears a version already seen, since an older server sends none. */
+    @Volatile
+    var renderingVersion: String? = null
+
     /** The DPoP nonce each origin handed out last (RFC 9449, 8.2 and 9), by [origin]: a proof for one origin names its nonce alone. */
     private val nonces = mutableMapOf<String, String>()
 
@@ -310,8 +335,8 @@ internal class Shared(
     @Volatile
     var closed: Boolean = false
 
-    /** Where the client runs what outlives a request: a refresh. Cancelled when the root client closes. */
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** Where the client runs what outlives a request, a refresh, on [HeyClientBuilder.backgroundDispatcher]. Cancelled when the root client closes. */
+    val scope = CoroutineScope(SupervisorJob() + background)
 
     /**
      * How many times an `UpdateDefaultSender` through this client, or any client derived from
@@ -368,6 +393,25 @@ class HeyClient internal constructor(
 
     /** The hooks this client reports to. */
     val hooks: HeyHooks get() = shared.hooks
+
+    /**
+     * The last [RENDERING_VERSION_HEADER] this client has seen on any response from HEY's own
+     * origin, shared with every client [forAccount] derives from it. Null until one has arrived;
+     * a response missing the header never clears a version already seen, since an older server
+     * sends none, and a redirect's hop to another origin is not HEY's to name it. A 304 answered
+     * from the response cache reads it off the live 304, never off what the cache stored for an
+     * earlier answer.
+     */
+    val renderingVersion: String? get() = shared.renderingVersion
+
+    /**
+     * Records [version] as the [renderingVersion], for a rendering version this client did not
+     * read off a response of its own: a sync socket's upgrade, say, so the socket and this client
+     * report one value. Last write wins, whichever source wrote it.
+     */
+    fun noteRenderingVersion(version: String) {
+        shared.renderingVersion = version
+    }
 
     /**
      * Resolves [url] to the modeled read it addresses, by docs/url-resolution.md's algorithm:
@@ -953,6 +997,7 @@ class HeyClient internal constructor(
         request.method = operation.method.ktor()
         request.url(url)
         request.header(HttpHeaders.UserAgent, shared.config.userAgent)
+        request.header(CONTENT_VERSION_HEADER, HeyConfig.CONTENT_VERSION)
         request.header(HttpHeaders.Accept, operation.accept)
         for ((name, value) in operation.headers) request.header(name, value)
         operation.body?.let { body ->
@@ -1022,6 +1067,11 @@ class HeyClient internal constructor(
                     // (RFC 9449, 8.2), and the proofs for that origin name it from then on: the hop
                     // after it among them.
                     response.headers[DPOP_NONCE]?.let { shared.heardNonce(url, it) }
+                    // A redirect may leave HEY's own origin -- a storage service's, say -- and
+                    // that hop's Hey-Rendering-Version, if it sent one at all, is not HEY's to name.
+                    if (isSameOrigin(url, shared.baseUrl)) {
+                        response.headers[RENDERING_VERSION_HEADER]?.let { shared.renderingVersion = it }
+                    }
                     // A hop from https down to plain http is never taken, on any hop of the chain:
                     // a 307 or 308 would resend the body in the clear. The 3xx is the answer, an
                     // error carrying its status, as for a route that follows no redirect.

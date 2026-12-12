@@ -128,4 +128,18 @@ class ClientBuilderTest {
         }
         HeyClient { accessToken("t"); engine = this@ClientBuilderTest.engine; baseUrl = "https://app.hey.com/prefix" }.close()
     }
+
+    @Test
+    fun theDispatchersAnAppHandsAreTheOnesTheClientKeeps() {
+        val io = CountingDispatcher(kotlinx.coroutines.Dispatchers.Default)
+        val background = CountingDispatcher(kotlinx.coroutines.Dispatchers.Default)
+        val client = HeyClient {
+            accessToken("token")
+            engine = this@ClientBuilderTest.engine
+            ioDispatcher = io
+            backgroundDispatcher = background
+        }
+        assertTrue(client.shared.io === io)
+        assertTrue(client.shared.scope.coroutineContext[kotlin.coroutines.ContinuationInterceptor] === background)
+    }
 }

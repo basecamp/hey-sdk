@@ -402,6 +402,7 @@ service HEY {
         // Calendar Events
         DeleteCalendarEvent
         DeleteCalendarEventOccurrence
+        ReplyToCalendarEvent
 
         // Extenzions
         DeleteExtenzion
@@ -4402,6 +4403,64 @@ structure DeleteCalendarEventOccurrenceInput {
     /// Remove this day and every one after it. Off, only this day is removed.
     @httpQuery("apply_to_future")
     applyToFuture: Boolean
+}
+
+/// Reply to an event on the person's calendar that they were invited to (RSVP). accepted,
+/// tentative and declined mail the organizer the answer; needs_action and delegated record
+/// the person's attendance without mailing anyone. A decline on a calendar nobody else is on
+/// deletes the event; on a shared one the decline is recorded and the event stays. 404 for an
+/// event not on the person's calendars, 422 for a status that is none of these or a sender
+/// address that is not the person's, 400 without calendar_event_outbound_reply. A scoped
+/// token needs send, as well as read.
+///
+/// HEY answers a reply with a redirect and no body, 302 or 303: to the event,
+/// /calendar/events/{eventId}, or to the calendar, /calendar/events, when a decline deleted
+/// the event. HEY answers with other redirects when it recorded nothing: to the family
+/// reactivation page when the account's family organizer has to reactivate it. So this
+/// follows no redirect, and a 3xx is an error carrying its status; only a redirect to the
+/// event or the calendar is the reply. The Go, Rust, Kotlin and Swift conveniences read the
+/// Location and answer the reply or an error that says it was not made; TypeScript's error
+/// carries the Location for a redirect on the API's origin, which calendarEventReplied
+/// reads.
+///
+/// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+@http(method: "POST", uri: "/calendar/events/{eventId}/outbound_replies.json")
+@tags(["Calendar Events"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(true)
+@heyUntrustedContent(false)
+operation ReplyToCalendarEvent {
+    input: ReplyToCalendarEventInput
+    errors: [BadRequestError, UnauthorizedError, ForbiddenError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ReplyToCalendarEventInput {
+    @httpLabel
+    @required
+    eventId: Long
+
+    @httpPayload
+    @required
+    body: ReplyToCalendarEventRequestContent
+}
+
+structure ReplyToCalendarEventRequestContent {
+    @required
+    calendar_event_outbound_reply: CalendarEventReply
+}
+
+/// A reply to a calendar event invitation.
+structure CalendarEventReply {
+    /// accepted, tentative or declined, which mail the organizer, or needs_action or
+    /// delegated, which do not.
+    @required
+    status: String
+
+    /// One of the person's own addresses, the one the reply goes from.
+    @required
+    sender_email_address: String
 }
 
 // =============================================================================

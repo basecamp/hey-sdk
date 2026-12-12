@@ -540,11 +540,6 @@
     "reason": "phase-2: calendar events"
   },
   {
-    "method": "POST",
-    "path": "/calendar/events/{event_id}/outbound_replies",
-    "reason": "phase-2: calendar events"
-  },
-  {
     "method": "GET",
     "path": "/calendar/events/{id}",
     "reason": "phase-2: calendar events"

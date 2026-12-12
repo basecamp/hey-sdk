@@ -1191,6 +1191,24 @@ pub struct CalendarDayListPayload {
     pub days: Vec<CalendarPeriod>,
 }
 
+/// A reply to a calendar event invitation.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CalendarEventReply {
+    /// accepted, tentative or declined, which mail the organizer, or needs_action or
+    /// delegated, which do not.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub status: String,
+    /// One of the person's own addresses, the one the reply goes from.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub sender_email_address: String,
+}
+
 /// A calendar's kind (haystack app/models/calendar.rb, `enum :kind`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -3926,6 +3944,12 @@ pub struct ReplyMessagePayload {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub content: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ReplyToCalendarEventRequestContent {
+    #[serde(default)]
+    pub calendar_event_outbound_reply: CalendarEventReply,
 }
 
 /// Wire format: {id, position}, id being the staging's (StagedTopic.staging_id).

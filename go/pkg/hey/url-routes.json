@@ -318,6 +318,19 @@
       }
     },
     {
+      "pattern": "/calendar/events/{eventId}/outbound_replies",
+      "resource": "Calendar Events",
+      "operations": {
+        "POST": "ReplyToCalendarEvent"
+      },
+      "params": {
+        "eventId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/calendar/habits",
       "resource": "Calendar Habits",
       "operations": {

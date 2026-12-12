@@ -3078,6 +3078,135 @@
         "x-hey-untrusted-content": false
       }
     },
+    "/calendar/events/{eventId}/outbound_replies.json": {
+      "post": {
+        "description": "Reply to an event on the person's calendar that they were invited to (RSVP). accepted,\ntentative and declined mail the organizer the answer; needs_action and delegated record\nthe person's attendance without mailing anyone. A decline on a calendar nobody else is on\ndeletes the event; on a shared one the decline is recorded and the event stays. 404 for an\nevent not on the person's calendars, 422 for a status that is none of these or a sender\naddress that is not the person's, 400 without calendar_event_outbound_reply. A scoped\ntoken needs send, as well as read.\n\nHEY answers a reply with a redirect and no body, 302 or 303: to the event,\n/calendar/events/{eventId}, or to the calendar, /calendar/events, when a decline deleted\nthe event. HEY answers with other redirects when it recorded nothing: to the family\nreactivation page when the account's family organizer has to reactivate it. So this\nfollows no redirect, and a 3xx is an error carrying its status; only a redirect to the\nevent or the calendar is the reply. The Go, Rust, Kotlin and Swift conveniences read the\nLocation and answer the reply or an error that says it was not made; TypeScript's error\ncarries the Location for a redirect on the API's origin, which calendarEventReplied\nreads.\n\nOpen-world: it mails the organizer. Not resent after a failure, as no open-world write is.",
+        "operationId": "ReplyToCalendarEvent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyToCalendarEventRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ReplyToCalendarEvent 200 response"
+          },
+          "400": {
+            "description": "BadRequestError 400 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestErrorResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ForbiddenError 403 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "UnprocessableEntityError 422 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Calendar Events"
+        ],
+        "x-hey-destructive": true,
+        "x-hey-no-redirect": {},
+        "x-hey-open-world": true,
+        "x-hey-retry": {
+          "maxAttempts": 2,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": false
+      }
+    },
     "/calendar/habits.json": {
       "post": {
         "description": "Start a new habit. Answers the created habit as a recording.",
@@ -20202,6 +20331,24 @@
           "days"
         ]
       },
+      "CalendarEventReply": {
+        "type": "object",
+        "description": "A reply to a calendar event invitation.",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "accepted, tentative or declined, which mail the organizer, or needs_action or\ndelegated, which do not."
+          },
+          "sender_email_address": {
+            "type": "string",
+            "description": "One of the person's own addresses, the one the reply goes from."
+          }
+        },
+        "required": [
+          "sender_email_address",
+          "status"
+        ]
+      },
       "CalendarKind": {
         "description": "A calendar's kind (haystack app/models/calendar.rb, `enum :kind`).",
         "anyOf": [
@@ -24085,6 +24232,17 @@
         },
         "required": [
           "content"
+        ]
+      },
+      "ReplyToCalendarEventRequestContent": {
+        "type": "object",
+        "properties": {
+          "calendar_event_outbound_reply": {
+            "$ref": "#/components/schemas/CalendarEventReply"
+          }
+        },
+        "required": [
+          "calendar_event_outbound_reply"
         ]
       },
       "RepositionWorkflowStagingRequestContent": {
