@@ -58,8 +58,9 @@ sudo operations are new since 0.40.0, so no released caller saw `forbidden` for 
 A redirect is followed only for a read. A write (any method but GET or HEAD) answered with a
 3xx, on HEY's origin or any other, now fails with an API error carrying the redirect's status,
 not retried, with nothing sent to the `Location`. Before, Go, Rust, Kotlin and Swift followed
-it: a 301, 302 or 303 became a GET whose 200 read as the write's success (a 301 or 302 kept a
-PUT or DELETE and sent it again), and a 307 or 308 sent the write and its body again. See
+it: a 301, 302 or 303 became a GET whose 200 read as the write's success (in Rust, Kotlin and
+Swift a 301 or 302 kept a PUT or DELETE and sent it again), and a 307 or 308 sent the write
+and its body again. See
 SECURITY.md "A write's redirect is never followed". TypeScript already followed none.
 
 **What breaks:**

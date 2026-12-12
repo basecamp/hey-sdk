@@ -425,6 +425,13 @@ caller's credentials and take a 3xx as their answer, today the token endpoint's 
 and `RevokeToken`. The SDK generators read the same traits from `openapi.json`'s
 `x-hey-unsigned` and `x-hey-no-redirect`.
 
+It carries the spec's sensitive members too, in `redaction`: by structure, each
+`@heySensitive` member with its category, whether logging redacts it, and whether it is a
+bearer value every SDK renders as `[REDACTED]` (SECURITY.md "Bearer members render redacted").
+`sensitiveTypes` lists the shapes with Smithy's own `@sensitive`, none today. The SDK
+generators read the same marks from `x-hey-sensitive`, and `scripts/generate-behavior-model`
+fails when the two disagree.
+
 Generic OpenAPI tooling reads none of those. It learns which operations take the bearer token
 from the standard fields that `@httpBearerAuth` on the service writes: a security scheme and a
 top-level `security` every operation inherits. So an `@heyUnsigned` operation also declares
