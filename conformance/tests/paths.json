@@ -2193,7 +2193,7 @@
   },
   {
     "name": "UndoTopicSend uses /topics/{topicId}/undo_send.json path",
-    "description": "Verifies that UndoTopicSend constructs the URL path /topics/{topicId}/undo_send.json. HEY answers an undo with a 303 to the draft and no body, and a generated operation follows it: the read of the thread is the second request.",
+    "description": "Verifies that UndoTopicSend constructs the URL path /topics/{topicId}/undo_send.json. HEY answers an undo with a 303 to the draft and no body. A write's redirect is never followed (write-redirects.json), so the outcome is not asserted here: the path is the case.",
     "operation": "UndoTopicSend",
     "method": "POST",
     "path": "/topics/{topicId}/undo_send.json",
@@ -2220,13 +2220,6 @@
       {
         "type": "requestMethod",
         "expected": "POST"
-      },
-      {
-        "type": "requestCount",
-        "expected": 2
-      },
-      {
-        "type": "noError"
       }
     ],
     "tags": [

@@ -424,6 +424,41 @@ func TestTopicsService_TrashSharedTopicNeedsConfirmation(t *testing.T) {
 	}
 }
 
+// HEY answers a trashing it made with a 204, so any redirect but the confirmation page is an
+// error carrying its status, sent once: an account guard's page comes before the action runs,
+// and a 307 or 308 asks for the PUT again elsewhere.
+func TestTopicsService_TrashRedirectedAnywhereElseIsAnError(t *testing.T) {
+	for _, tc := range []struct {
+		status   int
+		location string
+	}{
+		{http.StatusFound, "/imbox"},
+		{http.StatusSeeOther, "/imbox"},
+		{http.StatusTemporaryRedirect, "/imbox"},
+		{http.StatusPermanentRedirect, "/imbox"},
+		{http.StatusSeeOther, "/accounts/1/family_reactivations/new"},
+		{http.StatusFound, "/accounts/1/suspension"},
+		{http.StatusFound, "https://elsewhere.example.com/imbox"},
+	} {
+		var requests atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			w.Header().Set("Location", tc.location)
+			w.WriteHeader(tc.status)
+		}))
+		c := NewClient(&Config{BaseURL: srv.URL}, &StaticTokenProvider{Token: "t"}, WithMaxRetries(0))
+		err := c.Topics().Trash(context.Background(), 9, true)
+		e := AsError(err)
+		if e == nil || e.HTTPStatus != tc.status {
+			t.Errorf("%d to %s: expected an error carrying the status, got %v", tc.status, tc.location, err)
+		}
+		if n := requests.Load(); n != 1 {
+			t.Errorf("%d to %s: sent %d requests, want the PUT alone", tc.status, tc.location, n)
+		}
+		srv.Close()
+	}
+}
+
 // newChangesTestClient serves a box's posting changes feed with the given handler, and
 // answers with the cursor a box's posting_changes_url would carry.
 func newChangesTestClient(t *testing.T, handler http.HandlerFunc) (*Client, PostingChangesCursor) {

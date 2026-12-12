@@ -432,18 +432,47 @@ func (c *{{ $clientTypeName }}) doAttempts(ctx context.Context, buildRequest fun
 	return lastResp, lastReq, nil
 }
 
-// doer is what sends an attempt of the operation. A no-redirect operation handed to a plain
-// *http.Client goes through a copy of it that stops at the first redirect, so the 3xx is the
-// answer whatever policy the client was built with, and the body's secrets go nowhere else.
-// Any other Doer decides redirects itself, and can read the operation's NoRedirect off the
-// request's context.
+// doer is what sends an attempt of the operation. Handed a plain *http.Client, an operation
+// goes through a copy of it that stops at the first redirect when the operation follows no
+// redirect, or when it is a write (any method but GET or HEAD): a write's 3xx is its answer
+// on any origin (basecamp-sdk SPEC §13 "Redirect Handling"), and net/http would otherwise
+// turn a 301, 302 or 303 into a GET whose 200 reads as the write's answer, or send a 307 or
+// 308's body again wherever it points. A write's redirect body is closed unread, so the
+// status stands alone. A read keeps the client's own policy. Any other Doer decides
+// redirects itself, and can read the operation's NoRedirect off the request's context.
 func (c *{{ $clientTypeName }}) doer(operationId string) HttpRequestDoer {
 	client, ok := c.Client.(*http.Client)
-	if !ok || !operationMetadata[operationId].NoRedirect {
+	if !ok {
 		return c.Client
 	}
 	stopping := *client
-	stopping.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	if operationMetadata[operationId].NoRedirect {
+		stopping.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		return &stopping
+	}
+	next := client.CheckRedirect
+	stopping.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if m := via[0].Method; m != http.MethodGet && m != http.MethodHead {
+			// net/http opened the hop's body (GetBody) for a 307 or 308 before asking, and
+			// closes it only if the hop is sent.
+			if req.Body != nil && req.Body != http.NoBody {
+				_ = req.Body.Close()
+			}
+			if req.Response != nil && req.Response.Body != nil {
+				_ = req.Response.Body.Close()
+				req.Response.Body = http.NoBody
+				req.Response.ContentLength = 0
+			}
+			return http.ErrUseLastResponse
+		}
+		if next != nil {
+			return next(req, via)
+		}
+		if len(via) >= 10 {
+			return fmt.Errorf("stopped after 10 redirects")
+		}
+		return nil
+	}
 	return &stopping
 }
 

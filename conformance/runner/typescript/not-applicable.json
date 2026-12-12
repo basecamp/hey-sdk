@@ -24,18 +24,6 @@
     "reason": "Go, Rust, Kotlin and Swift reduce the stage to a handwritten view (staging_id, topic_id, subject, entry_count). The TypeScript generated operation returns the modeled stage JSON as HEY answers it, so the view assertions are outside its generated surface."
   },
   {
-    "file": "credential-refresh.json",
-    "name": "A write answered through a redirect whose hop is refused is refreshed but not sent again",
-    "operation": "CreateCalendarTodo",
-    "reason": "The TypeScript client sends every request with redirect: \"manual\" and follows no hop, so a write's 302 is its answer and there is no hop to be refused."
-  },
-  {
-    "file": "paths.json",
-    "name": "UndoTopicSend uses /topics/{topicId}/undo_send.json path",
-    "operation": "UndoTopicSend",
-    "reason": "HEY answers an undo with a 303 and no body. The TypeScript client sends every request with redirect: \"manual\" and follows no hop, so the 303 arrives as a HeyError whose httpStatus is 303 rather than as a followed read of the thread."
-  },
-  {
     "file": "undo-restore.json",
     "name": "Undo Send answers the reply HEY called back and does not follow the redirect",
     "operation": "UndoSend",

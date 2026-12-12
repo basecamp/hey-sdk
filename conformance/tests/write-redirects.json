@@ -1,0 +1,247 @@
+[
+  {
+    "name": "A write answered with a 301 is not followed: the 301 is its answer",
+    "description": "basecamp-sdk SPEC §13 \"Redirect Handling\" rule 4: a write's (non-GET, non-HEAD) redirect is never followed, on its own origin as on any other. The 3xx is the answer, a non-retryable api_error carrying its status, and nothing is sent to the Location. Followed, a 301, 302 or 303 would read the page it points at as the write's answer though nothing says the write was made, and a 307 or 308 would send the write again wherever it points.",
+    "operation": "CreateCalendarTodo",
+    "method": "POST",
+    "path": "/calendar/todos.json",
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "requestBody": {
+      "title": "Redirected",
+      "starts_at": "2026-03-04"
+    },
+    "mockResponses": [
+      {
+        "status": 301,
+        "headers": {
+          "Location": "/calendar/todos/777.json"
+        }
+      },
+      {
+        "status": 204,
+        "headers": {
+          "Location": "https://app.hey.com/calendar/todos/778"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 301
+      }
+    ],
+    "tags": [
+      "redirect",
+      "mutation",
+      "security",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "A write answered with a 302 is not followed: the 302 is its answer",
+    "description": "basecamp-sdk SPEC §13 \"Redirect Handling\" rule 4: a write's (non-GET, non-HEAD) redirect is never followed, on its own origin as on any other. The 3xx is the answer, a non-retryable api_error carrying its status, and nothing is sent to the Location. Followed, a 301, 302 or 303 would read the page it points at as the write's answer though nothing says the write was made, and a 307 or 308 would send the write again wherever it points.",
+    "operation": "CreateCalendarTodo",
+    "method": "POST",
+    "path": "/calendar/todos.json",
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "requestBody": {
+      "title": "Redirected",
+      "starts_at": "2026-03-04"
+    },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/calendar/todos/777.json"
+        }
+      },
+      {
+        "status": 204,
+        "headers": {
+          "Location": "https://app.hey.com/calendar/todos/778"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 302
+      }
+    ],
+    "tags": [
+      "redirect",
+      "mutation",
+      "security",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "A write answered with a 303 is not followed: the 303 is its answer",
+    "description": "basecamp-sdk SPEC §13 \"Redirect Handling\" rule 4: a write's (non-GET, non-HEAD) redirect is never followed, on its own origin as on any other. The 3xx is the answer, a non-retryable api_error carrying its status, and nothing is sent to the Location. Followed, a 301, 302 or 303 would read the page it points at as the write's answer though nothing says the write was made, and a 307 or 308 would send the write again wherever it points.",
+    "operation": "CreateCalendarTodo",
+    "method": "POST",
+    "path": "/calendar/todos.json",
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "requestBody": {
+      "title": "Redirected",
+      "starts_at": "2026-03-04"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/calendar/todos/777.json"
+        }
+      },
+      {
+        "status": 204,
+        "headers": {
+          "Location": "https://app.hey.com/calendar/todos/778"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      }
+    ],
+    "tags": [
+      "redirect",
+      "mutation",
+      "security",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "A write answered with a 307 is not followed: the 307 is its answer",
+    "description": "basecamp-sdk SPEC §13 \"Redirect Handling\" rule 4: a write's (non-GET, non-HEAD) redirect is never followed, on its own origin as on any other. The 3xx is the answer, a non-retryable api_error carrying its status, and nothing is sent to the Location. Followed, a 301, 302 or 303 would read the page it points at as the write's answer though nothing says the write was made, and a 307 or 308 would send the write again wherever it points.",
+    "operation": "CreateCalendarTodo",
+    "method": "POST",
+    "path": "/calendar/todos.json",
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "requestBody": {
+      "title": "Redirected",
+      "starts_at": "2026-03-04"
+    },
+    "mockResponses": [
+      {
+        "status": 307,
+        "headers": {
+          "Location": "/calendar/todos/routed.json"
+        }
+      },
+      {
+        "status": 204,
+        "headers": {
+          "Location": "https://app.hey.com/calendar/todos/778"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 307
+      }
+    ],
+    "tags": [
+      "redirect",
+      "mutation",
+      "security",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "A write answered with a 308 is not followed: the 308 is its answer",
+    "description": "basecamp-sdk SPEC §13 \"Redirect Handling\" rule 4: a write's (non-GET, non-HEAD) redirect is never followed, on its own origin as on any other. The 3xx is the answer, a non-retryable api_error carrying its status, and nothing is sent to the Location. Followed, a 301, 302 or 303 would read the page it points at as the write's answer though nothing says the write was made, and a 307 or 308 would send the write again wherever it points.",
+    "operation": "CreateCalendarTodo",
+    "method": "POST",
+    "path": "/calendar/todos.json",
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "requestBody": {
+      "title": "Redirected",
+      "starts_at": "2026-03-04"
+    },
+    "mockResponses": [
+      {
+        "status": 308,
+        "headers": {
+          "Location": "https://elsewhere.example.com/calendar/todos.json"
+        }
+      },
+      {
+        "status": 204,
+        "headers": {
+          "Location": "https://app.hey.com/calendar/todos/778"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 308
+      }
+    ],
+    "tags": [
+      "redirect",
+      "mutation",
+      "security",
+      "sdk-layer"
+    ]
+  }
+]

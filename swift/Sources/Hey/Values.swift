@@ -4,7 +4,7 @@ import Foundation
 /// `[REDACTED]`, so that printing anything holding one cannot put it in a log. The value is a
 /// call to ``expose()`` away, and goes over the wire as the plain string it is.
 public struct SensitiveString: Codable, Sendable, Hashable, CustomStringConvertible, CustomDebugStringConvertible,
-    ExpressibleByStringLiteral
+    CustomReflectable, ExpressibleByStringLiteral
 {
     private let value: String
 
@@ -32,6 +32,11 @@ public struct SensitiveString: Codable, Sendable, Hashable, CustomStringConverti
 
     public var description: String { "[REDACTED]" }
     public var debugDescription: String { "[REDACTED]" }
+
+    /// No children: `dump` and anything else that walks a `Mirror` would otherwise read the value
+    /// straight out of the stored property, past the redacted description (SECURITY.md "Bearer
+    /// members render redacted").
+    public var customMirror: Mirror { Mirror(self, children: [:]) }
 }
 
 /// Any JSON value, for a member the model leaves free-form.

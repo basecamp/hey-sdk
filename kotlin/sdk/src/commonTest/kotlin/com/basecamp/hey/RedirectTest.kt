@@ -1,6 +1,8 @@
 package com.basecamp.hey
 
 import com.basecamp.hey.generated.*
+import com.basecamp.hey.generated.models.ContactPayload
+import com.basecamp.hey.generated.models.CreateContactRequestContent
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
@@ -134,8 +136,6 @@ class RedirectTest {
         val hey = mockHey(
             status(302, headers = mapOf("Location" to "/boxes/all.json")),
             ok("[]"),
-            status(303, headers = mapOf("Location" to "/postings/seen.json")),
-            ok(""),
             status(302, headers = mapOf("Location" to "https://files.example.com/export.json")),
             ok("[]"),
         )
@@ -148,13 +148,8 @@ class RedirectTest {
         assertEquals("GET /boxes.json", hey.requests[0].header("X-Signature"))
         assertEquals("GET /boxes/all.json", hey.requests[1].header("X-Signature"), "signed again for the URL the hop goes to")
 
-        client.execute(client.request(Method.POST, "/postings/mark").jsonBody("{}"))
-        assertEquals("POST /postings/mark.json", hey.requests[2].header("X-Signature"))
-        assertEquals("GET", hey.requests[3].method, "a 303 turns the POST into a GET")
-        assertEquals("GET /postings/seen.json", hey.requests[3].header("X-Signature"), "and the signature says so")
-
         client.boxes.list()
-        assertNull(hey.requests[5].header("X-Signature"), "a hop off the origin is never signed")
+        assertNull(hey.requests[3].header("X-Signature"), "a hop off the origin is never signed")
     }
 
     @Test
@@ -238,21 +233,34 @@ class RedirectTest {
         assertEquals(2, hey.requests.size, "the first hop stays on https and is followed; the second is not")
     }
 
+    // A write's redirect is never followed, on its own origin as on any other: the 3xx is the
+    // answer, a non-retryable error carrying its status, and nothing goes to the Location
+    // (basecamp-sdk SPEC §13 "Redirect Handling"). Followed, a 301, 302 or 303 would read the
+    // page it points at as the write's answer, and a 307 or 308 would send the write again there.
+    // Nor is it sent again for a refreshed token or a refused proof: there was no hop to refuse.
     @Test
-    fun a301Or302TurnsOnlyAPostIntoAGet() = runTest {
-        for (status in listOf(301, 302)) {
-            val hey = mockHey(status(status, headers = mapOf("Location" to "/moved.json")), ok("{}"), status(status, headers = mapOf("Location" to "/moved.json")), ok("{}"))
-            val client = hey.client()
-            client.execute(client.request(Method.PUT, "/thing").jsonBody("""{"a":1}"""))
-            assertEquals("PUT", hey.requests[1].method, "a $status leaves a PUT a PUT")
-            assertEquals("""{"a":1}""", hey.requests[1].body, "with its body")
-            client.execute(client.request(Method.POST, "/thing").jsonBody("""{"a":1}"""))
-            assertEquals("GET", hey.requests[3].method, "and turns a POST into a GET")
-            assertEquals("", hey.requests[3].body)
+    fun aWritesRedirectIsItsAnswer() = runTest {
+        for (method in listOf(Method.POST, Method.PUT, Method.PATCH, Method.DELETE)) {
+            for (status in listOf(301, 302, 303, 307, 308)) {
+                for (location in listOf("/moved.json", "https://elsewhere.example.com/moved.json")) {
+                    val hey = mockHey(status(status, headers = mapOf("Location" to location)), ok("{}"))
+                    val client = hey.client()
+                    val error = assertFailsWith<HeyException.Api>("$method $status to $location") {
+                        client.execute(client.request(method, "/thing").jsonBody("""{"a":1}"""))
+                    }
+                    assertEquals(status, error.httpStatus)
+                    assertEquals(false, error.retryable)
+                    assertEquals(listOf(method.name), hey.requests.map { it.method }, "$method $status to $location is never followed")
+                }
+            }
         }
-        val hey = mockHey(status(303, headers = mapOf("Location" to "/answer.json")), ok("{}"))
-        val client = hey.client()
-        client.execute(client.request(Method.DELETE, "/thing"))
-        assertEquals("GET", hey.requests[1].method, "a 303 says fetch the answer, whatever the method")
+        val hey = mockHey(status(303, headers = mapOf("Location" to "/contacts/1.json")), ok("""{"id":1}"""))
+        val error = assertFailsWith<HeyException.Api> {
+            hey.client().contacts.create(
+                CreateContactRequestContent(contact = ContactPayload(name = "Jane", emailAddress = SensitiveString("jane@example.com"))),
+            )
+        }
+        assertEquals(303, error.httpStatus)
+        assertEquals(listOf("POST"), hey.requests.map { it.method }, "a generated write follows none either")
     }
 }

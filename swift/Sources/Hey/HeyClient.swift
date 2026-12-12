@@ -442,10 +442,9 @@ public final class HeyClient: Sendable {
                     hooks.onRequestEnd(info, result: RequestResult(statusCode: status, duration: duration, error: reported(error, "request cancelled")))
                     throw error
                 }
-                // Renewed for every request after it, but a mutation the server answered with a
-                // redirect may already be made (a 302 or 303 can answer a write that went through):
-                // sent again it could be made twice, so its hop's 401 is the caller's.
-                if renewed, operation.idempotent || !received.redirected {
+                // A followed redirect is a read's alone (HeyOperation.followsHops), so a 401 here
+                // is never a hop of a write that already went through.
+                if renewed {
                     let cause = HeyError.auth(message: "Token refreshed", detail: ErrorDetail())
                     hooks.onRequestEnd(info, result: RequestResult(statusCode: status, duration: duration, error: cause))
                     hooks.onRetry(info, attempt: attempt + 1, error: cause, delay: .zero)
@@ -720,7 +719,8 @@ public final class HeyClient: Sendable {
     // MARK: - Transmitting
 
     /// Sends one request and follows the redirects it is answered with, up to ten hops, unless the
-    /// operation is one that takes the redirect for its answer or follows none. Credentials stay on
+    /// operation is one that takes the redirect for its answer or follows none: a write follows
+    /// none (``HeyOperation/followsHops``), but for the upload's PUT to storage. Credentials stay on
     /// the origin they were meant for: a hop to another origin goes out without the headers the
     /// auth strategy set, whatever it called them, and without the usual suspects. A hop that stays
     /// on HEY keeps the client's account scope, unless the request went out unsigned: that URL is
@@ -736,8 +736,9 @@ public final class HeyClient: Sendable {
         var hops = 0
         var authenticated = !operation.isUnsigned
         let captures = operation.capturesRedirects
-        // A route whose body is itself a credential takes no hop: any 3xx is its answer.
-        let refusesRedirects = !operation.followsRedirects
+        // A route whose body is itself a credential takes no hop, and neither does a write: any
+        // 3xx is its answer.
+        let refusesRedirects = !operation.followsHops
         let follows = !captures && !refusesRedirects
         let emptyOn = operation.emptyOn
         let bound = isParsed(operation.accept) ? shared.config.effectiveMaxResponseBodyBytes : HeyConfig.maxResponseBodyBytes
@@ -936,14 +937,19 @@ public final class HeyClient: Sendable {
         if operation.emptyOn.contains(status) || (operation.capturesRedirects && formAnswerStatuses.contains(status)) {
             return Response(status: status, headers: headers, body: body, url: received.url, fromCache: false, empty: true)
         }
+        if operation.capturesRedirects, redirectStatuses.contains(status) {
+            throw HeyError.api(
+                message: "\(operation.label) answered \(status); a form write completes with a 302 or 303, and a \(status) asks for the request again",
+                httpStatus: status, retryable: false, detail: ErrorDetail(requestId: headers["X-Request-Id"]))
+        }
         if !operation.followsRedirects, (300...399).contains(status) {
             throw HeyError.api(
                 message: "\(operation.label) answered \(status) and follows no redirect: its body would go wherever the Location points",
                 httpStatus: status, retryable: false, detail: ErrorDetail(requestId: headers["X-Request-Id"]))
         }
-        if operation.capturesRedirects, redirectStatuses.contains(status) {
+        if !operation.followsHops, (300...399).contains(status) {
             throw HeyError.api(
-                message: "\(operation.label) answered \(status); a form write completes with a 302 or 303, and a \(status) asks for the request again",
+                message: "\(operation.label) answered \(status): a write's redirect is its answer, never followed",
                 httpStatus: status, retryable: false, detail: ErrorDetail(requestId: headers["X-Request-Id"]))
         }
         // A storage service's refusal, or a hop's, is a document of its own, and one that echoes the

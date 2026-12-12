@@ -746,9 +746,8 @@ class HeyClient internal constructor(
             // A 401 that refuses the request's DPoP proof and not its token: its time or its jti
             // (RFC 9449, 7.1), or a nonce it did not name (9). Sent once more with a fresh proof,
             // naming the nonce just heard, and never a refresh, which would spend a good token. A
-            // mutation the server answered with a redirect may already be made (a 302 or 303
-            // can answer a write that went through), and only its hop was refused: sending the
-            // operation again could make it twice, so the 401 is the caller's. A server that
+            // write's redirect is never followed, so the 401 is never a hop of a write that
+            // already went through. A server that
             // takes Bearer and DPoP may send a challenge for each, in one field or in fields of
             // their own: the proof's refusal is heard in whichever carries it. Only a request that
             // went out under a DPoP credential sent a proof to refuse; a Bearer request answered
@@ -756,7 +755,7 @@ class HeyClient internal constructor(
             val proofRefused = status == 401 && received.authenticated &&
                 received.bearer?.substringBefore(' ')?.equals("DPoP", ignoreCase = true) == true &&
                 received.headers.getAll(HttpHeaders.WWWAuthenticate).orEmpty().any { field -> challengeErrors(field).any { it in PROOF_REFUSALS } }
-            if (proofRefused && !reproved && (operation.idempotent || !received.redirected)) {
+            if (proofRefused && !reproved) {
                 val cause = HeyException.Auth("DPoP proof refused")
                 hooks.safeRequestEnd(info, RequestResult(status, duration, error = cause))
                 hooks.safeRetry(info, attempt + 1, cause, 0)
@@ -773,10 +772,9 @@ class HeyClient internal constructor(
                 hooks.safeRequestEnd(info, RequestResult(status, duration, error = reported(error, "request cancelled")))
                 throw error
             }
-            // Renewed for every request after it, but a mutation the server answered with a
-            // redirect may already be made (a 302 or 303 can answer a write that went through): sent
-            // again it could be made twice, so its hop's 401 is the caller's.
-            if (renewed && (operation.idempotent || !received.redirected)) {
+            // A followed redirect is a read's alone (Operation.followsHops), so a 401 here is
+            // never a hop of a write that already went through.
+            if (renewed) {
                 val cause = HeyException.Auth("Token refreshed")
                 hooks.safeRequestEnd(info, RequestResult(status, duration, error = cause))
                 hooks.safeRetry(info, attempt + 1, cause, 0)
@@ -1081,7 +1079,7 @@ class HeyClient internal constructor(
                     val next = target.takeUnless { downgrade }
                     // A request whose body is itself a credential takes no hop, since a redirect that
                     // kept the body would hand it to wherever the Location points: the 3xx is its answer.
-                    if (next != null && operation.followsRedirects) Outcome.Redirect(next, response.status.value) else Outcome.Answer(receive(operation, url, response, hops > 0, authenticated, signedUnder, credentials.headers["authorization"]?.firstOrNull(), refusedHop = downgrade, hop = hop))
+                    if (next != null && operation.followsHops) Outcome.Redirect(next, response.status.value) else Outcome.Answer(receive(operation, url, response, hops > 0, authenticated, signedUnder, credentials.headers["authorization"]?.firstOrNull(), refusedHop = downgrade, hop = hop))
                 }
             }
             val outcome = hop?.guard(exchange) ?: exchange()
@@ -1130,7 +1128,7 @@ class HeyClient internal constructor(
         // downgrade the SDK refused to follow is such a redirect too.
         val bodyless = refusedHop || status == 304 || status in operation.emptyOn ||
             (operation.captureRedirects && status in FORM_ANSWER_STATUSES) ||
-            (!operation.followsRedirects && status in 300..399)
+            (!operation.followsHops && status in 300..399)
         if (bodyless) return Received(url, status, headers, ByteArray(0), refusal = null, redirected, authenticated, signedUnder, bearer)
         val bound = if (isParsed(operation.accept)) shared.config.maxResponseBodyBytes else HeyConfig.MAX_RESPONSE_BODY_BYTES
         // A body lost mid-read: what the status makes of it.
