@@ -12,6 +12,8 @@ import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.HttpTimeoutCapability
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareRequest
@@ -20,6 +22,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -34,9 +37,11 @@ import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -47,6 +52,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.io.files.Path
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.serializer
 import kotlin.concurrent.Volatile
@@ -153,6 +159,13 @@ class HeyClientBuilder {
     internal var storageStallTimeout: Duration = STORAGE_STALL_TIMEOUT
 
     /**
+     * Where the client does its own file work, a download's writes and a file upload's scan:
+     * kotlinx.coroutines' `Dispatchers.IO` unless the app hands its own, as an app that keeps
+     * pools of its own does.
+     */
+    var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+    /**
      * Custom Ktor [HttpClientEngine] (e.g., for testing with MockEngine). The client built
      * on it is the SDK's own: there is no way to hand over a configured
      * [HttpClient], since a plugin on one — a retry, a default request, redirect following,
@@ -226,6 +239,7 @@ class HeyClientBuilder {
             hooks = hooks,
             timeSource = timeSource,
             storageStall = storageStallTimeout,
+            io = ioDispatcher,
         )
         return HeyClient(shared, null, ScopeState(), root = true)
     }
@@ -263,6 +277,8 @@ internal class Shared(
     val timeSource: TimeSource,
     /** The storage hop's stall bound ([HeyClientBuilder.storageStallTimeout]). */
     val storageStall: Duration = STORAGE_STALL_TIMEOUT,
+    /** Where the client's own file work runs ([HeyClientBuilder.ioDispatcher]). */
+    val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /** How many times the credentials have been refreshed, so a 401 answered after someone else refreshed is resent rather than refreshed again. */
     @Volatile
@@ -474,6 +490,44 @@ class HeyClient internal constructor(
     suspend inline fun <reified T> sendPage(operation: Operation): Page<T> = sendPage(operation, serializer<T>())
 
     /**
+     * Sends [operation], a GET, and writes the body of its success to the file at [to] as it
+     * arrives, a piece at a time, so a file of any size downloads without being held: the body
+     * is never in memory but for the piece on its way to the file. It goes to a file of its own
+     * in [to]'s folder, `.hey-download-<16 hex digits>.part`, and takes [to]'s place, replacing
+     * what was there, only once it is whole, so a download that fails or is cancelled leaves [to]
+     * as it was and nothing beside it. Answers how many bytes the file is.
+     *
+     * [progress] hears how many bytes have been written as each piece goes in, from zero, on
+     * the I/O thread that writes them, so it hands the count on and returns. A resend after a
+     * failure part way asks only for the rest, `Range: bytes=<written>-`, where the send before
+     * declared the file's length, and [progress] goes on from there; a server that answers the
+     * whole file instead has it written from the start, and [progress] hears zero again. What
+     * [progress] throws ends the download as it was thrown, and is never resent.
+     *
+     * The client's timeout ends the download only once the transport has given nothing for that
+     * long, never because a large file on a slow connection runs long; the engines' own socket
+     * timeouts still stand where they have them. A redirect is followed as any read's is, to
+     * the storage service's own host too, and the credentials stay on HEY's. A refusal is
+     * the error its status maps to, its body read as any other refusal's and never written to
+     * [to]. A file that cannot be written fails as [HeyException.Usage].
+     */
+    suspend fun download(operation: Operation, to: Path, progress: (received: Long) -> Unit = {}): Long {
+        if (operation.method != Method.GET) throw HeyException.Usage("a download is a GET, not a ${operation.method.name}")
+        val sink = DownloadSink(to, progress, shared.config.timeout.takeIf { it.isFinite() }, shared.timeSource, shared.io)
+        // A body that goes to a file is no body the response cache could hold or answer a 304 with.
+        operation.noCache()
+        operation.download = sink
+        try {
+            return execute(operation) { sink.finish() }
+        } catch (failed: Throwable) {
+            sink.discard()
+            throw failed
+        } finally {
+            operation.download = null
+        }
+    }
+
+    /**
      * Sends a form request and reads the redirect it answered with: any 302 or 303, with its
      * `Location`, or the document a `.json` path answered. This is the raw escape hatch and
      * knows no write's success, so the caller checks the `Location` against the write's own
@@ -660,7 +714,7 @@ class HeyClient internal constructor(
             hooks.safeRequestStart(info)
             val started = shared.timeSource.markNow()
             val sent = try {
-                Result.success(transmit(operation, url, prepared))
+                Result.success(listened(operation.download) { transmit(operation, url, prepared) })
             } catch (error: CancellationException) {
                 hooks.safeRequestEnd(info, RequestResult(0, elapsedSince(started), error = reported(error, "request cancelled")))
                 throw error
@@ -669,6 +723,10 @@ class HeyClient internal constructor(
                 // first request, not a network failure a resend would repeat.
                 hooks.safeRequestEnd(info, RequestResult(0, elapsedSince(started), error = unsigned.failure))
                 throw unsigned.failure
+            } catch (caller: CallerFailed) {
+                // A transfer's progress threw: the caller's own failure, handed back as it was.
+                hooks.safeRequestEnd(info, RequestResult(0, elapsedSince(started), error = caller.failure))
+                throw caller.failure
             } catch (error: HeyException) {
                 Result.failure(error)
             } catch (error: Exception) {
@@ -952,8 +1010,23 @@ class HeyClient internal constructor(
         request.header(HttpHeaders.Accept, operation.accept)
         for ((name, value) in operation.headers) request.header(name, value)
         operation.body?.let { body ->
-            request.header(HttpHeaders.ContentType, body.contentType)
-            request.setBody(body.bytes)
+            val file = body.file
+            if (file != null) {
+                // Read as it goes, a piece at a time; the storage hop dresses it to report its progress.
+                request.setBody(StorageBody(ContentType.parse(body.contentType), body.length, StorageSource.File(file)))
+            } else {
+                request.header(HttpHeaders.ContentType, body.contentType)
+                request.setBody(body.bytes)
+            }
+        }
+        operation.download?.let { download ->
+            // A download has no whole-request bound: the client ends it when the transport has
+            // given nothing for the timeout ([listened]), and the transport's own socket timeout,
+            // where its engine keeps one, when nothing moves on the wire.
+            if (download.limit != null) request.timeout { requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
+            // A resend asks only for what the sends before it did not write.
+            download.range()?.let { request.header(HttpHeaders.Range, it) }
+            download.ifRange()?.let { request.header(HttpHeaders.IfRange, it) }
         }
         // An unsigned request goes out as built: no strategy touches it, so nothing partitions
         // a cache for it and a 401 it earns is about the credentials it carried of its own.
@@ -1010,10 +1083,12 @@ class HeyClient internal constructor(
             // The storage hop goes under a watchdog of its own, each hop of it afresh, rather
             // than the client's timeout; every other request goes as built.
             val hop = if (operation.storageHop) StorageHop(shared.storageStall, "${url.protocol.name}://${url.hostWithPort}") else null
-            val sent = hop?.dress(request, timeouts = HttpTimeoutCapability in shared.http.engine.supportedCapabilities) ?: request
+            val sent = hop?.dress(request, timeouts = HttpTimeoutCapability in shared.http.engine.supportedCapabilities, operation.storageProgress) ?: request
             val exchange: suspend () -> Outcome = {
                 shared.http.prepareRequest(sent).execute { response ->
                     hop?.answered(response)
+                    // A download's head is something heard: a hop starts its quiet from its own answer.
+                    operation.download?.heard()
                     // A server hands out its next DPoP nonce with any answer, a redirect's included
                     // (RFC 9449, 8.2), and the proofs for that origin name it from then on: the hop
                     // after it among them.
@@ -1048,7 +1123,9 @@ class HeyClient internal constructor(
                     // count moves with it: a 401 on the hop is about the credentials it carried.
                     if (sameOrigin && authenticated) {
                         val (signed, count) = try {
-                            sign(request)
+                            // Signing may wait on another request's refresh, which is no silence
+                            // of the transport's: a download's watch counts none of it.
+                            operation.download?.waitingOnClient { sign(request) } ?: sign(request)
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Throwable) {
@@ -1077,6 +1154,17 @@ class HeyClient internal constructor(
             (operation.captureRedirects && status in FORM_ANSWER_STATUSES) ||
             (!operation.followsRedirects && status in 300..399)
         if (bodyless) return Received(url, status, headers, ByteArray(0), refusal = null, redirected, authenticated, signedUnder, bearer)
+        // A download's success goes to its file as it arrives and is never held; a body lost part
+        // way fails as the transport says, for the retry loop to answer as any read's.
+        val download = operation.download
+        if (download != null && status in 200..299) {
+            return try {
+                download.receive(response.bodyAsChannel(), status, headers)
+                Received(url, status, headers, ByteArray(0), refusal = null, redirected, authenticated, signedUnder, bearer)
+            } catch (refusal: HeyException) {
+                Received(url, status, headers, ByteArray(0), refusal, redirected, authenticated, signedUnder, bearer)
+            }
+        }
         val bound = if (isParsed(operation.accept)) shared.config.maxResponseBodyBytes else HeyConfig.MAX_RESPONSE_BODY_BYTES
         // A body lost mid-read: what the status makes of it.
         fun lost(error: Exception): Received =
@@ -1150,6 +1238,9 @@ class HeyClient internal constructor(
             values.forEach { request.headers.append(name, it) }
         }
         if (keepBody) request.setBody(outgoing.body)
+        // A download keeps no whole-request bound on its hops either: the storage service's
+        // answer, a blob's redirect away, carries the file.
+        outgoing.getCapabilityOrNull(HttpTimeoutCapability)?.let { request.setCapability(HttpTimeoutCapability, it) }
         return request
     }
 
