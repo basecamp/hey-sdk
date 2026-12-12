@@ -43,8 +43,8 @@ class AttachmentsService(client: HeyClient) : GeneratedAttachmentsService(client
      * Downloads the file HEY serves at [path] to the file at [to], a piece at a time as it
      * arrives, so a file of any size goes without being held, as [HeyClient.download] says;
      * answers how many bytes it is. [path] is one of HEY's own, relative to the client's base
-     * URL and escaped as a request line wants it: the `url` a message names for an attachment,
-     * or a blob's `/rails/active_storage/blobs/redirect/...`. It goes out with the client's
+     * URL and escaped as a request line wants it, such as a blob's
+     * `/rails/active_storage/blobs/redirect/...`. It goes out with the client's
      * credentials and account scope, with no `.json` put on it, asking for any type, and the
      * redirect to the storage service is followed without them.
      *

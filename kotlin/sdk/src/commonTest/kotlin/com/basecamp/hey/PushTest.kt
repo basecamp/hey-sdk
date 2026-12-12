@@ -8,10 +8,10 @@ import kotlin.test.assertNull
 class PushTest {
     private val newMail = mapOf(
         "title" to "Re: Lunch?",
-        "body" to "Jason Fried – Sounds good",
+        "body" to "Ann Writer – Sounds good",
         "url" to "https://app.hey.com/topics/991",
         "avatar_url" to "https://app.hey.com/avatars/1",
-        "creator_name" to "Jason Fried",
+        "creator_name" to "Ann Writer",
         "expanded_body" to "Sounds good",
         "sound" to "default",
         "identity_id" to "12",
@@ -29,10 +29,10 @@ class PushTest {
         topicId = 991,
         postingId = 7788,
         title = "Re: Lunch?",
-        body = "Jason Fried – Sounds good",
+        body = "Ann Writer – Sounds good",
         url = "https://app.hey.com/topics/991",
         avatarUrl = "https://app.hey.com/avatars/1",
-        creatorName = "Jason Fried",
+        creatorName = "Ann Writer",
         expandedBody = "Sounds good",
         sound = "default",
         shared = false,
@@ -83,7 +83,7 @@ class PushTest {
 
     @Test
     fun fcmsTextIsTheSameFields() {
-        val json = """{"title":"Re: Lunch?","body":"Jason Fried – Sounds good","url":"https://app.hey.com/topics/991","avatar_url":"https://app.hey.com/avatars/1","creator_name":"Jason Fried","expanded_body":"Sounds good","sound":"default","identity_id":"12","account_id":"34","user_id":"56","topic_id":"991","posting_id":"7788","shared":"false"}"""
+        val json = """{"title":"Re: Lunch?","body":"Ann Writer – Sounds good","url":"https://app.hey.com/topics/991","avatar_url":"https://app.hey.com/avatars/1","creator_name":"Ann Writer","expanded_body":"Sounds good","sound":"default","identity_id":"12","account_id":"34","user_id":"56","topic_id":"991","posting_id":"7788","shared":"false"}"""
         assertEquals(read, HeyPush.ofJson(json))
         assertEquals(read, HeyPush.ofFcm(mapOf(HeyPush.FCM_FIELDS to json)))
     }

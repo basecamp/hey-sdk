@@ -122,8 +122,10 @@ class HeyClientBuilder {
 
     /**
      * Request timeout. Use [Duration.INFINITE] to disable. It bounds every request to HEY, but
-     * not an attachment upload's transfer to storage, which is bounded by phase instead: see
-     * [com.basecamp.hey.services.AttachmentsService.upload].
+     * not an attachment upload's transfer to storage, which is bounded by phase instead (see
+     * [com.basecamp.hey.services.AttachmentsService.upload]), and a download only by its
+     * silence: [HeyClient.download] ends once the transport has given nothing for this long,
+     * however long it runs. Disabled, a download has no such bound.
      */
     var timeout: Duration = HeyConfig.DEFAULT_TIMEOUT
 
@@ -159,7 +161,8 @@ class HeyClientBuilder {
     internal var storageStallTimeout: Duration = STORAGE_STALL_TIMEOUT
 
     /**
-     * Where the client does its own file work, a download's writes and a file upload's scan:
+     * Where the client does its own file work, a download's writes and a file upload's scan for
+     * its length and checksum (the upload's reads as it goes are the transport's):
      * kotlinx.coroutines' `Dispatchers.IO` unless the app hands its own, as an app that keeps
      * pools of its own does.
      */

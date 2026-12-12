@@ -13,6 +13,7 @@ import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -232,8 +233,10 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
      * The caller's own cancellation stands as it is.
      */
     suspend fun <T> guard(exchange: suspend () -> T): T = supervisorScope {
-        val work = async { exchange() }
+        // Started only once the hop holds it, so a body that fails at once has an exchange to end.
+        val work = async(start = CoroutineStart.LAZY) { exchange() }
         this@StorageHop.work = work
+        work.start()
         // On a dispatcher of its own, so the clock is the wall's even under a test's virtual time.
         val watchdog = launch(Dispatchers.Default) { watch { work.cancel() } }
         try {
