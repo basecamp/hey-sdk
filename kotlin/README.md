@@ -3,7 +3,7 @@
 The Kotlin client for the [HEY](https://www.hey.com) API. Models, routes and service methods
 are generated from the Smithy model in the repository's `spec/` directory, so what the library
 offers is what HEY serves. It is a Kotlin Multiplatform library on Ktor and
-kotlinx.serialization, for the JVM and Android, iOS (device and Apple-silicon simulator), macOS
+kotlinx.serialization, for the JVM, iOS (device and Apple-silicon simulator), macOS
 on Apple silicon and Intel, Linux on x64 and arm64, and Windows on x64. See [Platforms](#platforms).
 
 ```kotlin
@@ -13,7 +13,9 @@ dependencies {
 ```
 
 The library is published to GitHub Packages, which wants a token for every download, public
-packages included. See [Install](#install). Requires JDK 17 and Kotlin 2.3 or newer.
+packages included. See [Install](#install). Requires JDK 17 and Kotlin 2.3 or newer on the JVM;
+the native targets' klibs are built with Kotlin 2.4, so build a native consumer with 2.4 or
+newer. `make kt-consumer-check` checks the JVM floor only.
 
 ## Authenticate
 

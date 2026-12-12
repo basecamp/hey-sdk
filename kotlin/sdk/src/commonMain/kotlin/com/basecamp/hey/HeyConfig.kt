@@ -61,10 +61,9 @@ data class HeyConfig(
         const val DEFAULT_USER_AGENT = "hey-sdk-kotlin/$VERSION (api:$API_VERSION)"
 
         /**
-         * The newest dated message-body form this library reads, for a request's
-         * [CONTENT_VERSION_HEADER]. HEY reads a missing or malformed header as its oldest form.
-         * [HeyClient] does not send it yet; a caller's own transport, a WebSocket upgrade among
-         * them, sends it beside the header's name.
+         * The dated message-body form a request asks for in [CONTENT_VERSION_HEADER]; HEY reads a
+         * missing or malformed header as its oldest form. [HeyClient] does not send it yet: this
+         * is the value a caller's own transport, a WebSocket upgrade among them, sends there.
          */
         const val CONTENT_VERSION = "2026-10-17"
         const val DEFAULT_MAX_RETRIES = 3
@@ -86,8 +85,7 @@ data class HeyConfig(
 const val CONTENT_VERSION_HEADER = "Hey-Content-Version"
 
 /**
- * The response header HEY names its current rendering version on, the same string
- * `display_body.rendering_version` carries. Opaque: compare it for equality only, never by order.
- * An older server sends nothing there.
+ * The response header HEY names its current rendering version on. Opaque: compare it for equality
+ * only, never by order. An older server sends nothing there. [HeyClient] does not read it yet.
  */
 const val RENDERING_VERSION_HEADER = "Hey-Rendering-Version"
