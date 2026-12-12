@@ -44,6 +44,8 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
      * World's 303 included. The hand-written send conveniences tell the World post from the
      * rest. A forward is a new message too: HEY's forward form posts to the same action, so a
      * forward sent here is answered as any other new message is.
+     *
+     * OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
      * @param body Request body
      */
     suspend fun create(body: CreateMessageRequestContent): CreateMessageResponseContent {
@@ -62,6 +64,8 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
      * HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
      * back when its thread remains active; RestoreTopic restores a trashed thread.
      * Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param messageId The message ID
      */
     suspend fun delete(messageId: Long): Unit {
@@ -72,6 +76,8 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get a message
+     *
+     * OAuth scope: `read`.
      * @param messageId The message ID
      */
     suspend fun get(messageId: Long): GetMessageResponseContent {
@@ -83,6 +89,8 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
     /**
      * A draft's editable state: content, recipients and scheduled delivery as the
      * composer would load them (GET /messages/{id}/edit).
+     *
+     * OAuth scope: `read`.
      * @param messageId The message ID
      */
     suspend fun getEdit(messageId: Long): GetMessageEditResponseContent {
@@ -113,6 +121,8 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
      * Not naturally idempotent despite the PUT: without the drafted status this request
      * *delivers*, so a transparent retry after an ambiguous first attempt could send the
      * message again. The client must not retry it.
+     *
+     * OAuth scope: `write`, or `send` + `read`. Also `send` when `delivering_mail`, `send` when `revising_scheduled_draft`, `write` when `triaging_mail`, `full` when `addressing_hey_world`.
      * @param messageId The message ID
      * @param body Request body
      */

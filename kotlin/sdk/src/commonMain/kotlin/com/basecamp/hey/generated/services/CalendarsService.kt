@@ -25,6 +25,8 @@ data class GetCalendarRecordingsOptions(
 open class CalendarsService(client: HeyClient) : BaseService(client) {
     /**
      * Get recordings for a calendar
+     *
+     * OAuth scope: `read`.
      * @param calendarId The calendar ID
      * @param options Optional query parameters
      */
@@ -39,6 +41,8 @@ open class CalendarsService(client: HeyClient) : BaseService(client) {
 
     /**
      * List calendars
+     *
+     * OAuth scope: `read`.
      */
     suspend fun list(): ListCalendarsResponseContent {
         val operation = client.operation(Routes.LIST_CALENDARS, listOf())
@@ -49,6 +53,8 @@ open class CalendarsService(client: HeyClient) : BaseService(client) {
      * Switch a calendar in or out of the reader's selection, and answer the selection it
      * left behind. The selection is what every period read is scoped to, so a toggle is how
      * a client changes which calendars a day, week or year is drawn from.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param calendarId The calendar ID
      */
     suspend fun toggle(calendarId: Long): ToggleCalendarResponseContent {

@@ -25,6 +25,8 @@ data class ListStickiesOptions(
 open class StickiesService(client: HeyClient) : BaseService(client) {
     /**
      * Write a new sticky
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun create(body: StickyRequestContent): CreateStickyResponseContent {
@@ -35,6 +37,8 @@ open class StickiesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Throw a sticky away
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param stickyId The sticky ID
      */
     suspend fun delete(stickyId: Long): Unit {
@@ -45,6 +49,8 @@ open class StickiesService(client: HeyClient) : BaseService(client) {
 
     /**
      * List stickies, newest position first
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param options Optional query parameters
      */
     suspend fun list(options: ListStickiesOptions? = null): ListStickiesResponseContent {
@@ -55,6 +61,8 @@ open class StickiesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Reposition a sticky on the board
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun moveSticky(body: MoveStickyRequestContent): Unit {
@@ -65,6 +73,8 @@ open class StickiesService(client: HeyClient) : BaseService(client) {
 
     /**
      * Edit a sticky
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param stickyId The sticky ID
      * @param body Request body
      */

@@ -118,6 +118,8 @@ class Operation(
     val unsigned: Boolean,
     /** Follows no redirect: a 3xx is the answer, an error with its status (`x-hey-no-redirect`). */
     val noRedirect: Boolean,
+    /** The OAuth scopes a token needs, or null for an [unsigned] operation, which takes none. */
+    val tokenScope: TokenScope?,
     val pagination: Pagination,
     val pageParameter: String?,
     val retry: Retry,
@@ -147,6 +149,19 @@ sealed class Response {
 enum class Pagination { NONE, LINK, WINDOW }
 
 class Retry(val max: Int, val baseDelayMs: Long, val on: List<Int>)
+
+/**
+ * The behaviour model's `token_scope`: any one grant reaches the operation, each requirement
+ * applies besides it in its case, and [summary] is the one line every SDK writes on the method.
+ */
+class TokenScope(val anyOf: List<ScopeGrant>, val requires: List<ScopeRequirement>, val summary: String)
+
+class ScopeGrant(val scopes: List<String>, val since: String?)
+
+class ScopeRequirement(val scope: String, val condition: String)
+
+/** What a method that goes with no credentials says in place of a scope summary. */
+const val UNSIGNED_SCOPE_SUMMARY = "OAuth scope: none; HEY takes it without credentials."
 
 private const val SCHEMA_REFERENCE = "#/components/schemas/"
 
@@ -300,6 +315,7 @@ private fun buildServices(openapi: JsonObject, behavior: JsonObject, naming: Nam
                 ?: throw GeneratorException("$id has no tag")
             val service = naming.serviceFor(id, tag)
             val semantics = behaviors.obj(id) ?: throw GeneratorException("$id is missing from behavior-model.json")
+            val unsigned = "x-hey-unsigned" in operationObject
             services.getOrPut(service) { mutableListOf() } += Operation(
                 id = id,
                 service = service,
@@ -318,8 +334,9 @@ private fun buildServices(openapi: JsonObject, behavior: JsonObject, naming: Nam
                     ?: throw GeneratorException("$id has no readonly in behavior-model.json"),
                 emptyOn = statusCodes(operationObject.obj("x-hey-empty-on")?.get("statusCodes")),
                 lenientSuccess = "x-hey-lenient-success" in operationObject,
-                unsigned = "x-hey-unsigned" in operationObject,
+                unsigned = unsigned,
                 noRedirect = "x-hey-no-redirect" in operationObject,
+                tokenScope = tokenScope(id, unsigned, semantics),
                 pagination = pagination(semantics),
                 pageParameter = semantics.obj("pagination")?.string("pageParameter"),
                 retry = retry(semantics),
@@ -478,6 +495,42 @@ private fun retry(semantics: JsonObject): Retry {
         on = statusCodes(retry["retry_on"]),
     )
 }
+
+/**
+ * The scopes a signed operation needs. A signed operation without them fails generation, since
+ * its method would go out undocumented and its route claim it needs nothing; an unsigned one
+ * that carries them contradicts itself and fails too.
+ */
+private fun tokenScope(id: String, unsigned: Boolean, semantics: JsonObject): TokenScope? {
+    val scope = semantics["token_scope"]
+    if (unsigned) {
+        if (scope != null) throw GeneratorException("$id is unsigned but behavior-model.json gives it a token_scope")
+        return null
+    }
+    val declared = scope as? JsonObject
+        ?: throw GeneratorException("$id is signed but has no token_scope in behavior-model.json")
+    val anyOf = (declared["any_of"] as? JsonArray)?.map { grant ->
+        val grantObject = grant as? JsonObject ?: throw GeneratorException("$id: a token_scope grant is not an object")
+        val scopes = strings(id, "scopes", grantObject["scopes"])
+        if (scopes.isEmpty()) throw GeneratorException("$id: a token_scope grant names no scopes")
+        ScopeGrant(scopes, grantObject.string("since"))
+    } ?: throw GeneratorException("$id: token_scope has no any_of list")
+    if (anyOf.isEmpty()) throw GeneratorException("$id: token_scope grants nothing; no token could reach it")
+    val requires = (declared["requires"] as? JsonArray).orEmpty().map { requirement ->
+        val requirementObject = requirement as? JsonObject ?: throw GeneratorException("$id: a token_scope requirement is not an object")
+        ScopeRequirement(
+            scope = requirementObject.string("scope") ?: throw GeneratorException("$id: a token_scope requirement names no scope"),
+            condition = requirementObject.string("when") ?: throw GeneratorException("$id: a token_scope requirement says no when"),
+        )
+    }
+    val summary = declared.string("summary")?.takeIf { it.isNotBlank() && '\n' !in it }
+        ?: throw GeneratorException("$id: token_scope has no one-line summary")
+    return TokenScope(anyOf, requires, summary)
+}
+
+private fun strings(id: String, key: String, element: kotlinx.serialization.json.JsonElement?): List<String> =
+    (element as? JsonArray)?.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: throw GeneratorException("$id: $key holds $it, not a string") }
+        ?: throw GeneratorException("$id: $key is not a list")
 
 private fun statusCodes(codes: kotlinx.serialization.json.JsonElement?): List<Int> =
     (codes as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }.filter { it in 100..999 }

@@ -30,6 +30,8 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
      *
      * HEY's account guards answer a write for an account that needs attention with a 303 to an
      * account page; this follows no redirect, so the 3xx is an error carrying its status.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param body Request body
      */
     suspend fun create(body: CreateCollectionRequestContent): CreateCollectionResponseContent {
@@ -43,6 +45,8 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
      *
      * HEY's account guards answer a write for an account that needs attention with a 303 to an
      * account page; this follows no redirect, so the 3xx is an error carrying its status.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param topicId The topic ID
      * @param collectionId The `collection_id` query parameter
      */
@@ -59,6 +63,8 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
      * HEY's account guards answer a write for an account that needs attention with a 303 to an
      * account page before anything is deleted; that page would read as a success, so this follows
      * no redirect and the 3xx is an error carrying its status.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param collectionId The collection ID
      */
     suspend fun delete(collectionId: Long): Unit {
@@ -69,6 +75,8 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Take a topic back out of a collection. A shadowed topic is left alone. Returns no content.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param topicId The topic ID
      * @param collectionId The `collection_id` query parameter
      */
@@ -81,6 +89,8 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Get a collection and one page of its active, accessible threads
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param collectionId The collection ID
      * @param options Optional query parameters
      */
@@ -93,6 +103,8 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
 
     /**
      * List collections
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      */
     suspend fun list(): ListCollectionsResponseContent {
         val operation = client.operation(Routes.LIST_COLLECTIONS, listOf())
@@ -101,6 +113,8 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
 
     /**
      * Rename a collection or change its summary
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param collectionId The collection ID
      * @param body Request body
      */

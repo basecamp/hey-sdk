@@ -39,6 +39,8 @@ open class SearchService(client: HeyClient) : BaseService(client) {
      * the topic, its posting id, and the matching entries as summaries (no bodies; read a
      * message with GetMessage). Refinements are the same query parameters the page uses.
      * The next page, if any, is a Link header.
+     *
+     * OAuth scope: `read`.
      * @param options Optional query parameters
      */
     suspend fun advanced(options: AdvancedSearchOptions? = null): Page<AdvancedSearchResponseContent> {
@@ -61,6 +63,8 @@ open class SearchService(client: HeyClient) : BaseService(client) {
 
     /**
      * The advanced search refine form's options: boxes, date ranges, labels and attachment kinds.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      */
     suspend fun getAdvancedFilters(): GetAdvancedSearchFiltersResponseContent {
         val operation = client.operation(Routes.GET_ADVANCED_SEARCH_FILTERS, listOf())

@@ -26,6 +26,8 @@ data class ListJournalEntriesOptions(
 open class JournalService(client: HeyClient) : BaseService(client) {
     /**
      * Get journal entry for a day
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param day The day
      */
     suspend fun getEntry(day: String): GetJournalEntryResponseContent {
@@ -36,6 +38,8 @@ open class JournalService(client: HeyClient) : BaseService(client) {
     /**
      * List journal entries newest first. The next page, if any, is a Link header.
      * Pass q to search journal entry content.
+     *
+     * OAuth scope: `full` (HEY's own apps only).
      * @param options Optional query parameters
      */
     suspend fun listEntries(options: ListJournalEntriesOptions? = null): Page<ListJournalEntriesResponseContent> {
@@ -50,6 +54,8 @@ open class JournalService(client: HeyClient) : BaseService(client) {
      * answers the entry as a recording. Empty content removes the entry instead, and HEY then
      * answers 204 with no body — which is not this shape, so send that through the SDK's own
      * journal wrapper rather than here.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
      * @param day The day
      * @param body Request body
      */

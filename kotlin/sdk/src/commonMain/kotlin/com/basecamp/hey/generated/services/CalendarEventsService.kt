@@ -21,6 +21,8 @@ data class DeleteCalendarEventOccurrenceOptions(
 open class CalendarEventsService(client: HeyClient) : BaseService(client) {
     /**
      * Delete a calendar event, cancelling it for every attendee. Answers 204.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
      * @param eventId The event ID
      */
     suspend fun delete(eventId: Long): Unit {
@@ -34,6 +36,8 @@ open class CalendarEventsService(client: HeyClient) : BaseService(client) {
      * Answers 204. A single day becomes an exception in the series' schedule; with
      * apply_to_future the series is truncated at the day before, or destroyed if this
      * was its first day.
+     *
+     * OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z). Also `send` when `mailing_attendees`.
      * @param eventId The event ID
      * @param occurrence The occurrence
      * @param options Optional query parameters
@@ -65,6 +69,8 @@ open class CalendarEventsService(client: HeyClient) : BaseService(client) {
      * reads.
      *
      * Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+     *
+     * OAuth scope: `send` + `read`.
      * @param eventId The event ID
      * @param body Request body
      */
