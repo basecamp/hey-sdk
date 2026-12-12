@@ -7,13 +7,13 @@ is not versioned here; the conformance fixtures under `conformance/tests/` hold 
 
 ### A refusal for want of sudo is `sudo_required` in every SDK
 
-A 403 whose JSON body's `error` is `"sudo_required"` (billing, invoices and closing an account,
-out of sudo) now has the error code `sudo_required` in every SDK, as it already had in Go. The
-remedy differs from a refusal's: ask the person for their password, call `CreateSudoSession`, and
-make the call again. Any other 403 keeps `forbidden`. Neither is retried, both leave with exit
-code 4, and an `error_description` HEY sends with it reaches the message as it does for other
-statuses. The sudo operations are new since 0.40.0, so no released caller saw `forbidden` for
-this case.
+A 403 whose JSON body's `error` is `"sudo_required"` (reading billing and closing an account, out
+of sudo; an invoice is the owner's without it) now has the error code `sudo_required` in every
+SDK, as it already had in Go. The remedy differs from a refusal's: ask the person for their
+password, call `CreateSudoSession`, and make the call again. Any other 403 keeps `forbidden`.
+Neither is retried, both leave with exit code 4, and an `error_description` HEY sends with it
+reaches the message as it does for other statuses. The sudo operations are new since 0.40.0, so no
+released caller saw `forbidden` for this case.
 
 **What breaks:**
 
