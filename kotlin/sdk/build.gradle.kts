@@ -12,6 +12,12 @@ version = "0.40.0"
 
 kotlin {
     jvm {
+        // JDK 17 bytecode whatever JDK builds it, since 17 is what the README promises: a
+        // build that includes this one from a newer daemon, as the native apps do, would
+        // otherwise publish classes an Android app on 17 cannot read.
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
         // The generated common+jvm main sources compile with every warning promoted to an
         // error, so a deprecated call or an unused parameter fails the build rather than
         // scrolling past.
@@ -151,6 +157,10 @@ class PlatformLibraryOrder : Action<Task> {
     }
 }
 
+java {
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
 tasks.withType<Test> {
     useJUnitPlatform()
     // CI runs Gradle quietly; a failing test is still named, with what it failed on.
@@ -172,6 +182,15 @@ tasks.withType<AbstractArchiveTask>().configureEach {
     isReproducibleFileOrder = true
     from(rootProject.file("../LICENSE")) {
         into("META-INF")
+    }
+}
+
+// The mingwX64 klib holds Ktor's WinHttp engine compiled (src/mingwMain/.../winhttp/VENDORED.md),
+// which is Apache 2.0, and that licence's section 4(a) asks a copy in object form to carry it:
+// Ktor's LICENSE goes in beside the library's own. Ktor ships no NOTICE file at the copied tag.
+tasks.withType<AbstractArchiveTask>().matching { it.name == "mingwX64Klib" }.configureEach {
+    from(file("src/mingwMain/kotlin/com/basecamp/hey/winhttp/LICENSE")) {
+        into("META-INF/ktor-winhttp")
     }
 }
 

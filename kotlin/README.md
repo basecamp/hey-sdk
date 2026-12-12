@@ -360,6 +360,15 @@ val http = HeyEngine.factory?.let { HttpClient(it) } ?: HttpClient()
 Linux builds every target's library; the tests run on the JVM and linuxX64 there, and the Apple
 and Windows tests need a Mac and Windows to run.
 
+### Third-party code
+
+The library is MIT. Its Windows artifact, `hey-sdk-mingwx64`, also holds Ktor's WinHTTP engine,
+copied from Ktor 3.6.1 and changed as `VENDORED.md` lists: Copyright 2014-2026 JetBrains s.r.o
+and contributors, under the Apache License 2.0. Ktor's licence travels inside that klib as
+`META-INF/ktor-winhttp/LICENSE`, and beside the copied source as
+`kotlin/sdk/src/mingwMain/kotlin/com/basecamp/hey/winhttp/LICENSE`. Ktor ships no NOTICE file
+at that tag.
+
 ## Install
 
 The library is published to [GitHub Packages](https://github.com/basecamp/hey-sdk/packages),

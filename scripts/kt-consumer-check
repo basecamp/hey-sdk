@@ -56,6 +56,26 @@ for target in iosarm64 iossimulatorarm64 macosarm64 macosx64 linuxx64 linuxarm64
 done
 echo "consumer: every native target's klib is staged"
 
+# The Windows klib carries compiled Apache 2.0 code, Ktor's WinHttp engine, and with it Ktor's
+# licence, as that licence asks of a copy in object form.
+for klib in $(find "$work/repo/com/basecamp/hey-sdk-mingwx64" -name '*.klib'); do
+  if ! unzip -l "$klib" | grep 'META-INF/ktor-winhttp/LICENSE$' >/dev/null; then
+    echo "consumer: $klib carries no META-INF/ktor-winhttp/LICENSE" >&2
+    exit 1
+  fi
+done
+echo "consumer: the mingwX64 klib carries Ktor's licence"
+
+# The JVM jar is JDK 17 bytecode (class file major version 61) whatever JDK built it, since 17
+# is what the README promises and an Android app on 17 cannot read a newer class.
+jvm_jar=$(find "$work/repo/com/basecamp/hey-sdk-jvm" -name 'hey-sdk-jvm-*.jar' ! -name '*-sources.jar' | head -n 1)
+major=$(unzip -p "$jvm_jar" com/basecamp/hey/HeyConfig.class | od -An -j6 -N2 -tu1 | awk '{print $1 * 256 + $2}')
+if [ "$major" != 61 ]; then
+  echo "consumer: $jvm_jar holds class file version $major, not 61 (JDK 17)" >&2
+  exit 1
+fi
+echo "consumer: the JVM jar is JDK 17 bytecode"
+
 mkdir -p "$work/consumer/src/main/kotlin" "$work/consumer/gradle/wrapper"
 cp "$root/kotlin/gradlew" "$work/consumer/"
 cp "$root/kotlin/gradle/wrapper/gradle-wrapper.jar" "$work/consumer/gradle/wrapper/"

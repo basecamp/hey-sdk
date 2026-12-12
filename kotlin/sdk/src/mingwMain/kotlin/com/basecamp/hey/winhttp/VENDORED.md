@@ -8,7 +8,11 @@ the engine, each of which another uses, and nothing else.
 License: Apache License 2.0, as Ktor's `LICENSE` at that tag says and each file's header, kept as
 Ktor wrote it, names: "Copyright 2014-2022 JetBrains s.r.o and contributors. Use of this source
 code is governed by the Apache 2.0 license." `LICENSE` beside this file is Ktor's, as it stands at
-that tag, as the license's section 4(a) asks of a copy. Ktor has no NOTICE file at that tag.
+that tag, as the license's section 4(a) asks of a copy, and the build packs the same file into
+the mingwX64 klib, the copy in object form, as `META-INF/ktor-winhttp/LICENSE`
+(`scripts/kt-consumer-check` fails a staged klib without it). Each file's header gains one
+line under Ktor's saying it is modified from Ktor 3.6.1, as section 4(b) asks. Ktor has no
+NOTICE file at that tag.
 
 Changed from Ktor's:
 
