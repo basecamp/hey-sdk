@@ -13,7 +13,9 @@ import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -22,6 +24,10 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.io.IOException
+import kotlinx.io.Source
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -112,6 +118,31 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
 
     @Volatile private var body: ByteReadChannel? = null
 
+    /** What the caller's progress threw, which ends the hop as the caller's own failure, never resent. */
+    @Volatile private var callerFailure: Throwable? = null
+
+    /** Why the body could not be sent — a file that changed or could not be read — which ends the hop as it is. */
+    @Volatile private var bodyFailure: Throwable? = null
+
+    /** The exchange under way, which a failure of the body's own ends at once. */
+    @Volatile private var work: Job? = null
+
+    /** The caller's progress threw [failure]: the hop ends with it ([guard]). */
+    fun callerFailed(failure: Throwable) {
+        if (callerFailure == null) callerFailure = failure
+        work?.cancel()
+    }
+
+    /**
+     * The body could not be sent, for [failure]: the hop ends with it ([guard]) rather than wait
+     * on an engine that may never say so, as a body it was reading failing need not end its
+     * exchange.
+     */
+    fun bodyFailed(failure: Throwable) {
+        if (bodyFailure == null) bodyFailure = failure
+        work?.cancel()
+    }
+
     val phase: StoragePhase get() = state.load().phase
 
     /** Moves the state by [change] (no move when it gives null), unless a verdict already stands. */
@@ -162,18 +193,25 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
 
     /**
      * Sends [request] dressed for the hop: the file as a body whose chunks report the
-     * transport taking them, and the engine's timeouts for the hop in place of the client's —
+     * transport taking them, to the watchdog and to [progress] as a running count from zero,
+     * and the engine's timeouts for the hop in place of the client's —
      * the connect's own, and no request or socket timeout, since those would cap a transfer
      * that is still moving. A timeout set on the request also keeps CIO from its own default
      * request timeout of 15 seconds, which it applies when the client sets none.
      */
-    fun dress(request: HttpRequestBuilder, timeouts: Boolean): HttpRequestBuilder {
+    fun dress(request: HttpRequestBuilder, timeouts: Boolean, progress: ((Long) -> Unit)? = null): HttpRequestBuilder {
         val sent = HttpRequestBuilder().takeFrom(request)
-        val bytes = request.body as? ByteArray
-        if (bytes != null) {
-            val type = request.headers[HttpHeaders.ContentType]?.let { ContentType.parse(it) } ?: ContentType.Application.OctetStream
+        val file = when (val body = request.body) {
+            is ByteArray -> {
+                val type = request.headers[HttpHeaders.ContentType]?.let { ContentType.parse(it) } ?: ContentType.Application.OctetStream
+                StorageBody(type, body.size.toLong(), StorageSource.Bytes(body))
+            }
+            is StorageBody -> body
+            else -> null
+        }
+        if (file != null) {
             sent.headers.remove(HttpHeaders.ContentType)
-            sent.setBody(StorageBody(bytes, type, this))
+            sent.setBody(file.watchedBy(this, progress))
         } else {
             // A hop with no file — a 303 turned the PUT into a GET — has no first chunk to end
             // its connecting, so the whole of it, connect and answer, is held to the stall bound.
@@ -195,12 +233,20 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
      * The caller's own cancellation stands as it is.
      */
     suspend fun <T> guard(exchange: suspend () -> T): T = supervisorScope {
-        val work = async { exchange() }
+        // Started only once the hop holds it, so a body that fails at once has an exchange to end.
+        val work = async(start = CoroutineStart.LAZY) { exchange() }
+        this@StorageHop.work = work
+        work.start()
         // On a dispatcher of its own, so the clock is the wall's even under a test's virtual time.
         val watchdog = launch(Dispatchers.Default) { watch { work.cancel() } }
         try {
             work.await()
         } catch (error: Throwable) {
+            // The caller's progress threw: its failure, however the transport passed it on.
+            if (error !is CancellationException || currentCoroutineContext().isActive) {
+                callerFailure?.let { throw CallerFailed(it) }
+                bodyFailure?.let { throw it }
+            }
             if (currentCoroutineContext().isActive) {
                 // CIO's own connect timeout is the hop's bound too, and named as one.
                 if (error is ConnectTimeoutException) {
@@ -237,30 +283,117 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
     }
 }
 
+/** Where a storage hop's body is read from: bytes the caller holds, or a file read as it goes. */
+internal sealed class StorageSource {
+    class Bytes(val bytes: ByteArray) : StorageSource()
+
+    class File(val path: Path) : StorageSource()
+}
+
+private const val CHANGED = "the file changed while it was uploaded"
+
 /**
  * The file as the storage hop sends it: in chunks, each one the engine's channel accepts
- * counted as progress. The length is known, so it goes with a `Content-Length` as the bytes
- * always have.
+ * counted as progress, to the [hop]'s watchdog and to [progress] as a running count from zero
+ * at each send. The length is known, so it goes with a `Content-Length` as the bytes always
+ * have. Undressed — no [hop] — it is the body a request built for a file carries until the hop
+ * dresses it ([StorageHop.dress]), and a redirect that keeps the body carries it on.
+ *
+ * A file is opened again at each send and read [STORAGE_CHUNK] bytes at a time, so a file too
+ * large to hold is never held. One no longer [length] bytes long, one that grew or shrank since
+ * its length and checksum were taken, fails the send before its last chunk goes, rather than
+ * send other bytes than the `Content-Length` and the checksum it went with.
  */
-private class StorageBody(
-    private val bytes: ByteArray,
+internal class StorageBody(
     override val contentType: ContentType,
-    private val hop: StorageHop,
+    private val length: Long,
+    private val source: StorageSource,
+    private val hop: StorageHop? = null,
+    private val progress: ((Long) -> Unit)? = null,
 ) : OutgoingContent.WriteChannelContent() {
-    override val contentLength: Long get() = bytes.size.toLong()
+    override val contentLength: Long get() = length
+
+    /** This body, sent under [hop] and telling [progress]. */
+    fun watchedBy(hop: StorageHop, progress: ((Long) -> Unit)?): StorageBody = StorageBody(contentType, length, source, hop, progress)
 
     override suspend fun writeTo(channel: ByteWriteChannel) {
-        hop.enter(StoragePhase.SENDING)
-        var offset = 0
-        while (offset < bytes.size) {
-            // Sized from what is left, so offset + STORAGE_CHUNK cannot overflow near Int.MAX_VALUE.
-            val end = offset + minOf(STORAGE_CHUNK, bytes.size - offset)
-            channel.writeFully(bytes, offset, end)
-            // A flush waits while the channel holds as much as it takes: returning, it took the chunk.
-            channel.flush()
-            hop.progress()
-            offset = end
+        try {
+            send(channel)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failed: Throwable) {
+            val hop = hop ?: throw failed
+            // The hop ends the exchange with the failure itself; thrown here as well, it would
+            // reach whatever scope the engine wrote the body in, which may report it as uncaught.
+            hop.bodyFailed(failed)
+            channel.cancel(failed)
         }
-        hop.enter(StoragePhase.AWAITING)
+    }
+
+    private suspend fun send(channel: ByteWriteChannel) {
+        hop?.enter(StoragePhase.SENDING)
+        told(0)
+        when (source) {
+            is StorageSource.Bytes -> {
+                val bytes = source.bytes
+                var offset = 0
+                while (offset < bytes.size) {
+                    // Sized from what is left, so offset + STORAGE_CHUNK cannot overflow near Int.MAX_VALUE.
+                    val end = offset + minOf(STORAGE_CHUNK, bytes.size - offset)
+                    took(channel, bytes, offset, end)
+                    offset = end
+                }
+            }
+            is StorageSource.File -> SystemFileSystem.source(source.path).buffered().use { from -> writeFile(channel, from) }
+        }
+        hop?.enter(StoragePhase.AWAITING)
+    }
+
+    private suspend fun writeFile(channel: ByteWriteChannel, from: Source) {
+        val piece = ByteArray(STORAGE_CHUNK)
+        var sent = 0L
+        while (sent < length) {
+            val wanted = minOf(STORAGE_CHUNK.toLong(), length - sent).toInt()
+            var filled = 0
+            while (filled < wanted) {
+                val read = from.readAtMostTo(piece, filled, wanted)
+                if (read == -1) throw IOException(CHANGED)
+                filled += read
+            }
+            // Checked before the last chunk goes, so a file that grew never reaches storage whole.
+            if (sent + filled == length && !from.exhausted()) throw IOException(CHANGED)
+            took(channel, piece, 0, filled)
+            sent += filled
+        }
+        // An empty file is read too, so one that grew from nothing fails rather than go empty.
+        if (length == 0L && !from.exhausted()) throw IOException(CHANGED)
+    }
+
+    private var count = 0L
+
+    // Hands [bytes] from [from] to [end] to the transport, and counts them once it has taken them.
+    private suspend fun took(channel: ByteWriteChannel, bytes: ByteArray, from: Int, end: Int) {
+        channel.writeFully(bytes, from, end)
+        // A flush waits while the channel holds as much as it takes: returning, it took the chunk.
+        channel.flush()
+        hop?.progress()
+        told(count + (end - from))
+    }
+
+    // Tells [progress] the count, and hands on anything it throws as the caller's own, which no
+    // resend would change, rather than as a failure to get an answer. A CancellationException
+    // is the callback's own too — this is no suspension point, so nothing cancelled it here — and
+    // is recorded like any other, since the engine may write the body in a coroutine whose
+    // cancellation leaves the exchange waiting; the hop ([StorageHop.guard]) still lets the
+    // caller's own cancellation stand as it is.
+    private fun told(bytes: Long) {
+        count = bytes
+        val tell = progress ?: return
+        try {
+            tell(bytes)
+        } catch (failed: Throwable) {
+            hop?.callerFailed(failed)
+            throw failed
+        }
     }
 }

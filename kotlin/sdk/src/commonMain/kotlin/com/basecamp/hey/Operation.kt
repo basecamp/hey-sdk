@@ -2,16 +2,21 @@ package com.basecamp.hey
 
 import io.ktor.http.Url
 import io.ktor.http.encodeURLParameter
+import kotlinx.io.files.Path
 import kotlinx.serialization.serializer
 
 /** A body an operation carries, as it goes over the wire. */
 class Body internal constructor(
     /** The `Content-Type` the body is sent as. */
     val contentType: String,
-    /** The bytes. */
+    /** The bytes, none for a body read from [file]. */
     val bytes: ByteArray,
+    /** The file the body is read from as it goes, a piece at a time, rather than held. */
+    internal val file: Path? = null,
+    /** How many bytes the body is. */
+    val length: Long = bytes.size.toLong(),
 ) {
-    override fun toString(): String = "Body($contentType, ${bytes.size} bytes)"
+    override fun toString(): String = "Body($contentType, $length bytes)"
 }
 
 private const val BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
@@ -61,6 +66,15 @@ class Operation internal constructor(
     /** Whether this is the attachment upload's PUT to storage, bounded by phase rather than by the client's timeout ([StorageHop]). */
     internal var storageHop: Boolean = false
 
+    /** Told how many bytes of the storage hop's body the transport has taken, from zero at each send ([storageProgress]). */
+    internal var storageProgress: ((Long) -> Unit)? = null
+
+    /**
+     * Where a success's body goes as it arrives rather than being held, and what bounds the
+     * send by its silence rather than by the client's timeout: a download's ([HeyClient.download]).
+     */
+    internal var download: DownloadSink? = null
+
     /** Whether the client's credentials stay off it: the route's say ([Route.unsigned]), or a hand-written request's `unsigned()`. */
     internal var unsigned: Boolean = route?.unsigned == true
 
@@ -104,6 +118,12 @@ class Operation internal constructor(
     /** A body of the caller's own, with its content type. */
     fun bodyBytes(contentType: String, bytes: ByteArray): Operation {
         body = Body(contentType, bytes)
+        return this
+    }
+
+    /** A body read from [file], [length] bytes long, as it goes: the storage put's for a file too large to hold. */
+    internal fun bodyFile(contentType: String, file: Path, length: Long): Operation {
+        body = Body(contentType, ByteArray(0), file, length)
         return this
     }
 
@@ -201,6 +221,15 @@ class Operation internal constructor(
      */
     internal fun storageHop(): Operation {
         storageHop = true
+        return this
+    }
+
+    /**
+     * Tells [sent] how many bytes of a storage hop's body the transport has taken as it takes
+     * them, from zero at each send: a redirect that keeps the body counts it again.
+     */
+    internal fun storageProgress(sent: (Long) -> Unit): Operation {
+        storageProgress = sent
         return this
     }
 

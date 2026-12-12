@@ -23,7 +23,13 @@ internal actual fun <V : Any> MutableMap<String, V>.getOrCreate(key: String, fac
 
 internal actual fun sha256Hex(bytes: ByteArray): String = SHA256().digest(bytes).toHexString()
 
-internal actual fun md5(bytes: ByteArray): ByteArray = MD5().digest(bytes)
+internal actual fun md5(): Md5 = object : Md5 {
+    private val digest = MD5()
+
+    override fun update(bytes: ByteArray, offset: Int, length: Int) = digest.update(bytes, offset, length)
+
+    override fun digest(): ByteArray = digest.digest()
+}
 
 internal actual fun todayLocalDate(): CalendarDate =
     Clock.System.todayIn(TimeZone.currentSystemDefault()).let { CalendarDate(it.year, it.month.number, it.day) }

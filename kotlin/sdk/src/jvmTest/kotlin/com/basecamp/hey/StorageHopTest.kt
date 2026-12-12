@@ -37,6 +37,7 @@ import kotlin.test.fail
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /**
@@ -245,6 +246,78 @@ class StorageHopTest {
         }
         val elapsed = started.elapsedNow()
         assertTrue(elapsed >= timeout && elapsed < timeout * 5, "took $elapsed; want the client's $timeout")
+    }
+
+    // A file read a piece at a time goes over the engine's own socket whole, its progress
+    // ending at its length.
+    @Test
+    fun aFileUploadsWholeOverARealSocket() = runBlocking {
+        val bytes = kotlin.random.Random.nextBytes(3 shl 20)
+        val file = java.nio.file.Files.createTempFile("hey-upload", ".bin").also { java.nio.file.Files.write(it, bytes) }
+        val received = LinkedBlockingQueue<ByteArray>()
+        val storage = serve { socket ->
+            val input = BufferedInputStream(socket.getInputStream())
+            received += input.readNBytes(contentLength(readHead(input)).toInt())
+            socket.getOutputStream().write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".encodeToByteArray())
+            socket.getOutputStream().flush()
+        }
+        val hey = reserving { storage.url(SIGNED_PATH) }
+        val heard = mutableListOf<Long>()
+        try {
+            client(hey.url(""), 1.minutes).attachments.upload("file.bin", null, kotlinx.io.files.Path(file.toString())) { heard += it }
+        } finally {
+            java.nio.file.Files.deleteIfExists(file)
+        }
+        kotlin.test.assertContentEquals(bytes, received.poll(5, TimeUnit.SECONDS))
+        assertEquals(bytes.size.toLong(), heard.last(), "the progress ends at the file's length")
+        assertEquals(1, storage.accepted.get(), "one PUT, unresent")
+    }
+
+    // A progress that throws a CancellationException of its own ends the put with it at once, on
+    // the engine's own socket, where the body is written in a coroutine of the engine's: not a
+    // network timeout once the stall bound lapses.
+    @Test
+    fun aProgressThatThrowsCancellationEndsThePutWithItPromptly() = runBlocking {
+        val storage = serve { socket ->
+            val input = BufferedInputStream(socket.getInputStream())
+            readHead(input)
+            input.readBytes()
+        }
+        val hey = reserving { storage.url(SIGNED_PATH) }
+        val stop = kotlinx.coroutines.CancellationException("the caller stopped it")
+        val started = TimeSource.Monotonic.markNow()
+        val thrown = assertFailsWith<kotlinx.coroutines.CancellationException> {
+            client(hey.url(""), 5.seconds).attachments.upload("big.bin", null, ByteArray(8 shl 20)) { sent -> if (sent > 0) throw stop }
+        }
+        assertTrue(thrown === stop, "the callback's own exception: $thrown")
+        assertTrue(started.elapsedNow() < 3.seconds, "it ended as the callback threw, not on the stall bound: ${started.elapsedNow()}")
+        assertEquals(1, storage.accepted.get(), "one PUT, unresent")
+    }
+
+    // A file that shrank after its checksum fails the put as the caller's mistake, on the
+    // engine's own socket too, and promptly rather than once the stall bound lapses.
+    @Test
+    fun aFileThatShrankFailsPromptlyOverARealSocket() = runBlocking {
+        val file = java.nio.file.Files.createTempFile("hey-upload", ".bin").also { java.nio.file.Files.write(it, ByteArray(1 shl 20)) }
+        val storage = serve { socket ->
+            val input = BufferedInputStream(socket.getInputStream())
+            readHead(input)
+            input.readBytes()
+        }
+        val hey = reserving {
+            java.nio.file.Files.write(file, ByteArray(10))
+            storage.url(SIGNED_PATH)
+        }
+        val started = TimeSource.Monotonic.markNow()
+        try {
+            val refused = assertFailsWith<HeyException.Usage> {
+                client(hey.url(""), 1.minutes).attachments.upload("file.bin", null, kotlinx.io.files.Path(file.toString()))
+            }
+            assertTrue(refused.message.orEmpty().contains("changed while it was uploaded"), refused.message)
+        } finally {
+            java.nio.file.Files.deleteIfExists(file)
+        }
+        assertTrue(started.elapsedNow() < 30.seconds, "it failed as the file ran out, not on the stall bound: ${started.elapsedNow()}")
     }
 
     private fun client(base: String, stall: Duration, timeout: Duration = HeyConfig.DEFAULT_TIMEOUT, configure: HeyClientBuilder.() -> Unit = {}): HeyClient = HeyClient {

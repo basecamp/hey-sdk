@@ -265,6 +265,25 @@ when (val resolved = client.resolveUrl("https://app.hey.com/topics/1000008#__ent
 }
 ```
 
+### Files and pushes
+
+An attachment uploads from bytes or from a file, which is read a piece at a time rather than
+held, and downloads to a file the same way. Either can report its bytes as they go, on the
+transport's or the I/O thread, so the callback hands the count on and returns. A download is
+written beside its target and put in its place only once whole, and a resend after a dropped
+connection asks only for the rest; it ends once nothing has arrived for `timeout`, however long
+it runs. A download's writes and an upload's scan of its file run on `ioDispatcher`,
+`Dispatchers.IO` unless the app hands its own.
+
+```kotlin
+val upload = client.attachments.upload("report.pdf", "application/pdf", Path("/tmp/report.pdf")) { sent -> show(sent) }
+// The attachment's path on HEY, such as a blob's /rails/active_storage/blobs/redirect/...
+val written = client.attachments.download(attachmentPath, Path("/tmp/copy.pdf")) { received -> show(received) }
+```
+
+`HeyPush.of` reads the fields of a push HEY sends (`HeyPush.ofFcm` an FCM data map) into a
+`HeyPush.NewMail` or a `HeyPush.CalendarInvalidated`, and answers null for anything else.
+
 ## Errors
 
 Every failure is a `HeyException`, a sealed class, so a `when` over it is exhaustive:

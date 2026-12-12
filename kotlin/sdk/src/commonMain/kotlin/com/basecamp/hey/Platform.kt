@@ -18,7 +18,17 @@ internal expect fun <V : Any> MutableMap<String, V>.getOrCreate(key: String, fac
 internal expect fun sha256Hex(bytes: ByteArray): String
 
 /** The MD5 of [bytes], which is the checksum Active Storage wants a blob reserved with. */
-internal expect fun md5(bytes: ByteArray): ByteArray
+internal fun md5(bytes: ByteArray): ByteArray = md5().apply { update(bytes, 0, bytes.size) }.digest()
+
+/** An MD5 taken a piece at a time, for a file too large to hold whole. */
+internal interface Md5 {
+    fun update(bytes: ByteArray, offset: Int, length: Int)
+
+    fun digest(): ByteArray
+}
+
+/** A new [Md5], over nothing yet. */
+internal expect fun md5(): Md5
 
 /** Today where this machine is, as a calendar day: the day a calendar write with no day named is filed on, as Go and Rust file it. */
 internal expect fun todayLocalDate(): CalendarDate
