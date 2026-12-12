@@ -520,10 +520,12 @@ func (s *TopicsService) Trash(ctx context.Context, topicID int64, confirmDestroy
 				fmt.Sprintf("topic %d is shared; HEY wants confirmation before trashing it", topicID),
 				"Call Trash with confirmDestroy=true to trash it and remove your access")
 		}
-		// Any other redirect is HEY's answer to a trashing it made (back to the box the
-		// topic was in), read as Rust's, Kotlin's and Swift's conveniences read it: no
-		// write's redirect is followed, so it arrives here as the 3xx itself.
-		if code := resp.StatusCode(); code >= 300 && code < 400 && code != http.StatusNotModified {
+		// A 302 or 303 elsewhere on HEY is its answer to a trashing it made, back to the box
+		// the topic was in: no write's redirect is followed, so it arrives here as the 3xx
+		// itself. Not a 307 or 308, which asks for the PUT again elsewhere, nor an account
+		// guard's page, where HEY sends a write before it does anything; those stay errors
+		// carrying their status.
+		if trashedAndSentBack(resp.HTTPResponse) {
 			return nil
 		}
 		return CheckResponse(resp.HTTPResponse)
@@ -541,6 +543,27 @@ func awaitingRemovalConfirmation(resp *http.Response, topicID int64) bool {
 	location, err := resp.Request.URL.Parse(resp.Header.Get("Location"))
 	return err == nil && isSameOrigin(location.String(), resp.Request.URL.String()) &&
 		location.Path == fmt.Sprintf("/topics/%d/removal/new", topicID)
+}
+
+// trashedAndSentBack reports a 302 or 303 on HEY's own origin to anywhere but an account
+// page: HEY sending the caller back to where the topic was, the trashing done. HEY's account
+// guards (reactivation, closed, family reactivation, suspension, setup) send a write to a
+// page under /accounts before the action runs, as formSuccess knows. The confirmation page is
+// told apart first (awaitingRemovalConfirmation).
+func trashedAndSentBack(resp *http.Response) bool {
+	if resp == nil || resp.Request == nil || resp.Request.URL == nil ||
+		(resp.StatusCode != http.StatusFound && resp.StatusCode != http.StatusSeeOther) {
+		return false
+	}
+	location, err := resp.Request.URL.Parse(resp.Header.Get("Location"))
+	return err == nil && resp.Header.Get("Location") != "" &&
+		isSameOrigin(location.String(), resp.Request.URL.String()) && !isAccountPage(location.Path)
+}
+
+// isAccountPage reports a path under /accounts, where every account guard sends a write.
+func isAccountPage(path string) bool {
+	parts := locationSegments(path)
+	return len(parts) > 0 && parts[0] == "accounts"
 }
 
 // Restore brings a topic back from the trash or the catch-all.
