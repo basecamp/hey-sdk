@@ -3,6 +3,12 @@ export type ErrorCode =
   | "not_found"
   | "auth_required"
   | "forbidden"
+  /**
+   * A 403 whose body is HEY's `{"error": "sudo_required"}`: HEY wants the person's password
+   * again. Enter sudo with `createSudoSession` and make the call again. Every other 403 is
+   * `forbidden`.
+   */
+  | "sudo_required"
   | "rate_limit"
   | "network"
   | "api_error"
@@ -118,23 +124,38 @@ export function responseError(
   const reasons = reasonsIn(body);
   const message =
     reasons.map(reasonText).join("; ") || `HEY returned HTTP ${status}`;
+  const sudo = status === 403 && asksForSudo(body);
   return new HeyError(
-    codes[status] ?? "api_error",
+    sudo ? "sudo_required" : (codes[status] ?? "api_error"),
     message.slice(0, 500),
     status,
     status === 429 || status >= 500,
     response.headers.get("X-Request-Id") ?? "",
     status === 401
       ? "Re-authenticate with HEY"
-      : status === 403
-        ? "Re-authenticate with full scope"
-        : "",
+      : sudo
+        ? "Enter sudo with createSudoSession, then try again"
+        : status === 403
+          ? "Re-authenticate with full scope"
+          : "",
     undefined,
     status === 422 ? reasons : [],
     oauth && body && typeof body === "object"
       ? [(body as Record<string, unknown>).error].find(text)
       : undefined,
     status === 302 || status === 303 ? sameOriginLocation(response, requested) : undefined,
+  );
+}
+/**
+ * Whether a 403's body is HEY's `{"error": "sudo_required"}`: the session is out of sudo,
+ * rather than the person not being allowed. Only a JSON object's `error` member names it.
+ */
+function asksForSudo(body: unknown): boolean {
+  return (
+    !!body &&
+    typeof body === "object" &&
+    !Array.isArray(body) &&
+    (body as Record<string, unknown>).error === "sudo_required"
   );
 }
 /**

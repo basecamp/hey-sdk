@@ -243,6 +243,12 @@ second draft. It is nil for every other error, a send's redirect anywhere else i
 cancellation is thrown as it arrived — a `CancellationError`, or the transport's `URLError` with
 the `.cancelled` code — rather than as a `HeyError`.
 
+A 403 whose body is HEY's `{"error": "sudo_required"}` is still a `forbidden`, so a `switch`
+that treats every refusal alike still does, but its `code` is `sudo_required` and
+`isSudoRequired` is true: HEY wants the person's password again, so enter sudo with
+`identity.createSudoSession` and make the call again. Any other 403's code is `forbidden`. Both
+leave with the same `exitCode`.
+
 ```swift
 do {
     _ = try await client.boxes.get(boxId: id)

@@ -18,7 +18,9 @@ import (
 // It is exported for use by conformance testing and consumers using the raw generated client.
 //
 // A 422's error carries the reasons HEY gave (Error.FieldErrors), read from the body. A 403
-// whose body is {"error": "sudo_required"} is CodeSudoRequired. Any other error status's body is read for an RFC 6749 refusal, which HEY's token endpoint
+// whose body is {"error": "sudo_required"} is CodeSudoRequired, not CodeForbidden: the remedy is
+// IdentityService.CreateSudoSession and the call again, not giving up. That 403's body, and any
+// other error status's but a 422's, is read for an RFC 6749 refusal, which HEY's token endpoint
 // answers with: its error_description becomes the message and its error the OAuthCode, while
 // the error's code, status and retryability stay the status's. Either way the body is left
 // for the caller to read again. A response from anywhere but HEY — a redirect's hop, the
@@ -40,10 +42,12 @@ func CheckResponse(resp *http.Response) error {
 		return e
 	}
 	if resp != nil && resp.StatusCode == http.StatusForbidden && asksForSudo(peekErrorBody(resp)) {
-		return &Error{
+		e := &Error{
 			Code: CodeSudoRequired, Message: "HEY needs your password for this", HTTPStatus: http.StatusForbidden,
 			RequestID: resp.Header.Get("X-Request-Id"),
 		}
+		describeRefusal(e, peekErrorBody(resp))
+		return e
 	}
 	err := statusError(resp)
 	if e, ok := err.(*Error); ok {
