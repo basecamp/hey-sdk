@@ -402,6 +402,37 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "CreateAccountCancellation":
         try await client.accounts.createCancellation(accountId: path.int("accountId"))
         return .unit
+    case "GetAccountPaidStatus": return try asJSON(try await client.accounts.getPaidStatus(accountId: path.int("accountId")))
+    case "ListAccountExports": return try asJSON(try await client.accounts.listExports(accountId: path.int("accountId")))
+    case "CreateAccountExport":
+        return try asJSON(try await client.accounts.createExport(
+            accountId: path.int("accountId"), body: CreateAccountExportRequestContent(kind: body.string("kind"))))
+    case "GetAccountExportDownload":
+        return try asJSON(try await client.accounts.getExportDownload(accountId: path.int("accountId"), exportId: path.int("exportId")))
+    case "GetAccountFamilyInvitation": return try asJSON(try await client.accounts.getFamilyInvitation(accountId: path.int("accountId")))
+    case "CreateAccountFamilyInvitationAcceptance":
+        try await client.accounts.createFamilyInvitationAcceptance(
+            accountId: path.int("accountId"),
+            body: CreateAccountFamilyInvitationAcceptanceRequestContent(invitationId: body.int("invitation_id")))
+        return .unit
+    case "GetClosedAccount": return try asJSON(try await client.accounts.getClosed(accountId: path.int("accountId")))
+    case "CreateAccountDeletion":
+        try await client.accounts.createDeletion(
+            accountId: path.int("accountId"),
+            body: CreateAccountDeletionRequestContent(confirmationPhrase: body.string("confirmation_phrase")))
+        return .unit
+    case "CreateDevice":
+        return try asJSON(try await client.devices.create(body: CreateDeviceRequestContent(device: CreateDevicePayload(
+            token: body.string("token"), platform: body.string("platform"), name: body.stringOrNil("name"),
+            silent: body.boolOrNil("silent"), app: body.stringOrNil("app")))))
+    case "UpdateDevice":
+        try await client.devices.update(deviceId: path.string("deviceId"), body: UpdateDeviceRequestContent(device: UpdateDevicePayload(
+            token: body.stringOrNil("token"), platform: body.stringOrNil("platform"), name: body.stringOrNil("name"),
+            silent: body.boolOrNil("silent"), app: body.stringOrNil("app"))))
+        return .unit
+    case "DestroyDevice":
+        try await client.devices.destroy(deviceId: path.string("deviceId"))
+        return .unit
     case "CreateSudoSession":
         try await client.identity.createSudoSession(body: CreateSudoSessionRequestContent(password: SensitiveString(body.string("password"))))
         return .unit

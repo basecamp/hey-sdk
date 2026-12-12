@@ -70,6 +70,52 @@ export interface paths {
         patch: operations["ToggleCatchall"];
         trace?: never;
     };
+    "/accounts/{accountId}/closed.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A closed account, as HEY's closed page shows it: when it and its backups are deleted,
+         *     whether it may be deleted now, and the web pages it is reopened and forwarded from. Any
+         *     user of a closed account; an open one is redirected.
+         */
+        get: operations["GetClosedAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{accountId}/deletion.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Delete the account for good, as HEY's deletion page does, and end the session; it answers
+         *     204. The account's owner (403 otherwise). An open account is closed first, which needs
+         *     sudo (a 403 {"error": "sudo_required"} asks for it) and cancels a running card renewal;
+         *     a closed one needs neither. A `confirmation_phrase` other than "DELETE" is a 422
+         *     {"error": "confirmation_phrase"}, and an account HEY will not delete yet a 403. HEY answers
+         *     JSON only to a HEY-Native app; any other client is redirected, and only a closed account
+         *     is deleted. Never retried.
+         */
+        post: operations["CreateAccountDeletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{accountId}/domains/extenzions/{extenzionId}": {
         parameters: {
             query?: never;
@@ -90,6 +136,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{accountId}/exports.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The person's own exports of the account that have not expired, newest first, and the
+         *     kinds being exported now. Any user of the account, in sudo: a 403
+         *     {"error": "sudo_required"} asks for it, and a token that cannot enter sudo is a plain 403.
+         */
+        get: operations["ListAccountExports"];
+        put?: never;
+        /**
+         * @description Start an export of one kind, which HEY prepares in the background and emails the person
+         *     about when it is ready, and answer it 201. Where one of that kind is still pending or
+         *     processing, HEY starts no second and answers 409 {"error": "..."} with the sentence the web
+         *     shows. Any user of the account, in sudo, as ListAccountExports. A kind HEY does not export
+         *     is a 400. Never retried.
+         */
+        post: operations["CreateAccountExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{accountId}/exports/{exportId}/download.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Where a processed export is downloaded: a signed storage address good for 24 hours,
+         *     which whoever holds it downloads the export with. HEY answers JSON only to a HEY-Native
+         *     app; for one, an expired export is a 410 {"error": "expired"}, and one whose file is gone
+         *     or that is not the person's a 404. Any other client is redirected to the file itself.
+         */
+        get: operations["GetAccountExportDownload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{accountId}/family_invitation_acceptances.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Accept the account's HEY for Families invitation, the one GetAccountFamilyInvitation read,
+         *     as HEY's acceptance page does: the account joins the family, a closed one is reopened, and
+         *     the organizer is emailed. It answers 204. HEY answers JSON only to a HEY-Native app; for
+         *     one, an `invitation_id` other than the account's invitation is a 409
+         *     {"error": "invitation_id"} with nothing written, a refusal a 422 whose error is the
+         *     sentence the web shows (an App Store subscription to cancel first, say), and an account
+         *     with no invitation a 404. Any other client is redirected. Never retried.
+         */
+        post: operations["CreateAccountFamilyInvitationAcceptance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{accountId}/family_invitation_acceptances/new.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The HEY for Families invitation waiting on the account, as HEY's acceptance page shows it:
+         *     who sent it, whether joining ends what this account pays for itself, and the app store
+         *     still renewing it. Any user of the account. For a HEY-Native app an account with no
+         *     invitation is a 404; any other client is redirected to the billing page.
+         */
+        get: operations["GetAccountFamilyInvitation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{accountId}/invoices/{invoiceId}": {
         parameters: {
             query?: never;
@@ -102,6 +245,27 @@ export interface paths {
          *     Account owner; no sudo.
          */
         get: operations["GetAccountInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{accountId}/paid_status.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Who bills the account and until when, as the apps' billing screens show it, read from
+         *     what HEY last heard from billing and never waiting on it. The account's owner alone (403
+         *     otherwise); a closed account answers too, but a deleted or suspended one is a 404. No sudo.
+         */
+        get: operations["GetAccountPaidStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1269,6 +1433,51 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/devices.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Register this app's device for pushes and answer it. A token the person has registered
+         *     already is that device, now this session's, with nothing else of it changed. Signing the
+         *     session out removes the device. A session ended while the request was under way registers
+         *     nothing and is a 409; a missing token or platform, or an app or platform HEY has no name
+         *     for, is a 422, and a body without `device` a 400.
+         */
+        post: operations["CreateDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Remove a device, so HEY pushes to it no more; it answers 204. */
+        delete: operations["DestroyDevice"];
+        options?: never;
+        head?: never;
+        /**
+         * @description Revise a device with the fields sent, leaving the rest as they are; it answers 204. A
+         *     token another of the person's devices has, or an app or platform HEY has no name for, is a
+         *     422; a body without `device` a 400.
+         */
+        patch: operations["UpdateDevice"];
         trace?: never;
     };
     "/entries/drafts.json": {
@@ -3236,6 +3445,37 @@ export interface components {
             readonly?: boolean;
         };
         /**
+         * @description An export of the account, which HEY prepares in the background and emails the person
+         *     about once it is processed.
+         */
+        AccountExport: {
+            /** Format: int64 */
+            id: number | bigint;
+            kind: components["schemas"]["AccountExportKind"];
+            status: components["schemas"]["AccountExportStatus"];
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            created_at: string;
+        };
+        /**
+         * @description What an export holds (haystack app/models/export/exportable.rb, `KINDS`).
+         * @enum {string}
+         */
+        AccountExportKind: "calendars" | "contacts" | "emails" | (string & {});
+        /**
+         * @description Where an export stands (haystack app/models/export.rb, `enum :status`).
+         * @enum {string}
+         */
+        AccountExportStatus: "pending" | "processing" | "processed" | "expired" | "failed" | (string & {});
+        /**
+         * @description Where an account stands in HEY for Families (haystack app/models/account/paid_status.rb,
+         *     `family`).
+         * @enum {string}
+         */
+        AccountFamilyRole: "organizer" | "member" | "none" | (string & {});
+        /**
          * @description What an account is for (haystack app/models/account.rb, `enum :purpose`). HEY
          *     writes "work" for a "domains" account until the apps read "domains"
          *     (app/views/accounts/_account.json.jbuilder), so all three can arrive.
@@ -3275,6 +3515,11 @@ export interface components {
         AdvancedSearchResult: {
             matches: components["schemas"]["SearchMatch"][];
         };
+        /**
+         * @description An app store HEY is billed through (haystack app/models/account/paid_status.rb, `STORES`).
+         * @enum {string}
+         */
+        AppStore: "apple" | "google" | (string & {});
         /** @description AttachedEntry — entry reference on a calendar event */
         AttachedEntry: {
             /** Format: int64 */
@@ -3723,6 +3968,11 @@ export interface components {
             name?: string;
             app_url?: string;
         };
+        /** @description HEY web's pages for a closed account, as absolute addresses. */
+        ClosedAccountUrls: {
+            reopening: string;
+            forwarding: string;
+        };
         /** @description Collection — email collection/label */
         Collection: {
             /** Format: int64 */
@@ -3901,6 +4151,21 @@ export interface components {
             contact: components["schemas"]["Contact"];
             name_tag: components["schemas"]["NameTag"];
         };
+        CreateAccountDeletionRequestContent: {
+            /** @description "DELETE", typed by the person; HEY ignores case and punctuation. */
+            confirmation_phrase: string;
+        };
+        CreateAccountExportRequestContent: {
+            /** @description `calendars`, `contacts` or `emails`. */
+            kind: string;
+        };
+        CreateAccountFamilyInvitationAcceptanceRequestContent: {
+            /**
+             * Format: int64
+             * @description The id GetAccountFamilyInvitation answered.
+             */
+            invitation_id: number | bigint;
+        };
         CreateBoxDesignationRequestContent: {
             /** Format: int64 */
             contact_id: number | bigint;
@@ -3942,6 +4207,21 @@ export interface components {
             contact: components["schemas"]["ContactPayload"];
         };
         CreateContactResponseContent: components["schemas"]["Contact"];
+        CreateDevicePayload: {
+            /** @description The push token the platform gave the app. */
+            token: string;
+            /** @description `android`, `ios`, `ios_dev` or `macos`, the platforms HEY pushes to. */
+            platform: string;
+            /** @description The device's name as the person knows it, e.g. "Pixel 9". */
+            name?: string;
+            /** @description Whether pushes arrive without a sound; left out, they do. */
+            silent?: boolean;
+            /** @description `email` or `calendar`, the app registering; `unknown` when left out. */
+            app?: string;
+        };
+        CreateDeviceRequestContent: {
+            device: components["schemas"]["CreateDevicePayload"];
+        };
         CreateDirectUploadRequestContent: {
             blob: components["schemas"]["DirectUploadBlob"];
         };
@@ -4027,6 +4307,10 @@ export interface components {
         CreateWorkflowStagingRequestContent: {
             workflow_staging?: components["schemas"]["OptionalWorkflowStagingPayload"];
         };
+        /** @description The export CreateAccountExport started, wrapped in `export` as HEY answers it. */
+        CreatedAccountExport: {
+            export: components["schemas"]["AccountExport"];
+        };
         DefaultSenderParams: {
             /**
              * Format: int64
@@ -4045,6 +4329,39 @@ export interface components {
              * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
              */
             deleted_at?: string;
+        };
+        /** @description A device registered for pushes, as HEY keeps it. */
+        Device: {
+            /** Format: int64 */
+            id: number | bigint;
+            /**
+             * Format: int64
+             * @description The session that registered it, or registered its token last.
+             */
+            session_id: number | bigint;
+            /** Format: int64 */
+            identity_id: number | bigint;
+            name?: string | null;
+            /** @description `android`, `ios`, `ios_dev` or `macos`, or a platform an older app registered. */
+            platform: string;
+            token: string;
+            silent: boolean;
+            /**
+             * @description The HEY app that registered it: `unknown`, `email` or `calendar` (haystack
+             *     app/models/device.rb, `enum :app`). A string rather than an enum: `unknown` is a value
+             *     here, and every SDK's open enum keeps that name for a value it does not know.
+             */
+            app: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            updated_at: string;
         };
         DirectUpload: {
             signed_id: string;
@@ -4159,6 +4476,12 @@ export interface components {
             id: number | bigint;
             contact?: components["schemas"]["Contact"];
         };
+        /** @description The account whose family plan sent an invitation. */
+        FamilyInvitationOrganizer: {
+            name: string;
+            /** @description Its primary owner's address. */
+            email_address: string;
+        };
         FilePostingsRequestContent: {
             posting_ids: (number | bigint)[];
             /** Format: int64 */
@@ -4243,9 +4566,55 @@ export interface components {
             invoices: components["schemas"]["BillingInvoice"][];
             urls: components["schemas"]["BillingUrls"];
         };
+        GetAccountExportDownloadResponseContent: {
+            url: string;
+        };
+        GetAccountFamilyInvitationResponseContent: {
+            /**
+             * Format: int64
+             * @description The invitation's id, which CreateAccountFamilyInvitationAcceptance sends back so it
+             *     accepts this invitation and no other.
+             */
+            id: number | bigint;
+            organizer: components["schemas"]["FamilyInvitationOrganizer"];
+            /** @description Whether joining ends what this account pays for itself. */
+            will_stop_paying: boolean;
+            /**
+             * @description The app store renewing this account's own plan, which is canceled there before the
+             *     invitation can be accepted; null when no store renews it.
+             */
+            renewing_store?: components["schemas"]["AppStore"] | null;
+        };
         GetAccountInvoiceResponseContent: {
             /** @description Signed: whoever holds it reads the invoice. */
             url: string;
+        };
+        GetAccountPaidStatusResponseContent: {
+            /**
+             * @description What pays for the account: billing's payment source (`card`, `check`, `apple` or
+             *     `google`), `comped` for an account HEY comps, or `card` for a paying one with no
+             *     source on record. Null for a trial with no card.
+             */
+            billed_by?: string | null;
+            /**
+             * Format: date
+             * @description The day the account is paid until; null for a comped account, whose payment never
+             *     ends, and for one nothing bills.
+             */
+            paid_until?: string | null;
+            /**
+             * Format: date-time
+             * @description Until when the store goes on retrying a renewal it could not charge; null otherwise.
+             */
+            store_retrying_until?: string | null;
+            /** @description Whether the account has a second store subscription beside the one that bills it. */
+            second_store_subscription: boolean;
+            family: components["schemas"]["AccountFamilyRole"];
+            /**
+             * @description The id billing issued the account for the app stores to name it by; null when there
+             *     is none.
+             */
+            store_token?: string | null;
         };
         GetAdvancedSearchFiltersResponseContent: components["schemas"]["AdvancedSearchFilters"];
         GetAsideboxResponseContent: components["schemas"]["BoxShowResponse"];
@@ -4267,6 +4636,33 @@ export interface components {
         GetCalendarWeekResponseContent: components["schemas"]["CalendarPeriod"];
         GetCalendarYearResponseContent: components["schemas"]["CalendarYear"];
         GetClearancesResponseContent: components["schemas"]["ClearanceSummary"];
+        GetClosedAccountResponseContent: {
+            purpose: components["schemas"]["AccountPurpose"];
+            /** @description A HEY for Domains account's domain; null for any other. */
+            domain?: string | null;
+            /** @description Whether its mail is deleted already. */
+            purged: boolean;
+            /** @description Whether it is set to be deleted for good. */
+            marked_for_full_deletion: boolean;
+            /**
+             * Format: date
+             * @description The day the account is deleted by, 30 days after it closed; null for a closed account
+             *     with no record of its closing.
+             */
+            deleted_by?: string | null;
+            /**
+             * Format: date
+             * @description The day its backups are deleted by, 60 days after it closed; null as `deleted_by` is.
+             */
+            backups_deleted_by?: string | null;
+            /** @description Whether the person is the account's owner. */
+            owner: boolean;
+            /** @description Whether CreateAccountDeletion may delete it now. */
+            can_delete: boolean;
+            /** @description Whether mail to it may still be forwarded elsewhere. */
+            allow_outbound_forwarding: boolean;
+            urls: components["schemas"]["ClosedAccountUrls"];
+        };
         GetCollectionResponseContent: components["schemas"]["CollectionWithPostings"];
         GetContactGroupResponseContent: components["schemas"]["ContactGroupResponse"];
         GetContactNoteResponseContent: components["schemas"]["ContactNote"];
@@ -4296,6 +4692,13 @@ export interface components {
         GetTrashTopicsResponseContent: components["schemas"]["TopicListResponse"];
         GetWorkflowResponseContent: components["schemas"]["Workflow"];
         GetWorkflowStageResponseContent: components["schemas"]["WorkflowStageDetail"];
+        /**
+         * @description What was asked for is no longer there to have, e.g. an export past its expiry:
+         *     {"error": "expired"}.
+         */
+        GoneErrorResponseContent: {
+            error?: string;
+        };
         HabitPayload: {
             name?: string;
             icon?: string;
@@ -4369,6 +4772,13 @@ export interface components {
         };
         JournalEntryPayload: {
             content: string;
+        };
+        ListAccountExportsResponseContent: {
+            exports: components["schemas"]["AccountExport"][];
+            /** @description The kinds with an export pending or processing, which CreateAccountExport refuses. */
+            exporting: components["schemas"]["AccountExportKind"][];
+            /** @description Whether the account is a HEY for Domains account. */
+            domains: boolean;
         };
         ListAddressableContactsResponseContent: string[][];
         ListAutoRespondersResponseContent: components["schemas"]["AutoRespondersResponse"];
@@ -5417,6 +5827,20 @@ export interface components {
         UpdateDefaultSenderRequestContent: {
             identity_default_sender: components["schemas"]["DefaultSenderParams"];
         };
+        /** @description Each field left out is left as it is. */
+        UpdateDevicePayload: {
+            /** @description A new push token, as a platform gives an app one from time to time. */
+            token?: string;
+            /** @description `android`, `ios`, `ios_dev` or `macos`. */
+            platform?: string;
+            name?: string;
+            silent?: boolean;
+            /** @description `unknown`, `email` or `calendar`. */
+            app?: string;
+        };
+        UpdateDeviceRequestContent: {
+            device: components["schemas"]["UpdateDevicePayload"];
+        };
         /** @description Wire format: {identity_preference: {first_week_day: "monday"}} */
         UpdateFirstWeekDayRequestContent: {
             identity_preference: components["schemas"]["FirstWeekDayParams"];
@@ -5853,6 +6277,142 @@ export interface operations {
             };
         };
     };
+    GetClosedAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetClosedAccount 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetClosedAccountResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccountDeletionRequestContent"];
+            };
+        };
+        responses: {
+            /** @description CreateAccountDeletion 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description SudoForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SudoForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     DeleteExtenzion: {
         parameters: {
             query?: never;
@@ -5919,6 +6479,366 @@ export interface operations {
             };
         };
     };
+    ListAccountExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListAccountExports 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAccountExportsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description SudoForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SudoForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateAccountExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccountExportRequestContent"];
+            };
+        };
+        responses: {
+            /** @description CreateAccountExport 201 response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedAccountExport"];
+                };
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description SudoForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SudoForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description ConflictError 409 response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConflictErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetAccountExportDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+                exportId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetAccountExportDownload 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetAccountExportDownloadResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description GoneError 410 response */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoneErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateAccountFamilyInvitationAcceptance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccountFamilyInvitationAcceptanceRequestContent"];
+            };
+        };
+        responses: {
+            /** @description CreateAccountFamilyInvitationAcceptance 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description ConflictError 409 response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConflictErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetAccountFamilyInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetAccountFamilyInvitation 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetAccountFamilyInvitationResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     GetAccountInvoice: {
         parameters: {
             query?: never;
@@ -5938,6 +6858,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GetAccountInvoiceResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetAccountPaidStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetAccountPaidStatus 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetAccountPaidStatusResponseContent"];
                 };
             };
             /** @description UnauthorizedError 401 response */
@@ -10634,6 +11621,220 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    CreateDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDeviceRequestContent"];
+            };
+        };
+        responses: {
+            /** @description CreateDevice 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device"];
+                };
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ConflictError 409 response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConflictErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DestroyDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The device's push token, or its id. */
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DestroyDevice 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    UpdateDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The device's push token, or its id. */
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDeviceRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateDevice 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */

@@ -42,6 +42,284 @@ pub struct Account {
     pub readonly: Option<bool>,
 }
 
+/// An export of the account, which HEY prepares in the background and emails the person
+/// about once it is processed.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct AccountExport {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub kind: AccountExportKind,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub status: AccountExportStatus,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    pub created_at: DateTime,
+}
+
+/// What an export holds (haystack app/models/export/exportable.rb, `KINDS`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AccountExportKind {
+    /// `calendars`.
+    Calendars,
+    /// `contacts`.
+    Contacts,
+    /// `emails`.
+    Emails,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl AccountExportKind {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            AccountExportKind::Calendars => "calendars",
+            AccountExportKind::Contacts => "contacts",
+            AccountExportKind::Emails => "emails",
+            AccountExportKind::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, AccountExportKind::Unknown(_))
+    }
+}
+
+impl From<&str> for AccountExportKind {
+    fn from(value: &str) -> Self {
+        match value {
+            "calendars" => AccountExportKind::Calendars,
+            "contacts" => AccountExportKind::Contacts,
+            "emails" => AccountExportKind::Emails,
+            other => AccountExportKind::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for AccountExportKind {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "calendars" => AccountExportKind::Calendars,
+            "contacts" => AccountExportKind::Contacts,
+            "emails" => AccountExportKind::Emails,
+            _ => AccountExportKind::Unknown(value),
+        }
+    }
+}
+
+impl Default for AccountExportKind {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for AccountExportKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for AccountExportKind {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for AccountExportKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
+}
+
+/// Where an export stands (haystack app/models/export.rb, `enum :status`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AccountExportStatus {
+    /// `pending`.
+    Pending,
+    /// `processing`.
+    Processing,
+    /// `processed`.
+    Processed,
+    /// `expired`.
+    Expired,
+    /// `failed`.
+    Failed,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl AccountExportStatus {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            AccountExportStatus::Pending => "pending",
+            AccountExportStatus::Processing => "processing",
+            AccountExportStatus::Processed => "processed",
+            AccountExportStatus::Expired => "expired",
+            AccountExportStatus::Failed => "failed",
+            AccountExportStatus::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, AccountExportStatus::Unknown(_))
+    }
+}
+
+impl From<&str> for AccountExportStatus {
+    fn from(value: &str) -> Self {
+        match value {
+            "pending" => AccountExportStatus::Pending,
+            "processing" => AccountExportStatus::Processing,
+            "processed" => AccountExportStatus::Processed,
+            "expired" => AccountExportStatus::Expired,
+            "failed" => AccountExportStatus::Failed,
+            other => AccountExportStatus::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for AccountExportStatus {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "pending" => AccountExportStatus::Pending,
+            "processing" => AccountExportStatus::Processing,
+            "processed" => AccountExportStatus::Processed,
+            "expired" => AccountExportStatus::Expired,
+            "failed" => AccountExportStatus::Failed,
+            _ => AccountExportStatus::Unknown(value),
+        }
+    }
+}
+
+impl Default for AccountExportStatus {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for AccountExportStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for AccountExportStatus {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for AccountExportStatus {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
+}
+
+/// Where an account stands in HEY for Families (haystack app/models/account/paid_status.rb,
+/// `family`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AccountFamilyRole {
+    /// `organizer`.
+    Organizer,
+    /// `member`.
+    Member,
+    /// `none`.
+    None,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl AccountFamilyRole {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            AccountFamilyRole::Organizer => "organizer",
+            AccountFamilyRole::Member => "member",
+            AccountFamilyRole::None => "none",
+            AccountFamilyRole::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, AccountFamilyRole::Unknown(_))
+    }
+}
+
+impl From<&str> for AccountFamilyRole {
+    fn from(value: &str) -> Self {
+        match value {
+            "organizer" => AccountFamilyRole::Organizer,
+            "member" => AccountFamilyRole::Member,
+            "none" => AccountFamilyRole::None,
+            other => AccountFamilyRole::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for AccountFamilyRole {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "organizer" => AccountFamilyRole::Organizer,
+            "member" => AccountFamilyRole::Member,
+            "none" => AccountFamilyRole::None,
+            _ => AccountFamilyRole::Unknown(value),
+        }
+    }
+}
+
+impl Default for AccountFamilyRole {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for AccountFamilyRole {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for AccountFamilyRole {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for AccountFamilyRole {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
+}
+
 /// What an account is for (haystack app/models/account.rb, `enum :purpose`). HEY
 /// writes "work" for a "domains" account until the apps read "domains"
 /// (app/views/accounts/_account.json.jbuilder), so all three can arrive.
@@ -274,6 +552,82 @@ pub struct AdvancedSearchResult {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub matches: Vec<SearchMatch>,
+}
+
+/// An app store HEY is billed through (haystack app/models/account/paid_status.rb, `STORES`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AppStore {
+    /// `apple`.
+    Apple,
+    /// `google`.
+    Google,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl AppStore {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            AppStore::Apple => "apple",
+            AppStore::Google => "google",
+            AppStore::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, AppStore::Unknown(_))
+    }
+}
+
+impl From<&str> for AppStore {
+    fn from(value: &str) -> Self {
+        match value {
+            "apple" => AppStore::Apple,
+            "google" => AppStore::Google,
+            other => AppStore::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for AppStore {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "apple" => AppStore::Apple,
+            "google" => AppStore::Google,
+            _ => AppStore::Unknown(value),
+        }
+    }
+}
+
+impl Default for AppStore {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for AppStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for AppStore {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for AppStore {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
 }
 
 /// AttachedEntry — entry reference on a calendar event
@@ -1644,6 +1998,22 @@ pub struct ClipTopic {
     pub app_url: Option<String>,
 }
 
+/// HEY web's pages for a closed account, as absolute addresses.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ClosedAccountUrls {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub reopening: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub forwarding: String,
+}
+
 /// Collection — email collection/label
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -1968,6 +2338,36 @@ pub struct ContactUserResponse {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateAccountDeletionRequestContent {
+    /// "DELETE", typed by the person; HEY ignores case and punctuation.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub confirmation_phrase: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateAccountExportRequestContent {
+    /// `calendars`, `contacts` or `emails`.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub kind: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateAccountFamilyInvitationAcceptanceRequestContent {
+    /// The id GetAccountFamilyInvitation answered.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub invitation_id: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CreateBoxDesignationRequestContent {
     #[serde(
         default,
@@ -2033,6 +2433,37 @@ pub struct CreateContactRequestContent {
 }
 
 pub type CreateContactResponseContent = Contact;
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateDevicePayload {
+    /// The push token the platform gave the app.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub token: String,
+    /// `android`, `ios`, `ios_dev` or `macos`, the platforms HEY pushes to.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub platform: String,
+    /// The device's name as the person knows it, e.g. "Pixel 9".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Whether pushes arrive without a sound; left out, they do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silent: Option<bool>,
+    /// `email` or `calendar`, the app registering; `unknown` when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CreateDeviceRequestContent {
+    #[serde(default)]
+    pub device: CreateDevicePayload,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CreateDirectUploadRequestContent {
@@ -2191,6 +2622,14 @@ pub struct CreateWorkflowStagingRequestContent {
     pub workflow_staging: Option<OptionalWorkflowStagingPayload>,
 }
 
+/// The export CreateAccountExport started, wrapped in `export` as HEY answers it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CreatedAccountExport {
+    #[serde(default)]
+    pub export: AccountExport,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DefaultSenderParams {
     /// One of the identity's sender contacts, or null for the last used address.
@@ -2215,6 +2654,58 @@ pub struct DeletedPosting {
     /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deleted_at: Option<DateTime>,
+}
+
+/// A device registered for pushes, as HEY keeps it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Device {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    /// The session that registered it, or registered its token last.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub session_id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub identity_id: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// `android`, `ios`, `ios_dev` or `macos`, or a platform an older app registered.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub platform: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub token: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub silent: bool,
+    /// The HEY app that registered it: `unknown`, `email` or `calendar` (haystack
+    /// app/models/device.rb, `enum :app`). A string rather than an enum: `unknown` is a value
+    /// here, and every SDK's open enum keeps that name for a value it does not know.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub app: String,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    pub created_at: DateTime,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    pub updated_at: DateTime,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2405,6 +2896,23 @@ pub struct ExternalAccount {
     pub contact: Option<Contact>,
 }
 
+/// The account whose family plan sent an invitation.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct FamilyInvitationOrganizer {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub name: String,
+    /// Its primary owner's address.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub email_address: SensitiveString,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FilePostingsRequestContent {
     #[serde(
@@ -2562,6 +3070,40 @@ pub struct GetAccountBillingResponseContent {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
+pub struct GetAccountExportDownloadResponseContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub url: SensitiveString,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetAccountFamilyInvitationResponseContent {
+    /// The invitation's id, which CreateAccountFamilyInvitationAcceptance sends back so it
+    /// accepts this invitation and no other.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(default)]
+    pub organizer: FamilyInvitationOrganizer,
+    /// Whether joining ends what this account pays for itself.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub will_stop_paying: bool,
+    /// The app store renewing this account's own plan, which is canceled there before the
+    /// invitation can be accepted; null when no store renews it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub renewing_store: Option<AppStore>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct GetAccountInvoiceResponseContent {
     /// Signed: whoever holds it reads the invoice.
     #[serde(
@@ -2569,6 +3111,42 @@ pub struct GetAccountInvoiceResponseContent {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub url: SensitiveString,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetAccountPaidStatusResponseContent {
+    /// What pays for the account: billing's payment source (`card`, `check`, `apple` or
+    /// `google`), `comped` for an account HEY comps, or `card` for a paying one with no
+    /// source on record. Null for a trial with no card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub billed_by: Option<String>,
+    /// The day the account is paid until; null for a comped account, whose payment never
+    /// ends, and for one nothing bills.
+    #[serde(
+        default,
+        with = "crate::types::optional_date",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub paid_until: Option<Date>,
+    /// Until when the store goes on retrying a renewal it could not charge; null otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store_retrying_until: Option<DateTime>,
+    /// Whether the account has a second store subscription beside the one that bills it.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub second_store_subscription: bool,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub family: AccountFamilyRole,
+    /// The id billing issued the account for the app stores to name it by; null when there
+    /// is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store_token: Option<String>,
 }
 
 pub type GetAdvancedSearchFiltersResponseContent = AdvancedSearchFilters;
@@ -2615,6 +3193,66 @@ pub type GetCalendarWeekResponseContent = CalendarPeriod;
 pub type GetCalendarYearResponseContent = CalendarYear;
 
 pub type GetClearancesResponseContent = ClearanceSummary;
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetClosedAccountResponseContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub purpose: AccountPurpose,
+    /// A HEY for Domains account's domain; null for any other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
+    /// Whether its mail is deleted already.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub purged: bool,
+    /// Whether it is set to be deleted for good.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub marked_for_full_deletion: bool,
+    /// The day the account is deleted by, 30 days after it closed; null for a closed account
+    /// with no record of its closing.
+    #[serde(
+        default,
+        with = "crate::types::optional_date",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub deleted_by: Option<Date>,
+    /// The day its backups are deleted by, 60 days after it closed; null as `deleted_by` is.
+    #[serde(
+        default,
+        with = "crate::types::optional_date",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub backups_deleted_by: Option<Date>,
+    /// Whether the person is the account's owner.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub owner: bool,
+    /// Whether CreateAccountDeletion may delete it now.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub can_delete: bool,
+    /// Whether mail to it may still be forwarded elsewhere.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub allow_outbound_forwarding: bool,
+    #[serde(default)]
+    pub urls: ClosedAccountUrls,
+}
 
 pub type GetCollectionResponseContent = CollectionWithPostings;
 
@@ -2673,6 +3311,15 @@ pub type GetTrashTopicsResponseContent = TopicListResponse;
 pub type GetWorkflowResponseContent = Workflow;
 
 pub type GetWorkflowStageResponseContent = WorkflowStageDetail;
+
+/// What was asked for is no longer there to have, e.g. an export past its expiry:
+/// {"error": "expired"}.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GoneErrorResponseContent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct HabitPayload {
@@ -2813,6 +3460,28 @@ pub struct JournalEntryPayload {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub content: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ListAccountExportsResponseContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub exports: Vec<AccountExport>,
+    /// The kinds with an export pending or processing, which CreateAccountExport refuses.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub exporting: Vec<AccountExportKind>,
+    /// Whether the account is a HEY for Domains account.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub domains: bool,
 }
 
 pub type ListAddressableContactsResponseContent = Vec<Vec<String>>;
@@ -4676,6 +5345,30 @@ pub struct UpdateContactUserRequestContent {
 pub struct UpdateDefaultSenderRequestContent {
     #[serde(default)]
     pub identity_default_sender: DefaultSenderParams,
+}
+
+/// Each field left out is left as it is.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateDevicePayload {
+    /// A new push token, as a platform gives an app one from time to time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    /// `android`, `ios`, `ios_dev` or `macos`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silent: Option<bool>,
+    /// `unknown`, `email` or `calendar`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateDeviceRequestContent {
+    #[serde(default)]
+    pub device: UpdateDevicePayload,
 }
 
 /// Wire format: {identity_preference: {first_week_day: "monday"}}

@@ -413,6 +413,21 @@ service HEY {
         CreateAccountCancellation
         CreateSudoSession
 
+        // Account lifecycle: paid status, exports, family invitations, closing and deleting
+        GetAccountPaidStatus
+        ListAccountExports
+        CreateAccountExport
+        GetAccountExportDownload
+        GetAccountFamilyInvitation
+        CreateAccountFamilyInvitationAcceptance
+        GetClosedAccount
+        CreateAccountDeletion
+
+        // Devices
+        CreateDevice
+        UpdateDevice
+        DestroyDevice
+
         // OAuth
         CreateToken
         RevokeToken
@@ -481,6 +496,14 @@ structure ConflictError {
     contact_id: Long
 
     conflicting_contact_ids: ContactIdList
+}
+
+/// What was asked for is no longer there to have, e.g. an export past its expiry:
+/// {"error": "expired"}.
+@error("client")
+@httpError(410)
+structure GoneError {
+    error: String
 }
 
 @error("client")
@@ -4270,6 +4293,576 @@ structure CreateSudoSessionRequestContent {
     @required
     @heySensitive(category: "credential")
     password: String
+}
+
+// =============================================================================
+// ACCOUNT LIFECYCLE: PAID STATUS, EXPORTS, FAMILY INVITATIONS, CLOSING AND DELETING
+// =============================================================================
+//
+// Several of these answer JSON only to a request whose User-Agent names a HEY-Native app
+// (`HEY-Native/<version> (<app>; <platform>; build <n>)`, haystack's native_app_json?); any
+// other client gets the web's redirect, which the SDKs take as an error. Each says so.
+
+/// Who bills the account and until when, as the apps' billing screens show it, read from
+/// what HEY last heard from billing and never waiting on it. The account's owner alone (403
+/// otherwise); a closed account answers too, but a deleted or suspended one is a 404. No sudo.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/paid_status.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetAccountPaidStatus {
+    input: GetAccountPaidStatusInput
+    output: GetAccountPaidStatusOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetAccountPaidStatusInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+structure GetAccountPaidStatusOutput {
+    /// What pays for the account: billing's payment source (`card`, `check`, `apple` or
+    /// `google`), `comped` for an account HEY comps, or `card` for a paying one with no
+    /// source on record. Null for a trial with no card.
+    @heyNullable
+    billed_by: String
+
+    /// The day the account is paid until; null for a comped account, whose payment never
+    /// ends, and for one nothing bills.
+    @heyNullable
+    paid_until: ISO8601Date
+
+    /// Until when the store goes on retrying a renewal it could not charge; null otherwise.
+    @heyNullable
+    store_retrying_until: DateTime
+
+    /// Whether the account has a second store subscription beside the one that bills it.
+    @required
+    second_store_subscription: Boolean
+
+    @required
+    family: AccountFamilyRole
+
+    /// The id billing issued the account for the app stores to name it by; null when there
+    /// is none.
+    @heyNullable
+    store_token: String
+}
+
+/// Where an account stands in HEY for Families (haystack app/models/account/paid_status.rb,
+/// `family`).
+enum AccountFamilyRole {
+    ORGANIZER = "organizer"
+    MEMBER = "member"
+    NONE = "none"
+}
+
+/// The person's own exports of the account that have not expired, newest first, and the
+/// kinds being exported now. Any user of the account, in sudo: a 403
+/// {"error": "sudo_required"} asks for it, and a token that cannot enter sudo is a plain 403.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/exports.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation ListAccountExports {
+    input: ListAccountExportsInput
+    output: ListAccountExportsOutput
+    errors: [UnauthorizedError, SudoForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListAccountExportsInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+structure ListAccountExportsOutput {
+    @required
+    exports: AccountExportList
+
+    /// The kinds with an export pending or processing, which CreateAccountExport refuses.
+    @required
+    exporting: AccountExportKindList
+
+    /// Whether the account is a HEY for Domains account.
+    @required
+    domains: Boolean
+}
+
+list AccountExportList {
+    member: AccountExport
+}
+
+list AccountExportKindList {
+    member: AccountExportKind
+}
+
+/// What an export holds (haystack app/models/export/exportable.rb, `KINDS`).
+enum AccountExportKind {
+    CALENDARS = "calendars"
+    CONTACTS = "contacts"
+    EMAILS = "emails"
+}
+
+/// Where an export stands (haystack app/models/export.rb, `enum :status`).
+enum AccountExportStatus {
+    PENDING = "pending"
+    PROCESSING = "processing"
+    PROCESSED = "processed"
+    EXPIRED = "expired"
+    FAILED = "failed"
+}
+
+/// An export of the account, which HEY prepares in the background and emails the person
+/// about once it is processed.
+structure AccountExport {
+    @required
+    id: Long
+
+    @required
+    kind: AccountExportKind
+
+    @required
+    status: AccountExportStatus
+
+    @required
+    created_at: DateTime
+}
+
+/// Start an export of one kind, which HEY prepares in the background and emails the person
+/// about when it is ready, and answer it 201. Where one of that kind is still pending or
+/// processing, HEY starts no second and answers 409 {"error": "..."} with the sentence the web
+/// shows. Any user of the account, in sudo, as ListAccountExports. A kind HEY does not export
+/// is a 400. Never retried.
+@http(method: "POST", uri: "/accounts/{accountId}/exports.json", code: 201)
+@tags(["Accounts"])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateAccountExport {
+    input: CreateAccountExportInput
+    output: CreateAccountExportOutput
+    errors: [UnauthorizedError, BadRequestError, SudoForbiddenError, NotFoundError, ConflictError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateAccountExportInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpPayload
+    @required
+    body: CreateAccountExportRequestContent
+}
+
+structure CreateAccountExportRequestContent {
+    /// `calendars`, `contacts` or `emails`.
+    @required
+    kind: String
+}
+
+structure CreateAccountExportOutput {
+    @httpPayload
+    @required
+    body: CreatedAccountExport
+}
+
+/// The export CreateAccountExport started, wrapped in `export` as HEY answers it.
+structure CreatedAccountExport {
+    @required
+    export: AccountExport
+}
+
+/// Where a processed export is downloaded: a signed storage address good for 24 hours,
+/// which whoever holds it downloads the export with. HEY answers JSON only to a HEY-Native
+/// app; for one, an expired export is a 410 {"error": "expired"}, and one whose file is gone
+/// or that is not the person's a 404. Any other client is redirected to the file itself.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/exports/{exportId}/download.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetAccountExportDownload {
+    input: GetAccountExportDownloadInput
+    output: GetAccountExportDownloadOutput
+    errors: [UnauthorizedError, NotFoundError, GoneError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetAccountExportDownloadInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpLabel
+    @required
+    exportId: Long
+}
+
+structure GetAccountExportDownloadOutput {
+    @required
+    @heySensitive(category: "credential")
+    url: String
+}
+
+/// The HEY for Families invitation waiting on the account, as HEY's acceptance page shows it:
+/// who sent it, whether joining ends what this account pays for itself, and the app store
+/// still renewing it. Any user of the account. For a HEY-Native app an account with no
+/// invitation is a 404; any other client is redirected to the billing page.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/family_invitation_acceptances/new.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation GetAccountFamilyInvitation {
+    input: GetAccountFamilyInvitationInput
+    output: GetAccountFamilyInvitationOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetAccountFamilyInvitationInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+structure GetAccountFamilyInvitationOutput {
+    /// The invitation's id, which CreateAccountFamilyInvitationAcceptance sends back so it
+    /// accepts this invitation and no other.
+    @required
+    id: Long
+
+    @required
+    organizer: FamilyInvitationOrganizer
+
+    /// Whether joining ends what this account pays for itself.
+    @required
+    will_stop_paying: Boolean
+
+    /// The app store renewing this account's own plan, which is canceled there before the
+    /// invitation can be accepted; null when no store renews it.
+    @heyNullable
+    renewing_store: AppStore
+}
+
+/// An app store HEY is billed through (haystack app/models/account/paid_status.rb, `STORES`).
+enum AppStore {
+    APPLE = "apple"
+    GOOGLE = "google"
+}
+
+/// The account whose family plan sent an invitation.
+structure FamilyInvitationOrganizer {
+    @required
+    name: String
+
+    /// Its primary owner's address.
+    @required
+    @heySensitive(category: "pii")
+    email_address: String
+}
+
+/// Accept the account's HEY for Families invitation, the one GetAccountFamilyInvitation read,
+/// as HEY's acceptance page does: the account joins the family, a closed one is reopened, and
+/// the organizer is emailed. It answers 204. HEY answers JSON only to a HEY-Native app; for
+/// one, an `invitation_id` other than the account's invitation is a 409
+/// {"error": "invitation_id"} with nothing written, a refusal a 422 whose error is the
+/// sentence the web shows (an App Store subscription to cancel first, say), and an account
+/// with no invitation a 404. Any other client is redirected. Never retried.
+@http(method: "POST", uri: "/accounts/{accountId}/family_invitation_acceptances.json", code: 204)
+@tags(["Accounts"])
+@heyDestructive(false)
+@heyOpenWorld(true)
+@heyUntrustedContent(false)
+operation CreateAccountFamilyInvitationAcceptance {
+    input: CreateAccountFamilyInvitationAcceptanceInput
+    errors: [UnauthorizedError, NotFoundError, ConflictError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateAccountFamilyInvitationAcceptanceInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpPayload
+    @required
+    body: CreateAccountFamilyInvitationAcceptanceRequestContent
+}
+
+structure CreateAccountFamilyInvitationAcceptanceRequestContent {
+    /// The id GetAccountFamilyInvitation answered.
+    @required
+    invitation_id: Long
+}
+
+/// A closed account, as HEY's closed page shows it: when it and its backups are deleted,
+/// whether it may be deleted now, and the web pages it is reopened and forwarded from. Any
+/// user of a closed account; an open one is redirected.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/closed.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetClosedAccount {
+    input: GetClosedAccountInput
+    output: GetClosedAccountOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetClosedAccountInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+structure GetClosedAccountOutput {
+    @required
+    purpose: AccountPurpose
+
+    /// A HEY for Domains account's domain; null for any other.
+    @heyNullable
+    domain: String
+
+    /// Whether its mail is deleted already.
+    @required
+    purged: Boolean
+
+    /// Whether it is set to be deleted for good.
+    @required
+    marked_for_full_deletion: Boolean
+
+    /// The day the account is deleted by, 30 days after it closed; null for a closed account
+    /// with no record of its closing.
+    @heyNullable
+    deleted_by: ISO8601Date
+
+    /// The day its backups are deleted by, 60 days after it closed; null as `deleted_by` is.
+    @heyNullable
+    backups_deleted_by: ISO8601Date
+
+    /// Whether the person is the account's owner.
+    @required
+    owner: Boolean
+
+    /// Whether CreateAccountDeletion may delete it now.
+    @required
+    can_delete: Boolean
+
+    /// Whether mail to it may still be forwarded elsewhere.
+    @required
+    allow_outbound_forwarding: Boolean
+
+    @required
+    urls: ClosedAccountUrls
+}
+
+/// HEY web's pages for a closed account, as absolute addresses.
+structure ClosedAccountUrls {
+    @required
+    reopening: String
+
+    @required
+    forwarding: String
+}
+
+/// Delete the account for good, as HEY's deletion page does, and end the session; it answers
+/// 204. The account's owner (403 otherwise). An open account is closed first, which needs
+/// sudo (a 403 {"error": "sudo_required"} asks for it) and cancels a running card renewal;
+/// a closed one needs neither. A `confirmation_phrase` other than "DELETE" is a 422
+/// {"error": "confirmation_phrase"}, and an account HEY will not delete yet a 403. HEY answers
+/// JSON only to a HEY-Native app; any other client is redirected, and only a closed account
+/// is deleted. Never retried.
+@http(method: "POST", uri: "/accounts/{accountId}/deletion.json", code: 204)
+@tags(["Accounts"])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateAccountDeletion {
+    input: CreateAccountDeletionInput
+    errors: [UnauthorizedError, SudoForbiddenError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateAccountDeletionInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpPayload
+    @required
+    body: CreateAccountDeletionRequestContent
+}
+
+structure CreateAccountDeletionRequestContent {
+    /// "DELETE", typed by the person; HEY ignores case and punctuation.
+    @required
+    confirmation_phrase: String
+}
+
+// =============================================================================
+// DEVICES
+// =============================================================================
+//
+// The devices a person's apps register for pushes (haystack app/controllers/devices_controller.rb).
+// A device is the person's own, found by its push token first and its id after; another
+// person's, or none, is a 404. None of these writes is retried: a registration, a revision or
+// a removal sent twice on the client's own would answer the second time for the first.
+
+/// Register this app's device for pushes and answer it. A token the person has registered
+/// already is that device, now this session's, with nothing else of it changed. Signing the
+/// session out removes the device. A session ended while the request was under way registers
+/// nothing and is a 409; a missing token or platform, or an app or platform HEY has no name
+/// for, is a 422, and a body without `device` a 400.
+@http(method: "POST", uri: "/devices.json")
+@tags(["Devices"])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateDevice {
+    input: CreateDeviceInput
+    output: CreateDeviceOutput
+    errors: [UnauthorizedError, BadRequestError, ConflictError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateDeviceInput {
+    @httpPayload
+    @required
+    body: CreateDeviceRequestContent
+}
+
+structure CreateDeviceRequestContent {
+    @required
+    device: CreateDevicePayload
+}
+
+structure CreateDevicePayload {
+    /// The push token the platform gave the app.
+    @required
+    token: String
+
+    /// `android`, `ios`, `ios_dev` or `macos`, the platforms HEY pushes to.
+    @required
+    platform: String
+
+    /// The device's name as the person knows it, e.g. "Pixel 9".
+    name: String
+
+    /// Whether pushes arrive without a sound; left out, they do.
+    silent: Boolean
+
+    /// `email` or `calendar`, the app registering; `unknown` when left out.
+    app: String
+}
+
+structure CreateDeviceOutput {
+    @httpPayload
+    @required
+    device: Device
+}
+
+/// Revise a device with the fields sent, leaving the rest as they are; it answers 204. A
+/// token another of the person's devices has, or an app or platform HEY has no name for, is a
+/// 422; a body without `device` a 400.
+// The live path ends in .json; see UpdateTimeTrack for why it is written without.
+@http(method: "PATCH", uri: "/devices/{deviceId}", code: 204)
+@tags(["Devices"])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation UpdateDevice {
+    input: UpdateDeviceInput
+    errors: [UnauthorizedError, BadRequestError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateDeviceInput {
+    /// The device's push token, or its id.
+    @httpLabel
+    @required
+    deviceId: String
+
+    @httpPayload
+    @required
+    body: UpdateDeviceRequestContent
+}
+
+structure UpdateDeviceRequestContent {
+    @required
+    device: UpdateDevicePayload
+}
+
+/// Each field left out is left as it is.
+structure UpdateDevicePayload {
+    /// A new push token, as a platform gives an app one from time to time.
+    token: String
+
+    /// `android`, `ios`, `ios_dev` or `macos`.
+    platform: String
+
+    name: String
+
+    silent: Boolean
+
+    /// `unknown`, `email` or `calendar`.
+    app: String
+}
+
+/// Remove a device, so HEY pushes to it no more; it answers 204.
+// The live path ends in .json; see UpdateTimeTrack for why it is written without.
+@http(method: "DELETE", uri: "/devices/{deviceId}", code: 204)
+@tags(["Devices"])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DestroyDevice {
+    input: DestroyDeviceInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DestroyDeviceInput {
+    /// The device's push token, or its id.
+    @httpLabel
+    @required
+    deviceId: String
+}
+
+/// A device registered for pushes, as HEY keeps it.
+structure Device {
+    @required
+    id: Long
+
+    /// The session that registered it, or registered its token last.
+    @required
+    session_id: Long
+
+    @required
+    identity_id: Long
+
+    @heyNullable
+    name: String
+
+    /// `android`, `ios`, `ios_dev` or `macos`, or a platform an older app registered.
+    @required
+    platform: String
+
+    @required
+    token: String
+
+    @required
+    silent: Boolean
+
+    /// The HEY app that registered it: `unknown`, `email` or `calendar` (haystack
+    /// app/models/device.rb, `enum :app`). A string rather than an enum: `unknown` is a value
+    /// here, and every SDK's open enum keeps that name for a value it does not know.
+    @required
+    app: String
+
+    @required
+    created_at: DateTime
+
+    @required
+    updated_at: DateTime
 }
 
 // =============================================================================

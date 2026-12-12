@@ -10,10 +10,10 @@
 use std::collections::BTreeSet;
 
 use hey_sdk::models::{
-    Account, AccountPurpose, AccountStatus, Attendance, AttendanceStatus, AutoResponderAudience,
-    BillingClose, BillingFrequency, BillingState, CalendarKind, CalendarTodoPayload,
-    ClearanceStatus, CreateCalendarTodoRequestContent, RecyclerPeriod, TimeFormat,
-    TimeFormatPreference,
+    Account, AccountExportKind, AccountExportStatus, AccountFamilyRole, AccountPurpose,
+    AccountStatus, AppStore, Attendance, AttendanceStatus, AutoResponderAudience, BillingClose,
+    BillingFrequency, BillingState, CalendarKind, CalendarTodoPayload, ClearanceStatus,
+    CreateCalendarTodoRequestContent, RecyclerPeriod, TimeFormat, TimeFormatPreference,
 };
 use hey_sdk::{Date, DateTime, OPENAPI_JSON};
 use serde_json::{Value, json};
@@ -75,8 +75,12 @@ fn every_declared_enum_value_decodes_as_its_own_known_variant() {
     every_value_is_known!(
         &openapi,
         checked,
+        AccountExportKind,
+        AccountExportStatus,
+        AccountFamilyRole,
         AccountPurpose,
         AccountStatus,
+        AppStore,
         AttendanceStatus,
         AutoResponderAudience,
         BillingClose,

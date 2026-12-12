@@ -33,6 +33,65 @@ impl<'a> Accounts<'a> {
         self.client.send_unit(operation).await
     }
 
+    /// Delete the account for good, as HEY's deletion page does, and end the session; it answers
+    /// 204. The account's owner (403 otherwise). An open account is closed first, which needs
+    /// sudo (a 403 {"error": "sudo_required"} asks for it) and cancels a running card renewal;
+    /// a closed one needs neither. A `confirmation_phrase` other than "DELETE" is a 422
+    /// {"error": "confirmation_phrase"}, and an account HEY will not delete yet a 403. HEY answers
+    /// JSON only to a HEY-Native app; any other client is redirected, and only a closed account
+    /// is deleted. Never retried.
+    pub async fn create_deletion(
+        &self,
+        account_id: i64,
+        body: &CreateAccountDeletionRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::CREATE_ACCOUNT_DELETION, &[&account_id]);
+        operation.resource_id(account_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
+    /// Start an export of one kind, which HEY prepares in the background and emails the person
+    /// about when it is ready, and answer it 201. Where one of that kind is still pending or
+    /// processing, HEY starts no second and answers 409 {"error": "..."} with the sentence the web
+    /// shows. Any user of the account, in sudo, as ListAccountExports. A kind HEY does not export
+    /// is a 400. Never retried.
+    pub async fn create_export(
+        &self,
+        account_id: i64,
+        body: &CreateAccountExportRequestContent,
+    ) -> Result<CreatedAccountExport, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::CREATE_ACCOUNT_EXPORT, &[&account_id]);
+        operation.resource_id(account_id);
+        operation.json(body)?;
+        self.client.send(operation).await
+    }
+
+    /// Accept the account's HEY for Families invitation, the one GetAccountFamilyInvitation read,
+    /// as HEY's acceptance page does: the account joins the family, a closed one is reopened, and
+    /// the organizer is emailed. It answers 204. HEY answers JSON only to a HEY-Native app; for
+    /// one, an `invitation_id` other than the account's invitation is a 409
+    /// {"error": "invitation_id"} with nothing written, a refusal a 422 whose error is the
+    /// sentence the web shows (an App Store subscription to cancel first, say), and an account
+    /// with no invitation a 404. Any other client is redirected. Never retried.
+    pub async fn create_family_invitation_acceptance(
+        &self,
+        account_id: i64,
+        body: &CreateAccountFamilyInvitationAcceptanceRequestContent,
+    ) -> Result<(), Error> {
+        let mut operation = self.client.operation(
+            &routes::CREATE_ACCOUNT_FAMILY_INVITATION_ACCEPTANCE,
+            &[&account_id],
+        );
+        operation.resource_id(account_id);
+        operation.json(body)?;
+        self.client.send_unit(operation).await
+    }
+
     /// The plan an account is on, as haystack's billing page shows it: the subscription, the
     /// card on file, HEY for Families, the invoices and the web pages a change of any of them is
     /// made on. Account owner, in sudo; Queenbee is asked for the invoices.
@@ -56,6 +115,52 @@ impl<'a> Accounts<'a> {
         self.client.send(operation).await
     }
 
+    /// A closed account, as HEY's closed page shows it: when it and its backups are deleted,
+    /// whether it may be deleted now, and the web pages it is reopened and forwarded from. Any
+    /// user of a closed account; an open one is redirected.
+    pub async fn get_closed(
+        &self,
+        account_id: i64,
+    ) -> Result<GetClosedAccountResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::GET_CLOSED_ACCOUNT, &[&account_id]);
+        operation.resource_id(account_id);
+        self.client.send(operation).await
+    }
+
+    /// Where a processed export is downloaded: a signed storage address good for 24 hours,
+    /// which whoever holds it downloads the export with. HEY answers JSON only to a HEY-Native
+    /// app; for one, an expired export is a 410 {"error": "expired"}, and one whose file is gone
+    /// or that is not the person's a 404. Any other client is redirected to the file itself.
+    pub async fn get_export_download(
+        &self,
+        account_id: i64,
+        export_id: i64,
+    ) -> Result<GetAccountExportDownloadResponseContent, Error> {
+        let mut operation = self.client.operation(
+            &routes::GET_ACCOUNT_EXPORT_DOWNLOAD,
+            &[&account_id, &export_id],
+        );
+        operation.resource_id(account_id);
+        self.client.send(operation).await
+    }
+
+    /// The HEY for Families invitation waiting on the account, as HEY's acceptance page shows it:
+    /// who sent it, whether joining ends what this account pays for itself, and the app store
+    /// still renewing it. Any user of the account. For a HEY-Native app an account with no
+    /// invitation is a 404; any other client is redirected to the billing page.
+    pub async fn get_family_invitation(
+        &self,
+        account_id: i64,
+    ) -> Result<GetAccountFamilyInvitationResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::GET_ACCOUNT_FAMILY_INVITATION, &[&account_id]);
+        operation.resource_id(account_id);
+        self.client.send(operation).await
+    }
+
     /// Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
     /// Account owner; no sudo.
     pub async fn get_invoice(
@@ -67,6 +172,34 @@ impl<'a> Accounts<'a> {
             .client
             .operation(&routes::GET_ACCOUNT_INVOICE, &[&account_id, &invoice_id]);
         operation.resource_id(invoice_id);
+        self.client.send(operation).await
+    }
+
+    /// Who bills the account and until when, as the apps' billing screens show it, read from
+    /// what HEY last heard from billing and never waiting on it. The account's owner alone (403
+    /// otherwise); a closed account answers too, but a deleted or suspended one is a 404. No sudo.
+    pub async fn get_paid_status(
+        &self,
+        account_id: i64,
+    ) -> Result<GetAccountPaidStatusResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::GET_ACCOUNT_PAID_STATUS, &[&account_id]);
+        operation.resource_id(account_id);
+        self.client.send(operation).await
+    }
+
+    /// The person's own exports of the account that have not expired, newest first, and the
+    /// kinds being exported now. Any user of the account, in sudo: a 403
+    /// {"error": "sudo_required"} asks for it, and a token that cannot enter sudo is a plain 403.
+    pub async fn list_exports(
+        &self,
+        account_id: i64,
+    ) -> Result<ListAccountExportsResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::LIST_ACCOUNT_EXPORTS, &[&account_id]);
+        operation.resource_id(account_id);
         self.client.send(operation).await
     }
 

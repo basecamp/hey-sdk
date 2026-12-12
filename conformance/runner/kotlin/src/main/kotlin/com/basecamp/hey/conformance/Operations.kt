@@ -43,6 +43,13 @@ import com.basecamp.hey.generated.models.CreateMessageRequestContent
 import com.basecamp.hey.generated.models.CreateReplyRequestContent
 import com.basecamp.hey.generated.models.CreateTokenRequestContent
 import com.basecamp.hey.generated.models.CreateSudoSessionRequestContent
+import com.basecamp.hey.generated.models.CreateAccountDeletionRequestContent
+import com.basecamp.hey.generated.models.CreateAccountExportRequestContent
+import com.basecamp.hey.generated.models.CreateAccountFamilyInvitationAcceptanceRequestContent
+import com.basecamp.hey.generated.models.CreateDevicePayload
+import com.basecamp.hey.generated.models.CreateDeviceRequestContent
+import com.basecamp.hey.generated.models.UpdateDevicePayload
+import com.basecamp.hey.generated.models.UpdateDeviceRequestContent
 import com.basecamp.hey.generated.models.CreateTopicCommentRequestContent
 import com.basecamp.hey.generated.models.DirectUploadBlob
 import com.basecamp.hey.generated.models.FilePostingsRequestContent
@@ -515,6 +522,60 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "GetAccountInvoice" -> asJson(client.accounts.getInvoice(path.int64("accountId"), path.int64("invoiceId")))
         "CreateAccountCancellation" -> {
             client.accounts.createCancellation(path.int64("accountId"))
+            Outcome.Unit
+        }
+        "GetAccountPaidStatus" -> asJson(client.accounts.getPaidStatus(path.int64("accountId")))
+        "ListAccountExports" -> asJson(client.accounts.listExports(path.int64("accountId")))
+        "CreateAccountExport" -> asJson(
+            client.accounts.createExport(path.int64("accountId"), CreateAccountExportRequestContent(kind = body.string("kind"))),
+        )
+        "GetAccountExportDownload" -> asJson(client.accounts.getExportDownload(path.int64("accountId"), path.int64("exportId")))
+        "GetAccountFamilyInvitation" -> asJson(client.accounts.getFamilyInvitation(path.int64("accountId")))
+        "CreateAccountFamilyInvitationAcceptance" -> {
+            client.accounts.createFamilyInvitationAcceptance(
+                path.int64("accountId"),
+                CreateAccountFamilyInvitationAcceptanceRequestContent(invitationId = body.int64("invitation_id")),
+            )
+            Outcome.Unit
+        }
+        "GetClosedAccount" -> asJson(client.accounts.getClosed(path.int64("accountId")))
+        "CreateAccountDeletion" -> {
+            client.accounts.createDeletion(
+                path.int64("accountId"),
+                CreateAccountDeletionRequestContent(confirmationPhrase = body.string("confirmation_phrase")),
+            )
+            Outcome.Unit
+        }
+        "CreateDevice" -> asJson(
+            client.devices.create(
+                CreateDeviceRequestContent(
+                    device = CreateDevicePayload(
+                        token = body.string("token"),
+                        platform = body.string("platform"),
+                        name = body.stringOrNull("name"),
+                        silent = body.boolOrNull("silent"),
+                        app = body.stringOrNull("app"),
+                    ),
+                ),
+            ),
+        )
+        "UpdateDevice" -> {
+            client.devices.update(
+                path.string("deviceId"),
+                UpdateDeviceRequestContent(
+                    device = UpdateDevicePayload(
+                        token = body.stringOrNull("token"),
+                        platform = body.stringOrNull("platform"),
+                        name = body.stringOrNull("name"),
+                        silent = body.boolOrNull("silent"),
+                        app = body.stringOrNull("app"),
+                    ),
+                ),
+            )
+            Outcome.Unit
+        }
+        "DestroyDevice" -> {
+            client.devices.destroy(path.string("deviceId"))
             Outcome.Unit
         }
         "CreateSudoSession" -> {

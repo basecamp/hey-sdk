@@ -93,6 +93,47 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "GetClosedAccount": {
+    "method": "GET",
+    "path": "/accounts/{accountId}/closed.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "CreateAccountDeletion": {
+    "method": "POST",
+    "path": "/accounts/{accountId}/deletion.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": false,
+    "actingSender": false,
+    "actingUser": false
+  },
   "DeleteExtenzion": {
     "method": "DELETE",
     "path": "/accounts/{accountId}/domains/extenzions/{extenzionId}",
@@ -124,6 +165,119 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "ListAccountExports": {
+    "method": "GET",
+    "path": "/accounts/{accountId}/exports.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "CreateAccountExport": {
+    "method": "POST",
+    "path": "/accounts/{accountId}/exports.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": false,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "GetAccountExportDownload": {
+    "method": "GET",
+    "path": "/accounts/{accountId}/exports/{exportId}/download.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "exportId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "CreateAccountFamilyInvitationAcceptance": {
+    "method": "POST",
+    "path": "/accounts/{accountId}/family_invitation_acceptances.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": false,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "GetAccountFamilyInvitation": {
+    "method": "GET",
+    "path": "/accounts/{accountId}/family_invitation_acceptances/new.json",
+    "parameters": [
+      {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetAccountInvoice": {
     "method": "GET",
     "path": "/accounts/{accountId}/invoices/{invoiceId}",
@@ -136,6 +290,31 @@ export const operationMetadata = {
       },
       {
         "name": "invoiceId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "GetAccountPaidStatus": {
+    "method": "GET",
+    "path": "/accounts/{accountId}/paid_status.json",
+    "parameters": [
+      {
+        "name": "accountId",
         "in": "path",
         "required": true,
         "type": "integer"
@@ -2223,6 +2402,47 @@ export const operationMetadata = {
         503
       ]
     },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "CreateDevice": {
+    "method": "POST",
+    "path": "/devices.json",
+    "parameters": [],
+    "bodyRequired": true,
+    "safe": false,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DestroyDevice": {
+    "method": "DELETE",
+    "path": "/devices/{deviceId}",
+    "parameters": [
+      {
+        "name": "deviceId",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "actingSender": false,
+    "actingUser": false
+  },
+  "UpdateDevice": {
+    "method": "PATCH",
+    "path": "/devices/{deviceId}",
+    "parameters": [
+      {
+        "name": "deviceId",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": false,
     "actingSender": false,
     "actingUser": false
   },
@@ -5100,16 +5320,84 @@ export class GeneratedOperations {
     return this.transport.execute("ToggleCatchall", input, options);
   }
 
+  /** A closed account, as HEY's closed page shows it: when it and its backups are deleted,
+   * whether it may be deleted now, and the web pages it is reopened and forwarded from. Any
+   * user of a closed account; an open one is redirected. */
+  getClosedAccount(input: OperationInput<"GetClosedAccount">, options?: RequestOptions): Promise<OperationResponse<"GetClosedAccount">> {
+    return this.transport.execute("GetClosedAccount", input, options);
+  }
+
+  /** Delete the account for good, as HEY's deletion page does, and end the session; it answers
+   * 204. The account's owner (403 otherwise). An open account is closed first, which needs
+   * sudo (a 403 {"error": "sudo_required"} asks for it) and cancels a running card renewal;
+   * a closed one needs neither. A `confirmation_phrase` other than "DELETE" is a 422
+   * {"error": "confirmation_phrase"}, and an account HEY will not delete yet a 403. HEY answers
+   * JSON only to a HEY-Native app; any other client is redirected, and only a closed account
+   * is deleted. Never retried. */
+  createAccountDeletion(input: OperationInput<"CreateAccountDeletion">, options?: RequestOptions): Promise<OperationResponse<"CreateAccountDeletion">> {
+    return this.transport.execute("CreateAccountDeletion", input, options);
+  }
+
   /** Delete an extenzion. The id is the extenzion's contact id, the one its app_url
    * carries. Answers 204; forbidden when the caller cannot edit the extenzion. */
   deleteExtenzion(input: OperationInput<"DeleteExtenzion">, options?: RequestOptions): Promise<OperationResponse<"DeleteExtenzion">> {
     return this.transport.execute("DeleteExtenzion", input, options);
   }
 
+  /** The person's own exports of the account that have not expired, newest first, and the
+   * kinds being exported now. Any user of the account, in sudo: a 403
+   * {"error": "sudo_required"} asks for it, and a token that cannot enter sudo is a plain 403. */
+  listAccountExports(input: OperationInput<"ListAccountExports">, options?: RequestOptions): Promise<OperationResponse<"ListAccountExports">> {
+    return this.transport.execute("ListAccountExports", input, options);
+  }
+
+  /** Start an export of one kind, which HEY prepares in the background and emails the person
+   * about when it is ready, and answer it 201. Where one of that kind is still pending or
+   * processing, HEY starts no second and answers 409 {"error": "..."} with the sentence the web
+   * shows. Any user of the account, in sudo, as ListAccountExports. A kind HEY does not export
+   * is a 400. Never retried. */
+  createAccountExport(input: OperationInput<"CreateAccountExport">, options?: RequestOptions): Promise<OperationResponse<"CreateAccountExport">> {
+    return this.transport.execute("CreateAccountExport", input, options);
+  }
+
+  /** Where a processed export is downloaded: a signed storage address good for 24 hours,
+   * which whoever holds it downloads the export with. HEY answers JSON only to a HEY-Native
+   * app; for one, an expired export is a 410 {"error": "expired"}, and one whose file is gone
+   * or that is not the person's a 404. Any other client is redirected to the file itself. */
+  getAccountExportDownload(input: OperationInput<"GetAccountExportDownload">, options?: RequestOptions): Promise<OperationResponse<"GetAccountExportDownload">> {
+    return this.transport.execute("GetAccountExportDownload", input, options);
+  }
+
+  /** Accept the account's HEY for Families invitation, the one GetAccountFamilyInvitation read,
+   * as HEY's acceptance page does: the account joins the family, a closed one is reopened, and
+   * the organizer is emailed. It answers 204. HEY answers JSON only to a HEY-Native app; for
+   * one, an `invitation_id` other than the account's invitation is a 409
+   * {"error": "invitation_id"} with nothing written, a refusal a 422 whose error is the
+   * sentence the web shows (an App Store subscription to cancel first, say), and an account
+   * with no invitation a 404. Any other client is redirected. Never retried. */
+  createAccountFamilyInvitationAcceptance(input: OperationInput<"CreateAccountFamilyInvitationAcceptance">, options?: RequestOptions): Promise<OperationResponse<"CreateAccountFamilyInvitationAcceptance">> {
+    return this.transport.execute("CreateAccountFamilyInvitationAcceptance", input, options);
+  }
+
+  /** The HEY for Families invitation waiting on the account, as HEY's acceptance page shows it:
+   * who sent it, whether joining ends what this account pays for itself, and the app store
+   * still renewing it. Any user of the account. For a HEY-Native app an account with no
+   * invitation is a 404; any other client is redirected to the billing page. */
+  getAccountFamilyInvitation(input: OperationInput<"GetAccountFamilyInvitation">, options?: RequestOptions): Promise<OperationResponse<"GetAccountFamilyInvitation">> {
+    return this.transport.execute("GetAccountFamilyInvitation", input, options);
+  }
+
   /** Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
    * Account owner; no sudo. */
   getAccountInvoice(input: OperationInput<"GetAccountInvoice">, options?: RequestOptions): Promise<OperationResponse<"GetAccountInvoice">> {
     return this.transport.execute("GetAccountInvoice", input, options);
+  }
+
+  /** Who bills the account and until when, as the apps' billing screens show it, read from
+   * what HEY last heard from billing and never waiting on it. The account's owner alone (403
+   * otherwise); a closed account answers too, but a deleted or suspended one is a 404. No sudo. */
+  getAccountPaidStatus(input: OperationInput<"GetAccountPaidStatus">, options?: RequestOptions): Promise<OperationResponse<"GetAccountPaidStatus">> {
+    return this.transport.execute("GetAccountPaidStatus", input, options);
   }
 
   /** Get the options the advanced search refine form offers.
@@ -5603,6 +5891,27 @@ export class GeneratedOperations {
   /** Get the name and name tag of a user in the caller's account, by the user's contact. */
   getContactUser(input: OperationInput<"GetContactUser">, options?: RequestOptions): Promise<OperationResponse<"GetContactUser">> {
     return this.transport.execute("GetContactUser", input, options);
+  }
+
+  /** Register this app's device for pushes and answer it. A token the person has registered
+   * already is that device, now this session's, with nothing else of it changed. Signing the
+   * session out removes the device. A session ended while the request was under way registers
+   * nothing and is a 409; a missing token or platform, or an app or platform HEY has no name
+   * for, is a 422, and a body without `device` a 400. */
+  createDevice(input: OperationInput<"CreateDevice">, options?: RequestOptions): Promise<OperationResponse<"CreateDevice">> {
+    return this.transport.execute("CreateDevice", input, options);
+  }
+
+  /** Remove a device, so HEY pushes to it no more; it answers 204. */
+  destroyDevice(input: OperationInput<"DestroyDevice">, options?: RequestOptions): Promise<OperationResponse<"DestroyDevice">> {
+    return this.transport.execute("DestroyDevice", input, options);
+  }
+
+  /** Revise a device with the fields sent, leaving the rest as they are; it answers 204. A
+   * token another of the person's devices has, or an app or platform HEY has no name for, is a
+   * 422; a body without `device` a 400. */
+  updateDevice(input: OperationInput<"UpdateDevice">, options?: RequestOptions): Promise<OperationResponse<"UpdateDevice">> {
+    return this.transport.execute("UpdateDevice", input, options);
   }
 
   /** List draft messages */
