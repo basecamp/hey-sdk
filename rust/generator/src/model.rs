@@ -133,6 +133,28 @@ pub(crate) struct Operation {
     pub no_redirect: bool,
     pub pagination: Pagination,
     pub retry: Retry,
+    /// The OAuth scopes a token needs (`token_scope`). `None` for an unsigned operation,
+    /// which HEY takes without credentials.
+    pub token_scope: Option<TokenScope>,
+}
+
+/// The behavior model's `token_scope`: any grant reaches the operation, a grant's scopes
+/// must all be held, and each requirement adds a scope for what a request does.
+pub(crate) struct TokenScope {
+    pub any_of: Vec<ScopeGrant>,
+    pub requires: Vec<ScopeRequirement>,
+    /// The line every SDK writes on the operation's method, as the model words it.
+    pub summary: String,
+}
+
+pub(crate) struct ScopeGrant {
+    pub scopes: Vec<String>,
+    pub since: Option<String>,
+}
+
+pub(crate) struct ScopeRequirement {
+    pub scope: String,
+    pub when: String,
 }
 
 pub(crate) struct PathParam {
@@ -515,6 +537,7 @@ fn build_services(
             let semantics = behaviors
                 .get(id)
                 .ok_or(format!("{id} is missing from behavior-model.json"))?;
+            let unsigned = operation.get("x-hey-unsigned").is_some();
             let operation = Operation {
                 id: id.to_string(),
                 service: naming.service_name(&service),
@@ -532,10 +555,11 @@ fn build_services(
                 readonly: readonly(semantics, id)?,
                 empty_on: empty_on(operation),
                 lenient_success: operation.get("x-hey-lenient-success").is_some(),
-                unsigned: operation.get("x-hey-unsigned").is_some(),
+                unsigned,
                 no_redirect: operation.get("x-hey-no-redirect").is_some(),
                 pagination: pagination(semantics)?,
                 retry: retry(semantics),
+                token_scope: token_scope(semantics, id, unsigned)?,
             };
             services.entry(service).or_default().push(operation);
         }
@@ -724,6 +748,73 @@ fn readonly(semantics: &Value, id: &str) -> Result<bool, String> {
         .ok_or(format!("{id} has no readonly in behavior-model.json"))
 }
 
+/// The operation's `token_scope`, which every signed operation must have and an unsigned
+/// one must not: a signed method with no scope would document nothing a caller can get a
+/// token for, and a scope on an unsigned one would describe a token HEY never reads.
+fn token_scope(semantics: &Value, id: &str, unsigned: bool) -> Result<Option<TokenScope>, String> {
+    let scope = &semantics["token_scope"];
+    match (unsigned, scope.is_null()) {
+        (true, true) => Ok(None),
+        (true, false) => Err(format!(
+            "{id} is unsigned but has a token_scope in behavior-model.json"
+        )),
+        (false, true) => Err(format!("{id} has no token_scope in behavior-model.json")),
+        (false, false) => {
+            let invalid = |what: &str| format!("{id} has {what} in its token_scope");
+            let strings = |value: &Value| -> Option<Vec<String>> {
+                value
+                    .as_array()?
+                    .iter()
+                    .map(|scope| scope.as_str().map(str::to_string))
+                    .collect()
+            };
+            let any_of = scope["any_of"]
+                .as_array()
+                .filter(|grants| !grants.is_empty())
+                .ok_or_else(|| invalid("no any_of grants"))?
+                .iter()
+                .map(|grant| {
+                    let scopes = strings(&grant["scopes"])
+                        .filter(|scopes| !scopes.is_empty())
+                        .ok_or_else(|| invalid("a grant without scopes"))?;
+                    let since = match &grant["since"] {
+                        Value::Null => None,
+                        Value::String(since) => Some(since.clone()),
+                        _ => return Err(invalid("a since that is not a string")),
+                    };
+                    Ok(ScopeGrant { scopes, since })
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            let requires = match &scope["requires"] {
+                Value::Null => Vec::new(),
+                Value::Array(requirements) => requirements
+                    .iter()
+                    .map(|requirement| {
+                        match (requirement["scope"].as_str(), requirement["when"].as_str()) {
+                            (Some(scope), Some(when)) => Ok(ScopeRequirement {
+                                scope: scope.to_string(),
+                                when: when.to_string(),
+                            }),
+                            _ => Err(invalid("a requirement without a scope and a when")),
+                        }
+                    })
+                    .collect::<Result<Vec<_>, String>>()?,
+                _ => return Err(invalid("requires that is not a list")),
+            };
+            let summary = scope["summary"]
+                .as_str()
+                .filter(|summary| !summary.is_empty() && !summary.contains('\n'))
+                .ok_or_else(|| invalid("no one-line summary"))?
+                .to_string();
+            Ok(Some(TokenScope {
+                any_of,
+                requires,
+                summary,
+            }))
+        }
+    }
+}
+
 fn empty_on(operation: &Value) -> Vec<u16> {
     status_codes(&operation["x-hey-empty-on"]["statusCodes"])
 }
@@ -854,7 +945,10 @@ mod tests {
             for operation in item.as_object().unwrap().values() {
                 operations.insert(
                     operation["operationId"].as_str().unwrap().to_string(),
-                    json!({ "readonly": false }),
+                    json!({
+                        "readonly": false,
+                        "token_scope": { "any_of": [{ "scopes": ["write"] }], "requires": [], "summary": "OAuth scope: `write`." },
+                    }),
                 );
             }
         }

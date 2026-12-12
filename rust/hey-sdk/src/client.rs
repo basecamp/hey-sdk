@@ -2407,6 +2407,13 @@ mod tests {
             base_delay_ms: 1000,
             retry_on: &[],
         },
+        token_scope: crate::route::TokenScope {
+            any_of: &[crate::route::ScopeGrant {
+                scopes: &["read"],
+                since: None,
+            }],
+            requires: &[],
+        },
     };
 
     #[tokio::test]

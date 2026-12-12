@@ -51,6 +51,8 @@ impl<'a> Identity<'a> {
     /// {"error": "invalid_password"}, a right one that has been breached a 422
     /// {"error": "password_change_required"} with no sudo, and too many tries a 429
     /// {"error": "rate_limited"}. Never retried: each try counts against the limit.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn create_sudo_session(
         &self,
         body: &CreateSudoSessionRequestContent,
@@ -61,6 +63,8 @@ impl<'a> Identity<'a> {
     }
 
     /// Stop redelivering a sender's mail. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete_inbound_redelivery(&self, inbound_redelivery_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(
             &routes::DELETE_INBOUND_REDELIVERY,
@@ -71,6 +75,8 @@ impl<'a> Identity<'a> {
     }
 
     /// Stop recycling a contact's or box's mail. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete_recycler(
         &self,
         account_id: i64,
@@ -84,6 +90,8 @@ impl<'a> Identity<'a> {
     }
 
     /// Stop push notifications for a thread, contact or box. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn disable_notification_bell(&self, notifiable_sgid: &str) -> Result<(), Error> {
         let operation = self
             .client
@@ -92,6 +100,8 @@ impl<'a> Identity<'a> {
     }
 
     /// Get push notifications for a thread, contact or box. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn enable_notification_bell(&self, notifiable_sgid: &str) -> Result<(), Error> {
         let operation = self
             .client
@@ -100,12 +110,16 @@ impl<'a> Identity<'a> {
     }
 
     /// Get the current identity (authenticated user profile)
+    ///
+    /// OAuth scope: `read`, or `write`, or `send`.
     pub async fn get(&self) -> Result<GetIdentityResponseContent, Error> {
         let operation = self.client.operation(&routes::GET_IDENTITY, &[]);
         self.client.send(operation).await
     }
 
     /// Get one user's auto responder.
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_auto_responder(
         &self,
         user_id: i64,
@@ -118,6 +132,8 @@ impl<'a> Identity<'a> {
     }
 
     /// Get navigation items
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_navigation(&self) -> Result<GetNavigationResponseContent, Error> {
         let operation = self.client.operation(&routes::GET_NAVIGATION, &[]);
         self.client.send(operation).await
@@ -125,18 +141,24 @@ impl<'a> Identity<'a> {
 
     /// Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
     /// serves membership as `spam_spotter`.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn join_spam_corps(&self) -> Result<(), Error> {
         let operation = self.client.operation(&routes::JOIN_SPAM_CORPS, &[]);
         self.client.send_unit(operation).await
     }
 
     /// Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn leave_spam_corps(&self) -> Result<(), Error> {
         let operation = self.client.operation(&routes::LEAVE_SPAM_CORPS, &[]);
         self.client.send_unit(operation).await
     }
 
     /// List the auto responder of every account the identity can reach, newest account first.
+    ///
+    /// OAuth scope: `read`.
     pub async fn list_auto_responders(
         &self,
         params: &ListAutoRespondersParams,
@@ -147,6 +169,8 @@ impl<'a> Identity<'a> {
     }
 
     /// List the senders whose mail HEY redelivers, newest first.
+    ///
+    /// OAuth scope: `read`.
     pub async fn list_inbound_redeliveries(
         &self,
         params: &ListInboundRedeliveriesParams,
@@ -160,6 +184,8 @@ impl<'a> Identity<'a> {
 
     /// List the threads, contacts, domains and collections that notify the identity, by kind and
     /// then newest first, and whether the Imbox does. Every page carries the Imbox.
+    ///
+    /// OAuth scope: `read`.
     pub async fn list_notification_bells(
         &self,
         params: &ListNotificationBellsParams,
@@ -171,6 +197,8 @@ impl<'a> Identity<'a> {
 
     /// List what an account recycles: the Feed, on every page; the contacts and domains with a
     /// recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
+    ///
+    /// OAuth scope: `read`.
     pub async fn list_recyclables(
         &self,
         account_id: i64,
@@ -185,6 +213,8 @@ impl<'a> Identity<'a> {
     }
 
     /// Flip push notifications for a thread, contact or box. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn toggle_notification_bell(&self, notifiable_sgid: &str) -> Result<(), Error> {
         let operation = self
             .client
@@ -195,6 +225,8 @@ impl<'a> Identity<'a> {
     /// Change a user's auto responder. Only the fields sent change. Returns no content.
     /// While it is active HEY answers mail with it, which reaches people outside the
     /// mailbox, so the write is not sent again.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn update_auto_responder(
         &self,
         user_id: i64,
@@ -211,6 +243,8 @@ impl<'a> Identity<'a> {
     /// Turn automatic time zone on or off. With a time_zone, HEY stores that zone
     /// too; without one it keeps the current zone. Returns no content; GetIdentity
     /// serves the stored settings as `auto_time_zone` and `time_zone`.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_auto_time_zone(
         &self,
         body: &UpdateAutoTimeZoneRequestContent,
@@ -224,6 +258,8 @@ impl<'a> Identity<'a> {
     /// identity's senders (GetIdentity's `senders`); null sends from the address
     /// last used. Returns no content; GetIdentity marks the stored choice as the
     /// sender with `default: true`.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_default_sender(
         &self,
         body: &UpdateDefaultSenderRequestContent,
@@ -236,6 +272,8 @@ impl<'a> Identity<'a> {
     /// Set which day the identity's calendar weeks start on. Answers the stored
     /// preference. The write reaches every HEY client — web, mobile and this SDK
     /// read the same identity preference.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_first_week_day(
         &self,
         body: &UpdateFirstWeekDayRequestContent,
@@ -246,6 +284,8 @@ impl<'a> Identity<'a> {
     }
 
     /// Recycle a contact's or box's mail after a period. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_recycler(
         &self,
         account_id: i64,
@@ -263,6 +303,8 @@ impl<'a> Identity<'a> {
     /// Set whether HEY renders times on a 12-hour or a 24-hour clock. Answers the
     /// stored preference. The parameter is the web toggle's, said honestly: true
     /// for the 24-hour clock, false for the 12-hour one.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_time_format(
         &self,
         body: &UpdateTimeFormatRequestContent,
@@ -275,6 +317,8 @@ impl<'a> Identity<'a> {
     /// Turn undo send on or off: with it on, HEY holds outgoing mail briefly so it
     /// can be taken back. Returns no content; GetIdentity serves the stored setting
     /// as `undo_send`.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_undo_send(&self, body: &UpdateUndoSendRequestContent) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::UPDATE_UNDO_SEND, &[]);
         operation.json(body)?;

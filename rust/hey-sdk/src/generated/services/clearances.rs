@@ -36,6 +36,8 @@ impl<'a> Clearances<'a> {
     }
 
     /// Screen several senders out at once. ids is a comma-separated list.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn bulk_update(
         &self,
         body: &BulkUpdateClearancesRequestContent,
@@ -46,6 +48,8 @@ impl<'a> Clearances<'a> {
     }
 
     /// Get The Screener — the pending count, and the senders waiting when asked for them
+    ///
+    /// OAuth scope: `read`.
     pub async fn get(
         &self,
         params: &GetClearancesParams,
@@ -57,6 +61,8 @@ impl<'a> Clearances<'a> {
     }
 
     /// The senders already screened in or out
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_my(
         &self,
         params: &GetMyClearancesParams,
@@ -67,6 +73,8 @@ impl<'a> Clearances<'a> {
     }
 
     /// Clear The Screener — every pending sender is punted and reexamined on their next email
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn punt(&self) -> Result<(), Error> {
         let operation = self.client.operation(&routes::PUNT_CLEARANCES, &[]);
         self.client.send_unit(operation).await
@@ -76,6 +84,8 @@ impl<'a> Clearances<'a> {
     ///
     /// designation_box_id files everything they send into that box instead of the Imbox.
     /// spam marks what is already waiting as spam and trains the filter on it.
+    ///
+    /// OAuth scope: `write`.
     pub async fn update(
         &self,
         clearance_id: i64,
@@ -90,6 +100,8 @@ impl<'a> Clearances<'a> {
     }
 
     /// Rescreen a sender who was already screened in or out
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_my(
         &self,
         clearance_id: i64,

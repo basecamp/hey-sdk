@@ -8,7 +8,7 @@ pub(crate) fn render(model: &Model) -> String {
     let mut out = String::from(HEADER);
     out.push_str("use crate::http::Method;\n");
     out.push_str(
-        "use crate::route::{Pagination, ParamKind, ParamRole, Retry, Route, RouteParam};\n\n",
+        "use crate::route::{\n    Pagination, ParamKind, ParamRole, Retry, Route, RouteParam, ScopeGrant, ScopeRequirement,\n    TokenScope,\n};\n\n",
     );
 
     let mut operations: Vec<&Operation> = model
@@ -82,7 +82,45 @@ fn render_route(out: &mut String, operation: &Operation) {
         operation.retry.max, operation.retry.base_delay_ms, operation.retry.on
     )
     .unwrap();
+    writeln!(out, "    token_scope: {},", token_scope(operation)).unwrap();
     out.push_str("};\n\n");
+}
+
+/// The route's `TokenScope` literal: the model's grants and requirements as written, and
+/// none of either for an unsigned operation.
+fn token_scope(operation: &Operation) -> String {
+    let Some(scope) = &operation.token_scope else {
+        return "TokenScope { any_of: &[], requires: &[] }".to_string();
+    };
+    let grants: Vec<String> = scope
+        .any_of
+        .iter()
+        .map(|grant| {
+            let since = match &grant.since {
+                Some(since) => format!("Some({since:?})"),
+                None => "None".to_string(),
+            };
+            format!(
+                "ScopeGrant {{ scopes: &{:?}, since: {since} }}",
+                grant.scopes
+            )
+        })
+        .collect();
+    let requirements: Vec<String> = scope
+        .requires
+        .iter()
+        .map(|requirement| {
+            format!(
+                "ScopeRequirement {{ scope: {:?}, when: {:?} }}",
+                requirement.scope, requirement.when
+            )
+        })
+        .collect();
+    format!(
+        "TokenScope {{ any_of: &[{}], requires: &[{}] }}",
+        grants.join(", "),
+        requirements.join(", ")
+    )
 }
 
 fn param_role(role: ParamRole) -> &'static str {

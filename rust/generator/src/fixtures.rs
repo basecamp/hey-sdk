@@ -13,12 +13,17 @@ use crate::naming::Naming;
 const NAMES: &str =
     "[type_names]\nBox = \"Mailbox\"\n\n[resource_types]\nboxes = \"box\"\nstages = \"stage\"\n";
 
+/// The `token_scope` a fixture's signed operation carries when the case is not about scopes.
+fn read_scope() -> Value {
+    json!({ "any_of": [{ "scopes": ["read"] }], "requires": [], "summary": "OAuth scope: `read`." })
+}
+
 fn behavior(operations: &[&str]) -> Value {
     let mut entries = serde_json::Map::new();
     for id in operations {
         entries.insert(
             (*id).to_string(),
-            json!({ "readonly": true, "retry": { "max": 3, "base_delay_ms": 1000, "retry_on": [429, 503] } }),
+            json!({ "readonly": true, "retry": { "max": 3, "base_delay_ms": 1000, "retry_on": [429, 503] }, "token_scope": read_scope() }),
         );
     }
     json!({ "operations": entries })
@@ -70,10 +75,16 @@ fn write(verb: &str, id: &str, tag: &str, idempotent: Value) -> Value {
 /// A behavior-model entry for a write: not read-only, resent on the usual statuses, and
 /// called idempotent only when the case says so.
 fn write_semantics(idempotent: Option<bool>) -> Value {
-    let mut entry = json!({ "readonly": false, "retry": { "max": 2, "base_delay_ms": 1000, "retry_on": [429, 503] } });
+    let mut entry = json!({ "readonly": false, "retry": { "max": 2, "base_delay_ms": 1000, "retry_on": [429, 503] }, "token_scope": read_scope() });
     if let Some(idempotent) = idempotent {
         entry["idempotent"] = json!(idempotent);
     }
+    entry
+}
+
+/// A behavior-model entry with its `token_scope` taken off, as an unsigned operation's is.
+fn unsigned(mut entry: Value) -> Value {
+    entry.as_object_mut().unwrap().remove("token_scope");
     entry
 }
 
@@ -589,8 +600,8 @@ fn unsigned_and_no_redirect_are_carried_onto_the_route() {
         }),
         box_schema(),
         &json!({ "operations": {
-            "GrantBox": write_semantics(None),
-            "PeekBox": write_semantics(None),
+            "GrantBox": unsigned(write_semantics(None)),
+            "PeekBox": unsigned(write_semantics(None)),
             "RenameBox": write_semantics(None),
         } }),
     );
@@ -621,7 +632,7 @@ fn a_service_type_keeps_an_acronym_the_accessor_folds() {
     let resource_types = ResourceTypes::parse(names).unwrap();
     let model = Model::build(
         &openapi(json!({ "/oauth/tokens.json": granting }), box_schema()),
-        &behavior(&["CreateToken"]),
+        &json!({ "operations": { "CreateToken": unsigned(write_semantics(None)) } }),
         &naming,
         &resource_types,
     )
@@ -824,4 +835,101 @@ fn a_malformed_open_enum_fails_generation_by_name() {
         .err()
         .unwrap();
     assert!(error.contains("catch-all"), "{error}");
+}
+
+/// A scope with more than one grant, one of them reaching the operation only since an
+/// instant, and a requirement for what a request does: the route carries each as the model
+/// states it, and the method's doc carries the model's summary as its last line.
+#[test]
+fn a_token_scope_is_carried_onto_the_route_and_summarized_on_the_method() {
+    let summary = "OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z), or `send` + `read`. Also `send` when `delivering_mail`.";
+    let mut entry = write_semantics(None);
+    entry["token_scope"] = json!({
+        "any_of": [
+            { "scopes": ["write"], "since": "2026-11-12T00:00:00Z" },
+            { "scopes": ["send", "read"] },
+        ],
+        "requires": [{ "scope": "send", "when": "delivering_mail" }],
+        "summary": summary,
+    });
+    let mut renaming = write("patch", "RenameBox", "Boxes", Value::Null);
+    renaming["patch"]["description"] = json!("Renames a box.");
+    let files = generate_under(
+        json!({ "/boxes/{id}/name": renaming }),
+        box_schema(),
+        &json!({ "operations": { "RenameBox": entry } }),
+    );
+
+    assert!(route(file(&files, "routes.rs"), "RENAME_BOX").contains(
+        "    token_scope: TokenScope { any_of: &[ScopeGrant { scopes: &[\"write\"], since: Some(\"2026-11-12T00:00:00Z\") }, ScopeGrant { scopes: &[\"send\", \"read\"], since: None }], requires: &[ScopeRequirement { scope: \"send\", when: \"delivering_mail\" }] },\n"
+    ));
+    assert!(file(&files, "services/boxes.rs").contains(&format!(
+        "    /// Renames a box.\n    ///\n    /// {summary}\n    pub async fn rename("
+    )));
+}
+
+/// An unsigned operation needs no scope: its route has no grants and no requirements, and
+/// its method says HEY takes it without credentials.
+#[test]
+fn an_unsigned_operation_has_an_empty_scope_and_says_so() {
+    let mut peeking = write("post", "PeekBox", "Boxes", Value::Null);
+    peeking["post"]["x-hey-unsigned"] = json!({});
+    let files = generate_under(
+        json!({ "/boxes/{id}/peek": peeking }),
+        box_schema(),
+        &json!({ "operations": { "PeekBox": unsigned(write_semantics(None)) } }),
+    );
+
+    assert!(
+        route(file(&files, "routes.rs"), "PEEK_BOX")
+            .contains("    token_scope: TokenScope { any_of: &[], requires: &[] },\n")
+    );
+    assert!(file(&files, "services/boxes.rs").contains(
+        "    /// OAuth scope: none; HEY takes it without credentials.\n    pub async fn peek("
+    ));
+}
+
+/// A signed operation the model gives no scope fails generation, and so does an unsigned
+/// one it gives a scope: either would document a token the caller cannot act on.
+#[test]
+fn a_scope_missing_from_a_signed_operation_or_set_on_an_unsigned_one_fails_generation() {
+    let unscoped = build_under(
+        json!({ "/boxes/{id}/name": write("patch", "RenameBox", "Boxes", Value::Null) }),
+        box_schema(),
+        &json!({ "operations": { "RenameBox": unsigned(write_semantics(None)) } }),
+    )
+    .err()
+    .unwrap();
+    assert_eq!(
+        unscoped,
+        "RenameBox has no token_scope in behavior-model.json"
+    );
+
+    let mut peeking = write("post", "PeekBox", "Boxes", Value::Null);
+    peeking["post"]["x-hey-unsigned"] = json!({});
+    let scoped = build_under(
+        json!({ "/boxes/{id}/peek": peeking }),
+        box_schema(),
+        &json!({ "operations": { "PeekBox": write_semantics(None) } }),
+    )
+    .err()
+    .unwrap();
+    assert_eq!(
+        scoped,
+        "PeekBox is unsigned but has a token_scope in behavior-model.json"
+    );
+
+    let mut empty = write_semantics(None);
+    empty["token_scope"]["any_of"] = json!([]);
+    let ungranted = build_under(
+        json!({ "/boxes/{id}/name": write("patch", "RenameBox", "Boxes", Value::Null) }),
+        box_schema(),
+        &json!({ "operations": { "RenameBox": empty } }),
+    )
+    .err()
+    .unwrap();
+    assert_eq!(
+        ungranted,
+        "RenameBox has no any_of grants in its token_scope"
+    );
 }

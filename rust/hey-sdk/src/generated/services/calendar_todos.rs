@@ -22,6 +22,8 @@ impl<'a> CalendarTodos<'a> {
     }
 
     /// Complete a calendar to-do
+    ///
+    /// OAuth scope: `write`.
     pub async fn complete(
         &self,
         todo_id: i64,
@@ -34,6 +36,8 @@ impl<'a> CalendarTodos<'a> {
     }
 
     /// Create a calendar to-do
+    ///
+    /// OAuth scope: `write`.
     pub async fn create(
         &self,
         body: &CreateCalendarTodoRequestContent,
@@ -44,6 +48,8 @@ impl<'a> CalendarTodos<'a> {
     }
 
     /// Delete a calendar to-do
+    ///
+    /// OAuth scope: `write`.
     pub async fn delete(&self, todo_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -53,6 +59,8 @@ impl<'a> CalendarTodos<'a> {
     }
 
     /// Uncomplete a calendar to-do
+    ///
+    /// OAuth scope: `write`.
     pub async fn uncomplete(
         &self,
         todo_id: i64,
@@ -67,6 +75,8 @@ impl<'a> CalendarTodos<'a> {
     /// Edit a calendar to-do. todoId is the recording's id, and every field of the payload
     /// is optional: haystack's `wrap_parameters` accepts title, focused and starts_at, and
     /// changes only what is sent.
+    ///
+    /// OAuth scope: `write`.
     pub async fn update(
         &self,
         todo_id: i64,

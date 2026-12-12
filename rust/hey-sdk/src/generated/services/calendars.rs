@@ -31,6 +31,8 @@ impl<'a> Calendars<'a> {
     }
 
     /// Get recordings for a calendar
+    ///
+    /// OAuth scope: `read`.
     pub async fn get_recordings(
         &self,
         calendar_id: i64,
@@ -47,6 +49,8 @@ impl<'a> Calendars<'a> {
     }
 
     /// List calendars
+    ///
+    /// OAuth scope: `read`.
     pub async fn list(&self) -> Result<ListCalendarsResponseContent, Error> {
         let operation = self.client.operation(&routes::LIST_CALENDARS, &[]);
         self.client.send(operation).await
@@ -55,6 +59,8 @@ impl<'a> Calendars<'a> {
     /// Switch a calendar in or out of the reader's selection, and answer the selection it
     /// left behind. The selection is what every period read is scoped to, so a toggle is how
     /// a client changes which calendars a day, week or year is drawn from.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn toggle(&self, calendar_id: i64) -> Result<ToggleCalendarResponseContent, Error> {
         let mut operation = self
             .client

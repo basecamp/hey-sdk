@@ -23,6 +23,8 @@ impl<'a> Workflows<'a> {
 
     /// Take every thread you can reach off a workflow stage. Threads you can't reach stay.
     /// Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn clear_stage(&self, workflow_id: i64, stage_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -35,6 +37,8 @@ impl<'a> Workflows<'a> {
     ///
     /// HEY's account guards answer a write for an account that needs attention with a 303 to an
     /// account page; this follows no redirect, so the 3xx is an error carrying its status.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create(
         &self,
         body: &CreateWorkflowRequestContent,
@@ -45,6 +49,8 @@ impl<'a> Workflows<'a> {
     }
 
     /// Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create_stage(
         &self,
         workflow_id: i64,
@@ -60,6 +66,8 @@ impl<'a> Workflows<'a> {
 
     /// Add a topic to a workflow, in the given stage or, without one, the first stage. Adding a
     /// topic already in the workflow leaves it where it is.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create_staging(
         &self,
         topic_id: i64,
@@ -75,6 +83,8 @@ impl<'a> Workflows<'a> {
     }
 
     /// Delete a workflow and its stages. The threads on it are left alone. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete(&self, workflow_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -84,6 +94,8 @@ impl<'a> Workflows<'a> {
     }
 
     /// Delete a workflow stage. The threads on it leave the workflow. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete_stage(&self, workflow_id: i64, stage_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -93,6 +105,8 @@ impl<'a> Workflows<'a> {
     }
 
     /// Take a topic off a workflow. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete_staging(&self, topic_id: i64, workflow_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -102,6 +116,8 @@ impl<'a> Workflows<'a> {
     }
 
     /// A workflow with its stages
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get(&self, workflow_id: i64) -> Result<GetWorkflowResponseContent, Error> {
         let mut operation = self
             .client
@@ -111,6 +127,8 @@ impl<'a> Workflows<'a> {
     }
 
     /// A workflow stage and the threads on it, in the order the stage shows them.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_stage(
         &self,
         workflow_id: i64,
@@ -124,12 +142,16 @@ impl<'a> Workflows<'a> {
     }
 
     /// The workflows on every account you can reach, alphabetically. Each carries its account_id.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn list(&self) -> Result<ListWorkflowsResponseContent, Error> {
         let operation = self.client.operation(&routes::LIST_WORKFLOWS, &[]);
         self.client.send(operation).await
     }
 
     /// The workflows a topic is on, most recently added first, each with the stage the topic is on.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn list_topic(
         &self,
         topic_id: i64,
@@ -142,6 +164,8 @@ impl<'a> Workflows<'a> {
     }
 
     /// Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn move_stage(
         &self,
         workflow_id: i64,
@@ -156,6 +180,8 @@ impl<'a> Workflows<'a> {
     }
 
     /// Move a staged topic to a workflow stage.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn move_staging(
         &self,
         topic_id: i64,
@@ -172,6 +198,8 @@ impl<'a> Workflows<'a> {
 
     /// Move a staged topic to a position on a stage, counting from 0. The stage may be another
     /// of the workflow's stages. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn reposition_staging(
         &self,
         workflow_id: i64,
@@ -188,6 +216,8 @@ impl<'a> Workflows<'a> {
     }
 
     /// Rename a workflow. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update(
         &self,
         workflow_id: i64,
@@ -202,6 +232,8 @@ impl<'a> Workflows<'a> {
     }
 
     /// Rename a workflow stage. Returns no content.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update_stage(
         &self,
         workflow_id: i64,

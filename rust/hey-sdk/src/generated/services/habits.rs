@@ -22,6 +22,8 @@ impl<'a> Habits<'a> {
     }
 
     /// Complete a habit for a day
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn complete(
         &self,
         day: &str,
@@ -35,6 +37,8 @@ impl<'a> Habits<'a> {
     }
 
     /// Start a new habit. Answers the created habit as a recording.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn create(
         &self,
         body: &HabitRequestContent,
@@ -45,6 +49,8 @@ impl<'a> Habits<'a> {
     }
 
     /// Delete a habit. habitId is the recording's id.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn delete(&self, habit_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::DELETE_HABIT, &[&habit_id]);
         operation.resource_id(habit_id);
@@ -52,6 +58,8 @@ impl<'a> Habits<'a> {
     }
 
     /// Resume a paused habit
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn resume(&self, habit_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::RESUME_HABIT, &[&habit_id]);
         operation.resource_id(habit_id);
@@ -59,6 +67,8 @@ impl<'a> Habits<'a> {
     }
 
     /// Pause a habit, so it stops appearing on the calendar
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn stop(&self, habit_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::STOP_HABIT, &[&habit_id]);
         operation.resource_id(habit_id);
@@ -66,6 +76,8 @@ impl<'a> Habits<'a> {
     }
 
     /// Uncomplete a habit for a day
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn uncomplete(
         &self,
         day: &str,
@@ -79,6 +91,8 @@ impl<'a> Habits<'a> {
     }
 
     /// Edit a habit. habitId is the recording's id.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn update(
         &self,
         habit_id: i64,

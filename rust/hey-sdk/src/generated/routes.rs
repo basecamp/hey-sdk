@@ -3,7 +3,10 @@
 #![allow(missing_docs, unreachable_pub, clippy::all, clippy::pedantic)]
 
 use crate::http::Method;
-use crate::route::{Pagination, ParamKind, ParamRole, Retry, Route, RouteParam};
+use crate::route::{
+    Pagination, ParamKind, ParamRole, Retry, Route, RouteParam, ScopeGrant, ScopeRequirement,
+    TokenScope,
+};
 
 pub static ADD_POSTINGS_TO_BOX_GROUP: Route = Route {
     id: "AddPostingsToBoxGroup",
@@ -26,6 +29,13 @@ pub static ADD_POSTINGS_TO_BOX_GROUP: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -51,6 +61,13 @@ pub static ADVANCED_SEARCH: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static BUBBLE_UP_POSTINGS_NOW: Route = Route {
@@ -75,6 +92,13 @@ pub static BUBBLE_UP_POSTINGS_NOW: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static BULK_UPDATE_CLEARANCES: Route = Route {
@@ -98,6 +122,13 @@ pub static BULK_UPDATE_CLEARANCES: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -127,6 +158,13 @@ pub static BUNDLE_CONTACT: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static CANCEL_POSTINGS_BUBBLE_UP: Route = Route {
@@ -150,6 +188,13 @@ pub static CANCEL_POSTINGS_BUBBLE_UP: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -186,6 +231,13 @@ pub static CLEAR_WORKFLOW_STAGE: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static COMPLETE_CALENDAR_TODO: Route = Route {
@@ -213,6 +265,13 @@ pub static COMPLETE_CALENDAR_TODO: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -249,6 +308,13 @@ pub static COMPLETE_HABIT: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static CREATE_ACCOUNT_CANCELLATION: Route = Route {
@@ -276,6 +342,13 @@ pub static CREATE_ACCOUNT_CANCELLATION: Route = Route {
         max: 0,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -305,6 +378,13 @@ pub static CREATE_BOX_DESIGNATION: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static CREATE_BOX_GROUP: Route = Route {
@@ -333,6 +413,13 @@ pub static CREATE_BOX_GROUP: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static CREATE_BULK_REPLY: Route = Route {
@@ -356,6 +443,13 @@ pub static CREATE_BULK_REPLY: Route = Route {
         max: 0,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -381,6 +475,13 @@ pub static CREATE_CALENDAR_TODO: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static CREATE_CLIP: Route = Route {
@@ -404,6 +505,13 @@ pub static CREATE_CLIP: Route = Route {
         max: 0,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -429,6 +537,13 @@ pub static CREATE_COLLECTION: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static CREATE_CONTACT: Route = Route {
@@ -452,6 +567,13 @@ pub static CREATE_CONTACT: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -481,6 +603,13 @@ pub static CREATE_CONTACT_GROUP: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static CREATE_DIRECT_UPLOAD: Route = Route {
@@ -504,6 +633,13 @@ pub static CREATE_DIRECT_UPLOAD: Route = Route {
         max: 0,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -529,6 +665,13 @@ pub static CREATE_FOLDER: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static CREATE_FOLDER_FOR_POSTINGS: Route = Route {
@@ -552,6 +695,13 @@ pub static CREATE_FOLDER_FOR_POSTINGS: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -577,6 +727,13 @@ pub static CREATE_HABIT: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static CREATE_MESSAGE: Route = Route {
@@ -600,6 +757,32 @@ pub static CREATE_MESSAGE: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[
+            ScopeGrant {
+                scopes: &["write"],
+                since: None,
+            },
+            ScopeGrant {
+                scopes: &["send", "read"],
+                since: None,
+            },
+        ],
+        requires: &[
+            ScopeRequirement {
+                scope: "send",
+                when: "delivering_mail",
+            },
+            ScopeRequirement {
+                scope: "write",
+                when: "triaging_mail",
+            },
+            ScopeRequirement {
+                scope: "full",
+                when: "addressing_hey_world",
+            },
+        ],
     },
 };
 
@@ -629,6 +812,32 @@ pub static CREATE_REPLY: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[
+            ScopeGrant {
+                scopes: &["write"],
+                since: None,
+            },
+            ScopeGrant {
+                scopes: &["send", "read"],
+                since: None,
+            },
+        ],
+        requires: &[
+            ScopeRequirement {
+                scope: "send",
+                when: "delivering_mail",
+            },
+            ScopeRequirement {
+                scope: "write",
+                when: "triaging_mail",
+            },
+            ScopeRequirement {
+                scope: "full",
+                when: "addressing_hey_world",
+            },
+        ],
+    },
 };
 
 pub static CREATE_SNIPPET: Route = Route {
@@ -652,6 +861,13 @@ pub static CREATE_SNIPPET: Route = Route {
         max: 0,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -677,6 +893,13 @@ pub static CREATE_STICKY: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static CREATE_SUDO_SESSION: Route = Route {
@@ -700,6 +923,13 @@ pub static CREATE_SUDO_SESSION: Route = Route {
         max: 0,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -725,6 +955,13 @@ pub static CREATE_TIME_TRACK: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static CREATE_TOKEN: Route = Route {
@@ -748,6 +985,10 @@ pub static CREATE_TOKEN: Route = Route {
         max: 1,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[],
+        requires: &[],
     },
 };
 
@@ -777,6 +1018,13 @@ pub static CREATE_TOPIC_COLLECTING: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static CREATE_TOPIC_COMMENT: Route = Route {
@@ -805,6 +1053,13 @@ pub static CREATE_TOPIC_COMMENT: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static CREATE_WORKFLOW: Route = Route {
@@ -828,6 +1083,13 @@ pub static CREATE_WORKFLOW: Route = Route {
         max: 0,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -856,6 +1118,13 @@ pub static CREATE_WORKFLOW_STAGE: Route = Route {
         max: 0,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -891,6 +1160,13 @@ pub static CREATE_WORKFLOW_STAGING: Route = Route {
         max: 0,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -944,6 +1220,13 @@ pub static DELETE_ALL_DRAFTS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_BOX_DESIGNATION: Route = Route {
@@ -978,6 +1261,13 @@ pub static DELETE_BOX_DESIGNATION: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -1014,6 +1304,13 @@ pub static DELETE_BOX_GROUP: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_CALENDAR_EVENT: Route = Route {
@@ -1041,6 +1338,16 @@ pub static DELETE_CALENDAR_EVENT: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[ScopeRequirement {
+            scope: "send",
+            when: "mailing_attendees",
+        }],
     },
 };
 
@@ -1077,6 +1384,16 @@ pub static DELETE_CALENDAR_EVENT_OCCURRENCE: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[ScopeRequirement {
+            scope: "send",
+            when: "mailing_attendees",
+        }],
+    },
 };
 
 pub static DELETE_CALENDAR_TODO: Route = Route {
@@ -1104,6 +1421,13 @@ pub static DELETE_CALENDAR_TODO: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -1133,6 +1457,13 @@ pub static DELETE_CLIP: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_COLLECTION: Route = Route {
@@ -1161,6 +1492,13 @@ pub static DELETE_COLLECTION: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_CONTACT_AVATAR: Route = Route {
@@ -1188,6 +1526,13 @@ pub static DELETE_CONTACT_AVATAR: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -1224,6 +1569,13 @@ pub static DELETE_CONTACT_GROUP: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_CONTACT_NOTE: Route = Route {
@@ -1252,6 +1604,13 @@ pub static DELETE_CONTACT_NOTE: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_DRAFT: Route = Route {
@@ -1279,6 +1638,13 @@ pub static DELETE_DRAFT: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -1315,6 +1681,13 @@ pub static DELETE_EXTENZION: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_HABIT: Route = Route {
@@ -1342,6 +1715,13 @@ pub static DELETE_HABIT: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -1371,6 +1751,13 @@ pub static DELETE_INBOUND_REDELIVERY: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_MESSAGE: Route = Route {
@@ -1398,6 +1785,13 @@ pub static DELETE_MESSAGE: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -1434,6 +1828,13 @@ pub static DELETE_PUBLICATION: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_RECYCLER: Route = Route {
@@ -1469,6 +1870,13 @@ pub static DELETE_RECYCLER: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_SNIPPET: Route = Route {
@@ -1496,6 +1904,13 @@ pub static DELETE_SNIPPET: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -1525,6 +1940,13 @@ pub static DELETE_SPAM_TOPIC: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_STICKY: Route = Route {
@@ -1552,6 +1974,13 @@ pub static DELETE_STICKY: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -1581,6 +2010,13 @@ pub static DELETE_TIME_TRACK: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_TOPIC_COLLECTING: Route = Route {
@@ -1609,6 +2045,13 @@ pub static DELETE_TOPIC_COLLECTING: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_WORKFLOW: Route = Route {
@@ -1636,6 +2079,13 @@ pub static DELETE_WORKFLOW: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -1672,6 +2122,13 @@ pub static DELETE_WORKFLOW_STAGE: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static DELETE_WORKFLOW_STAGING: Route = Route {
@@ -1706,6 +2163,13 @@ pub static DELETE_WORKFLOW_STAGING: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -1791,6 +2255,13 @@ pub static DISABLE_NOTIFICATION_BELL: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static EMPTY_SPAM: Route = Route {
@@ -1815,6 +2286,13 @@ pub static EMPTY_SPAM: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static EMPTY_TRASH: Route = Route {
@@ -1838,6 +2316,13 @@ pub static EMPTY_TRASH: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -1867,6 +2352,13 @@ pub static ENABLE_NOTIFICATION_BELL: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static FILE_POSTINGS: Route = Route {
@@ -1890,6 +2382,13 @@ pub static FILE_POSTINGS: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -1918,6 +2417,13 @@ pub static GET_ACCOUNT_BILLING: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -1954,6 +2460,13 @@ pub static GET_ACCOUNT_INVOICE: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_ADVANCED_SEARCH_FILTERS: Route = Route {
@@ -1978,6 +2491,13 @@ pub static GET_ADVANCED_SEARCH_FILTERS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_ASIDEBOX: Route = Route {
@@ -2001,6 +2521,13 @@ pub static GET_ASIDEBOX: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2030,6 +2557,13 @@ pub static GET_AUTO_RESPONDER: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_BOX: Route = Route {
@@ -2057,6 +2591,13 @@ pub static GET_BOX: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2093,6 +2634,13 @@ pub static GET_BOX_GROUP: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_BOX_POSTING_CHANGES: Route = Route {
@@ -2121,6 +2669,13 @@ pub static GET_BOX_POSTING_CHANGES: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_BUBBLEBOX: Route = Route {
@@ -2144,6 +2699,13 @@ pub static GET_BUBBLEBOX: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2173,6 +2735,13 @@ pub static GET_BUNDLE_UNSEEN_POSTINGS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_CALENDAR_DAY: Route = Route {
@@ -2200,6 +2769,13 @@ pub static GET_CALENDAR_DAY: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2229,6 +2805,13 @@ pub static GET_CALENDAR_RECORDINGS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_CALENDAR_WEEK: Route = Route {
@@ -2256,6 +2839,13 @@ pub static GET_CALENDAR_WEEK: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2285,6 +2875,13 @@ pub static GET_CALENDAR_YEAR: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_CATCHALL: Route = Route {
@@ -2313,6 +2910,13 @@ pub static GET_CATCHALL: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_CLEARANCES: Route = Route {
@@ -2336,6 +2940,13 @@ pub static GET_CLEARANCES: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2365,6 +2976,13 @@ pub static GET_COLLECTION: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_CONTACT: Route = Route {
@@ -2392,6 +3010,13 @@ pub static GET_CONTACT: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2428,6 +3053,13 @@ pub static GET_CONTACT_GROUP: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_CONTACT_NOTE: Route = Route {
@@ -2455,6 +3087,13 @@ pub static GET_CONTACT_NOTE: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2484,6 +3123,13 @@ pub static GET_CONTACT_USER: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_EVERYTHING_TOPICS: Route = Route {
@@ -2508,6 +3154,13 @@ pub static GET_EVERYTHING_TOPICS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_FEEDBOX: Route = Route {
@@ -2531,6 +3184,13 @@ pub static GET_FEEDBOX: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2560,6 +3220,13 @@ pub static GET_FOLDER: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_IDENTITY: Route = Route {
@@ -2583,6 +3250,23 @@ pub static GET_IDENTITY: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[
+            ScopeGrant {
+                scopes: &["read"],
+                since: None,
+            },
+            ScopeGrant {
+                scopes: &["write"],
+                since: None,
+            },
+            ScopeGrant {
+                scopes: &["send"],
+                since: None,
+            },
+        ],
+        requires: &[],
     },
 };
 
@@ -2608,6 +3292,13 @@ pub static GET_IMBOX: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_IMBOX_SEEN: Route = Route {
@@ -2631,6 +3322,13 @@ pub static GET_IMBOX_SEEN: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2660,6 +3358,13 @@ pub static GET_JOURNAL_ENTRY: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_LATERBOX: Route = Route {
@@ -2683,6 +3388,13 @@ pub static GET_LATERBOX: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2712,6 +3424,13 @@ pub static GET_MESSAGE: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_MESSAGE_EDIT: Route = Route {
@@ -2740,6 +3459,13 @@ pub static GET_MESSAGE_EDIT: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_MY_CLEARANCES: Route = Route {
@@ -2763,6 +3489,13 @@ pub static GET_MY_CLEARANCES: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2788,6 +3521,13 @@ pub static GET_NAVIGATION: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_ONGOING_TIME_TRACK: Route = Route {
@@ -2811,6 +3551,13 @@ pub static GET_ONGOING_TIME_TRACK: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2836,6 +3583,13 @@ pub static GET_SENT_TOPICS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_SPAM_TOPICS: Route = Route {
@@ -2859,6 +3613,13 @@ pub static GET_SPAM_TOPICS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2888,6 +3649,13 @@ pub static GET_TOPIC: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_TOPIC_COMMENT_AUDIENCE: Route = Route {
@@ -2915,6 +3683,13 @@ pub static GET_TOPIC_COMMENT_AUDIENCE: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2944,6 +3719,13 @@ pub static GET_TOPIC_ENTRIES: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_TOPIC_NETTINGS: Route = Route {
@@ -2967,6 +3749,13 @@ pub static GET_TOPIC_NETTINGS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -2996,6 +3785,13 @@ pub static GET_TOPIC_PUBLICATION: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_TRAILBOX: Route = Route {
@@ -3020,6 +3816,13 @@ pub static GET_TRAILBOX: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static GET_TRASH_TOPICS: Route = Route {
@@ -3043,6 +3846,13 @@ pub static GET_TRASH_TOPICS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3071,6 +3881,13 @@ pub static GET_WORKFLOW: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3106,6 +3923,13 @@ pub static GET_WORKFLOW_STAGE: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3219,6 +4043,13 @@ pub static HIDE_CONTACT: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static JOIN_SPAM_CORPS: Route = Route {
@@ -3242,6 +4073,13 @@ pub static JOIN_SPAM_CORPS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -3267,6 +4105,13 @@ pub static LEAVE_SPAM_CORPS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_ADDRESSABLE_CONTACTS: Route = Route {
@@ -3291,6 +4136,13 @@ pub static LIST_ADDRESSABLE_CONTACTS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_AUTO_RESPONDERS: Route = Route {
@@ -3314,6 +4166,13 @@ pub static LIST_AUTO_RESPONDERS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3343,6 +4202,13 @@ pub static LIST_BOX_GROUPS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_BOXES: Route = Route {
@@ -3366,6 +4232,13 @@ pub static LIST_BOXES: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3391,6 +4264,13 @@ pub static LIST_CALENDAR_DAYS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_CALENDAR_WEEKS: Route = Route {
@@ -3414,6 +4294,13 @@ pub static LIST_CALENDAR_WEEKS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3439,6 +4326,13 @@ pub static LIST_CALENDARS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_CLIPS: Route = Route {
@@ -3463,6 +4357,13 @@ pub static LIST_CLIPS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_COLLECTIONS: Route = Route {
@@ -3486,6 +4387,13 @@ pub static LIST_COLLECTIONS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3522,6 +4430,13 @@ pub static LIST_CONTACT_GROUP_CONTACTS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_CONTACT_GROUPS: Route = Route {
@@ -3550,6 +4465,13 @@ pub static LIST_CONTACT_GROUPS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_CONTACTS: Route = Route {
@@ -3573,6 +4495,13 @@ pub static LIST_CONTACTS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3598,6 +4527,13 @@ pub static LIST_DRAFTS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_INBOUND_REDELIVERIES: Route = Route {
@@ -3621,6 +4557,13 @@ pub static LIST_INBOUND_REDELIVERIES: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3646,6 +4589,13 @@ pub static LIST_JOURNAL_ENTRIES: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_NOTIFICATION_BELLS: Route = Route {
@@ -3669,6 +4619,13 @@ pub static LIST_NOTIFICATION_BELLS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3698,6 +4655,13 @@ pub static LIST_PUBLICATIONS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_RECYCLABLES: Route = Route {
@@ -3726,6 +4690,13 @@ pub static LIST_RECYCLABLES: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_SNIPPETS: Route = Route {
@@ -3749,6 +4720,13 @@ pub static LIST_SNIPPETS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3774,6 +4752,13 @@ pub static LIST_STICKIES: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_TIME_TRACK_CATEGORIES: Route = Route {
@@ -3798,6 +4783,13 @@ pub static LIST_TIME_TRACK_CATEGORIES: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_TIME_TRACKS: Route = Route {
@@ -3821,6 +4813,13 @@ pub static LIST_TIME_TRACKS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3850,6 +4849,13 @@ pub static LIST_TOPIC_WORKFLOWS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static LIST_WORKFLOWS: Route = Route {
@@ -3873,6 +4879,13 @@ pub static LIST_WORKFLOWS: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -3926,6 +4939,13 @@ pub static MARK_BOX_SEEN: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static MARK_ENTRY_SPAM: Route = Route {
@@ -3954,6 +4974,13 @@ pub static MARK_ENTRY_SPAM: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static MARK_POSTINGS_SEEN: Route = Route {
@@ -3977,6 +5004,13 @@ pub static MARK_POSTINGS_SEEN: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -4002,6 +5036,13 @@ pub static MARK_POSTINGS_SPAM: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static MARK_POSTINGS_UNSEEN: Route = Route {
@@ -4025,6 +5066,13 @@ pub static MARK_POSTINGS_UNSEEN: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -4054,6 +5102,13 @@ pub static MARK_TOPIC_HAM: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static MOVE_POSTINGS: Route = Route {
@@ -4078,6 +5133,13 @@ pub static MOVE_POSTINGS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static MOVE_STICKY: Route = Route {
@@ -4101,6 +5163,13 @@ pub static MOVE_STICKY: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -4130,6 +5199,13 @@ pub static MOVE_TOPIC: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static MOVE_WORKFLOW_STAGE: Route = Route {
@@ -4157,6 +5233,13 @@ pub static MOVE_WORKFLOW_STAGE: Route = Route {
         max: 0,
         base_delay_ms: 1000,
         retry_on: &[],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -4193,6 +5276,13 @@ pub static MOVE_WORKFLOW_STAGING: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static MUTE_POSTINGS: Route = Route {
@@ -4217,6 +5307,13 @@ pub static MUTE_POSTINGS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static NEW_BULK_REPLY: Route = Route {
@@ -4240,6 +5337,13 @@ pub static NEW_BULK_REPLY: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -4269,6 +5373,13 @@ pub static NEW_ENTRY_FORWARD: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static NEW_ENTRY_REPLY: Route = Route {
@@ -4297,6 +5408,13 @@ pub static NEW_ENTRY_REPLY: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["read"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static PUNT_CLEARANCES: Route = Route {
@@ -4321,6 +5439,13 @@ pub static PUNT_CLEARANCES: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static REMOVE_POSTINGS_FROM_BOX_GROUP: Route = Route {
@@ -4344,6 +5469,13 @@ pub static REMOVE_POSTINGS_FROM_BOX_GROUP: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -4373,6 +5505,13 @@ pub static RENAME_TOPIC: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static REPLY_TO_CALENDAR_EVENT: Route = Route {
@@ -4400,6 +5539,13 @@ pub static REPLY_TO_CALENDAR_EVENT: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["send", "read"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -4436,6 +5582,13 @@ pub static REPOSITION_WORKFLOW_STAGING: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static RESTORE_ENTRY: Route = Route {
@@ -4463,6 +5616,16 @@ pub static RESTORE_ENTRY: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[ScopeRequirement {
+            scope: "send",
+            when: "reviving_scheduled_delivery",
+        }],
     },
 };
 
@@ -4492,6 +5655,16 @@ pub static RESTORE_TOPIC: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[ScopeRequirement {
+            scope: "send",
+            when: "reviving_scheduled_delivery",
+        }],
+    },
 };
 
 pub static RESUME_HABIT: Route = Route {
@@ -4519,6 +5692,13 @@ pub static RESUME_HABIT: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -4548,6 +5728,13 @@ pub static REVEAL_CONTACT: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static REVOKE_TOKEN: Route = Route {
@@ -4571,6 +5758,10 @@ pub static REVOKE_TOKEN: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[],
+        requires: &[],
     },
 };
 
@@ -4596,6 +5787,13 @@ pub static SCHEDULE_POSTINGS_BUBBLE_UP: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static START_TIME_TRACK: Route = Route {
@@ -4619,6 +5817,13 @@ pub static START_TIME_TRACK: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -4648,6 +5853,13 @@ pub static STOP_HABIT: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static TOGGLE_CALENDAR: Route = Route {
@@ -4675,6 +5887,13 @@ pub static TOGGLE_CALENDAR: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -4704,6 +5923,13 @@ pub static TOGGLE_CATCHALL: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static TOGGLE_NOTIFICATION_BELL: Route = Route {
@@ -4732,6 +5958,13 @@ pub static TOGGLE_NOTIFICATION_BELL: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static TRASH_POSTINGS: Route = Route {
@@ -4755,6 +5988,13 @@ pub static TRASH_POSTINGS: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -4784,6 +6024,13 @@ pub static TRASH_TOPIC: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UNBUNDLE_CONTACT: Route = Route {
@@ -4812,6 +6059,13 @@ pub static UNBUNDLE_CONTACT: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UNCOMPLETE_CALENDAR_TODO: Route = Route {
@@ -4839,6 +6093,13 @@ pub static UNCOMPLETE_CALENDAR_TODO: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -4875,6 +6136,13 @@ pub static UNCOMPLETE_HABIT: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UNDO_TOPIC_SEND: Route = Route {
@@ -4903,6 +6171,13 @@ pub static UNDO_TOPIC_SEND: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UNFILE_POSTINGS: Route = Route {
@@ -4927,6 +6202,13 @@ pub static UNFILE_POSTINGS: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static UNMUTE_POSTINGS: Route = Route {
@@ -4950,6 +6232,13 @@ pub static UNMUTE_POSTINGS: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -4979,6 +6268,13 @@ pub static UPDATE_AUTO_RESPONDER: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["full"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static UPDATE_AUTO_TIME_ZONE: Route = Route {
@@ -5002,6 +6298,13 @@ pub static UPDATE_AUTO_TIME_ZONE: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -5031,6 +6334,13 @@ pub static UPDATE_CALENDAR_TODO: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
+    },
 };
 
 pub static UPDATE_CLEARANCE: Route = Route {
@@ -5058,6 +6368,13 @@ pub static UPDATE_CLEARANCE: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: None,
+        }],
+        requires: &[],
     },
 };
 
@@ -5087,6 +6404,13 @@ pub static UPDATE_COLLECTION: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UPDATE_CONTACT: Route = Route {
@@ -5114,6 +6438,13 @@ pub static UPDATE_CONTACT: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -5143,6 +6474,13 @@ pub static UPDATE_CONTACT_AVATAR: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UPDATE_CONTACT_CLEARANCE: Route = Route {
@@ -5170,6 +6508,13 @@ pub static UPDATE_CONTACT_CLEARANCE: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -5206,6 +6551,13 @@ pub static UPDATE_CONTACT_GROUP: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UPDATE_CONTACT_NOTE: Route = Route {
@@ -5233,6 +6585,13 @@ pub static UPDATE_CONTACT_NOTE: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -5262,6 +6621,13 @@ pub static UPDATE_CONTACT_USER: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UPDATE_DEFAULT_SENDER: Route = Route {
@@ -5286,6 +6652,13 @@ pub static UPDATE_DEFAULT_SENDER: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UPDATE_FIRST_WEEK_DAY: Route = Route {
@@ -5309,6 +6682,13 @@ pub static UPDATE_FIRST_WEEK_DAY: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -5338,6 +6718,13 @@ pub static UPDATE_HABIT: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UPDATE_JOURNAL_ENTRY: Route = Route {
@@ -5365,6 +6752,13 @@ pub static UPDATE_JOURNAL_ENTRY: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -5394,6 +6788,36 @@ pub static UPDATE_MESSAGE: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[
+            ScopeGrant {
+                scopes: &["write"],
+                since: None,
+            },
+            ScopeGrant {
+                scopes: &["send", "read"],
+                since: None,
+            },
+        ],
+        requires: &[
+            ScopeRequirement {
+                scope: "send",
+                when: "delivering_mail",
+            },
+            ScopeRequirement {
+                scope: "send",
+                when: "revising_scheduled_draft",
+            },
+            ScopeRequirement {
+                scope: "write",
+                when: "triaging_mail",
+            },
+            ScopeRequirement {
+                scope: "full",
+                when: "addressing_hey_world",
+            },
+        ],
+    },
 };
 
 pub static UPDATE_MY_CLEARANCE: Route = Route {
@@ -5421,6 +6845,13 @@ pub static UPDATE_MY_CLEARANCE: Route = Route {
         max: 2,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -5457,6 +6888,13 @@ pub static UPDATE_RECYCLER: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UPDATE_SNIPPET: Route = Route {
@@ -5484,6 +6922,13 @@ pub static UPDATE_SNIPPET: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -5513,6 +6958,13 @@ pub static UPDATE_STICKY: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UPDATE_TIME_FORMAT: Route = Route {
@@ -5536,6 +6988,13 @@ pub static UPDATE_TIME_FORMAT: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -5565,6 +7024,13 @@ pub static UPDATE_TIME_TRACK: Route = Route {
         base_delay_ms: 1000,
         retry_on: &[429, 503],
     },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
+    },
 };
 
 pub static UPDATE_UNDO_SEND: Route = Route {
@@ -5588,6 +7054,13 @@ pub static UPDATE_UNDO_SEND: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -5616,6 +7089,13 @@ pub static UPDATE_WORKFLOW: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 
@@ -5651,6 +7131,13 @@ pub static UPDATE_WORKFLOW_STAGE: Route = Route {
         max: 3,
         base_delay_ms: 1000,
         retry_on: &[429, 503],
+    },
+    token_scope: TokenScope {
+        any_of: &[ScopeGrant {
+            scopes: &["write"],
+            since: Some("2026-11-12T00:00:00Z"),
+        }],
+        requires: &[],
     },
 };
 

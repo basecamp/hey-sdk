@@ -97,5 +97,8 @@ pub mod models {
 /// Every modelled route, generated from the model.
 pub mod routes {
     pub use crate::generated::routes::*;
-    pub use crate::route::{Pagination, ParamKind, ParamRole, Retry, Route, RouteParam};
+    pub use crate::route::{
+        Pagination, ParamKind, ParamRole, Retry, Route, RouteParam, ScopeGrant, ScopeRequirement,
+        TokenScope,
+    };
 }

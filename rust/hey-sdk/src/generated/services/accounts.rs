@@ -25,6 +25,8 @@ impl<'a> Accounts<'a> {
     /// sudo. A paid account whose HEY renewal is running is a 409 {"error": "renewal_active"} with
     /// nothing written: that renewal is canceled on the web first, at GetAccountBilling's
     /// urls.renewal. Never retried.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn create_cancellation(&self, account_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
@@ -36,6 +38,8 @@ impl<'a> Accounts<'a> {
     /// The plan an account is on, as haystack's billing page shows it: the subscription, the
     /// card on file, HEY for Families, the invoices and the web pages a change of any of them is
     /// made on. Account owner, in sudo; Queenbee is asked for the invoices.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_billing(
         &self,
         account_id: i64,
@@ -50,6 +54,8 @@ impl<'a> Accounts<'a> {
     /// Get whether an account's Catch-all is on (Accounts::CatchallsController#show). Only the
     /// account's owner can read it, and only on an account that can have one (on its own domain)
     /// or that still has one on; anyone else is refused with a 403.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_catchall(&self, account_id: i64) -> Result<CatchallSetting, Error> {
         let mut operation = self.client.operation(&routes::GET_CATCHALL, &[&account_id]);
         operation.resource_id(account_id);
@@ -58,6 +64,8 @@ impl<'a> Accounts<'a> {
 
     /// Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
     /// Account owner; no sudo.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn get_invoice(
         &self,
         account_id: i64,
@@ -74,6 +82,8 @@ impl<'a> Accounts<'a> {
     /// (Accounts::CatchallsController#update). Owner-only, and turning it on needs an account on its
     /// own domain; both are refused with a 403. Turning it off hides what it caught until it is
     /// turned back on; HEY deletes caught mail 90 days on.
+    ///
+    /// OAuth scope: `write` (authorized since 2026-11-12T00:00:00Z).
     pub async fn toggle_catchall(&self, account_id: i64) -> Result<CatchallSetting, Error> {
         let mut operation = self
             .client

@@ -23,6 +23,8 @@ impl<'a> BulkReplies<'a> {
 
     /// Send one reply to every entry. Answers what was sent, not the replies themselves:
     /// delivery is queued, and delayed while undo is still possible.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn create(
         &self,
         body: &BulkReplyRequestContent,
@@ -35,6 +37,8 @@ impl<'a> BulkReplies<'a> {
     /// Work out which entries a bulk reply would answer. HEY replies to the last replyable
     /// entry of each thread, skipping threads with no reply address, so the postings you hold
     /// are not the entries you send to — this resolves them.
+    ///
+    /// OAuth scope: `full` (HEY's own apps only).
     pub async fn new_bulk_reply(
         &self,
         posting_ids: &str,
