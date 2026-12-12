@@ -27,6 +27,16 @@ data class ReplyContent(
     val to: List<String> = emptyList(),
     val cc: List<String> = emptyList(),
     val bcc: List<String> = emptyList(),
+    /**
+     * Once the reply is delivered, move the sender's own posting of the thread to the Imbox:
+     * HEY's "Send & Mark Done" for a thread in Reply Later or Set Aside. A reply draft does not send it.
+     */
+    val markDone: Boolean = false,
+    /**
+     * Once the reply is delivered, cancel the bubble up on the sender's own posting of the thread:
+     * HEY's "Send & Pop" for a bubbled-up thread. A reply draft does not send it.
+     */
+    val pop: Boolean = false,
 )
 
 /** Entries service with reply conveniences on top of the generated surface (`createReply`, `newReply`, `deleteDraft`, ...). */
@@ -53,7 +63,10 @@ class EntriesService(client: HeyClient) : GeneratedEntriesService(client) {
         val body = CreateReplyRequestContent(
             actingSenderId = senderFor(reply),
             message = replyPayload(reply),
-            entry = deliveredEntry(reply.to, reply.cc, reply.bcc),
+            entry = deliveredEntry(reply.to, reply.cc, reply.bcc).copy(
+                markDone = "true".takeIf { reply.markDone },
+                pop = "true".takeIf { reply.pop },
+            ),
         )
         val operation = client.operation(Routes.CREATE_REPLY, listOf(entryId))
         operation.resourceId(entryId)

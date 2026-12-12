@@ -913,6 +913,36 @@ func TestEntriesService_CreateReply(t *testing.T) {
 	}
 }
 
+func TestEntriesService_CreateReplyWithTriage(t *testing.T) {
+	cases := []struct {
+		triage        ReplyTriage
+		markDone, pop any
+	}{
+		{ReplyTriage{MarkDone: true, Pop: true}, "true", "true"},
+		{ReplyTriage{}, nil, nil},
+	}
+	for _, c := range cases {
+		client := newMutationTestClientWithValidation(t, "POST", "/entries/%s/replies.json",
+			func(t *testing.T, body map[string]any) {
+				t.Helper()
+				entry, _ := body["entry"].(map[string]any)
+				if entry["mark_done"] != c.markDone {
+					t.Errorf("%+v: entry.mark_done = %v, want %v", c.triage, entry["mark_done"], c.markDone)
+				}
+				if entry["pop"] != c.pop {
+					t.Errorf("%+v: entry.pop = %v, want %v", c.triage, entry["pop"], c.pop)
+				}
+			},
+			`{"notice":"sent"}`,
+		)
+
+		_, err := client.Entries().CreateReplyWithTriage(context.Background(), 10, 0, "Re: A thread", "My reply", []string{"test@example.com"}, nil, nil, c.triage)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
+}
+
 func TestEntriesService_CreateReply_SendsTheChosenActingSender(t *testing.T) {
 	// The identity a reply goes out as: HEY resolves it from the thread (a shared
 	// support address, an extension) and hands it back as NewReply's sender. The

@@ -3424,6 +3424,16 @@ structure MessageEntryPayload {
     /// The delivery hour, "0" through "23", in UTC like the date — a string so that
     /// midnight survives omitempty. HEY schedules to the hour.
     scheduled_delivery_at_hour: String
+
+    /// On a reply, "true" moves the sender's own posting of the thread to the Imbox once
+    /// the reply is delivered: HEY's "Send & Mark Done" for a thread in Reply Later or
+    /// Set Aside. "true" is the only value HEY reads; omit it otherwise.
+    mark_done: String
+
+    /// On a reply, "true" cancels the bubble up on the sender's own posting of the thread
+    /// once the reply is delivered: HEY's "Send & Pop" for a bubbled-up thread. "true" is
+    /// the only value HEY reads; omit it otherwise.
+    pop: String
 }
 
 /// Recipients per kind, each a list of email addresses.
@@ -3562,7 +3572,7 @@ structure CreateReplyInput {
     body: CreateReplyRequestContent
 }
 
-/// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}}}
+/// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop}}
 /// entry.addressed is optional on the wire but a reply posted without it is saved as a
 /// draft rather than delivered — HEY does not reply-all for the caller. Resolve the
 /// thread's recipients first and always send them.

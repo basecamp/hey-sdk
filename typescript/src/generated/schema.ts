@@ -4060,7 +4060,7 @@ export interface components {
         };
         CreateMessageResponseContent: components["schemas"]["SentMessage"];
         /**
-         * @description Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}}}
+         * @description Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop}}
          *     entry.addressed is optional on the wire but a reply posted without it is saved as a
          *     draft rather than delivered — HEY does not reply-all for the caller. Resolve the
          *     thread's recipients first and always send them.
@@ -4631,6 +4631,18 @@ export interface components {
              *     midnight survives omitempty. HEY schedules to the hour.
              */
             scheduled_delivery_at_hour?: string;
+            /**
+             * @description On a reply, "true" moves the sender's own posting of the thread to the Imbox once
+             *     the reply is delivered: HEY's "Send & Mark Done" for a thread in Reply Later or
+             *     Set Aside. "true" is the only value HEY reads; omit it otherwise.
+             */
+            mark_done?: string;
+            /**
+             * @description On a reply, "true" cancels the bubble up on the sender's own posting of the thread
+             *     once the reply is delivered: HEY's "Send & Pop" for a bubbled-up thread. "true" is
+             *     the only value HEY reads; omit it otherwise.
+             */
+            pop?: string;
         };
         MessagePayload: {
             subject: string;

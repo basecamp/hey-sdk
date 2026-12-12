@@ -15,19 +15,31 @@ public struct MessageEntryPayload: Codable, Sendable, Equatable {
     /// The delivery hour, "0" through "23", in UTC like the date — a string so that
     /// midnight survives omitempty. HEY schedules to the hour.
     public var scheduledDeliveryAtHour: String?
+    /// On a reply, "true" moves the sender's own posting of the thread to the Imbox once
+    /// the reply is delivered: HEY's "Send & Mark Done" for a thread in Reply Later or
+    /// Set Aside. "true" is the only value HEY reads; omit it otherwise.
+    public var markDone: String?
+    /// On a reply, "true" cancels the bubble up on the sender's own posting of the thread
+    /// once the reply is delivered: HEY's "Send & Pop" for a bubbled-up thread. "true" is
+    /// the only value HEY reads; omit it otherwise.
+    public var pop: String?
 
     public init(
         addressed: MessageAddressed? = nil,
         status: String? = nil,
         scheduledDelivery: String? = nil,
         scheduledDeliveryAtDate: String? = nil,
-        scheduledDeliveryAtHour: String? = nil
+        scheduledDeliveryAtHour: String? = nil,
+        markDone: String? = nil,
+        pop: String? = nil
     ) {
         self.addressed = addressed
         self.status = status
         self.scheduledDelivery = scheduledDelivery
         self.scheduledDeliveryAtDate = scheduledDeliveryAtDate
         self.scheduledDeliveryAtHour = scheduledDeliveryAtHour
+        self.markDone = markDone
+        self.pop = pop
     }
 
     enum CodingKeys: String, CodingKey {
@@ -36,5 +48,7 @@ public struct MessageEntryPayload: Codable, Sendable, Equatable {
         case scheduledDelivery = "scheduled_delivery"
         case scheduledDeliveryAtDate = "scheduled_delivery_at_date"
         case scheduledDeliveryAtHour = "scheduled_delivery_at_hour"
+        case markDone = "mark_done"
+        case pop
     }
 }

@@ -78,6 +78,23 @@ func (s *EntriesService) ListDrafts(ctx context.Context, params *generated.ListD
 // the thread the reply landed on: the one replied to, or — for a reply that breaks out
 // into a thread of its own on a Domains account — the new one.
 func (s *EntriesService) CreateReply(ctx context.Context, entryID, actingSenderID int64, subject, content string, to, cc, bcc []string) (sent *generated.SentMessage, err error) {
+	return s.CreateReplyWithTriage(ctx, entryID, actingSenderID, subject, content, to, cc, bcc, ReplyTriage{})
+}
+
+// ReplyTriage is what HEY does to the sender's own posting of the thread once a reply
+// is delivered.
+type ReplyTriage struct {
+	// MarkDone moves the posting to the Imbox: HEY's "Send & Mark Done" for a thread
+	// in Reply Later or Set Aside.
+	MarkDone bool
+
+	// Pop cancels the posting's bubble up: HEY's "Send & Pop" for a bubbled-up thread.
+	Pop bool
+}
+
+// CreateReplyWithTriage replies to an entry as CreateReply does, and asks HEY to triage
+// the sender's own posting of the thread once the reply is delivered.
+func (s *EntriesService) CreateReplyWithTriage(ctx context.Context, entryID, actingSenderID int64, subject, content string, to, cc, bcc []string, triage ReplyTriage) (sent *generated.SentMessage, err error) {
 	if len(to)+len(cc)+len(bcc) == 0 {
 		return nil, ErrUsage("a reply needs at least one recipient (to, cc or bcc); HEY saves an unaddressed reply as a draft")
 	}
@@ -102,7 +119,7 @@ func (s *EntriesService) CreateReply(ctx context.Context, entryID, actingSenderI
 	body := generated.CreateReplyRequestContent{
 		ActingSenderId: senderID,
 		Message:        generated.ReplyMessagePayload{Subject: subject, Content: content},
-		Entry:          entryPayload(to, cc, bcc),
+		Entry:          replyEntryPayload(to, cc, bcc, triage),
 	}
 
 	// CreateReply follows no redirect, so a redirect is HEY's answer rather than a page read in
@@ -119,6 +136,17 @@ func (s *EntriesService) CreateReply(ctx context.Context, entryID, actingSenderI
 		return nil, err
 	}
 	return readSentMessage(resp)
+}
+
+func replyEntryPayload(to, cc, bcc []string, triage ReplyTriage) *generated.MessageEntryPayload {
+	entry := entryPayload(to, cc, bcc)
+	if triage.MarkDone {
+		entry.MarkDone = "true"
+	}
+	if triage.Pop {
+		entry.Pop = "true"
+	}
+	return entry
 }
 
 // MarkSpam marks an entry as spam, and its thread with it. When the thread was active HEY

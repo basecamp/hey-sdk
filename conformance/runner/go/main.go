@@ -1942,13 +1942,17 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.Extenzions().Delete(ctx, getInt64Param(tc.PathParams, "accountId"), getInt64Param(tc.PathParams, "extenzionId"))
 	case "CreateReply":
 		entryID := getInt64Param(tc.PathParams, "entryId")
-		return client.Entries().CreateReply(ctx, entryID,
+		return client.Entries().CreateReplyWithTriage(ctx, entryID,
 			getInt64Param(tc.RequestBody, "acting_sender_id"),
 			getStringParam(tc.RequestBody, "subject"),
 			getStringParam(tc.RequestBody, "content"),
 			getStringSliceParam(tc.RequestBody, "to"),
 			getStringSliceParam(tc.RequestBody, "cc"),
-			getStringSliceParam(tc.RequestBody, "bcc"))
+			getStringSliceParam(tc.RequestBody, "bcc"),
+			hey.ReplyTriage{
+				MarkDone: getBoolParam(tc.RequestBody, "mark_done"),
+				Pop:      getBoolParam(tc.RequestBody, "pop"),
+			})
 	case "CreateReplyDraft":
 		entryID := getInt64Param(tc.PathParams, "entryId")
 		_, err := client.Entries().CreateReplyDraft(ctx, entryID,
@@ -2192,6 +2196,11 @@ func getStringPtrParam(params map[string]interface{}, key string) *string {
 }
 
 // getBoolPtrParam extracts a *bool parameter from a map.
+func getBoolParam(params map[string]interface{}, key string) bool {
+	b, _ := params[key].(bool)
+	return b
+}
+
 func getBoolPtrParam(params map[string]interface{}, key string) *bool {
 	if val, ok := params[key]; ok {
 		if b, ok := val.(bool); ok {

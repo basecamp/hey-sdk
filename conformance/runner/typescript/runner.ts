@@ -116,6 +116,11 @@ function adapt(tc: Fixture): { operation: OperationName; input: RecordValue } {
         ...input.body.entry,
         addressed: { directly: values.to },
       };
+    if (tc.operation === "CreateReply") {
+      if (values.mark_done)
+        input.body.entry = { ...input.body.entry, mark_done: "true" };
+      if (values.pop) input.body.entry = { ...input.body.entry, pop: "true" };
+    }
     if (operation === "UpdateMessage" && input.path.entryId !== undefined)
       input.path.messageId = input.path.entryId;
   }

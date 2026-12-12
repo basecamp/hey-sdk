@@ -192,6 +192,22 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
     }
 
     @Test
+    fun aReplyAsksHeyToMarkTheThreadDoneAndPopIt() = runTest {
+        val hey = mockHey(ok(""), ok(""))
+        val client = hey.client()
+        val reply = ReplyContent(314, "Re: Hello", "Reply text", to = listOf("someone@example.com"), markDone = true, pop = true)
+        client.entries.reply(456, reply)
+        val triaged = body(hey.requests[0]).getValue("entry").jsonObject
+        assertEquals("true", triaged.getValue("mark_done").jsonPrimitive.content)
+        assertEquals("true", triaged.getValue("pop").jsonPrimitive.content)
+
+        client.entries.reply(456, reply.copy(markDone = false, pop = false))
+        val plain = body(hey.requests[1]).getValue("entry").jsonObject
+        assertNull(plain["mark_done"])
+        assertNull(plain["pop"])
+    }
+
+    @Test
     fun aCalendarEventUpdateIsAFormPostToTheJsonPath() = runTest {
         val hey = mockHey(ok(""), ok(""))
         val client = hey.client()

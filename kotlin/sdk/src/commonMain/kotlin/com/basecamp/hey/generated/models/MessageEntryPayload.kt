@@ -32,4 +32,17 @@ data class MessageEntryPayload(
      */
     @SerialName("scheduled_delivery_at_hour")
     val scheduledDeliveryAtHour: String? = null,
+    /**
+     * On a reply, "true" moves the sender's own posting of the thread to the Imbox once
+     * the reply is delivered: HEY's "Send & Mark Done" for a thread in Reply Later or
+     * Set Aside. "true" is the only value HEY reads; omit it otherwise.
+     */
+    @SerialName("mark_done")
+    val markDone: String? = null,
+    /**
+     * On a reply, "true" cancels the bubble up on the sender's own posting of the thread
+     * once the reply is delivered: HEY's "Send & Pop" for a bubbled-up thread. "true" is
+     * the only value HEY reads; omit it otherwise.
+     */
+    val pop: String? = null,
 )
