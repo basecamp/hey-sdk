@@ -34,6 +34,8 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.ktor.client.mock)
             implementation(libs.kotlinx.coroutines.test)
+            // The tests' locks, which a common source set takes from atomicfu, not the JVM.
+            implementation(libs.kotlinx.atomicfu)
         }
         jvmTest.dependencies {
             implementation(libs.junit.jupiter)

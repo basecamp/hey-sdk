@@ -24,6 +24,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -71,7 +73,7 @@ class UploadProgressTest {
         private val stall: Boolean = false,
         private val redirect: Boolean = false,
     ) {
-        private val lock = Any()
+        private val lock = SynchronizedObject()
         private var stored = 0L
         private var puts = 0
 

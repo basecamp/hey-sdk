@@ -9,9 +9,10 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headers
-import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
 
@@ -85,14 +86,19 @@ internal fun status(code: Int, body: String? = null, headers: Map<String, String
 
 internal const val IDENTITY = """{"id":1,"primary_contact":{"id":9},"accounts":[{"id":42,"status":"active"},{"id":43,"status":"inactive","purpose":"personal"}],"senders":[{"id":100,"account_id":42,"default":true},{"id":101,"account_id":42},{"id":200,"account_id":7,"default":true}],"all_users":[{"id":1000,"account_id":42},{"id":7000,"account_id":7}]}"""
 
-/** A dispatcher over [inner] that remembers being handed work, so a test sees which dispatcher ran it. */
+/** A dispatcher over [inner] that counts what it is handed, so a test sees which dispatcher ran it, and how often. */
 internal class CountingDispatcher(private val inner: CoroutineDispatcher) : CoroutineDispatcher() {
-    @Volatile
-    var dispatched: Boolean = false
-        private set
+    private val lock = SynchronizedObject()
+    private var count = 0
+
+    /** How many times it was handed work. */
+    val dispatches: Int get() = synchronized(lock) { count }
+
+    /** Whether it was handed any work. */
+    val dispatched: Boolean get() = dispatches > 0
 
     override fun dispatch(context: CoroutineContext, block: Runnable) {
-        dispatched = true
+        synchronized(lock) { count += 1 }
         inner.dispatch(context, block)
     }
 }

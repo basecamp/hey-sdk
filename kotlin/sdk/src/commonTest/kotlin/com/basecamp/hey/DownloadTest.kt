@@ -23,6 +23,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +97,7 @@ class DownloadTest {
         private val cutOnce: CompletableDeferred<Unit>? = null,
         private val etag: String? = null,
     ) {
-        private val lock = Any()
+        private val lock = SynchronizedObject()
         private var asked = 0
         private var sentBytes = 0L
         private var wrongSent = false
