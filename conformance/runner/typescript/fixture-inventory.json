@@ -1115,7 +1115,23 @@
       "operation": "CreateReply"
     },
     {
+      "name": "CreateReply wrapper asks HEY to mark the thread done",
+      "operation": "CreateReply"
+    },
+    {
+      "name": "CreateReply wrapper asks HEY to pop the thread's bubble",
+      "operation": "CreateReply"
+    },
+    {
+      "name": "CreateReply wrapper sends no triage unless asked",
+      "operation": "CreateReply"
+    },
+    {
       "name": "CreateReplyDraft wrapper sends the chosen acting sender untouched",
+      "operation": "CreateReplyDraft"
+    },
+    {
+      "name": "CreateReplyDraft wrapper sends no triage even when asked",
       "operation": "CreateReplyDraft"
     },
     {
