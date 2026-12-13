@@ -115,6 +115,32 @@ export const ClearanceStatus = {
 export type ClearanceStatus = components["schemas"]["ClearanceStatus"];
 
 /**
+ * What a family relation is (haystack app/views/accounts/families/show.json.jbuilder): an
+ * account in the plan, or an invitation not yet accepted.
+ */
+export const FamilyRelationKind = {
+  Membership: "membership",
+  Invitation: "invitation",
+} as const;
+/** A known FamilyRelationKind value, or one HEY added since: any string. */
+export type FamilyRelationKind = components["schemas"]["FamilyRelationKind"];
+
+/**
+ * The invitation card's branch for a calendar file
+ * (haystack app/views/entries/calendar/ical_events/_ical_event.json.jbuilder).
+ */
+export const IcalEventState = {
+  ReplyReceived: "reply_received",
+  OutOfDate: "out_of_date",
+  Cancelled: "cancelled",
+  Changed: "changed",
+  OnCalendar: "on_calendar",
+  NotOnCalendar: "not_on_calendar",
+} as const;
+/** A known IcalEventState value, or one HEY added since: any string. */
+export type IcalEventState = components["schemas"]["IcalEventState"];
+
+/**
  * How long recycled mail is kept (haystack app/models/recycler/period.rb, `enum :period`).
  */
 export const RecyclerPeriod = {
