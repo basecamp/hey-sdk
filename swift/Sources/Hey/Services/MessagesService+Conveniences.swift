@@ -278,9 +278,9 @@ func messageHasRecipients(_ to: [String], _ cc: [String], _ bcc: [String]) -> Bo
 
 /// The entry of a message HEY delivers, whose recipient kinds are the ones that name somebody.
 /// Asks HEY to bubble the thread up on a day unless someone replies by then: HEY's "Send & Bubble Up
-/// if no reply". A nil day asks nothing.
+/// if no reply". A nil or empty day asks nothing.
 func scheduleBubbleUp(_ entry: MessageEntryPayload, on day: String?) -> MessageEntryPayload {
-    guard let day else { return entry }
+    guard let day, !day.isEmpty else { return entry }
     var scheduled = entry
     scheduled.scheduledBubbleUp = "true"
     scheduled.scheduledBubbleUpOn = day

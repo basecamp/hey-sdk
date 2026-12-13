@@ -255,10 +255,10 @@ internal fun hasRecipients(to: List<String>, cc: List<String>, bcc: List<String>
 /** The entry of a message HEY delivers, whose recipient kinds are the ones that name somebody. */
 /**
  * Asks HEY to bubble the thread up on a day unless someone replies by then: HEY's "Send & Bubble Up
- * if no reply". A null day asks nothing.
+ * if no reply". A null or empty day asks nothing.
  */
 internal fun MessageEntryPayload.scheduleBubbleUp(on: String?): MessageEntryPayload =
-    if (on == null) this else copy(scheduledBubbleUp = "true", scheduledBubbleUpOn = on)
+    if (on.isNullOrEmpty()) this else copy(scheduledBubbleUp = "true", scheduledBubbleUpOn = on)
 
 internal fun deliveredEntry(to: List<String>, cc: List<String>, bcc: List<String>): MessageEntryPayload =
     MessageEntryPayload(

@@ -348,12 +348,12 @@ pub(crate) fn has_recipients(to: &[String], cc: &[String], bcc: &[String]) -> bo
 }
 
 /// Asks HEY to bubble the thread up on a day unless someone replies by then: HEY's "Send &
-/// Bubble Up if no reply". `None` asks nothing.
+/// Bubble Up if no reply". `None` or an empty day asks nothing.
 pub(crate) fn schedule_bubble_up(
     entry: MessageEntryPayload,
     on: Option<&str>,
 ) -> MessageEntryPayload {
-    match on {
+    match on.filter(|day| !day.is_empty()) {
         Some(day) => MessageEntryPayload {
             scheduled_bubble_up: Some("true".to_string()),
             scheduled_bubble_up_on: Some(day.to_string()),
