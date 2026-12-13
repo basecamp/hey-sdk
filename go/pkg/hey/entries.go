@@ -193,8 +193,10 @@ func (s *EntriesService) MarkSpam(ctx context.Context, entryID int64) error {
 // thread's.
 //
 // HEY first sends on an entry Undo Send still holds, as before every entry status change,
-// so this calls no send back; Topics().UndoSend does. A restored draft keeps its schedule,
-// so a scheduled one goes when it comes due. It is never sent twice.
+// so this calls no send back; Topics().UndoSend does. HEY sends only a draft, though: a
+// held message Messages().Delete trashed is not sent, its pending send is dropped, and it
+// comes back an unsent draft. A restored draft keeps its schedule, so a scheduled one goes
+// when it comes due. It is never sent twice.
 //
 // Only the entry is restored. A draft that was its topic's only entry took the topic to
 // the trash with it (DeleteDraft); restore that one with Topics().Restore, which brings
@@ -522,4 +524,60 @@ func (s *EntriesService) NewForward(ctx context.Context, entryID int64) (result 
 		return nil
 	})
 	return result, err
+}
+
+// SentAgain is what Send it again (EntriesService.SendAgain) came to, as HEY answers it. Each
+// is an answer, not a failure: a person pressed a button and this is what the press did.
+type SentAgain string
+
+const (
+	// SentAgainPressed is the press taken, now or before and still on its way: the message
+	// goes again (a 204).
+	SentAgainPressed SentAgain = "pressed"
+	// SentAgainRefused is the press refused: the person is not the message's writer, the
+	// note is not the newest DeliveryError answering it, the message or its thread is no
+	// longer held (thrown away, or in the Trash), the account may not send, or the message
+	// is not failed, as when it went on a try after the note was written (a 422).
+	SentAgainRefused SentAgain = "refused"
+	// SentAgainNoSuchMessage is no entry the person may read by that id, or no
+	// DeliveryError answering a message HEY mails (a 404).
+	SentAgainNoSuchMessage SentAgain = "no_such_message"
+)
+
+// SendAgain is Send it again on a message HEY gave up delivering: it sends the message the
+// DeliveryError note deliveryErrorID answers again, by its writer, under the same Message-ID
+// and Date. The id is the note's, the DeliveryError entry HEY wrote when it gave up, never
+// the message's own.
+//
+// HEY's 204, 422 and 404 are each the SentAgain they mean rather than an error, as a person
+// pressed a button and this is what the press did; any other success is SentAgainPressed,
+// and any other failure is the error the SDK's other calls answer. It is sent once, never
+// resent on a timeout or a 5xx: HEY takes a second press while the first is on its way as
+// the same press, but one that arrives after the message went out again and failed meets a
+// newer note and is refused, which would tell the person something that did not happen.
+func (s *EntriesService) SendAgain(ctx context.Context, deliveryErrorID int64) (sentAgain SentAgain, err error) {
+	op := OperationInfo{
+		Service: "Entries", Operation: "SendEntryAgain",
+		ResourceType: "entry", IsMutation: true, ResourceID: deliveryErrorID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().SendEntryAgainWithResponse(ctx, deliveryErrorID)
+		if rerr != nil {
+			return rerr
+		}
+		switch resp.StatusCode() {
+		case http.StatusUnprocessableEntity:
+			sentAgain = SentAgainRefused
+			return nil
+		case http.StatusNotFound:
+			sentAgain = SentAgainNoSuchMessage
+			return nil
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		sentAgain = SentAgainPressed
+		return nil
+	})
+	return sentAgain, err
 }

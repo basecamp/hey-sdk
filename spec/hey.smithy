@@ -426,6 +426,13 @@ service HEY {
         // OAuth
         CreateToken
         RevokeToken
+
+        // Native-app operations: families, storefront, a message's calendar files, note typing, send again
+        GetAccountFamily
+        GetStorefrontLocation
+        ListEntryIcalEvents
+        CreateContactNoteTyping
+        SendEntryAgain
     ]
 }
 
@@ -3274,9 +3281,21 @@ structure UpdateMessageInput {
 
 /// Trash one message (MessagesController#destroy), identified by its entry id from
 /// GetMessage or GetTopicEntries, not a topic or box item id. Other active messages
-/// stay in the thread; trashing its last active message also trashes the thread.
-/// On a shared thread the message is removed for everyone with access, not just the
-/// caller. This does not recall mail delivered to recipients.
+/// stay in the thread. The thread goes to the trash too when the message is its only
+/// entry, or when the thread is active and this was its last active message; a thread
+/// in Spam with other messages stays in Spam. On a shared thread the message is trashed
+/// for everyone with access, not just the caller: its status is the message's own, not
+/// each person's. This does not recall mail already delivered to recipients.
+///
+/// Destructive: trashing a message Undo Send still holds cancels the send, and no
+/// restore gives it back. When the hold ends HEY delivers the message only if it is
+/// still a draft, so a trashed one goes to no one and its pending send is dropped.
+/// RestoreEntry brings it back as an unsent draft, dropping the pending send first if
+/// the hold has not ended; only a new send delivers it. When this also trashed the
+/// thread (a held new message is its thread's only entry), restore the message with
+/// RestoreEntry before the thread with RestoreTopic: RestoreTopic does not drop the
+/// pending send, so called first, inside the hold, it puts the message back as a draft
+/// that HEY then sends.
 ///
 /// HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
 /// back when its thread remains active; RestoreTopic restores a trashed thread.
@@ -3286,7 +3305,7 @@ structure UpdateMessageInput {
 @tags(["Messages"])
 @heyNoRedirect
 @heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
-@heyDestructive(false)
+@heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
 operation DeleteMessage {
@@ -5682,7 +5701,9 @@ structure TrashTopicInput {
 ///
 /// Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
 /// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
-/// failure, as no open-world write is.
+/// failure, as no open-world write is. Unlike RestoreEntry, this does not first settle a send
+/// Undo Send holds: a held message DeleteMessage trashed comes back a draft with its send still
+/// pending, and HEY sends it when the hold ends. Restore such a message with RestoreEntry first.
 @http(method: "PUT", uri: "/topics/{topicId}/status/active.json")
 @tags(["Topics"])
 @heyIdempotent(natural: false)
@@ -5880,7 +5901,9 @@ operation MarkEntrySpam {
 ///
 /// Open-world, on two counts. Before it changes anything HEY sends on an entry Undo Send
 /// still holds, as it does before every entry status change, so this is not a way to call a
-/// send back (UndoTopicSend is); the delivery makes the thread active. And a draft keeps its
+/// send back (UndoTopicSend is); the delivery makes the thread active. HEY sends only a draft,
+/// though: a held message DeleteMessage trashed is not sent, its pending send is dropped, and
+/// it comes back an unsent draft. And a draft keeps its
 /// schedule in the trash, so a restored scheduled draft goes when it comes due; a scoped
 /// token needs send for that, as well as write. Not resent after a failure, as no open-world
 /// write is.
@@ -7885,6 +7908,335 @@ structure TopicPublication {
     published: Boolean
     /// The public link, when published
     url: String
+}
+
+// =============================================================================
+// NATIVE-APP OPERATIONS
+// =============================================================================
+//
+// Operations HEY's native apps call. Several answer JSON only to a request whose User-Agent
+// names a HEY-Native app (`HEY-Native/<version> (<app>; <platform>; build <n>)`, haystack's
+// ApplicationPlatform::HeyNative); any other client gets the web's redirect. The Kotlin
+// library's heyNativeUserAgent builds that product token.
+
+/// The account's HEY for Families plan: whether this account organizes it, who is in it and
+/// who is invited, and how many places are left. A HEY-Native app is answered 404 for an
+/// account in no family; any other client is redirected to the page that starts one. A
+/// refusal of the account (not subscribed, or a HEY for Domains account) is a 403
+/// {"error": "..."} for a HEY-Native app and a redirect for anyone else.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/families.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation GetAccountFamily {
+    input: GetAccountFamilyInput
+    output: GetAccountFamilyOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetAccountFamilyInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+structure GetAccountFamilyOutput {
+    /// Whether this account organizes the plan.
+    @required
+    organizer: Boolean
+
+    /// The plan's members and invitations, as haystack's families page lists them.
+    @required
+    relations: FamilyRelationList
+
+    /// Places left in the plan for the organizer; 0 for anyone else.
+    @required
+    open_slots: Integer
+}
+
+list FamilyRelationList {
+    member: FamilyRelation
+}
+
+/// What a family relation is (haystack app/views/accounts/families/show.json.jbuilder): an
+/// account in the plan, or an invitation not yet accepted.
+enum FamilyRelationKind {
+    MEMBERSHIP = "membership"
+    INVITATION = "invitation"
+}
+
+structure FamilyRelation {
+    @required
+    kind: FamilyRelationKind
+
+    /// Whether this relation is the plan's organizer.
+    @required
+    organizer: Boolean
+
+    /// The account's name; null for an invitation to an address with no account yet.
+    @heyNullable
+    account_name: String
+
+    @required
+    @heySensitive(category: "pii")
+    email_address: String
+}
+
+/// Where the storefront takes the account owner to pay for HEY: an address carrying a
+/// sign-in token good for 30 seconds, so it is asked for as the person taps and opened at
+/// once. The owner of the user's account alone (403 otherwise). HEY hands it only to a client
+/// that stands in for the person's browser (the iPhone app's token does; a token from the
+/// macOS app or the CLI is a 403), and it is the same answer whatever the User-Agent.
+@readonly
+@http(method: "GET", uri: "/storefront/users/{userId}/location.json")
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetStorefrontLocation {
+    input: GetStorefrontLocationInput
+    output: GetStorefrontLocationOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetStorefrontLocationInput {
+    @httpLabel
+    @required
+    userId: Long
+}
+
+structure GetStorefrontLocationOutput {
+    /// The storefront's address, carrying its sign-in token: whoever holds it is signed in.
+    @required
+    @heySensitive(category: "credential", bearer: true)
+    url: String
+}
+
+/// List the calendar files a message carried, by when each starts, as the web's invitation
+/// card draws each: 50 files a page, ordered by attachment, and the next page in the Link
+/// header. `state` is the card's branch: `reply_received` (a REPLY; `replied_by` is who
+/// answered, when the reply names its sender), `out_of_date` (a newer revision came on
+/// `newer_entry_id`), `cancelled`, `changed` (on a calendar since an older revision),
+/// `on_calendar` (at `recording_id`) and `not_on_calendar`. The words shown are the
+/// calendar's copy when it is on one at this revision, and the file's own otherwise.
+///
+/// `invitation` is a REQUEST the person can answer, from `sender_email_address`;
+/// `reply_status` is the answer the card shows chosen. `calendars` is the picker a file not
+/// on a calendar offers, by name, with `calendar_id` the one chosen for them; a single
+/// calendar is offered alone, and none means there is no calendar to add it to. 404 when the
+/// message is not the person's.
+@readonly
+@http(method: "GET", uri: "/entries/{entryId}/ical_events.json")
+@tags(["Calendar Events"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListEntryIcalEvents {
+    input: ListEntryIcalEventsInput
+    output: ListEntryIcalEventsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListEntryIcalEventsInput {
+    @httpLabel
+    @required
+    entryId: Long
+
+    /// The calendar the person last chose, which the picker chooses where it offers it; the
+    /// browser's cookie of that name stands in for it on the web.
+    @httpQuery("recently_selected_calendar_id")
+    recentlySelectedCalendarId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListEntryIcalEventsOutput {
+    @required
+    ical_events: EntryIcalEventList
+}
+
+list EntryIcalEventList {
+    member: EntryIcalEvent
+}
+
+/// The invitation card's branch for a calendar file
+/// (haystack app/views/entries/calendar/ical_events/_ical_event.json.jbuilder).
+enum IcalEventState {
+    REPLY_RECEIVED = "reply_received"
+    OUT_OF_DATE = "out_of_date"
+    CANCELLED = "cancelled"
+    CHANGED = "changed"
+    ON_CALENDAR = "on_calendar"
+    NOT_ON_CALENDAR = "not_on_calendar"
+}
+
+/// A calendar file a message carried, as the invitation card draws it.
+structure EntryIcalEvent {
+    @required
+    id: Long
+
+    /// The message that carried it.
+    @required
+    entry_id: Long
+
+    /// The file's iTIP method (REQUEST, REPLY, CANCEL or PUBLISH); null for a file that names none.
+    @heyNullable
+    method: String
+
+    /// Whether it is an invitation the person can answer.
+    @required
+    invitation: Boolean
+
+    @required
+    state: IcalEventState
+
+    @heyNullable
+    summary: String
+
+    @required
+    starts_at: DateTime
+
+    @required
+    ends_at: DateTime
+
+    @required
+    all_day: Boolean
+
+    @heyNullable
+    starts_at_time_zone_name: String
+
+    @heyNullable
+    ends_at_time_zone_name: String
+
+    @heyNullable
+    location: String
+
+    /// How it repeats, as "every week 3 times"; null when it does not.
+    @heyNullable
+    recurrence_description: String
+
+    @heyNullable
+    organizer: IcalEventOrganizer
+
+    @required
+    attendees: IcalEventAttendeeList
+
+    @heyNullable
+    replied_by: IcalEventAttendee
+
+    /// The message carrying the revision that supersedes this one.
+    @heyNullable
+    newer_entry_id: Long
+
+    /// The calendar's copy, when it is on one.
+    @heyNullable
+    recording_id: Long
+
+    /// The answer the card shows chosen; null where it shows none.
+    @heyNullable
+    reply_status: AttendanceStatus
+
+    /// The address an answer to the invitation goes from.
+    @heyNullable
+    @heySensitive(category: "pii")
+    sender_email_address: String
+
+    @required
+    calendars: IcalEventCalendarList
+
+    /// The calendar the picker chooses; null when it offers none.
+    @heyNullable
+    calendar_id: Long
+}
+
+structure IcalEventOrganizer {
+    @required
+    @heySensitive(category: "pii")
+    email_address: String
+
+    /// The person's own name for them, else the file's, else the address.
+    @required
+    name: String
+}
+
+structure IcalEventAttendee {
+    @required
+    @heySensitive(category: "pii")
+    email_address: String
+
+    /// The person's own name for them, else the file's, else the address.
+    @required
+    name: String
+
+    @required
+    status: AttendanceStatus
+}
+
+list IcalEventAttendeeList {
+    member: IcalEventAttendee
+}
+
+/// A calendar the picker offers.
+structure IcalEventCalendar {
+    @required
+    id: Long
+
+    @heyNullable
+    name: String
+
+    @heyNullable
+    color: String
+
+    @required
+    kind: CalendarKind
+}
+
+list IcalEventCalendarList {
+    member: IcalEventCalendar
+}
+
+/// Tell HEY the person is editing the contact's note right now, as HEY's page does while
+/// they type in it: HEY tells whoever has the note open, on the contact's typing stream,
+/// that they are editing it. It answers 204 with nothing, and 404 for a
+/// contact the person cannot reach.
+@http(method: "POST", uri: "/contacts/{contactId}/note/typing.json", code: 204)
+@tags(["Contacts"])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateContactNoteTyping {
+    input: CreateContactNoteTypingInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateContactNoteTypingInput {
+    @httpLabel
+    @required
+    contactId: Long
+}
+
+/// Send it again: on the DeliveryError note HEY entered when it gave up sending a message,
+/// send that message again, by its writer, under the same Message-ID and Date. `entryId` is
+/// the DeliveryError note's, never the message's own. 204 when it is pressed (a second press
+/// while the first is on its way counts as pressed); 422 when HEY refuses it (not the
+/// message's writer, not the newest DeliveryError answering it, the thread no longer held, or
+/// the account may not send); 404 when the note answers no message HEY mails. HEY answers
+/// JSON alone here; the web has no such button.
+@http(method: "POST", uri: "/entries/{entryId}/redelivery.json", code: 204)
+@tags(["Entries"])
+@heyDestructive(false)
+@heyOpenWorld(true)
+@heyUntrustedContent(false)
+operation SendEntryAgain {
+    input: SendEntryAgainInput
+    errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure SendEntryAgainInput {
+    @httpLabel
+    @required
+    entryId: Long
 }
 
 // =============================================================================
