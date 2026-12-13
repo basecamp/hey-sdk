@@ -9,9 +9,8 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
-import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.readBuffer
 import io.ktor.utils.io.writer
 import kotlin.random.Random
@@ -30,9 +29,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.io.Buffer
 import kotlinx.io.IOException
 import kotlinx.io.buffered
 import kotlinx.io.readByteArray
@@ -137,6 +136,32 @@ class UploadProgressTest {
         assertEquals(bytes.size.toLong(), storage.received)
     }
 
+    // A file under the mebibyte an engine's own channel holds, read by a storage service a little
+    // at a time: progress is what storage has read, never what a buffer on the way accepted,
+    // which was the whole file at once.
+    @Test
+    fun progressNeverRunsAheadOfWhatTheTransportRead() = runTest {
+        val bytes = Random.nextBytes(512 shl 10)
+        val storage = SlowStorage(piece = 16 shl 10, pace = 5.milliseconds)
+        val heard = mutableListOf<Long>()
+        val ahead = mutableListOf<Pair<Long, Long>>()
+
+        withContext(Dispatchers.Default) {
+            storage.client(timeout = 5.seconds).attachments.upload("video.mov", "video/quicktime", file(bytes)) {
+                heard += it
+                val read = storage.received
+                if (it > read) ahead += it to read
+            }
+        }
+
+        assertEquals(emptyList(), ahead, "progress heard (first) ahead of what storage had read (second)")
+        assertEquals(0L, heard.first(), "it starts from nothing sent")
+        assertEquals(bytes.size.toLong(), heard.last(), "and ends at the whole file")
+        assertEquals(heard.sorted(), heard, "never going back")
+        assertTrue(heard.count { it in 1 until bytes.size } >= 4, "heard on its way: $heard")
+        assertEquals(bytes.size.toLong(), storage.received)
+    }
+
     @Test
     fun heldBytesReportTheirProgressAsTheyGoToo() = runTest {
         val bytes = Random.nextBytes(3 shl 20)
@@ -179,24 +204,22 @@ class UploadProgressTest {
         assertEquals(bytes.size.toLong(), storage.received)
     }
 
+    // The body as an engine reads it, all of it, failing as the channel closed if it did.
     private suspend fun StorageBody.sent(): ByteArray {
-        val wire = ByteChannel()
-        coroutineScope {
-            launch {
-                try {
-                    writeTo(wire)
-                    wire.flushAndClose()
-                } catch (failed: Throwable) {
-                    wire.cancel(failed)
-                }
-            }
+        val wire = readFrom()
+        val read = Buffer()
+        val piece = ByteArray(8192)
+        while (true) {
+            val count = wire.readAvailable(piece)
+            if (count == -1) break
+            read.write(piece, 0, count)
         }
-        return wire.readRemaining().readByteArray()
+        wire.closedCause?.let { throw it }
+        return read.readByteArray()
     }
 
     @Test
     fun aFileGoesWholeAndHeldBytesGoWholeAndAsked() = runTest {
-        // Under the megabyte a ByteChannel holds, so each copy goes whole with no reader.
         val bytes = Random.nextBytes(200_000)
         val heard = mutableListOf<Long>()
         val type = ContentType.Application.OctetStream
@@ -214,7 +237,7 @@ class UploadProgressTest {
         val body = StorageBody(ContentType.Application.OctetStream, 0, StorageSource.File(path))
         SystemFileSystem.sink(path).buffered().use { it.write(ByteArray(10)) }
 
-        val failed = assertFailsWith<IOException> { body.writeTo(ByteChannel()) }
+        val failed = assertFailsWith<IOException> { body.sent() }
         assertEquals("the file changed while it was uploaded", failed.message)
     }
 
@@ -226,11 +249,17 @@ class UploadProgressTest {
         val path = file(bytes)
         val body = StorageBody(ContentType.Application.OctetStream, bytes.size.toLong(), StorageSource.File(path))
         SystemFileSystem.sink(path, append = true).buffered().use { it.write(ByteArray(10)) }
-        val wire = ByteChannel()
+        val wire = body.readFrom()
+        var read = 0
+        val piece = ByteArray(8192)
+        while (true) {
+            val count = wire.readAvailable(piece)
+            if (count == -1) break
+            read += count
+        }
 
-        assertFailsWith<IOException> { body.writeTo(wire) }
-        wire.flushAndClose()
-        assertTrue(wire.readRemaining().readByteArray().size < bytes.size, "the last chunk stayed behind")
+        assertTrue(wire.closedCause is IOException, "the send failed: ${wire.closedCause}")
+        assertTrue(read < bytes.size, "the last chunk stayed behind: $read of ${bytes.size}")
     }
 
     @Test

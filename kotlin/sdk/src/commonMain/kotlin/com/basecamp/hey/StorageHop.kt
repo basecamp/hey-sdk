@@ -10,8 +10,9 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.content.OutgoingContent
 import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.ByteWriteChannel
-import io.ktor.utils.io.writeFully
+import io.ktor.utils.io.InternalAPI
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlinx.io.Buffer
 import kotlinx.io.IOException
 import kotlinx.io.Source
 import kotlinx.io.buffered
@@ -60,7 +62,7 @@ internal val STORAGE_CONNECTING_BUDGET: Duration = STORAGE_CONNECT_TIMEOUT + STO
  */
 internal val STORAGE_STALL_TIMEOUT: Duration = 2.minutes
 
-/** How much of the file is handed to the transport at a time: each chunk it takes is progress. */
+/** How much of the file is read at a time, as the engine asks for more of it. */
 private const val STORAGE_CHUNK = 64 * 1024
 
 /** How far a hop has got, for the error's name of where it stopped. */
@@ -80,11 +82,11 @@ internal class StorageStalled(message: String) : IOException(message)
  * that shorter). It runs from before the connection is made until the exchange, its cleanup
  * included, is over, and bounds no phase that moves bytes as a whole.
  *
- * Progress is what the transport takes: a chunk of the file the engine's channel accepted,
- * or a byte of the answer's body it delivered. A chunk accepted is not yet on the wire — CIO
- * holds what it accepted in its channels and the socket's buffer, and flushes after the body
- * is written — so the watchdog stays armed past the last chunk, and the wait for the answer
- * counts from it: what was still buffered then has the stall bound to drain and be answered.
+ * Progress is what the transport takes: bytes of the file the engine read out of the body
+ * ([StorageBody]), or a byte of the answer's body it delivered. Bytes read are not yet on the
+ * wire — CIO holds what it read in its connection's channel, and every engine has the socket's
+ * buffer — so the watchdog stays armed past the last of them, and the wait for the answer counts
+ * from it: what was still buffered then has the stall bound to drain and be answered.
  *
  * Before the answer, a stall cancels the exchange and the hop fails with [timeout]. Once the
  * answer has come its status is the result, so a stall cancels the answer's body and the
@@ -117,6 +119,9 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
     @Volatile private var answer: HttpResponse? = null
 
     @Volatile private var body: ByteReadChannel? = null
+
+    /** The file's channel the engine is reading, which the answer settles and the hop's end closes. */
+    @Volatile private var feed: StorageBody.Feed? = null
 
     /** What the caller's progress threw, which ends the hop as the caller's own failure, never resent. */
     @Volatile private var callerFailure: Throwable? = null
@@ -172,8 +177,15 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
 
     /** The answer came: from here a stall gives up its body, not the answer. */
     fun answered(response: HttpResponse) {
+        feed?.settle()
         answer = response
         enter(StoragePhase.RECEIVING)
+    }
+
+    /** The engine began a send of the file, from [channel]. */
+    fun sending(channel: StorageBody.Feed) {
+        feed?.cancel(null)
+        feed = channel
     }
 
     /** The channel the answer's body is read from, which a stall cancels. */
@@ -257,6 +269,8 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
             throw error
         } finally {
             watchdog.cancel()
+            // A file the engine stopped reading part way is closed here, whatever the engine did.
+            feed?.cancel(null)
         }
     }
 
@@ -293,16 +307,26 @@ internal sealed class StorageSource {
 private const val CHANGED = "the file changed while it was uploaded"
 
 /**
- * The file as the storage hop sends it: in chunks, each one the engine's channel accepts
- * counted as progress, to the [hop]'s watchdog and to [progress] as a running count from zero
- * at each send. The length is known, so it goes with a `Content-Length` as the bytes always
- * have. Undressed — no [hop] — it is the body a request built for a file carries until the hop
- * dresses it ([StorageHop.dress]), and a redirect that keeps the body carries it on.
+ * The file as the storage hop sends it: a channel the engine reads, filled [STORAGE_CHUNK]
+ * bytes at a time as the engine asks for more, so what counts as sent is what the engine has
+ * read out of it, never what a buffer between the two accepted. Each send ([readFrom]) reads
+ * the file afresh and tells the [hop]'s watchdog, and [progress] as a running count from zero,
+ * as the engine takes it. The length is known, so it goes with a `Content-Length` as the bytes
+ * always have. Undressed — no [hop] — it is the body a request built for a file carries until
+ * the hop dresses it ([StorageHop.dress]), and a redirect that keeps the body carries it on.
  *
- * A file is opened again at each send and read [STORAGE_CHUNK] bytes at a time, so a file too
- * large to hold is never held. One no longer [length] bytes long, one that grew or shrank since
- * its length and checksum were taken, fails the send before its last chunk goes, rather than
- * send other bytes than the `Content-Length` and the checksum it went with.
+ * A read body rather than a written one ([OutgoingContent.WriteChannelContent]): every engine
+ * but CIO runs a written body in a writer of its own and reads the channel that writer fills,
+ * and that channel takes a mebibyte before its writer waits, so a count of what it accepted ran
+ * up to a mebibyte ahead of the transport — the whole of a smaller file at once. A read body
+ * goes to Darwin's stream, cURL's read callback, WinHTTP's writes and OkHttp's sink as they ask
+ * for it. CIO copies either kind into its connection's own channel, so there the count is what
+ * that channel took: still ahead of the socket by what it holds.
+ *
+ * A file is read [STORAGE_CHUNK] bytes at a time, so a file too large to hold is never held.
+ * One no longer [length] bytes long, one that grew or shrank since its length and checksum were
+ * taken, fails the send before its last chunk goes, rather than send other bytes than the
+ * `Content-Length` and the checksum it went with.
  */
 internal class StorageBody(
     override val contentType: ContentType,
@@ -310,90 +334,142 @@ internal class StorageBody(
     private val source: StorageSource,
     private val hop: StorageHop? = null,
     private val progress: ((Long) -> Unit)? = null,
-) : OutgoingContent.WriteChannelContent() {
+) : OutgoingContent.ReadChannelContent() {
     override val contentLength: Long get() = length
 
     /** This body, sent under [hop] and telling [progress]. */
     fun watchedBy(hop: StorageHop, progress: ((Long) -> Unit)?): StorageBody = StorageBody(contentType, length, source, hop, progress)
 
-    override suspend fun writeTo(channel: ByteWriteChannel) {
-        try {
-            send(channel)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failed: Throwable) {
-            val hop = hop ?: throw failed
-            // The hop ends the exchange with the failure itself; thrown here as well, it would
-            // reach whatever scope the engine wrote the body in, which may report it as uncaught.
-            hop.bodyFailed(failed)
-            channel.cancel(failed)
-        }
-    }
+    override fun readFrom(): ByteReadChannel = Feed().also { hop?.sending(it) }
 
-    private suspend fun send(channel: ByteWriteChannel) {
-        hop?.enter(StoragePhase.SENDING)
-        told(0)
-        when (source) {
-            is StorageSource.Bytes -> {
-                val bytes = source.bytes
-                var offset = 0
-                while (offset < bytes.size) {
-                    // Sized from what is left, so offset + STORAGE_CHUNK cannot overflow near Int.MAX_VALUE.
-                    val end = offset + minOf(STORAGE_CHUNK, bytes.size - offset)
-                    took(channel, bytes, offset, end)
-                    offset = end
+    /**
+     * One send of the body: the channel the engine reads. The engine reads [buffer] directly, so
+     * what it took shows as the buffer shrinking: each time it comes back for more
+     * ([awaitContent]), when it finds the body at its end ([isClosedForRead]), and once the
+     * answer comes ([settle]) for an engine that, the body all read, never looks again. Whatever has been put in the buffer and is no longer there was taken.
+     *
+     * Nothing here suspends: the file is read as the engine asks, as it was written before. The
+     * lock keeps the count and the calls to [progress] in order between the engine's reads and
+     * the answer's [settle], which may run on another thread.
+     */
+    inner class Feed : ByteReadChannel {
+        private val lock = SynchronizedObject()
+        private val buffer = Buffer()
+        private var file: Source? = null
+        private var started = false
+
+        /** Bytes of the body put in [buffer]; feeding moves this and the buffer alike, so the count of what was taken stands. */
+        private var fed = 0L
+
+        /** The whole body is in [buffer], or was. */
+        @Volatile private var ended = false
+
+        /** Bytes the engine has taken, as last told. */
+        private var told = 0L
+
+        /** Why this send ended early: the file, the caller's progress, or the engine or the hop cancelling it. */
+        @Volatile private var failure: Throwable? = null
+
+        override val closedCause: Throwable? get() = failure
+
+        override val isClosedForRead: Boolean
+            get() {
+                val drained = ended && buffer.exhausted()
+                // The engine read the last of the body and is looking for more: it took it all.
+                if (drained) settle()
+                return failure != null || drained
+            }
+
+        @InternalAPI
+        override val readBuffer: Source get() = buffer
+
+        override suspend fun awaitContent(min: Int): Boolean = synchronized(lock) {
+            if (failure == null && !started) {
+                started = true
+                hop?.enter(StoragePhase.SENDING)
+                tell(0)
+            }
+            try {
+                while (failure == null && buffer.size < min && !ended) feed()
+            } catch (failed: Throwable) {
+                if (failure == null) {
+                    failure = failed
+                    close()
+                    hop?.bodyFailed(failed)
                 }
             }
-            is StorageSource.File -> SystemFileSystem.source(source.path).buffered().use { from -> writeFile(channel, from) }
+            if (failure == null) taken()
+            failure == null && buffer.size >= min
         }
-        hop?.enter(StoragePhase.AWAITING)
-    }
 
-    private suspend fun writeFile(channel: ByteWriteChannel, from: Source) {
-        val piece = ByteArray(STORAGE_CHUNK)
-        var sent = 0L
-        while (sent < length) {
-            val wanted = minOf(STORAGE_CHUNK.toLong(), length - sent).toInt()
-            var filled = 0
-            while (filled < wanted) {
-                val read = from.readAtMostTo(piece, filled, wanted)
-                if (read == -1) throw IOException(CHANGED)
-                filled += read
+        /** Counts what the engine has taken, as the answer comes: the last of the body, if the engine read it all and never asked again. */
+        fun settle() {
+            synchronized(lock) { if (started && failure == null) taken() }
+        }
+
+        /** Ends this send — the engine gave up on the body, or the hop is over — closing the file. */
+        override fun cancel(cause: Throwable?) {
+            synchronized(lock) {
+                if (failure == null) failure = cause ?: IOException("the upload's body was cancelled")
+                close()
             }
-            // Checked before the last chunk goes, so a file that grew never reaches storage whole.
-            if (sent + filled == length && !from.exhausted()) throw IOException(CHANGED)
-            took(channel, piece, 0, filled)
-            sent += filled
         }
-        // An empty file is read too, so one that grew from nothing fails rather than go empty.
-        if (length == 0L && !from.exhausted()) throw IOException(CHANGED)
-    }
 
-    private var count = 0L
+        private fun taken() {
+            val taken = fed - buffer.size
+            if (taken > told) {
+                hop?.progress()
+                tell(taken)
+            }
+            if (failure == null && ended && taken == length) hop?.enter(StoragePhase.AWAITING)
+        }
 
-    // Hands [bytes] from [from] to [end] to the transport, and counts them once it has taken them.
-    private suspend fun took(channel: ByteWriteChannel, bytes: ByteArray, from: Int, end: Int) {
-        channel.writeFully(bytes, from, end)
-        // A flush waits while the channel holds as much as it takes: returning, it took the chunk.
-        channel.flush()
-        hop?.progress()
-        told(count + (end - from))
-    }
+        // Puts the next chunk in the buffer, read from the file and checked as it goes. An empty
+        // file is read too, so one that grew from nothing fails rather than go empty.
+        private fun feed() {
+            val wanted = minOf(STORAGE_CHUNK.toLong(), length - fed)
+            when (source) {
+                is StorageSource.Bytes -> buffer.write(source.bytes, fed.toInt(), (fed + wanted).toInt())
+                is StorageSource.File -> {
+                    val from = file ?: SystemFileSystem.source(source.path).buffered().also { file = it }
+                    val chunk = Buffer()
+                    while (chunk.size < wanted) {
+                        if (from.readAtMostTo(chunk, wanted - chunk.size) == -1L) throw IOException(CHANGED)
+                    }
+                    // Checked before the last chunk goes, so a file that grew never reaches storage whole.
+                    if (fed + wanted == length && !from.exhausted()) throw IOException(CHANGED)
+                    buffer.transferFrom(chunk)
+                }
+            }
+            fed += wanted
+            if (fed == length) {
+                ended = true
+                close()
+            }
+        }
 
-    // Tells [progress] the count, and hands on anything it throws as the caller's own, which no
-    // resend would change, rather than as a failure to get an answer. A CancellationException
-    // is the callback's own too — this is no suspension point, so nothing cancelled it here — and
-    // is recorded like any other, since the engine may write the body in a coroutine whose
-    // cancellation leaves the exchange waiting; the hop ([StorageHop.guard]) still lets the
-    // caller's own cancellation stand as it is.
-    private fun told(bytes: Long) {
-        count = bytes
-        val tell = progress ?: return
-        try {
-            tell(bytes)
-        } catch (failed: Throwable) {
-            hop?.callerFailed(failed)
-            throw failed
+        private fun close() {
+            file?.close()
+            file = null
+        }
+
+        // Tells [progress] the count. Anything it throws is the caller's own, which no resend would
+        // change, rather than a failure to get an answer: it ends the hop as the caller's
+        // ([StorageHop.callerFailed]), and closes this channel with it rather than be thrown into
+        // whatever scope the engine reads the body in, which may report it as uncaught. A
+        // CancellationException is the callback's own too — nothing here suspends, so nothing
+        // cancelled it here — and is recorded like any other; the hop ([StorageHop.guard]) still
+        // lets the caller's own cancellation stand as it is.
+        private fun tell(bytes: Long) {
+            told = bytes
+            val tell = progress ?: return
+            try {
+                tell(bytes)
+            } catch (failed: Throwable) {
+                failure = failed
+                close()
+                hop?.callerFailed(failed)
+            }
         }
     }
 }

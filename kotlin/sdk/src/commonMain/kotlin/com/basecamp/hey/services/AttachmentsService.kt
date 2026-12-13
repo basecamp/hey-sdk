@@ -84,9 +84,10 @@ class AttachmentsService(client: HeyClient) : GeneratedAttachmentsService(client
         upload(filename, contentType, content.size.toLong(), { md5(content) }, progress = null) { type -> bodyBytes(type, content) }
 
     /**
-     * [upload], telling [progress] how many bytes the storage put has sent as the transport
-     * takes them, a chunk at a time, from zero at each send (a redirect that keeps the body
-     * counts it again), on the transport's own thread, so it hands the count on and returns.
+     * [upload], telling [progress] how many bytes the storage put has sent as the engine reads
+     * them to send, never what a buffer on the way accepted (CIO reads them into its connection's
+     * own channel, so there the count leads the socket by what that holds), from zero at each
+     * send (a redirect that keeps the body counts it again), on the transport's own thread, so it hands the count on and returns.
      * What [progress] throws ends the upload as it was thrown.
      */
     suspend fun upload(
