@@ -241,11 +241,11 @@ async fn every_recording_page_is_read_and_merged_under_its_type_key() {
         .await
         .unwrap();
 
-    let events: Vec<i64> = changes.added["Calendar::Event"]
+    let events: Vec<Option<i64>> = changes.added["Calendar::Event"]
         .iter()
         .map(|event| event.id)
         .collect();
-    assert_eq!(events, [88001, 88004]);
+    assert_eq!(events, [Some(88001), Some(88004)]);
     let deleted: Vec<i64> = changes.deleted.iter().map(|record| record.id).collect();
     assert_eq!(deleted, [88003, 88005]);
     assert_eq!(

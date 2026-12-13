@@ -134,7 +134,7 @@ val trail = client.boxes.idByKind(BoxKind.PAPER_TRAIL)
 
 // Calendar
 val track = client.timeTracks.startTracking()
-client.timeTracks.stop(track.id)
+track.id?.let { client.timeTracks.stop(it) }
 val ongoing = client.timeTracks.getOngoing()       // null when nothing is running
 ```
 

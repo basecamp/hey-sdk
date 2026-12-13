@@ -169,7 +169,7 @@ async fn every_path_is_read_as_json() {
     assert!(client.boxes().list().await.unwrap().is_empty());
     assert_eq!(
         client.journal().get_entry("2026-03-04").await.unwrap().id,
-        55
+        Some(55)
     );
     client
         .send_unit(client.request(Method::GET, "/custom"))
@@ -209,7 +209,7 @@ async fn optional_query_parameters_are_left_out() {
         .await
         .unwrap();
 
-    assert_eq!(tracked.time_tracks.as_ref().unwrap()[0].id, 701);
+    assert_eq!(tracked.time_tracks.as_ref().unwrap()[0].id, Some(701));
     assert_eq!(
         tracked.categories.as_ref().unwrap()[0].title.as_deref(),
         Some("Client work")
@@ -388,7 +388,7 @@ async fn the_model_decides_what_is_resent_not_the_method() {
     let completion = client.calendar_todos().complete(12345).await.unwrap();
     let error = client.messages().update(456, &message()).await.unwrap_err();
 
-    assert_eq!(completion.id, 12345);
+    assert_eq!(completion.id, Some(12345));
     assert_eq!(error.http_status(), Some(503));
     let requests = server.received_requests().await.unwrap();
     let paths: Vec<&str> = requests.iter().map(|request| request.url.path()).collect();
@@ -678,7 +678,7 @@ async fn an_ongoing_time_track_that_is_not_there_is_not_an_error() {
             .unwrap()
             .unwrap()
             .id,
-        123
+        Some(123)
     );
     assert_eq!(idle.received_requests().await.unwrap().len(), 1);
 }
