@@ -7,7 +7,7 @@ import Hey
 // for HEY.
 
 let directory = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "../../tests")
-let files: [URL]
+var files: [URL]
 do {
     files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "json" }
@@ -19,6 +19,14 @@ do {
 if files.isEmpty {
     print("No test files found in \(directory.path)")
     exit(0)
+}
+// CONFORMANCE_ONLY=<part of a file name> runs only the files whose name holds it.
+if let only = ProcessInfo.processInfo.environment["CONFORMANCE_ONLY"], !only.isEmpty {
+    files = files.filter { $0.lastPathComponent.contains(only) }
+    if files.isEmpty {
+        FileHandle.standardError.write(Data("No test file name contains CONFORMANCE_ONLY=\"\(only)\"\n".utf8))
+        exit(1)
+    }
 }
 
 var passed = 0

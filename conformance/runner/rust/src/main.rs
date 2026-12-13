@@ -32,6 +32,24 @@ async fn main() -> ExitCode {
         println!("No test files found in {}", directory.display());
         return ExitCode::SUCCESS;
     }
+    // `CONFORMANCE_ONLY=<part of a file name>` runs only the files whose name holds it.
+    let files = match std::env::var("CONFORMANCE_ONLY") {
+        Ok(only) if !only.is_empty() => {
+            let files: Vec<PathBuf> = files
+                .into_iter()
+                .filter(|file| {
+                    file.file_name()
+                        .is_some_and(|name| name.to_string_lossy().contains(&only))
+                })
+                .collect();
+            if files.is_empty() {
+                eprintln!("No test file name contains CONFORMANCE_ONLY={only:?}");
+                return ExitCode::FAILURE;
+            }
+            files
+        }
+        _ => files,
+    };
 
     let mut passed = 0;
     let mut failed = 0;

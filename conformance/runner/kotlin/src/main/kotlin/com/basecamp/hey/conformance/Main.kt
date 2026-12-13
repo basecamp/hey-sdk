@@ -13,14 +13,21 @@ import kotlin.system.exitProcess
  */
 fun main() {
     val directory = File("conformance/tests")
-    val files = directory.listFiles { file -> file.extension == "json" }?.sortedBy { it.name }
-    if (files == null) {
+    val all = directory.listFiles { file -> file.extension == "json" }?.sortedBy { it.name }
+    if (all == null) {
         System.err.println("Error finding test files: ${directory.absolutePath} is not a directory")
         exitProcess(1)
     }
-    if (files.isEmpty()) {
+    if (all.isEmpty()) {
         println("No test files found in ${directory.absolutePath}")
         return
+    }
+    // CONFORMANCE_ONLY=<part of a file name> runs only the files whose name holds it.
+    val only = System.getenv("CONFORMANCE_ONLY")?.takeIf { it.isNotEmpty() }
+    val files = if (only == null) all else all.filter { only in it.name }
+    if (files.isEmpty()) {
+        System.err.println("No test file name contains CONFORMANCE_ONLY=\"$only\"")
+        exitProcess(1)
     }
 
     val json = Json { ignoreUnknownKeys = true }
