@@ -88,7 +88,7 @@ async fn writing_a_day_answers_the_entry_and_emptying_it_removes_it() {
         .await
         .unwrap();
 
-    assert_eq!(written.unwrap().id, 13);
+    assert_eq!(written.unwrap().id, Some(13));
     assert!(removed.is_none());
     assert_eq!(
         sent_json(&server, 0).await,
