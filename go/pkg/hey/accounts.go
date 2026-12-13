@@ -368,7 +368,12 @@ func checkConflict(resp *http.Response) error {
 		Error string `json:"error"`
 	}
 	_ = json.Unmarshal(peekErrorBody(resp), &body)
-	e := ErrConflict(body.Error)
+	msg := body.Error
+	if msg == "" {
+		// A 409 without HEY's sentence still says why it failed.
+		msg = "HEY refused this for the state it found"
+	}
+	e := ErrConflict(msg)
 	e.RequestID = resp.Header.Get("X-Request-Id")
 	return e
 }

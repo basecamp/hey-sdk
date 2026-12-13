@@ -270,3 +270,15 @@ func TestDevicesService(t *testing.T) {
 		t.Errorf("hooks = %v, want %v", hooks.starts, want)
 	}
 }
+
+// A 409 HEY sends without its {"error": ...} sentence is still a conflict that says why.
+func TestBodylessConflictStillSaysWhy(t *testing.T) {
+	client, _ := accountsTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+	})
+	_, err := client.Devices().Create(context.Background(), generated.CreateDevicePayload{Token: "abc123", Platform: "ios", App: "email"})
+	var sdkError *Error
+	if !errors.As(err, &sdkError) || sdkError.Code != CodeConflict || sdkError.Message == "" || err.Error() == "" {
+		t.Errorf("bodyless 409: %#v, want CodeConflict with a message", err)
+	}
+}
