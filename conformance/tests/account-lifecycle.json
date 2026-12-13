@@ -1,0 +1,331 @@
+[
+  {
+    "name": "GetAccountPaidStatus reads a store-billed account with nulls where nothing applies",
+    "description": "Accounts::PaidStatusesController#show answers the apps' billing screens from HEY's cached billing details: dates as days and times, the family role as an enum.",
+    "operation": "GetAccountPaidStatus",
+    "method": "GET",
+    "path": "/accounts/{accountId}/paid_status.json",
+    "pathParams": {"accountId": 7},
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "billed_by": "apple",
+          "paid_until": "2027-01-01",
+          "store_retrying_until": null,
+          "second_store_subscription": false,
+          "family": "organizer",
+          "store_token": null
+        }
+      }
+    ],
+    "assertions": [
+      {"type": "requestMethod", "expected": "GET"},
+      {"type": "requestPath", "expected": "/accounts/7/paid_status.json"},
+      {"type": "requestCount", "expected": 1},
+      {"type": "responseBody", "path": "billed_by", "expected": "apple"},
+      {"type": "responseBody", "path": "family", "expected": "organizer"},
+      {"type": "noError"}
+    ],
+    "tags": ["accounts", "billing", "nullable"]
+  },
+  {
+    "name": "GetAccountPaidStatus for anyone but the owner is forbidden, not retried",
+    "description": "require_account_owner answers a plain 403.",
+    "operation": "GetAccountPaidStatus",
+    "method": "GET",
+    "path": "/accounts/{accountId}/paid_status.json",
+    "pathParams": {"accountId": 7},
+    "mockResponses": [
+      {"status": 403},
+      {"status": 200, "body": {"billed_by": null, "paid_until": null, "store_retrying_until": null, "second_store_subscription": false, "family": "none", "store_token": null}}
+    ],
+    "assertions": [
+      {"type": "statusCode", "expected": 403},
+      {"type": "errorCode", "expected": "forbidden"},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["accounts", "billing", "error"]
+  },
+  {
+    "name": "ListAccountExports reads the exports and the kinds being exported",
+    "description": "Accounts::ExportsController#index answers every export not yet expired, unpaged, beside the kinds in progress.",
+    "operation": "ListAccountExports",
+    "method": "GET",
+    "path": "/accounts/{accountId}/exports.json",
+    "pathParams": {"accountId": 7},
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "exports": [
+            {"id": 3, "kind": "emails", "status": "processing", "created_at": "2026-12-10T09:00:00.000Z"},
+            {"id": 2, "kind": "contacts", "status": "processed", "created_at": "2026-12-01T09:00:00.000Z"}
+          ],
+          "exporting": ["emails"],
+          "domains": false
+        }
+      }
+    ],
+    "assertions": [
+      {"type": "requestPath", "expected": "/accounts/7/exports.json"},
+      {"type": "requestCount", "expected": 1},
+      {"type": "responseBody", "path": "exports.1.status", "expected": "processed"},
+      {"type": "responseBody", "path": "exporting.0", "expected": "emails"},
+      {"type": "noError"}
+    ],
+    "tags": ["accounts", "exports"]
+  },
+  {
+    "name": "ListAccountExports out of sudo is sudo_required",
+    "description": "Exports are behind sudo; HEY's 403 names it.",
+    "operation": "ListAccountExports",
+    "method": "GET",
+    "path": "/accounts/{accountId}/exports.json",
+    "pathParams": {"accountId": 7},
+    "mockResponses": [
+      {"status": 403, "body": {"error": "sudo_required", "sudo_url": "https://app.hey.com/sessions/sudo/new"}}
+    ],
+    "assertions": [
+      {"type": "requestCount", "expected": 1},
+      {"type": "errorCode", "expected": "sudo_required"},
+      {"type": "errorField", "path": "httpStatus", "expected": 403}
+    ],
+    "tags": ["accounts", "exports", "sudo"]
+  },
+  {
+    "name": "CreateAccountExport sends the kind and reads the export it started",
+    "description": "Accounts::ExportsController#create answers 201 with the export wrapped in export.",
+    "operation": "CreateAccountExport",
+    "method": "POST",
+    "path": "/accounts/{accountId}/exports.json",
+    "pathParams": {"accountId": 7},
+    "requestBody": {"kind": "calendars"},
+    "mockResponses": [
+      {"status": 201, "body": {"export": {"id": 4, "kind": "calendars", "status": "pending", "created_at": "2026-12-11T09:00:00.000Z"}}}
+    ],
+    "assertions": [
+      {"type": "requestMethod", "expected": "POST"},
+      {"type": "requestPath", "expected": "/accounts/7/exports.json"},
+      {"type": "requestBody", "expected": {"kind": "calendars"}},
+      {"type": "requestCount", "expected": 1},
+      {"type": "responseBody", "path": "export.status", "expected": "pending"},
+      {"type": "noError"}
+    ],
+    "tags": ["accounts", "exports", "mutation"]
+  },
+  {
+    "name": "CreateAccountExport with one of that kind in progress is a 409, not sent again",
+    "description": "reject_export_in_progress answers 409 with the sentence the web shows.",
+    "operation": "CreateAccountExport",
+    "method": "POST",
+    "path": "/accounts/{accountId}/exports.json",
+    "pathParams": {"accountId": 7},
+    "requestBody": {"kind": "emails"},
+    "mockResponses": [
+      {"status": 409, "body": {"error": "There’s already a emails export in progress. You can start a new one once it’s finished."}},
+      {"status": 201, "body": {"export": {"id": 4, "kind": "emails", "status": "pending", "created_at": "2026-12-11T09:00:00.000Z"}}}
+    ],
+    "assertions": [
+      {"type": "statusCode", "expected": 409},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["accounts", "exports", "mutation", "error"]
+  },
+  {
+    "name": "GetAccountExportDownload past its expiry is a 410, not retried",
+    "description": "Accounts::Exports::DownloadsController answers a HEY-Native app {\"error\": \"expired\"} with 410 for an expired export.",
+    "operation": "GetAccountExportDownload",
+    "method": "GET",
+    "path": "/accounts/{accountId}/exports/{exportId}/download.json",
+    "pathParams": {"accountId": 7, "exportId": 3},
+    "mockResponses": [
+      {"status": 410, "body": {"error": "expired"}},
+      {"status": 200, "body": {"url": "https://storage.example.com/export.zip?signature=x"}}
+    ],
+    "assertions": [
+      {"type": "requestPath", "expected": "/accounts/7/exports/3/download.json"},
+      {"type": "statusCode", "expected": 410},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["accounts", "exports", "native-app", "error"]
+  },
+  {
+    "name": "GetAccountFamilyInvitation reads who invited the account",
+    "description": "Accounts::FamilyInvitationAcceptancesController#new: the invitation's id, its organizer, and the store renewing the account, null for most.",
+    "operation": "GetAccountFamilyInvitation",
+    "method": "GET",
+    "path": "/accounts/{accountId}/family_invitation_acceptances/new.json",
+    "pathParams": {"accountId": 7},
+    "mockResponses": [
+      {"status": 200, "body": {"id": 12, "organizer": {"name": "Jo", "email_address": "jo@hey.com"}, "will_stop_paying": true, "renewing_store": null}}
+    ],
+    "assertions": [
+      {"type": "requestPath", "expected": "/accounts/7/family_invitation_acceptances/new.json"},
+      {"type": "requestCount", "expected": 1},
+      {"type": "responseBody", "path": "id", "expected": 12},
+      {"type": "responseBody", "path": "will_stop_paying", "expected": true},
+      {"type": "noError"}
+    ],
+    "tags": ["accounts", "families", "native-app", "nullable"]
+  },
+  {
+    "name": "CreateAccountFamilyInvitationAcceptance for an invitation that took another's place is a 409, not sent again",
+    "description": "ensure_invitation_read_by_the_app answers 409 {\"error\": \"invitation_id\"} and accepts nothing.",
+    "operation": "CreateAccountFamilyInvitationAcceptance",
+    "method": "POST",
+    "path": "/accounts/{accountId}/family_invitation_acceptances.json",
+    "pathParams": {"accountId": 7},
+    "requestBody": {"invitation_id": 12},
+    "mockResponses": [
+      {"status": 409, "body": {"error": "invitation_id"}},
+      {"status": 204}
+    ],
+    "assertions": [
+      {"type": "requestMethod", "expected": "POST"},
+      {"type": "requestPath", "expected": "/accounts/7/family_invitation_acceptances.json"},
+      {"type": "requestBody", "expected": {"invitation_id": 12}},
+      {"type": "statusCode", "expected": 409},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["accounts", "families", "native-app", "mutation", "error"]
+  },
+  {
+    "name": "GetClosedAccount reads its deletion days as dates",
+    "description": "Accounts::ClosedController#show: deleted_by and backups_deleted_by are days, null without a record of the closing.",
+    "operation": "GetClosedAccount",
+    "method": "GET",
+    "path": "/accounts/{accountId}/closed.json",
+    "pathParams": {"accountId": 7},
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "purpose": "home",
+          "domain": null,
+          "purged": false,
+          "marked_for_full_deletion": false,
+          "deleted_by": "2027-01-10",
+          "backups_deleted_by": "2027-02-09",
+          "owner": true,
+          "can_delete": true,
+          "allow_outbound_forwarding": false,
+          "urls": {"reopening": "https://app.hey.com/accounts/7/reopening/new", "forwarding": "https://app.hey.com/my/accounts/7/forwardings/outbound"}
+        }
+      }
+    ],
+    "assertions": [
+      {"type": "requestPath", "expected": "/accounts/7/closed.json"},
+      {"type": "requestCount", "expected": 1},
+      {"type": "responseBody", "path": "deleted_by", "expected": "2027-01-10"},
+      {"type": "responseBody", "path": "can_delete", "expected": true},
+      {"type": "noError"}
+    ],
+    "tags": ["accounts", "closed", "typed-values"]
+  },
+  {
+    "name": "CreateAccountDeletion sends the confirmation phrase and reads no body",
+    "description": "Accounts::DeletionsController#create answers a HEY-Native app 204.",
+    "operation": "CreateAccountDeletion",
+    "method": "POST",
+    "path": "/accounts/{accountId}/deletion.json",
+    "pathParams": {"accountId": 7},
+    "requestBody": {"confirmation_phrase": "DELETE"},
+    "mockResponses": [{"status": 204}],
+    "assertions": [
+      {"type": "requestMethod", "expected": "POST"},
+      {"type": "requestPath", "expected": "/accounts/7/deletion.json"},
+      {"type": "requestBody", "expected": {"confirmation_phrase": "DELETE"}},
+      {"type": "requestCount", "expected": 1},
+      {"type": "noError"}
+    ],
+    "tags": ["accounts", "deletion", "native-app", "mutation"]
+  },
+  {
+    "name": "CreateAccountDeletion after a 503 is not sent again",
+    "description": "Deleting an account is never retried.",
+    "operation": "CreateAccountDeletion",
+    "method": "POST",
+    "path": "/accounts/{accountId}/deletion.json",
+    "pathParams": {"accountId": 7},
+    "requestBody": {"confirmation_phrase": "DELETE"},
+    "mockResponses": [{"status": 503}, {"status": 204}],
+    "assertions": [
+      {"type": "statusCode", "expected": 503},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["accounts", "deletion", "native-app", "mutation", "retry"]
+  },
+  {
+    "name": "CreateDevice sends the device wrapped and reads it back",
+    "description": "DevicesController#create renders the device, every column of it.",
+    "operation": "CreateDevice",
+    "method": "POST",
+    "path": "/devices.json",
+    "requestBody": {"token": "abc123", "platform": "ios", "name": "Jo's iPhone", "silent": false, "app": "email"},
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {"id": 5, "session_id": 9, "identity_id": 1000, "name": "Jo's iPhone", "platform": "ios", "token": "abc123", "silent": false, "app": "email", "created_at": "2026-12-11T09:00:00.000Z", "updated_at": "2026-12-11T09:00:00.000Z"}
+      }
+    ],
+    "assertions": [
+      {"type": "requestMethod", "expected": "POST"},
+      {"type": "requestPath", "expected": "/devices.json"},
+      {"type": "requestBody", "expected": {"device.token": "abc123", "device.platform": "ios", "device.app": "email"}},
+      {"type": "requestCount", "expected": 1},
+      {"type": "responseBody", "path": "id", "expected": 5},
+      {"type": "responseBody", "path": "app", "expected": "email"},
+      {"type": "noError"}
+    ],
+    "tags": ["devices", "mutation"]
+  },
+  {
+    "name": "CreateDevice after a 503 is not sent again",
+    "description": "A device registration is never retried.",
+    "operation": "CreateDevice",
+    "method": "POST",
+    "path": "/devices.json",
+    "requestBody": {"token": "abc123", "platform": "ios"},
+    "mockResponses": [{"status": 503}, {"status": 200, "body": {}}],
+    "assertions": [
+      {"type": "statusCode", "expected": 503},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["devices", "mutation", "retry"]
+  },
+  {
+    "name": "UpdateDevice patches the device by its token and reads no body",
+    "description": "DevicesController#update finds the device by its push token first and answers 204.",
+    "operation": "UpdateDevice",
+    "method": "PATCH",
+    "path": "/devices/{deviceId}",
+    "pathParams": {"deviceId": "abc123"},
+    "requestBody": {"token": "def456"},
+    "mockResponses": [{"status": 204}],
+    "assertions": [
+      {"type": "requestMethod", "expected": "PATCH"},
+      {"type": "requestPath", "expected": "/devices/abc123"},
+      {"type": "requestBody", "expected": {"device.token": "def456"}},
+      {"type": "requestCount", "expected": 1},
+      {"type": "noError"}
+    ],
+    "tags": ["devices", "mutation"]
+  },
+  {
+    "name": "DestroyDevice deletes the device once, even after a 503",
+    "description": "DevicesController#destroy answers 204; a removal is never sent twice on the client's own.",
+    "operation": "DestroyDevice",
+    "method": "DELETE",
+    "path": "/devices/{deviceId}",
+    "pathParams": {"deviceId": "abc123"},
+    "mockResponses": [{"status": 503}, {"status": 204}],
+    "assertions": [
+      {"type": "requestMethod", "expected": "DELETE"},
+      {"type": "requestPath", "expected": "/devices/abc123"},
+      {"type": "statusCode", "expected": 503},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["devices", "mutation", "retry"]
+  }
+]
