@@ -358,7 +358,8 @@ internal class StorageBody(
      *
      * Nothing here suspends: the file is read as the engine asks, as it was written before. The
      * lock keeps the count and the calls to [progress] in order between the engine's reads and
-     * the answer's [settle], which may run on another thread.
+     * the answer's [settle], which may run on another thread; the file itself is read outside
+     * it, so neither the answer nor the hop's end ([cancel]) waits on the disk.
      */
     inner class Feed : ByteReadChannel {
         private val lock = SynchronizedObject()
@@ -374,6 +375,9 @@ internal class StorageBody(
 
         /** Bytes the engine has taken, as last told. */
         private var told = 0L
+
+        /** A file read is under way, outside the lock; the file is the reader's until it returns. */
+        private var reading = false
 
         /** Why this send ended early: the file, the caller's progress, or the engine or the hop cancelling it. */
         @Volatile private var failure: Throwable? = null
@@ -394,23 +398,42 @@ internal class StorageBody(
         override suspend fun awaitContent(min: Int): Boolean = fill(min)
 
         /** Starts the send if it has not started, and puts at least [min] bytes in the buffer if the body has them. */
-        fun fill(min: Int): Boolean = synchronized(lock) {
-            if (failure == null && !started) {
-                started = true
-                hop?.enter(StoragePhase.SENDING)
-                tell(0)
-            }
-            try {
-                while (failure == null && buffer.size < min && !ended) feed()
-            } catch (failed: Throwable) {
-                if (failure == null) {
-                    failure = failed
-                    close()
-                    hop?.bodyFailed(failed)
+        fun fill(min: Int): Boolean {
+            synchronized(lock) {
+                if (failure == null && !started) {
+                    started = true
+                    hop?.enter(StoragePhase.SENDING)
+                    tell(0)
                 }
             }
-            if (failure == null) taken()
-            failure == null && buffer.size >= min
+            while (true) {
+                val wanted = synchronized(lock) {
+                    if (failure != null || ended || buffer.size >= min) null else minOf(STORAGE_CHUNK.toLong(), length - fed).also { reading = true }
+                } ?: break
+                // Read outside the lock, so a read the disk stalls holds up neither the answer's
+                // count nor the hop's end. Only this reader moves [fed] and opens the file.
+                val chunk = runCatching { read(wanted) }
+                synchronized(lock) {
+                    reading = false
+                    chunk.onSuccess { read ->
+                        if (failure == null) {
+                            buffer.transferFrom(read)
+                            fed += wanted
+                            if (fed == length) ended = true
+                        }
+                    }.onFailure { failed ->
+                        if (failure == null) {
+                            failure = failed
+                            hop?.bodyFailed(failed)
+                        }
+                    }
+                    if (failure != null || ended) close()
+                }
+            }
+            return synchronized(lock) {
+                if (failure == null) taken()
+                failure == null && buffer.size >= min
+            }
         }
 
         /** Counts what the engine has taken, as the answer comes: the last of the body, if the engine read it all and never asked again. */
@@ -422,7 +445,8 @@ internal class StorageBody(
         override fun cancel(cause: Throwable?) {
             synchronized(lock) {
                 if (failure == null) failure = cause ?: IOException("the upload's body was cancelled")
-                close()
+                // A read under way has the file: the reader closes it once the read returns.
+                if (!reading) close()
             }
         }
 
@@ -435,28 +459,22 @@ internal class StorageBody(
             if (failure == null && ended && taken == length) hop?.enter(StoragePhase.AWAITING)
         }
 
-        // Puts the next chunk in the buffer, read from the file and checked as it goes. An empty
+        // The next [wanted] bytes of the body, read from the file and checked as they go. An empty
         // file is read too, so one that grew from nothing fails rather than go empty.
-        private fun feed() {
-            val wanted = minOf(STORAGE_CHUNK.toLong(), length - fed)
+        private fun read(wanted: Long): Buffer {
+            val chunk = Buffer()
             when (source) {
-                is StorageSource.Bytes -> buffer.write(source.bytes, fed.toInt(), (fed + wanted).toInt())
+                is StorageSource.Bytes -> chunk.write(source.bytes, fed.toInt(), (fed + wanted).toInt())
                 is StorageSource.File -> {
                     val from = file ?: SystemFileSystem.source(source.path).buffered().also { file = it }
-                    val chunk = Buffer()
                     while (chunk.size < wanted) {
                         if (from.readAtMostTo(chunk, wanted - chunk.size) == -1L) throw IOException(CHANGED)
                     }
                     // Checked before the last chunk goes, so a file that grew never reaches storage whole.
                     if (fed + wanted == length && !from.exhausted()) throw IOException(CHANGED)
-                    buffer.transferFrom(chunk)
                 }
             }
-            fed += wanted
-            if (fed == length) {
-                ended = true
-                close()
-            }
+            return chunk
         }
 
         private fun close() {
