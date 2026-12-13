@@ -91,6 +91,11 @@
   },
   {
     "method": "POST",
+    "operationId": "CreateContactNoteTyping",
+    "path": "/contacts/{contactId}/note/typing.json"
+  },
+  {
+    "method": "POST",
     "operationId": "CreateDirectUpload",
     "path": "/rails/active_storage/direct_uploads.json"
   },
@@ -346,6 +351,11 @@
   },
   {
     "method": "GET",
+    "operationId": "GetAccountFamily",
+    "path": "/accounts/{accountId}/families.json"
+  },
+  {
+    "method": "GET",
     "operationId": "GetAccountInvoice",
     "path": "/accounts/{accountId}/invoices/{invoiceId}"
   },
@@ -521,6 +531,11 @@
   },
   {
     "method": "GET",
+    "operationId": "GetStorefrontLocation",
+    "path": "/storefront/users/{userId}/location.json"
+  },
+  {
+    "method": "GET",
     "operationId": "GetTopic",
     "path": "/topics/{topicId}"
   },
@@ -658,6 +673,11 @@
     "method": "GET",
     "operationId": "ListDrafts",
     "path": "/entries/drafts.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListEntryIcalEvents",
+    "path": "/entries/{entryId}/ical_events.json"
   },
   {
     "method": "GET",
@@ -848,6 +868,11 @@
     "method": "POST",
     "operationId": "SchedulePostingsBubbleUp",
     "path": "/postings/bubble_up.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "SendEntryAgain",
+    "path": "/entries/{entryId}/redelivery.json"
   },
   {
     "method": "POST",
