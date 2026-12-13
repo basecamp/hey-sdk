@@ -1,6 +1,6 @@
 export { HeyClient, NoCredentials } from "./client.js";
 export type { ClientOptions, TokenProvider } from "./client.js";
-export { HeyError, calendarEventReplied, keptDraftId, publishedToWorld, restoredTopicId, undoneEntryId } from "./errors.js";
+export { HeyError, calendarEventReplied, entryIcalEventAnswered, icalFileImported, keptDraftId, publishedToWorld, restoredTopicId, undoneEntryId } from "./errors.js";
 export type { ErrorCode, FieldError } from "./errors.js";
 export type {
   ResolvedUrl,

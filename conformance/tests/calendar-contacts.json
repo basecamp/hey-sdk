@@ -1,0 +1,1197 @@
+[
+  {
+    "name": "GetBoxGlance reads a glance never made as null",
+    "description": "Boxes::GlancesController#show answers when The Feed or Paper Trail was last glanced at, null before the first glance, and the line's words.",
+    "operation": "GetBoxGlance",
+    "method": "GET",
+    "path": "/boxes/{boxId}/glance.json",
+    "pathParams": {
+      "boxId": 12
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "last_glanced_at": null,
+          "description": "New since you last visited"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "GET"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/boxes/12/glance.json"
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "boxes",
+      "glance"
+    ]
+  },
+  {
+    "name": "GetBoxGlance reads the moment the line stands at",
+    "description": "After a glance HEY answers the moment, to the millisecond.",
+    "operation": "GetBoxGlance",
+    "method": "GET",
+    "path": "/boxes/{boxId}/glance.json",
+    "pathParams": {
+      "boxId": 12
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "last_glanced_at": "2026-12-11T09:30:00.001Z",
+          "description": "New since you last visited"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "boxes",
+      "glance"
+    ]
+  },
+  {
+    "name": "GetBoxGlance for a box without glances is 404",
+    "description": "Any box but The Feed and Paper Trail, or a demo account's, answers 404.",
+    "operation": "GetBoxGlance",
+    "method": "GET",
+    "path": "/boxes/{boxId}/glance.json",
+    "pathParams": {
+      "boxId": 11
+    },
+    "mockResponses": [
+      {
+        "status": 404
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "not_found"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 404
+      }
+    ],
+    "tags": [
+      "boxes",
+      "glance",
+      "not-found"
+    ]
+  },
+  {
+    "name": "RecordBoxGlance is a 204",
+    "description": "Boxes::GlancesController#create answers any format but a Turbo Stream with 204 and no body.",
+    "operation": "RecordBoxGlance",
+    "method": "POST",
+    "path": "/boxes/{boxId}/glance.json",
+    "pathParams": {
+      "boxId": 12
+    },
+    "mockResponses": [
+      {
+        "status": 204
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/boxes/12/glance.json"
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "boxes",
+      "glance",
+      "mutation"
+    ]
+  },
+  {
+    "name": "ListAttendableContacts answers bare two-string rows",
+    "description": "Calendar::Autocompletable::AttendableContactsController#index answers a bare array of [email_address, name] rows and takes include_self.",
+    "operation": "ListAttendableContacts",
+    "method": "GET",
+    "path": "/calendar/autocompletable/attendable_contacts.json",
+    "queryParams": {
+      "include_self": true
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": [
+          [
+            "ann@example.com",
+            "Ann"
+          ],
+          [
+            "bo@example.com",
+            "bo@example.com"
+          ]
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/calendar/autocompletable/attendable_contacts.json"
+      },
+      {
+        "type": "requestQuery",
+        "expected": {
+          "include_self": "true"
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "contacts",
+      "autocomplete"
+    ]
+  },
+  {
+    "name": "ListContactAttachments answers a bare array paged by the Link header",
+    "description": "Contacts::AttachmentsController#index answers the files as a bare array; a file's thread and sender can be null.",
+    "operation": "ListContactAttachments",
+    "method": "GET",
+    "path": "/contacts/{contactId}/attachments.json",
+    "pathParams": {
+      "contactId": 3
+    },
+    "queryParams": {
+      "page": "2"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Link": "</contacts/3/attachments.json?page=3>; rel=\"next\""
+        },
+        "body": [
+          {
+            "id": 501,
+            "filename": "plan.pdf",
+            "content_type": "application/pdf",
+            "byte_size": 2048,
+            "url": "https://app.hey.com/uploads/77/plan.pdf",
+            "created_at": "2026-12-01T10:00:00Z",
+            "entry_id": 9,
+            "topic_id": 4,
+            "subject": "Plans",
+            "creator": {
+              "id": 3,
+              "account_id": 1,
+              "updated_at": "2026-12-01T10:00:00Z",
+              "name": "Ann",
+              "email_address": "ann@example.com",
+              "avatar_url": "https://app.hey.com/avatar/3",
+              "initials": "A",
+              "avatar_background_color": "#fff",
+              "contactable_type": "User"
+            }
+          },
+          {
+            "id": 502,
+            "filename": "notes",
+            "content_type": null,
+            "byte_size": null,
+            "url": "https://app.hey.com/uploads/78/notes",
+            "created_at": "2026-11-30T10:00:00Z",
+            "entry_id": 8,
+            "topic_id": null,
+            "subject": null,
+            "creator": null
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/contacts/3/attachments.json"
+      },
+      {
+        "type": "requestQuery",
+        "expected": {
+          "page": "2"
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "contacts",
+      "attachments",
+      "pagination",
+      "link-header"
+    ]
+  },
+  {
+    "name": "ListContactAttachments for a contact out of reach is 404",
+    "description": "HEY finds the contact among those the person can reach.",
+    "operation": "ListContactAttachments",
+    "method": "GET",
+    "path": "/contacts/{contactId}/attachments.json",
+    "pathParams": {
+      "contactId": 3
+    },
+    "mockResponses": [
+      {
+        "status": 404
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "not_found"
+      }
+    ],
+    "tags": [
+      "contacts",
+      "attachments",
+      "not-found"
+    ]
+  },
+  {
+    "name": "ListDomainAttachments answers a bare array",
+    "description": "Domains::AttachmentsController#index answers the files people at a domain sent as a bare array.",
+    "operation": "ListDomainAttachments",
+    "method": "GET",
+    "path": "/domains/{domainId}/attachments.json",
+    "pathParams": {
+      "domainId": 6
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 502,
+            "filename": "notes",
+            "content_type": null,
+            "byte_size": null,
+            "url": "https://app.hey.com/uploads/78/notes",
+            "created_at": "2026-11-30T10:00:00Z",
+            "entry_id": 8,
+            "topic_id": null,
+            "subject": null,
+            "creator": null
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/domains/6/attachments.json"
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "contacts",
+      "attachments"
+    ]
+  },
+  {
+    "name": "ListContactEmailsFrom answers each message with whom it was addressed to",
+    "description": "Contacts::EveryFromController#show answers a bare array of messages, each with its thread and its addressees by kind.",
+    "operation": "ListContactEmailsFrom",
+    "method": "GET",
+    "path": "/contacts/{contactId}/every_from.json",
+    "pathParams": {
+      "contactId": 3
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 9,
+            "created_at": "2026-12-01T10:00:00Z",
+            "updated_at": "2026-12-01T10:00:00Z",
+            "creator": {
+              "id": 3,
+              "account_id": 1,
+              "updated_at": "2026-12-01T10:00:00Z",
+              "name": "Ann",
+              "email_address": "ann@example.com",
+              "avatar_url": "https://app.hey.com/avatar/3",
+              "initials": "A",
+              "avatar_background_color": "#fff",
+              "contactable_type": "User"
+            },
+            "alternative_sender_name": "Ann",
+            "summary": "See you then",
+            "kind": "message",
+            "app_url": "https://app.hey.com/topics/4/entries/9",
+            "topic_id": 4,
+            "subject": "Plans",
+            "addressed": {
+              "directly": [
+                {
+                  "id": 3,
+                  "account_id": 1,
+                  "updated_at": "2026-12-01T10:00:00Z",
+                  "name": "Ann",
+                  "email_address": "ann@example.com",
+                  "avatar_url": "https://app.hey.com/avatar/3",
+                  "initials": "A",
+                  "avatar_background_color": "#fff",
+                  "contactable_type": "User"
+                }
+              ],
+              "copied": [],
+              "blindcopied": []
+            }
+          },
+          {
+            "id": 8,
+            "created_at": "2026-12-01T10:00:00Z",
+            "updated_at": "2026-12-01T10:00:00Z",
+            "creator": null,
+            "alternative_sender_name": "Ann",
+            "summary": "",
+            "kind": "message",
+            "app_url": "https://app.hey.com/topics/4/entries/9",
+            "topic_id": 4,
+            "subject": "Plans",
+            "addressed": {
+              "directly": [],
+              "copied": [],
+              "blindcopied": []
+            }
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/contacts/3/every_from.json"
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "contacts",
+      "emails"
+    ]
+  },
+  {
+    "name": "ListContactEmailsTo sends the Link cursor",
+    "description": "Contacts::EveryToController#show pages by the Link header's page.",
+    "operation": "ListContactEmailsTo",
+    "method": "GET",
+    "path": "/contacts/{contactId}/every_to.json",
+    "pathParams": {
+      "contactId": 3
+    },
+    "queryParams": {
+      "page": "2"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 9,
+            "created_at": "2026-12-01T10:00:00Z",
+            "updated_at": "2026-12-01T10:00:00Z",
+            "creator": {
+              "id": 3,
+              "account_id": 1,
+              "updated_at": "2026-12-01T10:00:00Z",
+              "name": "Ann",
+              "email_address": "ann@example.com",
+              "avatar_url": "https://app.hey.com/avatar/3",
+              "initials": "A",
+              "avatar_background_color": "#fff",
+              "contactable_type": "User"
+            },
+            "alternative_sender_name": "Ann",
+            "summary": "See you then",
+            "kind": "message",
+            "app_url": "https://app.hey.com/topics/4/entries/9",
+            "topic_id": 4,
+            "subject": "Plans",
+            "addressed": {
+              "directly": [
+                {
+                  "id": 3,
+                  "account_id": 1,
+                  "updated_at": "2026-12-01T10:00:00Z",
+                  "name": "Ann",
+                  "email_address": "ann@example.com",
+                  "avatar_url": "https://app.hey.com/avatar/3",
+                  "initials": "A",
+                  "avatar_background_color": "#fff",
+                  "contactable_type": "User"
+                }
+              ],
+              "copied": [],
+              "blindcopied": []
+            }
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/contacts/3/every_to.json"
+      },
+      {
+        "type": "requestQuery",
+        "expected": {
+          "page": "2"
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "contacts",
+      "emails",
+      "pagination"
+    ]
+  },
+  {
+    "name": "CreateIcalFileUpload follows no redirect in the generated operation",
+    "description": "An import's redirect says whether HEY imported anything, so the generated operation follows none: the 302 is an error carrying its status.",
+    "operation": "CreateIcalFileUpload",
+    "method": "POST",
+    "path": "/calendar/ical/file_uploads.json",
+    "requestBody": {
+      "calendar_ical_upload_file": {
+        "ical_file": "signed-id",
+        "destination_calendar_id": 5
+      }
+    },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/calendar/weeks"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 302
+      }
+    ],
+    "tags": [
+      "calendars",
+      "ical",
+      "redirect"
+    ]
+  },
+  {
+    "name": "Importing a calendar file is HEY's redirect to the calendar's weeks, not followed",
+    "description": "Calendar::Ical::FileUploadsController#create answers an import with a redirect to /calendar/weeks. The convenience takes it as the import and sends the file under calendar_ical_upload_file.",
+    "operation": "CreateIcalFileUpload",
+    "method": "POST",
+    "path": "/calendar/ical/file_uploads.json",
+    "requestBody": {
+      "calendar_ical_upload_file": {
+        "ical_file": "signed-id",
+        "destination_calendar_id": 5
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/calendar/weeks"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/calendar/ical/file_uploads.json"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "calendar_ical_upload_file": {
+            "ical_file": "signed-id",
+            "destination_calendar_id": 5
+          }
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "calendars",
+      "ical",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "An import redirected to family reactivation imported nothing",
+    "description": "An account its family organizer has to reactivate is redirected to the family reactivation page before anything is imported: an api_error with the redirect's status, not retried.",
+    "operation": "CreateIcalFileUpload",
+    "method": "POST",
+    "path": "/calendar/ical/file_uploads.json",
+    "requestBody": {
+      "calendar_ical_upload_file": {
+        "ical_file": "signed-id",
+        "destination_calendar_id": 5
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/5/family_reactivations/new",
+          "X-Request-Id": "req-cal"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-cal"
+      }
+    ],
+    "tags": [
+      "calendars",
+      "ical",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "A calendar file that is not text/calendar is 422",
+    "description": "HEY refuses an empty file or one that is not text/calendar with 422.",
+    "operation": "CreateIcalFileUpload",
+    "method": "POST",
+    "path": "/calendar/ical/file_uploads.json",
+    "requestBody": {
+      "calendar_ical_upload_file": {
+        "ical_file": "signed-id",
+        "destination_calendar_id": 5
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 422,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "error": "Validation failed: That file didn't work. Try importing an iCalendar (.ics) file instead."
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "validation"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 422
+      }
+    ],
+    "tags": [
+      "calendars",
+      "ical",
+      "validation",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "ReplyToEntryIcalEvent follows no redirect in the generated operation",
+    "description": "A reply's redirect says whether HEY took it, so the generated operation follows none: the 302 is an error carrying its status.",
+    "operation": "ReplyToEntryIcalEvent",
+    "method": "POST",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json",
+    "pathParams": {
+      "entryId": 7,
+      "icalEventId": 31
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "accepted",
+        "sender_email_address": "jo@example.com",
+        "calendar_id": 5
+      }
+    },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/entries/7/ical_events/31"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 302
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "redirect"
+    ]
+  },
+  {
+    "name": "Replying to a message's calendar file is HEY's redirect to the file, not followed",
+    "description": "Entries::Calendar::IcalEvents::OutboundRepliesController#create answers with a redirect to /entries/{entryId}/ical_events/{icalEventId}. The convenience takes it as HEY taking the reply, sends calendar_id with it, and follows nothing.",
+    "operation": "ReplyToEntryIcalEvent",
+    "method": "POST",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json",
+    "pathParams": {
+      "entryId": 7,
+      "icalEventId": 31
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "accepted",
+        "sender_email_address": "jo@example.com",
+        "calendar_id": 5
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/entries/7/ical_events/31"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/entries/7/ical_events/31/outbound_replies.json"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "calendar_event_outbound_reply": {
+            "status": "accepted",
+            "sender_email_address": "jo@example.com",
+            "calendar_id": 5
+          }
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "A reply to a message's calendar file redirected to family reactivation sent nothing",
+    "description": "An account its family organizer has to reactivate is redirected before the reply is made: an api_error with the redirect's status, not retried.",
+    "operation": "ReplyToEntryIcalEvent",
+    "method": "POST",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json",
+    "pathParams": {
+      "entryId": 7,
+      "icalEventId": 31
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "accepted",
+        "sender_email_address": "jo@example.com",
+        "calendar_id": 5
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/5/family_reactivations/new",
+          "X-Request-Id": "req-cal"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-cal"
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "A reply to a message's calendar file is not sent again after a 503",
+    "description": "The reply mails the organizer, so one whose outcome is unknown is never repeated.",
+    "operation": "ReplyToEntryIcalEvent",
+    "method": "POST",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json",
+    "pathParams": {
+      "entryId": 7,
+      "icalEventId": 31
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "accepted",
+        "sender_email_address": "jo@example.com",
+        "calendar_id": 5
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey",
+      "maxRetries": 3
+    },
+    "mockResponses": [
+      {
+        "status": 503
+      },
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/entries/7/ical_events/31"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 503
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "retry",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "A reply from an address not the person's is 422",
+    "description": "HEY refuses a sender address that is not one of the person's, or a status that is none of its five, with 422.",
+    "operation": "ReplyToEntryIcalEvent",
+    "method": "POST",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json",
+    "pathParams": {
+      "entryId": 7,
+      "icalEventId": 31
+    },
+    "requestBody": {
+      "calendar_event_outbound_reply": {
+        "status": "accepted",
+        "sender_email_address": "jo@example.com",
+        "calendar_id": 5
+      }
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 422,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "error": "Validation failed: Sender email address is invalid"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "validation"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 422
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "rsvp",
+      "validation",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "SyncEntryIcalEvent follows no redirect in the generated operation",
+    "description": "A sync's redirect says whether HEY took it, so the generated operation follows none.",
+    "operation": "SyncEntryIcalEvent",
+    "method": "POST",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/sync.json",
+    "pathParams": {
+      "entryId": 7,
+      "icalEventId": 31
+    },
+    "queryParams": {
+      "calendar_id": 5
+    },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/entries/7/ical_events/31"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestQuery",
+        "expected": {
+          "calendar_id": "5"
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 302
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "ical",
+      "redirect"
+    ]
+  },
+  {
+    "name": "Syncing a message's calendar file is HEY's redirect to the file, not followed",
+    "description": "Entries::Calendar::IcalEvents::SyncController#create answers with a redirect to /entries/{entryId}/ical_events/{icalEventId}. The convenience takes it as the sync and sends calendar_id in the query.",
+    "operation": "SyncEntryIcalEvent",
+    "method": "POST",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/sync.json",
+    "pathParams": {
+      "entryId": 7,
+      "icalEventId": 31
+    },
+    "queryParams": {
+      "calendar_id": 5
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "https://app.hey.com/entries/7/ical_events/31"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/entries/7/ical_events/31/sync.json"
+      },
+      {
+        "type": "requestQuery",
+        "expected": {
+          "calendar_id": "5"
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "ical",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "A sync redirected to family reactivation synced nothing",
+    "description": "An account its family organizer has to reactivate is redirected before anything is synced: an api_error with the redirect's status.",
+    "operation": "SyncEntryIcalEvent",
+    "method": "POST",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/sync.json",
+    "pathParams": {
+      "entryId": 7,
+      "icalEventId": 31
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/accounts/5/family_reactivations/new",
+          "X-Request-Id": "req-cal"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-cal"
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "ical",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "A sync of a calendar file not on the message is 404",
+    "description": "HEY finds the file among the message's own, and the calendar among the person's.",
+    "operation": "SyncEntryIcalEvent",
+    "method": "POST",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/sync.json",
+    "pathParams": {
+      "entryId": 7,
+      "icalEventId": 31
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 404
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "not_found"
+      }
+    ],
+    "tags": [
+      "calendar-events",
+      "ical",
+      "not-found",
+      "sdk-layer"
+    ]
+  }
+]

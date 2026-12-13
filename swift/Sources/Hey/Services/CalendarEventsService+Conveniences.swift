@@ -713,3 +713,95 @@ private func replyRedirected(_ response: Response) -> HeyError {
         : "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"
     return .api(message: message, httpStatus: response.status, retryable: false, detail: ErrorDetail(requestId: response.header("X-Request-Id")))
 }
+
+/// Answering or syncing a calendar file a message carried, whose redirect to the file is the answer.
+extension CalendarEventsService {
+    /// Answers an invitation a message carried (RSVP), from `reply.senderEmailAddress`, one of the
+    /// person's own addresses. `accepted`, `tentative` and `declined` mail the organizer;
+    /// `needs_action` and `delegated` record the attendance alone. `accepted` and `tentative` put the
+    /// event on `reply.calendarId`, one of the person's own calendars, or revise the calendar's copy
+    /// when it is already on one; a decline takes it off a calendar nobody else is on, which deletes
+    /// it.
+    ///
+    /// HEY answers a reply with a redirect to the calendar file's page,
+    /// `/entries/{entryId}/ical_events/{icalEventId}`, which this takes as the answer rather than
+    /// follow (`entryIcalEventAnswered(_:entryId:icalEventId:)`). HEY answers the same redirect having
+    /// recorded and sent nothing when the reply is not a decline, names no calendar, and the file is
+    /// not on one of the person's calendars yet, so returning says HEY took the request, not that a
+    /// reply went out; give `calendarId` for an invitation not on a calendar. The reply mails the
+    /// organizer, so it is never sent twice. The generated `replyToIcalEvent(entryId:icalEventId:body:)`
+    /// follows no redirect, so every answer HEY gives it is an error carrying the 3xx, a reply's
+    /// included.
+    ///
+    /// - Throws: `HeyError.api` whose `httpStatus` is the redirect's for any other redirect, HEY
+    ///   recording nothing: one to the family reactivation page when the account's family organizer
+    ///   has to reactivate it.
+    public func replyToEntryIcalEvent(entryId: Int, icalEventId: Int, reply: EntryIcalEventReply) async throws {
+        var operation = try client.operation(Routes.replyToEntryIcalEvent, [entryId, icalEventId])
+        operation.resourceId(icalEventId)
+        try operation.json(ReplyToEntryIcalEventRequestContent(calendarEventOutboundReply: reply))
+        try await sendEntryIcalEventWrite(
+            operation, entryId: entryId, icalEventId: icalEventId, done: "sent",
+            otherwise: "HEY answered with a redirect that is not the calendar file, so no reply is known to be sent")
+    }
+
+    /// Puts a calendar file a message carried on a calendar, or brings the calendar's copy up to this
+    /// revision. A file already on one of the person's calendars is revised there, whatever
+    /// `calendarId` says; one that is not goes on `calendarId`, one of the person's own calendars, and
+    /// without it is left as it is. Nothing is mailed.
+    ///
+    /// HEY answers with a redirect to the calendar file's page,
+    /// `/entries/{entryId}/ical_events/{icalEventId}`, including when it left the file as it was,
+    /// which this takes as the answer rather than follow. The generated
+    /// `syncIcalEvent(entryId:icalEventId:options:)` follows no redirect, so every answer HEY gives it
+    /// is an error carrying the 3xx, a sync's included.
+    ///
+    /// - Throws: `HeyError.api` whose `httpStatus` is the redirect's for any other redirect, HEY
+    ///   syncing nothing: one to the family reactivation page when the account's family organizer has
+    ///   to reactivate it.
+    public func syncEntryIcalEvent(entryId: Int, icalEventId: Int, calendarId: Int? = nil) async throws {
+        var operation = try client.operation(Routes.syncEntryIcalEvent, [entryId, icalEventId])
+        operation.resourceId(icalEventId)
+        operation.queryOptional("calendar_id", calendarId)
+        try await sendEntryIcalEventWrite(
+            operation, entryId: entryId, icalEventId: icalEventId, done: "synced",
+            otherwise: "HEY answered with a redirect that is not the calendar file, so nothing is known to be synced")
+    }
+
+    private func sendEntryIcalEventWrite(
+        _ operation: HeyOperation, entryId: Int, icalEventId: Int, done: String, otherwise: String
+    ) async throws {
+        var operation = operation
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        let sending = operation
+        try await client.asOperation(sending.info) {
+            let response = try await client.execute(sending)
+            guard let location = redirectLocation(response),
+                entryIcalEventAnswered(location, entryId: entryId, icalEventId: icalEventId)
+            else { throw calendarWriteRedirected(response, done: done, otherwise: otherwise) }
+        }
+    }
+}
+
+/// Whether the redirect HEY answers a reply to, or a sync of, calendar file `icalEventId` on message
+/// `entryId` with is HEY taking the request, for a caller holding that `Location`: the calendar
+/// file's page, `/entries/{entryId}/ical_events/{icalEventId}`, is. HEY answers a reply it refused
+/// for want of a calendar with the same page, so `true` does not say a reply was sent.
+public func entryIcalEventAnswered(_ location: String, entryId: Int, icalEventId: Int) -> Bool {
+    guard let components = locationComponents(location) else { return false }
+    let segments = pathSegments(components)
+    return segments.count == 4 && segments[0] == "entries" && Int(segments[1]) == entryId
+        && segments[2] == "ical_events" && Int(segments[3]) == icalEventId
+}
+
+/// The error for a redirect HEY answered a calendar write with in place of making it. `done` says in
+/// the past tense what the write would have done, and `otherwise` is the message for a redirect the
+/// SDK has no reading of. The redirect's own status is the error's, and the `Location` is not quoted.
+func calendarWriteRedirected(_ response: Response, done: String, otherwise: String) -> HeyError {
+    let segments = redirectLocation(response).flatMap(locationComponents).map(pathSegments) ?? []
+    let family = segments.count == 4 && segments[0] == "accounts" && segments[2] == "family_reactivations" && segments[3] == "new"
+    let message = family ? "the account is inactive until its family organizer reactivates it, so nothing was \(done)" : otherwise
+    return .api(message: message, httpStatus: response.status, retryable: false, detail: ErrorDetail(requestId: response.header("X-Request-Id")))
+}
