@@ -340,13 +340,19 @@ internal class StorageBody(
     /** This body, sent under [hop] and telling [progress]. */
     fun watchedBy(hop: StorageHop, progress: ((Long) -> Unit)?): StorageBody = StorageBody(contentType, length, source, hop, progress)
 
-    override fun readFrom(): ByteReadChannel = Feed().also { hop?.sending(it) }
+    override fun readFrom(): ByteReadChannel = Feed().also {
+        hop?.sending(it)
+        // An empty body may never be read — an engine that sends `Content-Length: 0` has nothing
+        // to ask for — so it starts, and its file is checked, as it is handed over.
+        if (length == 0L) it.fill(1)
+    }
 
     /**
      * One send of the body: the channel the engine reads. The engine reads [buffer] directly, so
      * what it took shows as the buffer shrinking: each time it comes back for more
      * ([awaitContent]), when it finds the body at its end ([isClosedForRead]), and once the
-     * answer comes ([settle]) for an engine that, the body all read, never looks again. Whatever has been put in the buffer and is no longer there was taken.
+     * answer comes ([settle]) for an engine that, the body all read, never looks again.
+     * Whatever has been put in the buffer and is no longer there was taken.
      *
      * Nothing here suspends: the file is read as the engine asks, as it was written before. The
      * lock keeps the count and the calls to [progress] in order between the engine's reads and
@@ -383,7 +389,10 @@ internal class StorageBody(
         @InternalAPI
         override val readBuffer: Source get() = buffer
 
-        override suspend fun awaitContent(min: Int): Boolean = synchronized(lock) {
+        override suspend fun awaitContent(min: Int): Boolean = fill(min)
+
+        /** Starts the send if it has not started, and puts at least [min] bytes in the buffer if the body has them. */
+        fun fill(min: Int): Boolean = synchronized(lock) {
             if (failure == null && !started) {
                 started = true
                 hop?.enter(StoragePhase.SENDING)
