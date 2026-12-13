@@ -1352,7 +1352,7 @@ type CreateIcalFileUploadRequestContent struct {
 	CalendarIcalUploadFile IcalFileUpload `json:"calendar_ical_upload_file"`
 }
 
-// CreateMessageRequestContent Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: "..."}}}
+// CreateMessageRequestContent Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: "..."}, scheduled_bubble_up, scheduled_bubble_up_on}}
 type CreateMessageRequestContent struct {
 	ActingSenderId int64                `json:"acting_sender_id"`
 	Entry          *MessageEntryPayload `json:"entry,omitempty"`
@@ -1364,7 +1364,7 @@ type CreateMessageRequestContent struct {
 // the ids answers {} — or only the undo members, while the delivery is delayed.
 type CreateMessageResponseContent = SentMessage
 
-// CreateReplyRequestContent Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop}}
+// CreateReplyRequestContent Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop, scheduled_bubble_up, scheduled_bubble_up_on}}
 // entry.addressed is optional on the wire but a reply posted without it is saved as a
 // draft rather than delivered — HEY does not reply-all for the caller. Resolve the
 // thread's recipients first and always send them.
@@ -2574,6 +2574,16 @@ type MessageEntryPayload struct {
 	// once the reply is delivered: HEY's "Send & Pop" for a bubbled-up thread. "true" is
 	// the only value HEY reads; omit it otherwise.
 	Pop string `json:"pop,omitempty"`
+
+	// ScheduledBubbleUp "true" bubbles the thread up on scheduled_bubble_up_on unless someone replies by
+	// then: HEY's "Send & Bubble Up if no reply", on a reply or a new message. "true" is
+	// the only value HEY reads; omit it otherwise.
+	ScheduledBubbleUp string `json:"scheduled_bubble_up,omitempty"`
+
+	// ScheduledBubbleUpOn The day to bubble the thread up if no reply has come: YYYY-MM-DD, "today" or
+	// "tomorrow". HEY reads it only with scheduled_bubble_up and ignores a date it can't
+	// parse.
+	ScheduledBubbleUpOn string `json:"scheduled_bubble_up_on,omitempty"`
 
 	// ScheduledDelivery "true" schedules delivery for the date and hour below; the entry stays drafted
 	// with a scheduled_delivery_at until then. On an update, omitting it clears an

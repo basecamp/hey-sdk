@@ -14,11 +14,14 @@ public struct MessageContent: Sendable, Equatable {
     public var bcc: [String]
     /// The identity the message goes out as. Nil resolves the client's default sender.
     public var actingSenderId: Int?
+    /// Bubble the new thread up on this day unless someone replies by then: YYYY-MM-DD, "today" or
+    /// "tomorrow". HEY's "Send & Bubble Up if no reply"; nil asks nothing.
+    public var bubbleUpOn: String?
 
     /// A message from its parts.
     public init(
         subject: String = "", content: String = "", to: [String] = [], cc: [String] = [], bcc: [String] = [],
-        actingSenderId: Int? = nil
+        actingSenderId: Int? = nil, bubbleUpOn: String? = nil
     ) {
         self.subject = subject
         self.content = content
@@ -26,6 +29,7 @@ public struct MessageContent: Sendable, Equatable {
         self.cc = cc
         self.bcc = bcc
         self.actingSenderId = actingSenderId
+        self.bubbleUpOn = bubbleUpOn
     }
 }
 
@@ -107,7 +111,7 @@ extension MessagesService {
         let body = CreateMessageRequestContent(
             actingSenderId: try await senderId(message.actingSenderId),
             message: MessagePayload(subject: message.subject, content: message.content),
-            entry: deliveredMessageEntry(message.to, message.cc, message.bcc))
+            entry: scheduleBubbleUp(deliveredMessageEntry(message.to, message.cc, message.bcc), on: message.bubbleUpOn))
         var operation = try client.operation(Routes.createMessage, [])
         try operation.json(body)
         operation.captureRedirects()
@@ -269,6 +273,16 @@ func messageHasRecipients(_ to: [String], _ cc: [String], _ bcc: [String]) -> Bo
 }
 
 /// The entry of a message HEY delivers, whose recipient kinds are the ones that name somebody.
+/// Asks HEY to bubble the thread up on a day unless someone replies by then: HEY's "Send & Bubble Up
+/// if no reply". A nil day asks nothing.
+func scheduleBubbleUp(_ entry: MessageEntryPayload, on day: String?) -> MessageEntryPayload {
+    guard let day else { return entry }
+    var scheduled = entry
+    scheduled.scheduledBubbleUp = "true"
+    scheduled.scheduledBubbleUpOn = day
+    return scheduled
+}
+
 func deliveredMessageEntry(_ to: [String], _ cc: [String], _ bcc: [String]) -> MessageEntryPayload {
     MessageEntryPayload(
         addressed: MessageAddressed(

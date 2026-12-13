@@ -2070,8 +2070,9 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 			getStringSliceParam(tc.RequestBody, "cc"),
 			getStringSliceParam(tc.RequestBody, "bcc"),
 			hey.ReplyTriage{
-				MarkDone: getBoolParam(tc.RequestBody, "mark_done"),
-				Pop:      getBoolParam(tc.RequestBody, "pop"),
+				MarkDone:   getBoolParam(tc.RequestBody, "mark_done"),
+				Pop:        getBoolParam(tc.RequestBody, "pop"),
+				BubbleUpOn: getStringParam(tc.RequestBody, "bubble_up_on"),
 			})
 	case "CreateReplyDraft":
 		entryID := getInt64Param(tc.PathParams, "entryId")

@@ -120,6 +120,12 @@ function adapt(tc: Fixture): { operation: OperationName; input: RecordValue } {
       if (values.mark_done)
         input.body.entry = { ...input.body.entry, mark_done: "true" };
       if (values.pop) input.body.entry = { ...input.body.entry, pop: "true" };
+      if (values.bubble_up_on)
+        input.body.entry = {
+          ...input.body.entry,
+          scheduled_bubble_up: "true",
+          scheduled_bubble_up_on: values.bubble_up_on,
+        };
     }
     if (operation === "UpdateMessage" && input.path.entryId !== undefined)
       input.path.messageId = input.path.entryId;

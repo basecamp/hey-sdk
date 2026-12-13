@@ -90,6 +90,11 @@ type ReplyTriage struct {
 
 	// Pop cancels the posting's bubble up: HEY's "Send & Pop" for a bubbled-up thread.
 	Pop bool
+
+	// BubbleUpOn bubbles the thread up on that day unless someone replies by then:
+	// YYYY-MM-DD, "today" or "tomorrow". HEY's "Send & Bubble Up if no reply"; empty asks
+	// nothing.
+	BubbleUpOn string
 }
 
 // CreateReplyWithTriage replies to an entry as CreateReply does, and asks HEY to triage
@@ -146,7 +151,7 @@ func replyEntryPayload(to, cc, bcc []string, triage ReplyTriage) *generated.Mess
 	if triage.Pop {
 		entry.Pop = "true"
 	}
-	return entry
+	return scheduleBubbleUp(entry, triage.BubbleUpOn)
 }
 
 // MarkSpam marks an entry as spam, and its thread with it. When the thread was active HEY

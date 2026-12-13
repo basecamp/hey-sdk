@@ -33,6 +33,11 @@ data class MessageContent(
     val bcc: List<String> = emptyList(),
     /** The identity the message goes out as. Null resolves the client's default sender. */
     val actingSenderId: Long? = null,
+    /**
+     * Bubble the new thread up on this day unless someone replies by then: YYYY-MM-DD, "today" or
+     * "tomorrow". HEY's "Send & Bubble Up if no reply"; null asks nothing.
+     */
+    val bubbleUpOn: String? = null,
 )
 
 /** When a draft goes out, read in UTC, as HEY's API reads every JSON request's times. HEY schedules to the hour. */
@@ -90,7 +95,7 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
         val body = CreateMessageRequestContent(
             actingSenderId = message.actingSenderId ?: client.defaultSenderId(),
             message = MessagePayload(subject = message.subject, content = message.content),
-            entry = deliveredEntry(message.to, message.cc, message.bcc),
+            entry = deliveredEntry(message.to, message.cc, message.bcc).scheduleBubbleUp(message.bubbleUpOn),
         )
         val operation = client.operation(Routes.CREATE_MESSAGE, emptyList())
         operation.json(body)
@@ -242,6 +247,13 @@ internal fun hasRecipients(to: List<String>, cc: List<String>, bcc: List<String>
     to.isNotEmpty() || cc.isNotEmpty() || bcc.isNotEmpty()
 
 /** The entry of a message HEY delivers, whose recipient kinds are the ones that name somebody. */
+/**
+ * Asks HEY to bubble the thread up on a day unless someone replies by then: HEY's "Send & Bubble Up
+ * if no reply". A null day asks nothing.
+ */
+internal fun MessageEntryPayload.scheduleBubbleUp(on: String?): MessageEntryPayload =
+    if (on == null) this else copy(scheduledBubbleUp = "true", scheduledBubbleUpOn = on)
+
 internal fun deliveredEntry(to: List<String>, cc: List<String>, bcc: List<String>): MessageEntryPayload =
     MessageEntryPayload(
         addressed = MessageAddressed(

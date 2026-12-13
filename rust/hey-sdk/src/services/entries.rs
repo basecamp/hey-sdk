@@ -9,7 +9,8 @@ use crate::generated::types::{
     CreateReplyRequestContent, MessageEntryPayload, ReplyMessagePayload, SentMessage,
 };
 use crate::services::messages::{
-    delivered_entry, drafted_entry, has_recipients, saved_draft, send_redirected, sent_message,
+    delivered_entry, drafted_entry, has_recipients, saved_draft, schedule_bubble_up,
+    send_redirected, sent_message,
 };
 
 pub use crate::generated::services::entries::*;
@@ -42,6 +43,10 @@ pub struct ReplyContent {
     /// the thread: HEY's "Send & Pop" for a bubbled-up thread. [`Entries::reply_draft`]
     /// does not send it.
     pub pop: bool,
+    /// Bubble the thread up on this day unless someone replies by then: YYYY-MM-DD,
+    /// "today" or "tomorrow". HEY's "Send & Bubble Up if no reply"; `None` asks nothing.
+    /// [`Entries::reply_draft`] does not send it.
+    pub bubble_up_on: Option<String>,
 }
 
 /// What Send it again ([`Entries::send_again`]) came to, as HEY answers it. Each is an
@@ -89,7 +94,10 @@ impl Entries<'_> {
             entry: Some(MessageEntryPayload {
                 mark_done: reply.mark_done.then(|| "true".to_string()),
                 pop: reply.pop.then(|| "true".to_string()),
-                ..delivered_entry(&reply.to, &reply.cc, &reply.bcc)
+                ..schedule_bubble_up(
+                    delivered_entry(&reply.to, &reply.cc, &reply.bcc),
+                    reply.bubble_up_on.as_deref(),
+                )
             }),
         };
         let mut operation = self.client().operation(&routes::CREATE_REPLY, &[&entry_id]);
@@ -392,6 +400,32 @@ mod tests {
         assert_eq!(
             body["entry"],
             json!({ "addressed": { "directly": ["someone@example.com"] } })
+        );
+    }
+
+    #[tokio::test]
+    async fn reply_asks_hey_to_bubble_the_thread_up_if_no_reply() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/entries/456/replies.json"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "notice": "sent" })))
+            .mount(&server)
+            .await;
+        let reply = ReplyContent {
+            bubble_up_on: Some("2026-12-20".to_string()),
+            ..prefilled_reply()
+        };
+
+        client(&server).entries().reply(456, &reply).await.unwrap();
+
+        let body = sent_json(&server).await;
+        assert_eq!(
+            body["entry"],
+            json!({
+                "addressed": { "directly": ["someone@example.com"] },
+                "scheduled_bubble_up": "true",
+                "scheduled_bubble_up_on": "2026-12-20"
+            })
         );
     }
 

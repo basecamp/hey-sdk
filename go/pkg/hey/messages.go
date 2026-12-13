@@ -94,6 +94,11 @@ type MessageContent struct {
 	BCC     []string
 
 	ActingSenderID int64
+
+	// BubbleUpOn bubbles the new thread up on that day unless someone replies by then:
+	// YYYY-MM-DD, "today" or "tomorrow". HEY's "Send & Bubble Up if no reply"; empty asks
+	// nothing.
+	BubbleUpOn string
 }
 
 // Create creates and delivers a new message using the client's default sender, and
@@ -146,7 +151,7 @@ func (s *MessagesService) Send(ctx context.Context, message MessageContent) (sen
 	body := generated.CreateMessageRequestContent{
 		ActingSenderId: senderID,
 		Message:        generated.MessagePayload{Subject: message.Subject, Content: message.Content},
-		Entry:          entryPayload(message.To, message.CC, message.BCC),
+		Entry:          scheduleBubbleUp(entryPayload(message.To, message.CC, message.BCC), message.BubbleUpOn),
 	}
 
 	// CreateMessage follows no redirect, so a redirect is HEY's answer rather than a page read
@@ -231,6 +236,16 @@ func decodesInto(data []byte, targets ...any) bool {
 // entryPayload builds entry.addressed for a message or reply. Callers guarantee at
 // least one recipient; it still returns nil for none so the "entry" key is omitted
 // rather than sent as an empty hash.
+// scheduleBubbleUp asks HEY to bubble the thread up on a day unless someone replies by then:
+// HEY's "Send & Bubble Up if no reply". An empty day asks nothing.
+func scheduleBubbleUp(entry *generated.MessageEntryPayload, on string) *generated.MessageEntryPayload {
+	if on != "" {
+		entry.ScheduledBubbleUp = "true"
+		entry.ScheduledBubbleUpOn = on
+	}
+	return entry
+}
+
 func entryPayload(to, cc, bcc []string) *generated.MessageEntryPayload {
 	if len(to)+len(cc)+len(bcc) == 0 {
 		return nil
