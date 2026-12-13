@@ -11,6 +11,8 @@ use crate::client::Response;
 use crate::error::Error;
 use crate::generated::routes;
 use crate::generated::types::MoveTopicRequestContent;
+use crate::security::is_same_origin;
+use crate::services::entries::{entry_write_redirected, location};
 
 pub use crate::generated::services::topics::*;
 
@@ -27,7 +29,8 @@ impl Topics<'_> {
     /// HEY will not trash a shared topic without being asked twice: it answers the removal
     /// confirmation page instead, which comes back here as a usage error rather than as a
     /// trashing that quietly did nothing. Confirming trashes the topic and removes your
-    /// access to it.
+    /// access to it. Any other redirect is no trashing, which HEY answers with a 204, and is an
+    /// [`crate::ErrorCode::Api`] error whose `http_status` is the redirect's.
     ///
     /// The generated [`Topics::trash`] sends the same request from its parts, and answers HEY's redirect as an API
     /// error carrying its status, since no write's redirect is followed.
@@ -40,16 +43,35 @@ impl Topics<'_> {
             operation.query("confirm_destroy", 1);
         }
         operation.capture_redirects();
-
-        let response = self.client().execute(operation).await?;
-        if awaiting_confirmation(&response, topic_id) {
-            Err(Error::usage_with_hint(
-                format!("topic {topic_id} is shared; HEY wants confirmation before trashing it"),
-                "Call trash_topic with confirm_destroy = true to trash it and remove your access",
-            ))
-        } else {
-            Ok(())
-        }
+        // The answer is read inside the operation, so the hooks hear the refusal the caller gets.
+        operation.quiet();
+        let info = operation.info.clone();
+        self.client()
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    let response = self.client().execute(operation).await?;
+                    if awaiting_confirmation(&response, topic_id) {
+                        Err(Error::usage_with_hint(
+                            format!(
+                                "topic {topic_id} is shared; HEY wants confirmation before trashing it"
+                            ),
+                            "Call trash_topic with confirm_destroy = true to trash it and remove your access",
+                        ))
+                    } else if response.status.is_redirection() {
+                        Err(entry_write_redirected(
+                            &response,
+                            0,
+                            false,
+                            "trashed",
+                            TRASH_REDIRECTED,
+                        ))
+                    } else {
+                        Ok(())
+                    }
+                }),
+            )
+            .await
     }
 
     /// Calls back the last message the caller sent on a topic, while Undo Send still holds
@@ -98,6 +120,10 @@ impl Topics<'_> {
     }
 }
 
+/// What a trashing answered with a redirect that asks for no confirmation is: not the 204 HEY
+/// answers one it made with.
+const TRASH_REDIRECTED: &str = "HEY answered with a redirect that is not the topic's removal confirmation, so nothing is known to be trashed";
+
 /// What a 400 from an undo means: there was no delayed entry of the caller's on the topic.
 const NOTHING_TO_UNDO: &str = "nothing to undo: the message was already sent, or none was held";
 
@@ -136,14 +162,13 @@ pub fn undone_entry_id(location: &str) -> Option<i64> {
 }
 
 /// Whether HEY answered by sending the caller to the topic's removal confirmation page,
-/// which is how it says it will not trash a shared topic unasked. Any other redirect is HEY
-/// sending the caller back to where the topic was, with the trashing done.
+/// which is how it says it will not trash a shared topic unasked. The page is on HEY's own
+/// origin; the same path anywhere else asks for nothing.
 fn awaiting_confirmation(response: &Response, topic_id: i64) -> bool {
-    match response.header("location") {
-        Some(location) => response
-            .url
-            .join(location)
-            .is_ok_and(|target| target.path() == format!("/topics/{topic_id}/removal/new")),
-        None => false,
-    }
+    location(response)
+        .and_then(|location| response.url.join(location).ok())
+        .is_some_and(|target| {
+            is_same_origin(&target, &response.url)
+                && target.path() == format!("/topics/{topic_id}/removal/new")
+        })
 }
