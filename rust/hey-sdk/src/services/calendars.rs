@@ -5,7 +5,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::Error;
 use crate::generated::routes;
-use crate::generated::types::Calendar;
+use crate::generated::types::{Calendar, CreateIcalFileUploadRequestContent, IcalFileUpload};
+use crate::services::calendar_events::calendar_write_redirected;
+use crate::services::entries::{against_any_origin, location, segments};
 
 pub use crate::generated::services::calendars::*;
 
@@ -64,4 +66,63 @@ impl Calendars<'_> {
     pub async fn toggle_selection(&self, calendar_id: i64) -> Result<Vec<i64>, Error> {
         Ok(self.toggle(calendar_id).await?.selected_calendar_ids)
     }
+}
+
+impl Calendars<'_> {
+    /// Imports a calendar file into one of the person's own calendars, `calendar_id`:
+    /// `signed_id` is the signed id of a direct upload of a `text/calendar` file. HEY imports it
+    /// in the background, so the events arrive as the import makes them. A calendar that is not
+    /// the person's, or one that mirrors a feed, is [`crate::ErrorCode::NotFound`]; a file that
+    /// is empty or not `text/calendar` is [`crate::ErrorCode::Validation`].
+    ///
+    /// HEY answers an import with a redirect to the calendar's weeks, `/calendar/weeks`, which
+    /// this takes as the answer rather than follow ([`ical_file_imported`]). Any other redirect
+    /// is HEY importing nothing, an [`crate::ErrorCode::Api`] error whose `http_status` is the
+    /// redirect's: one to the family reactivation page when the account's family organizer has
+    /// to reactivate it.
+    ///
+    /// The generated [`Calendars::create_ical_file_upload`] follows no redirect, so every
+    /// answer HEY gives it is an error carrying the 3xx, an import's included.
+    pub async fn import_ical_file(&self, signed_id: &str, calendar_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client()
+            .operation(&routes::CREATE_ICAL_FILE_UPLOAD, &[]);
+        operation.resource_id(calendar_id);
+        operation.json(&CreateIcalFileUploadRequestContent {
+            calendar_ical_upload_file: IcalFileUpload {
+                ical_file: signed_id.to_string(),
+                destination_calendar_id: calendar_id,
+            },
+        })?;
+        operation.take_refused_redirect();
+        // The redirect is made the error inside the operation, so the hooks hear the error
+        // the caller gets.
+        operation.quiet();
+        let info = operation.info.clone();
+        self.client()
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    let response = self.client().execute(operation).await?;
+                    if location(&response).is_some_and(ical_file_imported) {
+                        Ok(())
+                    } else {
+                        Err(calendar_write_redirected(
+                            &response,
+                            "imported",
+                            "HEY answered with a redirect that is not the calendar, so nothing is known to be imported",
+                        ))
+                    }
+                }),
+            )
+            .await
+    }
+}
+
+/// Whether the redirect HEY answers a calendar file import with is the import, for a caller
+/// holding that `Location`: the calendar's weeks, `/calendar/weeks`, is, and anything else is
+/// no import.
+pub fn ical_file_imported(location: &str) -> bool {
+    against_any_origin(location)
+        .is_some_and(|target| matches!(segments(&target).as_slice(), ["calendar", "weeks"]))
 }

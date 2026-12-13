@@ -136,6 +136,11 @@
   },
   {
     "method": "POST",
+    "operationId": "CreateIcalFileUpload",
+    "path": "/calendar/ical/file_uploads.json"
+  },
+  {
+    "method": "POST",
     "operationId": "CreateMessage",
     "path": "/messages.json"
   },
@@ -421,6 +426,11 @@
   },
   {
     "method": "GET",
+    "operationId": "GetBoxGlance",
+    "path": "/boxes/{boxId}/glance.json"
+  },
+  {
+    "method": "GET",
     "operationId": "GetBoxGroup",
     "path": "/boxes/{boxId}/groups/{groupId}"
   },
@@ -666,6 +676,11 @@
   },
   {
     "method": "GET",
+    "operationId": "ListAttendableContacts",
+    "path": "/calendar/autocompletable/attendable_contacts.json"
+  },
+  {
+    "method": "GET",
     "operationId": "ListAutoResponders",
     "path": "/my/auto_responders.json"
   },
@@ -706,6 +721,21 @@
   },
   {
     "method": "GET",
+    "operationId": "ListContactAttachments",
+    "path": "/contacts/{contactId}/attachments.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListContactEmailsFrom",
+    "path": "/contacts/{contactId}/every_from.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListContactEmailsTo",
+    "path": "/contacts/{contactId}/every_to.json"
+  },
+  {
+    "method": "GET",
     "operationId": "ListContactGroupContacts",
     "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json"
   },
@@ -718,6 +748,11 @@
     "method": "GET",
     "operationId": "ListContacts",
     "path": "/contacts.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListDomainAttachments",
+    "path": "/domains/{domainId}/attachments.json"
   },
   {
     "method": "GET",
@@ -870,6 +905,11 @@
     "path": "/clearances/punt.json"
   },
   {
+    "method": "POST",
+    "operationId": "RecordBoxGlance",
+    "path": "/boxes/{boxId}/glance.json"
+  },
+  {
     "method": "DELETE",
     "operationId": "RemovePostingsFromBoxGroup",
     "path": "/postings/box_groups.json"
@@ -883,6 +923,11 @@
     "method": "POST",
     "operationId": "ReplyToCalendarEvent",
     "path": "/calendar/events/{eventId}/outbound_replies.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "ReplyToEntryIcalEvent",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json"
   },
   {
     "method": "POST",
@@ -933,6 +978,11 @@
     "method": "POST",
     "operationId": "StopHabit",
     "path": "/calendar/habits/{habitId}/stop.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "SyncEntryIcalEvent",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/sync.json"
   },
   {
     "method": "POST",
