@@ -40,6 +40,9 @@ extension HeyClient {
     /// Designations operations.
     public var designations: DesignationsService { DesignationsService(client: self) }
 
+    /// Devices operations.
+    public var devices: DevicesService { DevicesService(client: self) }
+
     /// Entries operations.
     public var entries: EntriesService { EntriesService(client: self) }
 

@@ -65,6 +65,10 @@ val HeyClient.contacts: com.basecamp.hey.services.ContactsService
 val HeyClient.designations: com.basecamp.hey.services.DesignationsService
     get() = service("Designations") { com.basecamp.hey.services.DesignationsService(this) }
 
+/** Devices operations. */
+val HeyClient.devices: DevicesService
+    get() = service("Devices") { DevicesService(this) }
+
 /** Entries operations. */
 val HeyClient.entries: com.basecamp.hey.services.EntriesService
     get() = service("Entries") { com.basecamp.hey.services.EntriesService(this) }
