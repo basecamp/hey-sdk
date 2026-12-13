@@ -107,6 +107,10 @@ class ErrorMappingTest {
         val seconds = retryAfterSeconds(future)!!
         assertTrue(seconds in 85..91, "$seconds")
         assertEquals(0L, retryAfterSeconds("Sun, 06 Nov 1994 08:49:37 GMT"))
+        assertEquals(0L, retryAfterSeconds("Sun, 6 Nov 1994 08:49:37 GMT"), "a one-digit day, as RFC 1123 allows")
+        val unpadded = retryAfterSeconds("Fri, 4 Oct 2126 05:20:00 GMT")!!
+        val padded = retryAfterSeconds("Fri, 04 Oct 2126 05:20:00 GMT")!!
+        assertTrue(padded > 0 && unpadded - padded in 0L..1L, "$unpadded and $padded")
     }
 
     @Test

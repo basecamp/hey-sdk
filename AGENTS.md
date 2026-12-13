@@ -514,7 +514,9 @@ input through a small document and broken copies of it.
    `conformance/runner/swift/Sources/ConformanceRunner/Operations.swift`.
    Kotlin is the strictest reader of a mock body -- a required member left out, or an
    object-typed response mocked as an array, fails there and nowhere else -- so a mock body
-   has to be the shape the model says.
+   has to be the shape the model says. While working on one case file, every runner takes
+   `CONFORMANCE_ONLY=<part of a file name>` to run only the files whose name holds it
+   (`CONFORMANCE_ONLY=retry make conformance-mvp`); a name that matches no file fails.
 11. `make check`
 
 `make check` resolves to `check-mvp`: `smithy-check`, `behavior-model-check`, `behavior-traits-test`,

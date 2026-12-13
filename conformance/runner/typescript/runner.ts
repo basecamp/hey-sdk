@@ -369,7 +369,12 @@ assert.deepEqual(
   Object.keys(inventory).sort(),
   "Fixture files changed without inventory update",
 );
-for (const file of files) {
+// CONFORMANCE_ONLY=<part of a file name> runs only the files whose name holds it; the
+// inventory above is still checked whole.
+const only = process.env.CONFORMANCE_ONLY || "";
+const selected = only ? files.filter((f) => f.includes(only)) : files;
+assert.ok(selected.length, `No fixture file name contains CONFORMANCE_ONLY="${only}"`);
+for (const file of selected) {
   const fixtures = parseJSON(
     await readFile(new URL(file, testsDir), "utf8"),
   ) as Fixture[];
@@ -438,11 +443,14 @@ for (const file of files) {
     }
   }
 }
-assert.equal(
-  usedExclusions.size,
-  exclusions.length,
-  "Stale or duplicate applicability exclusions",
-);
+// A filtered run reaches only some exclusions, so only a whole run can call one stale.
+if (!only) {
+  assert.equal(
+    usedExclusions.size,
+    exclusions.length,
+    "Stale or duplicate applicability exclusions",
+  );
+}
 console.log(
   `TypeScript conformance: ${passed} passed, ${failed} failed, ${total - excluded} applicable, ${excluded} explicitly not applicable, ${total} total`,
 );

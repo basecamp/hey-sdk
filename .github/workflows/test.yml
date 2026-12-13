@@ -433,15 +433,26 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Depth 2 for the merge commit's first parent, the base this run tests. The event's
+      # pull_request.base.sha can lag what has since been merged into the base, and a
+      # baseline taken there would charge this pull request with those changes.
       - name: Checkout PR
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
+
+      - name: The base the merge commit was made on
+        id: base
+        run: |
+          sha=$(git rev-parse --verify HEAD^1)
+          echo "Base: $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Checkout base
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ steps.base.outputs.sha }}
           path: base
           persist-credentials: false
 
@@ -504,12 +515,20 @@ jobs:
     permissions:
       contents: read
     steps:
-      # Full history: the baseline is the pull request's base commit, which
-      # cargo-semver-checks checks out from this clone.
+      # Full history: the baseline is the merge commit's first parent, the base this run
+      # tests, which cargo-semver-checks checks out from this clone. Not the event's
+      # pull_request.base.sha, for the reason api-compat gives above.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: The base the merge commit was made on
+        id: base
+        run: |
+          sha=$(git rev-parse --verify HEAD^1)
+          echo "Base: $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Set up Rust
         run: rustup toolchain install && rustup show
@@ -525,7 +544,7 @@ jobs:
         with:
           manifest-path: rust/Cargo.toml
           package: hey-sdk
-          baseline-rev: ${{ github.event.pull_request.base.sha }}
+          baseline-rev: ${{ steps.base.outputs.sha }}
           rust-toolchain: manual
 
   rubric-check:

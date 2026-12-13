@@ -60,6 +60,21 @@ jobs:
       - name: Run the Rust gate
         run: make rs-check rs-check-drift conformance-rs
 
+      # docs.rs builds the published crate with nightly rustdoc and `--cfg docsrs`. On a pull
+      # request that build is test.yml's docs-rust, which is not a required check; a release
+      # is where it has to pass, before the crate goes out rather than on docs.rs after.
+      - name: Set up Rust nightly for the docs.rs build
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: nightly
+
+      - name: Build the docs as docs.rs would
+        working-directory: rust
+        env:
+          RUSTUP_TOOLCHAIN: nightly
+          RUSTDOCFLAGS: --cfg docsrs -D warnings
+        run: cargo doc -p hey-sdk --no-deps --all-features --locked
+
   # Packaging is separate from publishing on purpose: this job carries no `environment:`
   # and no credentials, so a workflow_dispatch rehearsal runs it from any ref, and what it
   # packages is what the publish job checks itself against.

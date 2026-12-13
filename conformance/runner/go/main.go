@@ -84,6 +84,17 @@ func main() {
 		os.Exit(0)
 	}
 
+	// CONFORMANCE_ONLY=<part of a file name> runs only the files whose name holds it.
+	if only := os.Getenv("CONFORMANCE_ONLY"); only != "" {
+		files = slices.DeleteFunc(files, func(file string) bool {
+			return !strings.Contains(filepath.Base(file), only)
+		})
+		if len(files) == 0 {
+			fmt.Fprintf(os.Stderr, "No test file name contains CONFORMANCE_ONLY=%q\n", only)
+			os.Exit(1)
+		}
+	}
+
 	var results []TestResult
 	passed, failed := 0, 0
 

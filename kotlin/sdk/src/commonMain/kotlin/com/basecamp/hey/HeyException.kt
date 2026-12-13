@@ -395,6 +395,9 @@ data class FieldError(
     override fun toString(): String = if (field == null) message else "$field: $message"
 }
 
+/** An HTTP-date's one-digit day, "Sun, 4 Oct 2026", which RFC 1123 allows and ktor's parser does not. */
+private val ONE_DIGIT_DAY = Regex("""^(\w+,)\s*(\d)\s""")
+
 /**
  * The seconds a `Retry-After` header names: an integer, or an HTTP-date reduced to the time
  * left until it, rounded up, and 0 once it has passed. Null for a header that is missing,
@@ -405,7 +408,9 @@ fun retryAfterSeconds(value: String?): Long? {
     val trimmed = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     // delay-seconds is digits only: a negative number is not a wait of nothing, it is no wait HEY named.
     trimmed.toLongOrNull()?.let { return if (it < 0) null else it }
-    val target = runCatching { trimmed.fromHttpToGmtDate() }.getOrNull() ?: return null
+    val target = runCatching { trimmed.fromHttpToGmtDate() }.getOrNull()
+        ?: runCatching { trimmed.replace(ONE_DIGIT_DAY, "\$1 0\$2 ").fromHttpToGmtDate() }.getOrNull()
+        ?: return null
     val remaining = target.timestamp - GMTDate().timestamp
     return if (remaining > 0) (remaining + 999) / 1000 else 0
 }
