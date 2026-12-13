@@ -79,6 +79,7 @@ class UploadProgressTest {
         private val stall: Boolean = false,
         private val redirect: Boolean = false,
         private val reads: Reads = Reads.PACED,
+        private val answer: HttpStatusCode = HttpStatusCode.OK,
         private val reserved: () -> Unit = {},
     ) {
         private val lock = SynchronizedObject()
@@ -132,7 +133,7 @@ class UploadProgressTest {
                     delay(pace)
                 }
             }
-            respond("", HttpStatusCode.OK)
+            respond("", answer)
         }
 
         fun client(timeout: Duration, stall: Duration = STORAGE_STALL_TIMEOUT): HeyClient = HeyClient {
@@ -202,6 +203,26 @@ class UploadProgressTest {
         assertEquals(bytes.size.toLong(), storage.received)
         assertEquals(0L, heard.first())
         assertEquals(bytes.size.toLong(), heard.last(), "the whole file is heard: $heard")
+        assertEquals(heard.sorted(), heard)
+    }
+
+    // Only a 2xx says storage received the whole body: refused, the count stays at what the
+    // engine was seen to take, short of the whole file.
+    @Test
+    fun anEngineThatReadsTheLengthAndIsRefusedNeverHearsTheWholeFile() = runTest {
+        val bytes = Random.nextBytes(200_000)
+        val storage = SlowStorage(piece = 16 shl 10, pace = 1.milliseconds, reads = Reads.EXACT, answer = HttpStatusCode.Forbidden)
+        val heard = mutableListOf<Long>()
+
+        withContext(Dispatchers.Default) {
+            assertFailsWith<HeyException> {
+                storage.client(timeout = 5.seconds).attachments.upload("video.mov", "video/quicktime", file(bytes)) { heard += it }
+            }
+        }
+
+        assertEquals(bytes.size.toLong(), storage.received)
+        assertEquals(0L, heard.first())
+        assertTrue(heard.last() < bytes.size, "the whole file is not heard: $heard")
         assertEquals(heard.sorted(), heard)
     }
 
