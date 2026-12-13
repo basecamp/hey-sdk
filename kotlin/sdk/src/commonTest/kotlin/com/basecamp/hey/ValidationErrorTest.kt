@@ -56,7 +56,9 @@ class ValidationErrorTest {
             """{"errors":["Title can't be blank", 7, {"field":"days"}, "", null]}""" to
                 listOf(FieldError(null, "Title can't be blank")),
             """{"error":"Subject can't be blank"}""" to listOf(FieldError(null, "Subject can't be blank")),
-            """{"errors":{"subject":["is too long"]},"message":"Invalid message"}""" to listOf(FieldError(null, "Invalid message")),
+            """{"errors":{"subject":["is too long","is reserved"],"content":["can't be blank"]},"message":"Invalid message"}""" to
+                listOf(FieldError("content", "can't be blank"), FieldError("subject", "is too long"), FieldError("subject", "is reserved")),
+            """{"errors":{"subject":"is too long"},"message":"Invalid message"}""" to listOf(FieldError(null, "Invalid message")),
             "" to emptyList(),
             "<html>Unprocessable</html>" to emptyList(),
             """{"errors":[]}""" to emptyList(),

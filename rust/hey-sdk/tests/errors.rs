@@ -38,6 +38,7 @@ fn every_code_carries_the_exit_status_the_cli_leaves_with() {
         (ErrorCode::NotFound, EXIT_NOT_FOUND),
         (ErrorCode::Auth, EXIT_AUTH),
         (ErrorCode::Forbidden, EXIT_FORBIDDEN),
+        (ErrorCode::SudoRequired, EXIT_FORBIDDEN),
         (ErrorCode::RateLimit, EXIT_RATE_LIMIT),
         (ErrorCode::Network, EXIT_NETWORK),
         (ErrorCode::Api, EXIT_API),
@@ -61,6 +62,7 @@ fn the_codes_are_the_strings_the_other_sdks_use() {
         (ErrorCode::NotFound, "not_found"),
         (ErrorCode::Auth, "auth_required"),
         (ErrorCode::Forbidden, "forbidden"),
+        (ErrorCode::SudoRequired, "sudo_required"),
         (ErrorCode::RateLimit, "rate_limit"),
         (ErrorCode::Network, "network"),
         (ErrorCode::Api, "api_error"),
@@ -240,6 +242,56 @@ fn a_403_blames_the_scope_only_when_the_request_was_writing() {
     assert_eq!(ErrorCode::Forbidden, write.code());
     assert_eq!("Access denied: insufficient scope", write.message());
     assert_eq!(Some("Re-authenticate with full scope"), write.hint());
+}
+
+#[test]
+fn a_403_for_want_of_sudo_has_a_code_of_its_own_on_any_method() {
+    for verb in [Method::GET, Method::POST] {
+        let sudo = respond(
+            403,
+            &verb,
+            &[],
+            br#"{"error":"sudo_required","sudo_url":"https://app.hey.com/sessions/sudo/new"}"#,
+        );
+        assert_eq!(ErrorCode::SudoRequired, sudo.code(), "{verb}");
+        assert_eq!("sudo required", sudo.message(), "{verb}");
+        assert_eq!(Some("sudo_required"), sudo.hint(), "{verb}");
+        assert_eq!(Some(403), sudo.http_status());
+        assert_eq!(EXIT_FORBIDDEN, sudo.exit_code());
+        assert!(!sudo.is_retryable());
+        assert!(
+            String::from_utf8_lossy(sudo.body().unwrap()).contains("sudo_url"),
+            "the body is kept for a caller that wants sudo_url"
+        );
+
+        let described = respond(
+            403,
+            &verb,
+            &[],
+            br#"{"error":"sudo_required","error_description":"Re-enter your password."}"#,
+        );
+        assert_eq!(ErrorCode::SudoRequired, described.code(), "{verb}");
+        assert!(
+            described.to_string().contains("Re-enter your password."),
+            "HEY's description is said: {described}"
+        );
+    }
+
+    for (status, body) in [
+        (403, &br#"{"error":"Forbidden"}"#[..]),
+        (403, b""),
+        (403, br#"{"message":"sudo_required"}"#),
+        (403, br#"["sudo_required"]"#),
+        (422, br#"{"error":"sudo_required"}"#),
+    ] {
+        let error = respond(status, &Method::GET, &[], body);
+        assert_ne!(
+            ErrorCode::SudoRequired,
+            error.code(),
+            "{status} {}",
+            String::from_utf8_lossy(body)
+        );
+    }
 }
 
 #[test]

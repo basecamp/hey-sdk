@@ -57,9 +57,8 @@ impl FormSuccess {
     /// templates: a `*` segment stands for any one non-empty segment, a `#` segment for a
     /// positive integer, and a `{hex}` segment for one or more lowercase hexadecimal digits. Only the path is compared: the origin is not, and neither is the
     /// query string, so a native app's notice parameters still match. A trailing slash is
-    /// ignored. A template holds only the SDK's own text and integer ids; a value the caller
-    /// supplied goes through [`FormSuccess::redirects_to_exactly`], so it is never read as a
-    /// wildcard.
+    /// ignored. A template holds only the SDK's own text and integer ids, never a value the
+    /// caller supplied, so nothing the caller passes is read as a wildcard.
     pub(crate) fn redirects_to(paths: &[&str]) -> FormSuccess {
         FormSuccess {
             document: false,
@@ -77,20 +76,6 @@ impl FormSuccess {
                         .collect()
                 })
                 .collect(),
-        }
-    }
-
-    /// The success of a write HEY answers with a 302 or 303 to the one path whose segments
-    /// are `segments`, each matched literally.
-    pub(crate) fn redirects_to_exactly(segments: &[&str]) -> FormSuccess {
-        FormSuccess {
-            document: false,
-            destinations: vec![
-                segments
-                    .iter()
-                    .map(|text| Segment::Literal((*text).to_string()))
-                    .collect(),
-            ],
         }
     }
 
@@ -322,9 +307,6 @@ mod tests {
         ] {
             assert_eq!(redirect(&posts, location), ok, "{location}");
         }
-        // `{hex}` from a caller's value is literal there.
-        let exact = FormSuccess::redirects_to_exactly(&["world", "posts", "{hex}"]);
-        assert!(!redirect(&exact, "/world/posts/a1b2c3d4"));
     }
 
     #[test]
@@ -334,24 +316,6 @@ mod tests {
         assert!(redirect(&want, "/topics/41"));
         assert!(!redirect(&want, "/topics/42"));
         assert!(!redirect(&want, "/topics/42/workflows"));
-    }
-
-    /// A caller's value is literal, whatever it holds.
-    #[test]
-    fn an_exact_segment_is_never_a_wildcard() {
-        for token in ["*", "#"] {
-            let exact = FormSuccess::redirects_to_exactly(&["world", "posts", token]);
-            assert!(!redirect(&exact, "/world/posts/a1b2c3d4"), "{token}");
-            let escaped =
-                percent_encoding::utf8_percent_encode(token, percent_encoding::NON_ALPHANUMERIC);
-            assert!(
-                redirect(&exact, &format!("/world/posts/{escaped}")),
-                "{token}"
-            );
-        }
-        let exact = FormSuccess::redirects_to_exactly(&["world", "posts", "a1b2c3d4"]);
-        assert!(redirect(&exact, "/world/posts/a1b2c3d4"));
-        assert!(!redirect(&exact, "/world/posts/ffffffff"));
     }
 
     #[test]

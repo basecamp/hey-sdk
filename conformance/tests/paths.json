@@ -5719,5 +5719,377 @@
     "tags": [
       "topics"
     ]
+  },
+  {
+    "name": "UpdateWorldPost uses /world/posts/{postToken} path",
+    "description": "Verifies that UpdateWorldPost sends PATCH to /world/posts/{postToken}",
+    "operation": "UpdateWorldPost",
+    "method": "PATCH",
+    "path": "/world/posts/a1b2c3d4",
+    "pathParams": {
+      "postToken": "a1b2c3d4"
+    },
+    "requestBody": {
+      "subject": "On writing less"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "post": {
+            "id": 42,
+            "token": "a1b2c3d4",
+            "summary": "Less",
+            "content": "<p>Less</p>",
+            "list_email_address": "david@example.com",
+            "pinned_at": null,
+            "subject": "On writing less",
+            "delivered": false,
+            "deliverable": true,
+            "url": "https://world.hey.com/david/less-a1b2c3d4",
+            "created_at": "2026-12-01T10:00:00Z",
+            "updated_at": "2026-12-11T10:00:00Z"
+          }
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/world/posts/a1b2c3d4"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "world"
+    ]
+  },
+  {
+    "name": "DeleteWorldPost uses /world/posts/{postToken} path",
+    "description": "Verifies that DeleteWorldPost sends DELETE to /world/posts/{postToken}",
+    "operation": "DeleteWorldPost",
+    "method": "DELETE",
+    "path": "/world/posts/a1b2c3d4",
+    "pathParams": {
+      "postToken": "a1b2c3d4"
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/world/posts/a1b2c3d4"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "DELETE"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "world"
+    ]
+  },
+  {
+    "name": "CreateWorldPostPin uses /world/posts/{postToken}/pins.json path",
+    "description": "Verifies that CreateWorldPostPin sends POST to /world/posts/{postToken}/pins.json",
+    "operation": "CreateWorldPostPin",
+    "method": "POST",
+    "path": "/world/posts/a1b2c3d4/pins.json",
+    "pathParams": {
+      "postToken": "a1b2c3d4"
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/world/posts/a1b2c3d4/pins.json"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "world"
+    ]
+  },
+  {
+    "name": "DeleteWorldPostPin uses /world/posts/{postToken}/pins.json path",
+    "description": "Verifies that DeleteWorldPostPin sends DELETE to /world/posts/{postToken}/pins.json",
+    "operation": "DeleteWorldPostPin",
+    "method": "DELETE",
+    "path": "/world/posts/a1b2c3d4/pins.json",
+    "pathParams": {
+      "postToken": "a1b2c3d4"
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/world/posts/a1b2c3d4/pins.json"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "DELETE"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "world"
+    ]
+  },
+  {
+    "name": "ListWorldLists reads every list with its counts",
+    "description": "Verifies that ListWorldLists reads every list with its counts",
+    "operation": "ListWorldLists",
+    "method": "GET",
+    "path": "/world/lists.json",
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "lists": [
+            {
+              "email_address": "david@example.com",
+              "url": "https://world.hey.com/david",
+              "posts_count": 2,
+              "subscribers_count": 3
+            }
+          ]
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "GET"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/world/lists.json"
+      },
+      {
+        "type": "responseBody",
+        "path": "lists.0.email_address",
+        "expected": "david@example.com"
+      },
+      {
+        "type": "responseBody",
+        "path": "lists.0.posts_count",
+        "expected": 2
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "world"
+    ]
+  },
+  {
+    "name": "GetWorldList reads the pinned posts and a page of the rest, and names the next page",
+    "description": "Verifies that GetWorldList reads the pinned posts and a page of the rest, and names the next page",
+    "operation": "GetWorldList",
+    "method": "GET",
+    "path": "/world/lists/{listId}",
+    "pathParams": {
+      "listId": "david@example.com"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "list": {
+            "email_address": "david@example.com",
+            "url": "https://world.hey.com/david",
+            "user_id": 7,
+            "subscribers_count": 3,
+            "bio": null
+          },
+          "pinned": [
+            {
+              "id": 41,
+              "token": "ffff",
+              "subject": "On writing",
+              "delivered": true,
+              "pinned_at": "2026-12-02T10:00:00Z",
+              "url": "https://world.hey.com/david/ffff",
+              "created_at": "2026-12-01T10:00:00Z"
+            }
+          ],
+          "posts": [
+            {
+              "id": 42,
+              "token": "a1b2c3d4",
+              "subject": "On writing",
+              "delivered": true,
+              "pinned_at": null,
+              "url": "https://world.hey.com/david/a1b2c3d4",
+              "created_at": "2026-12-01T10:00:00Z"
+            }
+          ]
+        },
+        "headers": {
+          "Link": "</world/lists/david@example.com?page=2>; rel=\"next\""
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "GET"
+      },
+      {
+        "type": "responseBody",
+        "path": "pinned.0.token",
+        "expected": "ffff"
+      },
+      {
+        "type": "responseBody",
+        "path": "posts.0.token",
+        "expected": "a1b2c3d4"
+      },
+      {
+        "type": "responseMeta",
+        "path": "nextPage",
+        "expected": "2"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "world"
+    ]
+  },
+  {
+    "name": "GetWorldPost reads a post by its token, a null subject included",
+    "description": "Verifies that GetWorldPost reads a post by its token, a null subject included",
+    "operation": "GetWorldPost",
+    "method": "GET",
+    "path": "/world/posts/{postToken}",
+    "pathParams": {
+      "postToken": "a1b2c3d4"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "post": {
+            "id": 42,
+            "token": "a1b2c3d4",
+            "subject": null,
+            "summary": "Less",
+            "content": "<p>Less</p>",
+            "list_email_address": "david@example.com",
+            "delivered": true,
+            "deliverable": true,
+            "pinned_at": null,
+            "url": "https://world.hey.com/david/less-a1b2c3d4",
+            "created_at": "2026-12-01T10:00:00Z",
+            "updated_at": "2026-12-11T10:00:00Z"
+          }
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "GET"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/world/posts/a1b2c3d4"
+      },
+      {
+        "type": "responseBody",
+        "path": "post.token",
+        "expected": "a1b2c3d4"
+      },
+      {
+        "type": "responseBody",
+        "path": "post.deliverable",
+        "expected": true
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "world"
+    ]
+  },
+  {
+    "name": "GetWorldPostEdit reads the subject and editor content",
+    "description": "Verifies that GetWorldPostEdit reads the subject and editor content",
+    "operation": "GetWorldPostEdit",
+    "method": "GET",
+    "path": "/world/posts/{postToken}/edit.json",
+    "pathParams": {
+      "postToken": "a1b2c3d4"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "post": {
+            "id": 42,
+            "token": "a1b2c3d4",
+            "subject": "On writing less",
+            "content": null,
+            "list_email_address": "david@example.com"
+          }
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "GET"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/world/posts/a1b2c3d4/edit.json"
+      },
+      {
+        "type": "responseBody",
+        "path": "post.subject",
+        "expected": "On writing less"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "world"
+    ]
   }
 ]

@@ -83,7 +83,10 @@ async fn sudo_is_asked_for_then_entered_with_the_password_once() {
 
     let sdk = client(&server);
     let error = sdk.accounts().get_billing(7).await.unwrap_err();
-    assert_eq!(error.code(), ErrorCode::Forbidden);
+    assert_eq!(error.code(), ErrorCode::SudoRequired);
+    assert_eq!(error.code().as_str(), "sudo_required");
+    assert_eq!(error.http_status(), Some(403));
+    assert!(!error.is_retryable());
 
     let password = CreateSudoSessionRequestContent {
         password: "secret123456".into(),

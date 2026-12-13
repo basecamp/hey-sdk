@@ -3,14 +3,14 @@
   "component": {
     "group": "com.basecamp",
     "module": "smithy-bare-arrays",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "attributes": {
       "org.gradle.status": "release"
     }
   },
   "createdBy": {
     "gradle": {
-      "version": "9.8.1"
+      "version": "9.9.2"
     }
   },
   "variants": [
@@ -25,13 +25,13 @@
       },
       "files": [
         {
-          "name": "smithy-bare-arrays-1.1.0.jar",
-          "url": "smithy-bare-arrays-1.1.0.jar",
-          "size": 11204,
-          "sha512": "91fd700150bd0706a2a6425bd26a7c0bdf5632ca252e8c26cf78163282d9f73957ae74664aa2a9342edf99a322b0efa3cd7dfe522075cb53e2b997fa0ec71b18",
-          "sha256": "10b64b9007ba00517af2cbbaddc2082570831b0b995ef9c73f0240d0f65adda7",
-          "sha1": "aeba5e2ab74d44bff0d627ba7af30c4a66787290",
-          "md5": "d0b9e6b1bed627c19a2ff51ac0211ac5"
+          "name": "smithy-bare-arrays-1.2.0.jar",
+          "url": "smithy-bare-arrays-1.2.0.jar",
+          "size": 11228,
+          "sha512": "38ea7713a2842bad1943fb2e0970ceb4548e1b0b20aff0fd653bf31d676dff90449d9f910588b4fbf5a683a4a5516d07d82ca58085f7217f6a457d5673941d24",
+          "sha256": "29e0d987930b906c45b48167ab96c3e91c0282237096914e9bfeef680816580f",
+          "sha1": "7dfa408938307bf92b2fc1af3705a151227911a8",
+          "md5": "c54c9dc92d0261dd24613ac985240e69"
         }
       ]
     },
@@ -55,13 +55,13 @@
       ],
       "files": [
         {
-          "name": "smithy-bare-arrays-1.1.0.jar",
-          "url": "smithy-bare-arrays-1.1.0.jar",
-          "size": 11204,
-          "sha512": "91fd700150bd0706a2a6425bd26a7c0bdf5632ca252e8c26cf78163282d9f73957ae74664aa2a9342edf99a322b0efa3cd7dfe522075cb53e2b997fa0ec71b18",
-          "sha256": "10b64b9007ba00517af2cbbaddc2082570831b0b995ef9c73f0240d0f65adda7",
-          "sha1": "aeba5e2ab74d44bff0d627ba7af30c4a66787290",
-          "md5": "d0b9e6b1bed627c19a2ff51ac0211ac5"
+          "name": "smithy-bare-arrays-1.2.0.jar",
+          "url": "smithy-bare-arrays-1.2.0.jar",
+          "size": 11228,
+          "sha512": "38ea7713a2842bad1943fb2e0970ceb4548e1b0b20aff0fd653bf31d676dff90449d9f910588b4fbf5a683a4a5516d07d82ca58085f7217f6a457d5673941d24",
+          "sha256": "29e0d987930b906c45b48167ab96c3e91c0282237096914e9bfeef680816580f",
+          "sha1": "7dfa408938307bf92b2fc1af3705a151227911a8",
+          "md5": "c54c9dc92d0261dd24613ac985240e69"
         }
       ]
     }

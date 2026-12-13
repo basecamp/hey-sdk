@@ -53,8 +53,8 @@ class AccountsTest {
             status(403, """{"error":"Forbidden"}"""),
         )
         val client = hey.client()
-        assertFailsWith<HeyException.SudoRequired> { client.accounts.getBilling(7) }
-        assertFailsWith<HeyException.SudoRequired> { client.accounts.createCancellation(7) }
+        assertEquals("sudo_required", assertFailsWith<HeyException.SudoRequired> { client.accounts.getBilling(7) }.code)
+        assertEquals("sudo_required", assertFailsWith<HeyException.SudoRequired> { client.accounts.createCancellation(7) }.code)
         val owner = assertFailsWith<HeyException.Forbidden> { client.accounts.getBilling(7) }
         assertEquals(false, owner is HeyException.SudoRequired, "the owner's refusal is not a want of sudo")
         assertEquals(3, hey.requests.size, "a refusal is never sent again")

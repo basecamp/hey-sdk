@@ -4,7 +4,7 @@ import com.basecamp.hey.generated.models.CreateMessageRequestContent
 import com.basecamp.hey.generated.models.MessagePayload
 import com.basecamp.hey.generated.*
 import kotlinx.coroutines.test.runTest
-import java.io.IOException
+import kotlinx.io.IOException
 import com.basecamp.hey.generated.Routes
 import kotlin.test.Test
 import kotlin.test.assertEquals

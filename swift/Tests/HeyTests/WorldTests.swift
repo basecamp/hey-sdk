@@ -61,28 +61,33 @@ final class WorldTests: XCTestCase {
         XCTAssertEqual(log.ended.last, "World.PublishWorldPost:api_error", "the hooks hear the failure the caller gets")
     }
 
-    func testAnEditLeavesOutWhatItWasNotGiven() async throws {
-        let hey = mockHey(status(302, nil, [("Location", "/world/posts/a1b2c3d4")]))
+    func testAnEditSendsJsonAndLeavesOutWhatItWasNotGiven() async throws {
+        let hey = mockHey(ok(worldPost))
         let log = OperationLog()
         try await hey.client(hooks: log).world.updatePost(token: "a1b2c3d4", subject: "On writing even less", content: "")
         XCTAssertEqual(hey.requests.count, 1)
         let request = hey.requests[0]
         XCTAssertEqual(request.method, "PATCH")
-        XCTAssertEqual(request.path, "/world/posts/a1b2c3d4")
-        XCTAssertEqual(fields(request.body), ["world_post[subject]=On writing even less"])
+        XCTAssertEqual(request.path, "/world/posts/a1b2c3d4.json")
+        XCTAssertEqual(request.body, #"{"world_post":{"subject":"On writing even less"}}"#)
         XCTAssertEqual(log.started, ["World.UpdateWorldPost:world_post:true:nil"])
     }
 
-    func testDeletingAPostNamesItByItsToken() async throws {
-        let hey = mockHey(status(303, nil, [("Location", "/world/lists/david@example.com")]))
-        let log = OperationLog()
-        try await hey.client(hooks: log).world.deletePost(token: "a1b2c3d4")
-        XCTAssertEqual(hey.requests.count, 1)
-        let request = hey.requests[0]
-        XCTAssertEqual(request.method, "DELETE")
-        XCTAssertEqual(request.path, "/world/posts/a1b2c3d4")
-        XCTAssertEqual(request.body, "")
-        XCTAssertEqual(log.started, ["World.DeleteWorldPost:world_post:true:nil"])
+    func testDeletingAndPinningAPostNameItByItsToken() async throws {
+        let hey = mockHey(status(204), status(204), status(204))
+        let world = try hey.client().world
+        try await world.pinPost(postToken: "a1b2c3d4")
+        try await world.unpinPost(postToken: "a1b2c3d4")
+        try await world.deletePost(token: "a1b2c3d4")
+        XCTAssertEqual(hey.requests.map { "\($0.method) \($0.path)" },
+                       ["POST /world/posts/a1b2c3d4/pins.json", "DELETE /world/posts/a1b2c3d4/pins.json", "DELETE /world/posts/a1b2c3d4.json"])
+    }
+
+    func testAPostIsReadWithItsContent() async throws {
+        let hey = mockHey(ok(worldPost))
+        let post = try await hey.client().world.getPost(postToken: "a1b2c3d4").post
+        XCTAssertEqual(post.token, "a1b2c3d4")
+        XCTAssertEqual(hey.requests[0].path, "/world/posts/a1b2c3d4.json")
     }
 
     func testSubscribersExportAsTheCsvHeyStreamed() async throws {
@@ -184,3 +189,5 @@ final class WorldTests: XCTestCase {
 private func fields(_ body: String) -> [String] {
     formPairs(body).map { "\($0.0)=\($0.1)" }
 }
+
+private let worldPost = #"{"post":{"id":42,"token":"a1b2c3d4","subject":"On writing even less","summary":"Less","content":"<p>Less</p>","list_email_address":"david@example.com","delivered":false,"deliverable":true,"pinned_at":null,"url":"https://world.hey.com/david/less-a1b2c3d4","created_at":"2026-12-01T10:00:00Z","updated_at":"2026-12-11T10:00:00Z"}}"#

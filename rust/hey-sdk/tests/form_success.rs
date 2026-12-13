@@ -100,33 +100,6 @@ fn form_writes() -> Vec<FormWrite> {
             refusals_only: false,
         },
         FormWrite {
-            name: "World.update_post",
-            call: call!(|c| c.world().update_post("a1b2c3d4", "Hello", "").await),
-            success_status: 303,
-            success: Some("/world/posts/a1b2c3d4"),
-            elsewhere: &["/world/posts/ffffffff"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "World.delete_post",
-            call: call!(|c| c.world().delete_post("a1b2c3d4").await),
-            success_status: 303,
-            success: Some("/world/lists/david"),
-            elsewhere: &["/world/lists", "/world/posts/a1b2c3d4"],
-            refusals_only: false,
-        },
-        FormWrite {
-            name: "World.delete_post from a native app",
-            call: call!(|c| c.world().delete_post("a1b2c3d4").await),
-            success_status: 303,
-            success: Some("/recede_historical_location"),
-            elsewhere: &[
-                "/recede_historical_location/1",
-                "/resume_historical_location",
-            ],
-            refusals_only: false,
-        },
-        FormWrite {
             name: "World.import_subscribers",
             call: call!(|c| c
                 .world()
@@ -600,7 +573,7 @@ fn form_conveniences_declare_their_success() {
             }
         }
     }
-    // The 14 form-sending functions there are today (the calendar's create and its two
+    // The 12 form-sending functions there are today (the calendar's create and its two
     // revisions share one); fewer means the scan stopped seeing some.
-    assert!(checked >= 14, "only {checked} form-sending functions found");
+    assert!(checked >= 12, "only {checked} form-sending functions found");
 }

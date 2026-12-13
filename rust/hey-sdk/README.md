@@ -334,7 +334,9 @@ belong to the identity and read the same through a scoped client.
 Every call answers `Result<_, hey_sdk::Error>`. The error carries a stable `ErrorCode`
 (`NotFound`, `Auth`, `Forbidden`, `RateLimit`, `Validation`, `Api`, `Usage`, ...), the HTTP
 status, whether it is worth retrying, HEY's `X-Request-Id`, and a hint when the server or the
-SDK had one. A 422 answers `field_errors()`: each reason HEY gave, in order, as a
+SDK had one. A 403 whose body is HEY's `{"error": "sudo_required"}` is `SudoRequired` rather
+than `Forbidden`: HEY wants the person's password again, so enter sudo with
+`identity().create_sudo_session` and make the call again. A 422 answers `field_errors()`: each reason HEY gave, in order, as a
 `FieldError` with the `message` and the `field` when HEY named one. It also keeps the body HEY
 answered the failure with, for the endpoints that describe a refusal there rather than in the
 status. A send HEY keeps as a draft (the account at its sending limit, nobody it could deliver

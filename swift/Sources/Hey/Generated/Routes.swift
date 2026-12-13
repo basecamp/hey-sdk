@@ -715,6 +715,28 @@ public enum Routes {
         noRedirect: true
     )
 
+    /// `POST /world/posts/{postToken}/pins.json`
+    public static let createWorldPostPin = Route(
+        id: "CreateWorldPostPin",
+        service: "World",
+        method: .post,
+        path: "/world/posts/{postToken}/pins.json",
+        pattern: "/world/posts/{postToken}/pins",
+        resource: "World",
+        resourceType: "world_post",
+        params: [
+            RouteParam(name: "postToken", role: .parent, kind: .string),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
+    )
+
     /// `DELETE /entries/drafts/all.json`
     public static let deleteAllDrafts = Route(
         id: "DeleteAllDrafts",
@@ -1274,6 +1296,50 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
+    /// `DELETE /world/posts/{postToken}`
+    public static let deleteWorldPost = Route(
+        id: "DeleteWorldPost",
+        service: "World",
+        method: .delete,
+        path: "/world/posts/{postToken}",
+        pattern: "/world/posts/{postToken}",
+        resource: "World",
+        resourceType: "world_post",
+        params: [
+            RouteParam(name: "postToken", role: .recording, kind: .string),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
+    )
+
+    /// `DELETE /world/posts/{postToken}/pins.json`
+    public static let deleteWorldPostPin = Route(
+        id: "DeleteWorldPostPin",
+        service: "World",
+        method: .delete,
+        path: "/world/posts/{postToken}/pins.json",
+        pattern: "/world/posts/{postToken}/pins",
+        resource: "World",
+        resourceType: "world_post",
+        params: [
+            RouteParam(name: "postToken", role: .parent, kind: .string),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
         noRedirect: true
     )
 
@@ -2331,6 +2397,69 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /world/lists/{listId}`
+    public static let getWorldList = Route(
+        id: "GetWorldList",
+        service: "World",
+        method: .get,
+        path: "/world/lists/{listId}",
+        pattern: "/world/lists/{listId}",
+        resource: "World",
+        resourceType: "world_list",
+        params: [
+            RouteParam(name: "listId", role: .recording, kind: .string),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .link,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /world/posts/{postToken}`
+    public static let getWorldPost = Route(
+        id: "GetWorldPost",
+        service: "World",
+        method: .get,
+        path: "/world/posts/{postToken}",
+        pattern: "/world/posts/{postToken}",
+        resource: "World",
+        resourceType: "world_post",
+        params: [
+            RouteParam(name: "postToken", role: .recording, kind: .string),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /world/posts/{postToken}/edit.json`
+    public static let getWorldPostEdit = Route(
+        id: "GetWorldPostEdit",
+        service: "World",
+        method: .get,
+        path: "/world/posts/{postToken}/edit.json",
+        pattern: "/world/posts/{postToken}/edit",
+        resource: "World",
+        resourceType: "world_post",
+        params: [
+            RouteParam(name: "postToken", role: .parent, kind: .string),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `DELETE /contacts/{contactId}`
     public static let hideContact = Route(
         id: "HideContact",
@@ -2870,6 +2999,25 @@ public enum Routes {
         pattern: "/workflows",
         resource: "Workflows",
         resourceType: "workflow",
+        params: [],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /world/lists.json`
+    public static let listWorldLists = Route(
+        id: "ListWorldLists",
+        service: "World",
+        method: .get,
+        path: "/world/lists.json",
+        pattern: "/world/lists",
+        resource: "World",
+        resourceType: "world_list",
         params: [],
         idempotent: true,
         readonly: true,
@@ -4225,6 +4373,28 @@ public enum Routes {
         noRedirect: true
     )
 
+    /// `PATCH /world/posts/{postToken}`
+    public static let updateWorldPost = Route(
+        id: "UpdateWorldPost",
+        service: "World",
+        method: .patch,
+        path: "/world/posts/{postToken}",
+        pattern: "/world/posts/{postToken}",
+        resource: "World",
+        resourceType: "world_post",
+        params: [
+            RouteParam(name: "postToken", role: .recording, kind: .string),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
+    )
+
     /// Every route, in operation id order.
     public static let all: [Route] = [
         addPostingsToBoxGroup,
@@ -4262,6 +4432,7 @@ public enum Routes {
         createWorkflow,
         createWorkflowStage,
         createWorkflowStaging,
+        createWorldPostPin,
         deleteAllDrafts,
         deleteBoxDesignation,
         deleteBoxGroup,
@@ -4288,6 +4459,8 @@ public enum Routes {
         deleteWorkflow,
         deleteWorkflowStage,
         deleteWorkflowStaging,
+        deleteWorldPost,
+        deleteWorldPostPin,
         disableNotificationBell,
         emptySpam,
         emptyTrash,
@@ -4340,6 +4513,9 @@ public enum Routes {
         getTrashTopics,
         getWorkflow,
         getWorkflowStage,
+        getWorldList,
+        getWorldPost,
+        getWorldPostEdit,
         hideContact,
         joinSpamCorps,
         leaveSpamCorps,
@@ -4368,6 +4544,7 @@ public enum Routes {
         listTimeTracks,
         listTopicWorkflows,
         listWorkflows,
+        listWorldLists,
         markBoxSeen,
         markEntrySpam,
         markPostingsSeen,
@@ -4433,5 +4610,6 @@ public enum Routes {
         updateUndoSend,
         updateWorkflow,
         updateWorkflowStage,
+        updateWorldPost,
     ]
 }

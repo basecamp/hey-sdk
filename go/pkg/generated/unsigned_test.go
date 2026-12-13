@@ -48,6 +48,7 @@ func TestOnlyTheTokenOperationsAreUnsignedOrFollowNoRedirect(t *testing.T) {
 		"CreateWorkflow",
 		"CreateWorkflowStage",
 		"CreateWorkflowStaging",
+		"CreateWorldPostPin",
 		"DeleteClip",
 		"DeleteCollection",
 		"DeleteMessage",
@@ -57,6 +58,8 @@ func TestOnlyTheTokenOperationsAreUnsignedOrFollowNoRedirect(t *testing.T) {
 		"DeleteWorkflow",
 		"DeleteWorkflowStage",
 		"DeleteWorkflowStaging",
+		"DeleteWorldPost",
+		"DeleteWorldPostPin",
 		"MarkEntrySpam",
 		"MoveWorkflowStage",
 		"MoveWorkflowStaging",
@@ -69,6 +72,7 @@ func TestOnlyTheTokenOperationsAreUnsignedOrFollowNoRedirect(t *testing.T) {
 		"UpdateSnippet",
 		"UpdateWorkflow",
 		"UpdateWorkflowStage",
+		"UpdateWorldPost",
 	}
 	if !slices.Equal(unsigned, wantUnsigned) || !slices.Equal(noRedirect, wantNoRedirect) {
 		t.Errorf("unsigned %v, no-redirect %v; want %v and %v", unsigned, noRedirect, wantUnsigned, wantNoRedirect)

@@ -17,6 +17,8 @@ public struct ErrorDetail: Sendable {
     public var cause: (any Error)?
     /// The draft HEY kept a send as instead of sending it. See ``HeyError/keptDraftId``.
     public var keptDraftId: Int?
+    /// The 403 was HEY's `{"error": "sudo_required"}`. See ``HeyError/isSudoRequired``.
+    public var sudoRequired: Bool = false
 
     public init(hint: String? = nil, requestId: String? = nil, body: Data? = nil, responseTooLarge: Bool = false, cause: (any Error)? = nil) {
         self.hint = hint
@@ -69,7 +71,8 @@ public struct FieldError: Sendable, Equatable, CustomStringConvertible {
 public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
     /// HEY refused the credentials (401).
     case auth(message: String, detail: ErrorDetail)
-    /// HEY refused access (403).
+    /// HEY refused access (403). Its `code` is `forbidden`, or `sudo_required` when HEY only
+    /// wants the person's password again (``isSudoRequired``).
     case forbidden(message: String, detail: ErrorDetail)
     /// There is no such record (404).
     case notFound(message: String, detail: ErrorDetail)
@@ -91,6 +94,7 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
 
     public static let codeAuth = "auth_required"
     public static let codeForbidden = "forbidden"
+    public static let codeSudoRequired = "sudo_required"
     public static let codeNotFound = "not_found"
     public static let codeRateLimit = "rate_limit"
     public static let codeNetwork = "network"
@@ -113,7 +117,7 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
     public var code: String {
         switch self {
         case .auth: return Self.codeAuth
-        case .forbidden: return Self.codeForbidden
+        case let .forbidden(_, detail): return detail.sudoRequired ? Self.codeSudoRequired : Self.codeForbidden
         case .notFound: return Self.codeNotFound
         case .rateLimit: return Self.codeRateLimit
         case .network: return Self.codeNetwork
@@ -179,6 +183,16 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
 
     public var requestId: String? { detail?.requestId }
 
+    /// HEY wants the person's password again before this: a 403 whose body is
+    /// `{"error": "sudo_required"}`. Enter sudo with `identity.createSudoSession` and make the
+    /// call again. It is still a ``forbidden(message:detail:)``, so a `switch` that treats every
+    /// refusal alike still does, but its ``code`` is `sudo_required`, as in every HEY SDK, since
+    /// the remedy differs. False for any other error.
+    public var isSudoRequired: Bool {
+        guard case let .forbidden(_, detail) = self else { return false }
+        return detail.sudoRequired
+    }
+
     /// The draft HEY kept a send as instead of sending it: a new message
     /// (`MessagesService.send`), a reply (`EntriesService.reply`) or a draft sent
     /// (`MessagesService.sendDraft`) that HEY answered with a 302 or 303 to that draft's editor,
@@ -218,7 +232,7 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
         case codeUsage: return 1
         case codeNotFound: return 2
         case codeAuth: return 3
-        case codeForbidden: return 4
+        case codeForbidden, codeSudoRequired: return 4
         case codeRateLimit: return 5
         case codeNetwork: return 6
         case codeAPI: return 7
@@ -269,6 +283,11 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
         case 401:
             return .auth(message: "authentication required", detail: detail)
         case 403:
+            if asksForSudo(body) {
+                var sudo = detail
+                sudo.sudoRequired = true
+                return .forbidden(message: "sudo required", detail: sudo)
+            }
             if method == .get { return .forbidden(message: "access denied", detail: detail) }
             var scoped = detail
             scoped.hint = serverMessage ?? "Re-authenticate with full scope"
@@ -319,8 +338,10 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
 
     /// The entries of a body's `errors` list: a message, or an object naming the field and the
     /// message. An entry that is neither is skipped, so one malformed entry costs the caller
-    /// none of the rest; an `errors` member that is not a list has no entries.
+    /// none of the rest. Errors given as a map of field to its messages, as Rails renders a
+    /// record's, are read field by field in name order; any other `errors` member has no entries.
     private static func listedReasons(_ object: [String: Any]) -> [FieldError] {
+        if let byField = object["errors"] as? [String: Any] { return reasonsByField(byField) }
         guard let errors = object["errors"] as? [Any] else { return [] }
         return errors.compactMap { entry in
             if let message = nonBlank(entry) { return FieldError(field: nil, message: message) }
@@ -329,8 +350,28 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
         }
     }
 
+    private static func reasonsByField(_ byField: [String: Any]) -> [FieldError] {
+        var reasons: [FieldError] = []
+        for field in byField.keys.sorted() {
+            guard let messages = byField[field] as? [Any] else { return [] }
+            for message in messages {
+                guard let text = message as? String else { return [] }
+                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    reasons.append(FieldError(field: field, message: text))
+                }
+            }
+        }
+        return reasons
+    }
+
     private static func singleMessage(_ object: [String: Any]) -> String? {
         nonBlank(object["error"]) ?? nonBlank(object["message"])
+    }
+
+    /// Whether a 403's body is HEY's `{"error": "sudo_required"}`: the session is out of sudo,
+    /// rather than the person not being allowed. Only a JSON object's `error` member names it.
+    static func asksForSudo(_ body: Data) -> Bool {
+        (jsonObject(body)?["error"] as? String) == "sudo_required"
     }
 
     /// A JSON body's RFC 6749 `error_description`, when it has a non-blank one.

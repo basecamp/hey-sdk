@@ -3,9 +3,11 @@
 mod support;
 
 use hey_sdk::ErrorCode;
+use hey_sdk::models::{UpdateWorldPostRequestContent, WorldPostParams};
 use hey_sdk::services::WORLD_ADDRESS;
+use hey_sdk::services::world::GetWorldListParams;
 use serde_json::json;
-use wiremock::matchers::{method, path};
+use wiremock::matchers::{body_json, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use support::client;
@@ -57,46 +59,82 @@ async fn a_message_that_did_not_become_a_post_says_where_it_landed() {
     );
 }
 
+const POST: &str = r#"{"post":{"id":42,"token":"a1b2c3d4","subject":"On writing less, revisited","summary":"Less","content":"<p>Less</p>","list_email_address":"david@example.com","delivered":false,"deliverable":true,"pinned_at":null,"url":"https://world.hey.com/david/on-writing-less-a1b2c3d4","created_at":"2026-12-01T10:00:00Z","updated_at":"2026-12-11T10:00:00Z"}}"#;
+
 #[tokio::test]
-async fn an_edit_leaves_out_what_it_was_not_given() {
+async fn an_edit_sends_json_and_reads_the_saved_post() {
     let server = MockServer::start().await;
     Mock::given(method("PATCH"))
-        .and(path("/world/posts/a1b2c3d4"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/world/posts/a1b2c3d4"))
+        .and(path("/world/posts/a1b2c3d4.json"))
+        .and(body_json(
+            json!({"world_post": {"subject": "On writing less, revisited"}}),
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(POST, "application/json"))
+        .expect(1)
         .mount(&server)
         .await;
 
-    client(&server)
+    let body = UpdateWorldPostRequestContent {
+        world_post: WorldPostParams {
+            subject: Some("On writing less, revisited".into()),
+            content: None,
+        },
+    };
+    let saved = client(&server)
         .world()
-        .update_post("a1b2c3d4", "On writing less, revisited", "")
+        .update_post("a1b2c3d4", &body)
         .await
         .unwrap();
-
     assert_eq!(
-        sent_form(&server).await,
-        ["world_post[subject]=On writing less, revisited"]
+        saved.post.subject.as_deref(),
+        Some("On writing less, revisited")
     );
 }
 
 #[tokio::test]
-async fn deleting_a_post_names_it_by_its_token() {
+async fn deleting_and_pinning_a_post_name_it_by_its_token() {
     let server = MockServer::start().await;
-    Mock::given(method("DELETE"))
-        .and(path("/world/posts/a1b2c3d4"))
-        .respond_with(
-            ResponseTemplate::new(303).insert_header("Location", "/world/lists/david@example.com"),
-        )
+    for (verb, at) in [
+        ("DELETE", "/world/posts/a1b2c3d4.json"),
+        ("POST", "/world/posts/a1b2c3d4/pins.json"),
+        ("DELETE", "/world/posts/a1b2c3d4/pins.json"),
+    ] {
+        Mock::given(method(verb))
+            .and(path(at))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+
+    let world = client(&server);
+    let world = world.world();
+    world.pin_post("a1b2c3d4").await.unwrap();
+    world.unpin_post("a1b2c3d4").await.unwrap();
+    world.delete_post("a1b2c3d4").await.unwrap();
+}
+
+#[tokio::test]
+async fn a_list_reads_its_pinned_posts_and_a_page_of_the_rest() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/world/lists/david%40example.com"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            r#"{"list":{"email_address":"david@example.com","name":"David","url":"https://world.hey.com/david","bio":null,"user_id":7,"subscribers_count":3},"pinned":[{"id":41,"token":"ffff","delivered":true,"pinned_at":"2026-12-02T10:00:00Z","url":"https://world.hey.com/david/p-ffff","created_at":"2026-11-01T10:00:00Z"}],"posts":[{"id":42,"token":"a1b2c3d4","delivered":false,"pinned_at":null,"url":"https://world.hey.com/david/p-a1b2c3d4","created_at":"2026-12-01T10:00:00Z"}]}"#,
+            "application/json",
+        ))
+        .expect(1)
         .mount(&server)
         .await;
 
-    client(&server)
+    let page = client(&server)
         .world()
-        .delete_post("a1b2c3d4")
+        .get_list("david@example.com", &GetWorldListParams::default())
         .await
         .unwrap();
-
-    let requests = server.received_requests().await.unwrap();
-    assert!(requests[0].body.is_empty());
+    assert_eq!(page.pinned[0].token, "ffff");
+    assert_eq!(page.posts[0].token, "a1b2c3d4");
+    assert_eq!(page.list.subscribers_count, 3);
 }
 
 #[tokio::test]

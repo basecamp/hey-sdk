@@ -1,6 +1,10 @@
 package com.basecamp.hey
 
 import com.basecamp.hey.generated.*
+import com.basecamp.hey.generated.world
+import com.basecamp.hey.services.CalendarChangesCursor
+import com.basecamp.hey.services.DraftContent
+import com.basecamp.hey.services.PostingChangesCursor
 import com.basecamp.hey.services.UpdateCalendarEventParams
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
@@ -8,13 +12,6 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runTest
-import com.basecamp.hey.services.DraftContent
-import com.basecamp.hey.services.world
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -26,8 +23,11 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
-import com.basecamp.hey.services.CalendarChangesCursor
-import com.basecamp.hey.services.PostingChangesCursor
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 
 class HooksTest {
     private class Recording(val log: MutableList<String>, val name: String) : HeyHooks {

@@ -89,6 +89,12 @@ pub enum ErrorCode {
     CircuitOpen,
     /// The scope already has as many calls in flight as its bulkhead allows.
     BulkheadFull,
+    // Last, so no variant before it changes its discriminant.
+    /// HEY wants the person's password again before this: a 403 whose body is
+    /// `{"error": "sudo_required"}`. Enter sudo with `identity().create_sudo_session` and make
+    /// the call again. Every other 403 is [`ErrorCode::Forbidden`]; both leave with
+    /// [`EXIT_FORBIDDEN`].
+    SudoRequired,
 }
 
 impl ErrorCode {
@@ -99,6 +105,7 @@ impl ErrorCode {
             ErrorCode::NotFound => "not_found",
             ErrorCode::Auth => "auth_required",
             ErrorCode::Forbidden => "forbidden",
+            ErrorCode::SudoRequired => "sudo_required",
             ErrorCode::RateLimit => "rate_limit",
             ErrorCode::Network => "network",
             ErrorCode::Api => "api_error",
@@ -119,7 +126,7 @@ impl ErrorCode {
             ErrorCode::Usage => EXIT_USAGE,
             ErrorCode::NotFound => EXIT_NOT_FOUND,
             ErrorCode::Auth => EXIT_AUTH,
-            ErrorCode::Forbidden => EXIT_FORBIDDEN,
+            ErrorCode::Forbidden | ErrorCode::SudoRequired => EXIT_FORBIDDEN,
             ErrorCode::RateLimit => EXIT_RATE_LIMIT,
             ErrorCode::Network => EXIT_NETWORK,
             ErrorCode::Validation | ErrorCode::Conflict => EXIT_VALIDATION,
@@ -359,6 +366,9 @@ impl Error {
     ) -> Error {
         let error = match status.as_u16() {
             401 => Error::auth("authentication required"),
+            403 if asks_for_sudo(body) => {
+                Error::new(ErrorCode::SudoRequired, "sudo required").with_status(403)
+            }
             403 if method != Method::GET => Error::forbidden_scope(),
             403 => Error::forbidden("access denied"),
             404 => Error::new(ErrorCode::NotFound, "resource not found").with_status(404),
@@ -692,6 +702,20 @@ fn seconds_until(until: jiff::Timestamp, now: jiff::Timestamp) -> Option<u64> {
     u64::try_from(if started { whole + 1 } else { whole }).ok()
 }
 
+/// Whether a 403's body is HEY's `{"error": "sudo_required"}`: the session is out of sudo,
+/// rather than the person not being allowed. Only a JSON object's `error` member names it.
+fn asks_for_sudo(body: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(body)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("error")
+                .and_then(serde_json::Value::as_str)
+                .map(|error| error == "sudo_required")
+        })
+        .unwrap_or(false)
+}
+
 /// What a refusal in RFC 6749's shape (§5.2), as HEY's token endpoint sends it, says: its
 /// `error_description`, with the `error` code after it when there is one. A body with no
 /// description, or an empty one, is not read this way, and reads as HEY's other refusals do.
@@ -767,8 +791,38 @@ fn reasons(body: &[u8]) -> Vec<FieldError> {
 
 /// The entries of a body's `errors` list: a message, or an object naming the field and the
 /// message. An entry that is neither is skipped, so one malformed entry costs the caller none
-/// of the rest; an `errors` member that is not a list has no entries.
+/// of the rest. Errors given as a map of field to its messages, as Rails renders a record's,
+/// are read field by field in name order; any other `errors` member has no entries.
+fn reasons_by_field(by_field: &serde_json::Map<String, serde_json::Value>) -> Vec<FieldError> {
+    let Some(messages) = by_field
+        .iter()
+        .map(|(field, messages)| {
+            let messages = messages.as_array()?;
+            messages
+                .iter()
+                .map(|message| Some((field.clone(), message.as_str()?.to_string())))
+                .collect::<Option<Vec<_>>>()
+        })
+        .collect::<Option<Vec<_>>>()
+    else {
+        return Vec::new();
+    };
+    let mut reasons: Vec<(String, String)> = messages.into_iter().flatten().collect();
+    reasons.sort_by(|a, b| a.0.cmp(&b.0));
+    reasons
+        .into_iter()
+        .filter(|(_, message)| !message.trim().is_empty())
+        .map(|(field, message)| FieldError {
+            field: Some(field),
+            message,
+        })
+        .collect()
+}
+
 fn listed_reasons(value: &serde_json::Value) -> Vec<FieldError> {
+    if let Some(by_field) = value.get("errors").and_then(serde_json::Value::as_object) {
+        return reasons_by_field(by_field);
+    }
     let Some(entries) = value.get("errors").and_then(serde_json::Value::as_array) else {
         return Vec::new();
     };

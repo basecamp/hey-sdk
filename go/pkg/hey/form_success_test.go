@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -50,9 +49,6 @@ func formWrites() []formWrite {
 		{"TimeTracks.CreateCategory", func(c *Client) error { return c.TimeTracks().CreateCategory(ctx, "Deep work") }, 303, "/calendar/time_tracks/categories", nil, false},
 		{"TimeTracks.UpdateCategory", func(c *Client) error { return c.TimeTracks().UpdateCategory(ctx, 31, "Deep work") }, 303, "/calendar/time_tracks/categories/31", []string{"/calendar/time_tracks/categories/32", "/calendar/time_tracks/categories"}, false},
 		{"TimeTracks.DeleteCategory", func(c *Client) error { return c.TimeTracks().DeleteCategory(ctx, 31) }, 303, "/calendar/time_tracks/categories", nil, false},
-		{"World.Update", func(c *Client) error { return c.World().Update(ctx, "a1b2c3d4", "Hello", "") }, 303, "/world/posts/a1b2c3d4", []string{"/world/posts/ffffffff"}, false},
-		{"World.Delete", func(c *Client) error { return c.World().Delete(ctx, "a1b2c3d4") }, 303, "/world/lists/david", []string{"/world/lists", "/world/posts/a1b2c3d4"}, false},
-		{"World.Delete from a native app", func(c *Client) error { return c.World().Delete(ctx, "a1b2c3d4") }, 303, "/recede_historical_location", []string{"/recede_historical_location/1"}, false},
 		{"World.ImportSubscribers", func(c *Client) error {
 			return c.World().ImportSubscribers(ctx, "david@example.com", "subscribers.csv", []byte("email_address\n"))
 		}, 303, "/world/lists/david@example.com/imports/12", []string{"/world/lists/david@example.com/imports/new"}, false},
@@ -225,16 +221,6 @@ func TestFormSuccess_ComparesThePathOnly(t *testing.T) {
 	for _, location := range []string{"", "/workflows/88010", "/workflows/8801/edit", "/workflows", "workflows", "::"} {
 		if want.matches(&FormResponse{StatusCode: http.StatusSeeOther, Location: location}) {
 			t.Errorf("expected %q not to match", location)
-		}
-	}
-	// A caller's value is literal, whatever it holds.
-	for _, token := range []string{"*", "#"} {
-		exact := redirectsToExactly("world", "posts", token)
-		if exact.matches(&FormResponse{StatusCode: http.StatusSeeOther, Location: "/world/posts/a1b2c3d4"}) {
-			t.Errorf("expected a token of %q to match only itself", token)
-		}
-		if !exact.matches(&FormResponse{StatusCode: http.StatusSeeOther, Location: "/world/posts/" + url.PathEscape(token)}) {
-			t.Errorf("expected a token of %q to match itself", token)
 		}
 	}
 	imports := redirectsTo("/world/lists/*/imports/#")

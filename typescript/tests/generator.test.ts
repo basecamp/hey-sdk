@@ -263,6 +263,7 @@ it("reads x-hey-unsigned and x-hey-no-redirect into route metadata, not the oper
     "CreateWorkflow",
     "CreateWorkflowStage",
     "CreateWorkflowStaging",
+    "CreateWorldPostPin",
     "DeleteClip",
     "DeleteCollection",
     "DeleteMessage",
@@ -272,6 +273,8 @@ it("reads x-hey-unsigned and x-hey-no-redirect into route metadata, not the oper
     "DeleteWorkflow",
     "DeleteWorkflowStage",
     "DeleteWorkflowStaging",
+    "DeleteWorldPost",
+    "DeleteWorldPostPin",
     "MarkEntrySpam",
     "MoveWorkflowStage",
     "MoveWorkflowStaging",
@@ -283,6 +286,7 @@ it("reads x-hey-unsigned and x-hey-no-redirect into route metadata, not the oper
     "UpdateSnippet",
     "UpdateWorkflow",
     "UpdateWorkflowStage",
+    "UpdateWorldPost",
   ];
   for (const id of writesReadByTheirRedirect) {
     expect(generated[id]!.unsigned, id).toBeUndefined();

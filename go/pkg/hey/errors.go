@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -105,8 +107,8 @@ type FieldError struct {
 }
 
 // FieldErrors returns each reason HEY gave for a 422, in the order it gave them: the
-// entries of the body's errors list, or the body's single error or message when the list
-// is absent or gives no usable reason (so {"errors":[],"message":"Invalid"} gives one).
+// entries of the body's errors list, or of its map of field to messages (field by field in
+// name order), or the body's single error or message when neither gives a usable reason (so {"errors":[],"message":"Invalid"} gives one).
 // Message joins the same reasons for display. It is nil for any other error,
 // and for a 422 that carried no reason.
 func (e *Error) FieldErrors() []FieldError {
@@ -326,7 +328,8 @@ func validationFromBody(body []byte) *Error {
 	if json.Unmarshal(body, &parsed) != nil {
 		return validationError(nil)
 	}
-	// An errors member that is not a list reads as no list, leaving error and message.
+	// An errors member that is neither a list nor a map of field to messages reads as no
+	// list, leaving error and message.
 	var entries []json.RawMessage
 	_ = json.Unmarshal(parsed.Errors, &entries)
 	var reasons []FieldError
@@ -334,6 +337,9 @@ func validationFromBody(body []byte) *Error {
 		if reason, ok := fieldErrorFrom(entry); ok {
 			reasons = append(reasons, reason)
 		}
+	}
+	if len(entries) == 0 {
+		reasons = fieldErrorsByField(parsed.Errors)
 	}
 	if len(reasons) == 0 {
 		for _, single := range []json.RawMessage{parsed.Error, parsed.Message} {
@@ -351,6 +357,24 @@ func validationFromBody(body []byte) *Error {
 
 // fieldErrorFrom reads one entry of a 422's errors list: a message, or an object naming
 // the field and the message.
+// fieldErrorsByField reads errors given as a map of field to its messages, as Rails renders
+// a record's errors, field by field in name order.
+func fieldErrorsByField(raw json.RawMessage) []FieldError {
+	var byField map[string][]string
+	if json.Unmarshal(raw, &byField) != nil {
+		return nil
+	}
+	var reasons []FieldError
+	for _, field := range slices.Sorted(maps.Keys(byField)) {
+		for _, message := range byField[field] {
+			if strings.TrimSpace(message) != "" {
+				reasons = append(reasons, FieldError{Field: field, Message: message})
+			}
+		}
+	}
+	return reasons
+}
+
 func fieldErrorFrom(entry json.RawMessage) (FieldError, bool) {
 	var message string
 	if json.Unmarshal(entry, &message) == nil {

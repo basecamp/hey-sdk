@@ -3,6 +3,12 @@ export type ErrorCode =
   | "not_found"
   | "auth_required"
   | "forbidden"
+  /**
+   * A 403 whose body is HEY's `{"error": "sudo_required"}`: HEY wants the person's password
+   * again. Enter sudo with `createSudoSession` and make the call again. Every other 403 is
+   * `forbidden`.
+   */
+  | "sudo_required"
   | "rate_limit"
   | "network"
   | "api_error"
@@ -70,7 +76,20 @@ function fieldError(entry: unknown): FieldError | undefined {
   return field === undefined ? { message: e.message } : { field, message: e.message };
 }
 /**
- * The reasons a failure body gives: the `errors` list, or RFC 6749's `error` with its
+ * Errors given as a map of field to its messages, as Rails renders a record's, field by field
+ * in name order. A map holding anything else gives no reasons.
+ */
+function reasonsByField(byField: Record<string, unknown>): FieldError[] {
+  const reasons: FieldError[] = [];
+  for (const field of Object.keys(byField).sort()) {
+    const messages = byField[field];
+    if (!Array.isArray(messages) || !messages.every((m) => typeof m === "string")) return [];
+    for (const message of messages) if (text(message)) reasons.push({ field, message });
+  }
+  return reasons;
+}
+/**
+ * The reasons a failure body gives: the `errors` list or map, or RFC 6749's `error` with its
  * `error_description`, or its single `error` or `message`.
  */
 function reasonsIn(body: unknown): FieldError[] {
@@ -79,6 +98,9 @@ function reasonsIn(body: unknown): FieldError[] {
   if (Array.isArray(b.errors)) {
     const listed = b.errors.flatMap((entry) => fieldError(entry) ?? []);
     if (listed.length > 0) return listed;
+  } else if (b.errors && typeof b.errors === "object") {
+    const byField = reasonsByField(b.errors as Record<string, unknown>);
+    if (byField.length > 0) return byField;
   }
   // The description is the sentence for a person ("install_id doesn't identify this
   // install. Upgrade your client."); the code alone would leave them nothing to act on.
@@ -118,23 +140,38 @@ export function responseError(
   const reasons = reasonsIn(body);
   const message =
     reasons.map(reasonText).join("; ") || `HEY returned HTTP ${status}`;
+  const sudo = status === 403 && asksForSudo(body);
   return new HeyError(
-    codes[status] ?? "api_error",
+    sudo ? "sudo_required" : (codes[status] ?? "api_error"),
     message.slice(0, 500),
     status,
     status === 429 || status >= 500,
     response.headers.get("X-Request-Id") ?? "",
     status === 401
       ? "Re-authenticate with HEY"
-      : status === 403
-        ? "Re-authenticate with full scope"
-        : "",
+      : sudo
+        ? "Enter sudo with createSudoSession, then try again"
+        : status === 403
+          ? "Re-authenticate with full scope"
+          : "",
     undefined,
     status === 422 ? reasons : [],
     oauth && body && typeof body === "object"
       ? [(body as Record<string, unknown>).error].find(text)
       : undefined,
     status === 302 || status === 303 ? sameOriginLocation(response, requested) : undefined,
+  );
+}
+/**
+ * Whether a 403's body is HEY's `{"error": "sudo_required"}`: the session is out of sudo,
+ * rather than the person not being allowed. Only a JSON object's `error` member names it.
+ */
+function asksForSudo(body: unknown): boolean {
+  return (
+    !!body &&
+    typeof body === "object" &&
+    !Array.isArray(body) &&
+    (body as Record<string, unknown>).error === "sudo_required"
   );
 }
 /**

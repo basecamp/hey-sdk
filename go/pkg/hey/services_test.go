@@ -4746,23 +4746,95 @@ func TestWorldService_PublishWhenTheMessageDidNotBecomeAPost(t *testing.T) {
 	}
 }
 
-func TestWorldService_UpdateAndDelete(t *testing.T) {
-	updater := newFormTestClient(t, "PATCH", "/world/posts/%s", func(t *testing.T, values url.Values) {
+const worldPostJSON = `{"post":{"id":42,"token":"a1b2c3d4","subject":"On writing less, revisited","summary":"Less","content":"<p>Less</p>","list_email_address":"david@example.com","delivered":false,"deliverable":true,"pinned_at":null,"url":"https://world.hey.com/david/less-a1b2c3d4","created_at":"2026-12-01T10:00:00Z","updated_at":"2026-12-11T10:00:00Z"}}`
+
+func TestWorldService_UpdateDeleteAndPin(t *testing.T) {
+	updater := newRequestTestClient(t, "PATCH", "/world/posts/%s.json", func(t *testing.T, r *http.Request) {
 		t.Helper()
-		if values.Get("world_post[subject]") != "On writing less, revisited" {
-			t.Errorf("expected the new subject, got %q", values.Get("world_post[subject]"))
+		post, _ := requestBody(t, r)["world_post"].(map[string]any)
+		if post["subject"] != "On writing less, revisited" {
+			t.Errorf("expected the new subject, got %v", post["subject"])
 		}
-		if values.Has("world_post[content]") {
+		if _, sent := post["content"]; sent {
 			t.Error("expected content to be left out when unset")
 		}
-	}, "/world/posts/a1b2c3d4")
+	}, 200, worldPostJSON)
 	if err := updater.World().Update(context.Background(), "a1b2c3d4", "On writing less, revisited", ""); err != nil {
 		t.Fatalf("unexpected error updating: %v", err)
 	}
 
-	deleter := newFormTestClient(t, "DELETE", "/world/posts/%s", nil, "/world/lists/david@example.com")
+	deleter := newRequestTestClient(t, "DELETE", "/world/posts/%s.json", nil, 204, "")
 	if err := deleter.World().Delete(context.Background(), "a1b2c3d4"); err != nil {
 		t.Fatalf("unexpected error deleting: %v", err)
+	}
+	pinner := newRequestTestClient(t, "POST", "/world/posts/%s/pins.json", nil, 204, "")
+	if err := pinner.World().PinPost(context.Background(), "a1b2c3d4"); err != nil {
+		t.Fatalf("unexpected error pinning: %v", err)
+	}
+	unpinner := newRequestTestClient(t, "DELETE", "/world/posts/%s/pins.json", nil, 204, "")
+	if err := unpinner.World().UnpinPost(context.Background(), "a1b2c3d4"); err != nil {
+		t.Fatalf("unexpected error unpinning: %v", err)
+	}
+}
+
+func TestWorldService_ARefusedEditKeepsItsReasonsByField(t *testing.T) {
+	refusal := `{"errors":{"subject":["is too long (maximum is 255 characters)"]}}`
+	client := newRequestTestClient(t, "PATCH", "/world/posts/%s.json", nil, http.StatusUnprocessableEntity, refusal)
+
+	err := client.World().Update(context.Background(), "a1b2c3d4", strings.Repeat("a", 256), "")
+	var refused *Error
+	if !errors.As(err, &refused) {
+		t.Fatalf("expected a refused edit to be an API error, got %v", err)
+	}
+	if got := refused.FieldErrors(); len(got) != 1 || got[0] != (FieldError{Field: "subject", Message: "is too long (maximum is 255 characters)"}) {
+		t.Fatalf("FieldErrors = %+v, want the subject's reason", got)
+	}
+	resp, err := client.genClient().UpdateWorldPostWithResponse(context.Background(), "a1b2c3d4",
+		generated.UpdateWorldPostJSONRequestBody{WorldPost: generated.WorldPostParams{Subject: strings.Repeat("a", 256)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.JSON422 == nil || len(resp.JSON422.Errors["subject"]) != 1 || resp.JSON422.Errors["subject"][0] != "is too long (maximum is 255 characters)" {
+		t.Fatalf("JSON422 = %+v, want the subject's reason", resp.JSON422)
+	}
+}
+
+func TestWorldService_ReadsListsPostsAndPages(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/world/lists.json":
+			_, _ = io.WriteString(w, `{"lists":[{"email_address":"david@example.com","url":"https://world.hey.com/david","posts_count":2,"subscribers_count":3}]}`)
+		case "/world/lists/david@example.com":
+			if r.URL.Query().Get("page") == "" {
+				w.Header().Set("Link", `<https://app.hey.com/world/lists/david@example.com?page=2>; rel="next"`)
+			}
+			_, _ = io.WriteString(w, `{"list":{"email_address":"david@example.com","url":"https://world.hey.com/david","user_id":7,"subscribers_count":3},"pinned":[{"id":41,"token":"ffff","delivered":true,"pinned_at":"2026-12-02T10:00:00Z","url":"u","created_at":"2026-11-01T10:00:00Z"}],"posts":[{"id":42,"token":"a1b2c3d4","delivered":false,"url":"u","created_at":"2026-12-01T10:00:00Z"}]}`)
+		case "/world/posts/a1b2c3d4.json":
+			_, _ = io.WriteString(w, worldPostJSON)
+		case "/world/posts/a1b2c3d4/edit.json":
+			_, _ = io.WriteString(w, `{"post":{"id":42,"token":"a1b2c3d4","subject":"On writing less","content":"<div>Less</div>","list_email_address":"david@example.com"}}`)
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+	})
+	ctx := context.Background()
+
+	lists, err := client.World().Lists(ctx)
+	if err != nil || len(lists) != 1 || lists[0].EmailAddress != "david@example.com" {
+		t.Fatalf("lists = %+v, %v", lists, err)
+	}
+	page, err := client.World().List(ctx, "david@example.com", "")
+	if err != nil || page.NextPage != "2" || page.Pinned[0].Token != "ffff" || page.Posts[0].Token != "a1b2c3d4" {
+		t.Fatalf("page = %+v, %v", page, err)
+	}
+	post, err := client.World().Post(ctx, "a1b2c3d4")
+	if err != nil || post.Token != "a1b2c3d4" || !post.Deliverable {
+		t.Fatalf("post = %+v, %v", post, err)
+	}
+	editable, err := client.World().PostForEditing(ctx, "a1b2c3d4")
+	if err != nil || editable.Content == nil || *editable.Content != "<div>Less</div>" {
+		t.Fatalf("editable = %+v, %v", editable, err)
 	}
 }
 
