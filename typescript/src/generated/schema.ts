@@ -4589,7 +4589,7 @@ export interface components {
         GetSentTopicsResponseContent: components["schemas"]["TopicListResponse"];
         GetSpamTopicsResponseContent: components["schemas"]["TopicListResponse"];
         GetStorefrontLocationResponseContent: {
-            /** @description The storefront's address, carrying its sign-in token. */
+            /** @description The storefront's address, carrying its sign-in token: whoever holds it is signed in. */
             url: string;
         };
         GetTopicCommentAudienceResponseContent: components["schemas"]["TopicCommentAudience"];

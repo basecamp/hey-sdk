@@ -40,8 +40,6 @@ public enum class ResourceKind(public val value: String) {
     DRAFTS("Drafts"),
     /** The kind `GetEverythingTopics` reads. */
     EVERYTHING_TOPICS("EverythingTopics"),
-    /** The kind `GetAccountFamily` reads. */
-    FAMILY("Family"),
     /** The kind `GetFeedbox` reads. */
     FEEDBOX("Feedbox"),
     /** The kind `GetFolder` reads. */
@@ -105,7 +103,6 @@ internal val RESOURCE_ROUTES: List<ResourceRoute> = listOf(
     ResourceRoute(ResourceKind.DRAFT, "GetMessageEdit", listOf(ResourceLabel("messageId", false)), listOf("/messages/{messageId}/edit")),
     ResourceRoute(ResourceKind.DRAFTS, "ListDrafts", listOf(), listOf("/entries/drafts")),
     ResourceRoute(ResourceKind.EVERYTHING_TOPICS, "GetEverythingTopics", listOf(), listOf("/topics/everything")),
-    ResourceRoute(ResourceKind.FAMILY, "GetAccountFamily", listOf(ResourceLabel("accountId", false)), listOf("/accounts/{accountId}/families")),
     ResourceRoute(ResourceKind.FEEDBOX, "GetFeedbox", listOf(), listOf("/feedbox")),
     ResourceRoute(ResourceKind.FOLDER, "GetFolder", listOf(ResourceLabel("folderId", false)), listOf("/folders/{folderId}")),
     ResourceRoute(ResourceKind.IDENTITY, "GetIdentity", listOf(), listOf("/identity")),

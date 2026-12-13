@@ -1721,8 +1721,25 @@ type GetSpamTopicsResponseContent = TopicListResponse
 
 // GetStorefrontLocationResponseContent defines model for GetStorefrontLocationResponseContent.
 type GetStorefrontLocationResponseContent struct {
-	// Url The storefront's address, carrying its sign-in token.
+	// Url The storefront's address, carrying its sign-in token: whoever holds it is signed in.
 	Url string `json:"url"`
+}
+
+// Format renders every bearer member of GetStorefrontLocationResponseContent as [REDACTED].
+func (v GetStorefrontLocationResponseContent) Format(f fmt.State, verb rune) {
+	type plain GetStorefrontLocationResponseContent
+	formatRedacted(f, verb, "generated.plain", "generated.GetStorefrontLocationResponseContent", plain(v.redacted()))
+}
+
+// LogValue renders every bearer member of GetStorefrontLocationResponseContent as [REDACTED] in slog.
+func (v GetStorefrontLocationResponseContent) LogValue() slog.Value {
+	type plain GetStorefrontLocationResponseContent
+	return slog.AnyValue(plain(v.redacted()))
+}
+
+func (v GetStorefrontLocationResponseContent) redacted() GetStorefrontLocationResponseContent {
+	v.Url = redactedMember(v.Url)
+	return v
 }
 
 // GetTopicCommentAudienceResponseContent Who a note on a topic reaches.

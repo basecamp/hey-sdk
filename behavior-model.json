@@ -3961,7 +3961,7 @@
     ],
     "GetStorefrontLocationOutput": [
       {
-        "bearer": false,
+        "bearer": true,
         "category": "credential",
         "path": "$.url",
         "redact": true

@@ -203,19 +203,6 @@
       ]
     },
     {
-      "kind": "Family",
-      "operation": "GetAccountFamily",
-      "labels": [
-        {
-          "name": "accountId",
-          "type": "integer"
-        }
-      ],
-      "paths": [
-        "/accounts/{accountId}/families"
-      ]
-    },
-    {
       "kind": "Feedbox",
       "operation": "GetFeedbox",
       "labels": [],

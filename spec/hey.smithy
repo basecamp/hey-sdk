@@ -7887,7 +7887,6 @@ structure TopicPublication {
 @readonly
 @http(method: "GET", uri: "/accounts/{accountId}/families.json")
 @tags(["Accounts"])
-@heyResourceRoute(kind: "Family")
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 operation GetAccountFamily {
@@ -7967,9 +7966,9 @@ structure GetStorefrontLocationInput {
 }
 
 structure GetStorefrontLocationOutput {
-    /// The storefront's address, carrying its sign-in token.
+    /// The storefront's address, carrying its sign-in token: whoever holds it is signed in.
     @required
-    @heySensitive(category: "credential")
+    @heySensitive(category: "credential", bearer: true)
     url: String
 }
 

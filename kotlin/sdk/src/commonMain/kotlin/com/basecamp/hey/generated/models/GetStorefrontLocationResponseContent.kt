@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class GetStorefrontLocationResponseContent(
     /**
-     * The storefront's address, carrying its sign-in token.
+     * The storefront's address, carrying its sign-in token: whoever holds it is signed in.
      */
     val url: SensitiveString,
 )

@@ -626,9 +626,6 @@
         "tags": [
           "Accounts"
         ],
-        "x-hey-resource-route": {
-          "kind": "Family"
-        },
         "x-hey-retry": {
           "maxAttempts": 3,
           "baseDelayMs": 1000,
@@ -23855,9 +23852,10 @@
         "properties": {
           "url": {
             "type": "string",
-            "description": "The storefront's address, carrying its sign-in token.",
+            "description": "The storefront's address, carrying its sign-in token: whoever holds it is signed in.",
             "x-hey-sensitive": {
-              "category": "credential"
+              "category": "credential",
+              "bearer": true
             }
           }
         },

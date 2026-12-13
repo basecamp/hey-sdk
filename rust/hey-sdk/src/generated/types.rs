@@ -2863,7 +2863,7 @@ pub type GetSpamTopicsResponseContent = TopicListResponse;
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct GetStorefrontLocationResponseContent {
-    /// The storefront's address, carrying its sign-in token.
+    /// The storefront's address, carrying its sign-in token: whoever holds it is signed in.
     #[serde(
         default,
         deserialize_with = "crate::types::null_as_default::deserialize"

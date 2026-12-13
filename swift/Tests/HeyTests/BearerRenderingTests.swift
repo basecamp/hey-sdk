@@ -15,6 +15,7 @@ final class BearerRenderingTests: XCTestCase {
         "CreateSudoSessionRequestContent": ["password"],
         "CreateTokenRequestContent": ["code", "code_verifier", "refresh_token"],
         "GetAccountInvoiceResponseContent": ["url"],
+        "GetStorefrontLocationResponseContent": ["url"],
         "OAuthToken": ["access_token", "refresh_token"],
         "RevokeTokenRequestContent": ["token"],
     ]
@@ -113,6 +114,7 @@ final class BearerRenderingTests: XCTestCase {
             case "CreateSudoSessionRequestContent": try check(CreateSudoSessionRequestContent.self, schema)
             case "CreateTokenRequestContent": try check(CreateTokenRequestContent.self, schema)
             case "GetAccountInvoiceResponseContent": try check(GetAccountInvoiceResponseContent.self, schema)
+            case "GetStorefrontLocationResponseContent": try check(GetStorefrontLocationResponseContent.self, schema)
             case "OAuthToken": try check(OAuthToken.self, schema)
             case "RevokeTokenRequestContent": try check(RevokeTokenRequestContent.self, schema)
             default: XCTFail("no type renders \(schema)")
