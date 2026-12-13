@@ -35,7 +35,7 @@ async fn a_new_habit_names_the_days_it_runs_on() {
         .await
         .unwrap();
 
-    assert_eq!(habit.id, 7712);
+    assert_eq!(habit.id, Some(7712));
     assert!(habit.is_calendar_habit());
     assert_eq!(habit.days, Some(vec![1, 3, 5]));
     assert_eq!(

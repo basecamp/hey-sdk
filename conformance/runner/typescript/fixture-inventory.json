@@ -303,6 +303,16 @@
       "operation": "DeleteCalendarEventOccurrence"
     }
   ],
+  "calendar-periods.json": [
+    {
+      "name": "A week with a worked-out day of a recurring event reads, the day's id null",
+      "operation": "GetCalendarWeek"
+    },
+    {
+      "name": "A day with nothing in it reads, with no recordings",
+      "operation": "GetCalendarDay"
+    }
+  ],
   "catchall.json": [
     {
       "name": "GetCatchall reads whether an account's Catch-all is on",

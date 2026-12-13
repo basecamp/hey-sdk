@@ -297,7 +297,10 @@ Models are strict: a required member has no default, so a body that
 leaves one out fails to decode as a non-retryable `api_error` rather than reading as a
 fabricated zero (Go and Rust read the zero); an optional member is nullable and null. That
 makes Kotlin the strictest reader of a conformance mock body, which is why several fixtures
-that Go and Rust accepted had to be brought to the model's shape. Request bodies are the
+that Go and Rust accepted had to be brought to the model's shape. So a response member is
+`@required` only where haystack always sends it: a value read off a record HEY renders unsaved
+(a worked-out day of a recurring event has no id or timestamps) is `@heyNullable`, and a key
+a jbuilder block can leave out (a block that sets nothing is dropped) is optional. Request bodies are the
 model's own `@Serializable` types, since HEY's payloads are nested. `x-hey-sensitive` strings are
 `SensitiveString`s that print as `[REDACTED]`. A `format: date-time` member is a
 `kotlin.time.Instant`, read through `WireInstantSerializer` so a malformed one is a

@@ -184,9 +184,9 @@ async fn the_recording_feed_keeps_the_type_keys_and_dedupes_the_deletions_across
     );
     let added = &changes.added["Calendar::Event"];
     assert_eq!(added.len(), 1);
-    assert_eq!(added[0].id, 88001);
+    assert_eq!(added[0].id, Some(88001));
     assert_eq!(added[0].title.as_deref(), Some("Dentist appointment"));
-    assert_eq!(changes.updated["Calendar::JournalEntry"][0].id, 88002);
+    assert_eq!(changes.updated["Calendar::JournalEntry"][0].id, Some(88002));
     assert_eq!(changes.deleted.len(), 2);
     assert_eq!(changes.deleted[0].id, 88005);
     assert_eq!(changes.deleted[0].r#type, "Calendar::Habit");
@@ -241,11 +241,11 @@ async fn every_recording_page_is_read_and_merged_under_its_type_key() {
         .await
         .unwrap();
 
-    let events: Vec<i64> = changes.added["Calendar::Event"]
+    let events: Vec<Option<i64>> = changes.added["Calendar::Event"]
         .iter()
         .map(|event| event.id)
         .collect();
-    assert_eq!(events, [88001, 88004]);
+    assert_eq!(events, [Some(88001), Some(88004)]);
     let deleted: Vec<i64> = changes.deleted.iter().map(|record| record.id).collect();
     assert_eq!(deleted, [88003, 88005]);
     assert_eq!(

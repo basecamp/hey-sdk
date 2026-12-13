@@ -32,7 +32,7 @@ func TestJournalServiceListPage(t *testing.T) {
 	if gotQuery != "meetings & notes" {
 		t.Errorf("expected the search query to be passed through, got %q", gotQuery)
 	}
-	if len(page.Entries) != 1 || page.Entries[0].Id != 13 || page.Entries[0].Content != "Quarterly planning" {
+	if len(page.Entries) != 1 || idOf(page.Entries[0].Id) != 13 || page.Entries[0].Content != "Quarterly planning" {
 		t.Fatalf("expected journal entry 13, got %+v", page.Entries)
 	}
 	if page.NextPage != "eyJwYWdlIjozfQ" {

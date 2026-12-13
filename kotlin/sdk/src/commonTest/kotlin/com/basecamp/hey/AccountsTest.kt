@@ -70,6 +70,6 @@ class AccountsTest {
     }
 
     private companion object {
-        const val BILLING = """{"account":{"id":7,"name":"Basecamp","purpose":"domains"},"state":"paid","subscription":{"name":"HEY for Domains","price":12,"frequency":"monthly","free":false,"premium":false},"price":99.5,"users_count":3,"renews_on":"2027-01-01","credit_card":null,"family":{"organizer":false,"can_switch":false,"organizing_account":null},"close":"renewal","invoices":[{"id":42,"created_on":"2026-10-01"}],"urls":{"credit_card":"https://app.hey.com/c","renewal":"https://app.hey.com/r","families":"https://app.hey.com/f","family_membership":null}}"""
+        const val BILLING = """{"account":{"id":7,"name":"Basecamp","purpose":"domains"},"state":"paid","subscription":{"name":"HEY for Domains","price":12,"frequency":"monthly","duration":"month","free":false,"premium":false},"price":99.5,"users_count":3,"renews_on":"2027-01-01","credit_card":null,"family":{"organizer":false,"can_switch":false,"organizing_account":null},"close":"renewal","invoices":[{"id":42,"created_on":"2026-10-01"}],"urls":{"credit_card":"https://app.hey.com/c","renewal":"https://app.hey.com/r","families":"https://app.hey.com/f","family_membership":null}}"""
     }
 }

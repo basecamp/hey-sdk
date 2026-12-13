@@ -96,7 +96,7 @@ let trail = try await client.boxes.idByKind(.paperTrail)
 
 // Calendar
 let track = try await client.timeTracks.startTracking()
-try await client.timeTracks.stop(timeTrackId: track.id)
+if let id = track.id { try await client.timeTracks.stop(timeTrackId: id) }
 let ongoing = try await client.timeTracks.getOngoing()  // nil when nothing is running
 ```
 

@@ -364,7 +364,7 @@ public enum OccurrenceScope: String, Sendable, Equatable, CaseIterable {
     /// truncates the old series to the day before or destroys it if this was its first day. The
     /// answer is still the old occurrence as the request addressed it, not the new series, so a
     /// caller wanting the new event has to read the period again. That occurrence is gone by then:
-    /// its ``Recording/id`` is 0 when the day had never been realized, and when it had, the id
+    /// its ``Recording/id`` is nil when the day had never been realized, and when it had, the id
     /// names a recording HEY has just deleted, so neither is an id to write to.
     case thisAndFollowing = "this_and_following"
 
@@ -440,7 +440,7 @@ extension CalendarEventsService {
     /// any redirect is an API error with its status and request id, not followed, as it is for
     /// ``create(params:)``.
     ///
-    /// A recording whose ``Recording/id`` is 0 is a success too: the edit was made, and the
+    /// A recording whose ``Recording/id`` is nil is a success too: the edit was made, and the
     /// occurrence HEY rendered afterwards is one it never saved, so it has no id. That is the usual
     /// answer to ``OccurrenceScope/thisAndFollowing`` on a day not yet realized (HEY records a new
     /// series rather than the day), and to a move of the series to another calendar. Sending the
@@ -471,7 +471,7 @@ extension CalendarEventsService {
     /// success), so an answer with no recording in it is an API error carrying the status and
     /// request id, and one whose body did not arrive is that failure. An `unsavedOccurrence` write,
     /// the occurrence update alone, also takes an occurrence HEY never saved as its success
-    /// (`readUnsavedOccurrence`).
+    /// (`namesNullId`).
     private func calendarWrite(
         _ method: HTTPMethod, _ path: String, _ info: OperationInfo, _ fields: [(String, String)], unsavedOccurrence: Bool = false
     ) async throws -> Recording {
@@ -485,30 +485,28 @@ extension CalendarEventsService {
                     message: "HEY answered HTTP \(response.status) with no recording", httpStatus: response.status, retryable: false,
                     detail: ErrorDetail(requestId: response.header("X-Request-Id")))
             }
-            if unsavedOccurrence, let recording = try readUnsavedOccurrence(response) { return recording }
-            return try response.json(Recording.self)
+            let recording = try response.json(Recording.self)
+            if recording.id == nil, !(unsavedOccurrence && !recording.type.isEmpty && namesNullId(response)) {
+                throw HeyError.api(
+                    message: "HEY answered HTTP \(response.status) with a recording that names no id", httpStatus: response.status,
+                    retryable: false, detail: ErrorDetail(requestId: response.header("X-Request-Id")))
+            }
+            return recording
         }
     }
 }
 
-/// The recording an occurrence update answers when HEY rendered an occurrence it never saved, read
-/// with an `id` of 0; nil for any other answer, which is read as every calendar write's is. HEY
-/// renders the occurrence the request addressed once the edit is made, and an occurrence of a
-/// series is stored only once something realizes it, so the one it renders can be a recording with
-/// a `null` id — "this and following" splits the series into a new event instead of saving the
-/// day, and moving a series to another calendar saves only its realized days. The edit was made
-/// all the same. Only an explicit `null` id beside a type is taken: an answer that leaves the id out or
-/// names no type is still no recording.
-private func readUnsavedOccurrence(_ response: Response) throws -> Recording? {
-    guard var fields = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any],
-        fields["id"] is NSNull, let type = fields["type"] as? String, !type.isEmpty
-    else { return nil }
-    fields["id"] = 0
-    guard let body = try? JSONSerialization.data(withJSONObject: fields) else { return nil }
-    return try Response(
-        status: response.status, headers: response.headers, body: body, url: response.url, fromCache: response.fromCache,
-        empty: response.empty
-    ).json(Recording.self)
+/// Whether the answer writes its `id` as `null`, as HEY renders an occurrence it never saved, rather
+/// than leaving the id out, which is no recording at all; the decoded `Recording` reads both as a nil
+/// `id`. HEY renders the occurrence the request addressed once the edit is made, and an occurrence
+/// of a series is stored only once something realizes it, so the one it renders can be a recording
+/// with a `null` id — "this and following" splits the series into a new event instead of saving the
+/// day, and moving a series to another calendar saves only its realized days. The edit was made all
+/// the same, so an occurrence update takes that answer, beside a type, as its success, read with a
+/// nil `id`.
+private func namesNullId(_ response: Response) -> Bool {
+    let fields = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any]
+    return fields?["id"] is NSNull
 }
 
 /// Form-encodes a partial revision.

@@ -552,6 +552,8 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             client.identity.joinSpamCorps()
             Outcome.Unit
         }
+        "GetCalendarDay" -> asJson(client.calendarPeriods.getDay(path.string("day")))
+        "GetCalendarWeek" -> asJson(client.calendarPeriods.getWeek(path.string("week")))
         "GetAccountBilling" -> asJson(client.accounts.getBilling(path.int64("accountId")))
         "GetAccountInvoice" -> asJson(client.accounts.getInvoice(path.int64("accountId"), path.int64("invoiceId")))
         "GetAccountFamily" -> asJson(client.accounts.getFamily(path.int64("accountId")))

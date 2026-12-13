@@ -53,7 +53,7 @@ async fn starting_the_first_track_answers_the_recording() {
         .await
         .unwrap();
 
-    assert_eq!(track.id, 1);
+    assert_eq!(track.id, Some(1));
 }
 
 #[tokio::test]

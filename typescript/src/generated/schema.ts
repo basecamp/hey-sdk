@@ -4007,8 +4007,11 @@ export interface components {
         };
         /** @description Attendance — calendar event attendee */
         Attendance: {
-            /** Format: int64 */
-            id: number | bigint;
+            /**
+             * Format: int64
+             * @description Null on a day of a recurring event that HEY worked out from its schedule.
+             */
+            id?: (number | bigint) | null;
             email_address?: string;
             status?: components["schemas"]["AttendanceStatus"];
             name?: string;
@@ -4069,6 +4072,11 @@ export interface components {
             /** @description "MM/YY". Null when the billing system has no date for the card. */
             expires?: string | null;
         };
+        /**
+         * @description The length of one period of a subscription, which HEY derives from its frequency.
+         * @enum {string}
+         */
+        BillingDuration: "year" | "month" | (string & {});
         BillingFamily: {
             /** @description Whether the account organizes a HEY for Families plan. */
             organizer: boolean;
@@ -4111,6 +4119,8 @@ export interface components {
              */
             price: number;
             frequency?: components["schemas"]["BillingFrequency"] | null;
+            /** @description The length of one period: `frequency` as a noun. */
+            duration: components["schemas"]["BillingDuration"];
             free: boolean;
             premium: boolean;
         };
@@ -4291,7 +4301,7 @@ export interface components {
             ends_at: string;
             /** @description "day" or "week" */
             kind: string;
-            recordings: components["schemas"]["CalendarRecordingsResponse"];
+            recordings?: components["schemas"]["CalendarRecordingsResponse"];
         };
         /** @description CalendarRecordingsResponse — recordings grouped by type */
         CalendarRecordingsResponse: {
@@ -5940,8 +5950,12 @@ export interface components {
         };
         /** @description Recording — polymorphic by `type`, with direct and namespaced calendar wire values */
         Recording: {
-            /** Format: int64 */
-            id: number | bigint;
+            /**
+             * Format: int64
+             * @description Null, with the timestamps, for a day of a recurring event that HEY worked out from its
+             *     schedule: no row holds it yet. `parent_id` and `occurrence_id` name it instead.
+             */
+            id?: (number | bigint) | null;
             /** Format: int64 */
             parent_id?: number | bigint;
             title?: string;
@@ -5961,12 +5975,12 @@ export interface components {
              * Format: date-time
              * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
              */
-            created_at?: string;
+            created_at?: string | null;
             /**
              * Format: date-time
              * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
              */
-            updated_at?: string;
+            updated_at?: string | null;
             /** @description Discriminator with direct (`CalendarTodo`) and namespaced (`Calendar::Todo`) values. */
             type: string;
             parent?: components["schemas"]["Recording"];
@@ -6052,8 +6066,12 @@ export interface components {
         RecyclerPeriod: "1_hour" | "1_day" | "30_days" | "60_days" | "90_days" | "2_years" | (string & {});
         /** @description Reminder */
         Reminder: {
-            /** Format: int64 */
-            id: number | bigint;
+            /**
+             * Format: int64
+             * @description Null, with the timestamps, for a reminder that a worked-out day of a recurring event
+             *     borrows from its series: no row holds it yet.
+             */
+            id?: (number | bigint) | null;
             summary?: string;
             /** Format: int32 */
             duration?: number;
@@ -6069,12 +6087,12 @@ export interface components {
              * Format: date-time
              * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
              */
-            created_at?: string;
+            created_at?: string | null;
             /**
              * Format: date-time
              * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
              */
-            updated_at?: string;
+            updated_at?: string | null;
             label?: string;
         };
         /** @description Wire format: {topic: {name}}. Name is required, including when it is empty. */
