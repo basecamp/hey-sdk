@@ -278,6 +278,11 @@ type DraftContent struct {
 	// delivery — and on an update, clears one already set.
 	Schedule *DraftSchedule
 
+	// BubbleUpOn bubbles the thread up on that day unless someone replies by then:
+	// YYYY-MM-DD, "today" or "tomorrow". HEY's "Send & Bubble Up if no reply"; only
+	// SendDraft sends it, and empty asks nothing.
+	BubbleUpOn string
+
 	// Autodraft marks a draft save as an automatic revision so the server preserves
 	// existing embedded attachments and ignores stale delayed revisions.
 	//
@@ -543,6 +548,7 @@ func (s *MessagesService) SendDraft(ctx context.Context, entryID int64, draft Dr
 		if draft.Schedule != nil {
 			entry = draftEntryPayload(draft)
 		}
+		entry = scheduleBubbleUp(entry, draft.BubbleUpOn)
 		body := messageRequestBody(senderID, draft, entry)
 
 		// The raw request, so a redirect is the answer rather than a page read in its place:

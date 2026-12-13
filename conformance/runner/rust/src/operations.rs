@@ -2062,6 +2062,7 @@ fn draft_content(body: &Params) -> DraftContent {
         cc: string_list_param(body, "cc"),
         bcc: string_list_param(body, "bcc"),
         schedule: None,
+        bubble_up_on: string_ptr_param(body, "bubble_up_on"),
     }
 }
 

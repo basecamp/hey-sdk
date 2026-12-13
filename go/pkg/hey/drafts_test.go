@@ -221,6 +221,32 @@ func TestMessagesService_SendDraft(t *testing.T) {
 	}
 }
 
+func TestMessagesService_SendDraftSchedulesABubbleUpIfNoReply(t *testing.T) {
+	client := newDraftTestClient(t, map[string]draftTestRoute{
+		"/messages/12345.json": {
+			method: "PUT",
+			body:   `{"id":99}`,
+			validate: func(t *testing.T, body map[string]any) {
+				t.Helper()
+				entry, _ := body["entry"].(map[string]any)
+				if entry["scheduled_bubble_up"] != "true" || entry["scheduled_bubble_up_on"] != "2026-12-20" {
+					t.Errorf("entry = %v, want a bubble up on 2026-12-20 if no reply", entry)
+				}
+			},
+		},
+	})
+
+	_, err := client.Messages().SendDraft(context.Background(), 12345, DraftContent{
+		Subject:    "Quarterly planning",
+		Content:    "<div>Final agenda attached.</div>",
+		To:         []string{"maria@example.com"},
+		BubbleUpOn: "2026-12-20",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
 func TestDraftLifecycleCarriesTheChosenActingSender(t *testing.T) {
 	// A draft saved as an alternate identity (the reply prefill's sender) must stay
 	// that identity through every revision and the final send: HEY revises a draft

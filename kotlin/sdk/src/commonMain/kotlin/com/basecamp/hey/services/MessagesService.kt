@@ -67,6 +67,12 @@ data class DraftContent(
     val actingSenderId: Long? = null,
     /** When HEY delivers the draft on its own. Null is a draft that waits to be sent. */
     val schedule: DeliverySchedule? = null,
+    /**
+     * Bubble the thread up on this day unless someone replies by then: YYYY-MM-DD, "today" or
+     * "tomorrow". HEY's "Send & Bubble Up if no reply"; only sending the draft sends it, and null
+     * asks nothing.
+     */
+    val bubbleUpOn: String? = null,
 )
 
 /** Messages service with delivery and draft conveniences on top of the generated surface (`create`, `update`, `get`, `getEdit`). */
@@ -183,7 +189,7 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
         val body = CreateMessageRequestContent(
             actingSenderId = draft.actingSenderId ?: client.defaultSenderId(),
             message = MessagePayload(subject = draft.subject, content = draft.content),
-            entry = deliveredEntry(draft.to, draft.cc, draft.bcc),
+            entry = deliveredEntry(draft.to, draft.cc, draft.bcc).scheduleBubbleUp(draft.bubbleUpOn),
         )
         val operation = client.operation(Routes.UPDATE_MESSAGE, listOf(entryId))
         operation.resourceId(entryId)

@@ -65,6 +65,10 @@ pub struct DraftContent {
     pub acting_sender_id: Option<i64>,
     /// When HEY delivers the draft on its own. `None` is a draft that waits to be sent.
     pub schedule: Option<DeliverySchedule>,
+    /// Bubble the thread up on this day unless someone replies by then: YYYY-MM-DD,
+    /// "today" or "tomorrow". HEY's "Send & Bubble Up if no reply"; only sending the draft
+    /// sends it, and `None` asks nothing.
+    pub bubble_up_on: Option<String>,
 }
 
 impl Messages<'_> {
@@ -234,7 +238,10 @@ impl Messages<'_> {
                 subject: draft.subject.clone(),
                 content: draft.content.clone(),
             },
-            entry: Some(delivered_entry(&draft.to, &draft.cc, &draft.bcc)),
+            entry: Some(schedule_bubble_up(
+                delivered_entry(&draft.to, &draft.cc, &draft.bcc),
+                draft.bubble_up_on.as_deref(),
+            )),
         };
         let mut operation = self
             .client()
