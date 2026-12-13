@@ -317,7 +317,7 @@ class DownloadTest {
     fun aResendAfterABodyCutShortAsksOnlyForTheRest() = runTest {
         val bytes = Random.nextBytes(2 shl 20)
         val gate = CompletableDeferred<Unit>()
-        val hey = SlowHey(bytes, piece = 128 shl 10, pace = 1.milliseconds, failFirst = true, ranges = true, cutOnce = gate)
+        val hey = SlowHey(bytes, piece = 128 shl 10, pace = 1.milliseconds, failFirst = true, ranges = true, cutOnce = gate, etag = "\"blob-1\"")
         val heard = mutableListOf<Long>()
         val to = target()
 
@@ -361,7 +361,7 @@ class DownloadTest {
     fun aResendToAServerThatAnswersTheWholeFileWritesItFromTheStart() = runTest {
         val bytes = Random.nextBytes(2 shl 20)
         val gate = CompletableDeferred<Unit>()
-        val hey = SlowHey(bytes, piece = 128 shl 10, pace = 1.milliseconds, failFirst = true, cutOnce = gate)
+        val hey = SlowHey(bytes, piece = 128 shl 10, pace = 1.milliseconds, failFirst = true, cutOnce = gate, etag = "\"blob-1\"")
         val heard = mutableListOf<Long>()
         val to = target()
 
@@ -380,7 +380,7 @@ class DownloadTest {
     fun aRestOfAnotherSpanIsNeverAddedAndTheWholeFileIsAskedAgain() = runTest {
         val bytes = Random.nextBytes(2 shl 20)
         val gate = CompletableDeferred<Unit>()
-        val hey = SlowHey(bytes, piece = 128 shl 10, pace = 1.milliseconds, failFirst = true, ranges = true, wrongRange = true, cutOnce = gate)
+        val hey = SlowHey(bytes, piece = 128 shl 10, pace = 1.milliseconds, failFirst = true, ranges = true, wrongRange = true, cutOnce = gate, etag = "\"blob-1\"")
         val to = target()
 
         withContext(Dispatchers.Default) {
@@ -391,6 +391,28 @@ class DownloadTest {
         assertNull(hey.rangesAsked[2], "for the whole file: ${hey.rangesAsked}")
         assertContentEquals(bytes, read(to))
         assertEquals(listOf("video.mov"), names())
+    }
+
+    // Nothing ties a rest to the start a send before wrote but the file's strong ETag: without
+    // one, or with only a weak one, the file may have changed between the sends, so it is asked
+    // for whole rather than spliced.
+    @Test
+    fun aFileWithNoStrongETagIsAskedWholeAgainNotResumed() = runTest {
+        for (etag in listOf(null, "W/\"blob-1\"")) {
+            val bytes = Random.nextBytes(2 shl 20)
+            val gate = CompletableDeferred<Unit>()
+            val hey = SlowHey(bytes, piece = 128 shl 10, pace = 1.milliseconds, failFirst = true, ranges = true, cutOnce = gate, etag = etag)
+            val heard = mutableListOf<Long>()
+            val to = target()
+
+            withContext(Dispatchers.Default) {
+                hey.client(timeout = 5.seconds, retry = true).attachments.download("/attachments/1/video.mov", to, opening(gate, heard))
+            }
+
+            assertEquals(listOf<String?>(null, null), hey.rangesAsked, "no rest is asked for with ETag $etag")
+            assertContentEquals(bytes, read(to), "the file is the second answer, whole")
+            assertEquals(2, heard.count { it == 0L }, "and the progress starts again from zero")
+        }
     }
 
     @Test
@@ -411,7 +433,7 @@ class DownloadTest {
     fun aBodyThatEndsShortOfItsLengthIsAskedForTheRest() = runTest {
         val bytes = Random.nextBytes(2 shl 20)
         val gate = CompletableDeferred<Unit>()
-        val hey = SlowHey(bytes, piece = 128 shl 10, pace = 1.milliseconds, endFirstEarly = true, ranges = true, cutOnce = gate)
+        val hey = SlowHey(bytes, piece = 128 shl 10, pace = 1.milliseconds, endFirstEarly = true, ranges = true, cutOnce = gate, etag = "\"blob-1\"")
         val to = target()
 
         withContext(Dispatchers.Default) {

@@ -9,6 +9,7 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -81,8 +82,8 @@ internal class DownloadSink(
     @Volatile private var length: Long? = null
 
     // The strong ETag of the answer that wrote [part] from its start, which a resend names in
-    // `If-Range` so a server whose file changed answers the whole new one; null for none, as a
-    // storage service whose blobs' keys never name other bytes may send.
+    // `If-Range` so a server whose file changed answers the whole new one; null for none, and
+    // then a resend asks for the whole file ([range]).
     @Volatile private var validator: String? = null
 
     // The byte the send going out asked to start from ([range]): 0 for the whole body.
@@ -97,12 +98,15 @@ internal class DownloadSink(
 
     /**
      * The `Range` the send going out asks with: from the first byte [part] lacks, where a send
-     * before it wrote part of a body whose length it declared; null for the whole body. A
-     * redirect's hop carries it to the storage service, which answers the range.
+     * before it wrote part of a body whose length and strong ETag it declared; null for the whole
+     * body. The ETag goes with it as `If-Range` ([ifRange]), so a file that changed between the
+     * sends comes back whole rather than as its new end spliced onto the old start; with no strong
+     * ETag there is nothing to tie the rest to the start, and the file is asked for whole again.
+     * A redirect's hop carries both to the storage service, which answers the range.
      */
     fun range(): String? {
         val whole = length
-        askedFrom = if (whole != null && received in 1 until whole) received else 0L
+        askedFrom = if (validator != null && whole != null && received in 1 until whole) received else 0L
         return if (askedFrom > 0) "bytes=$askedFrom-" else null
     }
 
@@ -143,7 +147,7 @@ internal class DownloadSink(
         val quiet = WentSilent(limit)
         silence = quiet
         channel.cancel(quiet)
-        response.coroutineContext.job.cancel(CancellationException(quiet.message))
+        response.coroutineContext.job.cancel(kotlinx.coroutines.CancellationException(quiet.message))
         return true
     }
 
@@ -290,15 +294,26 @@ internal class DownloadSink(
 
     /**
      * Puts [part], whole, in [to]'s place, on the client's I/O dispatcher, and answers its length.
-     * A cancel is heard up to the move and not after it: once [to] is replaced, the download has
-     * happened, and reporting it cancelled would claim [to] was left as it was.
+     *
+     * The rule for a cancel: until the move begins it is honored as anywhere else, and [to] is
+     * left as it was — checked on entry and again on the I/O thread at the move, so a move
+     * still queued on the dispatcher is never made. The move itself runs `NonCancellable` on the
+     * I/O dispatcher, and its outcome is the download's: a move that went through is a success
+     * whatever cancel arrived meanwhile, since [to] has been replaced and a cancellation would
+     * claim it was not; a move that failed is that failure. The cleanup after a failure
+     * ([discard]) runs the same way. A timing between a cancel and the move is decided by this
+     * rule, not by a further check.
      */
     suspend fun finish(): Long {
         whole()
-        currentCoroutineContext().ensureActive()
+        val caller = currentCoroutineContext()[Job]
+        caller?.ensureActive()
         var moved = false
         try {
             withContext(io + NonCancellable) {
+                // Heard again on the I/O thread, at the move with nothing between: a cancel
+                // while the move waited in the dispatcher's queue leaves [to] as it was.
+                caller?.ensureActive()
                 writing { SystemFileSystem.atomicMove(part, to) }
                 moved = true
             }

@@ -84,4 +84,30 @@ class DownloadFinishTest {
         assertContentEquals(bytes, to.readBytes())
         assertEquals(listOf("video.mov"), folder.listDirectoryEntries().map { it.name }, "and nothing is left beside it")
     }
+
+    @Test
+    fun aCancelWhileTheMoveWaitsInTheIoQueueLeavesTheTargetAsItWas() {
+        val bytes = ByteArray(4096) { it.toByte() }
+        val to = folder.resolve("video.mov")
+        Files.write(to, byteArrayOf(1, 2, 3))
+        val caller = Job()
+        // The I/O dispatcher holds what it is handed until the test runs it.
+        val io = Gate()
+        val sink = DownloadSink(Path(to.toString()), {}, limit = null, TimeSource.Monotonic, io)
+        val headers = headersOf(HttpHeaders.ContentLength, bytes.size.toString())
+        val receiving = CoroutineScope(Dispatchers.Default).launch { sink.receive(ByteReadChannel(bytes), HttpStatusCode.OK.value, headers) }
+        // receive does its own file work on the I/O dispatcher too: run it through.
+        while (!receiving.isCompleted) io.tasks.poll(10, TimeUnit.MILLISECONDS)?.run()
+
+        val gate = Gate()
+        var finished: Result<Long>? = null
+        CoroutineScope(gate + caller).launch { finished = runCatching { sink.finish() } }
+        gate.runNext() // up to the move, which waits in the I/O dispatcher's queue
+        caller.cancel()
+        io.runNext() // the move, dequeued after the cancel
+        gate.runNext() // its answer, back on the caller's dispatcher
+
+        assertTrue(finished?.exceptionOrNull() is kotlinx.coroutines.CancellationException, "the download is cancelled: $finished")
+        assertContentEquals(byteArrayOf(1, 2, 3), to.readBytes(), "and the file that was there is left as it was")
+    }
 }
