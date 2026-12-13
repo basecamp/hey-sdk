@@ -5,9 +5,11 @@ package com.basecamp.hey.generated.services
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
 import com.basecamp.hey.generated.Routes
+import com.basecamp.hey.generated.models.CreateIcalFileUploadRequestContent
 import com.basecamp.hey.generated.models.GetCalendarRecordingsResponseContent
 import com.basecamp.hey.generated.models.ListCalendarsResponseContent
 import com.basecamp.hey.generated.models.ToggleCalendarResponseContent
+import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
 
 /** Options for GetCalendarRecordings. */
@@ -23,6 +25,28 @@ data class GetCalendarRecordingsOptions(
  * @generated from OpenAPI spec — do not edit directly
  */
 open class CalendarsService(client: HeyClient) : BaseService(client) {
+    /**
+     * Import a calendar file into one of the person's own calendars: `ical_file` is the signed id
+     * of a direct upload of a `text/calendar` file. HEY imports it in the background, so the events
+     * arrive as the import makes them. 404 for a calendar that is not the person's or one that
+     * mirrors a feed, 422 for a file that is empty or not `text/calendar`, 400 without
+     * calendar_ical_upload_file.
+     *
+     * HEY answers an import with a redirect and no body, to the calendar's weeks, /calendar/weeks.
+     * It answers with other redirects when it imported nothing: to the family reactivation page
+     * when the account's family organizer has to reactivate it. So this follows no redirect, and a
+     * 3xx is an error carrying its status; only a redirect to /calendar/weeks is the import. The
+     * Go, Rust, Kotlin and Swift conveniences read the Location and answer the import or an error
+     * that says it was not made; TypeScript's error carries the Location for a redirect on the
+     * API's origin, which icalFileImported reads.
+     * @param body Request body
+     */
+    suspend fun createIcalFileUpload(body: CreateIcalFileUploadRequestContent): Unit {
+        val operation = client.operation(Routes.CREATE_ICAL_FILE_UPLOAD, listOf())
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
     /**
      * Get recordings for a calendar
      * @param calendarId The calendar ID

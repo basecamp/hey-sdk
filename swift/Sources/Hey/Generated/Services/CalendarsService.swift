@@ -15,6 +15,28 @@ public struct GetCalendarRecordingsOptions: Sendable, Equatable {
 
 /// Service for Calendars operations.
 public final class CalendarsService: BaseService, @unchecked Sendable {
+    /// Import a calendar file into one of the person's own calendars: `ical_file` is the signed id
+    /// of a direct upload of a `text/calendar` file. HEY imports it in the background, so the events
+    /// arrive as the import makes them. 404 for a calendar that is not the person's or one that
+    /// mirrors a feed, 422 for a file that is empty or not `text/calendar`, 400 without
+    /// calendar_ical_upload_file.
+    ///
+    /// HEY answers an import with a redirect and no body, to the calendar's weeks, /calendar/weeks.
+    /// It answers with other redirects when it imported nothing: to the family reactivation page
+    /// when the account's family organizer has to reactivate it. So this follows no redirect, and a
+    /// 3xx is an error carrying its status; only a redirect to /calendar/weeks is the import. The
+    /// Go, Rust, Kotlin and Swift conveniences read the Location and answer the import or an error
+    /// that says it was not made; TypeScript's error carries the Location for a redirect on the
+    /// API's origin, which icalFileImported reads.
+    ///
+    /// - Parameters:
+    ///   - body: Request body
+    public func createIcalFileUpload(body: CreateIcalFileUploadRequestContent) async throws {
+        var operation = try client.operation(Routes.createIcalFileUpload, [])
+        try operation.json(body)
+        return try await client.sendVoid(operation)
+    }
+
     /// Get recordings for a calendar
     ///
     /// - Parameters:

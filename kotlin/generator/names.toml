@@ -57,6 +57,8 @@ ReplyToCalendarEvent = "reply"
 # The model's own name: the plain one is the convenience's, which answers what the press did.
 SendEntryAgain = "sendEntryAgain"
 ListEntryIcalEvents = "listForEntry"
+ReplyToEntryIcalEvent = "replyToIcalEvent"
+SyncEntryIcalEvent = "syncIcalEvent"
 
 # The noun each service's operations act on, as the hooks report it. Nothing in OpenAPI
 # says it, and every HEY SDK has to name it the same way, so it is written down here. The

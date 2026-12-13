@@ -54,6 +54,8 @@ ReplyToCalendarEvent = "reply"
 SendEntryAgain = "send_entry_again"
 # A message's calendar files, filed with the calendar events it would add.
 ListEntryIcalEvents = "list_for_entry"
+ReplyToEntryIcalEvent = "reply_to_ical_event"
+SyncEntryIcalEvent = "sync_ical_event"
 
 # The noun each service's operations act on, as the hooks report it. Nothing in OpenAPI
 # says it, and every HEY SDK has to name it the same way, so it is written down here. The
