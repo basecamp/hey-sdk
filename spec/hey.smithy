@@ -3260,9 +3260,21 @@ structure UpdateMessageInput {
 
 /// Trash one message (MessagesController#destroy), identified by its entry id from
 /// GetMessage or GetTopicEntries, not a topic or box item id. Other active messages
-/// stay in the thread; trashing its last active message also trashes the thread.
-/// On a shared thread the message is removed for everyone with access, not just the
-/// caller. This does not recall mail delivered to recipients.
+/// stay in the thread. The thread goes to the trash too when the message is its only
+/// entry, or when the thread is active and this was its last active message; a thread
+/// in Spam with other messages stays in Spam. On a shared thread the message is trashed
+/// for everyone with access, not just the caller: its status is the message's own, not
+/// each person's. This does not recall mail already delivered to recipients.
+///
+/// Destructive: trashing a message Undo Send still holds cancels the send, and no
+/// restore gives it back. When the hold ends HEY delivers the message only if it is
+/// still a draft, so a trashed one goes to no one and its pending send is dropped.
+/// RestoreEntry brings it back as an unsent draft, dropping the pending send first if
+/// the hold has not ended; only a new send delivers it. When this also trashed the
+/// thread (a held new message is its thread's only entry), restore the message with
+/// RestoreEntry before the thread with RestoreTopic: RestoreTopic does not drop the
+/// pending send, so called first, inside the hold, it puts the message back as a draft
+/// that HEY then sends.
 ///
 /// HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
 /// back when its thread remains active; RestoreTopic restores a trashed thread.
@@ -3272,7 +3284,7 @@ structure UpdateMessageInput {
 @tags(["Messages"])
 @heyNoRedirect
 @heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
-@heyDestructive(false)
+@heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
 operation DeleteMessage {
@@ -5658,7 +5670,9 @@ structure TrashTopicInput {
 ///
 /// Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
 /// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
-/// failure, as no open-world write is.
+/// failure, as no open-world write is. Unlike RestoreEntry, this does not first settle a send
+/// Undo Send holds: a held message DeleteMessage trashed comes back a draft with its send still
+/// pending, and HEY sends it when the hold ends. Restore such a message with RestoreEntry first.
 @http(method: "PUT", uri: "/topics/{topicId}/status/active.json")
 @tags(["Topics"])
 @heyIdempotent(natural: false)
@@ -5856,7 +5870,9 @@ operation MarkEntrySpam {
 ///
 /// Open-world, on two counts. Before it changes anything HEY sends on an entry Undo Send
 /// still holds, as it does before every entry status change, so this is not a way to call a
-/// send back (UndoTopicSend is); the delivery makes the thread active. And a draft keeps its
+/// send back (UndoTopicSend is); the delivery makes the thread active. HEY sends only a draft,
+/// though: a held message DeleteMessage trashed is not sent, its pending send is dropped, and
+/// it comes back an unsent draft. And a draft keeps its
 /// schedule in the trash, so a restored scheduled draft goes when it comes due; a scoped
 /// token needs send for that, as well as write. Not resent after a failure, as no open-world
 /// write is.

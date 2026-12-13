@@ -193,8 +193,10 @@ func (s *EntriesService) MarkSpam(ctx context.Context, entryID int64) error {
 // thread's.
 //
 // HEY first sends on an entry Undo Send still holds, as before every entry status change,
-// so this calls no send back; Topics().UndoSend does. A restored draft keeps its schedule,
-// so a scheduled one goes when it comes due. It is never sent twice.
+// so this calls no send back; Topics().UndoSend does. HEY sends only a draft, though: a
+// held message Messages().Delete trashed is not sent, its pending send is dropped, and it
+// comes back an unsent draft. A restored draft keeps its schedule, so a scheduled one goes
+// when it comes due. It is never sent twice.
 //
 // Only the entry is restored. A draft that was its topic's only entry took the topic to
 // the trash with it (DeleteDraft); restore that one with Topics().Restore, which brings

@@ -250,7 +250,9 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
     /// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
-    /// failure, as no open-world write is.
+    /// failure, as no open-world write is. Unlike RestoreEntry, this does not first settle a send
+    /// Undo Send holds: a held message DeleteMessage trashed comes back a draft with its send still
+    /// pending, and HEY sends it when the hold ends. Restore such a message with RestoreEntry first.
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
