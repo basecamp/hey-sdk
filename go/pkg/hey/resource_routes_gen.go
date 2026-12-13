@@ -56,6 +56,9 @@ const (
 	// ResourceKindEverythingTopics is the kind GetEverythingTopics reads.
 	ResourceKindEverythingTopics ResourceKind = "EverythingTopics"
 
+	// ResourceKindFamily is the kind GetAccountFamily reads.
+	ResourceKindFamily ResourceKind = "Family"
+
 	// ResourceKindFeedbox is the kind GetFeedbox reads.
 	ResourceKindFeedbox ResourceKind = "Feedbox"
 
@@ -126,6 +129,7 @@ var resourceRoutes = []resourceRoute{
 	{kind: ResourceKindDraft, operation: "GetMessageEdit", labels: []resourceLabel{{name: "messageId", date: false}}, paths: []string{"/messages/{messageId}/edit"}},
 	{kind: ResourceKindDrafts, operation: "ListDrafts", labels: []resourceLabel{}, paths: []string{"/entries/drafts"}},
 	{kind: ResourceKindEverythingTopics, operation: "GetEverythingTopics", labels: []resourceLabel{}, paths: []string{"/topics/everything"}},
+	{kind: ResourceKindFamily, operation: "GetAccountFamily", labels: []resourceLabel{{name: "accountId", date: false}}, paths: []string{"/accounts/{accountId}/families"}},
 	{kind: ResourceKindFeedbox, operation: "GetFeedbox", labels: []resourceLabel{}, paths: []string{"/feedbox"}},
 	{kind: ResourceKindFolder, operation: "GetFolder", labels: []resourceLabel{{name: "folderId", date: false}}, paths: []string{"/folders/{folderId}"}},
 	{kind: ResourceKindIdentity, operation: "GetIdentity", labels: []resourceLabel{}, paths: []string{"/identity"}},

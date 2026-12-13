@@ -40,6 +40,8 @@ pub enum ResourceKind {
     Drafts,
     /// The kind `GetEverythingTopics` reads.
     EverythingTopics,
+    /// The kind `GetAccountFamily` reads.
+    Family,
     /// The kind `GetFeedbox` reads.
     Feedbox,
     /// The kind `GetFolder` reads.
@@ -98,6 +100,7 @@ impl ResourceKind {
             Self::Draft => "Draft",
             Self::Drafts => "Drafts",
             Self::EverythingTopics => "EverythingTopics",
+            Self::Family => "Family",
             Self::Feedbox => "Feedbox",
             Self::Folder => "Folder",
             Self::Identity => "Identity",
@@ -233,6 +236,12 @@ pub(crate) static RESOURCE_ROUTES: &[ResourceRoute] = &[
         operation: "GetEverythingTopics",
         labels: &[],
         paths: &["/topics/everything"],
+    },
+    ResourceRoute {
+        kind: ResourceKind::Family,
+        operation: "GetAccountFamily",
+        labels: &[ResourceLabel { name: "accountId", date: false }],
+        paths: &["/accounts/{accountId}/families"],
     },
     ResourceRoute {
         kind: ResourceKind::Feedbox,

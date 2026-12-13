@@ -21,6 +21,7 @@ export type ResourceKind =
   | "Draft"
   | "Drafts"
   | "EverythingTopics"
+  | "Family"
   | "Feedbox"
   | "Folder"
   | "Identity"
@@ -66,6 +67,7 @@ export const RESOURCE_ROUTES: readonly ResourceRoute[] = [
   { kind: "Draft", operation: "GetMessageEdit", labels: [{ name: "messageId", date: false }], paths: ["/messages/{messageId}/edit"] },
   { kind: "Drafts", operation: "ListDrafts", labels: [], paths: ["/entries/drafts"] },
   { kind: "EverythingTopics", operation: "GetEverythingTopics", labels: [], paths: ["/topics/everything"] },
+  { kind: "Family", operation: "GetAccountFamily", labels: [{ name: "accountId", date: false }], paths: ["/accounts/{accountId}/families"] },
   { kind: "Feedbox", operation: "GetFeedbox", labels: [], paths: ["/feedbox"] },
   { kind: "Folder", operation: "GetFolder", labels: [{ name: "folderId", date: false }], paths: ["/folders/{folderId}"] },
   { kind: "Identity", operation: "GetIdentity", labels: [], paths: ["/identity"] },

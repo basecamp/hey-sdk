@@ -7887,6 +7887,7 @@ structure TopicPublication {
 @readonly
 @http(method: "GET", uri: "/accounts/{accountId}/families.json")
 @tags(["Accounts"])
+@heyResourceRoute(kind: "Family")
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
 operation GetAccountFamily {

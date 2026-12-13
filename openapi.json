@@ -626,6 +626,9 @@
         "tags": [
           "Accounts"
         ],
+        "x-hey-resource-route": {
+          "kind": "Family"
+        },
         "x-hey-retry": {
           "maxAttempts": 3,
           "baseDelayMs": 1000,

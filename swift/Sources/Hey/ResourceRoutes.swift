@@ -38,6 +38,8 @@ public enum ResourceKind: String, Sendable, CaseIterable {
     case drafts = "Drafts"
     /// The kind `GetEverythingTopics` reads.
     case everythingTopics = "EverythingTopics"
+    /// The kind `GetAccountFamily` reads.
+    case family = "Family"
     /// The kind `GetFeedbox` reads.
     case feedbox = "Feedbox"
     /// The kind `GetFolder` reads.
@@ -104,6 +106,7 @@ let resourceRoutes: [ResourceRoute] = [
     ResourceRoute(kind: .draft, operation: "GetMessageEdit", labels: [ResourceLabel(name: "messageId", date: false)], paths: ["/messages/{messageId}/edit"]),
     ResourceRoute(kind: .drafts, operation: "ListDrafts", labels: [], paths: ["/entries/drafts"]),
     ResourceRoute(kind: .everythingTopics, operation: "GetEverythingTopics", labels: [], paths: ["/topics/everything"]),
+    ResourceRoute(kind: .family, operation: "GetAccountFamily", labels: [ResourceLabel(name: "accountId", date: false)], paths: ["/accounts/{accountId}/families"]),
     ResourceRoute(kind: .feedbox, operation: "GetFeedbox", labels: [], paths: ["/feedbox"]),
     ResourceRoute(kind: .folder, operation: "GetFolder", labels: [ResourceLabel(name: "folderId", date: false)], paths: ["/folders/{folderId}"]),
     ResourceRoute(kind: .identity, operation: "GetIdentity", labels: [], paths: ["/identity"]),

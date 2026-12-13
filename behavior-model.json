@@ -3935,11 +3935,51 @@
         "redact": true
       }
     ],
+    "EntryIcalEvent": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.sender_email_address",
+        "redact": true
+      }
+    ],
+    "FamilyRelation": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
+        "redact": true
+      }
+    ],
     "GetAccountInvoiceOutput": [
       {
         "bearer": true,
         "category": "credential",
         "path": "$.url",
+        "redact": true
+      }
+    ],
+    "GetStorefrontLocationOutput": [
+      {
+        "bearer": false,
+        "category": "credential",
+        "path": "$.url",
+        "redact": true
+      }
+    ],
+    "IcalEventAttendee": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
+        "redact": true
+      }
+    ],
+    "IcalEventOrganizer": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
         "redact": true
       }
     ],

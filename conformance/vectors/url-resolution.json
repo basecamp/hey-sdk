@@ -767,6 +767,51 @@
       }
     },
     {
+      "name": "table /accounts/1000007/families",
+      "url": "https://app.hey.com/accounts/1000007/families",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Family",
+        "operation": "GetAccountFamily",
+        "params": [
+          {
+            "name": "accountId",
+            "value": 1000007
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /accounts/1000007/families.json",
+      "url": "https://app.hey.com/accounts/1000007/families.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Family",
+        "operation": "GetAccountFamily",
+        "params": [
+          {
+            "name": "accountId",
+            "value": 1000007
+          }
+        ]
+      }
+    },
+    {
+      "name": "table /accounts/1000007/families/",
+      "url": "https://app.hey.com/accounts/1000007/families/",
+      "expect": {
+        "outcome": "resource",
+        "kind": "Family",
+        "operation": "GetAccountFamily",
+        "params": [
+          {
+            "name": "accountId",
+            "value": 1000007
+          }
+        ]
+      }
+    },
+    {
       "name": "table /imbox",
       "url": "https://app.hey.com/imbox",
       "expect": {
