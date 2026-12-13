@@ -168,7 +168,7 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - entryId: The entry ID
-    public func sendAgain(entryId: Int) async throws {
+    public func sendEntryAgain(entryId: Int) async throws {
         var operation = try client.operation(Routes.sendEntryAgain, [entryId])
         operation.resourceId(entryId)
         return try await client.sendVoid(operation)

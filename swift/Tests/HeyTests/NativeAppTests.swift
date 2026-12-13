@@ -112,9 +112,9 @@ final class NativeAppTests: XCTestCase {
         let client = try hey.client(configure: { $0.userAgent = native })
 
         try await client.contacts.createNoteTyping(contactId: 88)
-        try await client.entries.sendAgain(entryId: 9)
-        await assertThrowsHeyError(try await client.entries.sendAgain(entryId: 9))
-        await assertThrows(HeyError.codeValidation, try await client.entries.sendAgain(entryId: 9))
+        try await client.entries.sendEntryAgain(entryId: 9)
+        await assertThrowsHeyError(try await client.entries.sendEntryAgain(entryId: 9))
+        await assertThrows(HeyError.codeValidation, try await client.entries.sendEntryAgain(entryId: 9))
 
         XCTAssertEqual(hey.requests.map { "\($0.method) \($0.path)" }, [
             "POST /contacts/88/note/typing.json",

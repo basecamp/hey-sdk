@@ -434,7 +434,7 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
         try await client.contacts.createNoteTyping(contactId: path.int("contactId"))
         return .unit
     case "SendEntryAgain":
-        try await client.entries.sendAgain(entryId: path.int("entryId"))
+        try await client.entries.sendEntryAgain(entryId: path.int("entryId"))
         return .unit
     case "CreateAccountCancellation":
         try await client.accounts.createCancellation(accountId: path.int("accountId"))
