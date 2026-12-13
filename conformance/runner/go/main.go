@@ -1343,8 +1343,8 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 	case "GetCalendarRecordings":
 		calendarId := getInt64Param(tc.PathParams, "calendarId")
 		params := &generated.GetCalendarRecordingsParams{
-			StartsOn: getStringPtrParam(tc.QueryParams, "starts_on"),
-			EndsOn:   getStringPtrParam(tc.QueryParams, "ends_on"),
+			StartsOn: getStringParam(tc.QueryParams, "starts_on"),
+			EndsOn:   getStringParam(tc.QueryParams, "ends_on"),
 			Page:     getStringPtrParam(tc.QueryParams, "page"),
 		}
 		return client.GetCalendarRecordings(ctx, calendarId, params)
@@ -2002,7 +2002,11 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 	case "ListCalendars":
 		return client.Calendars().List(ctx)
 	case "GetCalendarRecordings":
-		return client.Calendars().GetRecordings(ctx, getInt64Param(tc.PathParams, "calendarId"), nil)
+		return client.Calendars().GetRecordings(ctx, getInt64Param(tc.PathParams, "calendarId"), &generated.GetCalendarRecordingsParams{
+			StartsOn: getStringParam(tc.QueryParams, "starts_on"),
+			EndsOn:   getStringParam(tc.QueryParams, "ends_on"),
+			Page:     getStringPtrParam(tc.QueryParams, "page"),
+		})
 	case "CreateCalendarTodo":
 		return client.CalendarTodos().Create(ctx, getStringParam(tc.RequestBody, "title"), getStringParam(tc.RequestBody, "starts_at"))
 	case "ListBoxes":

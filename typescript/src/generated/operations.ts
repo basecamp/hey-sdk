@@ -1085,6 +1085,9 @@ export const operationMetadata = {
         503
       ]
     },
+    "emptyOn": [
+      204
+    ],
     "actingSender": false,
     "actingUser": false
   },
@@ -1779,13 +1782,13 @@ export const operationMetadata = {
       {
         "name": "starts_on",
         "in": "query",
-        "required": false,
+        "required": true,
         "type": "string"
       },
       {
         "name": "ends_on",
         "in": "query",
-        "required": false,
+        "required": true,
         "type": "string"
       },
       {
@@ -6160,7 +6163,8 @@ export class GeneratedOperations {
     return this.transport.execute("CompleteHabit", input, options);
   }
 
-  /** Get journal entry for a day */
+  /** Get journal entry for a day. A day with no entry answers 204 and no body, which every
+   * SDK reads as no result (nil, None, null or undefined) rather than an error. */
   getJournalEntry(input: OperationInput<"GetJournalEntry">, options?: RequestOptions): Promise<OperationResponse<"GetJournalEntry">> {
     return this.transport.execute("GetJournalEntry", input, options);
   }

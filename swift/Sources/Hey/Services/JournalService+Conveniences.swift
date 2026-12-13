@@ -18,9 +18,9 @@ extension JournalService {
         return entry.content
     }
 
-    /// The day's journal entry, or nil when it has none. The generated ``getEntry(day:)`` reads the
-    /// same route but takes the empty answer for a day without an entry as a body it could not
-    /// decode.
+    /// The day's journal entry, or nil when it has none. The generated ``getEntry(day:)`` answers the
+    /// same, since the route lists 204 as empty; this one predates that and is kept for the callers
+    /// that use it.
     public func entry(day: String) async throws -> Recording? {
         try await journalRecording(try client.operation(Routes.getJournalEntry, [day]))
     }

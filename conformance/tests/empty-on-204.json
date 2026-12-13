@@ -1,0 +1,58 @@
+[
+  {
+    "name": "GetJournalEntry reads a day with no entry (204) as no result",
+    "description": "HEY answers a day with no journal entry with 204 and no body (head :no_content). The route lists 204 in x-hey-empty-on, so the generated method answers nil/None/null rather than failing to decode an empty body",
+    "operation": "GetJournalEntry",
+    "method": "GET",
+    "path": "/calendar/days/{day}/journal_entry",
+    "pathParams": {
+      "day": "2026-03-04"
+    },
+    "mockResponses": [
+      {"status": 204}
+    ],
+    "assertions": [
+      {"type": "noError"},
+      {"type": "statusCode", "expected": 204},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["empty-on-204", "adr-004"]
+  },
+  {
+    "name": "GetJournalEntry returns the entry on 200",
+    "description": "A day with an entry still answers the recording",
+    "operation": "GetJournalEntry",
+    "method": "GET",
+    "path": "/calendar/days/{day}/journal_entry",
+    "pathParams": {
+      "day": "2026-03-04"
+    },
+    "mockResponses": [
+      {"status": 200, "body": {"id": 55, "type": "Calendar::JournalEntry", "content": "Shipped it"}}
+    ],
+    "assertions": [
+      {"type": "noError"},
+      {"type": "statusCode", "expected": 200},
+      {"type": "requestCount", "expected": 1}
+    ],
+    "tags": ["empty-on-204", "adr-004"]
+  },
+  {
+    "name": "GetJournalEntry still errors on 404",
+    "description": "Only 204 is empty for this route: a 404 is still not_found",
+    "operation": "GetJournalEntry",
+    "method": "GET",
+    "path": "/calendar/days/{day}/journal_entry",
+    "pathParams": {
+      "day": "2026-03-04"
+    },
+    "mockResponses": [
+      {"status": 404, "body": {"error": "Not found"}}
+    ],
+    "assertions": [
+      {"type": "errorCode", "expected": "not_found"},
+      {"type": "errorField", "path": "httpStatus", "expected": 404}
+    ],
+    "tags": ["empty-on-204", "adr-004"]
+  }
+]

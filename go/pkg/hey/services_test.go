@@ -1219,7 +1219,7 @@ func TestCalendarsService_GetRecordings(t *testing.T) {
 		"/calendars/%s/recordings.json": `{"events":[{"id":1}]}`,
 	})
 
-	result, err := client.Calendars().GetRecordings(context.Background(), 1, nil)
+	result, err := client.Calendars().GetRecordings(context.Background(), 1, &generated.GetCalendarRecordingsParams{StartsOn: "2026-08-01", EndsOn: "2026-08-31"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1228,10 +1228,39 @@ func TestCalendarsService_GetRecordings(t *testing.T) {
 	}
 }
 
+// HEY answers 400 without starts_on and ends_on, so a read without the window is refused
+// before it goes out.
+func TestCalendarsService_GetRecordingsNeedsAWindow(t *testing.T) {
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	t.Cleanup(server.Close)
+	client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "t"}, WithMaxRetries(0))
+
+	for name, params := range map[string]*generated.GetCalendarRecordingsParams{
+		"nil params":    nil,
+		"no starts_on":  {EndsOn: "2026-08-31"},
+		"no ends_on":    {StartsOn: "2026-08-01"},
+		"neither bound": {},
+	} {
+		_, err := client.Calendars().GetRecordings(context.Background(), 1, params)
+		if e := AsError(err); e == nil || e.Code != CodeUsage {
+			t.Errorf("%s: expected a usage error, got %v", name, err)
+		}
+	}
+	if requests != 0 {
+		t.Errorf("expected nothing sent, got %d requests", requests)
+	}
+}
+
 func TestCalendarsService_GetRecordingsPage(t *testing.T) {
-	var gotPage string
+	var gotPage, gotStartsOn, gotEndsOn string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPage = r.URL.Query().Get("page")
+		gotStartsOn = r.URL.Query().Get("starts_on")
+		gotEndsOn = r.URL.Query().Get("ends_on")
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Link", `<http://`+r.Host+`/calendars/1/recordings.json?page=next-cursor>; rel="next"`)
 		_, _ = io.WriteString(w, `{"Calendar::Event":[{"id":1}]}`)
@@ -1240,12 +1269,15 @@ func TestCalendarsService_GetRecordingsPage(t *testing.T) {
 	client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "t"}, WithMaxRetries(0))
 
 	cursor := "current-cursor"
-	page, err := client.Calendars().GetRecordingsPage(context.Background(), 1, &generated.GetCalendarRecordingsParams{Page: &cursor})
+	page, err := client.Calendars().GetRecordingsPage(context.Background(), 1, &generated.GetCalendarRecordingsParams{StartsOn: "2026-08-01", EndsOn: "2026-08-31", Page: &cursor})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if gotPage != cursor {
 		t.Errorf("page = %q, want %q", gotPage, cursor)
+	}
+	if gotStartsOn != "2026-08-01" || gotEndsOn != "2026-08-31" {
+		t.Errorf("window = %q..%q, want 2026-08-01..2026-08-31", gotStartsOn, gotEndsOn)
 	}
 	if page.Recordings == nil || len((*page.Recordings)["Calendar::Event"]) != 1 {
 		t.Errorf("recordings = %+v, want the event page", page.Recordings)

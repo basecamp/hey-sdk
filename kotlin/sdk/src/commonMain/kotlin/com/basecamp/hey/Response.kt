@@ -18,7 +18,7 @@ class Response internal constructor(
     val url: Url,
     /** The body came out of the response cache: HEY answered 304 and the SDK read the entry it was holding. */
     val fromCache: Boolean,
-    /** The operation takes this status for an answer rather than a failure: a 404 that means "nothing there", or the redirect a form request went out to collect. */
+    /** The operation takes this status for "nothing there" or for its whole answer: a 404 or a 204 its route lists as empty, or the redirect a form request went out to collect. */
     val empty: Boolean,
     /**
      * Why the body is missing from a success: HEY answered a raw POST, PUT, PATCH or DELETE

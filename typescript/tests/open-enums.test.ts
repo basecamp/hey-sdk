@@ -200,7 +200,7 @@ describe("typed values on the wire", () => {
         },
       ],
     };
-    const got = (await client(body).getCalendarRecordings({ path: { calendarId: 456 } })).data as OperationData<"GetCalendarRecordings">;
+    const got = (await client(body).getCalendarRecordings({ path: { calendarId: 456 }, query: { starts_on: "2026-08-01", ends_on: "2026-08-31" } })).data as OperationData<"GetCalendarRecordings">;
     const event = (got as Record<string, Record<string, unknown>[]>)["Calendar::Event"]![0]!;
     expect(event.starts_at).toBe("2026-08-03T15:00:00.000Z");
     expect(event.ends_at).toBe("2026-08-03T21:30:00.5+05:30");

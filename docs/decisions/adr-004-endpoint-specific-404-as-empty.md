@@ -42,6 +42,16 @@ The behavior model emits this as `x-hey-empty-on: [404]`. Each SDK checks this e
 - Generic error mapping runs *after* the `@heyEmptyOn` check — operations without this trait still surface 404 as errors.
 - The trait is operation-level, not global. Each endpoint opts in explicitly.
 
+### A 2xx listed as empty
+
+`GetJournalEntry` answers 204 and no body for a day with no entry (haystack's
+`Calendar::Days::JournalEntriesController#show`, `head :no_content`), so it carries
+`@heyEmptyOn(statusCodes: [204])`. A listed status may be a success: Rust, Kotlin and Swift mark
+a 2xx the route lists as empty the same way they mark a listed error status, so the optional
+send answers nil rather than decoding an empty body, and nothing is cached for it. TypeScript
+checks the list before reading any body; Go's hand-written wrapper reads the empty `JSON200`
+as nil. `conformance/tests/empty-on-204.json` covers it.
+
 ### Drift check targets
 
 - **`drift-check-mvp`**: runs forward + shape checks only.

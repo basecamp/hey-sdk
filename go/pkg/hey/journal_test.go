@@ -62,3 +62,24 @@ func TestJournalServiceListPageOnLastPage(t *testing.T) {
 		t.Errorf("expected no cursor past the last page, got %q", page.NextPage)
 	}
 }
+
+// A day nobody wrote about answers 204 and no body (the route's x-hey-empty-on), which Get
+// reads as no entry rather than an error.
+func TestJournalServiceGetDayWithoutEntry(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/calendar/days/2026-08-19/journal_entry.json" {
+			t.Errorf("expected the day's journal entry, got %q", r.URL.Path)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(srv.Close)
+	client := NewClient(&Config{BaseURL: srv.URL}, &StaticTokenProvider{Token: "t"}, WithMaxRetries(0))
+
+	entry, err := client.Journal().Get(context.Background(), "2026-08-19")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if entry != nil {
+		t.Fatalf("expected no entry, got %+v", entry)
+	}
+}

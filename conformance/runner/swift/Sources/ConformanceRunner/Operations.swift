@@ -199,9 +199,8 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
         return try await page(
             client,
             try await client.calendars.getRecordings(
-                calendarId: path.int("calendarId"),
-                options: GetCalendarRecordingsOptions(
-                    startsOn: query.stringOrNil("starts_on"), endsOn: query.stringOrNil("ends_on"), page: query.stringOrNil("page"))),
+                calendarId: path.int("calendarId"), startsOn: query.string("starts_on"), endsOn: query.string("ends_on"),
+                options: GetCalendarRecordingsOptions(page: query.stringOrNil("page"))),
             follow)
 
     case "CreateCalendarTodo":
@@ -232,7 +231,9 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
                 timeTrackId: path.int("timeTrackId"), body: UpdateTimeTrackRequestContent(calendarTimeTrack: UpdateTimeTrackPayload())))
 
     case "ListJournalEntries": return try await page(client, try await client.journal.listEntries(), follow)
-    case "GetJournalEntry": return try asJSON(try await client.journal.getEntry(day: path.string("day")))
+    case "GetJournalEntry":
+        guard let entry = try await client.journal.getEntry(day: path.string("day")) else { return .unit }
+        return try asJSON(entry)
     case "UpdateJournalEntry":
         return try asJSON(
             try await client.journal.updateEntry(

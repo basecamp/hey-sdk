@@ -879,6 +879,19 @@ describe("HEY transport", () => {
     });
     expect((await c.startTimeTrack()).data).toBeUndefined();
   });
+  it("reads a day with no journal entry (204) as no entry", async () => {
+    const m = mock([
+      new Response(null, { status: 204 }),
+      json({ id: 7, type: "Calendar::JournalEntry" }),
+    ]);
+    const c = new HeyClient({ token: "secret", fetch: m.fetch });
+    const empty = await c.getJournalEntry({ path: { day: "2026-03-04" } });
+    expect(empty.status).toBe(204);
+    expect(empty.data).toBeUndefined();
+    const entry = await c.getJournalEntry({ path: { day: "2026-03-05" } });
+    expect(entry.data).toMatchObject({ id: 7 });
+    expect(m.requests).toHaveLength(2);
+  });
   it("keeps each reason a 422 gives as a field error", async () => {
     // The body HEY answers a refused habit with: the model's full messages.
     const m = mock([
@@ -1536,7 +1549,12 @@ describe("HEY pagination", () => {
     await it.next();
     await expect(it.next()).rejects.toThrow("cycle");
     await expect(
-      c.pages("GetCalendarRecordings", { path: { calendarId: 1 } }).next(),
+      c
+        .pages("GetCalendarRecordings", {
+          path: { calendarId: 1 },
+          query: { starts_on: "2026-08-01", ends_on: "2026-08-31" },
+        })
+        .next(),
     ).rejects.toThrow("window");
   });
 });

@@ -208,8 +208,8 @@ pub struct Response {
     /// The body came out of the response cache: HEY answered 304 and the SDK read the
     /// entry it was holding.
     pub from_cache: bool,
-    /// The operation takes this status for an answer rather than a failure: a 404 that
-    /// means "nothing there", or the redirect a form request went out to collect.
+    /// The operation takes this status for "nothing there" or for its whole answer: a 404
+    /// or a 204 its route lists as empty, or the redirect a form request went out to collect.
     pub empty: bool,
     /// Why the body is empty when HEY answered a request for a path the model does not
     /// cover — a POST, PUT, PATCH or DELETE through [`Client::request`] or the raw helpers
@@ -1648,7 +1648,10 @@ impl Client {
         };
 
         if status.is_success() {
-            if let (Some((key, _)), Some(cache)) = (cached, self.cacheable(operation))
+            // A success the route lists as empty (a 204 for a day with no journal entry) is
+            // "nothing there", not a body to decode, and nothing to hold for a later 304.
+            let empty = operation.empty_on.contains(&status.as_u16());
+            if let (false, Some((key, _)), Some(cache)) = (empty, cached, self.cacheable(operation))
                 && let Some(etag) = headers.get("etag").and_then(|value| value.to_str().ok())
             {
                 cache_set(
@@ -1668,7 +1671,7 @@ impl Client {
                 body,
                 url: final_url,
                 from_cache: false,
-                empty: false,
+                empty,
                 body_error: None,
             })
         } else if operation.empty_on.contains(&status.as_u16()) {

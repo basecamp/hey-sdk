@@ -1888,6 +1888,9 @@
     },
     "GetJournalEntry": {
       "destructive": false,
+      "empty_on": [
+        204
+      ],
       "idempotent": false,
       "no_redirect": false,
       "open_world": false,

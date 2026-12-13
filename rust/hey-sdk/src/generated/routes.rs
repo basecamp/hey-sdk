@@ -3013,7 +3013,7 @@ pub static GET_JOURNAL_ENTRY: Route = Route {
     idempotent: true,
     readonly: true,
     html: false,
-    empty_on: &[],
+    empty_on: &[204],
     lenient_success: false,
     unsigned: false,
     no_redirect: false,

@@ -29,10 +29,14 @@ impl<'a> Journal<'a> {
         self.client
     }
 
-    /// Get journal entry for a day
-    pub async fn get_entry(&self, day: &str) -> Result<GetJournalEntryResponseContent, Error> {
+    /// Get journal entry for a day. A day with no entry answers 204 and no body, which every
+    /// SDK reads as no result (nil, None, null or undefined) rather than an error.
+    pub async fn get_entry(
+        &self,
+        day: &str,
+    ) -> Result<Option<GetJournalEntryResponseContent>, Error> {
         let operation = self.client.operation(&routes::GET_JOURNAL_ENTRY, &[&day]);
-        self.client.send(operation).await
+        self.client.send_optional(operation).await
     }
 
     /// List journal entries newest first. The next page, if any, is a Link header.

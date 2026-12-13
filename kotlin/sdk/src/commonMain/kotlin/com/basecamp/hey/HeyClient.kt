@@ -1346,7 +1346,9 @@ class HeyClient internal constructor(
                     else -> cache.invalidate(key)
                 }
             }
-            return Response(status, headers, body, received.url, fromCache = false, empty = false)
+            // A success the route lists as empty (a 204 for a day with no journal entry) is
+            // "nothing there": its body went unread above, and the entry it replaced is gone.
+            return Response(status, headers, body, received.url, fromCache = false, empty = status in operation.emptyOn)
         }
         if (status in operation.emptyOn || (operation.captureRedirects && status in FORM_ANSWER_STATUSES)) {
             return Response(status, headers, body, received.url, fromCache = false, empty = true)

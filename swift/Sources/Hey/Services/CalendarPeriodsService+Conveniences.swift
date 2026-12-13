@@ -4,7 +4,7 @@ import Foundation
 /// surface. Every read is scoped to the calendars the reader has switched on, which
 /// ``CalendarsService/toggleSelection(calendarId:)`` changes.
 ///
-/// A period is not the same answer as ``CalendarsService/getRecordings(calendarId:options:)``. A
+/// A period is not the same answer as ``CalendarsService/getRecordings(calendarId:startsOn:endsOn:options:)``. A
 /// calendar lists the recordings it holds, recurring ones included as the single rows they are
 /// stored as; a period expands those into the occurrences that fall inside its window. Draw a week
 /// from a calendar's recordings and a weekly meeting shows up once.

@@ -13,13 +13,14 @@ public struct ListJournalEntriesOptions: Sendable, Equatable {
 
 /// Service for Journal operations.
 public final class JournalService: BaseService, @unchecked Sendable {
-    /// Get journal entry for a day
+    /// Get journal entry for a day. A day with no entry answers 204 and no body, which every
+    /// SDK reads as no result (nil, None, null or undefined) rather than an error.
     ///
     /// - Parameters:
     ///   - day: The day
-    public func getEntry(day: String) async throws -> GetJournalEntryResponseContent {
+    public func getEntry(day: String) async throws -> GetJournalEntryResponseContent? {
         let operation = try client.operation(Routes.getJournalEntry, [day])
-        return try await client.send(operation)
+        return try await client.sendOptional(operation)
     }
 
     /// List journal entries newest first. The next page, if any, is a Link header.

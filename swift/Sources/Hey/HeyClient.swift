@@ -931,8 +931,11 @@ public final class HeyClient: Sendable {
                     cache.invalidate(key)
                 }
             }
+            // A success the route lists as empty (a 204 for a day with no journal entry) is "nothing
+            // there": its body went unread, and the entry it replaced is gone.
             return Response(
-                status: status, headers: headers, body: body, url: received.url, fromCache: false, empty: false, bodyError: bodyError)
+                status: status, headers: headers, body: body, url: received.url, fromCache: false,
+                empty: operation.emptyOn.contains(status), bodyError: bodyError)
         }
         if operation.emptyOn.contains(status) || (operation.capturesRedirects && formAnswerStatuses.contains(status)) {
             return Response(status: status, headers: headers, body: body, url: received.url, fromCache: false, empty: true)

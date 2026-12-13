@@ -334,7 +334,9 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             client,
             client.calendars.getRecordings(
                 path.int64("calendarId"),
-                GetCalendarRecordingsOptions(startsOn = query.stringOrNull("starts_on"), endsOn = query.stringOrNull("ends_on"), page = query.stringOrNull("page")),
+                query.string("starts_on"),
+                query.string("ends_on"),
+                GetCalendarRecordingsOptions(page = query.stringOrNull("page")),
             ),
             follow,
         )
@@ -361,7 +363,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "UpdateTimeTrack" -> asJson(client.timeTracks.update(path.int64("timeTrackId"), UpdateTimeTrackRequestContent(calendarTimeTrack = UpdateTimeTrackPayload())))
 
         "ListJournalEntries" -> page(client, client.journal.listEntries(), follow)
-        "GetJournalEntry" -> asJson(client.journal.getEntry(path.string("day")))
+        "GetJournalEntry" -> client.journal.getEntry(path.string("day"))?.let { asJson(it) } ?: Outcome.Unit
         "UpdateJournalEntry" -> asJson(
             client.journal.updateEntry(path.string("day"), UpdateJournalEntryRequestContent(calendarJournalEntry = JournalEntryPayload(content = body.string("body")))),
         )

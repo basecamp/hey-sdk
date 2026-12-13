@@ -84,7 +84,7 @@ form write's error status, but for a 401, is an `api_error` carrying it.
 | Habits.Create / Update | CreateHabit / UpdateHabit | `create_habit` / `update_habit` | |
 | Habits.Complete / Uncomplete / Delete / Stop / Resume | same ids | gen | |
 | Journal.ListPage | ListJournalEntries | gen `list_entries` → `Page` | |
-| Journal.Get / GetContent / Update | GetJournalEntry / UpdateJournalEntry | `entry` / `get_content` / `update_content` → `Option` | a 204 is "nothing there" in both |
+| Journal.Get / GetContent / Update | GetJournalEntry / UpdateJournalEntry | gen `get_entry` (or `entry`) / `get_content` / `update_content` → `Option` | a 204 is "nothing there" in both; `get_entry` from the model's `empty_on` |
 | Identity.GetIdentity / GetNavigation | GetIdentity / GetNavigation | gen | |
 | Identity.UpdateFirstWeekDay / UpdateTimeFormat | same ids | `set_first_week_day(Weekday)` / `set_time_format` | |
 | TimeTracks.List / ListPage / Update / Create / Delete / Categories | same ids | gen | |

@@ -4981,10 +4981,14 @@ structure GetCalendarRecordingsInput {
     @required
     calendarId: Long
 
+    /// First day of the window, YYYY-MM-DD (or "today"). HEY answers 400 without it.
     @httpQuery("starts_on")
+    @required
     starts_on: String
 
+    /// Last day of the window, YYYY-MM-DD (or "today"). HEY answers 400 without it.
     @httpQuery("ends_on")
+    @required
     ends_on: String
 
     @httpQuery("page")
@@ -6076,11 +6080,13 @@ structure ListJournalEntriesOutput {
     entries: RecordingList
 }
 
-/// Get journal entry for a day
+/// Get journal entry for a day. A day with no entry answers 204 and no body, which every
+/// SDK reads as no result (nil, None, null or undefined) rather than an error.
 @readonly
 @http(method: "GET", uri: "/calendar/days/{day}/journal_entry")
 @tags(["Calendar Journal"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyEmptyOn(statusCodes: [204])
 @heyUntrustedContent(false)
 @heyResourceRoute(kind: "JournalEntry", dates: ["day"])
 operation GetJournalEntry {

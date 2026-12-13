@@ -3887,7 +3887,7 @@
     },
     "/calendar/days/{day}/journal_entry": {
       "get": {
-        "description": "Get journal entry for a day",
+        "description": "Get journal entry for a day. A day with no entry answers 204 and no body, which every\nSDK reads as no result (nil, None, null or undefined) rather than an error.",
         "operationId": "GetJournalEntry",
         "parameters": [
           {
@@ -3965,6 +3965,11 @@
         "tags": [
           "Calendar Journal"
         ],
+        "x-hey-empty-on": {
+          "statusCodes": [
+            204
+          ]
+        },
         "x-hey-resource-route": {
           "kind": "JournalEntry",
           "dates": [
@@ -6729,18 +6734,22 @@
           {
             "name": "starts_on",
             "in": "query",
+            "description": "First day of the window, YYYY-MM-DD (or \"today\"). HEY answers 400 without it.",
             "schema": {
               "type": "string",
-              "x-go-type-skip-optional-pointer": false
-            }
+              "description": "First day of the window, YYYY-MM-DD (or \"today\"). HEY answers 400 without it."
+            },
+            "required": true
           },
           {
             "name": "ends_on",
             "in": "query",
+            "description": "Last day of the window, YYYY-MM-DD (or \"today\"). HEY answers 400 without it.",
             "schema": {
               "type": "string",
-              "x-go-type-skip-optional-pointer": false
-            }
+              "description": "Last day of the window, YYYY-MM-DD (or \"today\"). HEY answers 400 without it."
+            },
+            "required": true
           },
           {
             "name": "page",

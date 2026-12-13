@@ -2260,7 +2260,7 @@ public enum Routes {
         idempotent: true,
         readonly: true,
         html: false,
-        emptyOn: [],
+        emptyOn: [204],
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])

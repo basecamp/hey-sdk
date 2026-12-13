@@ -14,8 +14,6 @@ import com.basecamp.hey.services.BaseService
 
 /** Options for GetCalendarRecordings. */
 data class GetCalendarRecordingsOptions(
-    val startsOn: String? = null,
-    val endsOn: String? = null,
     val page: String? = null,
 )
 
@@ -50,13 +48,15 @@ open class CalendarsService(client: HeyClient) : BaseService(client) {
     /**
      * Get recordings for a calendar
      * @param calendarId The calendar ID
+     * @param startsOn The `starts_on` query parameter
+     * @param endsOn The `ends_on` query parameter
      * @param options Optional query parameters
      */
-    suspend fun getRecordings(calendarId: Long, options: GetCalendarRecordingsOptions? = null): Page<GetCalendarRecordingsResponseContent> {
+    suspend fun getRecordings(calendarId: Long, startsOn: String, endsOn: String, options: GetCalendarRecordingsOptions? = null): Page<GetCalendarRecordingsResponseContent> {
         val operation = client.operation(Routes.GET_CALENDAR_RECORDINGS, listOf(calendarId))
         operation.resourceId(calendarId)
-        operation.queryOptional("starts_on", options?.startsOn)
-        operation.queryOptional("ends_on", options?.endsOn)
+        operation.query("starts_on", startsOn)
+        operation.query("ends_on", endsOn)
         operation.queryOptional("page", options?.page)
         return client.sendPage(operation)
     }
