@@ -53,9 +53,17 @@ func (s *MessagesService) Get(ctx context.Context, messageID int64) (result *gen
 }
 
 // Delete trashes one message by its entry ID, as Get or Topics().GetEntries reports
-// it. Other active messages remain in the thread; deleting its last active message
-// also trashes the thread. On a shared thread the message is removed for everyone
-// with access. This does not recall mail delivered to recipients.
+// it. Other active messages remain in the thread. The thread goes to the trash too
+// when the message is its only entry, or when the thread is active and this was its
+// last active message; a thread in Spam with other messages stays in Spam. On a
+// shared thread the message is trashed for everyone with access. This does not
+// recall mail already delivered to recipients.
+//
+// Destructive: deleting a message Undo Send still holds cancels the send, and no
+// restore gives it back. Entries().Restore brings it back as an unsent draft and
+// drops the pending send; only a new send delivers it. When the delete also trashed
+// the thread, call Entries().Restore before Topics().Restore, which does not drop
+// the pending send and, called first while the hold lasts, lets HEY send it.
 //
 // Entries().Restore brings a message back while its thread remains active;
 // Topics().Restore brings back a trashed thread. Unlike Entries().DeleteDraft,

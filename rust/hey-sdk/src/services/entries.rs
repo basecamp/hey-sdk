@@ -133,7 +133,9 @@ impl Entries<'_> {
     ///
     /// HEY first sends on an entry Undo Send still holds, as before every entry status
     /// change, so this calls no send back ([`crate::services::topics::Topics::undo_topic_send`]
-    /// does), and a restored draft keeps its schedule. It is never sent twice.
+    /// does), and a restored draft keeps its schedule. It is never sent twice. HEY sends only
+    /// a draft, though: a held message `Messages::delete` trashed is not sent, its pending
+    /// send is dropped, and it comes back an unsent draft.
     ///
     /// HEY answers a restore with a redirect to the entry's thread, `/topics/{id}`, which
     /// this takes as the answer rather than follow, and answers the thread

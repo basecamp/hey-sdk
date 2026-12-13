@@ -123,7 +123,9 @@ extension EntriesService {
     ///
     /// HEY first sends on an entry Undo Send still holds, as before every entry status change, so
     /// this calls no send back (`TopicsService.undoTopicSend` does), and a restored draft keeps its
-    /// schedule. It is never sent twice.
+    /// schedule. It is never sent twice. HEY sends only a draft, though: a held message
+    /// `MessagesService.delete` trashed is not sent, its pending send is dropped, and it comes
+    /// back an unsent draft.
     ///
     /// HEY answers a restore with a redirect to the entry's thread, `/topics/{id}`, which this takes
     /// as the answer rather than follow (`restoredTopicId(_:)`). The generated `restore(entryId:)`
