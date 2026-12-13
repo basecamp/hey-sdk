@@ -2083,7 +2083,7 @@ pub static GET_ACCOUNT_EXPORT_DOWNLOAD: Route = Route {
     empty_on: &[],
     lenient_success: false,
     unsigned: false,
-    no_redirect: false,
+    no_redirect: true,
     pagination: Pagination::None,
     retry: Retry {
         max: 3,
@@ -2573,7 +2573,7 @@ pub static GET_CLOSED_ACCOUNT: Route = Route {
     path: "/accounts/{accountId}/closed.json",
     pattern: "/accounts/{accountId}/closed",
     resource: "Accounts",
-    resource_type: "catchall",
+    resource_type: "account",
     params: &[RouteParam {
         name: "accountId",
         role: ParamRole::Parent,

@@ -68,6 +68,16 @@ class Operation internal constructor(
     internal var followsRedirects: Boolean = route?.noRedirect != true
 
     /**
+     * Whether this request's 3xx is followed: never a write's, on any origin, whose 3xx is its
+     * answer (basecamp-sdk SPEC §13 "Redirect Handling"). HEY redirects a shared topic's trash
+     * to a confirmation page, whose page would read as the write's answer though nothing was
+     * written, and a 307 or 308 would send the write again wherever it points. The attachment
+     * upload's PUT to storage keeps the hop policy: it is not a write to HEY.
+     */
+    internal val followsHops: Boolean
+        get() = followsRedirects && (method == Method.GET || storageHop)
+
+    /**
      * Whether the URL is one that authenticates itself — a storage URL HEY handed out — rather
      * than a HEY route the model sends unsigned: the hooks hear such a URL cut back to its
      * origin, since its signature is in the open, while a modelled route's path carries nothing.

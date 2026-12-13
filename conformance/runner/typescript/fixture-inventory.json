@@ -71,8 +71,20 @@
       "operation": "GetAccountExportDownload"
     },
     {
+      "name": "GetAccountExportDownload reads the signed address of a processed export",
+      "operation": "GetAccountExportDownload"
+    },
+    {
+      "name": "GetAccountExportDownload follows no redirect to the file",
+      "operation": "GetAccountExportDownload"
+    },
+    {
       "name": "GetAccountFamilyInvitation reads who invited the account",
       "operation": "GetAccountFamilyInvitation"
+    },
+    {
+      "name": "CreateAccountFamilyInvitationAcceptance sends the invitation's id and reads no body",
+      "operation": "CreateAccountFamilyInvitationAcceptance"
     },
     {
       "name": "CreateAccountFamilyInvitationAcceptance for an invitation that took another's place is a 409, not sent again",
@@ -101,6 +113,10 @@
     {
       "name": "UpdateDevice patches the device by its token and reads no body",
       "operation": "UpdateDevice"
+    },
+    {
+      "name": "DestroyDevice removes the device and reads no body",
+      "operation": "DestroyDevice"
     },
     {
       "name": "DestroyDevice deletes the device once, even after a 503",
@@ -247,7 +263,7 @@
       "operation": "UpdateCalendarEvent"
     },
     {
-      "name": "A write answered through a redirect whose hop is refused is refreshed but not sent again",
+      "name": "A write answered with a redirect is not followed, so nothing is refreshed or sent again",
       "operation": "CreateCalendarTodo"
     }
   ],
@@ -1181,7 +1197,23 @@
       "operation": "CreateReply"
     },
     {
+      "name": "CreateReply wrapper asks HEY to mark the thread done",
+      "operation": "CreateReply"
+    },
+    {
+      "name": "CreateReply wrapper asks HEY to pop the thread's bubble",
+      "operation": "CreateReply"
+    },
+    {
+      "name": "CreateReply wrapper sends no triage unless asked",
+      "operation": "CreateReply"
+    },
+    {
       "name": "CreateReplyDraft wrapper sends the chosen acting sender untouched",
+      "operation": "CreateReplyDraft"
+    },
+    {
+      "name": "CreateReplyDraft wrapper sends no triage even when asked",
       "operation": "CreateReplyDraft"
     },
     {
@@ -1513,6 +1545,28 @@
     {
       "name": "ImportWorldSubscribers sent back to the upload form imported nothing",
       "operation": "ImportWorldSubscribers"
+    }
+  ],
+  "write-redirects.json": [
+    {
+      "name": "A write answered with a 301 is not followed: the 301 is its answer",
+      "operation": "CreateCalendarTodo"
+    },
+    {
+      "name": "A write answered with a 302 is not followed: the 302 is its answer",
+      "operation": "CreateCalendarTodo"
+    },
+    {
+      "name": "A write answered with a 303 is not followed: the 303 is its answer",
+      "operation": "CreateCalendarTodo"
+    },
+    {
+      "name": "A write answered with a 307 is not followed: the 307 is its answer",
+      "operation": "CreateCalendarTodo"
+    },
+    {
+      "name": "A write answered with a 308 is not followed: the 308 is its answer",
+      "operation": "CreateCalendarTodo"
     }
   ]
 }

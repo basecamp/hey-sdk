@@ -5,7 +5,9 @@ use url::Url;
 use crate::client::Response;
 use crate::error::Error;
 use crate::generated::routes;
-use crate::generated::types::{CreateReplyRequestContent, ReplyMessagePayload, SentMessage};
+use crate::generated::types::{
+    CreateReplyRequestContent, MessageEntryPayload, ReplyMessagePayload, SentMessage,
+};
 use crate::services::messages::{
     delivered_entry, drafted_entry, has_recipients, saved_draft, send_redirected, sent_message,
 };
@@ -32,6 +34,14 @@ pub struct ReplyContent {
     pub cc: Vec<String>,
     /// The addresses copied on it without the others seeing.
     pub bcc: Vec<String>,
+    /// Once the reply is delivered, move the sender's own posting of the thread to the
+    /// Imbox: HEY's "Send & Mark Done" for a thread in Reply Later or Set Aside.
+    /// [`Entries::reply_draft`] does not send it.
+    pub mark_done: bool,
+    /// Once the reply is delivered, cancel the bubble up on the sender's own posting of
+    /// the thread: HEY's "Send & Pop" for a bubbled-up thread. [`Entries::reply_draft`]
+    /// does not send it.
+    pub pop: bool,
 }
 
 impl Entries<'_> {
@@ -58,7 +68,11 @@ impl Entries<'_> {
         let body = CreateReplyRequestContent {
             acting_sender_id: self.sender_for(reply).await?,
             message: reply_payload(reply),
-            entry: Some(delivered_entry(&reply.to, &reply.cc, &reply.bcc)),
+            entry: Some(MessageEntryPayload {
+                mark_done: reply.mark_done.then(|| "true".to_string()),
+                pop: reply.pop.then(|| "true".to_string()),
+                ..delivered_entry(&reply.to, &reply.cc, &reply.bcc)
+            }),
         };
         let mut operation = self.client().operation(&routes::CREATE_REPLY, &[&entry_id]);
         operation.json(&body)?;
@@ -317,6 +331,33 @@ mod tests {
         assert_eq!(
             body["entry"],
             json!({ "addressed": { "directly": ["someone@example.com"] } })
+        );
+    }
+
+    #[tokio::test]
+    async fn reply_asks_hey_to_mark_the_thread_done_and_pop_it() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/entries/456/replies.json"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "notice": "sent" })))
+            .mount(&server)
+            .await;
+        let reply = ReplyContent {
+            mark_done: true,
+            pop: true,
+            ..prefilled_reply()
+        };
+
+        client(&server).entries().reply(456, &reply).await.unwrap();
+
+        let body = sent_json(&server).await;
+        assert_eq!(
+            body["entry"],
+            json!({
+                "addressed": { "directly": ["someone@example.com"] },
+                "mark_done": "true",
+                "pop": "true"
+            })
         );
     }
 

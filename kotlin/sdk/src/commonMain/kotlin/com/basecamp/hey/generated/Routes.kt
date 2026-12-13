@@ -1577,6 +1577,7 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
     )
 
     /** `GET /accounts/{accountId}/family_invitation_acceptances/new.json` */
@@ -1938,7 +1939,7 @@ object Routes {
         path = "/accounts/{accountId}/closed.json",
         pattern = "/accounts/{accountId}/closed",
         resource = "Accounts",
-        resourceType = "catchall",
+        resourceType = "account",
         params = listOf(
             RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
         ),

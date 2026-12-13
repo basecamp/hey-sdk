@@ -106,7 +106,9 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     /// Where a processed export is downloaded: a signed storage address good for 24 hours,
     /// which whoever holds it downloads the export with. HEY answers JSON only to a HEY-Native
     /// app; for one, an expired export is a 410 {"error": "expired"}, and one whose file is gone
-    /// or that is not the person's a 404. Any other client is redirected to the file itself.
+    /// or that is not the person's a 404. Any other client is redirected to the file itself,
+    /// which this operation does not follow: the 3xx is an error carrying its status, rather than
+    /// a download of the whole archive into a decoder that expects JSON.
     ///
     /// - Parameters:
     ///   - accountId: The account ID

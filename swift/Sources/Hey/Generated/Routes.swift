@@ -1564,7 +1564,8 @@ public enum Routes {
         emptyOn: [],
         pagination: .unpaged,
         pageParameter: nil,
-        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
     )
 
     /// `GET /accounts/{accountId}/family_invitation_acceptances/new.json`
@@ -1926,7 +1927,7 @@ public enum Routes {
         path: "/accounts/{accountId}/closed.json",
         pattern: "/accounts/{accountId}/closed",
         resource: "Accounts",
-        resourceType: "catchall",
+        resourceType: "account",
         params: [
             RouteParam(name: "accountId", role: .parent, kind: .int64),
         ],

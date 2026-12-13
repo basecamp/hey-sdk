@@ -274,7 +274,7 @@ var notWireData = map[string]string{
 	"EventContentParams": "input", "CountdownParams": "input", "RepeatParams": "input",
 	"CreateCalendarEventParams": "input", "UpdateCalendarEventParams": "input",
 	"UpdateCalendarEventOccurrenceParams": "input", "TodoChanges": "input", "ScreenOptions": "input",
-	"HabitParams": "input", "MessageContent": "input", "DraftContent": "input", "DraftSchedule": "input",
+	"HabitParams": "input", "MessageContent": "input", "DraftContent": "input", "ReplyTriage": "input", "DraftSchedule": "input",
 	"ContactParams": "input", "CreateExtenzionParams": "input", "UpdateExtenzionParams": "input",
 	// oauth: PKCE material and token-endpoint inputs.
 	"PKCE": "oauth input", "ExchangeRequest": "oauth input", "RefreshRequest": "oauth input",

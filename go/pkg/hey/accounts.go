@@ -220,7 +220,7 @@ func (s *AccountsService) CreateExport(ctx context.Context, accountID int64, kin
 func (s *AccountsService) GetExportDownloadURL(ctx context.Context, accountID, exportID int64) (result string, err error) {
 	op := OperationInfo{
 		Service: "Accounts", Operation: "GetAccountExportDownload",
-		ResourceType: "export", IsMutation: false, ResourceID: exportID,
+		ResourceType: "export", IsMutation: false, ResourceID: accountID,
 	}
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
 		resp, rerr := s.client.genClient().GetAccountExportDownloadWithResponse(ctx, accountID, exportID)

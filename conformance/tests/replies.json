@@ -53,6 +53,153 @@
     ]
   },
   {
+    "name": "CreateReply wrapper asks HEY to mark the thread done",
+    "description": "Send & Mark Done: a reply asked to mark its thread done sends entry.mark_done as the string \"true\", and leaves entry.pop off the wire when it is not asked to pop",
+    "operation": "CreateReply",
+    "method": "POST",
+    "path": "/entries/{entryId}/replies.json",
+    "pathParams": {
+      "entryId": 456
+    },
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Re: From the support address",
+      "content": "Reply text",
+      "to": ["someone@example.com"],
+      "mark_done": true,
+      "pop": false
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "notice": "sent"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "entry.addressed.directly.0": "someone@example.com",
+          "entry.mark_done": "true",
+          "entry.pop": null
+        }
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "replies",
+      "triage"
+    ]
+  },
+  {
+    "name": "CreateReply wrapper asks HEY to pop the thread's bubble",
+    "description": "Send & Pop: a reply asked to pop its thread sends entry.pop as the string \"true\", and leaves entry.mark_done off the wire when it is not asked to mark the thread done",
+    "operation": "CreateReply",
+    "method": "POST",
+    "path": "/entries/{entryId}/replies.json",
+    "pathParams": {
+      "entryId": 456
+    },
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Re: From the support address",
+      "content": "Reply text",
+      "to": ["someone@example.com"],
+      "pop": true
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "notice": "sent"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "entry.addressed.directly.0": "someone@example.com",
+          "entry.pop": "true",
+          "entry.mark_done": null
+        }
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "replies",
+      "triage"
+    ]
+  },
+  {
+    "name": "CreateReply wrapper sends no triage unless asked",
+    "description": "A reply asked for no triage sends neither entry.mark_done nor entry.pop",
+    "operation": "CreateReply",
+    "method": "POST",
+    "path": "/entries/{entryId}/replies.json",
+    "pathParams": {
+      "entryId": 456
+    },
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Re: From the support address",
+      "content": "Reply text",
+      "to": ["someone@example.com"]
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "notice": "sent"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "entry.addressed.directly.0": "someone@example.com",
+          "entry.mark_done": null,
+          "entry.pop": null
+        }
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "replies",
+      "triage"
+    ]
+  },
+  {
     "name": "CreateReplyDraft wrapper sends the chosen acting sender untouched",
     "description": "Verifies the hand-written EntriesService.CreateReplyDraft saves the draft as the caller-chosen acting_sender_id instead of resolving the account default",
     "operation": "CreateReplyDraft",
@@ -96,6 +243,56 @@
     "tags": [
       "replies",
       "acting-sender"
+    ]
+  },
+  {
+    "name": "CreateReplyDraft wrapper sends no triage even when asked",
+    "description": "HEY triages the sender's posting only once a reply is delivered, so a reply draft leaves entry.mark_done and entry.pop off the wire even when the reply asks for them",
+    "operation": "CreateReplyDraft",
+    "method": "POST",
+    "path": "/entries/{entryId}/replies.json",
+    "pathParams": {
+      "entryId": 456
+    },
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Re: From the support address",
+      "content": "Draft text",
+      "mark_done": true,
+      "pop": true
+    },
+    "mockResponses": [
+      {
+        "status": 204,
+        "headers": {
+          "Location": "https://app.hey.com/messages/777"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "entry.status": "drafted",
+          "entry.mark_done": null,
+          "entry.pop": null
+        }
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "replies",
+      "drafts",
+      "triage"
     ]
   },
   {

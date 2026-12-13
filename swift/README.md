@@ -84,7 +84,8 @@ try await client.entries.reply(entryId: entryId, reply: ReplyContent(
     actingSenderId: prefill.sender?.id ?? 0,
     subject: prefill.subject ?? "",
     content: "<div>Reply</div>",
-    to: (prefill.addressed?.directly ?? []).compactMap { $0.emailAddress?.expose() }
+    to: (prefill.addressed?.directly ?? []).compactMap { $0.emailAddress?.expose() },
+    markDone: true // Send & Mark Done; pop: true is Send & Pop for a bubbled-up thread
 ))
 
 // Postings are bulk operations, as they are in HEY. Moving by kind resolves the box index
