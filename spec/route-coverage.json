@@ -51,6 +51,21 @@
   },
   {
     "method": "POST",
+    "operationId": "CreateAccountDeletion",
+    "path": "/accounts/{accountId}/deletion.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "CreateAccountExport",
+    "path": "/accounts/{accountId}/exports.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "CreateAccountFamilyInvitationAcceptance",
+    "path": "/accounts/{accountId}/family_invitation_acceptances.json"
+  },
+  {
+    "method": "POST",
     "operationId": "CreateBoxDesignation",
     "path": "/boxes/{boxId}/designations.json"
   },
@@ -93,6 +108,11 @@
     "method": "POST",
     "operationId": "CreateContactNoteTyping",
     "path": "/contacts/{contactId}/note/typing.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "CreateDevice",
+    "path": "/devices.json"
   },
   {
     "method": "POST",
@@ -326,6 +346,11 @@
   },
   {
     "method": "DELETE",
+    "operationId": "DestroyDevice",
+    "path": "/devices/{deviceId}"
+  },
+  {
+    "method": "DELETE",
     "operationId": "DisableNotificationBell",
     "path": "/my/notification_bells/{notifiableSgid}"
   },
@@ -356,13 +381,28 @@
   },
   {
     "method": "GET",
+    "operationId": "GetAccountExportDownload",
+    "path": "/accounts/{accountId}/exports/{exportId}/download.json"
+  },
+  {
+    "method": "GET",
     "operationId": "GetAccountFamily",
     "path": "/accounts/{accountId}/families.json"
   },
   {
     "method": "GET",
+    "operationId": "GetAccountFamilyInvitation",
+    "path": "/accounts/{accountId}/family_invitation_acceptances/new.json"
+  },
+  {
+    "method": "GET",
     "operationId": "GetAccountInvoice",
     "path": "/accounts/{accountId}/invoices/{invoiceId}"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetAccountPaidStatus",
+    "path": "/accounts/{accountId}/paid_status.json"
   },
   {
     "method": "GET",
@@ -438,6 +478,11 @@
     "method": "GET",
     "operationId": "GetClearances",
     "path": "/clearances.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetClosedAccount",
+    "path": "/accounts/{accountId}/closed.json"
   },
   {
     "method": "GET",
@@ -618,6 +663,11 @@
     "method": "DELETE",
     "operationId": "LeaveSpamCorps",
     "path": "/my/spam_spotter.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListAccountExports",
+    "path": "/accounts/{accountId}/exports.json"
   },
   {
     "method": "GET",
@@ -1048,6 +1098,11 @@
     "method": "PUT",
     "operationId": "UpdateDefaultSender",
     "path": "/identity/default_sender"
+  },
+  {
+    "method": "PATCH",
+    "operationId": "UpdateDevice",
+    "path": "/devices/{deviceId}"
   },
   {
     "method": "PUT",

@@ -13,7 +13,8 @@ use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
 use hey_sdk::models::{
-    CreateSudoSessionRequestContent, CreateTokenRequestContent, GetAccountInvoiceResponseContent,
+    CreateSudoSessionRequestContent, CreateTokenRequestContent,
+    GetAccountExportDownloadResponseContent, GetAccountInvoiceResponseContent,
     GetStorefrontLocationResponseContent, OAuthToken, RevokeTokenRequestContent,
 };
 use hey_sdk::oauth::{ExchangeRequest, RefreshRequest, Token};
@@ -106,6 +107,7 @@ const RENDERED: &[(&str, &[&str])] = &[
         "CreateTokenRequestContent",
         &["code", "code_verifier", "refresh_token"],
     ),
+    ("GetAccountExportDownloadResponseContent", &["url"]),
     ("GetAccountInvoiceResponseContent", &["url"]),
     ("GetStorefrontLocationResponseContent", &["url"]),
     ("OAuthToken", &["access_token", "refresh_token"]),
@@ -133,6 +135,9 @@ fn every_generated_type_with_a_bearer_member_prints_it_redacted() {
                 check::<CreateSudoSessionRequestContent>(schema, members);
             }
             "CreateTokenRequestContent" => check::<CreateTokenRequestContent>(schema, members),
+            "GetAccountExportDownloadResponseContent" => {
+                check::<GetAccountExportDownloadResponseContent>(schema, members);
+            }
             "GetAccountInvoiceResponseContent" => {
                 check::<GetAccountInvoiceResponseContent>(schema, members);
             }

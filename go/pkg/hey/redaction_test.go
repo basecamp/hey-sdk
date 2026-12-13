@@ -74,12 +74,13 @@ func bearerMembersFromSpec(t *testing.T) map[string][]string {
 // bearerTypes is every Go type that carries a schema with a bearer member: the generated
 // type, and each hand-written type standing for the same schema.
 var bearerTypes = map[string][]any{
-	"CreateSudoSessionRequestContent":      {generated.CreateSudoSessionRequestContent{}},
-	"CreateTokenRequestContent":            {generated.CreateTokenRequestContent{}},
-	"GetAccountInvoiceResponseContent":     {generated.GetAccountInvoiceResponseContent{}},
-	"GetStorefrontLocationResponseContent": {generated.GetStorefrontLocationResponseContent{}},
-	"OAuthToken":                           {generated.OAuthToken{}, oauth.Token{}, hey.Credentials{}},
-	"RevokeTokenRequestContent":            {generated.RevokeTokenRequestContent{}},
+	"CreateSudoSessionRequestContent":         {generated.CreateSudoSessionRequestContent{}},
+	"CreateTokenRequestContent":               {generated.CreateTokenRequestContent{}},
+	"GetAccountExportDownloadResponseContent": {generated.GetAccountExportDownloadResponseContent{}},
+	"GetAccountInvoiceResponseContent":        {generated.GetAccountInvoiceResponseContent{}},
+	"GetStorefrontLocationResponseContent":    {generated.GetStorefrontLocationResponseContent{}},
+	"OAuthToken":                              {generated.OAuthToken{}, oauth.Token{}, hey.Credentials{}},
+	"RevokeTokenRequestContent":               {generated.RevokeTokenRequestContent{}},
 }
 
 // handWrittenBearers is every hand-written type holding a credential the spec models no
