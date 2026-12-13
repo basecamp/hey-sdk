@@ -106,6 +106,11 @@
   },
   {
     "method": "POST",
+    "operationId": "CreateContactNoteTyping",
+    "path": "/contacts/{contactId}/note/typing.json"
+  },
+  {
+    "method": "POST",
     "operationId": "CreateDevice",
     "path": "/devices.json"
   },
@@ -376,6 +381,11 @@
   },
   {
     "method": "GET",
+    "operationId": "GetAccountFamily",
+    "path": "/accounts/{accountId}/families.json"
+  },
+  {
+    "method": "GET",
     "operationId": "GetAccountFamilyInvitation",
     "path": "/accounts/{accountId}/family_invitation_acceptances/new.json"
   },
@@ -566,6 +576,11 @@
   },
   {
     "method": "GET",
+    "operationId": "GetStorefrontLocation",
+    "path": "/storefront/users/{userId}/location.json"
+  },
+  {
+    "method": "GET",
     "operationId": "GetTopic",
     "path": "/topics/{topicId}"
   },
@@ -708,6 +723,11 @@
     "method": "GET",
     "operationId": "ListDrafts",
     "path": "/entries/drafts.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListEntryIcalEvents",
+    "path": "/entries/{entryId}/ical_events.json"
   },
   {
     "method": "GET",
@@ -898,6 +918,11 @@
     "method": "POST",
     "operationId": "SchedulePostingsBubbleUp",
     "path": "/postings/bubble_up.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "SendEntryAgain",
+    "path": "/entries/{entryId}/redelivery.json"
   },
   {
     "method": "POST",

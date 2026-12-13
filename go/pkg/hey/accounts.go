@@ -135,6 +135,33 @@ func (s *AccountsService) Close(ctx context.Context, accountID int64) error {
 	})
 }
 
+// GetFamily returns the account's HEY for Families plan: whether this account organizes it,
+// who is in it and who is invited, and how many places are left. HEY answers JSON only to a
+// HEY-Native app's User-Agent (WithUserAgent); for one, an account in no family is
+// CodeNotFound and an account HEY refuses (not subscribed, or HEY for Domains) CodeForbidden.
+// Any other client is redirected to the web page, which is an error here.
+func (s *AccountsService) GetFamily(ctx context.Context, accountID int64) (result *generated.GetAccountFamilyResponseContent, err error) {
+	op := OperationInfo{
+		Service: "Accounts", Operation: "GetAccountFamily",
+		ResourceType: "family", IsMutation: false, ResourceID: accountID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().GetAccountFamilyWithResponse(ctx, accountID)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the family", resp.StatusCode()))
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
 // GetPaidStatus returns who bills the account and until when, as the apps' billing screens
 // show it, from what HEY last heard from billing. The account's owner alone (CodeForbidden
 // otherwise); a closed account answers too, a deleted or suspended one is CodeNotFound. No

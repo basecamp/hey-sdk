@@ -71,6 +71,7 @@ form write's error status, but for a 401, is an `api_error` carrying it.
 | Entries.CreateReply / CreateReplyDraft | CreateReply | `reply` / `reply_draft` | a reply refuses no recipients in both; a draft may have none. Any redirect is no send or save in both, an API error carrying its status, and neither follows one |
 | Entries.MarkSpam / DeleteDraft / NewReply / NewForward | same ids | gen | MarkEntrySpam follows no redirect and is sent once: its 204 is the mark, a redirect an API error with its status |
 | Entries.Restore | RestoreEntry | `restore_entry` → `i64` | both take a redirect to the entry's thread as the restore without following it, and any other redirect (the draft's editor, family reactivation) as an API error with its status; Rust answers the thread (`restored_topic_id`, Go `hey.RestoredTopicID`), Go nil. Neither resends. gen `restore` errors on every redirect |
+| Entries.SendAgain | SendEntryAgain | `send_again` → `SentAgain` | both answer HEY's 204, 422 and 404 as pressed, refused and no such message rather than an error, and any other failure as the error it is; the hooks hear an answer end without error. Neither resends. gen `send_entry_again` errors on the 422 and 404 |
 | Calendars.List / GetRecordings / GetRecordingsPage | ListCalendars / GetCalendarRecordings | gen | |
 | Calendars.Toggle | ToggleCalendar | `toggle_selection` | |
 | Calendars.ListWithChanges | GET `/calendars.json` | `list_with_changes` | |

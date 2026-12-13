@@ -4,7 +4,9 @@ import com.basecamp.hey.generated.accounts
 import com.basecamp.hey.generated.identity
 import com.basecamp.hey.generated.models.CreateSudoSessionRequestContent
 import com.basecamp.hey.generated.models.CreateTokenRequestContent
+import com.basecamp.hey.generated.models.GetAccountExportDownloadResponseContent
 import com.basecamp.hey.generated.models.GetAccountInvoiceResponseContent
+import com.basecamp.hey.generated.models.GetStorefrontLocationResponseContent
 import com.basecamp.hey.generated.models.OAuthToken
 import com.basecamp.hey.generated.models.RevokeTokenRequestContent
 import com.basecamp.hey.generated.oauth
@@ -52,7 +54,9 @@ class BearerRenderingTest {
     private val rendered: Map<String, List<String>> = mapOf(
         "CreateSudoSessionRequestContent" to listOf("password"),
         "CreateTokenRequestContent" to listOf("code", "code_verifier", "refresh_token"),
+        "GetAccountExportDownloadResponseContent" to listOf("url"),
         "GetAccountInvoiceResponseContent" to listOf("url"),
+        "GetStorefrontLocationResponseContent" to listOf("url"),
         "OAuthToken" to listOf("access_token", "refresh_token"),
         "RevokeTokenRequestContent" to listOf("token"),
     )
@@ -113,7 +117,9 @@ class BearerRenderingTest {
             when (schema) {
                 "CreateSudoSessionRequestContent" -> check(serializer<CreateSudoSessionRequestContent>(), schema)
                 "CreateTokenRequestContent" -> check(serializer<CreateTokenRequestContent>(), schema)
+                "GetAccountExportDownloadResponseContent" -> check(serializer<GetAccountExportDownloadResponseContent>(), schema)
                 "GetAccountInvoiceResponseContent" -> check(serializer<GetAccountInvoiceResponseContent>(), schema)
+                "GetStorefrontLocationResponseContent" -> check(serializer<GetStorefrontLocationResponseContent>(), schema)
                 "OAuthToken" -> check(serializer<OAuthToken>(), schema)
                 "RevokeTokenRequestContent" -> check(serializer<RevokeTokenRequestContent>(), schema)
                 else -> error("no type renders $schema")

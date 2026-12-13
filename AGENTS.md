@@ -9,6 +9,26 @@ five languages. Ruby Makefile targets remain inherited placeholders; do not enab
 operations, types, routes and metadata are generated; do not hand-edit
 `typescript/src/generated`. See `typescript/README.md` and `TYPESCRIPT_RELEASE.md`.
 
+## Landing
+
+SDK work for HEY's native apps' factory is agent-led here: an agent lands such a pull request
+against `main` unasked, by `tools/factory/hey2 sdk land <n>` alone, run from the native apps'
+checkout as its default branch has it, never by `gh pr merge` or the merge API by hand.
+`sdk land` merges a pull request only when all of these hold on its head:
+
+- it is open, out of draft, against `main`, and its body has a `Factory: <card number>` line
+  naming the factory card it serves, whoever opened it;
+- every check run reported on the head has finished, and none failed;
+- Copilot has reviewed that exact head, and no review thread is unresolved;
+- GitHub reports it mergeable and clean.
+
+It squash-merges with the head SHA pinned (`sha=<head>`), so a later push is never landed
+under an earlier verdict. Nothing else is granted: an agent merges nothing else into `main` or
+any other branch, nor a pull request without a `Factory:` line, and cuts no release
+(`make release`, a `v*` or `go/v*` tag, a release workflow) on its own; it does those when the
+person it works with asks. Going around `sdk land` (`--admin`, a push to `main`, a check or
+ruleset turned off) takes a person's word naming it.
+
 ## Hard rules
 
 1. **Never hand-write API methods.** Operations are generated from the Smithy spec.
@@ -398,8 +418,9 @@ toolkit (`github.com/basecamp/mcp`):
 - `@heyDestructive(true|false)` on every write → `destructive`. True when some path destroys
   data, or the caller's own access to it, with no way back for the caller: a hard delete,
   emptying the trash or spam, erasing a note or a journal entry, `TrashPostings` on a shared thread (the default
-  JSON path revokes your access). Trashing is not destructive (HEY restores for 30 days), nor
-  is a toggle with an inverse or an ordinary edit.
+  JSON path revokes your access). Trashing is not destructive (HEY restores for 30 days)
+  unless it loses what no restore gives back: `DeleteMessage` on a message Undo Send still
+  holds cancels the send. Nor is a toggle with an inverse or an ordinary edit.
 - `@heyOpenWorld(true|false)` on every write → `open_world`. True when the call can reach
   people outside the mailbox: delivering mail, publishing to HEY World, calendar
   invitations or cancellations. An open-world operation other than a DELETE must never be

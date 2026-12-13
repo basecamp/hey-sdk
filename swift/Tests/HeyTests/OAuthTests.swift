@@ -340,7 +340,9 @@ final class OAuthTests: XCTestCase {
             Set(Routes.all.filter(\.noRedirect).map(\.id)),
             Set(["CreateToken", "RevokeToken", "CreateMessage", "CreateReply", "DeleteCollection", "DeleteMessage", "MarkEntrySpam", "RenameTopic", "ReplyToCalendarEvent", "RestoreEntry", "UpdateMessage"])
                 .union(workflowWrites)
-                .union(["CreateClip", "CreateCollection", "CreateSnippet", "CreateSudoSession", "CreateTopicCollecting", "DeleteClip", "DeleteSpamTopic", "DeleteSnippet", "DeleteTopicCollecting", "UpdateSnippet", "CreateWorldPostPin", "DeleteWorldPost", "DeleteWorldPostPin", "UpdateWorldPost"]))
+                .union(["CreateClip", "CreateCollection", "CreateSnippet", "CreateSudoSession", "CreateTopicCollecting", "DeleteClip", "DeleteSpamTopic", "DeleteSnippet", "DeleteTopicCollecting", "UpdateSnippet", "CreateWorldPostPin", "DeleteWorldPost", "DeleteWorldPostPin", "UpdateWorldPost"])
+                // A read whose redirect, for a client HEY does not take for a native app, is the file itself.
+                .union(["GetAccountExportDownload"]))
         XCTAssertEqual(Routes.createToken.service, "OAuth")
         XCTAssertEqual(Routes.revokeToken.resourceType, "token")
     }

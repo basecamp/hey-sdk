@@ -13,7 +13,8 @@ use hey_sdk::models::{
     Account, AccountExportKind, AccountExportStatus, AccountFamilyRole, AccountPurpose,
     AccountStatus, AppStore, Attendance, AttendanceStatus, AutoResponderAudience, BillingClose,
     BillingFrequency, BillingState, CalendarKind, CalendarTodoPayload, ClearanceStatus,
-    CreateCalendarTodoRequestContent, RecyclerPeriod, TimeFormat, TimeFormatPreference,
+    CreateCalendarTodoRequestContent, FamilyRelationKind, IcalEventState, RecyclerPeriod,
+    TimeFormat, TimeFormatPreference,
 };
 use hey_sdk::{Date, DateTime, OPENAPI_JSON};
 use serde_json::{Value, json};
@@ -88,6 +89,8 @@ fn every_declared_enum_value_decodes_as_its_own_known_variant() {
         BillingState,
         CalendarKind,
         ClearanceStatus,
+        FamilyRelationKind,
+        IcalEventState,
         RecyclerPeriod,
         TimeFormat,
     );

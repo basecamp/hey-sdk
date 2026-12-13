@@ -248,7 +248,9 @@ impl<'a> Topics<'a> {
     ///
     /// Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
     /// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
-    /// failure, as no open-world write is.
+    /// failure, as no open-world write is. Unlike RestoreEntry, this does not first settle a send
+    /// Undo Send holds: a held message DeleteMessage trashed comes back a draft with its send still
+    /// pending, and HEY sends it when the hold ends. Restore such a message with RestoreEntry first.
     pub async fn restore(&self, topic_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::RESTORE_TOPIC, &[&topic_id]);
         operation.resource_id(topic_id);

@@ -341,6 +341,18 @@
       "unsigned": false,
       "untrusted_content": true
     },
+    "CreateContactNoteTyping": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "CreateDevice": {
       "destructive": false,
       "idempotent": false,
@@ -899,7 +911,7 @@
       "untrusted_content": false
     },
     "DeleteMessage": {
-      "destructive": false,
+      "destructive": true,
       "idempotent": true,
       "no_redirect": true,
       "open_world": false,
@@ -1257,6 +1269,24 @@
       },
       "unsigned": false,
       "untrusted_content": false
+    },
+    "GetAccountFamily": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
     },
     "GetAccountFamilyInvitation": {
       "destructive": false,
@@ -1997,6 +2027,24 @@
       "unsigned": false,
       "untrusted_content": true
     },
+    "GetStorefrontLocation": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "GetTopic": {
       "destructive": false,
       "idempotent": false,
@@ -2541,6 +2589,27 @@
       "pagination": {
         "style": "link",
         "totalCountHeader": "X-Total-Count"
+      },
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
+    "ListEntryIcalEvents": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "pagination": {
+        "style": "link"
       },
       "readonly": true,
       "retry": {
@@ -3235,6 +3304,18 @@
           429,
           503
         ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "SendEntryAgain": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": true,
+      "readonly": false,
+      "retry": {
+        "max": 0
       },
       "unsigned": false,
       "untrusted_content": false
@@ -4016,7 +4097,23 @@
         "redact": true
       }
     ],
+    "EntryIcalEvent": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.sender_email_address",
+        "redact": true
+      }
+    ],
     "FamilyInvitationOrganizer": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
+        "redact": true
+      }
+    ],
+    "FamilyRelation": [
       {
         "bearer": false,
         "category": "pii",
@@ -4037,6 +4134,30 @@
         "bearer": true,
         "category": "credential",
         "path": "$.url",
+        "redact": true
+      }
+    ],
+    "GetStorefrontLocationOutput": [
+      {
+        "bearer": true,
+        "category": "credential",
+        "path": "$.url",
+        "redact": true
+      }
+    ],
+    "IcalEventAttendee": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
+        "redact": true
+      }
+    ],
+    "IcalEventOrganizer": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
         "redact": true
       }
     ],

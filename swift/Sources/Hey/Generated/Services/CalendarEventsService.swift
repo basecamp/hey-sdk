@@ -9,6 +9,17 @@ public struct DeleteCalendarEventOccurrenceOptions: Sendable, Equatable {
     }
 }
 
+/// Options for ListEntryIcalEvents.
+public struct ListEntryIcalEventsOptions: Sendable, Equatable {
+    public var recentlySelectedCalendarId: Int?
+    public var page: String?
+
+    public init(recentlySelectedCalendarId: Int? = nil, page: String? = nil) {
+        self.recentlySelectedCalendarId = recentlySelectedCalendarId
+        self.page = page
+    }
+}
+
 /// Service for CalendarEvents operations.
 public final class CalendarEventsService: BaseService, @unchecked Sendable {
     /// Delete a calendar event, cancelling it for every attendee. Answers 204.
@@ -35,6 +46,31 @@ public final class CalendarEventsService: BaseService, @unchecked Sendable {
         operation.resourceId(eventId)
         operation.queryOptional("apply_to_future", options?.applyToFuture)
         return try await client.sendVoid(operation)
+    }
+
+    /// List the calendar files a message carried, by when each starts, as the web's invitation
+    /// card draws each: 50 files a page, ordered by attachment, and the next page in the Link
+    /// header. `state` is the card's branch: `reply_received` (a REPLY; `replied_by` is who
+    /// answered, when the reply names its sender), `out_of_date` (a newer revision came on
+    /// `newer_entry_id`), `cancelled`, `changed` (on a calendar since an older revision),
+    /// `on_calendar` (at `recording_id`) and `not_on_calendar`. The words shown are the
+    /// calendar's copy when it is on one at this revision, and the file's own otherwise.
+    ///
+    /// `invitation` is a REQUEST the person can answer, from `sender_email_address`;
+    /// `reply_status` is the answer the card shows chosen. `calendars` is the picker a file not
+    /// on a calendar offers, by name, with `calendar_id` the one chosen for them; a single
+    /// calendar is offered alone, and none means there is no calendar to add it to. 404 when the
+    /// message is not the person's.
+    ///
+    /// - Parameters:
+    ///   - entryId: The entry ID
+    ///   - options: Optional query parameters
+    public func listForEntry(entryId: Int, options: ListEntryIcalEventsOptions? = nil) async throws -> Page<ListEntryIcalEventsResponseContent> {
+        var operation = try client.operation(Routes.listEntryIcalEvents, [entryId])
+        operation.resourceId(entryId)
+        operation.queryOptional("recently_selected_calendar_id", options?.recentlySelectedCalendarId)
+        operation.queryOptional("page", options?.page)
+        return try await client.sendPage(operation)
     }
 
     /// Reply to an event on the person's calendar that they were invited to (RSVP). accepted,

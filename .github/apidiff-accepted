@@ -7,3 +7,5 @@
 # v0.x: replies go out as the sender the prefill resolved, not the account default (#341 part 2).
 - (*EntriesService).CreateReply: changed from func(context.Context, int64, string, string, []string, []string, []string) error to func(context.Context, int64, int64, string, string, []string, []string, []string) error
 - (*EntriesService).CreateReplyDraft: changed from func(context.Context, int64, string, string, []string, []string, []string) (int64, error) to func(context.Context, int64, int64, string, string, []string, []string, []string) (int64, error)
+# v0.x: Send it again answers what the press did, HEY's 422 and 404 included, as the other SDKs do.
+- (*EntriesService).SendAgain: changed from func(context.Context, int64) error to func(context.Context, int64) (SentAgain, error)
