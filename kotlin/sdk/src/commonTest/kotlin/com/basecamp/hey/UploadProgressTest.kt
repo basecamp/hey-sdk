@@ -1,0 +1,272 @@
+package com.basecamp.hey
+
+import com.basecamp.hey.generated.attachments
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readBuffer
+import io.ktor.utils.io.writer
+import kotlin.random.Random
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
+import kotlinx.io.buffered
+import kotlinx.io.readByteArray
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.files.SystemTemporaryDirectory
+
+/**
+ * An upload's storage put, read by a storage service as slow as a slow connection: it reports its
+ * bytes as they go, and ends only once it goes quiet ([StorageHop]), never because it is long.
+ * The waits are real, since the engine's are: the client's timeout is cut to a second and the put
+ * paced to outlive it several times over, and the stall bound cut to a second where a test needs
+ * the put to go quiet.
+ */
+class UploadProgressTest {
+    private val folder = Path(SystemTemporaryDirectory, "hey-upload-progress-${Random.nextLong()}")
+
+    @AfterTest
+    fun deleteTheFolder() {
+        if (SystemFileSystem.exists(folder)) SystemFileSystem.list(folder).forEach(SystemFileSystem::delete)
+        SystemFileSystem.delete(folder, mustExist = false)
+    }
+
+    private fun file(bytes: ByteArray): Path {
+        SystemFileSystem.createDirectories(folder)
+        val path = Path(folder, "video.mov")
+        SystemFileSystem.sink(path).buffered().use { it.write(bytes) }
+        return path
+    }
+
+    /**
+     * A HEY that reserves the blob at once and a storage service that reads the put [piece] bytes
+     * every [pace], or, with [stall], reads one piece and then nothing more.
+     */
+    private class SlowStorage(
+        private val piece: Int,
+        private val pace: Duration,
+        private val stall: Boolean = false,
+        private val redirect: Boolean = false,
+    ) {
+        private val lock = SynchronizedObject()
+        private var stored = 0L
+        private var puts = 0
+
+        val received: Long get() = synchronized(lock) { stored }
+
+        val engine = MockEngine { request ->
+            if (request.method == HttpMethod.Post) {
+                request.body.toByteArray()
+                return@MockEngine respond(
+                    """{"signed_id":"signed-1","attachable_sgid":"sgid-1","direct_upload":{"url":"https://storage.example.com/blobs/1?signature=s","headers":{"Content-Type":"video/quicktime"}}}""",
+                    HttpStatusCode.OK,
+                    headersOf("Content-Type", "application/json"),
+                )
+            }
+            if (redirect && synchronized(lock) { puts++ } == 0) {
+                // A storage service sending the put to its region first, as S3 does with a 307.
+                return@MockEngine respond("", HttpStatusCode.TemporaryRedirect, headersOf("Location", "https://storage-2.example.com/blobs/1?signature=s"))
+            }
+            coroutineScope {
+                // As the engines take a body: one read as it is, one written out as it is read.
+                val wire = when (val body = request.body) {
+                    is OutgoingContent.ReadChannelContent -> body.readFrom()
+                    is OutgoingContent.WriteChannelContent -> writer { body.writeTo(channel) }.channel
+                    else -> ByteReadChannel(request.body.toByteArray())
+                }
+                var reads = 0
+                while (!wire.isClosedForRead) {
+                    if (stall && reads == 1) awaitCancellation()
+                    val read = wire.readBuffer(piece).use { it.readByteArray().size }
+                    synchronized(lock) { stored += read }
+                    reads += 1
+                    delay(pace)
+                }
+            }
+            respond("", HttpStatusCode.OK)
+        }
+
+        fun client(timeout: Duration, stall: Duration = STORAGE_STALL_TIMEOUT): HeyClient = HeyClient {
+            accessToken("test-token")
+            engine = this@SlowStorage.engine
+            this.timeout = timeout
+            storageStallTimeout = stall
+            enableRetry = false
+        }
+    }
+
+    @Test
+    fun aFilesProgressRisesAsItGoesToTheWholeFile() = runTest {
+        val bytes = Random.nextBytes(6 shl 20)
+        val storage = SlowStorage(piece = 512 shl 10, pace = 20.milliseconds)
+        val heard = mutableListOf<Long>()
+
+        withContext(Dispatchers.Default) {
+            storage.client(timeout = 5.seconds).attachments.upload("video.mov", "video/quicktime", file(bytes)) { heard += it }
+        }
+
+        assertEquals(0L, heard.first(), "it starts from nothing sent")
+        assertEquals(bytes.size.toLong(), heard.last(), "and ends at the whole file")
+        assertEquals(heard.sorted(), heard, "never going back")
+        assertTrue(heard.count { it in 1 until bytes.size } >= 10, "and is heard on its way, not only at the end: $heard")
+        assertEquals(bytes.size.toLong(), storage.received)
+    }
+
+    @Test
+    fun heldBytesReportTheirProgressAsTheyGoToo() = runTest {
+        val bytes = Random.nextBytes(3 shl 20)
+        val storage = SlowStorage(piece = 256 shl 10, pace = 10.milliseconds)
+        val heard = mutableListOf<Long>()
+
+        withContext(Dispatchers.Default) {
+            storage.client(timeout = 5.seconds).attachments.upload("video.mov", "video/quicktime", bytes) { heard += it }
+        }
+
+        assertEquals(bytes.size.toLong(), heard.last())
+        assertTrue(heard.count { it in 1 until bytes.size } >= 10, "heard on its way: $heard")
+    }
+
+    @Test
+    fun aSlowPutThatKeepsMovingOutlivesTheTimeout() = runTest {
+        val bytes = Random.nextBytes(16 shl 20)
+        // 256 KiB every 50 ms: the 16 MiB take over 3 s, three times the timeout, while the
+        // longest the put waits to hand on more, for the megabyte the storage holds, is 200 ms.
+        val storage = SlowStorage(piece = 256 shl 10, pace = 50.milliseconds)
+
+        val upload = withContext(Dispatchers.Default) {
+            storage.client(timeout = 1.seconds).attachments.upload("video.mov", "video/quicktime", file(bytes))
+        }
+
+        assertEquals("signed-1", upload.signedId)
+        assertEquals(bytes.size.toLong(), storage.received, "every byte reached the storage service")
+    }
+
+    @Test
+    fun aSlowPutRedirectedOnceStillOutlivesTheTimeout() = runTest {
+        val bytes = Random.nextBytes(16 shl 20)
+        val storage = SlowStorage(piece = 256 shl 10, pace = 50.milliseconds, redirect = true)
+
+        val upload = withContext(Dispatchers.Default) {
+            storage.client(timeout = 1.seconds).attachments.upload("video.mov", "video/quicktime", file(bytes))
+        }
+
+        assertEquals("signed-1", upload.signedId)
+        assertEquals(bytes.size.toLong(), storage.received)
+    }
+
+    private suspend fun StorageBody.sent(): ByteArray {
+        val wire = ByteChannel()
+        coroutineScope {
+            launch {
+                try {
+                    writeTo(wire)
+                    wire.flushAndClose()
+                } catch (failed: Throwable) {
+                    wire.cancel(failed)
+                }
+            }
+        }
+        return wire.readRemaining().readByteArray()
+    }
+
+    @Test
+    fun aFileGoesWholeAndHeldBytesGoWholeAndAsked() = runTest {
+        // Under the megabyte a ByteChannel holds, so each copy goes whole with no reader.
+        val bytes = Random.nextBytes(200_000)
+        val heard = mutableListOf<Long>()
+        val type = ContentType.Application.OctetStream
+
+        assertContentEquals(bytes, StorageBody(type, bytes.size.toLong(), StorageSource.Bytes(bytes), progress = { heard += it }).sent())
+        assertContentEquals(bytes, StorageBody(type, bytes.size.toLong(), StorageSource.File(file(bytes))).sent())
+        assertEquals(bytes.size.toLong(), heard.last())
+    }
+
+    // An empty file is read too before its body ends, so one that grew since its length and
+    // checksum were taken fails the send rather than go empty.
+    @Test
+    fun anEmptyFileThatGrewFailsRatherThanGoEmpty() = runTest {
+        val path = file(ByteArray(0))
+        val body = StorageBody(ContentType.Application.OctetStream, 0, StorageSource.File(path))
+        SystemFileSystem.sink(path).buffered().use { it.write(ByteArray(10)) }
+
+        val failed = assertFailsWith<IOException> { body.writeTo(ByteChannel()) }
+        assertEquals("the file changed while it was uploaded", failed.message)
+    }
+
+    // A file that grew past its length fails before its last chunk goes, so storage never
+    // takes the whole of a body that is not the one reserved.
+    @Test
+    fun aFileThatGrewNeverGoesWhole() = runTest {
+        val bytes = Random.nextBytes(200_000)
+        val path = file(bytes)
+        val body = StorageBody(ContentType.Application.OctetStream, bytes.size.toLong(), StorageSource.File(path))
+        SystemFileSystem.sink(path, append = true).buffered().use { it.write(ByteArray(10)) }
+        val wire = ByteChannel()
+
+        assertFailsWith<IOException> { body.writeTo(wire) }
+        wire.flushAndClose()
+        assertTrue(wire.readRemaining().readByteArray().size < bytes.size, "the last chunk stayed behind")
+    }
+
+    @Test
+    fun anEmptyFileGoesEmpty() = runTest {
+        val body = StorageBody(ContentType.Application.OctetStream, 0, StorageSource.File(file(ByteArray(0))))
+
+        assertEquals(0, body.sent().size)
+    }
+
+    @Test
+    fun aProgressThatThrowsFailsAsItThrew() = runTest {
+        val bytes = Random.nextBytes(1 shl 20)
+        val storage = SlowStorage(piece = 128 shl 10, pace = 1.milliseconds)
+
+        val failure = withContext(Dispatchers.Default) {
+            assertFailsWith<IllegalStateException> {
+                storage.client(timeout = 5.seconds).attachments.upload("video.mov", "video/quicktime", file(bytes)) {
+                    check(it < 256 shl 10) { "the caller's own bug" }
+                }
+            }
+        }
+
+        assertEquals("the caller's own bug", failure.message)
+    }
+
+    @Test
+    fun aPutThatGoesQuietFailsAsTheNetworksOnceTheTimeoutPasses() = runTest {
+        val bytes = Random.nextBytes(8 shl 20)
+        val storage = SlowStorage(piece = 512 shl 10, pace = 10.milliseconds, stall = true)
+
+        val failure = withContext(Dispatchers.Default) {
+            assertFailsWith<HeyException.Network> {
+                storage.client(timeout = 1.seconds, stall = 1.seconds).attachments.upload("video.mov", "video/quicktime", file(bytes))
+            }
+        }
+
+        assertTrue(failure.hint.orEmpty().contains("no bytes moved"), "it says it went quiet: ${failure.hint}")
+    }
+}
