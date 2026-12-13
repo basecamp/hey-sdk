@@ -177,9 +177,11 @@ internal class StorageHop(private val stall: Duration, private val origin: Strin
 
     /** The answer came: from here a stall gives up its body, not the answer. */
     fun answered(response: HttpResponse) {
-        feed?.settle()
         answer = response
         enter(StoragePhase.RECEIVING)
+        // Counted after the answer is the hop's state, so a settle that waits on a file read
+        // under way leaves the watchdog judging the answer's body, never the exchange.
+        feed?.settle()
     }
 
     /** The engine began a send of the file, from [channel]. */
