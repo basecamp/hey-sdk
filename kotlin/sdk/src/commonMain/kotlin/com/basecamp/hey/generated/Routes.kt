@@ -1598,27 +1598,6 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
-    /** `GET /accounts/{accountId}/families.json` */
-    val GET_ACCOUNT_FAMILY: Route = Route(
-        id = "GetAccountFamily",
-        service = "Accounts",
-        method = Method.GET,
-        path = "/accounts/{accountId}/families.json",
-        pattern = "/accounts/{accountId}/families",
-        resource = "Accounts",
-        resourceType = "family",
-        params = listOf(
-            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
-        ),
-        idempotent = true,
-        readonly = true,
-        html = false,
-        emptyOn = emptyList(),
-        pagination = Pagination.NONE,
-        pageParameter = null,
-        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
-    )
-
     /** `GET /accounts/{accountId}/exports/{exportId}/download.json` */
     val GET_ACCOUNT_EXPORT_DOWNLOAD: Route = Route(
         id = "GetAccountExportDownload",
@@ -1631,6 +1610,27 @@ object Routes {
         params = listOf(
             RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
             RouteParam("exportId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /accounts/{accountId}/families.json` */
+    val GET_ACCOUNT_FAMILY: Route = Route(
+        id = "GetAccountFamily",
+        service = "Accounts",
+        method = Method.GET,
+        path = "/accounts/{accountId}/families.json",
+        pattern = "/accounts/{accountId}/families",
+        resource = "Accounts",
+        resourceType = "family",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
         ),
         idempotent = true,
         readonly = true,
@@ -4926,8 +4926,8 @@ object Routes {
         ENABLE_NOTIFICATION_BELL,
         FILE_POSTINGS,
         GET_ACCOUNT_BILLING,
-        GET_ACCOUNT_FAMILY,
         GET_ACCOUNT_EXPORT_DOWNLOAD,
+        GET_ACCOUNT_FAMILY,
         GET_ACCOUNT_FAMILY_INVITATION,
         GET_ACCOUNT_INVOICE,
         GET_ACCOUNT_PAID_STATUS,
