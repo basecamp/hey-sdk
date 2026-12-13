@@ -63,6 +63,11 @@
         "expected": 1
       },
       {
+        "type": "responseBody",
+        "path": "last_glanced_at",
+        "expected": "2026-12-11T09:30:00.001Z"
+      },
+      {
         "type": "noError"
       }
     ],
@@ -261,6 +266,11 @@
       {
         "type": "requestCount",
         "expected": 1
+      },
+      {
+        "type": "responseMeta",
+        "path": "nextPage",
+        "expected": "3"
       },
       {
         "type": "noError"
