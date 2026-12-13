@@ -135,13 +135,13 @@ final class CalendarEventsTests: XCTestCase {
 
     /// HEY makes a "this and following" edit by recording a new series, and then renders the
     /// occurrence the request addressed. When that day was never realized HEY never saved it, so the
-    /// answer's id is null. The edit was made: the update is a success, read with id 0, not an API
+    /// answer's id is null. The edit was made: the update is a success, read with a nil id, not an API
     /// error that invites sending the edit again.
     func testAnOccurrenceUpdateAnsweredWithAnUnsavedOccurrenceIsASuccess() async throws {
         let hey = mockHey(ok(#"{"id":null,"parent_id":153688907,"title":"Standup","all_day":false,"recurring":false,"starts_at":"2026-08-21T16:30:00Z","ends_at":"2026-08-21T17:00:00Z","type":"Calendar::Event","occurrence_id":"153688907_2026-08-21"}"#))
         let recording = try await hey.client().calendarEvents.updateOccurrence(
             occurrence: try OccurrenceId.parse("153688907_2026-08-21"), scope: .thisAndFollowing, params: UpdateCalendarEventParams(startTime: "10:30"))
-        XCTAssertEqual(recording.id, 0)
+        XCTAssertNil(recording.id)
         XCTAssertEqual(recording.type, "Calendar::Event")
         XCTAssertEqual(recording.occurrenceId, "153688907_2026-08-21")
         XCTAssertEqual(recording.parentId, 153688907)

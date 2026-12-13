@@ -18,7 +18,6 @@ import com.basecamp.hey.resolveReference
 import com.basecamp.hey.writeInfo
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Duration
 import com.basecamp.hey.generated.services.CalendarEventsService as GeneratedCalendarEventsService
 
@@ -293,7 +292,7 @@ enum class OccurrenceScope(val wire: String) {
      * either truncates the old series to the day before or destroys it if this was its first
      * day. The answer is still the old occurrence as the request addressed it, not the new
      * series, so a caller wanting the new event has to read the period again. That occurrence
-     * is gone by then: its [Recording.id] is 0 when the day had never been realized, and when
+     * is gone by then: its [Recording.id] is null when the day had never been realized, and when
      * it had, the id names a recording HEY has just deleted, so neither is an id to write to.
      */
     THIS_AND_FOLLOWING("this_and_following"),
@@ -384,7 +383,7 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
      * an occurrence of that series is a 404, as is an event the caller cannot edit. A null
      * [UpdateCalendarEventParams.repeat] keeps the series' schedule: HEY would read silence
      * here as "stop repeating". HEY answers the `.json` update with a 200 and the occurrence
-     * the request addressed, which is the success. A recording whose [Recording.id] is 0 is a
+     * the request addressed, which is the success. A recording whose [Recording.id] is null is a
      * success too: the edit was made, and the occurrence HEY rendered afterwards is one it
      * never saved, so it has no id. That is the usual answer to
      * [OccurrenceScope.THIS_AND_FOLLOWING] on a day not yet realized (HEY records a new series
@@ -441,27 +440,32 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
                     requestId = response.header("X-Request-Id"),
                 )
             }
-            (if (unsavedOccurrence) unsavedOccurrence(response) else null) ?: response.json(Recording.serializer())
+            val recording = response.json(Recording.serializer())
+            if (recording.id == null && !(unsavedOccurrence && recording.type.isNotEmpty() && namesNullId(response))) {
+                throw HeyException.Api(
+                    "HEY answered HTTP ${response.status} with a recording that names no id",
+                    httpStatus = response.status,
+                    retryable = false,
+                    requestId = response.header("X-Request-Id"),
+                )
+            }
+            recording
         }
     }
 
     /**
-     * The recording an occurrence update answers when HEY rendered an occurrence it never saved,
-     * read with an [Recording.id] of 0; null for any other answer, which is read as every
-     * calendar write's is. HEY renders the occurrence the request addressed once the edit is
-     * made, and an occurrence of a series is stored only once something realizes it, so the one
-     * it renders can be a recording with a `null` id — "this and following" splits the series
-     * into a new event instead of saving the day, and moving a series to another calendar saves
-     * only its realized days. The edit was made all the same. Only an explicit `null` id beside a type is
-     * taken: an answer that leaves the id out or names no type is still no recording.
+     * Whether the answer writes its `id` as `null`, as HEY renders an occurrence it never saved,
+     * rather than leaving the id out, which is no recording at all; the decoded [Recording] reads
+     * both as a null [Recording.id]. HEY renders the occurrence the request addressed once the
+     * edit is made, and an occurrence of a series is stored only once something realizes it, so
+     * the one it renders can be a recording with a `null` id — "this and following" splits the
+     * series into a new event instead of saving the day, and moving a series to another calendar
+     * saves only its realized days. The edit was made all the same, so an occurrence update takes
+     * that answer, beside a type, as its success, read with a null [Recording.id].
      */
-    private fun unsavedOccurrence(response: Response): Recording? {
-        val fields = runCatching { heyJson.parseToJsonElement(response.text()) }.getOrNull() as? JsonObject ?: return null
-        val type = (fields["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-        if (fields["id"] !is JsonNull || type.isNullOrEmpty()) return null
-        val read = JsonObject(fields + ("id" to JsonPrimitive(0)))
-        return Response(response.status, response.headers, read.toString().encodeToByteArray(), response.url, response.fromCache, response.empty)
-            .json(Recording.serializer())
+    private fun namesNullId(response: Response): Boolean {
+        val fields = runCatching { heyJson.parseToJsonElement(response.text()) }.getOrNull() as? JsonObject
+        return fields?.get("id") is JsonNull
     }
 
     /**

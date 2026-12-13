@@ -304,7 +304,7 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
     /**
      * HEY makes a "this and following" edit by recording a new series, and then renders the
      * occurrence the request addressed. When that day was never realized HEY never saved it, so
-     * the answer's id is null. The edit was made: the update is a success, read with id 0, not an
+     * the answer's id is null. The edit was made: the update is a success, read with a null id, not an
      * API error that invites sending the edit again.
      */
     @Test
@@ -313,7 +313,7 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
         val recording = hey.client().calendarEvents.updateOccurrence(
             OccurrenceId.parse("153688907_2026-08-21"), OccurrenceScope.THIS_AND_FOLLOWING, UpdateCalendarEventParams(startTime = "10:30"),
         )
-        assertEquals(0L, recording.id)
+        assertEquals(null, recording.id)
         assertEquals("Calendar::Event", recording.type)
         assertEquals("153688907_2026-08-21", recording.occurrenceId)
         assertEquals(false, recording.allDay, "the rest of the answer reads as HEY wrote it")

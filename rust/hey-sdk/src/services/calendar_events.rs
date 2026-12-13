@@ -283,7 +283,7 @@ pub struct CalendarEventUpdate {
 
 /// One day of a repeating event.
 ///
-/// A repeating event's days are served as virtual occurrences: they carry an id of 0, the
+/// A repeating event's days are served as virtual occurrences: they carry a null id, the
 /// series in `parent_id`, and their only handle in `occurrence_id`, which reads
 /// `<event id>_<YYYY-MM-DD>`. So an occurrence is addressed by the series it belongs to
 /// plus the day it falls on, and the writes that take an id cannot touch one.
@@ -308,7 +308,7 @@ pub enum OccurrenceScope {
     /// either truncates the old series to the day before or destroys it if this was its
     /// first day. The answer is still the old occurrence as the request addressed it, not the
     /// new series, so a caller wanting the new event has to read the period again. That
-    /// occurrence is gone by then: its `id` is 0 when the day had never been realized, and
+    /// occurrence is gone by then: its `id` is `None` when the day had never been realized, and
     /// when it had, the id names a recording HEY has just deleted, so neither is an id to
     /// write to. Written `this_and_following`.
     ThisAndFollowing,
@@ -450,7 +450,7 @@ impl CalendarEvents<'_> {
     /// occurrence the request addressed; any redirect is an API error with its status and
     /// request id, not followed, as it is for [`CalendarEvents::create`].
     ///
-    /// A recording whose `id` is 0 is a success too: the edit was made, and the occurrence
+    /// A recording whose `id` is `None` is a success too: the edit was made, and the occurrence
     /// HEY rendered afterwards is one it never saved, so it has no id. That is the usual
     /// answer to [`OccurrenceScope::ThisAndFollowing`] on a day not yet realized (HEY records
     /// a new series rather than the day), and to a move of the series to another calendar.
@@ -816,7 +816,7 @@ fn borrowed<'a>(fields: &'a [(&'static str, String)]) -> Vec<(&'static str, &'a 
 /// The recording a JSON write answers with. The write is a 2xx by then (the form check
 /// refused anything else), so an answer with no recording in it is one whose body did not
 /// arrive: an API error carrying the status and request id, or the read failure itself. A
-/// document naming no id or type (a `{}`) is no recording either, never one with id 0.
+/// document naming no id or type (a `{}`) is no recording either, never one with no id.
 /// [`CalendarEvents::update_occurrence`] alone reads its answer through
 /// [`occurrence_from_form_response`], which takes one more shape as success.
 fn recording_from_form_response(answered: &Response) -> Result<Recording, Error> {
@@ -829,7 +829,7 @@ fn recording_from_form_response(answered: &Response) -> Result<Recording, Error>
 /// is `null`. That happens whenever the edit leaves the addressed day unrealized — "this and
 /// following" splits the series into a new event instead of saving the day, and moving a
 /// series to another calendar saves only its realized days. The edit was made all the same,
-/// so that answer is the write's success, read with id 0. Every other shape is read as
+/// so that answer is the write's success, read with an `id` of `None`. Every other shape is read as
 /// [`recording_from_form_response`] reads it: an absent id, an id of 0 or a missing type is
 /// still no recording.
 fn occurrence_from_form_response(answered: &Response) -> Result<Recording, Error> {
@@ -838,8 +838,9 @@ fn occurrence_from_form_response(answered: &Response) -> Result<Recording, Error
 
 fn read_form_recording(answered: &Response, unsaved_occurrence: bool) -> Result<Recording, Error> {
     let recording: Recording = answered.json()?;
-    let unsaved = unsaved_occurrence && recording.id == 0 && names_null_id(answered);
-    if recording.r#type.is_empty() || (recording.id == 0 && !unsaved) {
+    let no_id = matches!(recording.id, None | Some(0));
+    let unsaved = unsaved_occurrence && recording.id.is_none() && names_null_id(answered);
+    if recording.r#type.is_empty() || (no_id && !unsaved) {
         Err(answered_error(
             answered,
             format!(
@@ -854,7 +855,7 @@ fn read_form_recording(answered: &Response, unsaved_occurrence: bool) -> Result<
 
 /// Whether the answer writes its `id` as `null`, as HEY renders a record it has not saved —
 /// as opposed to leaving the id out, which is no recording at all. The generated
-/// [`Recording`] reads both as 0, so the body itself is asked.
+/// [`Recording`] reads both as `None`, so the body itself is asked.
 fn names_null_id(answered: &Response) -> bool {
     matches!(
         answered.json::<serde_json::Value>(),

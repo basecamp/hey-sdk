@@ -67,6 +67,16 @@ export const BillingClose = {
 export type BillingClose = components["schemas"]["BillingClose"];
 
 /**
+ * The length of one period of a subscription, which HEY derives from its frequency.
+ */
+export const BillingDuration = {
+  Year: "year",
+  Month: "month",
+} as const;
+/** A known BillingDuration value, or one HEY added since: any string. */
+export type BillingDuration = components["schemas"]["BillingDuration"];
+
+/**
  * How often a subscription renews (haystack lib/queenbee/subscriptions.rb, `frequency`).
  */
 export const BillingFrequency = {

@@ -31,5 +31,5 @@ data class CalendarPeriod(
      * "day" or "week"
      */
     val kind: String,
-    val recordings: CalendarRecordingsResponse,
+    val recordings: CalendarRecordingsResponse? = null,
 )

@@ -1145,7 +1145,9 @@ structure RecurrenceSchedule {
 
 /// Reminder
 structure Reminder {
-    @required
+    /// Null, with the timestamps, for a reminder that a worked-out day of a recurring event
+    /// borrows from its series: no row holds it yet.
+    @heyNullable
     id: Long
 
     summary: String
@@ -1154,8 +1156,13 @@ structure Reminder {
     iso8601_duration: String
     delivered: Boolean
     remind_at: DateTime
+
+    @heyNullable
     created_at: DateTime
+
+    @heyNullable
     updated_at: DateTime
+
     label: String
 }
 
@@ -1165,7 +1172,8 @@ list ReminderList {
 
 /// Attendance — calendar event attendee
 structure Attendance {
-    @required
+    /// Null on a day of a recurring event that HEY worked out from its schedule.
+    @heyNullable
     id: Long
 
     email_address: String
@@ -1225,7 +1233,9 @@ structure AttachedEntry {
     }
 )
 structure Recording {
-    @required
+    /// Null, with the timestamps, for a day of a recurring event that HEY worked out from its
+    /// schedule: no row holds it yet. `parent_id` and `occurrence_id` name it instead.
+    @heyNullable
     id: Long
 
     parent_id: Long
@@ -1234,7 +1244,11 @@ structure Recording {
     recurring: Boolean
     starts_at: DateTime
     ends_at: DateTime
+
+    @heyNullable
     created_at: DateTime
+
+    @heyNullable
     updated_at: DateTime
 
     /// Discriminator with direct (`CalendarTodo`) and namespaced (`Calendar::Todo`) values.
@@ -1326,7 +1340,7 @@ structure CalendarPeriod {
     @required
     kind: String
 
-    @required
+    /// HEY leaves this out of a period with nothing in it.
     recordings: CalendarRecordingsResponse
 }
 
@@ -4097,6 +4111,10 @@ structure BillingSubscription {
     @heyNullable
     frequency: BillingFrequency
 
+    /// The length of one period: `frequency` as a noun.
+    @required
+    duration: BillingDuration
+
     @required
     free: Boolean
 
@@ -4190,6 +4208,12 @@ enum BillingClose {
 enum BillingFrequency {
     YEARLY = "yearly"
     MONTHLY = "monthly"
+}
+
+/// The length of one period of a subscription, which HEY derives from its frequency.
+enum BillingDuration {
+    YEAR = "year"
+    MONTH = "month"
 }
 
 /// Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.

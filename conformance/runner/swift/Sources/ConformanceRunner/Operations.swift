@@ -414,6 +414,10 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "JoinSpamCorps":
         try await client.identity.joinSpamCorps()
         return .unit
+    case "GetCalendarDay":
+        return try asJSON(try await client.calendarPeriods.getDay(day: path.string("day")))
+    case "GetCalendarWeek":
+        return try asJSON(try await client.calendarPeriods.getWeek(week: path.string("week")))
     case "GetAccountBilling":
         return try asJSON(try await client.accounts.getBilling(accountId: path.int("accountId")))
     case "GetAccountInvoice":

@@ -18,7 +18,7 @@ async fn get_billing_reads_the_plan_its_prices_and_its_invoices() {
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "account": {"id": 7, "name": "Basecamp", "purpose": "domains"},
             "state": "paid",
-            "subscription": {"name": "HEY for Domains", "price": 12, "frequency": "monthly", "free": false, "premium": false},
+            "subscription": {"name": "HEY for Domains", "price": 12, "frequency": "monthly", "duration": "month", "free": false, "premium": false},
             "price": 99.5,
             "users_count": 3,
             "renews_on": "2027-01-01",

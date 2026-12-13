@@ -1490,7 +1490,7 @@ func TestTimeTracksService_ListPage(t *testing.T) {
 	if gotCategory != "31" {
 		t.Errorf("expected the category filter to be passed through, got %q", gotCategory)
 	}
-	if len(page.TimeTracks) != 1 || page.TimeTracks[0].Id != 701 {
+	if len(page.TimeTracks) != 1 || idOf(page.TimeTracks[0].Id) != 701 {
 		t.Fatalf("expected time track 701, got %+v", page.TimeTracks)
 	}
 	// A categorized track carries the category title.
@@ -1579,7 +1579,7 @@ func TestTimeTracksService_List(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(tracked.TimeTracks) != 1 || tracked.TimeTracks[0].Id != 701 {
+	if len(tracked.TimeTracks) != 1 || idOf(tracked.TimeTracks[0].Id) != 701 {
 		t.Errorf("expected time track 701, got %+v", tracked.TimeTracks)
 	}
 	if len(tracked.Categories) != 1 || tracked.Categories[0].Id != 31 {
@@ -2023,7 +2023,7 @@ func TestCalendarEventsService_Create(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if recording.Id != 99 {
+	if idOf(recording.Id) != 99 {
 		t.Errorf("expected ID 99, got %d", recording.Id)
 	}
 	if recording.Title != "Meeting" {
@@ -2085,7 +2085,7 @@ func TestCalendarEventsService_Create_AllDay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if recording.Id != 100 {
+	if idOf(recording.Id) != 100 {
 		t.Errorf("expected ID 100, got %d", recording.Id)
 	}
 	if !recording.AllDay {
@@ -2111,7 +2111,7 @@ func TestCalendarEventsService_Update(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if recording.Id != 99 {
+	if idOf(recording.Id) != 99 {
 		t.Errorf("expected ID 99, got %d", recording.Id)
 	}
 	if recording.Title != "Updated Meeting" {
@@ -2349,7 +2349,7 @@ func TestCalendarEventsService_UpdateOccurrence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if recording.Id != 153688908 {
+	if idOf(recording.Id) != 153688908 {
 		t.Errorf("expected the realized occurrence, got %d", recording.Id)
 	}
 }
@@ -2408,7 +2408,7 @@ func TestCalendarEventsService_UpdateOccurrence_ThisAndFollowing(t *testing.T) {
 
 // HEY makes a "this and following" edit by recording a new series, and then renders the
 // occurrence the request addressed. When that day was never realized HEY never saved it, so the
-// answer's id is null. The edit was made: the update is a success, read with Id 0, not an API
+// answer's id is null. The edit was made: the update is a success, read with a nil Id, not an API
 // error that invites sending the edit again.
 func TestCalendarEventsService_UpdateOccurrence_AnUnsavedOccurrenceIsASuccess(t *testing.T) {
 	startTime := "10:30"
@@ -2430,8 +2430,8 @@ func TestCalendarEventsService_UpdateOccurrence_AnUnsavedOccurrenceIsASuccess(t 
 	if err != nil {
 		t.Fatalf("expected the edit HEY made to be a success, got %v", err)
 	}
-	if recording == nil || recording.Id != 0 || recording.Type != "Calendar::Event" {
-		t.Fatalf("expected the unsaved occurrence with Id 0, got %+v", recording)
+	if recording == nil || recording.Id != nil || recording.Type != "Calendar::Event" {
+		t.Fatalf("expected the unsaved occurrence with a nil Id, got %+v", recording)
 	}
 	if recording.OccurrenceId != "153688907_2026-08-21" {
 		t.Errorf("expected the occurrence the request addressed, got %q", recording.OccurrenceId)
@@ -3844,7 +3844,7 @@ func TestTimeTracksService_Create(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if recording.Id != 1 {
+	if idOf(recording.Id) != 1 {
 		t.Errorf("expected recording 1, got %d", recording.Id)
 	}
 }
@@ -3897,7 +3897,7 @@ func TestHabitsService_Create(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if recording.Id != 7712 {
+	if idOf(recording.Id) != 7712 {
 		t.Errorf("expected ID 7712, got %d", recording.Id)
 	}
 	if recording.Title != "Morning run" {
@@ -3941,7 +3941,7 @@ func TestHabitsService_Update(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if recording.Id != 7712 {
+	if idOf(recording.Id) != 7712 {
 		t.Errorf("expected ID 7712, got %d", recording.Id)
 	}
 	if recording.Title != "Evening run" {

@@ -1001,6 +1001,18 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             client.identity().join_spam_corps().await?;
             Ok(Outcome::Unit)
         }
+        "GetCalendarDay" => json(
+            client
+                .calendar_periods()
+                .get_day(&string_param(path, "day"))
+                .await?,
+        ),
+        "GetCalendarWeek" => json(
+            client
+                .calendar_periods()
+                .get_week(&string_param(path, "week"))
+                .await?,
+        ),
         "GetAccountBilling" => json(
             client
                 .accounts()

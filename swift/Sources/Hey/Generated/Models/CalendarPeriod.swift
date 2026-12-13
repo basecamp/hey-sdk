@@ -12,13 +12,13 @@ public struct CalendarPeriod: Codable, Sendable, Equatable {
     public var endsAt: Date
     /// "day" or "week"
     public var kind: String
-    public var recordings: CalendarRecordingsResponse
+    public var recordings: CalendarRecordingsResponse?
 
     public init(
         startsAt: Date,
         endsAt: Date,
         kind: String,
-        recordings: CalendarRecordingsResponse
+        recordings: CalendarRecordingsResponse? = nil
     ) {
         self.startsAt = startsAt
         self.endsAt = endsAt
@@ -38,7 +38,7 @@ public struct CalendarPeriod: Codable, Sendable, Equatable {
         self.startsAt = try container.decodeWireInstant(forKey: .startsAt)
         self.endsAt = try container.decodeWireInstant(forKey: .endsAt)
         self.kind = try container.decode(String.self, forKey: .kind)
-        self.recordings = try container.decode(CalendarRecordingsResponse.self, forKey: .recordings)
+        self.recordings = try container.decodeIfPresent(CalendarRecordingsResponse.self, forKey: .recordings)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -46,6 +46,6 @@ public struct CalendarPeriod: Codable, Sendable, Equatable {
         try container.encodeWireInstant(self.startsAt, forKey: .startsAt)
         try container.encodeWireInstant(self.endsAt, forKey: .endsAt)
         try container.encode(self.kind, forKey: .kind)
-        try container.encode(self.recordings, forKey: .recordings)
+        try container.encodeIfPresent(self.recordings, forKey: .recordings)
     }
 }

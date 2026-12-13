@@ -2,13 +2,14 @@
 
 /// Attendance — calendar event attendee
 public struct Attendance: Codable, Sendable, Equatable {
-    public var id: Int
+    /// Null on a day of a recurring event that HEY worked out from its schedule.
+    public var id: Int?
     public var emailAddress: String?
     public var status: AttendanceStatus?
     public var name: String?
 
     public init(
-        id: Int,
+        id: Int? = nil,
         emailAddress: String? = nil,
         status: AttendanceStatus? = nil,
         name: String? = nil

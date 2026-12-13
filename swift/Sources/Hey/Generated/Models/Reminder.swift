@@ -4,7 +4,9 @@ import Foundation
 
 /// Reminder
 public struct Reminder: Codable, Sendable, Equatable {
-    public var id: Int
+    /// Null, with the timestamps, for a reminder that a worked-out day of a recurring event
+    /// borrows from its series: no row holds it yet.
+    public var id: Int?
     public var summary: String?
     public var duration: Int32?
     public var defaultDuration: Bool?
@@ -19,7 +21,7 @@ public struct Reminder: Codable, Sendable, Equatable {
     public var label: String?
 
     public init(
-        id: Int,
+        id: Int? = nil,
         summary: String? = nil,
         duration: Int32? = nil,
         defaultDuration: Bool? = nil,
@@ -57,7 +59,7 @@ public struct Reminder: Codable, Sendable, Equatable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(Int.self, forKey: .id)
+        self.id = try container.decodeIfPresent(Int.self, forKey: .id)
         self.summary = try container.decodeIfPresent(String.self, forKey: .summary)
         self.duration = try container.decodeIfPresent(Int32.self, forKey: .duration)
         self.defaultDuration = try container.decodeIfPresent(Bool.self, forKey: .defaultDuration)
@@ -71,7 +73,7 @@ public struct Reminder: Codable, Sendable, Equatable {
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.id, forKey: .id)
+        try container.encodeIfPresent(self.id, forKey: .id)
         try container.encodeIfPresent(self.summary, forKey: .summary)
         try container.encodeIfPresent(self.duration, forKey: .duration)
         try container.encodeIfPresent(self.defaultDuration, forKey: .defaultDuration)

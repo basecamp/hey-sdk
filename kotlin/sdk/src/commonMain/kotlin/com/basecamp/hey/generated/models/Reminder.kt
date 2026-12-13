@@ -15,7 +15,11 @@ import kotlinx.serialization.UseSerializers
  */
 @Serializable
 data class Reminder(
-    val id: Long,
+    /**
+     * Null, with the timestamps, for a reminder that a worked-out day of a recurring event
+     * borrows from its series: no row holds it yet.
+     */
+    val id: Long? = null,
     val summary: String? = null,
     val duration: Int? = null,
     @SerialName("default_duration")

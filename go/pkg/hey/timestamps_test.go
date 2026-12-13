@@ -15,7 +15,7 @@ import (
 // track reports "ends_at":"0001-01-01T00:00:00Z" and reads as finished in year one.
 func TestAZeroTimestampIsNotMarshalled(t *testing.T) {
 	running := generated.Recording{
-		Id:       12,
+		Id:       ptrTo[int64](12),
 		Title:    "Reviewing the pagination fix",
 		StartsAt: time.Date(2026, 8, 21, 9, 0, 0, 0, time.UTC),
 	}
@@ -39,7 +39,7 @@ func TestAZeroTimestampIsNotMarshalled(t *testing.T) {
 // omits nothing anyone set.
 func TestATimestampThatWasSetIsMarshalled(t *testing.T) {
 	finished := generated.Recording{
-		Id:        12,
+		Id:        ptrTo[int64](12),
 		StartsAt:  time.Date(2026, 8, 21, 9, 0, 0, 0, time.UTC),
 		EndsAt:    time.Date(2026, 8, 21, 11, 30, 0, 0, time.UTC),
 		StoppedAt: time.Date(2026, 8, 21, 11, 30, 0, 0, time.UTC),
@@ -56,4 +56,14 @@ func TestATimestampThatWasSetIsMarshalled(t *testing.T) {
 	if !strings.Contains(string(encoded), `"stopped_at":"2026-08-21T11:30:00Z"`) {
 		t.Errorf("expected the stop of a finished track, got %s", encoded)
 	}
+}
+
+func ptrTo[T any](v T) *T { return &v }
+
+// idOf reads a nullable id, 0 for none, so an assertion can compare it with the id it expects.
+func idOf(id *int64) int64 {
+	if id == nil {
+		return 0
+	}
+	return *id
 }

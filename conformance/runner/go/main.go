@@ -1892,6 +1892,10 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.Entries().Restore(ctx, getInt64Param(tc.PathParams, "entryId"))
 	case "GetIdentity":
 		return client.Identity().GetIdentity(ctx)
+	case "GetCalendarDay":
+		return client.CalendarPeriods().Day(ctx, getStringParam(tc.PathParams, "day"))
+	case "GetCalendarWeek":
+		return client.CalendarPeriods().Week(ctx, getStringParam(tc.PathParams, "week"))
 	case "ListCalendars":
 		return client.Calendars().List(ctx)
 	case "GetCalendarRecordings":

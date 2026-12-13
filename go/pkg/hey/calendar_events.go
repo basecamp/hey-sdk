@@ -404,7 +404,7 @@ func (s *CalendarEventsService) Create(ctx context.Context, params CreateCalenda
 // 2xx by then (submitForm refused anything else), so an answer with no recording in it (an
 // empty body, or a JSON null) is one whose body did not arrive, and one that will not decode,
 // or that names no id or type (a {}), is no recording either: all are API errors carrying
-// HEY's status and request id, never a recording with id 0. UpdateOccurrence alone reads its
+// HEY's status and request id, never a recording with no id. UpdateOccurrence alone reads its
 // answer through occurrenceFromFormResponse, which takes one more shape as success.
 func recordingFromFormResponse(resp *FormResponse) (*generated.Recording, error) {
 	return readFormRecording(resp, false)
@@ -417,7 +417,7 @@ func recordingFromFormResponse(resp *FormResponse) (*generated.Recording, error)
 // unrealized — "this and following" splits the series into a new event instead of saving the
 // day, moving a series to another calendar saves only its realized days, and a Repeat whose
 // frequency is empty stops the series by updating the parent alone. The edit was made all the
-// same, so that answer is the write's success, read with Id 0. Every other shape is read as
+// same, so that answer is the write's success, read with a nil Id. Every other shape is read as
 // recordingFromFormResponse reads it: an absent id, an id of 0 or a missing type is still no
 // recording.
 func occurrenceFromFormResponse(resp *FormResponse) (*generated.Recording, error) {
@@ -437,8 +437,9 @@ func readFormRecording(resp *FormResponse, unsavedOccurrence bool) (*generated.R
 	if recording == nil {
 		return nil, formDocumentError(resp, fmt.Sprintf("HEY answered HTTP %d with no recording", resp.StatusCode), nil)
 	}
-	unsaved := unsavedOccurrence && recording.Id == 0 && namesNullID(resp.Body)
-	if recording.Type == "" || (recording.Id == 0 && !unsaved) {
+	noID := recording.Id == nil || *recording.Id == 0
+	unsaved := unsavedOccurrence && recording.Id == nil && namesNullID(resp.Body)
+	if recording.Type == "" || (noID && !unsaved) {
 		return nil, formDocumentError(resp, fmt.Sprintf("HEY answered HTTP %d with a recording that names no id or type", resp.StatusCode), nil)
 	}
 	return recording, nil
@@ -650,7 +651,7 @@ const occurrenceDateLayout = "2006-01-02"
 
 // EventOccurrence names one day of a repeating calendar event.
 //
-// A repeating event's days are served as virtual occurrences: they carry an id of 0, the series
+// A repeating event's days are served as virtual occurrences: they carry a null id, the series
 // in parent_id, and their only handle in occurrence_id, which reads "<event id>_<YYYY-MM-DD>".
 // So an occurrence is addressed by the series it belongs to plus the day it falls on, and
 // Update and Delete — which take an id — cannot touch one.
@@ -709,7 +710,7 @@ const (
 	// starting at this day, cancels the occurrences from here on, and either truncates the old
 	// series to the day before or destroys it if this was its first day. The response is still
 	// the old occurrence as the request addressed it, not the new series, so a caller wanting the
-	// new event has to read the period again. That occurrence is gone by then: its Id is 0 when
+	// new event has to read the period again. That occurrence is gone by then: its Id is nil when
 	// the day had never been realized, and when it had, the Id names a recording HEY has just
 	// deleted, so neither is an id to write to.
 	OccurrenceScopeThisAndFollowing OccurrenceScope = "this_and_following"
@@ -747,7 +748,7 @@ type UpdateCalendarEventOccurrenceParams struct {
 // whole-event update. HEY answers with a 200 and the occurrence the request addressed; any
 // redirect is an API error with its status and request id, not followed, as it is for Create.
 //
-// A recording whose Id is 0 is a success too: the edit was made, and the occurrence HEY
+// A recording whose Id is nil is a success too: the edit was made, and the occurrence HEY
 // rendered afterwards is one it never saved, so it has no id. That is the usual answer to
 // OccurrenceScopeThisAndFollowing on a day not yet realized (HEY records a new series rather
 // than the day), and to a move of the series to another calendar or a Repeat that stops it.
