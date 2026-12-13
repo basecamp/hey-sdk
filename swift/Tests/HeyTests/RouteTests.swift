@@ -47,7 +47,7 @@ final class RouteTests: XCTestCase {
             XCTAssertFalse(grants.isEmpty, route.id)
             XCTAssertEqual(route.tokenScope, TokenScope(anyOf: grants, requires: requires), route.id)
         }
-        XCTAssertEqual(scoped, 199)
+        XCTAssertEqual(scoped, Routes.all.count - 2, "every route but the two unsigned ones carries a scope")
         XCTAssertEqual(Routes.all.filter { $0.tokenScope == TokenScope() }.map(\.id), ["CreateToken", "RevokeToken"])
         XCTAssertTrue(Routes.all.contains { $0.tokenScope.anyOf.contains { $0.since != nil } }, "some grant carries a since")
         XCTAssertTrue(Routes.all.contains { !$0.tokenScope.requires.isEmpty }, "some route carries a requirement")

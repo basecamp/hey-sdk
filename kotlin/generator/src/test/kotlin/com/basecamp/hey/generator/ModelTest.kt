@@ -453,7 +453,7 @@ class ModelTest {
                 "     * @param boxId The box ID\n",
         )
         assertContains(service, "     * OAuth scope: none; HEY takes it without credentials.\n     * @param boxId The box ID\n     */\n    suspend fun markSeen(")
-        assertContains(service, "     * List the boxes\n     *\n     * OAuth scope: `read`.\n     */\n    suspend fun list(", "the line follows the description as a paragraph of its own")
+        assertContains(service, "     * List the boxes\n     *\n     * OAuth scope: `read`.\n     */\n    suspend fun list(", message = "the line follows the description as a paragraph of its own")
     }
 
     @Test

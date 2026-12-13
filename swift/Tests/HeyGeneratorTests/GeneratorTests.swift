@@ -320,10 +320,10 @@ final class ModelTests: XCTestCase {
                 )
             """), routes)
         XCTAssertTrue(routes.contains("""
-                        ScopeGrant(scopes: ["read"]),
-                    ],
-                    requires: []
-                )
+                            ScopeGrant(scopes: ["read"]),
+                        ],
+                        requires: []
+                    )
             """), routes)
         let createToken = try XCTUnwrap(routes.components(separatedBy: "public static let createToken = Route(").last?
             .components(separatedBy: "    )\n").first)
