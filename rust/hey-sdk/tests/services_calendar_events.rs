@@ -797,7 +797,7 @@ async fn an_occurrence_update_can_reschedule_the_series_from_this_day_on() {
 
 /// HEY makes a "this and following" edit by recording a new series, and then renders the
 /// occurrence the request addressed. When that day was never realized HEY never saved it, so
-/// the answer's id is `null`. The edit was made: the update is a success, read with id 0, not
+/// the answer's id is `null`. The edit was made: the update is a success, read with no id, not
 /// an API error that invites sending the edit again.
 #[tokio::test]
 async fn an_occurrence_update_answered_with_an_unsaved_occurrence_is_a_success() {
@@ -824,7 +824,7 @@ async fn an_occurrence_update_answered_with_an_unsaved_occurrence_is_a_success()
         .await
         .unwrap();
 
-    assert_eq!(recording.id, 0);
+    assert_eq!(recording.id, None);
     assert_eq!(recording.r#type, "Calendar::Event");
     assert_eq!(
         recording.occurrence_id.as_deref(),

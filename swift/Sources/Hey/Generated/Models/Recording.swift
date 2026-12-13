@@ -4,9 +4,11 @@ import Foundation
 
 /// Recording — polymorphic by `type`, with direct and namespaced calendar wire values
 public struct Recording: Codable, Sendable, Equatable {
-    public var id: Int
     /// Discriminator with direct (`CalendarTodo`) and namespaced (`Calendar::Todo`) values.
     public var type: String
+    /// Null, with the timestamps, for a day of a recurring event that HEY worked out from its
+    /// schedule: no row holds it yet. `parent_id` and `occurrence_id` name it instead.
+    public var id: Int?
     public var parentId: Int?
     public var title: String?
     public var allDay: Bool?
@@ -66,8 +68,8 @@ public struct Recording: Codable, Sendable, Equatable {
     private var _parent: Indirect<Recording>?
 
     public init(
-        id: Int,
         type: String,
+        id: Int? = nil,
         parentId: Int? = nil,
         title: String? = nil,
         allDay: Bool? = nil,
@@ -112,8 +114,8 @@ public struct Recording: Codable, Sendable, Equatable {
         label: String? = nil,
         imageUrl: String? = nil
     ) {
-        self.id = id
         self.type = type
+        self.id = id
         self.parentId = parentId
         self.title = title
         self.allDay = allDay
@@ -160,8 +162,8 @@ public struct Recording: Codable, Sendable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id
         case type
+        case id
         case parentId = "parent_id"
         case title
         case allDay = "all_day"
@@ -209,8 +211,8 @@ public struct Recording: Codable, Sendable, Equatable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(Int.self, forKey: .id)
         self.type = try container.decode(String.self, forKey: .type)
+        self.id = try container.decodeIfPresent(Int.self, forKey: .id)
         self.parentId = try container.decodeIfPresent(Int.self, forKey: .parentId)
         self.title = try container.decodeIfPresent(String.self, forKey: .title)
         self.allDay = try container.decodeIfPresent(Bool.self, forKey: .allDay)
@@ -258,8 +260,8 @@ public struct Recording: Codable, Sendable, Equatable {
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.id, forKey: .id)
         try container.encode(self.type, forKey: .type)
+        try container.encodeIfPresent(self.id, forKey: .id)
         try container.encodeIfPresent(self.parentId, forKey: .parentId)
         try container.encodeIfPresent(self.title, forKey: .title)
         try container.encodeIfPresent(self.allDay, forKey: .allDay)

@@ -24,14 +24,15 @@ async fn a_day_is_one_period_with_its_recordings_grouped_by_type() {
         .unwrap();
 
     assert_eq!(day.kind, "day");
-    let events = &day.recordings["Calendar::Event"];
+    let recordings = day.recordings.as_ref().unwrap();
+    let events = &recordings["Calendar::Event"];
     assert_eq!(events.len(), 1);
     assert_eq!(
         events[0].occurrence_id.as_deref(),
         Some("161645836_2026-08-22")
     );
     assert_eq!(
-        day.recordings["Calendar::Todo"][0].title.as_deref(),
+        recordings["Calendar::Todo"][0].title.as_deref(),
         Some("Renew the domain")
     );
 }

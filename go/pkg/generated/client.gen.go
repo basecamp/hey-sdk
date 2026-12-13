@@ -133,6 +133,24 @@ func (e BillingClose) Valid() bool {
 	}
 }
 
+// Defines values for BillingDuration.
+const (
+	BillingDurationMonth BillingDuration = "month"
+	BillingDurationYear  BillingDuration = "year"
+)
+
+// Valid indicates whether the value is a known member of the BillingDuration enum.
+func (e BillingDuration) Valid() bool {
+	switch e {
+	case BillingDurationMonth:
+		return true
+	case BillingDurationYear:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BillingFrequency.
 const (
 	BillingFrequencyMonthly BillingFrequency = "monthly"
@@ -393,8 +411,10 @@ type AttachedEntry struct {
 // Attendance Attendance — calendar event attendee
 type Attendance struct {
 	EmailAddress string `json:"email_address,omitempty"`
-	Id           int64  `json:"id"`
-	Name         string `json:"name,omitempty"`
+
+	// Id Null on a day of a recurring event that HEY worked out from its schedule.
+	Id   *int64 `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
 
 	// Status An attendee's answer to an event invitation, RFC 5545 PARTSTAT in lower snake case
 	// (haystack app/models/calendar/event/attendance.rb, `enum :status`).
@@ -471,6 +491,9 @@ type BillingCreditCard struct {
 	Last4   string  `json:"last4"`
 }
 
+// BillingDuration The length of one period of a subscription, which HEY derives from its frequency.
+type BillingDuration string
+
 // BillingFamily defines model for BillingFamily.
 type BillingFamily struct {
 	// CanSwitch Whether the account may switch to organizing one.
@@ -505,6 +528,8 @@ type BillingState string
 
 // BillingSubscription defines model for BillingSubscription.
 type BillingSubscription struct {
+	// Duration The length of one period: `frequency` as a noun.
+	Duration  BillingDuration  `json:"duration"`
 	Free      bool             `json:"free"`
 	Frequency BillingFrequency `json:"frequency,omitempty"`
 	Name      string           `json:"name"`
@@ -690,7 +715,7 @@ type CalendarPeriod struct {
 	Kind string `json:"kind"`
 
 	// Recordings CalendarRecordingsResponse — recordings grouped by type
-	Recordings CalendarRecordingsResponse `json:"recordings"`
+	Recordings CalendarRecordingsResponse `json:"recordings,omitempty"`
 
 	// StartsAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	StartsAt time.Time `json:"starts_at"`
@@ -2499,10 +2524,10 @@ type Recording struct {
 	ContentHtml string `json:"content_html,omitempty"`
 
 	// CreatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
-	CreatedAt   time.Time `json:"created_at,omitempty,omitzero"`
-	Days        []int32   `json:"days,omitzero"`
-	Description string    `json:"description,omitempty"`
-	EditUrl     string    `json:"edit_url,omitempty"`
+	CreatedAt   *time.Time `json:"created_at,omitempty,omitzero"`
+	Days        []int32    `json:"days,omitzero"`
+	Description string     `json:"description,omitempty"`
+	EditUrl     string     `json:"edit_url,omitempty"`
 
 	// EndsAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	EndsAt         time.Time `json:"ends_at,omitempty,omitzero"`
@@ -2510,8 +2535,11 @@ type Recording struct {
 	Highlighted    bool      `json:"highlighted,omitempty"`
 	Icon           string    `json:"icon,omitempty"`
 	IconUrl        string    `json:"icon_url,omitempty"`
-	Id             int64     `json:"id"`
-	ImageUrl       string    `json:"image_url,omitempty"`
+
+	// Id Null, with the timestamps, for a day of a recurring event that HEY worked out from its
+	// schedule: no row holds it yet. `parent_id` and `occurrence_id` name it instead.
+	Id       *int64 `json:"id,omitempty"`
+	ImageUrl string `json:"image_url,omitempty"`
 
 	// JoinLink JoinLink — video/meeting join link
 	JoinLink         JoinLink `json:"join_link,omitempty"`
@@ -2549,8 +2577,8 @@ type Recording struct {
 	Type string `json:"type"`
 
 	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
-	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
-	Url       string    `json:"url,omitempty"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty,omitzero"`
+	Url       string     `json:"url,omitempty"`
 }
 
 // RecurrenceSchedule RecurrenceSchedule
@@ -2592,20 +2620,23 @@ type RecyclerPeriod string
 // Reminder Reminder
 type Reminder struct {
 	// CreatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
-	CreatedAt       time.Time `json:"created_at,omitempty,omitzero"`
-	DefaultDuration bool      `json:"default_duration,omitempty"`
-	Delivered       bool      `json:"delivered,omitempty"`
-	Duration        int32     `json:"duration,omitempty"`
-	Id              int64     `json:"id"`
-	Iso8601Duration string    `json:"iso8601_duration,omitempty"`
-	Label           string    `json:"label,omitempty"`
+	CreatedAt       *time.Time `json:"created_at,omitempty,omitzero"`
+	DefaultDuration bool       `json:"default_duration,omitempty"`
+	Delivered       bool       `json:"delivered,omitempty"`
+	Duration        int32      `json:"duration,omitempty"`
+
+	// Id Null, with the timestamps, for a reminder that a worked-out day of a recurring event
+	// borrows from its series: no row holds it yet.
+	Id              *int64 `json:"id,omitempty"`
+	Iso8601Duration string `json:"iso8601_duration,omitempty"`
+	Label           string `json:"label,omitempty"`
 
 	// RemindAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
 	RemindAt time.Time `json:"remind_at,omitempty,omitzero"`
 	Summary  string    `json:"summary,omitempty"`
 
 	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
-	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty,omitzero"`
 }
 
 // RenameTopicRequestContent Wire format: {topic: {name}}. Name is required, including when it is empty.

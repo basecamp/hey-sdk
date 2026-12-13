@@ -20827,8 +20827,14 @@
         "description": "Attendance — calendar event attendee",
         "properties": {
           "id": {
-            "type": "integer",
-            "format": "int64"
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Null on a day of a recurring event that HEY worked out from its schedule.",
+            "format": "int64",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
           },
           "email_address": {
             "type": "string"
@@ -20839,10 +20845,7 @@
           "name": {
             "type": "string"
           }
-        },
-        "required": [
-          "id"
-        ]
+        }
       },
       "AttendanceStatus": {
         "description": "An attendee's answer to an event invitation, RFC 5545 PARTSTAT in lower snake case\n(haystack app/models/calendar/event/attendance.rb, `enum :status`).",
@@ -21016,6 +21019,22 @@
           "last4"
         ]
       },
+      "BillingDuration": {
+        "description": "The length of one period of a subscription, which HEY derives from its frequency.",
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "year",
+              "month"
+            ]
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "x-hey-open-enum": true
+      },
       "BillingFamily": {
         "type": "object",
         "properties": {
@@ -21143,6 +21162,10 @@
             ],
             "x-hey-nullable": {}
           },
+          "duration": {
+            "$ref": "#/components/schemas/BillingDuration",
+            "description": "The length of one period: `frequency` as a noun."
+          },
           "free": {
             "type": "boolean"
           },
@@ -21151,6 +21174,7 @@
           }
         },
         "required": [
+          "duration",
           "free",
           "name",
           "premium",
@@ -21636,7 +21660,6 @@
         "required": [
           "ends_at",
           "kind",
-          "recordings",
           "starts_at"
         ]
       },
@@ -25394,8 +25417,14 @@
         "description": "Recording — polymorphic by `type`, with direct and namespaced calendar wire values",
         "properties": {
           "id": {
-            "type": "integer",
-            "format": "int64"
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Null, with the timestamps, for a day of a recurring event that HEY worked out from its\nschedule: no row holds it yet. `parent_id` and `occurrence_id` name it instead.",
+            "format": "int64",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
           },
           "parent_id": {
             "type": "integer",
@@ -25431,9 +25460,14 @@
             "x-omitzero": true
           },
           "created_at": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)",
             "format": "date-time",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false,
             "x-go-type": "time.Time",
             "x-go-type-import": {
               "path": "time"
@@ -25441,9 +25475,14 @@
             "x-omitzero": true
           },
           "updated_at": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)",
             "format": "date-time",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false,
             "x-go-type": "time.Time",
             "x-go-type-import": {
               "path": "time"
@@ -25595,7 +25634,6 @@
           }
         },
         "required": [
-          "id",
           "type"
         ],
         "x-hey-polymorphic": {
@@ -25777,8 +25815,14 @@
         "description": "Reminder",
         "properties": {
           "id": {
-            "type": "integer",
-            "format": "int64"
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Null, with the timestamps, for a reminder that a worked-out day of a recurring event\nborrows from its series: no row holds it yet.",
+            "format": "int64",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
           },
           "summary": {
             "type": "string"
@@ -25807,9 +25851,14 @@
             "x-omitzero": true
           },
           "created_at": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)",
             "format": "date-time",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false,
             "x-go-type": "time.Time",
             "x-go-type-import": {
               "path": "time"
@@ -25817,9 +25866,14 @@
             "x-omitzero": true
           },
           "updated_at": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)",
             "format": "date-time",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false,
             "x-go-type": "time.Time",
             "x-go-type-import": {
               "path": "time"
@@ -25829,10 +25883,7 @@
           "label": {
             "type": "string"
           }
-        },
-        "required": [
-          "id"
-        ]
+        }
       },
       "RenameTopicRequestContent": {
         "type": "object",

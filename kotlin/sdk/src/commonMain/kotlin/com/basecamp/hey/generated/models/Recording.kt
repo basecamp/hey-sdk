@@ -15,11 +15,15 @@ import kotlinx.serialization.UseSerializers
  */
 @Serializable
 data class Recording(
-    val id: Long,
     /**
      * Discriminator with direct (`CalendarTodo`) and namespaced (`Calendar::Todo`) values.
      */
     val type: String,
+    /**
+     * Null, with the timestamps, for a day of a recurring event that HEY worked out from its
+     * schedule: no row holds it yet. `parent_id` and `occurrence_id` name it instead.
+     */
+    val id: Long? = null,
     @SerialName("parent_id")
     val parentId: Long? = null,
     val title: String? = null,

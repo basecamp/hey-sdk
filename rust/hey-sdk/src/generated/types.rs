@@ -297,11 +297,9 @@ pub struct AttachedEntry {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Attendance {
-    #[serde(
-        default,
-        deserialize_with = "crate::types::null_as_default::deserialize"
-    )]
-    pub id: i64,
+    /// Null on a day of a recurring event that HEY worked out from its schedule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email_address: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -658,6 +656,82 @@ pub struct BillingCreditCard {
     pub expires: Option<String>,
 }
 
+/// The length of one period of a subscription, which HEY derives from its frequency.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum BillingDuration {
+    /// `year`.
+    Year,
+    /// `month`.
+    Month,
+    /// A value this SDK does not know, kept as HEY sent it so a read-modify-write
+    /// round-trips it.
+    Unknown(String),
+}
+
+impl BillingDuration {
+    /// The value as HEY spells it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            BillingDuration::Year => "year",
+            BillingDuration::Month => "month",
+            BillingDuration::Unknown(value) => value,
+        }
+    }
+
+    /// Whether this is a value the SDK knows: false only for `Unknown`. Every declared
+    /// value decodes, and converts, to its own variant, so an `Unknown` holding a declared
+    /// spelling arises only by building one by hand.
+    pub fn is_known(&self) -> bool {
+        !matches!(self, BillingDuration::Unknown(_))
+    }
+}
+
+impl From<&str> for BillingDuration {
+    fn from(value: &str) -> Self {
+        match value {
+            "year" => BillingDuration::Year,
+            "month" => BillingDuration::Month,
+            other => BillingDuration::Unknown(other.to_string()),
+        }
+    }
+}
+
+impl From<String> for BillingDuration {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "year" => BillingDuration::Year,
+            "month" => BillingDuration::Month,
+            _ => BillingDuration::Unknown(value),
+        }
+    }
+}
+
+impl Default for BillingDuration {
+    /// The empty, unknown value (`""`), not any value HEY declares.
+    fn default() -> Self {
+        Self::Unknown(String::new())
+    }
+}
+
+impl std::fmt::Display for BillingDuration {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for BillingDuration {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for BillingDuration {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from(String::deserialize(deserializer)?))
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct BillingFamily {
@@ -889,6 +963,12 @@ pub struct BillingSubscription {
     pub price: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frequency: Option<BillingFrequency>,
+    /// The length of one period: `frequency` as a noun.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub duration: BillingDuration,
     #[serde(
         default,
         deserialize_with = "crate::types::null_as_default::deserialize"
@@ -1316,8 +1396,8 @@ pub struct CalendarPeriod {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub kind: String,
-    #[serde(default)]
-    pub recordings: CalendarRecordingsResponse,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recordings: Option<CalendarRecordingsResponse>,
 }
 
 /// CalendarRecordingsResponse — recordings grouped by type
@@ -3976,11 +4056,10 @@ pub struct PublicationsResponse {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Recording {
-    #[serde(
-        default,
-        deserialize_with = "crate::types::null_as_default::deserialize"
-    )]
-    pub id: i64,
+    /// Null, with the timestamps, for a day of a recurring event that HEY worked out from its
+    /// schedule: no row holds it yet. `parent_id` and `occurrence_id` name it instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_id: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -4284,11 +4363,10 @@ impl<'de> Deserialize<'de> for RecyclerPeriod {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Reminder {
-    #[serde(
-        default,
-        deserialize_with = "crate::types::null_as_default::deserialize"
-    )]
-    pub id: i64,
+    /// Null, with the timestamps, for a reminder that a worked-out day of a recurring event
+    /// borrows from its series: no row holds it yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

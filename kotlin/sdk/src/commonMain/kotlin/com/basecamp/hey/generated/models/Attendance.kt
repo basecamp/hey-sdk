@@ -10,7 +10,10 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class Attendance(
-    val id: Long,
+    /**
+     * Null on a day of a recurring event that HEY worked out from its schedule.
+     */
+    val id: Long? = null,
     @SerialName("email_address")
     val emailAddress: String? = null,
     val status: AttendanceStatus? = null,
