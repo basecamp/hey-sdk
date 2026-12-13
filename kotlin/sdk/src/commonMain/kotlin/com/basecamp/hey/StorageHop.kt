@@ -516,14 +516,16 @@ internal class StorageBody(
         // here suspends, so nothing cancelled it here — and is recorded like any other; the hop
         // ([StorageHop.guard]) still lets the caller's own cancellation stand as it is.
         private fun tell(bytes: Long) {
-            val failed = synchronized(telling) {
+            synchronized(telling) {
                 if (bytes <= told || failure.load() != null) return
                 told = bytes
                 val tell = progress ?: return
-                runCatching { tell(bytes) }.exceptionOrNull()
-            } ?: return
-            if (failure.compareAndSet(null, failed)) hop?.callerFailed(failed)
-            // The file is left to the reader, or to the hop's end: the answer path may be telling.
+                val failed = runCatching { tell(bytes) }.exceptionOrNull() ?: return
+                // Recorded before the lock is let go, so a count told next from the other side
+                // finds the send failed, and the caller's first failure is the one that stands.
+                if (failure.compareAndSet(null, failed)) hop?.callerFailed(failed)
+            }
+            // Closed now unless a read has it, which closes it as the read returns.
             release()
         }
     }
