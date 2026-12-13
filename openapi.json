@@ -18625,7 +18625,7 @@
     },
     "/topics/{topicId}/status/trashed.json": {
       "put": {
-        "description": "Trash a topic.\n\nA shared topic redirects to the removal confirmation page unless confirm_destroy is set,\nso always pass it when trashing something that might be shared.",
+        "description": "Trash a topic.\n\nA shared topic redirects to the removal confirmation page unless confirm_destroy is set,\nso always pass it when trashing something that might be shared. HEY answers a trashing\nwith 204. No SDK follows a write's redirect, so the generated operation answers the\nconfirmation redirect as an API error carrying its status, and the Go, Rust, Kotlin and\nSwift conveniences as a usage error asking for confirm_destroy.",
         "operationId": "TrashTopic",
         "parameters": [
           {
@@ -18721,7 +18721,7 @@
     },
     "/topics/{topicId}/undo_send.json": {
       "post": {
-        "description": "Call back the last message the caller sent on a topic, while Undo Send still holds it\n(Topics::UndoSendsController#create). The message returns to Drafts, unsent. HEY picks\nthe message: the caller's last delayed entry on the topic, which need not be the one a\ncaller has in mind when two were sent to one thread within the delay. A reply that broke\nout into a thread of its own is called back on that thread, the one SentMessage's\ntopic_id names. It goes back to the thread it answered while the caller can still see that\nthread, and the breakout thread is deleted once that leaves it empty; otherwise it stays a\ndraft on the breakout thread.\n\nHEY answers a success with a redirect and no body, 303 to the draft: /messages/{entryId}/edit\nfor a new message, /topics/{topicId}?expanded_draft={entryId} for a reply. That Location\nis the only place HEY names the entry it called back. A generated client follows the\nredirect and reads the draft or its thread, which says the undo went through and not\nwhich entry it was; the Go, Rust, Kotlin and Swift conveniences send it without\nfollowing and answer the entry. TypeScript's client follows no redirect: there the 303\narrives as an error whose status is 303, and that status is the undo having gone through.\nWith nothing left to call back (the delay ran out and the message went, or none was held)\nHEY answers 400 and changes nothing. A scoped token needs write.\n\nNever sent again after a failure: a second undo calls back the next delayed entry.",
+        "description": "Call back the last message the caller sent on a topic, while Undo Send still holds it\n(Topics::UndoSendsController#create). The message returns to Drafts, unsent. HEY picks\nthe message: the caller's last delayed entry on the topic, which need not be the one a\ncaller has in mind when two were sent to one thread within the delay. A reply that broke\nout into a thread of its own is called back on that thread, the one SentMessage's\ntopic_id names. It goes back to the thread it answered while the caller can still see that\nthread, and the breakout thread is deleted once that leaves it empty; otherwise it stays a\ndraft on the breakout thread.\n\nHEY answers a success with a redirect and no body, 303 to the draft: /messages/{entryId}/edit\nfor a new message, /topics/{topicId}?expanded_draft={entryId} for a reply. That Location\nis the only place HEY names the entry it called back. No SDK follows a write's redirect,\nso the generated method answers the 303 as an API error whose status is 303, and that\nstatus is the undo having gone through; the Go, Rust, Kotlin and Swift conveniences read\nits Location and answer the entry.\nWith nothing left to call back (the delay ran out and the message went, or none was held)\nHEY answers 400 and changes nothing. A scoped token needs write.\n\nNever sent again after a failure: a second undo calls back the next delayed entry.",
         "operationId": "UndoTopicSend",
         "parameters": [
           {
@@ -23340,7 +23340,7 @@
       },
       "CreateReplyRequestContent": {
         "type": "object",
-        "description": "Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}}}\nentry.addressed is optional on the wire but a reply posted without it is saved as a\ndraft rather than delivered — HEY does not reply-all for the caller. Resolve the\nthread's recipients first and always send them.",
+        "description": "Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop}}\nentry.addressed is optional on the wire but a reply posted without it is saved as a\ndraft rather than delivered — HEY does not reply-all for the caller. Resolve the\nthread's recipients first and always send them.",
         "properties": {
           "acting_sender_id": {
             "type": "integer",
@@ -23386,7 +23386,8 @@
           "password": {
             "type": "string",
             "x-hey-sensitive": {
-              "category": "credential"
+              "category": "credential",
+              "bearer": true
             }
           }
         },
@@ -23416,7 +23417,8 @@
             "type": "string",
             "description": "The authorization code the redirect carried (authorization_code).",
             "x-hey-sensitive": {
-              "category": "credential"
+              "category": "credential",
+              "bearer": true
             }
           },
           "redirect_uri": {
@@ -23427,14 +23429,16 @@
             "type": "string",
             "description": "The PKCE verifier whose challenge the authorization request sent (authorization_code).",
             "x-hey-sensitive": {
-              "category": "credential"
+              "category": "credential",
+              "bearer": true
             }
           },
           "refresh_token": {
             "type": "string",
             "description": "The refresh token to trade (refresh_token).",
             "x-hey-sensitive": {
-              "category": "credential"
+              "category": "credential",
+              "bearer": true
             }
           }
         },
@@ -24109,7 +24113,8 @@
             "type": "string",
             "description": "Signed: whoever holds it reads the invoice.",
             "x-hey-sensitive": {
-              "category": "credential"
+              "category": "credential",
+              "bearer": true
             }
           }
         },
@@ -25049,6 +25054,14 @@
           "scheduled_delivery_at_hour": {
             "type": "string",
             "description": "The delivery hour, \"0\" through \"23\", in UTC like the date — a string so that\nmidnight survives omitempty. HEY schedules to the hour."
+          },
+          "mark_done": {
+            "type": "string",
+            "description": "On a reply, \"true\" moves the sender's own posting of the thread to the Imbox once\nthe reply is delivered: HEY's \"Send & Mark Done\" for a thread in Reply Later or\nSet Aside. \"true\" is the only value HEY reads; omit it otherwise."
+          },
+          "pop": {
+            "type": "string",
+            "description": "On a reply, \"true\" cancels the bubble up on the sender's own posting of the thread\nonce the reply is delivered: HEY's \"Send & Pop\" for a bubbled-up thread. \"true\" is\nthe only value HEY reads; omit it otherwise."
           }
         }
       },
@@ -25477,7 +25490,8 @@
           "access_token": {
             "type": "string",
             "x-hey-sensitive": {
-              "category": "credential"
+              "category": "credential",
+              "bearer": true
             }
           },
           "token_type": {
@@ -25493,7 +25507,8 @@
             "type": "string",
             "description": "The token to refresh with: a new one for a code; for a refresh, the one sent, or the\nnext one when HEY rotates the client's refresh tokens.",
             "x-hey-sensitive": {
-              "category": "credential"
+              "category": "credential",
+              "bearer": true
             }
           },
           "scope": {
@@ -26357,7 +26372,8 @@
             "type": "string",
             "description": "The access or refresh token to revoke.",
             "x-hey-sensitive": {
-              "category": "credential"
+              "category": "credential",
+              "bearer": true
             }
           }
         },

@@ -77,6 +77,10 @@ for _, contact := range prefill.Addressed.Directly {
 }
 _, _ = client.Entries().CreateReply(ctx, entryID, prefill.Sender.Id, prefill.Subject, "Reply body", to, nil, nil)
 
+// Send & Mark Done (a thread in Reply Later or Set Aside) and Send & Pop (a bubbled-up
+// thread) triage the sender's own posting of the thread once the reply is delivered.
+_, _ = client.Entries().CreateReplyWithTriage(ctx, entryID, prefill.Sender.Id, prefill.Subject, "Reply body", to, nil, nil, hey.ReplyTriage{MarkDone: true})
+
 // Postings are bulk operations, as they are in HEY.
 _ = client.Postings().MoveToSetAside(ctx, postingID)
 _ = client.Postings().MarkSeen(ctx, []int64{a, b})
@@ -216,13 +220,13 @@ by default, and lets an application bring its own HTTP stack instead.
 
 ```toml
 [dependencies]
-hey-sdk = "0.40"
+hey-sdk = "0.41"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
 The crate is [`hey-sdk` on crates.io](https://crates.io/crates/hey-sdk), documented on
 [docs.rs](https://docs.rs/hey-sdk). To track the repository instead, depend on it at a release
-tag: `hey-sdk = { git = "https://github.com/basecamp/hey-sdk", tag = "v0.40.0" }`. Requires
+tag: `hey-sdk = { git = "https://github.com/basecamp/hey-sdk", tag = "v0.41.0" }`. Requires
 Rust 1.88 or newer (`rust-version` in `rust/Cargo.toml`, built on exactly that in CI); the
 crate's [Versioning](rust/hey-sdk/README.md#versioning) section says when that floor moves
 and what a version bump means.
@@ -343,7 +347,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.40.0")
+    implementation("com.basecamp:hey-sdk:0.41.0")
 }
 ```
 
@@ -425,7 +429,7 @@ strict Swift 6 concurrency, for macOS, iOS and Linux.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/basecamp/hey-sdk", from: "0.40.0"),
+    .package(url: "https://github.com/basecamp/hey-sdk", from: "0.41.0"),
 ]
 ```
 

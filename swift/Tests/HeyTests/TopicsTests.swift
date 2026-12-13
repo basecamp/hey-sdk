@@ -52,10 +52,36 @@ final class TopicsTests: XCTestCase {
         XCTAssertEqual(log.ended, ["Topics.TrashTopic:usage"], "the hooks hear the refusal the caller gets, not the redirect HEY answered")
     }
 
-    func testARedirectBackToTheBoxIsTheTrashingGoingThrough() async throws {
-        let hey = mockHey(status(302, nil, [("Location", "https://app.hey.com/imbox")]))
-        try await hey.client().topics.trashTopic(topicId: 9, confirmDestroy: true)
-        XCTAssertEqual(hey.requests.count, 1)
+    func testAnyOtherRedirectIsNotATrashing() async throws {
+        // HEY answers a trashing it made with a 204. The confirmation page's path on another
+        // origin asks for nothing either.
+        let redirects: [(Int, String?)] = [
+            (302, "/imbox"),
+            (303, "https://app.hey.com/imbox"),
+            (302, "/topics/10/removal/new"),
+            (302, "https://elsewhere.example/topics/9/removal/new"),
+            (303, "/accounts/5/family_reactivations/new"),
+            (302, nil),
+            (301, "/imbox"),
+            (307, "/imbox"),
+            (308, "/imbox"),
+        ]
+        for (code, location) in redirects {
+            for confirmDestroy in [false, true] {
+                let context = "\(code) to \(location ?? "nowhere"), confirmDestroy \(confirmDestroy)"
+                let headers = [("X-Request-Id", "req-trash")] + (location.map { [("Location", $0)] } ?? [])
+                let hey = mockHey(status(code, nil, headers), status(204))
+                let log = OperationLog()
+                let client = try hey.client(hooks: log) { $0.maxRetries = 3 }
+                let error = await assertThrows(
+                    HeyError.codeAPI, try await client.topics.trashTopic(topicId: 9, confirmDestroy: confirmDestroy))
+                XCTAssertEqual(error?.httpStatus, code, context)
+                XCTAssertEqual(error?.requestId, "req-trash", context)
+                XCTAssertEqual(error?.isRetryable, false, context)
+                XCTAssertEqual(hey.requests.count, 1, context)
+                XCTAssertEqual(log.ended, ["Topics.TrashTopic:api_error"], context)
+            }
+        }
     }
 
     func testAnyOtherRefusalStaysAFailure() async throws {

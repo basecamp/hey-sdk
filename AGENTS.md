@@ -212,8 +212,8 @@ openapi.json + behavior-model.json -> kotlin/generator -> kotlin/sdk/src/commonM
 ```
 
 The Kotlin library follows idiomatic Kotlin conventions rather than the Rust crate's: a
-Kotlin Multiplatform build with a JVM
-target (`commonMain`/`jvmMain`, `expect`/`actual` for the platform bits in `Platform.kt`),
+Kotlin Multiplatform build with JVM, iOS, macOS, Linux and Windows targets (`commonMain`, with
+`jvmMain` and `nativeMain` holding the `expect`/`actual` platform bits declared in `Platform.kt`),
 `HeyConfig` carrying `VERSION` and `API_VERSION`, a builder DSL (`HeyClient { accessToken(..) }`)
 with `enableCache`/`enableRetry`/`maxRetries`/`maxPages`/`timeout`/`hooks`, generated models
 under `generated/models` and services under `generated/services`, `<Operation>Options` data
@@ -236,6 +236,15 @@ back as a full-sync answer, ends its operation as a success, as Go's and Rust's 
 convenience that rewords a refusal does so inside the operation.
 Durations are measured on a monotonic clock, so a wall clock stepped while a request is out
 does not show up in them.
+
+Each target takes its platform's Ktor engine (CIO, Darwin, Curl), and Windows takes
+`sdk/src/mingwMain/kotlin/com/basecamp/hey/winhttp`, a copy of Ktor's WinHTTP engine with the
+fixes `VENDORED.md` lists. `engineFactory()` (and `HeyEngine.factory`) names it, and a client
+built without `engine` uses it. The copy follows no Ktor bump by itself: `VendoredWinHttpTest`
+fails once `gradle/libs.versions.toml`'s Ktor moves past the tag `VENDORED.md` names, until the
+copy is taken again from that Ktor or dropped. `kt-check` on Linux runs `jvmTest` and
+`linuxX64Test`; `kt-consumer-check` publishes every target's klib, the Apple and Windows ones
+cross-compiled, and nothing in CI runs the Apple or Windows tests.
 
 `kotlin/generator` is a small Kotlin program, run through the Gradle build under `kotlin/`,
 that reads `openapi.json`, `behavior-model.json` and `kotlin/generator/names.toml` and
@@ -415,6 +424,13 @@ mandatory: they tell a consumer that reads only the model which operations go wi
 caller's credentials and take a 3xx as their answer, today the token endpoint's `CreateToken`
 and `RevokeToken`. The SDK generators read the same traits from `openapi.json`'s
 `x-hey-unsigned` and `x-hey-no-redirect`.
+
+It carries the spec's sensitive members too, in `redaction`: by structure, each
+`@heySensitive` member with its category, whether logging redacts it, and whether it is a
+bearer value every SDK renders as `[REDACTED]` (SECURITY.md "Bearer members render redacted").
+`sensitiveTypes` lists the shapes with Smithy's own `@sensitive`, none today. The SDK
+generators read the same marks from `x-hey-sensitive`, and `scripts/generate-behavior-model`
+fails when the two disagree.
 
 Generic OpenAPI tooling reads none of those. It learns which operations take the bearer token
 from the standard fields that `@httpBearerAuth` on the service writes: a security scheme and a

@@ -7,7 +7,7 @@ strict Swift 6 concurrency.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/basecamp/hey-sdk", from: "0.40.0"),
+    .package(url: "https://github.com/basecamp/hey-sdk", from: "0.41.0"),
 ]
 ```
 
@@ -84,7 +84,8 @@ try await client.entries.reply(entryId: entryId, reply: ReplyContent(
     actingSenderId: prefill.sender?.id ?? 0,
     subject: prefill.subject ?? "",
     content: "<div>Reply</div>",
-    to: (prefill.addressed?.directly ?? []).compactMap { $0.emailAddress?.expose() }
+    to: (prefill.addressed?.directly ?? []).compactMap { $0.emailAddress?.expose() },
+    markDone: true // Send & Mark Done; pop: true is Send & Pop for a bubbled-up thread
 ))
 
 // Postings are bulk operations, as they are in HEY. Moving by kind resolves the box index
@@ -305,7 +306,7 @@ from this repository's `vX.Y.Z` tags and reads the `Package.swift` at its root, 
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/basecamp/hey-sdk", from: "0.40.0"),
+    .package(url: "https://github.com/basecamp/hey-sdk", from: "0.41.0"),
 ],
 targets: [
     .target(name: "YourApp", dependencies: [.product(name: "Hey", package: "hey-sdk")]),

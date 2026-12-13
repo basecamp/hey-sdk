@@ -5,16 +5,15 @@ server through generated `HeyClient` methods. Install once with `make ts-install
 The private runner manifest delegates to the SDK's single frozen toolchain; it has
 no separate runtime dependencies. `make conformance-mvp` aggregates Go, Rust and TypeScript.
 
-Current coverage is **344 applicable, 25 explicitly not applicable, 369 total**. The exact
+Current coverage is **355 applicable, 23 explicitly not applicable, 378 total**. The exact
 file/name/operation/reason exclusions are in `not-applicable.json`: those for
 `form-success.json` cover the hand-written form conveniences of Go, Rust, Kotlin and Swift
 (the calendar occurrence update among them), which have no modeled operation to run; three cover Go's
 unmodeled `UpdateCalendarEvent` form convenience, one covers the handwritten view that
-Go, Rust, Kotlin and Swift reduce the modeled `GetWorkflowStage` JSON to, and twelve cover
-redirects, since the TypeScript client follows none: a write's redirect hop refused 401, the
-path case for `UndoTopicSend`, which HEY answers with a 303 the other generated clients
-follow, the two cases for the hand-written Undo Send that reads the entry out of that 303, and
-the one for the hand-written restore that takes its redirect to the entry's thread as the
+Go, Rust, Kotlin and Swift reduce the modeled `GetWorkflowStage` JSON to, two cover the
+hand-written World subscriber import, which has no modeled operation, and ten cover
+redirects, since the TypeScript client follows none: the two cases for the hand-written Undo
+Send that reads the entry out of HEY's 303, the one for the hand-written restore that takes its redirect to the entry's thread as the
 restore, the two for the hand-written RSVP that takes its redirect to the event, or to the
 calendar when a decline deleted it, as the reply (`calendarEventReplied` reads it out of the
 error's `location`), the three for the hand-written calendar file import, reply and sync

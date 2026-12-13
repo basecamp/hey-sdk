@@ -2,17 +2,20 @@
 
 The Kotlin client for the [HEY](https://www.hey.com) API. Models, routes and service methods
 are generated from the Smithy model in the repository's `spec/` directory, so what the library
-offers is what HEY serves. It is a Kotlin Multiplatform library with a JVM target, on Ktor and
-kotlinx.serialization.
+offers is what HEY serves. It is a Kotlin Multiplatform library on Ktor and
+kotlinx.serialization, for the JVM, iOS (device and Apple-silicon simulator), macOS
+on Apple silicon and Intel, Linux on x64 and arm64, and Windows on x64. See [Platforms](#platforms).
 
 ```kotlin
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.40.0")
+    implementation("com.basecamp:hey-sdk:0.41.0")
 }
 ```
 
 The library is published to GitHub Packages, which wants a token for every download, public
-packages included. See [Install](#install). Requires JDK 17 and Kotlin 2.3 or newer.
+packages included. See [Install](#install). Requires JDK 17 and Kotlin 2.3 or newer on the JVM;
+the native targets' klibs are built with Kotlin 2.4, so build a native consumer with 2.4 or
+newer. `make kt-consumer-check` checks the JVM floor only.
 
 ## Authenticate
 
@@ -120,6 +123,7 @@ client.entries.reply(entryId, ReplyContent(
     subject = prefill.subject.orEmpty(),
     content = "<div>Reply</div>",
     to = prefill.addressed?.directly.orEmpty().mapNotNull { it.emailAddress?.expose() },
+    markDone = true, // Send & Mark Done; pop = true is Send & Pop for a bubbled-up thread
 ))
 
 // Postings are bulk operations, as they are in HEY. Moving by kind resolves the box index
@@ -338,6 +342,35 @@ Several sets go on as one with `chainHooks`; `consoleHooks()` prints them. A hoo
 is ignored. An operation ends the way the caller sees it end: a change feed's 409, handed
 back as a full-sync answer, is a success, and the durations come from a monotonic clock.
 
+## Platforms
+
+Each target takes the Ktor engine its platform's own networking is: CIO on the JVM, Darwin on
+iOS and macOS, Curl on Linux, and on Windows the library's copy of Ktor's WinHTTP engine, which
+resumes each operation once where Ktor's own can resume one twice inside WinHTTP's callback and
+abort the process (`kotlin/sdk/src/mingwMain/kotlin/com/basecamp/hey/winhttp/VENDORED.md`, Apache
+2.0 as Ktor's is). A client built with no engine of its own takes that one, and an app's own Ktor
+clients take the same through `HeyEngine.factory`, null wherever the engine Ktor picks is the
+library's too:
+
+```kotlin
+import com.basecamp.hey.HeyEngine
+import io.ktor.client.HttpClient
+
+val http = HeyEngine.factory?.let { HttpClient(it) } ?: HttpClient()
+```
+
+Linux builds every target's library; the tests run on the JVM and linuxX64 there, and the Apple
+and Windows tests need a Mac and Windows to run.
+
+### Third-party code
+
+The library is MIT. Its Windows artifact, `hey-sdk-mingwx64`, also holds Ktor's WinHTTP engine,
+copied from Ktor 3.6.1 and changed as `VENDORED.md` lists: Copyright 2014-2026 JetBrains s.r.o
+and contributors, under the Apache License 2.0. Ktor's licence travels inside that klib as
+`META-INF/ktor-winhttp/LICENSE`, and beside the copied source as
+`kotlin/sdk/src/mingwMain/kotlin/com/basecamp/hey/winhttp/LICENSE`. Ktor ships no NOTICE file
+at that tag.
+
 ## Install
 
 The library is published to [GitHub Packages](https://github.com/basecamp/hey-sdk/packages),
@@ -357,7 +390,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.40.0")
+    implementation("com.basecamp:hey-sdk:0.41.0")
 }
 ```
 
@@ -380,7 +413,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.40.0")
+    implementation("com.basecamp:hey-sdk:0.41.0")
 }
 ```
 
