@@ -15,8 +15,7 @@ use crate::cache::{
 use crate::config::Config;
 use crate::error::{Error, ErrorCode, retry_after_seconds};
 use crate::http::header::{
-    ACCEPT, AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, COOKIE, IF_NONE_MATCH,
-    PROXY_AUTHORIZATION, USER_AGENT,
+    ACCEPT, AUTHORIZATION, CONTENT_TYPE, COOKIE, IF_NONE_MATCH, PROXY_AUTHORIZATION, USER_AGENT,
 };
 use crate::http::{
     Body, HeaderMap, HeaderValue, HttpClient, Method, Request, Response as HttpResponse, StatusCode,
@@ -1082,11 +1081,9 @@ impl Client {
                         && self
                             .refresh_credentials(signed.under, signed.bearer.clone())
                             .await;
-                    // Renewed for every request after it, but a mutation the server answered
-                    // with a redirect may already be made (a 302 or 303 can answer a write that
-                    // went through): sent again it could be made twice, so its hop's 401 is the
-                    // caller's.
-                    if renewed && (operation.idempotent || !received.redirected) {
+                    // A followed redirect is a read's alone (`follows_redirects`), so a 401
+                    // here is never a hop of a write that already went through.
+                    if renewed {
                         let cause = Error::auth("Token refreshed").retryable();
                         sending.end(&RequestResult {
                             status: Some(status),
@@ -1423,9 +1420,8 @@ impl Client {
     ///
     /// Credentials stay on the origin they were meant for: a hop to another origin goes out
     /// without the `Authorization`, the way a browser would send it, which is how a blob
-    /// request ends up at the storage service without HEY's token. A 303 turns anything but
-    /// a GET or HEAD into a GET without its body, a 301 or 302 does that to a POST alone,
-    /// and a 307 or 308 keeps both.
+    /// request ends up at the storage service without HEY's token. Only a read is followed:
+    /// a write's redirect is its answer.
     async fn transmit(
         &self,
         operation: &Operation,
@@ -1513,7 +1509,7 @@ impl Client {
                         authenticated = false;
                         to_hey = false;
                     }
-                    request = redirected(outgoing, response.status(), &url, &next)?;
+                    request = redirected(outgoing, &url, &next)?;
                     url = next;
                     hops += 1;
                 }
@@ -1944,21 +1940,14 @@ fn redirect_target(url: &Url, response: &HttpResponse<Body>) -> Option<Url> {
 }
 
 /// The request to send to `next` on the way there from `from`: the same one, less the
-/// cache validator, less the credentials when the origin changes, and reduced to a GET
-/// when the status asks for it.
+/// cache validator and less the credentials when the origin changes. Only a read is ever
+/// redirected ([`follows_redirects`]), and every redirect status keeps a GET or a HEAD as
+/// it was.
 fn redirected(
     (method, mut headers, body): (Method, HeaderMap, Bytes),
-    status: StatusCode,
     from: &Url,
     next: &Url,
 ) -> Result<Request<Bytes>, Error> {
-    let (method, body) = if keeps_method(&method, status) {
-        (method, body)
-    } else {
-        headers.remove(CONTENT_TYPE);
-        headers.remove(CONTENT_LENGTH);
-        (Method::GET, Bytes::new())
-    };
     // The validator was the resource asked for's; the one pointed to has its own.
     headers.remove(IF_NONE_MATCH);
     if !is_same_origin(next, from) {
@@ -1973,19 +1962,6 @@ fn redirected(
         .map_err(Error::from_std)?;
     *request.headers_mut() = headers;
     Ok(request)
-}
-
-/// Whether a redirect is followed with the request as it was, or as a GET without its body.
-/// A 303 says fetch the answer, whatever the method; a 301 or 302 is only allowed to turn a
-/// POST into a GET, and leaves a PUT, PATCH or DELETE as it was, since a GET in its place
-/// would report a mutation done that never reached where it was sent; a 307 or 308 keeps
-/// everything.
-fn keeps_method(method: &Method, status: StatusCode) -> bool {
-    match status {
-        StatusCode::SEE_OTHER => method == Method::GET || method == Method::HEAD,
-        StatusCode::MOVED_PERMANENTLY | StatusCode::FOUND => method != Method::POST,
-        _ => true,
-    }
 }
 
 fn parse_base_url(config: &Config) -> Result<Url, Error> {
@@ -2074,9 +2050,17 @@ fn unsigned(operation: &Operation) -> bool {
 }
 
 /// Whether the client follows the redirects the operation is answered with. A route that
-/// follows none ([`Route::no_redirect`]) takes the 3xx for its answer.
+/// follows none ([`Route::no_redirect`]) takes the 3xx for its answer, and so does every
+/// write, on any origin (basecamp-sdk SPEC §13 "Redirect Handling"): HEY redirects a shared
+/// topic's trash to a confirmation page, whose page would read as the write's answer though
+/// nothing was written, and a 307 or 308 would send the write again wherever it points.
 fn follows_redirects(operation: &Operation) -> bool {
-    !operation.route.is_some_and(|route| route.no_redirect)
+    !operation.route.is_some_and(|route| route.no_redirect) && is_read(operation.method())
+}
+
+/// Whether a request is a read, the only kind whose redirect is followed.
+fn is_read(method: &Method) -> bool {
+    method == Method::GET || method == Method::HEAD
 }
 
 /// Whether the answer is a redirect the operation's route does not follow, which is an
@@ -2090,8 +2074,13 @@ fn answered_redirect(operation: &Operation, status: StatusCode) -> bool {
         && (operation.takes_refused_redirect || !refused_redirect(operation, status))
 }
 
+/// A redirect the operation neither follows nor went out to collect is an error carrying
+/// its status: a route's that follows none, and a write's that does not capture it (a form
+/// request takes its redirect for the answer).
 fn refused_redirect(operation: &Operation, status: StatusCode) -> bool {
-    !follows_redirects(operation) && status.is_redirection() && status != StatusCode::NOT_MODIFIED
+    let refuses = operation.route.is_some_and(|route| route.no_redirect)
+        || (!is_read(operation.method()) && !operation.capture_redirects);
+    refuses && status.is_redirection() && status != StatusCode::NOT_MODIFIED
 }
 
 /// Whether the operation is a write to a path the model does not cover: one with no route,
@@ -2294,82 +2283,41 @@ mod tests {
         assert_eq!(sent[1].2[AUTHORIZATION], "Bearer secret");
     }
 
-    /// Sends a write with a JSON body to `/old`, answered by a redirect of the given status
-    /// to `/new`, and hands back the request the second hop went out as.
-    async fn hop_of(method: Method, status: u16) -> (Method, HeaderMap, Bytes) {
-        let http = Canned::new(move |request| {
-            if request.uri().path() == "/old.json" {
-                redirect_with(status, "/new.json")
-            } else {
-                answer(200, "{}")
+    /// A write's redirect is never followed, on its own origin as on any other: the 3xx is
+    /// the answer, a non-retryable error carrying its status, and nothing goes to the
+    /// `Location` (basecamp-sdk SPEC §13 "Redirect Handling"). Followed, a 301, 302 or 303
+    /// would read the page it points at as the write's answer, and a 307 or 308 would send
+    /// the write again there.
+    #[tokio::test]
+    async fn a_writes_redirect_is_its_answer() {
+        for method in [Method::POST, Method::PUT, Method::PATCH, Method::DELETE] {
+            for status in [301, 302, 303, 307, 308] {
+                for location in ["/new.json", "https://elsewhere.test/new.json"] {
+                    let http = Canned::new(move |request| {
+                        if request.uri().path() == "/old.json" {
+                            redirect_with(status, location)
+                        } else {
+                            answer(200, "{}")
+                        }
+                    });
+                    let client = client_over(http.clone());
+                    let mut operation = client.request(method.clone(), "/old");
+                    operation
+                        .json(&serde_json::json!({ "name": "renamed" }))
+                        .unwrap();
+
+                    let error = client.execute(operation).await.unwrap_err();
+
+                    assert_eq!(
+                        error.http_status(),
+                        Some(status),
+                        "{method} {status} {location}"
+                    );
+                    assert!(!error.is_retryable(), "{method} {status} {location}");
+                    assert_eq!(http.sent().len(), 1, "{method} {status} {location}");
+                }
             }
-        });
-        let client = client_over(http.clone());
-        let mut operation = client.request(method, "/old");
-        operation
-            .json(&serde_json::json!({ "name": "renamed" }))
-            .unwrap();
-
-        client.execute(operation).await.unwrap();
-
-        let sent = http.sent();
-        assert_eq!(sent.len(), 2);
-        assert_eq!(sent[1].1, "https://hey.test/new.json");
-        let (method, _, headers, body) = sent.into_iter().nth(1).unwrap();
-        (method, headers, body)
-    }
-
-    /// A 301 or 302 may only turn a POST into a GET: a PUT, PATCH or DELETE followed as a
-    /// GET would report a mutation done that never reached where it was sent.
-    #[tokio::test]
-    async fn a_302_keeps_a_put_and_its_body() {
-        let (method, headers, body) = hop_of(Method::PUT, 302).await;
-
-        assert_eq!(method, Method::PUT);
-        assert_eq!(body, r#"{"name":"renamed"}"#);
-        assert_eq!(headers[CONTENT_TYPE], "application/json");
-    }
-
-    #[tokio::test]
-    async fn a_301_keeps_a_delete() {
-        let (method, _, _) = hop_of(Method::DELETE, 301).await;
-
-        assert_eq!(method, Method::DELETE);
-    }
-
-    #[tokio::test]
-    async fn a_302_turns_a_post_into_a_get_without_its_body() {
-        let (method, headers, body) = hop_of(Method::POST, 302).await;
-
-        assert_eq!(method, Method::GET);
-        assert!(body.is_empty());
-        assert!(headers.get(CONTENT_TYPE).is_none());
-        assert!(headers.get(CONTENT_LENGTH).is_none());
-    }
-
-    /// A 303 says fetch the answer, whatever was sent.
-    #[tokio::test]
-    async fn a_303_turns_a_delete_into_a_get() {
-        let (method, _, body) = hop_of(Method::DELETE, 303).await;
-
-        assert_eq!(method, Method::GET);
-        assert!(body.is_empty());
-    }
-
-    #[tokio::test]
-    async fn a_307_keeps_a_patch_and_its_body() {
-        let (method, _, body) = hop_of(Method::PATCH, 307).await;
-
-        assert_eq!(method, Method::PATCH);
-        assert_eq!(body, r#"{"name":"renamed"}"#);
-    }
-
-    #[tokio::test]
-    async fn a_308_keeps_a_post_and_its_body() {
-        let (method, _, body) = hop_of(Method::POST, 308).await;
-
-        assert_eq!(method, Method::POST);
-        assert_eq!(body, r#"{"name":"renamed"}"#);
+        }
     }
 
     /// A page of the test's own that HEY serves as HTML: no route in the model is one today,
@@ -2744,37 +2692,6 @@ mod tests {
         assert_eq!(sent[1].2[AUTHORIZATION], "Bearer stale");
         assert_eq!(sent[3].1, "https://hey.test/new.json");
         assert_eq!(sent[3].2[AUTHORIZATION], "Bearer fresh");
-    }
-
-    /// A write HEY answered with a redirect went through: a 401 on the hop renews the token
-    /// for the requests after it, and the write is not made again.
-    #[tokio::test]
-    async fn a_redirected_write_whose_hop_was_refused_is_refreshed_but_not_resent() {
-        let http = Canned::new(|request| {
-            if request.method() == Method::POST {
-                redirect_with(303, "/contacts/1.json")
-            } else if request
-                .headers()
-                .get(AUTHORIZATION)
-                .is_some_and(|token| token == "Bearer fresh")
-            {
-                answer(200, r#"{"id":1}"#)
-            } else {
-                answer(401, "")
-            }
-        });
-        let provider = Renewing::new();
-        let client = client_with(http.clone(), provider.clone());
-
-        let error = client
-            .execute(client.request(Method::POST, "/contacts"))
-            .await
-            .unwrap_err();
-
-        assert_eq!(error.http_status(), Some(401));
-        assert_eq!(provider.refreshes(), 1);
-        let methods: Vec<Method> = http.sent().into_iter().map(|sent| sent.0).collect();
-        assert_eq!(methods, [Method::POST, Method::GET]);
     }
 
     #[test]

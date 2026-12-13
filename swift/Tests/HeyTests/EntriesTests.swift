@@ -33,4 +33,21 @@ final class EntriesTests: XCTestCase {
         XCTAssertEqual(hey.requests[0].path, "/identity.json")
         XCTAssertEqual(try jsonObject(hey.requests[1].body)["acting_sender_id"] as? Int, 100)
     }
+
+    func testAReplyAsksHeyToMarkTheThreadDoneAndPopIt() async throws {
+        let hey = mockHey(ok(""), ok(""))
+        let client = try hey.client()
+        var reply = ReplyContent(actingSenderId: 314, content: "Reply text", to: ["someone@example.com"], markDone: true, pop: true)
+        try await client.entries.reply(entryId: 456, reply: reply)
+        let triaged = try jsonObject(hey.requests[0].body)["entry"] as? [String: Any]
+        XCTAssertEqual(triaged?["mark_done"] as? String, "true")
+        XCTAssertEqual(triaged?["pop"] as? String, "true")
+
+        reply.markDone = false
+        reply.pop = false
+        try await client.entries.reply(entryId: 456, reply: reply)
+        let plain = try jsonObject(hey.requests[1].body)["entry"] as? [String: Any]
+        XCTAssertNil(plain?["mark_done"])
+        XCTAssertNil(plain?["pop"])
+    }
 }

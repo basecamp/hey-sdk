@@ -86,26 +86,6 @@ class CredentialRefreshTest {
         assertEquals(hey.requests[0].body, hey.requests[1].body)
     }
 
-    // A write HEY answered with a redirect went through: a 401 on the hop renews the token for
-    // the requests after it, and the write is not made again.
-    @Test
-    fun aRedirectedMutationWhoseHopHadItsTokenRefusedIsRefreshedButNotSentAgain() = runTest {
-        val hey =
-            mockHey(
-                status(303, headers = mapOf(HttpHeaders.Location to "/contacts/1.json")),
-                status(401, headers = mapOf(HttpHeaders.WWWAuthenticate to "Bearer error=\"invalid_token\"")),
-                ok("""{"id":1}"""),
-            )
-        val credentials = Credentials(refreshable = true)
-        assertFailsWith<HeyException.Auth> {
-            hey.client { accessToken(credentials) }.contacts.create(
-                CreateContactRequestContent(contact = ContactPayload(name = "Jane", emailAddress = SensitiveString("jane@example.com"))),
-            )
-        }
-        assertEquals(listOf("POST", "GET"), hey.requests.map { it.method })
-        assertEquals(1, credentials.refreshes)
-    }
-
     @Test
     fun a401ThatOutlivesTheRefreshIsSurfacedAfterTheOneResend() = runTest {
         val hey = mockHey(status(401), status(401))
@@ -160,66 +140,6 @@ class CredentialRefreshTest {
         val error = assertFailsWith<HeyException.Auth> { proofs.client(hey).boxes.list() }
         assertEquals(2, hey.requests.size)
         assertEquals(401, error.httpStatus)
-        assertEquals(0, proofs.refreshes)
-    }
-
-    // A mutation that went through and was redirected is never sent again for its hop's refused
-    // proof: the 401 is the caller's, and the contact is made once.
-    @Test
-    fun aRedirectedMutationWhoseHopHadItsProofRefusedIsNotSentAgain() = runTest {
-        val hey =
-            mockHey(
-                status(303, headers = mapOf(HttpHeaders.Location to "/contacts/1.json")),
-                status(401, headers = proofRefused),
-                ok("""{"id":1}"""),
-            )
-        val proofs = Proofs()
-        assertFailsWith<HeyException.Auth> {
-            proofs.client(hey).contacts.create(
-                CreateContactRequestContent(contact = ContactPayload(name = "Jane", emailAddress = SensitiveString("jane@example.com"))),
-            )
-        }
-        assertEquals(listOf("POST", "GET"), hey.requests.map { it.method })
-        assertEquals(0, proofs.refreshes)
-    }
-
-    // An idempotent write answered through a redirect is sent again for its hop's refused proof,
-    // as the refresh path sends it again for a refused token: repeating it is safe (RFC 9110,
-    // 9.2.2), though a DELETE already made may then answer 404.
-    @Test
-    fun aRedirectedIdempotentWriteWhoseHopHadItsProofRefusedIsResent() = runTest {
-        val hey =
-            mockHey(
-                status(303, headers = mapOf(HttpHeaders.Location to "/contacts.json")),
-                status(401, headers = proofRefused),
-                status(303, headers = mapOf(HttpHeaders.Location to "/contacts.json")),
-                ok("[]"),
-            )
-        val proofs = Proofs()
-        val client = proofs.client(hey)
-        client.execute(client.request(Method.DELETE, "/contacts/1"))
-        assertEquals(listOf("DELETE", "GET", "DELETE", "GET"), hey.requests.map { it.method })
-        assertEquals(0, proofs.refreshes)
-    }
-
-    // A non-idempotent write answered through any redirect is held back for its hop's refused
-    // proof, a 307 or 308 included: the client does not tell the redirect that answered a write
-    // from the one that sent it on, and HEY answers no write with a 307 or 308.
-    @Test
-    fun aMutationRedirectedWithItsMethodKeptIsNotResentForItsHopsRefusedProof() = runTest {
-        val hey =
-            mockHey(
-                status(307, headers = mapOf(HttpHeaders.Location to "/contacts/routed.json")),
-                status(401, headers = proofRefused),
-                ok("""{"id":1}"""),
-            )
-        val proofs = Proofs()
-        assertFailsWith<HeyException.Auth> {
-            proofs.client(hey).contacts.create(
-                CreateContactRequestContent(contact = ContactPayload(name = "Jane", emailAddress = SensitiveString("jane@example.com"))),
-            )
-        }
-        assertEquals(listOf("POST", "POST"), hey.requests.map { it.method })
         assertEquals(0, proofs.refreshes)
     }
 

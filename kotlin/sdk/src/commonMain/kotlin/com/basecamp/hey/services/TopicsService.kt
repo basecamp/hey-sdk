@@ -5,6 +5,7 @@ import com.basecamp.hey.HeyException
 import com.basecamp.hey.Response
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.MoveTopicRequestContent
+import com.basecamp.hey.isSameOrigin
 import com.basecamp.hey.resolveReference
 import io.ktor.http.Url
 import com.basecamp.hey.generated.services.TopicsService as GeneratedTopicsService
@@ -23,10 +24,11 @@ class TopicsService(client: HeyClient) : GeneratedTopicsService(client) {
      * Trashes a topic. HEY will not trash a shared topic without being asked twice: it
      * answers the removal confirmation page instead, which comes back here as a usage error
      * rather than as a trashing that quietly did nothing. Confirming trashes the topic and
-     * removes your access to it.
+     * removes your access to it. Any other redirect is no trashing, which HEY answers with a
+     * 204, and is a [HeyException.Api] whose `httpStatus` is the redirect's.
      *
-     * The generated [trash] sends the same request from its parts, and follows that redirect
-     * rather than reading it.
+     * The generated [trash] sends the same request from its parts, and answers HEY's redirect
+     * as an API error carrying its status, since no write's redirect is followed.
      */
     suspend fun trashTopic(topicId: Long, confirmDestroy: Boolean = false) {
         val operation = client.operation(Routes.TRASH_TOPIC, listOf(topicId))
@@ -42,6 +44,9 @@ class TopicsService(client: HeyClient) : GeneratedTopicsService(client) {
                     "topic $topicId is shared; HEY wants confirmation before trashing it",
                     hint = "Call trashTopic with confirmDestroy = true to trash it and remove your access",
                 )
+            }
+            if (response.status in 300..399) {
+                throw entryWriteRedirected(response, entryId = 0, flushes = false, done = "trashed", otherwise = TRASH_REDIRECTED)
             }
         }
     }
@@ -62,8 +67,9 @@ class TopicsService(client: HeyClient) : GeneratedTopicsService(client) {
      * gone, or when nothing was held, HEY answers 400: a [HeyException.Api] whose
      * `httpStatus` is 400, and nothing was changed. It is never sent twice.
      *
-     * The generated [undoSend] sends the same request and follows the redirect, which says
-     * the undo went through and not which entry it was.
+     * The generated [undoSend] sends the same request, and answers HEY's 303 as an API error
+     * whose status is 303, since no write's redirect is followed: that says the undo went through
+     * and not which entry it was.
      */
     suspend fun undoTopicSend(topicId: Long): Long? {
         val operation = client.operation(Routes.UNDO_TOPIC_SEND, listOf(topicId))
@@ -89,14 +95,21 @@ class TopicsService(client: HeyClient) : GeneratedTopicsService(client) {
 
     /**
      * Whether HEY answered by sending the caller to the topic's removal confirmation page,
-     * which is how it says it will not trash a shared topic unasked. Any other redirect is HEY
-     * sending the caller back to where the topic was, with the trashing done.
+     * which is how it says it will not trash a shared topic unasked. The page is on HEY's own
+     * origin; the same path anywhere else asks for nothing.
      */
     private fun awaitingConfirmation(response: Response, topicId: Long): Boolean {
-        val location = response.header("Location") ?: return false
-        return resolveReference(response.url, location)?.encodedPath == "/topics/$topicId/removal/new"
+        val target = redirectLocation(response)?.let { resolveReference(response.url, it) } ?: return false
+        return isSameOrigin(target, response.url) && target.encodedPath == "/topics/$topicId/removal/new"
     }
 }
+
+/**
+ * What a trashing answered with a redirect that asks for no confirmation is: not the 204 HEY
+ * answers one it made with.
+ */
+private const val TRASH_REDIRECTED =
+    "HEY answered with a redirect that is not the topic's removal confirmation, so nothing is known to be trashed"
 
 /** What a 400 from an undo means: there was no delayed entry of the caller's on the topic. */
 private const val NOTHING_TO_UNDO = "nothing to undo: the message was already sent, or none was held"

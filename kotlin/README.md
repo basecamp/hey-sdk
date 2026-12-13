@@ -8,7 +8,7 @@ on Apple silicon and Intel, Linux on x64 and arm64, and Windows on x64. See [Pla
 
 ```kotlin
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.40.0")
+    implementation("com.basecamp:hey-sdk:0.41.0")
 }
 ```
 
@@ -123,6 +123,7 @@ client.entries.reply(entryId, ReplyContent(
     subject = prefill.subject.orEmpty(),
     content = "<div>Reply</div>",
     to = prefill.addressed?.directly.orEmpty().mapNotNull { it.emailAddress?.expose() },
+    markDone = true, // Send & Mark Done; pop = true is Send & Pop for a bubbled-up thread
 ))
 
 // Postings are bulk operations, as they are in HEY. Moving by kind resolves the box index
@@ -389,7 +390,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.40.0")
+    implementation("com.basecamp:hey-sdk:0.41.0")
 }
 ```
 
@@ -412,7 +413,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.40.0")
+    implementation("com.basecamp:hey-sdk:0.41.0")
 }
 ```
 
