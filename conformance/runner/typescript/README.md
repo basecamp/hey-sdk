@@ -5,7 +5,7 @@ server through generated `HeyClient` methods. Install once with `make ts-install
 The private runner manifest delegates to the SDK's single frozen toolchain; it has
 no separate runtime dependencies. `make conformance-mvp` aggregates Go, Rust and TypeScript.
 
-Current coverage is **355 applicable, 23 explicitly not applicable, 378 total**. The exact
+Current coverage is **363 applicable, 23 explicitly not applicable, 386 total**. The exact
 file/name/operation/reason exclusions are in `not-applicable.json`: those for
 `form-success.json` cover the hand-written form conveniences of Go, Rust, Kotlin and Swift
 (the calendar occurrence update among them), which have no modeled operation to run; three cover Go's

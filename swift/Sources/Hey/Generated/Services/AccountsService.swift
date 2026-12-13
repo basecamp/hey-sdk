@@ -39,6 +39,20 @@ public final class AccountsService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// The account's HEY for Families plan: whether this account organizes it, who is in it and
+    /// who is invited, and how many places are left. A HEY-Native app is answered 404 for an
+    /// account in no family; any other client is redirected to the page that starts one. A
+    /// refusal of the account (not subscribed, or a HEY for Domains account) is a 403
+    /// {"error": "..."} for a HEY-Native app and a redirect for anyone else.
+    ///
+    /// - Parameters:
+    ///   - accountId: The account ID
+    public func getFamily(accountId: Int) async throws -> GetAccountFamilyResponseContent {
+        var operation = try client.operation(Routes.getAccountFamily, [accountId])
+        operation.resourceId(accountId)
+        return try await client.send(operation)
+    }
+
     /// Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
     /// Account owner; no sudo.
     ///

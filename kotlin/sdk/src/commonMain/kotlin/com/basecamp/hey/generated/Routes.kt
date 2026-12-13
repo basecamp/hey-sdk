@@ -379,6 +379,27 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `POST /contacts/{contactId}/note/typing.json` */
+    val CREATE_CONTACT_NOTE_TYPING: Route = Route(
+        id = "CreateContactNoteTyping",
+        service = "Contacts",
+        method = Method.POST,
+        path = "/contacts/{contactId}/note/typing.json",
+        pattern = "/contacts/{contactId}/note/typing",
+        resource = "Contacts",
+        resourceType = "note",
+        params = listOf(
+            RouteParam("contactId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+    )
+
     /** `POST /rails/active_storage/direct_uploads.json` */
     val CREATE_DIRECT_UPLOAD: Route = Route(
         id = "CreateDirectUpload",
@@ -1474,6 +1495,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /accounts/{accountId}/families.json` */
+    val GET_ACCOUNT_FAMILY: Route = Route(
+        id = "GetAccountFamily",
+        service = "Accounts",
+        method = Method.GET,
+        path = "/accounts/{accountId}/families.json",
+        pattern = "/accounts/{accountId}/families",
+        resource = "Accounts",
+        resourceType = "family",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /accounts/{accountId}/invoices/{invoiceId}` */
     val GET_ACCOUNT_INVOICE: Route = Route(
         id = "GetAccountInvoice",
@@ -2203,6 +2245,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /storefront/users/{userId}/location.json` */
+    val GET_STOREFRONT_LOCATION: Route = Route(
+        id = "GetStorefrontLocation",
+        service = "Identity",
+        method = Method.GET,
+        path = "/storefront/users/{userId}/location.json",
+        pattern = "/storefront/users/{userId}/location",
+        resource = "Identity",
+        resourceType = "storefront_location",
+        params = listOf(
+            RouteParam("userId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /topics/{topicId}` */
     val GET_TOPIC: Route = Route(
         id = "GetTopic",
@@ -2857,6 +2920,27 @@ object Routes {
         resource = "Entries",
         resourceType = "draft",
         params = emptyList(),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /entries/{entryId}/ical_events.json` */
+    val LIST_ENTRY_ICAL_EVENTS: Route = Route(
+        id = "ListEntryIcalEvents",
+        service = "CalendarEvents",
+        method = Method.GET,
+        path = "/entries/{entryId}/ical_events.json",
+        pattern = "/entries/{entryId}/ical_events",
+        resource = "Calendar Events",
+        resourceType = "ical_event",
+        params = listOf(
+            RouteParam("entryId", ParamRole.PARENT, ParamKind.INT64),
+        ),
         idempotent = true,
         readonly = true,
         html = false,
@@ -3677,6 +3761,27 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `POST /entries/{entryId}/redelivery.json` */
+    val SEND_ENTRY_AGAIN: Route = Route(
+        id = "SendEntryAgain",
+        service = "Entries",
+        method = Method.POST,
+        path = "/entries/{entryId}/redelivery.json",
+        pattern = "/entries/{entryId}/redelivery",
+        resource = "Entries",
+        resourceType = "entry",
+        params = listOf(
+            RouteParam("entryId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
     )
 
     /** `POST /calendar/ongoing_time_track.json` */
@@ -4533,6 +4638,7 @@ object Routes {
         CREATE_COLLECTION,
         CREATE_CONTACT,
         CREATE_CONTACT_GROUP,
+        CREATE_CONTACT_NOTE_TYPING,
         CREATE_DIRECT_UPLOAD,
         CREATE_FOLDER,
         CREATE_FOLDER_FOR_POSTINGS,
@@ -4585,6 +4691,7 @@ object Routes {
         ENABLE_NOTIFICATION_BELL,
         FILE_POSTINGS,
         GET_ACCOUNT_BILLING,
+        GET_ACCOUNT_FAMILY,
         GET_ACCOUNT_INVOICE,
         GET_ADVANCED_SEARCH_FILTERS,
         GET_ASIDEBOX,
@@ -4621,6 +4728,7 @@ object Routes {
         GET_ONGOING_TIME_TRACK,
         GET_SENT_TOPICS,
         GET_SPAM_TOPICS,
+        GET_STOREFRONT_LOCATION,
         GET_TOPIC,
         GET_TOPIC_COMMENT_AUDIENCE,
         GET_TOPIC_ENTRIES,
@@ -4654,6 +4762,7 @@ object Routes {
         LIST_CONTACTS,
         LIST_DOMAIN_ATTACHMENTS,
         LIST_DRAFTS,
+        LIST_ENTRY_ICAL_EVENTS,
         LIST_INBOUND_REDELIVERIES,
         LIST_JOURNAL_ENTRIES,
         LIST_NOTIFICATION_BELLS,
@@ -4694,6 +4803,7 @@ object Routes {
         REVEAL_CONTACT,
         REVOKE_TOKEN,
         SCHEDULE_POSTINGS_BUBBLE_UP,
+        SEND_ENTRY_AGAIN,
         START_TIME_TRACK,
         STOP_HABIT,
         SYNC_ENTRY_ICAL_EVENT,

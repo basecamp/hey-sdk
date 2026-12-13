@@ -39,6 +39,26 @@ data class ReplyContent(
     val pop: Boolean = false,
 )
 
+/**
+ * What Send it again ([EntriesService.sendAgain]) came to, as HEY answers it. Each is an answer,
+ * not a failure: a person pressed a button and this is what the press did.
+ */
+enum class SentAgain {
+    /** Pressed now, or pressed before and still on its way: the message goes again (a `204`). */
+    PRESSED,
+
+    /**
+     * Refused: the person is not the message's writer, the note is not the newest DeliveryError
+     * answering it, the message or its thread is no longer held (thrown away, or in the Trash), the
+     * account may not send, or the message is not failed, as when it went on a try after the note
+     * was written (a `422`).
+     */
+    REFUSED,
+
+    /** No such message: the id is no entry the person may read, or no DeliveryError answering a message HEY mails (a `404`). */
+    NO_SUCH_MESSAGE,
+}
+
 /** Entries service with reply conveniences on top of the generated surface (`createReply`, `newReply`, `deleteDraft`, ...). */
 class EntriesService(client: HeyClient) : GeneratedEntriesService(client) {
     /**
@@ -138,6 +158,40 @@ class EntriesService(client: HeyClient) : GeneratedEntriesService(client) {
                     response, entryId, flushes = true, done = "restored",
                     otherwise = "HEY answered with a redirect that is not the entry's thread, so nothing is known to be restored",
                 )
+        }
+    }
+
+    /**
+     * Send it again on a message HEY gave up delivering: sends the message the DeliveryError note
+     * [deliveryErrorId] answers again, by its writer, under the same `Message-ID` and `Date`. The id
+     * is the note's, the DeliveryError entry HEY wrote when it gave up, never the message's own.
+     *
+     * HEY's `204`, `422` and `404` are each the [SentAgain] they mean rather than an error, as a
+     * person pressed a button and this is what the press did; any other success is [SentAgain.PRESSED],
+     * and any other failure throws as the SDK's other calls do.
+     *
+     * It is sent once, never resent on a timeout or a `5xx`, as the generated [sendEntryAgain] is:
+     * HEY takes a second press while the first is on its way as the same press, but one that arrives
+     * after the message went out again and failed meets a newer note and is refused, which would tell
+     * the person something that did not happen.
+     */
+    suspend fun sendAgain(deliveryErrorId: Long): SentAgain {
+        val operation = client.operation(Routes.SEND_ENTRY_AGAIN, listOf(deliveryErrorId))
+        operation.resourceId(deliveryErrorId)
+        // The refusals are answers the caller gets, so the request goes quiet inside an operation that
+        // ends with what the caller is handed, as the hooks should hear it.
+        operation.quiet()
+        return client.asOperation(operation.info) {
+            try {
+                client.sendUnit(operation)
+                SentAgain.PRESSED
+            } catch (error: HeyException) {
+                when (error.httpStatus) {
+                    422 -> SentAgain.REFUSED
+                    404 -> SentAgain.NO_SUCH_MESSAGE
+                    else -> throw error
+                }
+            }
         }
     }
 

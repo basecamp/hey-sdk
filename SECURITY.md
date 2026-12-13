@@ -10,8 +10,9 @@ A member the spec marks `@heySensitive(category: "credential", bearer: true)` ho
 value: holding it grants a capability. Today those are the OAuth codes and tokens
 (`CreateTokenRequestContent.code`, `.code_verifier`, `.refresh_token`; `OAuthToken.access_token`,
 `.refresh_token`; `RevokeTokenRequestContent.token`), the sudo password
-(`CreateSudoSessionRequestContent.password`), and an invoice's signed URL
-(`GetAccountInvoiceResponseContent.url`). `openapi.json` carries the flag as
+(`CreateSudoSessionRequestContent.password`), an invoice's signed URL
+(`GetAccountInvoiceResponseContent.url`) and the storefront's sign-in URL
+(`GetStorefrontLocationResponseContent.url`). `openapi.json` carries the flag as
 `x-hey-sensitive.bearer`, and `behavior-model.json`'s `redaction` carries it beside each
 sensitive member's category; `scripts/generate-behavior-model` fails when the two disagree.
 Ported from basecamp-sdk#1234.

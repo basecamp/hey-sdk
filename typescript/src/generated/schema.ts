@@ -90,6 +90,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{accountId}/families.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The account's HEY for Families plan: whether this account organizes it, who is in it and
+         *     who is invited, and how many places are left. A HEY-Native app is answered 404 for an
+         *     account in no family; any other client is redirected to the page that starts one. A
+         *     refusal of the account (not subscribed, or a HEY for Domains account) is a 403
+         *     {"error": "..."} for a HEY-Native app and a redirect for anyone else.
+         */
+        get: operations["GetAccountFamily"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{accountId}/invoices/{invoiceId}": {
         parameters: {
             query?: never;
@@ -1340,6 +1363,28 @@ export interface paths {
         patch: operations["UpdateContactNote"];
         trace?: never;
     };
+    "/contacts/{contactId}/note/typing.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Tell HEY the person is editing the contact's note right now, as HEY's page does while
+         *     they type in it: HEY tells whoever has the note open, on the contact's typing stream,
+         *     that they are editing it. It answers 204 with nothing, and 404 for a
+         *     contact the person cannot reach.
+         */
+        post: operations["CreateContactNoteTyping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{contactId}/reveal.json": {
         parameters: {
             query?: never;
@@ -1514,6 +1559,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entries/{entryId}/ical_events.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description List the calendar files a message carried, by when each starts, as the web's invitation
+         *     card draws each: 50 files a page, ordered by attachment, and the next page in the Link
+         *     header. `state` is the card's branch: `reply_received` (a REPLY; `replied_by` is who
+         *     answered, when the reply names its sender), `out_of_date` (a newer revision came on
+         *     `newer_entry_id`), `cancelled`, `changed` (on a calendar since an older revision),
+         *     `on_calendar` (at `recording_id`) and `not_on_calendar`. The words shown are the
+         *     calendar's copy when it is on one at this revision, and the file's own otherwise.
+         *
+         *     `invitation` is a REQUEST the person can answer, from `sender_email_address`;
+         *     `reply_status` is the answer the card shows chosen. `calendars` is the picker a file not
+         *     on a calendar offers, by name, with `calendar_id` the one chosen for them; a single
+         *     calendar is offered alone, and none means there is no calendar to add it to. 404 when the
+         *     message is not the person's.
+         */
+        get: operations["ListEntryIcalEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json": {
         parameters: {
             query?: never;
@@ -1580,6 +1656,31 @@ export interface paths {
          *     origin, which entryIcalEventAnswered reads.
          */
         post: operations["SyncEntryIcalEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entries/{entryId}/redelivery.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Send it again: on the DeliveryError note HEY entered when it gave up sending a message,
+         *     send that message again, by its writer, under the same Message-ID and Date. `entryId` is
+         *     the DeliveryError note's, never the message's own. 204 when it is pressed (a second press
+         *     while the first is on its way counts as pressed); 422 when HEY refuses it (not the
+         *     message's writer, not the newest DeliveryError answering it, the thread no longer held, or
+         *     the account may not send); 404 when the note answers no message HEY mails. HEY answers
+         *     JSON alone here; the web has no such button.
+         */
+        post: operations["SendEntryAgain"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2879,6 +2980,29 @@ export interface paths {
         head?: never;
         /** @description Edit a sticky */
         patch: operations["UpdateSticky"];
+        trace?: never;
+    };
+    "/storefront/users/{userId}/location.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Where the storefront takes the account owner to pay for HEY: an address carrying a
+         *     sign-in token good for 30 seconds, so it is asked for as the person taps and opened at
+         *     once. The owner of the user's account alone (403 otherwise). HEY hands it only to a client
+         *     that stands in for the person's browser (the iPhone app's token does; a token from the
+         *     macOS app or the CLI is a 403), and it is the same answer whatever the User-Agent.
+         */
+        get: operations["GetStorefrontLocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/topics/everything.json": {
@@ -4534,6 +4658,61 @@ export interface components {
              */
             collection_only?: boolean;
         };
+        /** @description A calendar file a message carried, as the invitation card draws it. */
+        EntryIcalEvent: {
+            /** Format: int64 */
+            id: number | bigint;
+            /**
+             * Format: int64
+             * @description The message that carried it.
+             */
+            entry_id: number | bigint;
+            /** @description The file's iTIP method (REQUEST, REPLY, CANCEL or PUBLISH); null for a file that names none. */
+            method?: string | null;
+            /** @description Whether it is an invitation the person can answer. */
+            invitation: boolean;
+            state: components["schemas"]["IcalEventState"];
+            summary?: string | null;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            starts_at: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            ends_at: string;
+            all_day: boolean;
+            starts_at_time_zone_name?: string | null;
+            ends_at_time_zone_name?: string | null;
+            location?: string | null;
+            /** @description How it repeats, as "every week 3 times"; null when it does not. */
+            recurrence_description?: string | null;
+            organizer?: components["schemas"]["IcalEventOrganizer"] | null;
+            attendees: components["schemas"]["IcalEventAttendee"][];
+            replied_by?: components["schemas"]["IcalEventAttendee"] | null;
+            /**
+             * Format: int64
+             * @description The message carrying the revision that supersedes this one.
+             */
+            newer_entry_id?: (number | bigint) | null;
+            /**
+             * Format: int64
+             * @description The calendar's copy, when it is on one.
+             */
+            recording_id?: (number | bigint) | null;
+            /** @description The answer the card shows chosen; null where it shows none. */
+            reply_status?: components["schemas"]["AttendanceStatus"] | null;
+            /** @description The address an answer to the invitation goes from. */
+            sender_email_address?: string | null;
+            calendars: components["schemas"]["IcalEventCalendar"][];
+            /**
+             * Format: int64
+             * @description The calendar the picker chooses; null when it offers none.
+             */
+            calendar_id?: (number | bigint) | null;
+        };
         /** @description A reply to an invitation a message carried. */
         EntryIcalEventReply: {
             /**
@@ -4561,6 +4740,20 @@ export interface components {
             id: number | bigint;
             contact?: components["schemas"]["Contact"];
         };
+        FamilyRelation: {
+            kind: components["schemas"]["FamilyRelationKind"];
+            /** @description Whether this relation is the plan's organizer. */
+            organizer: boolean;
+            /** @description The account's name; null for an invitation to an address with no account yet. */
+            account_name?: string | null;
+            email_address: string;
+        };
+        /**
+         * @description What a family relation is (haystack app/views/accounts/families/show.json.jbuilder): an
+         *     account in the plan, or an invitation not yet accepted.
+         * @enum {string}
+         */
+        FamilyRelationKind: "membership" | "invitation" | (string & {});
         FilePostingsRequestContent: {
             posting_ids: (number | bigint)[];
             /** Format: int64 */
@@ -4645,6 +4838,17 @@ export interface components {
             invoices: components["schemas"]["BillingInvoice"][];
             urls: components["schemas"]["BillingUrls"];
         };
+        GetAccountFamilyResponseContent: {
+            /** @description Whether this account organizes the plan. */
+            organizer: boolean;
+            /** @description The plan's members and invitations, as haystack's families page lists them. */
+            relations: components["schemas"]["FamilyRelation"][];
+            /**
+             * Format: int32
+             * @description Places left in the plan for the organizer; 0 for anyone else.
+             */
+            open_slots: number;
+        };
         GetAccountInvoiceResponseContent: {
             /** @description Signed: whoever holds it reads the invoice. */
             url: string;
@@ -4697,6 +4901,10 @@ export interface components {
         GetOngoingTimeTrackResponseContent: components["schemas"]["Recording"];
         GetSentTopicsResponseContent: components["schemas"]["TopicListResponse"];
         GetSpamTopicsResponseContent: components["schemas"]["TopicListResponse"];
+        GetStorefrontLocationResponseContent: {
+            /** @description The storefront's address, carrying its sign-in token: whoever holds it is signed in. */
+            url: string;
+        };
         GetTopicCommentAudienceResponseContent: components["schemas"]["TopicCommentAudience"];
         GetTopicEntriesResponseContent: components["schemas"]["Entry"][];
         GetTopicNettingsResponseContent: components["schemas"]["TopicNettingsResponse"];
@@ -4720,6 +4928,31 @@ export interface components {
         HabitRequestContent: {
             calendar_habit: components["schemas"]["HabitPayload"];
         };
+        IcalEventAttendee: {
+            email_address: string;
+            /** @description The person's own name for them, else the file's, else the address. */
+            name: string;
+            status: components["schemas"]["AttendanceStatus"];
+        };
+        /** @description A calendar the picker offers. */
+        IcalEventCalendar: {
+            /** Format: int64 */
+            id: number | bigint;
+            name?: string | null;
+            color?: string | null;
+            kind: components["schemas"]["CalendarKind"];
+        };
+        IcalEventOrganizer: {
+            email_address: string;
+            /** @description The person's own name for them, else the file's, else the address. */
+            name: string;
+        };
+        /**
+         * @description The invitation card's branch for a calendar file
+         *     (haystack app/views/entries/calendar/ical_events/_ical_event.json.jbuilder).
+         * @enum {string}
+         */
+        IcalEventState: "reply_received" | "out_of_date" | "cancelled" | "changed" | "on_calendar" | "not_on_calendar" | (string & {});
         /** @description A calendar file to import, and the calendar it goes on. */
         IcalFileUpload: {
             /** @description The signed id of a direct upload of the file. */
@@ -4811,6 +5044,7 @@ export interface components {
         ListContactsResponseContent: components["schemas"]["Contact"][];
         ListDomainAttachmentsResponseContent: components["schemas"]["ListedAttachment"][];
         ListDraftsResponseContent: components["schemas"]["DraftMessage"][];
+        ListEntryIcalEventsResponseContent: components["schemas"]["EntryIcalEvent"][];
         ListInboundRedeliveriesResponseContent: components["schemas"]["InboundRedeliveriesResponse"];
         ListJournalEntriesResponseContent: components["schemas"]["Recording"][];
         ListNotificationBellsResponseContent: components["schemas"]["NotificationBellsResponse"];
@@ -6466,6 +6700,73 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetAccountFamily: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetAccountFamily 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetAccountFamilyResponseContent"];
+                };
             };
             /** @description UnauthorizedError 401 response */
             401: {
@@ -11350,6 +11651,62 @@ export interface operations {
             };
         };
     };
+    CreateContactNoteTyping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contactId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CreateContactNoteTyping 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     RevealContact: {
         parameters: {
             query?: never;
@@ -11939,6 +12296,71 @@ export interface operations {
             };
         };
     };
+    ListEntryIcalEvents: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The calendar the person last chose, which the picker chooses where it offers it; the
+                 *     browser's cookie of that name stands in for it on the web.
+                 */
+                recently_selected_calendar_id?: number | bigint;
+                page?: string;
+            };
+            header?: never;
+            path: {
+                entryId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListEntryIcalEvents 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListEntryIcalEventsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     ReplyToEntryIcalEvent: {
         parameters: {
             query?: never;
@@ -12056,6 +12478,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    SendEntryAgain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SendEntryAgain 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */
@@ -16515,6 +17002,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetStorefrontLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetStorefrontLocation 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetStorefrontLocationResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */
