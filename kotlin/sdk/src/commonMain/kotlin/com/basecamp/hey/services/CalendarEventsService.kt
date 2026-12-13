@@ -7,8 +7,10 @@ import com.basecamp.hey.OperationInfo
 import com.basecamp.hey.Response
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CalendarEventReply
+import com.basecamp.hey.generated.models.EntryIcalEventReply
 import com.basecamp.hey.generated.models.Recording
 import com.basecamp.hey.generated.models.ReplyToCalendarEventRequestContent
+import com.basecamp.hey.generated.models.ReplyToEntryIcalEventRequestContent
 import com.basecamp.hey.generated.services.DeleteCalendarEventOccurrenceOptions
 import com.basecamp.hey.FormSuccess
 import com.basecamp.hey.submitForm
@@ -507,6 +509,112 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
                 ?: throw replyRedirected(response)
         }
     }
+
+    /**
+     * Answers an invitation a message carried (RSVP), from `reply.senderEmailAddress`, one of
+     * the person's own addresses. `accepted`, `tentative` and `declined` mail the organizer;
+     * `needs_action` and `delegated` record the attendance alone. `accepted` and `tentative`
+     * put the event on `reply.calendarId`, one of the person's own calendars, or revise the
+     * calendar's copy when it is already on one; a decline takes it off a calendar nobody else
+     * is on, which deletes it.
+     *
+     * HEY answers a reply with a redirect to the calendar file's page,
+     * `/entries/{entryId}/ical_events/{icalEventId}`, which this takes as the answer rather
+     * than follow ([entryIcalEventAnswered]). HEY answers the same redirect having recorded and
+     * sent nothing when the reply is not a decline, names no calendar, and the file is not on
+     * one of the person's calendars yet, so returning says HEY took the request, not that a
+     * reply went out; give `calendarId` for an invitation not on a calendar. Any other redirect
+     * is HEY recording nothing, a [HeyException.Api] whose `httpStatus` is the redirect's: one
+     * to the family reactivation page when the account's family organizer has to reactivate
+     * it. The reply mails the organizer, so it is never sent twice.
+     *
+     * The generated [GeneratedCalendarEventsService.replyToIcalEvent] follows no redirect, so
+     * every answer HEY gives it is an error carrying the 3xx, a reply's included.
+     */
+    suspend fun replyToEntryIcalEvent(entryId: Long, icalEventId: Long, reply: EntryIcalEventReply) {
+        val operation = client.operation(Routes.REPLY_TO_ENTRY_ICAL_EVENT, listOf(entryId, icalEventId))
+        operation.resourceId(icalEventId)
+        operation.json(ReplyToEntryIcalEventRequestContent(calendarEventOutboundReply = reply))
+        sendEntryIcalEventWrite(
+            operation, entryId, icalEventId, "sent",
+            "HEY answered with a redirect that is not the calendar file, so no reply is known to be sent",
+        )
+    }
+
+    /**
+     * Puts a calendar file a message carried on a calendar, or brings the calendar's copy up to
+     * this revision. A file already on one of the person's calendars is revised there, whatever
+     * [calendarId] says; one that is not goes on [calendarId], one of the person's own
+     * calendars, and without it is left as it is. Nothing is mailed.
+     *
+     * HEY answers with a redirect to the calendar file's page,
+     * `/entries/{entryId}/ical_events/{icalEventId}`, including when it left the file as it
+     * was, which this takes as the answer rather than follow. Any other redirect is HEY syncing
+     * nothing, a [HeyException.Api] whose `httpStatus` is the redirect's: one to the family
+     * reactivation page when the account's family organizer has to reactivate it.
+     *
+     * The generated [GeneratedCalendarEventsService.syncIcalEvent] follows no redirect, so every
+     * answer HEY gives it is an error carrying the 3xx, a sync's included.
+     */
+    suspend fun syncEntryIcalEvent(entryId: Long, icalEventId: Long, calendarId: Long? = null) {
+        val operation = client.operation(Routes.SYNC_ENTRY_ICAL_EVENT, listOf(entryId, icalEventId))
+        operation.resourceId(icalEventId)
+        operation.queryOptional("calendar_id", calendarId)
+        sendEntryIcalEventWrite(
+            operation, entryId, icalEventId, "synced",
+            "HEY answered with a redirect that is not the calendar file, so nothing is known to be synced",
+        )
+    }
+
+    private suspend fun sendEntryIcalEventWrite(
+        operation: com.basecamp.hey.Operation,
+        entryId: Long,
+        icalEventId: Long,
+        done: String,
+        otherwise: String,
+    ) {
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        client.asOperation(operation.info) {
+            val response = client.execute(operation)
+            val answered = redirectLocation(response)?.let { entryIcalEventAnswered(it, entryId, icalEventId) } ?: false
+            if (!answered) throw calendarWriteRedirected(response, done, otherwise)
+        }
+    }
+}
+
+/**
+ * Whether the redirect HEY answers a reply to, or a sync of, calendar file [icalEventId] on
+ * message [entryId] with is HEY taking the request, for a caller holding that `Location`: the
+ * calendar file's page, `/entries/{entryId}/ical_events/{icalEventId}`, is. HEY answers a reply
+ * it refused for want of a calendar with the same page, so true does not say a reply was sent.
+ */
+fun entryIcalEventAnswered(location: String, entryId: Long, icalEventId: Long): Boolean {
+    val target = resolveReference(ENTRY_LOCATION_BASE, location) ?: return false
+    val segments = target.encodedPath.trim('/').split('/')
+    return segments.size == 4 && segments[0] == "entries" && segments[1].toLongOrNull() == entryId &&
+        segments[2] == "ical_events" && segments[3].toLongOrNull() == icalEventId
+}
+
+/**
+ * The error for a redirect HEY answered a calendar write with in place of making it. [done]
+ * says in the past tense what the write would have done, and [otherwise] is the message for a
+ * redirect the SDK has no reading of. The redirect's own status is the error's, and the
+ * `Location` is not quoted.
+ */
+internal fun calendarWriteRedirected(response: Response, done: String, otherwise: String): HeyException {
+    val segments = redirectLocation(response)
+        ?.let { resolveReference(ENTRY_LOCATION_BASE, it) }
+        ?.encodedPath?.trim('/')?.split('/')
+        .orEmpty()
+    val family = segments.size == 4 && segments[0] == "accounts" && segments[2] == "family_reactivations" && segments[3] == "new"
+    val message = if (family) {
+        "the account is inactive until its family organizer reactivates it, so nothing was $done"
+    } else {
+        otherwise
+    }
+    return HeyException.Api(message, httpStatus = response.status, retryable = false, requestId = response.header("X-Request-Id"))
 }
 
 /**

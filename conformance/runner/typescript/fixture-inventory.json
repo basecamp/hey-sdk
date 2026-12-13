@@ -75,6 +75,100 @@
       "operation": "ListBoxes"
     }
   ],
+  "calendar-contacts.json": [
+    {
+      "name": "GetBoxGlance reads a glance never made as null",
+      "operation": "GetBoxGlance"
+    },
+    {
+      "name": "GetBoxGlance reads the moment the line stands at",
+      "operation": "GetBoxGlance"
+    },
+    {
+      "name": "GetBoxGlance for a box without glances is 404",
+      "operation": "GetBoxGlance"
+    },
+    {
+      "name": "RecordBoxGlance is a 204",
+      "operation": "RecordBoxGlance"
+    },
+    {
+      "name": "ListAttendableContacts answers bare two-string rows",
+      "operation": "ListAttendableContacts"
+    },
+    {
+      "name": "ListContactAttachments answers a bare array paged by the Link header",
+      "operation": "ListContactAttachments"
+    },
+    {
+      "name": "ListContactAttachments for a contact out of reach is 404",
+      "operation": "ListContactAttachments"
+    },
+    {
+      "name": "ListDomainAttachments answers a bare array",
+      "operation": "ListDomainAttachments"
+    },
+    {
+      "name": "ListContactEmailsFrom answers each message with whom it was addressed to",
+      "operation": "ListContactEmailsFrom"
+    },
+    {
+      "name": "ListContactEmailsTo sends the Link cursor",
+      "operation": "ListContactEmailsTo"
+    },
+    {
+      "name": "CreateIcalFileUpload follows no redirect in the generated operation",
+      "operation": "CreateIcalFileUpload"
+    },
+    {
+      "name": "Importing a calendar file is HEY's redirect to the calendar's weeks, not followed",
+      "operation": "CreateIcalFileUpload"
+    },
+    {
+      "name": "An import redirected to family reactivation imported nothing",
+      "operation": "CreateIcalFileUpload"
+    },
+    {
+      "name": "A calendar file that is not text/calendar is 422",
+      "operation": "CreateIcalFileUpload"
+    },
+    {
+      "name": "ReplyToEntryIcalEvent follows no redirect in the generated operation",
+      "operation": "ReplyToEntryIcalEvent"
+    },
+    {
+      "name": "Replying to a message's calendar file is HEY's redirect to the file, not followed",
+      "operation": "ReplyToEntryIcalEvent"
+    },
+    {
+      "name": "A reply to a message's calendar file redirected to family reactivation sent nothing",
+      "operation": "ReplyToEntryIcalEvent"
+    },
+    {
+      "name": "A reply to a message's calendar file is not sent again after a 503",
+      "operation": "ReplyToEntryIcalEvent"
+    },
+    {
+      "name": "A reply from an address not the person's is 422",
+      "operation": "ReplyToEntryIcalEvent"
+    },
+    {
+      "name": "SyncEntryIcalEvent follows no redirect in the generated operation",
+      "operation": "SyncEntryIcalEvent"
+    },
+    {
+      "name": "Syncing a message's calendar file is HEY's redirect to the file, not followed",
+      "operation": "SyncEntryIcalEvent"
+    },
+    {
+      "name": "A sync redirected to family reactivation synced nothing",
+      "operation": "SyncEntryIcalEvent"
+    },
+    {
+      "name": "A sync of a calendar file not on the message is 404",
+      "operation": "SyncEntryIcalEvent"
+    }
+  ],
   "calendar-event-replies.json": [
     {
       "name": "Replying to a calendar event is HEY's redirect to the event, not followed",

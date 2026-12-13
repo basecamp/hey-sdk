@@ -426,3 +426,45 @@ struct RecordingChangesPayload: Decodable, Sendable {
         case added, updated, deleted
     }
 }
+
+/// Importing a calendar file, whose redirect to the calendar's weeks is the answer.
+extension CalendarsService {
+    /// Imports a calendar file into one of the person's own calendars, `calendarId`: `signedId` is
+    /// the signed id of a direct upload of a `text/calendar` file. HEY imports it in the background,
+    /// so the events arrive as the import makes them.
+    ///
+    /// HEY answers an import with a redirect to the calendar's weeks, `/calendar/weeks`, which this
+    /// takes as the answer rather than follow (`icalFileImported(_:)`). The generated
+    /// `createIcalFileUpload(body:)` follows no redirect, so every answer HEY gives it is an error
+    /// carrying the 3xx, an import's included.
+    ///
+    /// - Throws: `HeyError.notFound` for a calendar that is not the person's, or one that mirrors a
+    ///   feed; `HeyError.validation` for a file that is empty or not `text/calendar`; `HeyError.api`
+    ///   whose `httpStatus` is the redirect's for any other redirect, HEY importing nothing: one to the
+    ///   family reactivation page when the account's family organizer has to reactivate it.
+    public func importIcalFile(signedId: String, calendarId: Int) async throws {
+        var operation = try client.operation(Routes.createIcalFileUpload, [])
+        operation.resourceId(calendarId)
+        try operation.json(
+            CreateIcalFileUploadRequestContent(calendarIcalUploadFile: IcalFileUpload(icalFile: signedId, destinationCalendarId: calendarId)))
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        let sending = operation
+        try await client.asOperation(sending.info) {
+            let response = try await client.execute(sending)
+            guard let location = redirectLocation(response), icalFileImported(location) else {
+                throw calendarWriteRedirected(
+                    response, done: "imported",
+                    otherwise: "HEY answered with a redirect that is not the calendar, so nothing is known to be imported")
+            }
+        }
+    }
+}
+
+/// Whether the redirect HEY answers a calendar file import with is the import, for a caller holding
+/// that `Location`: the calendar's weeks, `/calendar/weeks`, is, and anything else is no import.
+public func icalFileImported(_ location: String) -> Bool {
+    guard let components = locationComponents(location) else { return false }
+    return pathSegments(components) == ["calendar", "weeks"]
+}
