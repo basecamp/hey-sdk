@@ -11,6 +11,18 @@ subprojects {
     tasks.withType<JavaCompile>().configureEach {
         options.encoding = "UTF-8"
     }
+
+    // CI runs Gradle with --quiet; a failing test is still named, with the full exception it
+    // failed on, in every module and on every target: the native ones too, whose test tasks
+    // are not `Test`.
+    tasks.withType<AbstractTestTask>().configureEach {
+        testLogging {
+            quiet {
+                events("failed")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            }
+        }
+    }
 }
 
 // The wrapper's own download is retried, so a transient services.gradle.org fault does not
