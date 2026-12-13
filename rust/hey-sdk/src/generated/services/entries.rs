@@ -145,7 +145,9 @@ impl<'a> Entries<'a> {
     ///
     /// Open-world, on two counts. Before it changes anything HEY sends on an entry Undo Send
     /// still holds, as it does before every entry status change, so this is not a way to call a
-    /// send back (UndoTopicSend is); the delivery makes the thread active. And a draft keeps its
+    /// send back (UndoTopicSend is); the delivery makes the thread active. HEY sends only a draft,
+    /// though: a held message DeleteMessage trashed is not sent, its pending send is dropped, and
+    /// it comes back an unsent draft. And a draft keeps its
     /// schedule in the trash, so a restored scheduled draft goes when it comes due; a scoped
     /// token needs send for that, as well as write. Not resent after a failure, as no open-world
     /// write is.
