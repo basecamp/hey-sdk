@@ -73,10 +73,38 @@ class TopicsServiceTest {
     }
 
     @Test
-    fun aRedirectBackToTheBoxIsTheTrashingGoingThrough() = runTest {
-        val hey = mockHey(status(302, headers = mapOf("Location" to "https://app.hey.com/imbox")))
-        hey.client().topics.trashTopic(9, confirmDestroy = true)
-        assertEquals(1, hey.requests.size)
+    fun anyOtherRedirectIsNotATrashing() = runTest {
+        // HEY answers a trashing it made with a 204. The confirmation page's path on another
+        // origin asks for nothing either.
+        val redirects = listOf(
+            302 to "/imbox",
+            303 to "https://app.hey.com/imbox",
+            302 to "/topics/10/removal/new",
+            302 to "https://elsewhere.example/topics/9/removal/new",
+            303 to "/accounts/5/family_reactivations/new",
+            302 to null,
+            301 to "/imbox",
+            307 to "/imbox",
+            308 to "/imbox",
+        )
+        for ((status, location) in redirects) {
+            for (confirmDestroy in listOf(false, true)) {
+                val case = "$status to $location, confirmDestroy $confirmDestroy"
+                val headers = buildMap {
+                    put("X-Request-Id", "req-trash")
+                    if (location != null) put("Location", location)
+                }
+                val hey = mockHey(status(status, headers = headers), status(204))
+                val log = OperationLog()
+                val client = hey.client { hooks = log; maxRetries = 3 }
+                val error = assertFailsWith<HeyException.Api>(case) { client.topics.trashTopic(9, confirmDestroy) }
+                assertEquals(status, error.httpStatus, case)
+                assertEquals("req-trash", error.requestId, case)
+                assertEquals(false, error.retryable, case)
+                assertEquals(1, hey.requests.size, case)
+                assertEquals(listOf("Topics.TrashTopic:api_error"), log.ended, case)
+            }
+        }
     }
 
     @Test

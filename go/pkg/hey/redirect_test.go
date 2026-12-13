@@ -224,10 +224,9 @@ func TestUnauthorizedOnASameOriginRedirectChainIsRetriedAfterARefresh(t *testing
 	}
 }
 
-// redirectedWriteServer answers a POST to /contacts.json with a 303 to the contact, and the
-// contact with 401 until it is asked with the fresh token: a write that went through, whose
-// hop was refused. It records each request's method.
-func redirectedWriteServer(t *testing.T) (*httptest.Server, func() []string) {
+// redirectedWriteServer answers a POST to /contacts.json with the given redirect to the
+// contact, and the contact itself to anyone who asks. It records each request's method.
+func redirectedWriteServer(t *testing.T, status int) (*httptest.Server, func() []string) {
 	t.Helper()
 	var mu sync.Mutex
 	var methods []string
@@ -235,15 +234,12 @@ func redirectedWriteServer(t *testing.T) (*httptest.Server, func() []string) {
 		mu.Lock()
 		methods = append(methods, r.Method)
 		mu.Unlock()
-		switch {
-		case r.Method == http.MethodPost && r.URL.Path == "/contacts.json":
-			http.Redirect(w, r, "/contacts/1.json", http.StatusSeeOther)
-		case r.Header.Get("Authorization") != "Bearer fresh":
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-		default:
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = io.WriteString(w, `{"id":1}`)
+		if r.Method == http.MethodPost && r.URL.Path == "/contacts.json" {
+			http.Redirect(w, r, "/contacts/1.json", status)
+			return
 		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":1}`)
 	}))
 	t.Cleanup(server.Close)
 	return server, func() []string {
@@ -253,42 +249,42 @@ func redirectedWriteServer(t *testing.T) (*httptest.Server, func() []string) {
 	}
 }
 
-// A write HEY answered with a redirect went through: a 401 on the hop renews the token for
-// the requests after it, and the write is not made again.
-func TestARedirectedMutationWhoseHopWasRefusedIsRefreshedButNotSentAgain(t *testing.T) {
-	server, methods := redirectedWriteServer(t)
-	auth := &refreshingAuth{refreshed: "fresh"}
-	auth.token.Store("stale")
-	client := NewClient(&Config{BaseURL: server.URL}, nil, WithAuthStrategy(auth), WithMaxRetries(0))
-
-	_, err := client.Post(context.Background(), "/contacts.json", map[string]any{"contact": map[string]any{"name": "Jane"}})
-	if apiErr := (*Error)(nil); !errors.As(err, &apiErr) || apiErr.Code != CodeAuth {
-		t.Fatalf("expected the hop's 401 as an auth error, got %v", err)
-	}
-	if refreshes := auth.refreshes.Load(); refreshes != 1 {
-		t.Errorf("expected one refresh, got %d", refreshes)
-	}
-	if got, want := methods(), []string{"POST", "GET"}; fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Errorf("requests = %v, want %v", got, want)
-	}
-}
-
-// The same through a generated operation.
-func TestARedirectedGeneratedMutationWhoseHopWasRefusedIsRefreshedButNotSentAgain(t *testing.T) {
-	server, methods := redirectedWriteServer(t)
-	auth := &refreshingAuth{refreshed: "fresh"}
-	auth.token.Store("stale")
-	client := NewClient(&Config{BaseURL: server.URL}, nil, WithAuthStrategy(auth), WithMaxRetries(0))
-
-	_, err := client.Contacts().Create(context.Background(), ContactParams{Name: "Jane", EmailAddress: "jane@example.com"})
-	if apiErr := (*Error)(nil); !errors.As(err, &apiErr) || apiErr.Code != CodeAuth {
-		t.Fatalf("expected the hop's 401 as an auth error, got %v", err)
-	}
-	if refreshes := auth.refreshes.Load(); refreshes != 1 {
-		t.Errorf("expected one refresh, got %d", refreshes)
-	}
-	if got, want := methods(), []string{"POST", "GET"}; fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Errorf("requests = %v, want %v", got, want)
+// A write's redirect is never followed, on its own origin as on any other: the 3xx is the
+// answer, a non-retryable api_error carrying its status, and nothing is sent to the
+// Location (basecamp-sdk SPEC §13 "Redirect Handling"). Followed, a 301, 302 or 303 would
+// read the page it points at as the write's answer, and a 307 or 308 would send the write
+// again there. Through the hand-written path and a generated operation alike.
+func TestAWritesRedirectIsItsAnswer(t *testing.T) {
+	for _, status := range []int{301, 302, 303, 307, 308} {
+		for name, send := range map[string]func(c *Client, base string) error{
+			"hand-written": func(c *Client, _ string) error {
+				_, err := c.Post(context.Background(), "/contacts.json", map[string]any{"contact": map[string]any{"name": "Jane"}})
+				return err
+			},
+			// A caller's absolute URL on HEY's origin is projected for the hooks as a storage
+			// request is, and is a write all the same.
+			"hand-written, absolute": func(c *Client, base string) error {
+				_, err := c.Post(context.Background(), base+"/contacts.json", map[string]any{"contact": map[string]any{"name": "Jane"}})
+				return err
+			},
+			"generated": func(c *Client, _ string) error {
+				_, err := c.Contacts().Create(context.Background(), ContactParams{Name: "Jane", EmailAddress: "jane@example.com"})
+				return err
+			},
+		} {
+			t.Run(fmt.Sprintf("%s/%d", name, status), func(t *testing.T) {
+				server, methods := redirectedWriteServer(t, status)
+				client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "token"}, WithMaxRetries(2))
+				err := send(client, server.URL)
+				var apiErr *Error
+				if !errors.As(err, &apiErr) || apiErr.Code != CodeAPI || apiErr.HTTPStatus != status || apiErr.Retryable {
+					t.Fatalf("expected a non-retryable api_error with status %d, got %#v", status, err)
+				}
+				if got := methods(); fmt.Sprint(got) != "[POST]" {
+					t.Errorf("requests = %v, want the POST alone", got)
+				}
+			})
+		}
 	}
 }
 

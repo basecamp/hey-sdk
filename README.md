@@ -77,6 +77,10 @@ for _, contact := range prefill.Addressed.Directly {
 }
 _, _ = client.Entries().CreateReply(ctx, entryID, prefill.Sender.Id, prefill.Subject, "Reply body", to, nil, nil)
 
+// Send & Mark Done (a thread in Reply Later or Set Aside) and Send & Pop (a bubbled-up
+// thread) triage the sender's own posting of the thread once the reply is delivered.
+_, _ = client.Entries().CreateReplyWithTriage(ctx, entryID, prefill.Sender.Id, prefill.Subject, "Reply body", to, nil, nil, hey.ReplyTriage{MarkDone: true})
+
 // Postings are bulk operations, as they are in HEY.
 _ = client.Postings().MoveToSetAside(ctx, postingID)
 _ = client.Postings().MarkSeen(ctx, []int64{a, b})

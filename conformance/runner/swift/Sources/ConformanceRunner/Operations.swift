@@ -730,7 +730,8 @@ private func calendarEventReply(_ body: FixtureJSON) -> CalendarEventReply {
 private func replyContent(_ body: FixtureJSON) -> ReplyContent {
     ReplyContent(
         actingSenderId: body.int("acting_sender_id"), subject: body.string("subject"), content: body.string("content"),
-        to: body.stringList("to"), cc: body.stringList("cc"), bcc: body.stringList("bcc"))
+        to: body.stringList("to"), cc: body.stringList("cc"), bcc: body.stringList("bcc"),
+        markDone: body.boolOrNil("mark_done") ?? false, pop: body.boolOrNil("pop") ?? false)
 }
 
 /// The draft a lifecycle case sends, acting sender included. A case that names no sender leaves it

@@ -128,20 +128,56 @@ async fn a_shared_topic_comes_back_asking_to_be_confirmed() {
     assert_eq!(server.received_requests().await.unwrap().len(), 1);
 }
 
-/// A redirect anywhere else is HEY sending the caller back to where the topic was, with the
-/// trashing done.
+/// HEY answers a trashing it made with a 204, so a redirect that asks for no confirmation is
+/// an error carrying its status, to the caller and to the hooks, whether or not the caller
+/// confirmed. The confirmation page's path on another origin asks for nothing either.
 #[tokio::test]
-async fn a_redirect_back_to_the_box_is_the_trashing_going_through() {
-    let server = MockServer::start().await;
-    Mock::given(method("PUT"))
-        .and(path("/topics/9/status/trashed.json"))
-        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/imbox"))
-        .mount(&server)
-        .await;
+async fn any_other_redirect_is_not_a_trashing() {
+    for (status, location) in [
+        (302, Some("/imbox")),
+        (303, Some("/imbox")),
+        (302, Some("/topics/10/removal/new")),
+        (302, Some("https://elsewhere.example/topics/9/removal/new")),
+        (303, Some("/accounts/5/family_reactivations/new")),
+        (302, None),
+        (301, Some("/imbox")),
+        (307, Some("/imbox")),
+        (308, Some("/imbox")),
+    ] {
+        for confirm_destroy in [false, true] {
+            let case = format!("{status} to {location:?}, confirm_destroy {confirm_destroy}");
+            let server = MockServer::start().await;
+            let mut answer =
+                ResponseTemplate::new(status).insert_header("X-Request-Id", "req-trash");
+            if let Some(location) = location {
+                answer = answer.insert_header("Location", location);
+            }
+            Mock::given(method("PUT"))
+                .and(path("/topics/9/status/trashed.json"))
+                .respond_with(answer)
+                .mount(&server)
+                .await;
+            let outcomes = Arc::new(Outcomes::default());
+            let client = builder(&server)
+                .hooks(outcomes.clone())
+                .max_retries(3)
+                .build()
+                .unwrap();
 
-    client(&server).topics().trash_topic(9, true).await.unwrap();
+            let error = client
+                .topics()
+                .trash_topic(9, confirm_destroy)
+                .await
+                .expect_err(&case);
 
-    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+            assert_eq!(error.code(), ErrorCode::Api, "{case}");
+            assert_eq!(error.http_status(), Some(status), "{case}");
+            assert_eq!(error.request_id(), Some("req-trash"), "{case}");
+            assert!(!error.is_retryable(), "{case}");
+            assert_eq!(outcomes.statuses(), [Some(status)], "{case}");
+            assert_eq!(server.received_requests().await.unwrap().len(), 1, "{case}");
+        }
+    }
 }
 
 #[tokio::test]

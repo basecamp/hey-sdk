@@ -3793,5 +3793,114 @@
       "untrusted_content": false
     }
   },
+  "redaction": {
+    "BillingOrganizingAccount": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
+        "redact": true
+      }
+    ],
+    "Contact": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
+        "redact": true
+      }
+    ],
+    "ContactDetail": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
+        "redact": true
+      }
+    ],
+    "ContactPayload": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
+        "redact": true
+      }
+    ],
+    "CreateSudoSessionRequestContent": [
+      {
+        "bearer": true,
+        "category": "credential",
+        "path": "$.password",
+        "redact": true
+      }
+    ],
+    "CreateTokenRequestContent": [
+      {
+        "bearer": true,
+        "category": "credential",
+        "path": "$.code",
+        "redact": true
+      },
+      {
+        "bearer": true,
+        "category": "credential",
+        "path": "$.code_verifier",
+        "redact": true
+      },
+      {
+        "bearer": true,
+        "category": "credential",
+        "path": "$.refresh_token",
+        "redact": true
+      }
+    ],
+    "GetAccountInvoiceOutput": [
+      {
+        "bearer": true,
+        "category": "credential",
+        "path": "$.url",
+        "redact": true
+      }
+    ],
+    "MessageReceivedVia": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
+        "redact": true
+      }
+    ],
+    "OAuthToken": [
+      {
+        "bearer": true,
+        "category": "credential",
+        "path": "$.access_token",
+        "redact": true
+      },
+      {
+        "bearer": true,
+        "category": "credential",
+        "path": "$.refresh_token",
+        "redact": true
+      }
+    ],
+    "RevokeTokenRequestContent": [
+      {
+        "bearer": true,
+        "category": "credential",
+        "path": "$.token",
+        "redact": true
+      }
+    ],
+    "Sender": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
+        "redact": true
+      }
+    ]
+  },
+  "sensitiveTypes": [],
   "version": "1.0.0"
 }

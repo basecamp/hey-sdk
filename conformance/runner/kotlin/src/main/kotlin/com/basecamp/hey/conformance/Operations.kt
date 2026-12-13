@@ -836,6 +836,8 @@ private fun replyContent(body: JsonObject): ReplyContent = ReplyContent(
     to = body.stringList("to"),
     cc = body.stringList("cc"),
     bcc = body.stringList("bcc"),
+    markDone = body.boolOrNull("mark_done") ?: false,
+    pop = body.boolOrNull("pop") ?: false,
 )
 
 /** The draft a lifecycle case sends, acting sender included. A case that names no sender leaves it to the client to resolve. */

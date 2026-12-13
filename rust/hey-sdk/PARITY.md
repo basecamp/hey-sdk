@@ -50,7 +50,7 @@ form write's error status, but for a 401, is an `api_error` carrying it.
 | Boxes.CreateGroup(boxID, ids) | CreateBoxGroup | `create_box_group` | |
 | Topics.Get / GetEntries / GetEntriesPage | GetTopic / GetTopicEntries | gen `get` / `get_entries` → `Page` | |
 | Topics.GetSent / GetSpam / GetTrash / GetEverything | same ids | gen → `Page` | |
-| Topics.Trash(id, confirm) | TrashTopic | `trash_topic` | both turn the removal redirect into a usage error |
+| Topics.Trash(id, confirm) | TrashTopic | `trash_topic` | both turn the removal redirect into a usage error, and any other into an API error |
 | Topics.Restore / MarkHam / EmptyTrash / EmptySpam | same ids | gen | |
 | Topics.UndoSend(topicID) | UndoTopicSend | `undo_topic_send` → `Option<i64>` | both take HEY's 303 as the answer rather than follow it, and read the entry called back out of its `Location` (`hey.UndoneEntryID`, `services::undone_entry_id`): 0 in Go and `None` in Rust when it names none. A 400 is "nothing to undo" in both; neither resends. gen `undo_send` follows the redirect and answers nothing |
 | Topics.CreateComment(topicID, content) | CreateTopicComment | gen `create_comment` | Go builds the `{comment: {content}}` body; Rust takes it |
