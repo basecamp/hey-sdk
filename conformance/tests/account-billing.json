@@ -22,6 +22,7 @@
             "name": "HEY for Domains",
             "price": 12,
             "frequency": "monthly",
+            "duration": "month",
             "free": false,
             "premium": false
           },
@@ -69,6 +70,11 @@
       },
       {
         "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "subscription.duration",
+        "expected": "month"
       }
     ],
     "tags": [
@@ -161,6 +167,7 @@
             "name": "HEY for Domains",
             "price": 12,
             "frequency": "monthly",
+            "duration": "month",
             "free": false,
             "premium": false
           },

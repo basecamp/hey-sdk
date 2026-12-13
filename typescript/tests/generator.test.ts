@@ -255,6 +255,7 @@ it("reads x-hey-unsigned and x-hey-no-redirect into route metadata, not the oper
     "ClearWorkflowStage",
     "CreateClip",
     "CreateCollection",
+    "CreateIcalFileUpload",
     "CreateMessage",
     "CreateReply",
     "CreateSnippet",
@@ -280,22 +281,26 @@ it("reads x-hey-unsigned and x-hey-no-redirect into route metadata, not the oper
     "MoveWorkflowStaging",
     "RenameTopic",
     "ReplyToCalendarEvent",
+    "ReplyToEntryIcalEvent",
     "RepositionWorkflowStaging",
     "RestoreEntry",
+    "SyncEntryIcalEvent",
     "UpdateMessage",
     "UpdateSnippet",
     "UpdateWorkflow",
     "UpdateWorkflowStage",
     "UpdateWorldPost",
   ];
-  for (const id of writesReadByTheirRedirect) {
+  // A read whose redirect, for a client HEY does not take for a native app, is the file itself.
+  const readsStoppedAtTheirRedirect = ["GetAccountExportDownload"];
+  for (const id of [...writesReadByTheirRedirect, ...readsStoppedAtTheirRedirect]) {
     expect(generated[id]!.unsigned, id).toBeUndefined();
     expect(generated[id]!.noRedirect, id).toBe(true);
   }
   for (const [id, m] of Object.entries(generated))
     if (!["CreateToken", "RevokeToken"].includes(id)) expect(m.unsigned, id).toBeUndefined();
   for (const [id, m] of Object.entries(generated))
-    if (!["CreateToken", "RevokeToken", ...writesReadByTheirRedirect].includes(id))
+    if (!["CreateToken", "RevokeToken", ...writesReadByTheirRedirect, ...readsStoppedAtTheirRedirect].includes(id))
       expect(m.noRedirect, id).toBeUndefined();
   const s = structuredClone(spec);
   s.paths["/boxes.json"]!.get!["x-hey-unsigned"] = {};

@@ -1634,8 +1634,64 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.GetAccountInvoice(ctx, getInt64Param(tc.PathParams, "accountId"), getInt64Param(tc.PathParams, "invoiceId"))
 	case "CreateAccountCancellation":
 		return client.CreateAccountCancellation(ctx, getInt64Param(tc.PathParams, "accountId"))
+
+	// Account lifecycle
+	case "GetAccountPaidStatus":
+		return client.GetAccountPaidStatus(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "ListAccountExports":
+		return client.ListAccountExports(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "CreateAccountExport":
+		return client.CreateAccountExport(ctx, getInt64Param(tc.PathParams, "accountId"),
+			generated.CreateAccountExportJSONRequestBody{Kind: getStringParam(tc.RequestBody, "kind")})
+	case "GetAccountExportDownload":
+		return client.GetAccountExportDownload(ctx, getInt64Param(tc.PathParams, "accountId"), getInt64Param(tc.PathParams, "exportId"))
+	case "GetAccountFamilyInvitation":
+		return client.GetAccountFamilyInvitation(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "CreateAccountFamilyInvitationAcceptance":
+		return client.CreateAccountFamilyInvitationAcceptance(ctx, getInt64Param(tc.PathParams, "accountId"),
+			generated.CreateAccountFamilyInvitationAcceptanceJSONRequestBody{InvitationId: getInt64Param(tc.RequestBody, "invitation_id")})
+	case "GetClosedAccount":
+		return client.GetClosedAccount(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "CreateAccountDeletion":
+		return client.CreateAccountDeletion(ctx, getInt64Param(tc.PathParams, "accountId"),
+			generated.CreateAccountDeletionJSONRequestBody{ConfirmationPhrase: getStringParam(tc.RequestBody, "confirmation_phrase")})
+
+	// Devices
+	case "CreateDevice":
+		return client.CreateDevice(ctx, generated.CreateDeviceJSONRequestBody{Device: generated.CreateDevicePayload{
+			Token:    getStringParam(tc.RequestBody, "token"),
+			Platform: getStringParam(tc.RequestBody, "platform"),
+			Name:     getStringParam(tc.RequestBody, "name"),
+			Silent:   getBoolPtrParam(tc.RequestBody, "silent"),
+			App:      getStringParam(tc.RequestBody, "app"),
+		}})
+	case "UpdateDevice":
+		return client.UpdateDevice(ctx, getStringParam(tc.PathParams, "deviceId"), generated.UpdateDeviceJSONRequestBody{Device: generated.UpdateDevicePayload{
+			Token:    getStringParam(tc.RequestBody, "token"),
+			Platform: getStringParam(tc.RequestBody, "platform"),
+			Name:     getStringParam(tc.RequestBody, "name"),
+			Silent:   getBoolPtrParam(tc.RequestBody, "silent"),
+			App:      getStringParam(tc.RequestBody, "app"),
+		}})
+	case "DestroyDevice":
+		return client.DestroyDevice(ctx, getStringParam(tc.PathParams, "deviceId"))
 	case "CreateSudoSession":
 		return client.CreateSudoSession(ctx, generated.CreateSudoSessionJSONRequestBody{Password: getStringParam(tc.RequestBody, "password")})
+	case "GetAccountFamily":
+		return client.GetAccountFamily(ctx, getInt64Param(tc.PathParams, "accountId"))
+	case "GetStorefrontLocation":
+		return client.GetStorefrontLocation(ctx, getInt64Param(tc.PathParams, "userId"))
+	case "ListEntryIcalEvents":
+		params := &generated.ListEntryIcalEventsParams{Page: getStringPtrParam(tc.QueryParams, "page")}
+		if _, ok := tc.QueryParams["recently_selected_calendar_id"]; ok {
+			calendarID := getInt64Param(tc.QueryParams, "recently_selected_calendar_id")
+			params.RecentlySelectedCalendarId = &calendarID
+		}
+		return client.ListEntryIcalEvents(ctx, getInt64Param(tc.PathParams, "entryId"), params)
+	case "CreateContactNoteTyping":
+		return client.CreateContactNoteTyping(ctx, getInt64Param(tc.PathParams, "contactId"))
+	case "SendEntryAgain":
+		return client.SendEntryAgain(ctx, getInt64Param(tc.PathParams, "entryId"))
 	case "LeaveSpamCorps":
 		return client.LeaveSpamCorps(ctx)
 	case "MoveTopic":
@@ -1654,6 +1710,40 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.ReplyToCalendarEvent(ctx, getInt64Param(tc.PathParams, "eventId"), generated.ReplyToCalendarEventJSONRequestBody{
 			CalendarEventOutboundReply: calendarEventReply(tc.RequestBody),
 		})
+	case "GetBoxGlance":
+		return client.GetBoxGlance(ctx, getInt64Param(tc.PathParams, "boxId"))
+	case "RecordBoxGlance":
+		return client.RecordBoxGlance(ctx, getInt64Param(tc.PathParams, "boxId"))
+	case "CreateIcalFileUpload":
+		return client.CreateIcalFileUpload(ctx, generated.CreateIcalFileUploadJSONRequestBody{
+			CalendarIcalUploadFile: icalFileUpload(tc.RequestBody),
+		})
+	case "ListAttendableContacts":
+		return client.ListAttendableContacts(ctx, &generated.ListAttendableContactsParams{
+			IncludeSelf: getBoolPtrParam(tc.QueryParams, "include_self"),
+		})
+	case "ListContactAttachments":
+		return client.ListContactAttachments(ctx, getInt64Param(tc.PathParams, "contactId"),
+			&generated.ListContactAttachmentsParams{Page: getStringPtrParam(tc.QueryParams, "page")})
+	case "ListDomainAttachments":
+		return client.ListDomainAttachments(ctx, getInt64Param(tc.PathParams, "domainId"),
+			&generated.ListDomainAttachmentsParams{Page: getStringPtrParam(tc.QueryParams, "page")})
+	case "ListContactEmailsFrom":
+		return client.ListContactEmailsFrom(ctx, getInt64Param(tc.PathParams, "contactId"),
+			&generated.ListContactEmailsFromParams{Page: getStringPtrParam(tc.QueryParams, "page")})
+	case "ListContactEmailsTo":
+		return client.ListContactEmailsTo(ctx, getInt64Param(tc.PathParams, "contactId"),
+			&generated.ListContactEmailsToParams{Page: getStringPtrParam(tc.QueryParams, "page")})
+	case "ReplyToEntryIcalEvent":
+		return client.ReplyToEntryIcalEvent(ctx, getInt64Param(tc.PathParams, "entryId"), getInt64Param(tc.PathParams, "icalEventId"),
+			generated.ReplyToEntryIcalEventJSONRequestBody{CalendarEventOutboundReply: entryIcalEventReply(tc.RequestBody)})
+	case "SyncEntryIcalEvent":
+		params := &generated.SyncEntryIcalEventParams{}
+		if _, ok := tc.QueryParams["calendar_id"]; ok {
+			calendarID := getInt64Param(tc.QueryParams, "calendar_id")
+			params.CalendarId = &calendarID
+		}
+		return client.SyncEntryIcalEvent(ctx, getInt64Param(tc.PathParams, "entryId"), getInt64Param(tc.PathParams, "icalEventId"), params)
 	case "NewEntryForward":
 		entryId := getInt64Param(tc.PathParams, "entryId")
 		return client.NewEntryForward(ctx, entryId)
@@ -1862,6 +1952,8 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.Messages().Delete(ctx, getInt64Param(tc.PathParams, "messageId"))
 	case "GetAccountInvoice":
 		return client.Accounts().GetInvoiceURL(ctx, getInt64Param(tc.PathParams, "accountId"), getInt64Param(tc.PathParams, "invoiceId"))
+	case "GetClosedAccount":
+		return client.Accounts().GetClosed(ctx, getInt64Param(tc.PathParams, "accountId"))
 	case "RenameTopic":
 		return nil, client.Topics().Rename(ctx, getInt64Param(tc.PathParams, "topicId"), getStringParam(tc.RequestBody, "name"))
 	case "DeleteCollection":
@@ -1903,6 +1995,10 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.Entries().Restore(ctx, getInt64Param(tc.PathParams, "entryId"))
 	case "GetIdentity":
 		return client.Identity().GetIdentity(ctx)
+	case "GetCalendarDay":
+		return client.CalendarPeriods().Day(ctx, getStringParam(tc.PathParams, "day"))
+	case "GetCalendarWeek":
+		return client.CalendarPeriods().Week(ctx, getStringParam(tc.PathParams, "week"))
 	case "ListCalendars":
 		return client.Calendars().List(ctx)
 	case "GetCalendarRecordings":
@@ -1934,6 +2030,19 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 			return nil, err
 		}
 		return map[string]any{"event_deleted": deleted}, nil
+	case "CreateIcalFileUpload":
+		upload := icalFileUpload(tc.RequestBody)
+		return nil, client.Calendars().ImportIcalFile(ctx, upload.IcalFile, upload.DestinationCalendarId)
+	case "ReplyToEntryIcalEvent":
+		return nil, client.CalendarEvents().ReplyToEntryIcalEvent(ctx, getInt64Param(tc.PathParams, "entryId"),
+			getInt64Param(tc.PathParams, "icalEventId"), entryIcalEventReply(tc.RequestBody))
+	case "SyncEntryIcalEvent":
+		var calendarID int64
+		if _, ok := tc.QueryParams["calendar_id"]; ok {
+			calendarID = getInt64Param(tc.QueryParams, "calendar_id")
+		}
+		return nil, client.CalendarEvents().SyncEntryIcalEvent(ctx, getInt64Param(tc.PathParams, "entryId"),
+			getInt64Param(tc.PathParams, "icalEventId"), calendarID)
 	case "DeleteCalendarEventOccurrence":
 		occurrence, err := hey.ParseOccurrenceID(getStringParam(tc.PathParams, "occurrenceId"))
 		if err != nil {
@@ -2178,6 +2287,29 @@ func getStringSliceParam(params map[string]interface{}, key string) []string {
 }
 
 // getStringParam extracts a string parameter from a map.
+// entryIcalEventReply is the reply to a message's calendar file a fixture sends under
+// calendar_event_outbound_reply.
+func entryIcalEventReply(body map[string]interface{}) generated.EntryIcalEventReply {
+	reply, _ := body["calendar_event_outbound_reply"].(map[string]interface{})
+	result := generated.EntryIcalEventReply{
+		Status:             getStringParam(reply, "status"),
+		SenderEmailAddress: getStringParam(reply, "sender_email_address"),
+	}
+	if _, ok := reply["calendar_id"]; ok {
+		result.CalendarId = getInt64Param(reply, "calendar_id")
+	}
+	return result
+}
+
+// icalFileUpload is the calendar file a fixture imports under calendar_ical_upload_file.
+func icalFileUpload(body map[string]interface{}) generated.IcalFileUpload {
+	upload, _ := body["calendar_ical_upload_file"].(map[string]interface{})
+	return generated.IcalFileUpload{
+		IcalFile:              getStringParam(upload, "ical_file"),
+		DestinationCalendarId: getInt64Param(upload, "destination_calendar_id"),
+	}
+}
+
 // calendarEventReply is the reply a fixture sends under calendar_event_outbound_reply.
 func calendarEventReply(body map[string]interface{}) generated.CalendarEventReply {
 	reply, _ := body["calendar_event_outbound_reply"].(map[string]interface{})

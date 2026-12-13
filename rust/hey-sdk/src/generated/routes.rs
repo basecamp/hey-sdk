@@ -279,6 +279,90 @@ pub static CREATE_ACCOUNT_CANCELLATION: Route = Route {
     },
 };
 
+pub static CREATE_ACCOUNT_DELETION: Route = Route {
+    id: "CreateAccountDeletion",
+    service: "Accounts",
+    method: Method::POST,
+    path: "/accounts/{accountId}/deletion.json",
+    pattern: "/accounts/{accountId}/deletion",
+    resource: "Accounts",
+    resource_type: "deletion",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
+pub static CREATE_ACCOUNT_EXPORT: Route = Route {
+    id: "CreateAccountExport",
+    service: "Accounts",
+    method: Method::POST,
+    path: "/accounts/{accountId}/exports.json",
+    pattern: "/accounts/{accountId}/exports",
+    resource: "Accounts",
+    resource_type: "export",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
+pub static CREATE_ACCOUNT_FAMILY_INVITATION_ACCEPTANCE: Route = Route {
+    id: "CreateAccountFamilyInvitationAcceptance",
+    service: "Accounts",
+    method: Method::POST,
+    path: "/accounts/{accountId}/family_invitation_acceptances.json",
+    pattern: "/accounts/{accountId}/family_invitation_acceptances",
+    resource: "Accounts",
+    resource_type: "family_invitation",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static CREATE_BOX_DESIGNATION: Route = Route {
     id: "CreateBoxDesignation",
     service: "Designations",
@@ -483,6 +567,58 @@ pub static CREATE_CONTACT_GROUP: Route = Route {
     },
 };
 
+pub static CREATE_CONTACT_NOTE_TYPING: Route = Route {
+    id: "CreateContactNoteTyping",
+    service: "Contacts",
+    method: Method::POST,
+    path: "/contacts/{contactId}/note/typing.json",
+    pattern: "/contacts/{contactId}/note/typing",
+    resource: "Contacts",
+    resource_type: "note",
+    params: &[RouteParam {
+        name: "contactId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
+pub static CREATE_DEVICE: Route = Route {
+    id: "CreateDevice",
+    service: "Devices",
+    method: Method::POST,
+    path: "/devices.json",
+    pattern: "/devices",
+    resource: "Devices",
+    resource_type: "device",
+    params: &[],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static CREATE_DIRECT_UPLOAD: Route = Route {
     id: "CreateDirectUpload",
     service: "Attachments",
@@ -571,6 +707,30 @@ pub static CREATE_HABIT: Route = Route {
     lenient_success: false,
     unsigned: false,
     no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static CREATE_ICAL_FILE_UPLOAD: Route = Route {
+    id: "CreateIcalFileUpload",
+    service: "Calendars",
+    method: Method::POST,
+    path: "/calendar/ical/file_uploads.json",
+    pattern: "/calendar/ical/file_uploads",
+    resource: "Calendars",
+    resource_type: "calendar",
+    params: &[],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
     pagination: Pagination::None,
     retry: Retry {
         max: 2,
@@ -1765,6 +1925,34 @@ pub static DELETE_WORLD_POST_PIN: Route = Route {
     },
 };
 
+pub static DESTROY_DEVICE: Route = Route {
+    id: "DestroyDevice",
+    service: "Devices",
+    method: Method::DELETE,
+    path: "/devices/{deviceId}",
+    pattern: "/devices/{deviceId}",
+    resource: "Devices",
+    resource_type: "device",
+    params: &[RouteParam {
+        name: "deviceId",
+        role: ParamRole::Recording,
+        kind: ParamKind::String,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static DISABLE_NOTIFICATION_BELL: Route = Route {
     id: "DisableNotificationBell",
     service: "Identity",
@@ -1921,6 +2109,97 @@ pub static GET_ACCOUNT_BILLING: Route = Route {
     },
 };
 
+pub static GET_ACCOUNT_EXPORT_DOWNLOAD: Route = Route {
+    id: "GetAccountExportDownload",
+    service: "Accounts",
+    method: Method::GET,
+    path: "/accounts/{accountId}/exports/{exportId}/download.json",
+    pattern: "/accounts/{accountId}/exports/{exportId}/download",
+    resource: "Accounts",
+    resource_type: "export",
+    params: &[
+        RouteParam {
+            name: "accountId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "exportId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_ACCOUNT_FAMILY: Route = Route {
+    id: "GetAccountFamily",
+    service: "Accounts",
+    method: Method::GET,
+    path: "/accounts/{accountId}/families.json",
+    pattern: "/accounts/{accountId}/families",
+    resource: "Accounts",
+    resource_type: "family",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_ACCOUNT_FAMILY_INVITATION: Route = Route {
+    id: "GetAccountFamilyInvitation",
+    service: "Accounts",
+    method: Method::GET,
+    path: "/accounts/{accountId}/family_invitation_acceptances/new.json",
+    pattern: "/accounts/{accountId}/family_invitation_acceptances/new",
+    resource: "Accounts",
+    resource_type: "family_invitation",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static GET_ACCOUNT_INVOICE: Route = Route {
     id: "GetAccountInvoice",
     service: "Accounts",
@@ -1941,6 +2220,34 @@ pub static GET_ACCOUNT_INVOICE: Route = Route {
             kind: ParamKind::Int64,
         },
     ],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_ACCOUNT_PAID_STATUS: Route = Route {
+    id: "GetAccountPaidStatus",
+    service: "Accounts",
+    method: Method::GET,
+    path: "/accounts/{accountId}/paid_status.json",
+    pattern: "/accounts/{accountId}/paid_status",
+    resource: "Accounts",
+    resource_type: "paid_status",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
     idempotent: true,
     readonly: true,
     html: false,
@@ -2053,6 +2360,34 @@ pub static GET_BOX: Route = Route {
     unsigned: false,
     no_redirect: false,
     pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_BOX_GLANCE: Route = Route {
+    id: "GetBoxGlance",
+    service: "Boxes",
+    method: Method::GET,
+    path: "/boxes/{boxId}/glance.json",
+    pattern: "/boxes/{boxId}/glance",
+    resource: "Boxes",
+    resource_type: "box",
+    params: &[RouteParam {
+        name: "boxId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
     retry: Retry {
         max: 3,
         base_delay_ms: 1000,
@@ -2332,6 +2667,34 @@ pub static GET_CLEARANCES: Route = Route {
     unsigned: false,
     no_redirect: false,
     pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_CLOSED_ACCOUNT: Route = Route {
+    id: "GetClosedAccount",
+    service: "Accounts",
+    method: Method::GET,
+    path: "/accounts/{accountId}/closed.json",
+    pattern: "/accounts/{accountId}/closed",
+    resource: "Accounts",
+    resource_type: "account",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
     retry: Retry {
         max: 3,
         base_delay_ms: 1000,
@@ -2862,6 +3225,34 @@ pub static GET_SPAM_TOPICS: Route = Route {
     },
 };
 
+pub static GET_STOREFRONT_LOCATION: Route = Route {
+    id: "GetStorefrontLocation",
+    service: "Identity",
+    method: Method::GET,
+    path: "/storefront/users/{userId}/location.json",
+    pattern: "/storefront/users/{userId}/location",
+    resource: "Identity",
+    resource_type: "storefront_location",
+    params: &[RouteParam {
+        name: "userId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static GET_TOPIC: Route = Route {
     id: "GetTopic",
     service: "Topics",
@@ -3269,12 +3660,64 @@ pub static LEAVE_SPAM_CORPS: Route = Route {
     },
 };
 
+pub static LIST_ACCOUNT_EXPORTS: Route = Route {
+    id: "ListAccountExports",
+    service: "Accounts",
+    method: Method::GET,
+    path: "/accounts/{accountId}/exports.json",
+    pattern: "/accounts/{accountId}/exports",
+    resource: "Accounts",
+    resource_type: "export",
+    params: &[RouteParam {
+        name: "accountId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static LIST_ADDRESSABLE_CONTACTS: Route = Route {
     id: "ListAddressableContacts",
     service: "Contacts",
     method: Method::GET,
     path: "/autocompletable/contacts/addressable.json",
     pattern: "/autocompletable/contacts/addressable",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_ATTENDABLE_CONTACTS: Route = Route {
+    id: "ListAttendableContacts",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/calendar/autocompletable/attendable_contacts.json",
+    pattern: "/calendar/autocompletable/attendable_contacts",
     resource: "Contacts",
     resource_type: "contact",
     params: &[],
@@ -3489,6 +3932,90 @@ pub static LIST_COLLECTIONS: Route = Route {
     },
 };
 
+pub static LIST_CONTACT_ATTACHMENTS: Route = Route {
+    id: "ListContactAttachments",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/contacts/{contactId}/attachments.json",
+    pattern: "/contacts/{contactId}/attachments",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[RouteParam {
+        name: "contactId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_CONTACT_EMAILS_FROM: Route = Route {
+    id: "ListContactEmailsFrom",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/contacts/{contactId}/every_from.json",
+    pattern: "/contacts/{contactId}/every_from",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[RouteParam {
+        name: "contactId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_CONTACT_EMAILS_TO: Route = Route {
+    id: "ListContactEmailsTo",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/contacts/{contactId}/every_to.json",
+    pattern: "/contacts/{contactId}/every_to",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[RouteParam {
+        name: "contactId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static LIST_CONTACT_GROUP_CONTACTS: Route = Route {
     id: "ListContactGroupContacts",
     service: "Contacts",
@@ -3576,6 +4103,34 @@ pub static LIST_CONTACTS: Route = Route {
     },
 };
 
+pub static LIST_DOMAIN_ATTACHMENTS: Route = Route {
+    id: "ListDomainAttachments",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/domains/{domainId}/attachments.json",
+    pattern: "/domains/{domainId}/attachments",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[RouteParam {
+        name: "domainId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static LIST_DRAFTS: Route = Route {
     id: "ListDrafts",
     service: "Entries",
@@ -3585,6 +4140,34 @@ pub static LIST_DRAFTS: Route = Route {
     resource: "Entries",
     resource_type: "draft",
     params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_ENTRY_ICAL_EVENTS: Route = Route {
+    id: "ListEntryIcalEvents",
+    service: "CalendarEvents",
+    method: Method::GET,
+    path: "/entries/{entryId}/ical_events.json",
+    pattern: "/entries/{entryId}/ical_events",
+    resource: "Calendar Events",
+    resource_type: "ical_event",
+    params: &[RouteParam {
+        name: "entryId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
     idempotent: true,
     readonly: true,
     html: false,
@@ -4323,6 +4906,34 @@ pub static PUNT_CLEARANCES: Route = Route {
     },
 };
 
+pub static RECORD_BOX_GLANCE: Route = Route {
+    id: "RecordBoxGlance",
+    service: "Boxes",
+    method: Method::POST,
+    path: "/boxes/{boxId}/glance.json",
+    pattern: "/boxes/{boxId}/glance",
+    resource: "Boxes",
+    resource_type: "box",
+    params: &[RouteParam {
+        name: "boxId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static REMOVE_POSTINGS_FROM_BOX_GROUP: Route = Route {
     id: "RemovePostingsFromBoxGroup",
     service: "Postings",
@@ -4388,6 +4999,41 @@ pub static REPLY_TO_CALENDAR_EVENT: Route = Route {
         role: ParamRole::Parent,
         kind: ParamKind::Int64,
     }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static REPLY_TO_ENTRY_ICAL_EVENT: Route = Route {
+    id: "ReplyToEntryIcalEvent",
+    service: "CalendarEvents",
+    method: Method::POST,
+    path: "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json",
+    pattern: "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies",
+    resource: "Calendar Events",
+    resource_type: "calendar_event",
+    params: &[
+        RouteParam {
+            name: "entryId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "icalEventId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+    ],
     idempotent: false,
     readonly: false,
     html: false,
@@ -4598,6 +5244,34 @@ pub static SCHEDULE_POSTINGS_BUBBLE_UP: Route = Route {
     },
 };
 
+pub static SEND_ENTRY_AGAIN: Route = Route {
+    id: "SendEntryAgain",
+    service: "Entries",
+    method: Method::POST,
+    path: "/entries/{entryId}/redelivery.json",
+    pattern: "/entries/{entryId}/redelivery",
+    resource: "Entries",
+    resource_type: "entry",
+    params: &[RouteParam {
+        name: "entryId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static START_TIME_TRACK: Route = Route {
     id: "StartTimeTrack",
     service: "TimeTracks",
@@ -4642,6 +5316,41 @@ pub static STOP_HABIT: Route = Route {
     lenient_success: false,
     unsigned: false,
     no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static SYNC_ENTRY_ICAL_EVENT: Route = Route {
+    id: "SyncEntryIcalEvent",
+    service: "CalendarEvents",
+    method: Method::POST,
+    path: "/entries/{entryId}/ical_events/{icalEventId}/sync.json",
+    pattern: "/entries/{entryId}/ical_events/{icalEventId}/sync",
+    resource: "Calendar Events",
+    resource_type: "calendar_event",
+    params: &[
+        RouteParam {
+            name: "entryId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "icalEventId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+    ],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
     pagination: Pagination::None,
     retry: Retry {
         max: 2,
@@ -5288,6 +5997,34 @@ pub static UPDATE_DEFAULT_SENDER: Route = Route {
     },
 };
 
+pub static UPDATE_DEVICE: Route = Route {
+    id: "UpdateDevice",
+    service: "Devices",
+    method: Method::PATCH,
+    path: "/devices/{deviceId}",
+    pattern: "/devices/{deviceId}",
+    resource: "Devices",
+    resource_type: "device",
+    params: &[RouteParam {
+        name: "deviceId",
+        role: ParamRole::Recording,
+        kind: ParamKind::String,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static UPDATE_FIRST_WEEK_DAY: Route = Route {
     id: "UpdateFirstWeekDay",
     service: "Identity",
@@ -5694,6 +6431,9 @@ pub static ROUTES: &[&Route] = &[
     &COMPLETE_CALENDAR_TODO,
     &COMPLETE_HABIT,
     &CREATE_ACCOUNT_CANCELLATION,
+    &CREATE_ACCOUNT_DELETION,
+    &CREATE_ACCOUNT_EXPORT,
+    &CREATE_ACCOUNT_FAMILY_INVITATION_ACCEPTANCE,
     &CREATE_BOX_DESIGNATION,
     &CREATE_BOX_GROUP,
     &CREATE_BULK_REPLY,
@@ -5702,10 +6442,13 @@ pub static ROUTES: &[&Route] = &[
     &CREATE_COLLECTION,
     &CREATE_CONTACT,
     &CREATE_CONTACT_GROUP,
+    &CREATE_CONTACT_NOTE_TYPING,
+    &CREATE_DEVICE,
     &CREATE_DIRECT_UPLOAD,
     &CREATE_FOLDER,
     &CREATE_FOLDER_FOR_POSTINGS,
     &CREATE_HABIT,
+    &CREATE_ICAL_FILE_UPLOAD,
     &CREATE_MESSAGE,
     &CREATE_REPLY,
     &CREATE_SNIPPET,
@@ -5747,17 +6490,23 @@ pub static ROUTES: &[&Route] = &[
     &DELETE_WORKFLOW_STAGING,
     &DELETE_WORLD_POST,
     &DELETE_WORLD_POST_PIN,
+    &DESTROY_DEVICE,
     &DISABLE_NOTIFICATION_BELL,
     &EMPTY_SPAM,
     &EMPTY_TRASH,
     &ENABLE_NOTIFICATION_BELL,
     &FILE_POSTINGS,
     &GET_ACCOUNT_BILLING,
+    &GET_ACCOUNT_EXPORT_DOWNLOAD,
+    &GET_ACCOUNT_FAMILY,
+    &GET_ACCOUNT_FAMILY_INVITATION,
     &GET_ACCOUNT_INVOICE,
+    &GET_ACCOUNT_PAID_STATUS,
     &GET_ADVANCED_SEARCH_FILTERS,
     &GET_ASIDEBOX,
     &GET_AUTO_RESPONDER,
     &GET_BOX,
+    &GET_BOX_GLANCE,
     &GET_BOX_GROUP,
     &GET_BOX_POSTING_CHANGES,
     &GET_BUBBLEBOX,
@@ -5768,6 +6517,7 @@ pub static ROUTES: &[&Route] = &[
     &GET_CALENDAR_YEAR,
     &GET_CATCHALL,
     &GET_CLEARANCES,
+    &GET_CLOSED_ACCOUNT,
     &GET_COLLECTION,
     &GET_CONTACT,
     &GET_CONTACT_GROUP,
@@ -5788,6 +6538,7 @@ pub static ROUTES: &[&Route] = &[
     &GET_ONGOING_TIME_TRACK,
     &GET_SENT_TOPICS,
     &GET_SPAM_TOPICS,
+    &GET_STOREFRONT_LOCATION,
     &GET_TOPIC,
     &GET_TOPIC_COMMENT_AUDIENCE,
     &GET_TOPIC_ENTRIES,
@@ -5803,7 +6554,9 @@ pub static ROUTES: &[&Route] = &[
     &HIDE_CONTACT,
     &JOIN_SPAM_CORPS,
     &LEAVE_SPAM_CORPS,
+    &LIST_ACCOUNT_EXPORTS,
     &LIST_ADDRESSABLE_CONTACTS,
+    &LIST_ATTENDABLE_CONTACTS,
     &LIST_AUTO_RESPONDERS,
     &LIST_BOX_GROUPS,
     &LIST_BOXES,
@@ -5812,10 +6565,15 @@ pub static ROUTES: &[&Route] = &[
     &LIST_CALENDARS,
     &LIST_CLIPS,
     &LIST_COLLECTIONS,
+    &LIST_CONTACT_ATTACHMENTS,
+    &LIST_CONTACT_EMAILS_FROM,
+    &LIST_CONTACT_EMAILS_TO,
     &LIST_CONTACT_GROUP_CONTACTS,
     &LIST_CONTACT_GROUPS,
     &LIST_CONTACTS,
+    &LIST_DOMAIN_ATTACHMENTS,
     &LIST_DRAFTS,
+    &LIST_ENTRY_ICAL_EVENTS,
     &LIST_INBOUND_REDELIVERIES,
     &LIST_JOURNAL_ENTRIES,
     &LIST_NOTIFICATION_BELLS,
@@ -5844,9 +6602,11 @@ pub static ROUTES: &[&Route] = &[
     &NEW_ENTRY_FORWARD,
     &NEW_ENTRY_REPLY,
     &PUNT_CLEARANCES,
+    &RECORD_BOX_GLANCE,
     &REMOVE_POSTINGS_FROM_BOX_GROUP,
     &RENAME_TOPIC,
     &REPLY_TO_CALENDAR_EVENT,
+    &REPLY_TO_ENTRY_ICAL_EVENT,
     &REPOSITION_WORKFLOW_STAGING,
     &RESTORE_ENTRY,
     &RESTORE_TOPIC,
@@ -5854,8 +6614,10 @@ pub static ROUTES: &[&Route] = &[
     &REVEAL_CONTACT,
     &REVOKE_TOKEN,
     &SCHEDULE_POSTINGS_BUBBLE_UP,
+    &SEND_ENTRY_AGAIN,
     &START_TIME_TRACK,
     &STOP_HABIT,
+    &SYNC_ENTRY_ICAL_EVENT,
     &TOGGLE_CALENDAR,
     &TOGGLE_CATCHALL,
     &TOGGLE_NOTIFICATION_BELL,
@@ -5879,6 +6641,7 @@ pub static ROUTES: &[&Route] = &[
     &UPDATE_CONTACT_NOTE,
     &UPDATE_CONTACT_USER,
     &UPDATE_DEFAULT_SENDER,
+    &UPDATE_DEVICE,
     &UPDATE_FIRST_WEEK_DAY,
     &UPDATE_HABIT,
     &UPDATE_JOURNAL_ENTRY,

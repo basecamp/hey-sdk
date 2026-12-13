@@ -414,12 +414,65 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "JoinSpamCorps":
         try await client.identity.joinSpamCorps()
         return .unit
+    case "GetCalendarDay":
+        return try asJSON(try await client.calendarPeriods.getDay(day: path.string("day")))
+    case "GetCalendarWeek":
+        return try asJSON(try await client.calendarPeriods.getWeek(week: path.string("week")))
     case "GetAccountBilling":
         return try asJSON(try await client.accounts.getBilling(accountId: path.int("accountId")))
     case "GetAccountInvoice":
         return try asJSON(try await client.accounts.getInvoice(accountId: path.int("accountId"), invoiceId: path.int("invoiceId")))
+    case "GetAccountFamily":
+        return try asJSON(try await client.accounts.getFamily(accountId: path.int("accountId")))
+    case "GetStorefrontLocation":
+        return try asJSON(try await client.identity.getStorefrontLocation(userId: path.int("userId")))
+    case "ListEntryIcalEvents":
+        return try await page(
+            client,
+            try await client.calendarEvents.listForEntry(
+                entryId: path.int("entryId"),
+                options: ListEntryIcalEventsOptions(
+                    recentlySelectedCalendarId: query["recently_selected_calendar_id"]?.int, page: query.stringOrNil("page"))),
+            follow)
+    case "CreateContactNoteTyping":
+        try await client.contacts.createNoteTyping(contactId: path.int("contactId"))
+        return .unit
+    case "SendEntryAgain":
+        try await client.entries.sendEntryAgain(entryId: path.int("entryId"))
+        return .unit
     case "CreateAccountCancellation":
         try await client.accounts.createCancellation(accountId: path.int("accountId"))
+        return .unit
+    case "GetAccountPaidStatus": return try asJSON(try await client.accounts.getPaidStatus(accountId: path.int("accountId")))
+    case "ListAccountExports": return try asJSON(try await client.accounts.listExports(accountId: path.int("accountId")))
+    case "CreateAccountExport":
+        return try asJSON(try await client.accounts.createExport(
+            accountId: path.int("accountId"), body: CreateAccountExportRequestContent(kind: body.string("kind"))))
+    case "GetAccountExportDownload":
+        return try asJSON(try await client.accounts.getExportDownload(accountId: path.int("accountId"), exportId: path.int("exportId")))
+    case "GetAccountFamilyInvitation": return try asJSON(try await client.accounts.getFamilyInvitation(accountId: path.int("accountId")))
+    case "CreateAccountFamilyInvitationAcceptance":
+        try await client.accounts.createFamilyInvitationAcceptance(
+            accountId: path.int("accountId"),
+            body: CreateAccountFamilyInvitationAcceptanceRequestContent(invitationId: body.int("invitation_id")))
+        return .unit
+    case "GetClosedAccount": return try asJSON(try await client.accounts.getClosed(accountId: path.int("accountId")))
+    case "CreateAccountDeletion":
+        try await client.accounts.createDeletion(
+            accountId: path.int("accountId"),
+            body: CreateAccountDeletionRequestContent(confirmationPhrase: body.string("confirmation_phrase")))
+        return .unit
+    case "CreateDevice":
+        return try asJSON(try await client.devices.create(body: CreateDeviceRequestContent(device: CreateDevicePayload(
+            token: body.string("token"), platform: body.string("platform"), name: body.stringOrNil("name"),
+            silent: body.boolOrNil("silent"), app: body.stringOrNil("app")))))
+    case "UpdateDevice":
+        try await client.devices.update(deviceId: path.string("deviceId"), body: UpdateDeviceRequestContent(device: UpdateDevicePayload(
+            token: body.stringOrNil("token"), platform: body.stringOrNil("platform"), name: body.stringOrNil("name"),
+            silent: body.boolOrNil("silent"), app: body.stringOrNil("app"))))
+        return .unit
+    case "DestroyDevice":
+        try await client.devices.destroy(deviceId: path.string("deviceId"))
         return .unit
     case "CreateSudoSession":
         try await client.identity.createSudoSession(body: CreateSudoSessionRequestContent(password: SensitiveString(body.string("password"))))
@@ -440,6 +493,50 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "ReplyToCalendarEvent":
         try await client.calendarEvents.reply(
             eventId: path.int("eventId"), body: ReplyToCalendarEventRequestContent(calendarEventOutboundReply: calendarEventReply(body)))
+        return .unit
+    case "GetBoxGlance": return try asJSON(try await client.boxes.getGlance(boxId: path.int("boxId")))
+    case "RecordBoxGlance":
+        try await client.boxes.recordGlance(boxId: path.int("boxId"))
+        return .unit
+    case "CreateIcalFileUpload":
+        try await client.calendars.createIcalFileUpload(body: CreateIcalFileUploadRequestContent(calendarIcalUploadFile: icalFileUpload(body)))
+        return .unit
+    case "ListAttendableContacts":
+        return try asJSON(
+            try await client.contacts.listAttendable(options: ListAttendableContactsOptions(includeSelf: query.boolOrNil("include_self"))))
+    case "ListContactAttachments":
+        return try await page(
+            client,
+            try await client.contacts.listAttachments(
+                contactId: path.int("contactId"), options: ListContactAttachmentsOptions(page: query.stringOrNil("page"))),
+            testCase.followsNextPage)
+    case "ListDomainAttachments":
+        return try await page(
+            client,
+            try await client.contacts.listDomainAttachments(
+                domainId: path.int("domainId"), options: ListDomainAttachmentsOptions(page: query.stringOrNil("page"))),
+            testCase.followsNextPage)
+    case "ListContactEmailsFrom":
+        return try await page(
+            client,
+            try await client.contacts.listEmailsFrom(
+                contactId: path.int("contactId"), options: ListContactEmailsFromOptions(page: query.stringOrNil("page"))),
+            testCase.followsNextPage)
+    case "ListContactEmailsTo":
+        return try await page(
+            client,
+            try await client.contacts.listEmailsTo(
+                contactId: path.int("contactId"), options: ListContactEmailsToOptions(page: query.stringOrNil("page"))),
+            testCase.followsNextPage)
+    case "ReplyToEntryIcalEvent":
+        try await client.calendarEvents.replyToIcalEvent(
+            entryId: path.int("entryId"), icalEventId: path.int("icalEventId"),
+            body: ReplyToEntryIcalEventRequestContent(calendarEventOutboundReply: entryIcalEventReply(body)))
+        return .unit
+    case "SyncEntryIcalEvent":
+        try await client.calendarEvents.syncIcalEvent(
+            entryId: path.int("entryId"), icalEventId: path.int("icalEventId"),
+            options: SyncEntryIcalEventOptions(calendarId: query["calendar_id"]?.int))
         return .unit
     case "NewEntryForward": return try asJSON(try await client.entries.newForward(entryId: path.int("entryId")))
 
@@ -621,6 +718,18 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
         return try asJSON([
             "event_deleted": try await client.calendarEvents.replyToCalendarEvent(eventId: path.int("eventId"), reply: calendarEventReply(body))
         ])
+    case "CreateIcalFileUpload":
+        let upload = icalFileUpload(body)
+        try await client.calendars.importIcalFile(signedId: upload.icalFile, calendarId: upload.destinationCalendarId)
+        return .unit
+    case "ReplyToEntryIcalEvent":
+        try await client.calendarEvents.replyToEntryIcalEvent(
+            entryId: path.int("entryId"), icalEventId: path.int("icalEventId"), reply: entryIcalEventReply(body))
+        return .unit
+    case "SyncEntryIcalEvent":
+        try await client.calendarEvents.syncEntryIcalEvent(
+            entryId: path.int("entryId"), icalEventId: path.int("icalEventId"), calendarId: testCase.queryParams["calendar_id"]?.int)
+        return .unit
     case "UndoSend":
         return try asJSON(["entry_id": try await client.topics.undoTopicSend(topicId: path.int("topicId"))])
     case "ListBoxes": return try await page(client, try await client.boxes.list(), testCase.followsNextPage)
@@ -720,6 +829,17 @@ private func calendarEventUpdate(_ body: FixtureJSON) -> CalendarEventUpdate {
     CalendarEventUpdate(
         title: body.stringOrNil("title"), startsAt: body.stringOrNil("starts_at"), endsAt: body.stringOrNil("ends_at"),
         allDay: body.boolOrNil("all_day"), startTime: body.stringOrNil("start_time"), endTime: body.stringOrNil("end_time"))
+}
+
+private func entryIcalEventReply(_ body: FixtureJSON) -> EntryIcalEventReply {
+    let reply = body["calendar_event_outbound_reply"] ?? .null
+    return EntryIcalEventReply(
+        status: reply.string("status"), senderEmailAddress: reply.string("sender_email_address"), calendarId: reply["calendar_id"]?.int)
+}
+
+private func icalFileUpload(_ body: FixtureJSON) -> IcalFileUpload {
+    let upload = body["calendar_ical_upload_file"] ?? .null
+    return IcalFileUpload(icalFile: upload.string("ical_file"), destinationCalendarId: upload.int("destination_calendar_id"))
 }
 
 private func calendarEventReply(_ body: FixtureJSON) -> CalendarEventReply {

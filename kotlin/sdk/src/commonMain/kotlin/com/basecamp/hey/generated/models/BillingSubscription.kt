@@ -11,6 +11,10 @@ data class BillingSubscription(
      * Dollars.
      */
     val price: Double,
+    /**
+     * The length of one period: `frequency` as a noun.
+     */
+    val duration: BillingDuration,
     val free: Boolean,
     val premium: Boolean,
     val frequency: BillingFrequency? = null,

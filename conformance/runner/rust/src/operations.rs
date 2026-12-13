@@ -9,8 +9,8 @@ use hey_sdk::services::{
     UpdateOccurrenceParams,
 };
 use hey_sdk::services::{
-    boxes, calendars, clearances, collections, contacts, entries, folders, journal, postings,
-    search, stickies, time_tracks, topics, world,
+    boxes, calendar_events, calendars, clearances, collections, contacts, entries, folders,
+    journal, postings, search, stickies, time_tracks, topics, world,
 };
 use hey_sdk::{Client, Config, Date, Error, Page, SensitiveString, TokenProvider, models};
 use serde::Serialize;
@@ -673,15 +673,24 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             Ok(Outcome::Unit)
         }
         "DeleteWorldPost" => {
-            client.world().delete_post(&string_param(path, "postToken")).await?;
+            client
+                .world()
+                .delete_post(&string_param(path, "postToken"))
+                .await?;
             Ok(Outcome::Unit)
         }
         "CreateWorldPostPin" => {
-            client.world().pin_post(&string_param(path, "postToken")).await?;
+            client
+                .world()
+                .pin_post(&string_param(path, "postToken"))
+                .await?;
             Ok(Outcome::Unit)
         }
         "DeleteWorldPostPin" => {
-            client.world().unpin_post(&string_param(path, "postToken")).await?;
+            client
+                .world()
+                .unpin_post(&string_param(path, "postToken"))
+                .await?;
             Ok(Outcome::Unit)
         }
         "DeleteSnippet" => {
@@ -1001,6 +1010,18 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             client.identity().join_spam_corps().await?;
             Ok(Outcome::Unit)
         }
+        "GetCalendarDay" => json(
+            client
+                .calendar_periods()
+                .get_day(&string_param(path, "day"))
+                .await?,
+        ),
+        "GetCalendarWeek" => json(
+            client
+                .calendar_periods()
+                .get_week(&string_param(path, "week"))
+                .await?,
+        ),
         "GetAccountBilling" => json(
             client
                 .accounts()
@@ -1016,10 +1037,148 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 )
                 .await?,
         ),
+        "GetAccountFamily" => json(
+            client
+                .accounts()
+                .get_family(int64_param(path, "accountId"))
+                .await?,
+        ),
+        "GetStorefrontLocation" => json(
+            client
+                .identity()
+                .get_storefront_location(int64_param(path, "userId"))
+                .await?,
+        ),
+        "ListEntryIcalEvents" => {
+            let params = calendar_events::ListEntryIcalEventsParams {
+                recently_selected_calendar_id: query
+                    .get("recently_selected_calendar_id")
+                    .and_then(Value::as_i64),
+                page: string_ptr_param(query, "page"),
+            };
+            let result = client
+                .calendar_events()
+                .list_for_entry(int64_param(path, "entryId"), &params)
+                .await?;
+            page(client, result, follow).await
+        }
+        "CreateContactNoteTyping" => {
+            client
+                .contacts()
+                .create_note_typing(int64_param(path, "contactId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "SendEntryAgain" => {
+            client
+                .entries()
+                .send_entry_again(int64_param(path, "entryId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "CreateAccountCancellation" => {
             client
                 .accounts()
                 .create_cancellation(int64_param(path, "accountId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "GetAccountPaidStatus" => json(
+            client
+                .accounts()
+                .get_paid_status(int64_param(path, "accountId"))
+                .await?,
+        ),
+        "ListAccountExports" => json(
+            client
+                .accounts()
+                .list_exports(int64_param(path, "accountId"))
+                .await?,
+        ),
+        "CreateAccountExport" => {
+            let request = models::CreateAccountExportRequestContent {
+                kind: string_param(body, "kind"),
+            };
+            json(
+                client
+                    .accounts()
+                    .create_export(int64_param(path, "accountId"), &request)
+                    .await?,
+            )
+        }
+        "GetAccountExportDownload" => json(
+            client
+                .accounts()
+                .get_export_download(
+                    int64_param(path, "accountId"),
+                    int64_param(path, "exportId"),
+                )
+                .await?,
+        ),
+        "GetAccountFamilyInvitation" => json(
+            client
+                .accounts()
+                .get_family_invitation(int64_param(path, "accountId"))
+                .await?,
+        ),
+        "CreateAccountFamilyInvitationAcceptance" => {
+            let request = models::CreateAccountFamilyInvitationAcceptanceRequestContent {
+                invitation_id: int64_param(body, "invitation_id"),
+            };
+            client
+                .accounts()
+                .create_family_invitation_acceptance(int64_param(path, "accountId"), &request)
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "GetClosedAccount" => json(
+            client
+                .accounts()
+                .get_closed(int64_param(path, "accountId"))
+                .await?,
+        ),
+        "CreateAccountDeletion" => {
+            let request = models::CreateAccountDeletionRequestContent {
+                confirmation_phrase: string_param(body, "confirmation_phrase"),
+            };
+            client
+                .accounts()
+                .create_deletion(int64_param(path, "accountId"), &request)
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "CreateDevice" => {
+            let request = models::CreateDeviceRequestContent {
+                device: models::CreateDevicePayload {
+                    token: string_param(body, "token"),
+                    platform: string_param(body, "platform"),
+                    name: string_ptr_param(body, "name"),
+                    silent: bool_ptr_param(body, "silent"),
+                    app: string_ptr_param(body, "app"),
+                },
+            };
+            json(client.devices().create(&request).await?)
+        }
+        "UpdateDevice" => {
+            let request = models::UpdateDeviceRequestContent {
+                device: models::UpdateDevicePayload {
+                    token: string_ptr_param(body, "token"),
+                    platform: string_ptr_param(body, "platform"),
+                    name: string_ptr_param(body, "name"),
+                    silent: bool_ptr_param(body, "silent"),
+                    app: string_ptr_param(body, "app"),
+                },
+            };
+            client
+                .devices()
+                .update(&string_param(path, "deviceId"), &request)
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "DestroyDevice" => {
+            client
+                .devices()
+                .destroy(&string_param(path, "deviceId"))
                 .await?;
             Ok(Outcome::Unit)
         }
@@ -1067,6 +1226,101 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                     &models::ReplyToCalendarEventRequestContent {
                         calendar_event_outbound_reply: calendar_event_reply(body),
                     },
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "GetBoxGlance" => json(
+            client
+                .boxes()
+                .get_glance(int64_param(path, "boxId"))
+                .await?,
+        ),
+        "RecordBoxGlance" => {
+            client
+                .boxes()
+                .record_glance(int64_param(path, "boxId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "CreateIcalFileUpload" => {
+            client
+                .calendars()
+                .create_ical_file_upload(&models::CreateIcalFileUploadRequestContent {
+                    calendar_ical_upload_file: ical_file_upload(body),
+                })
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "ListAttendableContacts" => {
+            let params = contacts::ListAttendableContactsParams {
+                include_self: bool_ptr_param(query, "include_self"),
+            };
+            json(client.contacts().list_attendable(&params).await?)
+        }
+        "ListContactAttachments" => {
+            let params = contacts::ListContactAttachmentsParams {
+                page: string_ptr_param(query, "page"),
+            };
+            let result = client
+                .contacts()
+                .list_attachments(int64_param(path, "contactId"), &params)
+                .await?;
+            page(client, result, follow).await
+        }
+        "ListDomainAttachments" => {
+            let params = contacts::ListDomainAttachmentsParams {
+                page: string_ptr_param(query, "page"),
+            };
+            let result = client
+                .contacts()
+                .list_domain_attachments(int64_param(path, "domainId"), &params)
+                .await?;
+            page(client, result, follow).await
+        }
+        "ListContactEmailsFrom" => {
+            let params = contacts::ListContactEmailsFromParams {
+                page: string_ptr_param(query, "page"),
+            };
+            let result = client
+                .contacts()
+                .list_emails_from(int64_param(path, "contactId"), &params)
+                .await?;
+            page(client, result, follow).await
+        }
+        "ListContactEmailsTo" => {
+            let params = contacts::ListContactEmailsToParams {
+                page: string_ptr_param(query, "page"),
+            };
+            let result = client
+                .contacts()
+                .list_emails_to(int64_param(path, "contactId"), &params)
+                .await?;
+            page(client, result, follow).await
+        }
+        "ReplyToEntryIcalEvent" => {
+            client
+                .calendar_events()
+                .reply_to_ical_event(
+                    int64_param(path, "entryId"),
+                    int64_param(path, "icalEventId"),
+                    &models::ReplyToEntryIcalEventRequestContent {
+                        calendar_event_outbound_reply: entry_ical_event_reply(body),
+                    },
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "SyncEntryIcalEvent" => {
+            let params = hey_sdk::services::calendar_events::SyncEntryIcalEventParams {
+                calendar_id: query.get("calendar_id").and_then(Value::as_i64),
+            };
+            client
+                .calendar_events()
+                .sync_ical_event(
+                    int64_param(path, "entryId"),
+                    int64_param(path, "icalEventId"),
+                    &params,
                 )
                 .await?;
             Ok(Outcome::Unit)
@@ -1554,6 +1808,36 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
                 .reply_to_calendar_event(int64_param(path, "eventId"), &calendar_event_reply(body))
                 .await?,
         })),
+        "CreateIcalFileUpload" => {
+            let upload = ical_file_upload(body);
+            client
+                .calendars()
+                .import_ical_file(&upload.ical_file, upload.destination_calendar_id)
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "ReplyToEntryIcalEvent" => {
+            client
+                .calendar_events()
+                .reply_to_entry_ical_event(
+                    int64_param(path, "entryId"),
+                    int64_param(path, "icalEventId"),
+                    &entry_ical_event_reply(body),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "SyncEntryIcalEvent" => {
+            client
+                .calendar_events()
+                .sync_entry_ical_event(
+                    int64_param(path, "entryId"),
+                    int64_param(path, "icalEventId"),
+                    case.query_params.get("calendar_id").and_then(Value::as_i64),
+                )
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "DeleteCalendarEventOccurrence" => {
             let occurrence: OccurrenceId = string_param(path, "occurrenceId").parse()?;
             let scope: OccurrenceScope = string_param(body, "scope").parse()?;
@@ -1794,5 +2078,44 @@ fn calendar_event_reply(body: &Params) -> models::CalendarEventReply {
     models::CalendarEventReply {
         status: field("status"),
         sender_email_address: field("sender_email_address"),
+    }
+}
+
+/// The reply to a message's calendar file a fixture sends under `calendar_event_outbound_reply`.
+fn entry_ical_event_reply(body: &Params) -> models::EntryIcalEventReply {
+    let reply = body
+        .get("calendar_event_outbound_reply")
+        .and_then(Value::as_object);
+    let field = |key: &str| {
+        reply
+            .and_then(|reply| reply.get(key))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
+    models::EntryIcalEventReply {
+        status: field("status"),
+        sender_email_address: field("sender_email_address"),
+        calendar_id: reply
+            .and_then(|reply| reply.get("calendar_id"))
+            .and_then(Value::as_i64),
+    }
+}
+
+/// The calendar file a fixture imports under `calendar_ical_upload_file`.
+fn ical_file_upload(body: &Params) -> models::IcalFileUpload {
+    let upload = body
+        .get("calendar_ical_upload_file")
+        .and_then(Value::as_object);
+    models::IcalFileUpload {
+        ical_file: upload
+            .and_then(|upload| upload.get("ical_file"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
+        destination_calendar_id: upload
+            .and_then(|upload| upload.get("destination_calendar_id"))
+            .and_then(Value::as_i64)
+            .unwrap_or_default(),
     }
 }

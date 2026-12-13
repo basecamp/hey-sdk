@@ -6,8 +6,12 @@ import com.basecamp.hey.Method
 import com.basecamp.hey.OperationInfo
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.Calendar
+import com.basecamp.hey.generated.models.CreateIcalFileUploadRequestContent
+import com.basecamp.hey.generated.models.IcalFileUpload
 import com.basecamp.hey.generated.models.Recording
 import com.basecamp.hey.isSameOrigin
+import com.basecamp.hey.json
+import com.basecamp.hey.resolveReference
 import io.ktor.http.Url
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
@@ -199,6 +203,48 @@ class CalendarsService(client: HeyClient) : GeneratedCalendarsService(client) {
         return if (cursor.page != null) cursor to null else null to cursor
     }
 
+    /**
+     * Imports a calendar file into one of the person's own calendars, [calendarId]: [signedId]
+     * is the signed id of a direct upload of a `text/calendar` file. HEY imports it in the
+     * background, so the events arrive as the import makes them. A calendar that is not the
+     * person's, or one that mirrors a feed, is [HeyException.NotFound]; a file that is empty or
+     * not `text/calendar` is [HeyException.Validation].
+     *
+     * HEY answers an import with a redirect to the calendar's weeks, `/calendar/weeks`, which
+     * this takes as the answer rather than follow ([icalFileImported]). Any other redirect is
+     * HEY importing nothing, a [HeyException.Api] whose `httpStatus` is the redirect's: one to
+     * the family reactivation page when the account's family organizer has to reactivate it.
+     *
+     * The generated [GeneratedCalendarsService.createIcalFileUpload] follows no redirect, so
+     * every answer HEY gives it is an error carrying the 3xx, an import's included.
+     */
+    suspend fun importIcalFile(signedId: String, calendarId: Long) {
+        val operation = client.operation(Routes.CREATE_ICAL_FILE_UPLOAD, listOf())
+        operation.resourceId(calendarId)
+        operation.json(CreateIcalFileUploadRequestContent(IcalFileUpload(icalFile = signedId, destinationCalendarId = calendarId)))
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        client.asOperation(operation.info) {
+            val response = client.execute(operation)
+            if (redirectLocation(response)?.let(::icalFileImported) != true) {
+                throw calendarWriteRedirected(
+                    response, "imported",
+                    "HEY answered with a redirect that is not the calendar, so nothing is known to be imported",
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Whether the redirect HEY answers a calendar file import with is the import, for a caller
+ * holding that `Location`: the calendar's weeks, `/calendar/weeks`, is, and anything else is
+ * no import.
+ */
+fun icalFileImported(location: String): Boolean {
+    val target = resolveReference(ENTRY_LOCATION_BASE, location) ?: return false
+    return target.encodedPath.trim('/').split('/') == listOf("calendar", "weeks")
 }
 
 private fun changesInfo(operation: String, resourceType: String): OperationInfo =

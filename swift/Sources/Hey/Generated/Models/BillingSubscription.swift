@@ -4,6 +4,8 @@ public struct BillingSubscription: Codable, Sendable, Equatable {
     public var name: String
     /// Dollars.
     public var price: Double
+    /// The length of one period: `frequency` as a noun.
+    public var duration: BillingDuration
     public var free: Bool
     public var premium: Bool
     public var frequency: BillingFrequency?
@@ -11,12 +13,14 @@ public struct BillingSubscription: Codable, Sendable, Equatable {
     public init(
         name: String,
         price: Double,
+        duration: BillingDuration,
         free: Bool,
         premium: Bool,
         frequency: BillingFrequency? = nil
     ) {
         self.name = name
         self.price = price
+        self.duration = duration
         self.free = free
         self.premium = premium
         self.frequency = frequency

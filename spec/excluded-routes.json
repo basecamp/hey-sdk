@@ -136,11 +136,6 @@
   },
   {
     "method": "GET",
-    "path": "/calendar/autocompletable/attendable_contacts",
-    "reason": "phase-2: calendar autocomplete"
-  },
-  {
-    "method": "GET",
     "path": "/calendar/autocompletable/categories",
     "reason": "phase-2: calendar autocomplete"
   },
@@ -578,11 +573,6 @@
     "method": "GET",
     "path": "/calendar",
     "reason": "phase-2: calendar home"
-  },
-  {
-    "method": "POST",
-    "path": "/calendar/ical/file_uploads",
-    "reason": "phase-2: calendar iCal import"
   },
   {
     "method": "POST",
@@ -1316,11 +1306,6 @@
   },
   {
     "method": "GET",
-    "path": "/contacts/{contact_id}/attachments",
-    "reason": "phase-2: contact attachments"
-  },
-  {
-    "method": "GET",
     "path": "/contacts/{contact_id}/box",
     "reason": "phase-2: contact box settings"
   },
@@ -1348,16 +1333,6 @@
     "method": "PUT",
     "path": "/contacts/{contact_id}/clearance",
     "reason": "phase-2: contact clearance"
-  },
-  {
-    "method": "GET",
-    "path": "/contacts/{contact_id}/every_from",
-    "reason": "phase-2: contact history"
-  },
-  {
-    "method": "GET",
-    "path": "/contacts/{contact_id}/every_to",
-    "reason": "phase-2: contact history"
   },
   {
     "method": "GET",
@@ -1397,11 +1372,6 @@
   {
     "method": "PUT",
     "path": "/contacts/{contact_id}/note",
-    "reason": "phase-2: contact notes"
-  },
-  {
-    "method": "POST",
-    "path": "/contacts/{contact_id}/note/typing",
     "reason": "phase-2: contact notes"
   },
   {
@@ -1433,11 +1403,6 @@
     "method": "GET",
     "path": "/contacts/denied",
     "reason": "phase-2: denied contacts"
-  },
-  {
-    "method": "GET",
-    "path": "/domains/{domain_id}/attachments",
-    "reason": "phase-2: domain management"
   },
   {
     "method": "DELETE",
@@ -1510,11 +1475,6 @@
     "reason": "phase-2: entry CRUD"
   },
   {
-    "method": "POST",
-    "path": "/entries/{entry_id}/redelivery",
-    "reason": "phase-2: entry redelivery (send again after a delivery error)"
-  },
-  {
     "method": "PUT",
     "path": "/entries/{entry_id}/status/trashed",
     "reason": "phase-2: entry CRUD"
@@ -1583,21 +1543,6 @@
     "method": "PUT",
     "path": "/entries/{entry_id}/forwards/{id}",
     "reason": "phase-2: entry forwarding"
-  },
-  {
-    "method": "GET",
-    "path": "/entries/{entry_id}/ical_events",
-    "reason": "phase-2: entry iCal events"
-  },
-  {
-    "method": "POST",
-    "path": "/entries/{entry_id}/ical_events/{ical_event_id}/outbound_replies",
-    "reason": "phase-2: entry iCal events"
-  },
-  {
-    "method": "POST",
-    "path": "/entries/{entry_id}/ical_events/{ical_event_id}/sync",
-    "reason": "phase-2: entry iCal events"
   },
   {
     "method": "GET",
@@ -1772,27 +1717,17 @@
   {
     "method": "DELETE",
     "path": "/boxes/{box_id}/glance",
-    "reason": "phase-2: mobile triage surface"
-  },
-  {
-    "method": "GET",
-    "path": "/boxes/{box_id}/glance",
-    "reason": "phase-2: mobile triage surface"
+    "reason": "routed by `resource :glance`, but Boxes::GlancesController has no update or destroy action: 404"
   },
   {
     "method": "PATCH",
     "path": "/boxes/{box_id}/glance",
-    "reason": "phase-2: mobile triage surface"
-  },
-  {
-    "method": "POST",
-    "path": "/boxes/{box_id}/glance",
-    "reason": "phase-2: mobile triage surface"
+    "reason": "routed by `resource :glance`, but Boxes::GlancesController has no update or destroy action: 404"
   },
   {
     "method": "PUT",
     "path": "/boxes/{box_id}/glance",
-    "reason": "phase-2: mobile triage surface"
+    "reason": "routed by `resource :glance`, but Boxes::GlancesController has no update or destroy action: 404"
   },
   {
     "method": "PATCH",
@@ -1953,6 +1888,11 @@
     "method": "POST",
     "path": "/my/account_filter",
     "reason": "phase-2: personal settings and preferences"
+  },
+  {
+    "method": "POST",
+    "path": "/my/device_key",
+    "reason": "auth: an old app registers the key its upgrade to the new app is proved with; only a shipped app's token may"
   },
   {
     "method": "PATCH",
@@ -2572,32 +2512,17 @@
   {
     "method": "GET",
     "path": "/devices",
-    "reason": "phase-2: push device registration"
-  },
-  {
-    "method": "POST",
-    "path": "/devices",
-    "reason": "phase-2: push device registration"
-  },
-  {
-    "method": "DELETE",
-    "path": "/devices/{id}",
-    "reason": "phase-2: push device registration"
+    "reason": "routed by resources :devices, but DevicesController has no index action, so HEY answers 404"
   },
   {
     "method": "GET",
     "path": "/devices/{id}",
-    "reason": "phase-2: push device registration"
-  },
-  {
-    "method": "PATCH",
-    "path": "/devices/{id}",
-    "reason": "phase-2: push device registration"
+    "reason": "a device's own record, left out: an app keeps what CreateDevice answered"
   },
   {
     "method": "PUT",
     "path": "/devices/{id}",
-    "reason": "phase-2: push device registration"
+    "reason": "the PUT twin of PATCH /devices/{id} (UpdateDevice), the same Rails route"
   },
   {
     "method": "DELETE",
@@ -3373,5 +3298,15 @@
     "method": "POST",
     "path": "/oauth/device_authorizations",
     "reason": "auth: RFC 8628 device authorization, open only to a client whose row enables device flow; no SDK client uses it yet, so it waits for one, with CreateToken's device_code grant"
+  },
+  {
+    "method": "POST",
+    "path": "/oauth/authorization_challenge",
+    "reason": "auth: first-party sign-in by challenge for the new apps, bound to a DPoP key; the SDK's token endpoint is CreateToken"
+  },
+  {
+    "method": "GET",
+    "path": "/outpost/.well-known/jwks.json",
+    "reason": "infrastructure: the public keys that verify the tokens HEY issues to a separate service, not an API of the mailbox"
   }
 ]

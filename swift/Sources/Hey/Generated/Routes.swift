@@ -207,6 +207,69 @@ public enum Routes {
         retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
     )
 
+    /// `POST /accounts/{accountId}/deletion.json`
+    public static let createAccountDeletion = Route(
+        id: "CreateAccountDeletion",
+        service: "Accounts",
+        method: .post,
+        path: "/accounts/{accountId}/deletion.json",
+        pattern: "/accounts/{accountId}/deletion",
+        resource: "Accounts",
+        resourceType: "deletion",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+    )
+
+    /// `POST /accounts/{accountId}/exports.json`
+    public static let createAccountExport = Route(
+        id: "CreateAccountExport",
+        service: "Accounts",
+        method: .post,
+        path: "/accounts/{accountId}/exports.json",
+        pattern: "/accounts/{accountId}/exports",
+        resource: "Accounts",
+        resourceType: "export",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+    )
+
+    /// `POST /accounts/{accountId}/family_invitation_acceptances.json`
+    public static let createAccountFamilyInvitationAcceptance = Route(
+        id: "CreateAccountFamilyInvitationAcceptance",
+        service: "Accounts",
+        method: .post,
+        path: "/accounts/{accountId}/family_invitation_acceptances.json",
+        pattern: "/accounts/{accountId}/family_invitation_acceptances",
+        resource: "Accounts",
+        resourceType: "family_invitation",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+    )
+
     /// `POST /boxes/{boxId}/designations.json`
     public static let createBoxDesignation = Route(
         id: "CreateBoxDesignation",
@@ -367,6 +430,46 @@ public enum Routes {
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `POST /contacts/{contactId}/note/typing.json`
+    public static let createContactNoteTyping = Route(
+        id: "CreateContactNoteTyping",
+        service: "Contacts",
+        method: .post,
+        path: "/contacts/{contactId}/note/typing.json",
+        pattern: "/contacts/{contactId}/note/typing",
+        resource: "Contacts",
+        resourceType: "note",
+        params: [
+            RouteParam(name: "contactId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+    )
+
+    /// `POST /devices.json`
+    public static let createDevice = Route(
+        id: "CreateDevice",
+        service: "Devices",
+        method: .post,
+        path: "/devices.json",
+        pattern: "/devices",
+        resource: "Devices",
+        resourceType: "device",
+        params: [],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+    )
+
     /// `POST /rails/active_storage/direct_uploads.json`
     public static let createDirectUpload = Route(
         id: "CreateDirectUpload",
@@ -441,6 +544,26 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `POST /calendar/ical/file_uploads.json`
+    public static let createIcalFileUpload = Route(
+        id: "CreateIcalFileUpload",
+        service: "Calendars",
+        method: .post,
+        path: "/calendar/ical/file_uploads.json",
+        pattern: "/calendar/ical/file_uploads",
+        resource: "Calendars",
+        resourceType: "calendar",
+        params: [],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
     )
 
     /// `POST /messages.json`
@@ -1322,6 +1445,27 @@ public enum Routes {
         noRedirect: true
     )
 
+    /// `DELETE /devices/{deviceId}`
+    public static let destroyDevice = Route(
+        id: "DestroyDevice",
+        service: "Devices",
+        method: .delete,
+        path: "/devices/{deviceId}",
+        pattern: "/devices/{deviceId}",
+        resource: "Devices",
+        resourceType: "device",
+        params: [
+            RouteParam(name: "deviceId", role: .recording, kind: .string),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+    )
+
     /// `DELETE /my/notification_bells/{notifiableSgid}`
     public static let disableNotificationBell = Route(
         id: "DisableNotificationBell",
@@ -1442,6 +1586,71 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /accounts/{accountId}/exports/{exportId}/download.json`
+    public static let getAccountExportDownload = Route(
+        id: "GetAccountExportDownload",
+        service: "Accounts",
+        method: .get,
+        path: "/accounts/{accountId}/exports/{exportId}/download.json",
+        pattern: "/accounts/{accountId}/exports/{exportId}/download",
+        resource: "Accounts",
+        resourceType: "export",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+            RouteParam(name: "exportId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
+    /// `GET /accounts/{accountId}/families.json`
+    public static let getAccountFamily = Route(
+        id: "GetAccountFamily",
+        service: "Accounts",
+        method: .get,
+        path: "/accounts/{accountId}/families.json",
+        pattern: "/accounts/{accountId}/families",
+        resource: "Accounts",
+        resourceType: "family",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /accounts/{accountId}/family_invitation_acceptances/new.json`
+    public static let getAccountFamilyInvitation = Route(
+        id: "GetAccountFamilyInvitation",
+        service: "Accounts",
+        method: .get,
+        path: "/accounts/{accountId}/family_invitation_acceptances/new.json",
+        pattern: "/accounts/{accountId}/family_invitation_acceptances/new",
+        resource: "Accounts",
+        resourceType: "family_invitation",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `GET /accounts/{accountId}/invoices/{invoiceId}`
     public static let getAccountInvoice = Route(
         id: "GetAccountInvoice",
@@ -1454,6 +1663,27 @@ public enum Routes {
         params: [
             RouteParam(name: "accountId", role: .parent, kind: .int64),
             RouteParam(name: "invoiceId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /accounts/{accountId}/paid_status.json`
+    public static let getAccountPaidStatus = Route(
+        id: "GetAccountPaidStatus",
+        service: "Accounts",
+        method: .get,
+        path: "/accounts/{accountId}/paid_status.json",
+        pattern: "/accounts/{accountId}/paid_status",
+        resource: "Accounts",
+        resourceType: "paid_status",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
         ],
         idempotent: true,
         readonly: true,
@@ -1540,6 +1770,27 @@ public enum Routes {
         html: false,
         emptyOn: [],
         pagination: .link,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /boxes/{boxId}/glance.json`
+    public static let getBoxGlance = Route(
+        id: "GetBoxGlance",
+        service: "Boxes",
+        method: .get,
+        path: "/boxes/{boxId}/glance.json",
+        pattern: "/boxes/{boxId}/glance",
+        resource: "Boxes",
+        resourceType: "box",
+        params: [
+            RouteParam(name: "boxId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
@@ -1747,6 +1998,27 @@ public enum Routes {
         html: false,
         emptyOn: [],
         pagination: .link,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /accounts/{accountId}/closed.json`
+    public static let getClosedAccount = Route(
+        id: "GetClosedAccount",
+        service: "Accounts",
+        method: .get,
+        path: "/accounts/{accountId}/closed.json",
+        pattern: "/accounts/{accountId}/closed",
+        resource: "Accounts",
+        resourceType: "account",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
@@ -2150,6 +2422,27 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /storefront/users/{userId}/location.json`
+    public static let getStorefrontLocation = Route(
+        id: "GetStorefrontLocation",
+        service: "Identity",
+        method: .get,
+        path: "/storefront/users/{userId}/location.json",
+        pattern: "/storefront/users/{userId}/location",
+        resource: "Identity",
+        resourceType: "storefront_location",
+        params: [
+            RouteParam(name: "userId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `GET /topics/{topicId}`
     public static let getTopic = Route(
         id: "GetTopic",
@@ -2456,6 +2749,27 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /accounts/{accountId}/exports.json`
+    public static let listAccountExports = Route(
+        id: "ListAccountExports",
+        service: "Accounts",
+        method: .get,
+        path: "/accounts/{accountId}/exports.json",
+        pattern: "/accounts/{accountId}/exports",
+        resource: "Accounts",
+        resourceType: "export",
+        params: [
+            RouteParam(name: "accountId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `GET /autocompletable/contacts/addressable.json`
     public static let listAddressableContacts = Route(
         id: "ListAddressableContacts",
@@ -2463,6 +2777,25 @@ public enum Routes {
         method: .get,
         path: "/autocompletable/contacts/addressable.json",
         pattern: "/autocompletable/contacts/addressable",
+        resource: "Contacts",
+        resourceType: "contact",
+        params: [],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /calendar/autocompletable/attendable_contacts.json`
+    public static let listAttendableContacts = Route(
+        id: "ListAttendableContacts",
+        service: "Contacts",
+        method: .get,
+        path: "/calendar/autocompletable/attendable_contacts.json",
+        pattern: "/calendar/autocompletable/attendable_contacts",
         resource: "Contacts",
         resourceType: "contact",
         params: [],
@@ -2629,6 +2962,69 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /contacts/{contactId}/attachments.json`
+    public static let listContactAttachments = Route(
+        id: "ListContactAttachments",
+        service: "Contacts",
+        method: .get,
+        path: "/contacts/{contactId}/attachments.json",
+        pattern: "/contacts/{contactId}/attachments",
+        resource: "Contacts",
+        resourceType: "contact",
+        params: [
+            RouteParam(name: "contactId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .link,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /contacts/{contactId}/every_from.json`
+    public static let listContactEmailsFrom = Route(
+        id: "ListContactEmailsFrom",
+        service: "Contacts",
+        method: .get,
+        path: "/contacts/{contactId}/every_from.json",
+        pattern: "/contacts/{contactId}/every_from",
+        resource: "Contacts",
+        resourceType: "contact",
+        params: [
+            RouteParam(name: "contactId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .link,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /contacts/{contactId}/every_to.json`
+    public static let listContactEmailsTo = Route(
+        id: "ListContactEmailsTo",
+        service: "Contacts",
+        method: .get,
+        path: "/contacts/{contactId}/every_to.json",
+        pattern: "/contacts/{contactId}/every_to",
+        resource: "Contacts",
+        resourceType: "contact",
+        params: [
+            RouteParam(name: "contactId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .link,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `GET /my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json`
     public static let listContactGroupContacts = Route(
         id: "ListContactGroupContacts",
@@ -2691,6 +3087,27 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /domains/{domainId}/attachments.json`
+    public static let listDomainAttachments = Route(
+        id: "ListDomainAttachments",
+        service: "Contacts",
+        method: .get,
+        path: "/domains/{domainId}/attachments.json",
+        pattern: "/domains/{domainId}/attachments",
+        resource: "Contacts",
+        resourceType: "contact",
+        params: [
+            RouteParam(name: "domainId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .link,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `GET /entries/drafts.json`
     public static let listDrafts = Route(
         id: "ListDrafts",
@@ -2701,6 +3118,27 @@ public enum Routes {
         resource: "Entries",
         resourceType: "draft",
         params: [],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .link,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /entries/{entryId}/ical_events.json`
+    public static let listEntryIcalEvents = Route(
+        id: "ListEntryIcalEvents",
+        service: "CalendarEvents",
+        method: .get,
+        path: "/entries/{entryId}/ical_events.json",
+        pattern: "/entries/{entryId}/ical_events",
+        resource: "Calendar Events",
+        resourceType: "ical_event",
+        params: [
+            RouteParam(name: "entryId", role: .parent, kind: .int64),
+        ],
         idempotent: true,
         readonly: true,
         html: false,
@@ -3268,6 +3706,27 @@ public enum Routes {
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `POST /boxes/{boxId}/glance.json`
+    public static let recordBoxGlance = Route(
+        id: "RecordBoxGlance",
+        service: "Boxes",
+        method: .post,
+        path: "/boxes/{boxId}/glance.json",
+        pattern: "/boxes/{boxId}/glance",
+        resource: "Boxes",
+        resourceType: "box",
+        params: [
+            RouteParam(name: "boxId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `DELETE /postings/box_groups.json`
     public static let removePostingsFromBoxGroup = Route(
         id: "RemovePostingsFromBoxGroup",
@@ -3320,6 +3779,29 @@ public enum Routes {
         resourceType: "calendar_event",
         params: [
             RouteParam(name: "eventId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
+    )
+
+    /// `POST /entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json`
+    public static let replyToEntryIcalEvent = Route(
+        id: "ReplyToEntryIcalEvent",
+        service: "CalendarEvents",
+        method: .post,
+        path: "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json",
+        pattern: "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies",
+        resource: "Calendar Events",
+        resourceType: "calendar_event",
+        params: [
+            RouteParam(name: "entryId", role: .parent, kind: .int64),
+            RouteParam(name: "icalEventId", role: .parent, kind: .int64),
         ],
         idempotent: false,
         readonly: false,
@@ -3479,6 +3961,27 @@ public enum Routes {
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `POST /entries/{entryId}/redelivery.json`
+    public static let sendEntryAgain = Route(
+        id: "SendEntryAgain",
+        service: "Entries",
+        method: .post,
+        path: "/entries/{entryId}/redelivery.json",
+        pattern: "/entries/{entryId}/redelivery",
+        resource: "Entries",
+        resourceType: "entry",
+        params: [
+            RouteParam(name: "entryId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+    )
+
     /// `POST /calendar/ongoing_time_track.json`
     public static let startTimeTrack = Route(
         id: "StartTimeTrack",
@@ -3517,6 +4020,29 @@ public enum Routes {
         pagination: .unpaged,
         pageParameter: nil,
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `POST /entries/{entryId}/ical_events/{icalEventId}/sync.json`
+    public static let syncEntryIcalEvent = Route(
+        id: "SyncEntryIcalEvent",
+        service: "CalendarEvents",
+        method: .post,
+        path: "/entries/{entryId}/ical_events/{icalEventId}/sync.json",
+        pattern: "/entries/{entryId}/ical_events/{icalEventId}/sync",
+        resource: "Calendar Events",
+        resourceType: "calendar_event",
+        params: [
+            RouteParam(name: "entryId", role: .parent, kind: .int64),
+            RouteParam(name: "icalEventId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503]),
+        noRedirect: true
     )
 
     /// `POST /calendars/{calendarId}/toggle`
@@ -3994,6 +4520,27 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `PATCH /devices/{deviceId}`
+    public static let updateDevice = Route(
+        id: "UpdateDevice",
+        service: "Devices",
+        method: .patch,
+        path: "/devices/{deviceId}",
+        pattern: "/devices/{deviceId}",
+        resource: "Devices",
+        resourceType: "device",
+        params: [
+            RouteParam(name: "deviceId", role: .recording, kind: .string),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: [])
+    )
+
     /// `PUT /calendar/identity/first_week_day`
     public static let updateFirstWeekDay = Route(
         id: "UpdateFirstWeekDay",
@@ -4302,6 +4849,9 @@ public enum Routes {
         completeCalendarTodo,
         completeHabit,
         createAccountCancellation,
+        createAccountDeletion,
+        createAccountExport,
+        createAccountFamilyInvitationAcceptance,
         createBoxDesignation,
         createBoxGroup,
         createBulkReply,
@@ -4310,10 +4860,13 @@ public enum Routes {
         createCollection,
         createContact,
         createContactGroup,
+        createContactNoteTyping,
+        createDevice,
         createDirectUpload,
         createFolder,
         createFolderForPostings,
         createHabit,
+        createIcalFileUpload,
         createMessage,
         createReply,
         createSnippet,
@@ -4355,17 +4908,23 @@ public enum Routes {
         deleteWorkflowStaging,
         deleteWorldPost,
         deleteWorldPostPin,
+        destroyDevice,
         disableNotificationBell,
         emptySpam,
         emptyTrash,
         enableNotificationBell,
         filePostings,
         getAccountBilling,
+        getAccountExportDownload,
+        getAccountFamily,
+        getAccountFamilyInvitation,
         getAccountInvoice,
+        getAccountPaidStatus,
         getAdvancedSearchFilters,
         getAsidebox,
         getAutoResponder,
         getBox,
+        getBoxGlance,
         getBoxGroup,
         getBoxPostingChanges,
         getBubblebox,
@@ -4376,6 +4935,7 @@ public enum Routes {
         getCalendarYear,
         getCatchall,
         getClearances,
+        getClosedAccount,
         getCollection,
         getContact,
         getContactGroup,
@@ -4396,6 +4956,7 @@ public enum Routes {
         getOngoingTimeTrack,
         getSentTopics,
         getSpamTopics,
+        getStorefrontLocation,
         getTopic,
         getTopicCommentAudience,
         getTopicEntries,
@@ -4411,7 +4972,9 @@ public enum Routes {
         hideContact,
         joinSpamCorps,
         leaveSpamCorps,
+        listAccountExports,
         listAddressableContacts,
+        listAttendableContacts,
         listAutoResponders,
         listBoxGroups,
         listBoxes,
@@ -4420,10 +4983,15 @@ public enum Routes {
         listCalendars,
         listClips,
         listCollections,
+        listContactAttachments,
+        listContactEmailsFrom,
+        listContactEmailsTo,
         listContactGroupContacts,
         listContactGroups,
         listContacts,
+        listDomainAttachments,
         listDrafts,
+        listEntryIcalEvents,
         listInboundRedeliveries,
         listJournalEntries,
         listNotificationBells,
@@ -4452,9 +5020,11 @@ public enum Routes {
         newEntryForward,
         newEntryReply,
         puntClearances,
+        recordBoxGlance,
         removePostingsFromBoxGroup,
         renameTopic,
         replyToCalendarEvent,
+        replyToEntryIcalEvent,
         repositionWorkflowStaging,
         restoreEntry,
         restoreTopic,
@@ -4462,8 +5032,10 @@ public enum Routes {
         revealContact,
         revokeToken,
         schedulePostingsBubbleUp,
+        sendEntryAgain,
         startTimeTrack,
         stopHabit,
+        syncEntryIcalEvent,
         toggleCalendar,
         toggleCatchall,
         toggleNotificationBell,
@@ -4487,6 +5059,7 @@ public enum Routes {
         updateContactNote,
         updateContactUser,
         updateDefaultSender,
+        updateDevice,
         updateFirstWeekDay,
         updateHabit,
         updateJournalEntry,

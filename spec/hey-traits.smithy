@@ -230,8 +230,10 @@ list HeyEmptyOnStatusCodes {
 /// Whether a write can destroy data, or the caller's own access to it, with no way
 /// back for the caller: a hard delete, emptying the trash or spam, erasing a note.
 /// Moving something to the trash is not destructive — HEY restores trashed and spam
-/// threads for 30 days — and neither is a toggle with an inverse operation
-/// (hide/reveal, mute/unmute, complete/uncomplete). An ordinary edit is not
+/// threads for 30 days — unless the trashing also loses what no restore gives back:
+/// trashing a message Undo Send still holds cancels its send (DeleteMessage). Nor is a
+/// toggle with an inverse operation (hide/reveal, mute/unmute, complete/uncomplete).
+/// An ordinary edit is not
 /// destructive either. `true` when any documented path of the operation destroys,
 /// even if another path does not: MCP's destructiveHint means "may".
 ///

@@ -41,6 +41,88 @@
       "operation": "CreateAccountCancellation"
     }
   ],
+  "account-lifecycle.json": [
+    {
+      "name": "GetAccountPaidStatus reads a store-billed account with nulls where nothing applies",
+      "operation": "GetAccountPaidStatus"
+    },
+    {
+      "name": "GetAccountPaidStatus for anyone but the owner is forbidden, not retried",
+      "operation": "GetAccountPaidStatus"
+    },
+    {
+      "name": "ListAccountExports reads the exports and the kinds being exported",
+      "operation": "ListAccountExports"
+    },
+    {
+      "name": "ListAccountExports out of sudo is sudo_required",
+      "operation": "ListAccountExports"
+    },
+    {
+      "name": "CreateAccountExport sends the kind and reads the export it started",
+      "operation": "CreateAccountExport"
+    },
+    {
+      "name": "CreateAccountExport with one of that kind in progress is a 409, not sent again",
+      "operation": "CreateAccountExport"
+    },
+    {
+      "name": "GetAccountExportDownload past its expiry is a 410, not retried",
+      "operation": "GetAccountExportDownload"
+    },
+    {
+      "name": "GetAccountExportDownload reads the signed address of a processed export",
+      "operation": "GetAccountExportDownload"
+    },
+    {
+      "name": "GetAccountExportDownload follows no redirect to the file",
+      "operation": "GetAccountExportDownload"
+    },
+    {
+      "name": "GetAccountFamilyInvitation reads who invited the account",
+      "operation": "GetAccountFamilyInvitation"
+    },
+    {
+      "name": "CreateAccountFamilyInvitationAcceptance sends the invitation's id and reads no body",
+      "operation": "CreateAccountFamilyInvitationAcceptance"
+    },
+    {
+      "name": "CreateAccountFamilyInvitationAcceptance for an invitation that took another's place is a 409, not sent again",
+      "operation": "CreateAccountFamilyInvitationAcceptance"
+    },
+    {
+      "name": "GetClosedAccount reads its deletion days as dates",
+      "operation": "GetClosedAccount"
+    },
+    {
+      "name": "CreateAccountDeletion sends the confirmation phrase and reads no body",
+      "operation": "CreateAccountDeletion"
+    },
+    {
+      "name": "CreateAccountDeletion after a 503 is not sent again",
+      "operation": "CreateAccountDeletion"
+    },
+    {
+      "name": "CreateDevice sends the device wrapped and reads it back",
+      "operation": "CreateDevice"
+    },
+    {
+      "name": "CreateDevice after a 503 is not sent again",
+      "operation": "CreateDevice"
+    },
+    {
+      "name": "UpdateDevice patches the device by its token and reads no body",
+      "operation": "UpdateDevice"
+    },
+    {
+      "name": "DestroyDevice removes the device and reads no body",
+      "operation": "DestroyDevice"
+    },
+    {
+      "name": "DestroyDevice deletes the device once, even after a 503",
+      "operation": "DestroyDevice"
+    }
+  ],
   "account-scope.json": [
     {
       "name": "Account-scoped client filters generated operations",
@@ -73,6 +155,100 @@
     {
       "name": "Client without a cache never sends a conditional request",
       "operation": "ListBoxes"
+    }
+  ],
+  "calendar-contacts.json": [
+    {
+      "name": "GetBoxGlance reads a glance never made as null",
+      "operation": "GetBoxGlance"
+    },
+    {
+      "name": "GetBoxGlance reads the moment the line stands at",
+      "operation": "GetBoxGlance"
+    },
+    {
+      "name": "GetBoxGlance for a box without glances is 404",
+      "operation": "GetBoxGlance"
+    },
+    {
+      "name": "RecordBoxGlance is a 204",
+      "operation": "RecordBoxGlance"
+    },
+    {
+      "name": "ListAttendableContacts answers bare two-string rows",
+      "operation": "ListAttendableContacts"
+    },
+    {
+      "name": "ListContactAttachments answers a bare array paged by the Link header",
+      "operation": "ListContactAttachments"
+    },
+    {
+      "name": "ListContactAttachments for a contact out of reach is 404",
+      "operation": "ListContactAttachments"
+    },
+    {
+      "name": "ListDomainAttachments answers a bare array",
+      "operation": "ListDomainAttachments"
+    },
+    {
+      "name": "ListContactEmailsFrom answers each message with whom it was addressed to",
+      "operation": "ListContactEmailsFrom"
+    },
+    {
+      "name": "ListContactEmailsTo sends the Link cursor",
+      "operation": "ListContactEmailsTo"
+    },
+    {
+      "name": "CreateIcalFileUpload follows no redirect in the generated operation",
+      "operation": "CreateIcalFileUpload"
+    },
+    {
+      "name": "Importing a calendar file is HEY's redirect to the calendar's weeks, not followed",
+      "operation": "CreateIcalFileUpload"
+    },
+    {
+      "name": "An import redirected to family reactivation imported nothing",
+      "operation": "CreateIcalFileUpload"
+    },
+    {
+      "name": "A calendar file that is not text/calendar is 422",
+      "operation": "CreateIcalFileUpload"
+    },
+    {
+      "name": "ReplyToEntryIcalEvent follows no redirect in the generated operation",
+      "operation": "ReplyToEntryIcalEvent"
+    },
+    {
+      "name": "Replying to a message's calendar file is HEY's redirect to the file, not followed",
+      "operation": "ReplyToEntryIcalEvent"
+    },
+    {
+      "name": "A reply to a message's calendar file redirected to family reactivation sent nothing",
+      "operation": "ReplyToEntryIcalEvent"
+    },
+    {
+      "name": "A reply to a message's calendar file is not sent again after a 503",
+      "operation": "ReplyToEntryIcalEvent"
+    },
+    {
+      "name": "A reply from an address not the person's is 422",
+      "operation": "ReplyToEntryIcalEvent"
+    },
+    {
+      "name": "SyncEntryIcalEvent follows no redirect in the generated operation",
+      "operation": "SyncEntryIcalEvent"
+    },
+    {
+      "name": "Syncing a message's calendar file is HEY's redirect to the file, not followed",
+      "operation": "SyncEntryIcalEvent"
+    },
+    {
+      "name": "A sync redirected to family reactivation synced nothing",
+      "operation": "SyncEntryIcalEvent"
+    },
+    {
+      "name": "A sync of a calendar file not on the message is 404",
+      "operation": "SyncEntryIcalEvent"
     }
   ],
   "calendar-event-replies.json": [
@@ -125,6 +301,16 @@
     {
       "name": "Calendar event occurrence deletes ask for JSON with the scope in the query",
       "operation": "DeleteCalendarEventOccurrence"
+    }
+  ],
+  "calendar-periods.json": [
+    {
+      "name": "A week with a worked-out day of a recurring event reads, the day's id null",
+      "operation": "GetCalendarWeek"
+    },
+    {
+      "name": "A day with nothing in it reads, with no recordings",
+      "operation": "GetCalendarDay"
     }
   ],
   "catchall.json": [
@@ -421,6 +607,40 @@
     {
       "name": "DeleteMessage does not mistake a redirected read for a deletion",
       "operation": "DeleteMessage"
+    }
+  ],
+  "native-app.json": [
+    {
+      "name": "GetAccountFamily reads the family plan",
+      "operation": "GetAccountFamily"
+    },
+    {
+      "name": "GetAccountFamily for an account in no family is a 404, not retried",
+      "operation": "GetAccountFamily"
+    },
+    {
+      "name": "GetStorefrontLocation refused for a token that is no browser's is a 403",
+      "operation": "GetStorefrontLocation"
+    },
+    {
+      "name": "ListEntryIcalEvents sends the chosen calendar and the Link cursor",
+      "operation": "ListEntryIcalEvents"
+    },
+    {
+      "name": "CreateContactNoteTyping posts once and reads no body",
+      "operation": "CreateContactNoteTyping"
+    },
+    {
+      "name": "SendEntryAgain sends the message again once",
+      "operation": "SendEntryAgain"
+    },
+    {
+      "name": "SendEntryAgain refused is a 422, not sent again",
+      "operation": "SendEntryAgain"
+    },
+    {
+      "name": "SendEntryAgain after a 503 is not sent again",
+      "operation": "SendEntryAgain"
     }
   ],
   "oauth.json": [

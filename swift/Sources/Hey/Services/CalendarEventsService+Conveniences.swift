@@ -364,7 +364,7 @@ public enum OccurrenceScope: String, Sendable, Equatable, CaseIterable {
     /// truncates the old series to the day before or destroys it if this was its first day. The
     /// answer is still the old occurrence as the request addressed it, not the new series, so a
     /// caller wanting the new event has to read the period again. That occurrence is gone by then:
-    /// its ``Recording/id`` is 0 when the day had never been realized, and when it had, the id
+    /// its ``Recording/id`` is nil when the day had never been realized, and when it had, the id
     /// names a recording HEY has just deleted, so neither is an id to write to.
     case thisAndFollowing = "this_and_following"
 
@@ -440,7 +440,7 @@ extension CalendarEventsService {
     /// any redirect is an API error with its status and request id, not followed, as it is for
     /// ``create(params:)``.
     ///
-    /// A recording whose ``Recording/id`` is 0 is a success too: the edit was made, and the
+    /// A recording whose ``Recording/id`` is nil is a success too: the edit was made, and the
     /// occurrence HEY rendered afterwards is one it never saved, so it has no id. That is the usual
     /// answer to ``OccurrenceScope/thisAndFollowing`` on a day not yet realized (HEY records a new
     /// series rather than the day), and to a move of the series to another calendar. Sending the
@@ -471,7 +471,7 @@ extension CalendarEventsService {
     /// success), so an answer with no recording in it is an API error carrying the status and
     /// request id, and one whose body did not arrive is that failure. An `unsavedOccurrence` write,
     /// the occurrence update alone, also takes an occurrence HEY never saved as its success
-    /// (`readUnsavedOccurrence`).
+    /// (`namesNullId`).
     private func calendarWrite(
         _ method: HTTPMethod, _ path: String, _ info: OperationInfo, _ fields: [(String, String)], unsavedOccurrence: Bool = false
     ) async throws -> Recording {
@@ -485,30 +485,28 @@ extension CalendarEventsService {
                     message: "HEY answered HTTP \(response.status) with no recording", httpStatus: response.status, retryable: false,
                     detail: ErrorDetail(requestId: response.header("X-Request-Id")))
             }
-            if unsavedOccurrence, let recording = try readUnsavedOccurrence(response) { return recording }
-            return try response.json(Recording.self)
+            let recording = try response.json(Recording.self)
+            if recording.id == nil, !(unsavedOccurrence && !recording.type.isEmpty && namesNullId(response)) {
+                throw HeyError.api(
+                    message: "HEY answered HTTP \(response.status) with a recording that names no id", httpStatus: response.status,
+                    retryable: false, detail: ErrorDetail(requestId: response.header("X-Request-Id")))
+            }
+            return recording
         }
     }
 }
 
-/// The recording an occurrence update answers when HEY rendered an occurrence it never saved, read
-/// with an `id` of 0; nil for any other answer, which is read as every calendar write's is. HEY
-/// renders the occurrence the request addressed once the edit is made, and an occurrence of a
-/// series is stored only once something realizes it, so the one it renders can be a recording with
-/// a `null` id — "this and following" splits the series into a new event instead of saving the
-/// day, and moving a series to another calendar saves only its realized days. The edit was made
-/// all the same. Only an explicit `null` id beside a type is taken: an answer that leaves the id out or
-/// names no type is still no recording.
-private func readUnsavedOccurrence(_ response: Response) throws -> Recording? {
-    guard var fields = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any],
-        fields["id"] is NSNull, let type = fields["type"] as? String, !type.isEmpty
-    else { return nil }
-    fields["id"] = 0
-    guard let body = try? JSONSerialization.data(withJSONObject: fields) else { return nil }
-    return try Response(
-        status: response.status, headers: response.headers, body: body, url: response.url, fromCache: response.fromCache,
-        empty: response.empty
-    ).json(Recording.self)
+/// Whether the answer writes its `id` as `null`, as HEY renders an occurrence it never saved, rather
+/// than leaving the id out, which is no recording at all; the decoded `Recording` reads both as a nil
+/// `id`. HEY renders the occurrence the request addressed once the edit is made, and an occurrence
+/// of a series is stored only once something realizes it, so the one it renders can be a recording
+/// with a `null` id — "this and following" splits the series into a new event instead of saving the
+/// day, and moving a series to another calendar saves only its realized days. The edit was made all
+/// the same, so an occurrence update takes that answer, beside a type, as its success, read with a
+/// nil `id`.
+private func namesNullId(_ response: Response) -> Bool {
+    let fields = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any]
+    return fields?["id"] is NSNull
 }
 
 /// Form-encodes a partial revision.
@@ -711,5 +709,97 @@ private func replyRedirected(_ response: Response) -> HeyError {
     let message = family
         ? "the account is inactive until its family organizer reactivates it, so no reply was sent"
         : "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"
+    return .api(message: message, httpStatus: response.status, retryable: false, detail: ErrorDetail(requestId: response.header("X-Request-Id")))
+}
+
+/// Answering or syncing a calendar file a message carried, whose redirect to the file is the answer.
+extension CalendarEventsService {
+    /// Answers an invitation a message carried (RSVP), from `reply.senderEmailAddress`, one of the
+    /// person's own addresses. `accepted`, `tentative` and `declined` mail the organizer;
+    /// `needs_action` and `delegated` record the attendance alone. `accepted` and `tentative` put the
+    /// event on `reply.calendarId`, one of the person's own calendars, or revise the calendar's copy
+    /// when it is already on one; a decline takes it off a calendar nobody else is on, which deletes
+    /// it.
+    ///
+    /// HEY answers a reply with a redirect to the calendar file's page,
+    /// `/entries/{entryId}/ical_events/{icalEventId}`, which this takes as the answer rather than
+    /// follow (`entryIcalEventAnswered(_:entryId:icalEventId:)`). HEY answers the same redirect having
+    /// recorded and sent nothing when the reply is not a decline, names no calendar, and the file is
+    /// not on one of the person's calendars yet, so returning says HEY took the request, not that a
+    /// reply went out; give `calendarId` for an invitation not on a calendar. The reply mails the
+    /// organizer, so it is never sent twice. The generated `replyToIcalEvent(entryId:icalEventId:body:)`
+    /// follows no redirect, so every answer HEY gives it is an error carrying the 3xx, a reply's
+    /// included.
+    ///
+    /// - Throws: `HeyError.api` whose `httpStatus` is the redirect's for any other redirect, HEY
+    ///   recording nothing: one to the family reactivation page when the account's family organizer
+    ///   has to reactivate it.
+    public func replyToEntryIcalEvent(entryId: Int, icalEventId: Int, reply: EntryIcalEventReply) async throws {
+        var operation = try client.operation(Routes.replyToEntryIcalEvent, [entryId, icalEventId])
+        operation.resourceId(icalEventId)
+        try operation.json(ReplyToEntryIcalEventRequestContent(calendarEventOutboundReply: reply))
+        try await sendEntryIcalEventWrite(
+            operation, entryId: entryId, icalEventId: icalEventId, done: "sent",
+            otherwise: "HEY answered with a redirect that is not the calendar file, so no reply is known to be sent")
+    }
+
+    /// Puts a calendar file a message carried on a calendar, or brings the calendar's copy up to this
+    /// revision. A file already on one of the person's calendars is revised there, whatever
+    /// `calendarId` says; one that is not goes on `calendarId`, one of the person's own calendars, and
+    /// without it is left as it is. Nothing is mailed.
+    ///
+    /// HEY answers with a redirect to the calendar file's page,
+    /// `/entries/{entryId}/ical_events/{icalEventId}`, including when it left the file as it was,
+    /// which this takes as the answer rather than follow. The generated
+    /// `syncIcalEvent(entryId:icalEventId:options:)` follows no redirect, so every answer HEY gives it
+    /// is an error carrying the 3xx, a sync's included.
+    ///
+    /// - Throws: `HeyError.api` whose `httpStatus` is the redirect's for any other redirect, HEY
+    ///   syncing nothing: one to the family reactivation page when the account's family organizer has
+    ///   to reactivate it.
+    public func syncEntryIcalEvent(entryId: Int, icalEventId: Int, calendarId: Int? = nil) async throws {
+        var operation = try client.operation(Routes.syncEntryIcalEvent, [entryId, icalEventId])
+        operation.resourceId(icalEventId)
+        operation.queryOptional("calendar_id", calendarId)
+        try await sendEntryIcalEventWrite(
+            operation, entryId: entryId, icalEventId: icalEventId, done: "synced",
+            otherwise: "HEY answered with a redirect that is not the calendar file, so nothing is known to be synced")
+    }
+
+    private func sendEntryIcalEventWrite(
+        _ operation: HeyOperation, entryId: Int, icalEventId: Int, done: String, otherwise: String
+    ) async throws {
+        var operation = operation
+        operation.captureRedirects()
+        // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
+        operation.quiet()
+        let sending = operation
+        try await client.asOperation(sending.info) {
+            let response = try await client.execute(sending)
+            guard let location = redirectLocation(response),
+                entryIcalEventAnswered(location, entryId: entryId, icalEventId: icalEventId)
+            else { throw calendarWriteRedirected(response, done: done, otherwise: otherwise) }
+        }
+    }
+}
+
+/// Whether the redirect HEY answers a reply to, or a sync of, calendar file `icalEventId` on message
+/// `entryId` with is HEY taking the request, for a caller holding that `Location`: the calendar
+/// file's page, `/entries/{entryId}/ical_events/{icalEventId}`, is. HEY answers a reply it refused
+/// for want of a calendar with the same page, so `true` does not say a reply was sent.
+public func entryIcalEventAnswered(_ location: String, entryId: Int, icalEventId: Int) -> Bool {
+    guard let components = locationComponents(location) else { return false }
+    let segments = pathSegments(components)
+    return segments.count == 4 && segments[0] == "entries" && Int(segments[1]) == entryId
+        && segments[2] == "ical_events" && Int(segments[3]) == icalEventId
+}
+
+/// The error for a redirect HEY answered a calendar write with in place of making it. `done` says in
+/// the past tense what the write would have done, and `otherwise` is the message for a redirect the
+/// SDK has no reading of. The redirect's own status is the error's, and the `Location` is not quoted.
+func calendarWriteRedirected(_ response: Response, done: String, otherwise: String) -> HeyError {
+    let segments = redirectLocation(response).flatMap(locationComponents).map(pathSegments) ?? []
+    let family = segments.count == 4 && segments[0] == "accounts" && segments[2] == "family_reactivations" && segments[3] == "new"
+    let message = family ? "the account is inactive until its family organizer reactivates it, so nothing was \(done)" : otherwise
     return .api(message: message, httpStatus: response.status, retryable: false, detail: ErrorDetail(requestId: response.header("X-Request-Id")))
 }

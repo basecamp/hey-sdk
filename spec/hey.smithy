@@ -138,7 +138,7 @@ enum TimeFormat {
 @httpBearerAuth
 @heyAccountScope(query: "filtered_account_id")
 service HEY {
-    version: "2026-12-09"
+    version: "2026-12-11"
     operations: [
         // Identity (4 MVP)
         GetIdentity
@@ -407,6 +407,18 @@ service HEY {
         // Extenzions
         DeleteExtenzion
 
+        // Glances, calendar files and a contact's history
+        GetBoxGlance
+        RecordBoxGlance
+        CreateIcalFileUpload
+        ListAttendableContacts
+        ListContactAttachments
+        ListDomainAttachments
+        ListContactEmailsFrom
+        ListContactEmailsTo
+        ReplyToEntryIcalEvent
+        SyncEntryIcalEvent
+
         // HEY World
         ListWorldLists
         GetWorldList
@@ -423,9 +435,31 @@ service HEY {
         CreateAccountCancellation
         CreateSudoSession
 
+        // Account lifecycle: paid status, exports, family invitations, closing and deleting
+        GetAccountPaidStatus
+        ListAccountExports
+        CreateAccountExport
+        GetAccountExportDownload
+        GetAccountFamilyInvitation
+        CreateAccountFamilyInvitationAcceptance
+        GetClosedAccount
+        CreateAccountDeletion
+
+        // Devices
+        CreateDevice
+        UpdateDevice
+        DestroyDevice
+
         // OAuth
         CreateToken
         RevokeToken
+
+        // Native-app operations: families, storefront, a message's calendar files, note typing, send again
+        GetAccountFamily
+        GetStorefrontLocation
+        ListEntryIcalEvents
+        CreateContactNoteTyping
+        SendEntryAgain
     ]
 }
 
@@ -491,6 +525,14 @@ structure ConflictError {
     contact_id: Long
 
     conflicting_contact_ids: ContactIdList
+}
+
+/// What was asked for is no longer there to have, e.g. an export past its expiry:
+/// {"error": "expired"}.
+@error("client")
+@httpError(410)
+structure GoneError {
+    error: String
 }
 
 @error("client")
@@ -1145,7 +1187,9 @@ structure RecurrenceSchedule {
 
 /// Reminder
 structure Reminder {
-    @required
+    /// Null, with the timestamps, for a reminder that a worked-out day of a recurring event
+    /// borrows from its series: no row holds it yet.
+    @heyNullable
     id: Long
 
     summary: String
@@ -1154,8 +1198,13 @@ structure Reminder {
     iso8601_duration: String
     delivered: Boolean
     remind_at: DateTime
+
+    @heyNullable
     created_at: DateTime
+
+    @heyNullable
     updated_at: DateTime
+
     label: String
 }
 
@@ -1165,7 +1214,8 @@ list ReminderList {
 
 /// Attendance — calendar event attendee
 structure Attendance {
-    @required
+    /// Null on a day of a recurring event that HEY worked out from its schedule.
+    @heyNullable
     id: Long
 
     email_address: String
@@ -1225,7 +1275,9 @@ structure AttachedEntry {
     }
 )
 structure Recording {
-    @required
+    /// Null, with the timestamps, for a day of a recurring event that HEY worked out from its
+    /// schedule: no row holds it yet. `parent_id` and `occurrence_id` name it instead.
+    @heyNullable
     id: Long
 
     parent_id: Long
@@ -1234,7 +1286,11 @@ structure Recording {
     recurring: Boolean
     starts_at: DateTime
     ends_at: DateTime
+
+    @heyNullable
     created_at: DateTime
+
+    @heyNullable
     updated_at: DateTime
 
     /// Discriminator with direct (`CalendarTodo`) and namespaced (`Calendar::Todo`) values.
@@ -1326,7 +1382,7 @@ structure CalendarPeriod {
     @required
     kind: String
 
-    @required
+    /// HEY leaves this out of a period with nothing in it.
     recordings: CalendarRecordingsResponse
 }
 
@@ -3260,9 +3316,21 @@ structure UpdateMessageInput {
 
 /// Trash one message (MessagesController#destroy), identified by its entry id from
 /// GetMessage or GetTopicEntries, not a topic or box item id. Other active messages
-/// stay in the thread; trashing its last active message also trashes the thread.
-/// On a shared thread the message is removed for everyone with access, not just the
-/// caller. This does not recall mail delivered to recipients.
+/// stay in the thread. The thread goes to the trash too when the message is its only
+/// entry, or when the thread is active and this was its last active message; a thread
+/// in Spam with other messages stays in Spam. On a shared thread the message is trashed
+/// for everyone with access, not just the caller: its status is the message's own, not
+/// each person's. This does not recall mail already delivered to recipients.
+///
+/// Destructive: trashing a message Undo Send still holds cancels the send, and no
+/// restore gives it back. When the hold ends HEY delivers the message only if it is
+/// still a draft, so a trashed one goes to no one and its pending send is dropped.
+/// RestoreEntry brings it back as an unsent draft, dropping the pending send first if
+/// the hold has not ended; only a new send delivers it. When this also trashed the
+/// thread (a held new message is its thread's only entry), restore the message with
+/// RestoreEntry before the thread with RestoreTopic: RestoreTopic does not drop the
+/// pending send, so called first, inside the hold, it puts the message back as a draft
+/// that HEY then sends.
 ///
 /// HEY answers JSON requests with 204 and no body. RestoreEntry brings the message
 /// back when its thread remains active; RestoreTopic restores a trashed thread.
@@ -3272,7 +3340,7 @@ structure UpdateMessageInput {
 @tags(["Messages"])
 @heyNoRedirect
 @heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
-@heyDestructive(false)
+@heyDestructive(true)
 @heyOpenWorld(false)
 @heyUntrustedContent(false)
 operation DeleteMessage {
@@ -4097,6 +4165,10 @@ structure BillingSubscription {
     @heyNullable
     frequency: BillingFrequency
 
+    /// The length of one period: `frequency` as a noun.
+    @required
+    duration: BillingDuration
+
     @required
     free: Boolean
 
@@ -4190,6 +4262,12 @@ enum BillingClose {
 enum BillingFrequency {
     YEARLY = "yearly"
     MONTHLY = "monthly"
+}
+
+/// The length of one period of a subscription, which HEY derives from its frequency.
+enum BillingDuration {
+    YEAR = "year"
+    MONTH = "month"
 }
 
 /// Where an invoice is read: the signed Queenbee address haystack's invoice page redirects to.
@@ -4290,6 +4368,579 @@ structure CreateSudoSessionRequestContent {
     @required
     @heySensitive(category: "credential", bearer: true)
     password: String
+}
+
+// =============================================================================
+// ACCOUNT LIFECYCLE: PAID STATUS, EXPORTS, FAMILY INVITATIONS, CLOSING AND DELETING
+// =============================================================================
+//
+// Several of these answer JSON only to a request whose User-Agent names a HEY-Native app
+// (`HEY-Native/<version> (<app>; <platform>; build <n>)`, haystack's native_app_json?); any
+// other client gets the web's redirect, which the SDKs take as an error. Each says so.
+
+/// Who bills the account and until when, as the apps' billing screens show it, read from
+/// what HEY last heard from billing and never waiting on it. The account's owner alone (403
+/// otherwise); a closed account answers too, but a deleted or suspended one is a 404. No sudo.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/paid_status.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetAccountPaidStatus {
+    input: GetAccountPaidStatusInput
+    output: GetAccountPaidStatusOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetAccountPaidStatusInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+structure GetAccountPaidStatusOutput {
+    /// What pays for the account: billing's payment source (`card`, `check`, `apple` or
+    /// `google`), `comped` for an account HEY comps, or `card` for a paying one with no
+    /// source on record. Null for a trial with no card.
+    @heyNullable
+    billed_by: String
+
+    /// The day the account is paid until; null for a comped account, whose payment never
+    /// ends, and for one nothing bills.
+    @heyNullable
+    paid_until: ISO8601Date
+
+    /// Until when the store goes on retrying a renewal it could not charge; null otherwise.
+    @heyNullable
+    store_retrying_until: DateTime
+
+    /// Whether the account has a second store subscription beside the one that bills it.
+    @required
+    second_store_subscription: Boolean
+
+    @required
+    family: AccountFamilyRole
+
+    /// The id billing issued the account for the app stores to name it by; null when there
+    /// is none.
+    @heyNullable
+    store_token: String
+}
+
+/// Where an account stands in HEY for Families (haystack app/models/account/paid_status.rb,
+/// `family`).
+enum AccountFamilyRole {
+    ORGANIZER = "organizer"
+    MEMBER = "member"
+    NONE = "none"
+}
+
+/// The person's own exports of the account that have not expired, newest first, and the
+/// kinds being exported now. Any user of the account, in sudo: a 403
+/// {"error": "sudo_required"} asks for it, and a token that cannot enter sudo is a plain 403.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/exports.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation ListAccountExports {
+    input: ListAccountExportsInput
+    output: ListAccountExportsOutput
+    errors: [UnauthorizedError, SudoForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListAccountExportsInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+structure ListAccountExportsOutput {
+    @required
+    exports: AccountExportList
+
+    /// The kinds with an export pending or processing, which CreateAccountExport refuses.
+    @required
+    exporting: AccountExportKindList
+
+    /// Whether the account is a HEY for Domains account.
+    @required
+    domains: Boolean
+}
+
+list AccountExportList {
+    member: AccountExport
+}
+
+list AccountExportKindList {
+    member: AccountExportKind
+}
+
+/// What an export holds (haystack app/models/export/exportable.rb, `KINDS`).
+enum AccountExportKind {
+    CALENDARS = "calendars"
+    CONTACTS = "contacts"
+    EMAILS = "emails"
+}
+
+/// Where an export stands (haystack app/models/export.rb, `enum :status`).
+enum AccountExportStatus {
+    PENDING = "pending"
+    PROCESSING = "processing"
+    PROCESSED = "processed"
+    EXPIRED = "expired"
+    FAILED = "failed"
+}
+
+/// An export of the account, which HEY prepares in the background and emails the person
+/// about once it is processed.
+structure AccountExport {
+    @required
+    id: Long
+
+    @required
+    kind: AccountExportKind
+
+    @required
+    status: AccountExportStatus
+
+    @required
+    created_at: DateTime
+}
+
+/// Start an export of one kind, which HEY prepares in the background and emails the person
+/// about when it is ready, and answer it 201. Where one of that kind is still pending or
+/// processing, HEY starts no second and answers 409 {"error": "..."} with the sentence the web
+/// shows. Any user of the account, in sudo, as ListAccountExports. A kind HEY does not export
+/// is a 400. Never retried.
+@http(method: "POST", uri: "/accounts/{accountId}/exports.json", code: 201)
+@tags(["Accounts"])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateAccountExport {
+    input: CreateAccountExportInput
+    output: CreateAccountExportOutput
+    errors: [UnauthorizedError, BadRequestError, SudoForbiddenError, NotFoundError, ConflictError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateAccountExportInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpPayload
+    @required
+    body: CreateAccountExportRequestContent
+}
+
+structure CreateAccountExportRequestContent {
+    /// `calendars`, `contacts` or `emails`.
+    @required
+    kind: String
+}
+
+structure CreateAccountExportOutput {
+    @httpPayload
+    @required
+    body: CreatedAccountExport
+}
+
+/// The export CreateAccountExport started, wrapped in `export` as HEY answers it.
+structure CreatedAccountExport {
+    @required
+    export: AccountExport
+}
+
+/// Where a processed export is downloaded: a signed storage address good for 24 hours,
+/// which whoever holds it downloads the export with. HEY answers JSON only to a HEY-Native
+/// app; for one, an expired export is a 410 {"error": "expired"}, and one whose file is gone
+/// or that is not the person's a 404. Any other client is redirected to the file itself,
+/// which this operation does not follow: the 3xx is an error carrying its status, rather than
+/// a download of the whole archive into a decoder that expects JSON.
+@readonly
+@heyNoRedirect
+@http(method: "GET", uri: "/accounts/{accountId}/exports/{exportId}/download.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetAccountExportDownload {
+    input: GetAccountExportDownloadInput
+    output: GetAccountExportDownloadOutput
+    errors: [UnauthorizedError, NotFoundError, GoneError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetAccountExportDownloadInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpLabel
+    @required
+    exportId: Long
+}
+
+structure GetAccountExportDownloadOutput {
+    @required
+    @heySensitive(category: "credential", bearer: true)
+    url: String
+}
+
+/// The HEY for Families invitation waiting on the account, as HEY's acceptance page shows it:
+/// who sent it, whether joining ends what this account pays for itself, and the app store
+/// still renewing it. Any user of the account. For a HEY-Native app an account with no
+/// invitation is a 404; any other client is redirected to the billing page.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/family_invitation_acceptances/new.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation GetAccountFamilyInvitation {
+    input: GetAccountFamilyInvitationInput
+    output: GetAccountFamilyInvitationOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetAccountFamilyInvitationInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+structure GetAccountFamilyInvitationOutput {
+    /// The invitation's id, which CreateAccountFamilyInvitationAcceptance sends back so it
+    /// accepts this invitation and no other.
+    @required
+    id: Long
+
+    @required
+    organizer: FamilyInvitationOrganizer
+
+    /// Whether joining ends what this account pays for itself.
+    @required
+    will_stop_paying: Boolean
+
+    /// The app store renewing this account's own plan, which is canceled there before the
+    /// invitation can be accepted; null when no store renews it.
+    @heyNullable
+    renewing_store: AppStore
+}
+
+/// An app store HEY is billed through (haystack app/models/account/paid_status.rb, `STORES`).
+enum AppStore {
+    APPLE = "apple"
+    GOOGLE = "google"
+}
+
+/// The account whose family plan sent an invitation.
+structure FamilyInvitationOrganizer {
+    @required
+    name: String
+
+    /// Its primary owner's address.
+    @required
+    @heySensitive(category: "pii")
+    email_address: String
+}
+
+/// Accept the account's HEY for Families invitation, the one GetAccountFamilyInvitation read,
+/// as HEY's acceptance page does: the account joins the family, a closed one is reopened, and
+/// the organizer is emailed. It answers 204. HEY answers JSON only to a HEY-Native app; for
+/// one, an `invitation_id` other than the account's invitation is a 409
+/// {"error": "invitation_id"} with nothing written, a refusal a 422 whose error is the
+/// sentence the web shows (an App Store subscription to cancel first, say), and an account
+/// with no invitation a 404. Any other client is redirected. Never retried.
+@http(method: "POST", uri: "/accounts/{accountId}/family_invitation_acceptances.json", code: 204)
+@tags(["Accounts"])
+@heyDestructive(false)
+@heyOpenWorld(true)
+@heyUntrustedContent(false)
+operation CreateAccountFamilyInvitationAcceptance {
+    input: CreateAccountFamilyInvitationAcceptanceInput
+    errors: [UnauthorizedError, NotFoundError, ConflictError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateAccountFamilyInvitationAcceptanceInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpPayload
+    @required
+    body: CreateAccountFamilyInvitationAcceptanceRequestContent
+}
+
+structure CreateAccountFamilyInvitationAcceptanceRequestContent {
+    /// The id GetAccountFamilyInvitation answered.
+    @required
+    invitation_id: Long
+}
+
+/// A closed account, as HEY's closed page shows it: when it and its backups are deleted,
+/// whether it may be deleted now, and the web pages it is reopened and forwarded from. Any
+/// user of a closed account; an open one is redirected.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/closed.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetClosedAccount {
+    input: GetClosedAccountInput
+    output: GetClosedAccountOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetClosedAccountInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+structure GetClosedAccountOutput {
+    @required
+    purpose: AccountPurpose
+
+    /// A HEY for Domains account's domain; null for any other.
+    @heyNullable
+    domain: String
+
+    /// Whether its mail is deleted already.
+    @required
+    purged: Boolean
+
+    /// Whether it is set to be deleted for good.
+    @required
+    marked_for_full_deletion: Boolean
+
+    /// The day the account is deleted by, 30 days after it closed; null for a closed account
+    /// with no record of its closing.
+    @heyNullable
+    deleted_by: ISO8601Date
+
+    /// The day its backups are deleted by, 60 days after it closed; null as `deleted_by` is.
+    @heyNullable
+    backups_deleted_by: ISO8601Date
+
+    /// Whether the person is the account's owner.
+    @required
+    owner: Boolean
+
+    /// Whether CreateAccountDeletion may delete it now.
+    @required
+    can_delete: Boolean
+
+    /// Whether mail to it may still be forwarded elsewhere.
+    @required
+    allow_outbound_forwarding: Boolean
+
+    @required
+    urls: ClosedAccountUrls
+}
+
+/// HEY web's pages for a closed account, as absolute addresses.
+structure ClosedAccountUrls {
+    @required
+    reopening: String
+
+    @required
+    forwarding: String
+}
+
+/// Delete the account for good, as HEY's deletion page does, and end the session; it answers
+/// 204. The account's owner (403 otherwise). An open account is closed first, which needs
+/// sudo (a 403 {"error": "sudo_required"} asks for it) and cancels a running card renewal;
+/// a closed one needs neither. A `confirmation_phrase` other than "DELETE" is a 422
+/// {"error": "confirmation_phrase"}, and an account HEY will not delete yet a 403. HEY answers
+/// JSON only to a HEY-Native app; any other client is redirected, and only a closed account
+/// is deleted. Never retried.
+@http(method: "POST", uri: "/accounts/{accountId}/deletion.json", code: 204)
+@tags(["Accounts"])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateAccountDeletion {
+    input: CreateAccountDeletionInput
+    errors: [UnauthorizedError, SudoForbiddenError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateAccountDeletionInput {
+    @httpLabel
+    @required
+    accountId: Long
+
+    @httpPayload
+    @required
+    body: CreateAccountDeletionRequestContent
+}
+
+structure CreateAccountDeletionRequestContent {
+    /// "DELETE", typed by the person; HEY ignores case and punctuation.
+    @required
+    confirmation_phrase: String
+}
+
+// =============================================================================
+// DEVICES
+// =============================================================================
+//
+// The devices a person's apps register for pushes (haystack app/controllers/devices_controller.rb).
+// A device is the person's own, found by its push token first and its id after; another
+// person's, or none, is a 404. None of these writes is retried: a registration, a revision or
+// a removal sent twice on the client's own would answer the second time for the first.
+
+/// Register this app's device for pushes and answer it. A token the person has registered
+/// already is that device, now this session's, with nothing else of it changed. Signing the
+/// session out removes the device. A session ended while the request was under way registers
+/// nothing and is a 409; a missing token or platform, or an app or platform HEY has no name
+/// for, is a 422, and a body without `device` a 400.
+@http(method: "POST", uri: "/devices.json")
+@tags(["Devices"])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateDevice {
+    input: CreateDeviceInput
+    output: CreateDeviceOutput
+    errors: [UnauthorizedError, BadRequestError, ConflictError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateDeviceInput {
+    @httpPayload
+    @required
+    body: CreateDeviceRequestContent
+}
+
+structure CreateDeviceRequestContent {
+    @required
+    device: CreateDevicePayload
+}
+
+structure CreateDevicePayload {
+    /// The push token the platform gave the app.
+    @required
+    token: String
+
+    /// `android`, `ios`, `ios_dev` or `macos`, the platforms HEY pushes to.
+    @required
+    platform: String
+
+    /// The device's name as the person knows it, e.g. "Pixel 9".
+    name: String
+
+    /// Whether pushes arrive without a sound; left out, they do.
+    silent: Boolean
+
+    /// `email` or `calendar`, the app registering; `unknown` when left out.
+    app: String
+}
+
+structure CreateDeviceOutput {
+    @httpPayload
+    @required
+    device: Device
+}
+
+/// Revise a device with the fields sent, leaving the rest as they are; it answers 204. A
+/// token another of the person's devices has, or an app or platform HEY has no name for, is a
+/// 422; a body without `device` a 400.
+// The live path ends in .json; see UpdateTimeTrack for why it is written without.
+@http(method: "PATCH", uri: "/devices/{deviceId}", code: 204)
+@tags(["Devices"])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation UpdateDevice {
+    input: UpdateDeviceInput
+    errors: [UnauthorizedError, BadRequestError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateDeviceInput {
+    /// The device's push token, or its id.
+    @httpLabel
+    @required
+    deviceId: String
+
+    @httpPayload
+    @required
+    body: UpdateDeviceRequestContent
+}
+
+structure UpdateDeviceRequestContent {
+    @required
+    device: UpdateDevicePayload
+}
+
+/// Each field left out is left as it is.
+structure UpdateDevicePayload {
+    /// A new push token, as a platform gives an app one from time to time.
+    token: String
+
+    /// `android`, `ios`, `ios_dev` or `macos`.
+    platform: String
+
+    name: String
+
+    silent: Boolean
+
+    /// `unknown`, `email` or `calendar`.
+    app: String
+}
+
+/// Remove a device, so HEY pushes to it no more; it answers 204.
+// The live path ends in .json; see UpdateTimeTrack for why it is written without.
+@http(method: "DELETE", uri: "/devices/{deviceId}", code: 204)
+@tags(["Devices"])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DestroyDevice {
+    input: DestroyDeviceInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DestroyDeviceInput {
+    /// The device's push token, or its id.
+    @httpLabel
+    @required
+    deviceId: String
+}
+
+/// A device registered for pushes, as HEY keeps it.
+structure Device {
+    @required
+    id: Long
+
+    /// The session that registered it, or registered its token last.
+    @required
+    session_id: Long
+
+    @required
+    identity_id: Long
+
+    @heyNullable
+    name: String
+
+    /// `android`, `ios`, `ios_dev` or `macos`, or a platform an older app registered.
+    @required
+    platform: String
+
+    @required
+    token: String
+
+    @required
+    silent: Boolean
+
+    /// The HEY app that registered it: `unknown`, `email` or `calendar` (haystack
+    /// app/models/device.rb, `enum :app`). A string rather than an enum: `unknown` is a value
+    /// here, and every SDK's open enum keeps that name for a value it does not know.
+    @required
+    app: String
+
+    @required
+    created_at: DateTime
+
+    @required
+    updated_at: DateTime
 }
 
 // =============================================================================
@@ -4481,6 +5132,440 @@ structure CalendarEventReply {
     /// One of the person's own addresses, the one the reply goes from.
     @required
     sender_email_address: String
+}
+
+// =============================================================================
+// GLANCES, CALENDAR FILES AND A CONTACT'S HISTORY
+// =============================================================================
+//
+// A box's "New since you last visited" line, importing a calendar file, the attendees a
+// calendar event's form suggests, a contact's or a domain's files, a contact's emails, and
+// answering or syncing a calendar file a message carried.
+
+/// When The Feed or Paper Trail was last glanced at, for the account the request is narrowed
+/// to: the moment its "New since you last visited" line stands at, null if never. `description`
+/// is that line's words. Any other box, or a demo account's, answers 404.
+@readonly
+@http(method: "GET", uri: "/boxes/{boxId}/glance.json")
+@tags(["Boxes"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetBoxGlance {
+    input: BoxGlanceInput
+    output: GetBoxGlanceOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure BoxGlanceInput {
+    @httpLabel
+    @required
+    boxId: Long
+}
+
+structure GetBoxGlanceOutput {
+    @heyNullable
+    last_glanced_at: DateTime
+
+    @required
+    description: String
+}
+
+/// Record a glance at The Feed or Paper Trail, as each visit does on the web, for the account
+/// the request is narrowed to: the line moves to just after the box's newest posting (never
+/// past the start of this second), and a box with no postings is left as it is. 204 with no
+/// body; any other box, or a demo account's, answers 404.
+@http(method: "POST", uri: "/boxes/{boxId}/glance.json", code: 204)
+@tags(["Boxes"])
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation RecordBoxGlance {
+    input: BoxGlanceInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+/// Import a calendar file into one of the person's own calendars: `ical_file` is the signed id
+/// of a direct upload of a `text/calendar` file. HEY imports it in the background, so the events
+/// arrive as the import makes them. 404 for a calendar that is not the person's or one that
+/// mirrors a feed, 422 for a file that is empty or not `text/calendar`, 400 without
+/// calendar_ical_upload_file.
+///
+/// HEY answers an import with a redirect and no body, to the calendar's weeks, /calendar/weeks.
+/// It answers with other redirects when it imported nothing: to the family reactivation page
+/// when the account's family organizer has to reactivate it. So this follows no redirect, and a
+/// 3xx is an error carrying its status; only a redirect to /calendar/weeks is the import. The
+/// Go, Rust, Kotlin and Swift conveniences read the Location and answer the import or an error
+/// that says it was not made; TypeScript's error carries the Location for a redirect on the
+/// API's origin, which icalFileImported reads.
+@http(method: "POST", uri: "/calendar/ical/file_uploads.json")
+@tags(["Calendars"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateIcalFileUpload {
+    input: CreateIcalFileUploadInput
+    errors: [BadRequestError, UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateIcalFileUploadInput {
+    @httpPayload
+    @required
+    body: CreateIcalFileUploadRequestContent
+}
+
+structure CreateIcalFileUploadRequestContent {
+    @required
+    calendar_ical_upload_file: IcalFileUpload
+}
+
+/// A calendar file to import, and the calendar it goes on.
+structure IcalFileUpload {
+    /// The signed id of a direct upload of the file.
+    @required
+    ical_file: String
+
+    /// One of the person's own calendars.
+    @required
+    destination_calendar_id: Long
+}
+
+/// The people a calendar event's attendee field suggests: every approved contact the identity
+/// can reach, by name, without the identity's own addresses unless `include_self` is true. Each
+/// row is a bare array of two strings, `[email_address, name]`; `name` is the address itself
+/// when the contact has no name.
+@readonly
+@http(method: "GET", uri: "/calendar/autocompletable/attendable_contacts.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation ListAttendableContacts {
+    input: ListAttendableContactsInput
+    output: ListAttendableContactsOutput
+    errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListAttendableContactsInput {
+    /// true includes the identity's own addresses; anything else leaves them out.
+    @httpQuery("include_self")
+    include_self: Boolean
+}
+
+structure ListAttendableContactsOutput {
+    @required
+    attendees: AddressableContactRowList
+}
+
+/// The files a contact sent, newest first, as the contact's files page lists them: the primary
+/// copy of each, sent from the contact or any address HEY matches to them. Paged by the Link
+/// header's `page`; a page can hold fewer files than its size, since a file whose upload is gone
+/// is left out. 404 for a contact the person cannot reach.
+@readonly
+@http(method: "GET", uri: "/contacts/{contactId}/attachments.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListContactAttachments {
+    input: ListContactAttachmentsInput
+    output: ListContactAttachmentsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListContactAttachmentsInput {
+    @httpLabel
+    @required
+    contactId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListContactAttachmentsOutput {
+    @required
+    attachments: ListedAttachmentList
+}
+
+/// The files people at a domain sent, newest first, as the domain's files page lists them:
+/// approved senders at the domain, one file for each distinct content. Paged by the Link header's
+/// `page`; a page can hold fewer files than its size, since a file whose upload is gone is left
+/// out. 404 for a domain the person cannot reach.
+@readonly
+@http(method: "GET", uri: "/domains/{domainId}/attachments.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListDomainAttachments {
+    input: ListDomainAttachmentsInput
+    output: ListDomainAttachmentsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListDomainAttachmentsInput {
+    @httpLabel
+    @required
+    domainId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListDomainAttachmentsOutput {
+    @required
+    attachments: ListedAttachmentList
+}
+
+list ListedAttachmentList {
+    member: ListedAttachment
+}
+
+/// A file a message carried, as a contact's or a domain's files page lists it.
+structure ListedAttachment {
+    /// The file's own id, the one its upload is stored under: not a posting's.
+    @required
+    id: Long
+
+    @required
+    filename: String
+
+    @heyNullable
+    content_type: String
+
+    @heyNullable
+    byte_size: Long
+
+    /// Where HEY serves the file.
+    @required
+    url: String
+
+    /// When the message carrying it arrived.
+    @required
+    created_at: DateTime
+
+    /// The message that carried it.
+    @required
+    entry_id: Long
+
+    @heyNullable
+    topic_id: Long
+
+    /// The thread's name.
+    @heyNullable
+    subject: String
+
+    /// Who sent it.
+    @heyNullable
+    creator: Contact
+}
+
+/// The messages a contact sent the person, newest first, as the contact's "Just emails from"
+/// page lists them: from the contact or any address HEY matches to them, to any of the person's
+/// addresses. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+@readonly
+@http(method: "GET", uri: "/contacts/{contactId}/every_from.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListContactEmailsFrom {
+    input: ListContactEmailsInput
+    output: ListContactEmailsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+/// The messages the person sent a contact, newest first, as the contact's "Just emails to" page
+/// lists them: from any of the person's addresses, to the contact or any address HEY matches to
+/// them. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
+@readonly
+@http(method: "GET", uri: "/contacts/{contactId}/every_to.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListContactEmailsTo {
+    input: ListContactEmailsInput
+    output: ListContactEmailsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListContactEmailsInput {
+    @httpLabel
+    @required
+    contactId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListContactEmailsOutput {
+    @required
+    entries: CorrespondedEntryList
+}
+
+list CorrespondedEntryList {
+    member: CorrespondedEntry
+}
+
+/// A message from or to a contact, with whom it was addressed to and its thread.
+structure CorrespondedEntry {
+    @required
+    id: Long
+
+    @required
+    created_at: DateTime
+
+    @required
+    updated_at: DateTime
+
+    @heyNullable
+    creator: Contact
+
+    /// The name the message was sent under.
+    @required
+    alternative_sender_name: String
+
+    @required
+    summary: String
+
+    /// "message".
+    @required
+    kind: String
+
+    @required
+    app_url: String
+
+    @required
+    topic_id: Long
+
+    /// The thread's name.
+    @required
+    subject: String
+
+    @required
+    addressed: CorrespondedAddressed
+}
+
+/// Whom a message was addressed to, by how.
+structure CorrespondedAddressed {
+    @required
+    directly: ContactList
+
+    @required
+    copied: ContactList
+
+    @required
+    blindcopied: ContactList
+}
+
+/// Answer an invitation a message carried (RSVP), from `sender_email_address`, one of the
+/// person's own addresses. accepted, tentative and declined mail the organizer the answer;
+/// needs_action and delegated record the person's attendance without mailing anyone. accepted
+/// and tentative put the event on `calendar_id`, one of the person's own calendars, or bring the
+/// calendar's copy up to this revision when it is already on one; a decline takes it off a
+/// calendar nobody else is on, which deletes it. 404 when the message, the file or the calendar
+/// is not the person's; 422 for a status that is none of these or a sender address that is not
+/// the person's; 400 without calendar_event_outbound_reply.
+///
+/// HEY answers a reply with a redirect and no body, 302 or 303, to the calendar file's page,
+/// /entries/{entryId}/ical_events/{icalEventId}. It answers the same redirect having recorded
+/// and sent nothing when the reply is not a decline, names no calendar, and the file is not on
+/// one of the person's calendars yet: the web shows "Please choose a calendar" there. Nothing on
+/// the wire tells the two apart, so give `calendar_id` for an invitation not on a calendar. HEY
+/// answers with other redirects when it recorded nothing: to the family reactivation page when
+/// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+/// is an error carrying its status; only a redirect to the calendar file's page is the answer.
+/// The Go, Rust, Kotlin and Swift conveniences read the Location and answer or raise an error
+/// that says no reply was sent; TypeScript's error carries the Location for a redirect on the
+/// API's origin, which entryIcalEventAnswered reads.
+///
+/// Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+@http(method: "POST", uri: "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json")
+@tags(["Calendar Events"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(true)
+@heyUntrustedContent(false)
+operation ReplyToEntryIcalEvent {
+    input: ReplyToEntryIcalEventInput
+    errors: [BadRequestError, UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ReplyToEntryIcalEventInput {
+    @httpLabel
+    @required
+    entryId: Long
+
+    @httpLabel
+    @required
+    icalEventId: Long
+
+    @httpPayload
+    @required
+    body: ReplyToEntryIcalEventRequestContent
+}
+
+structure ReplyToEntryIcalEventRequestContent {
+    @required
+    calendar_event_outbound_reply: EntryIcalEventReply
+}
+
+/// A reply to an invitation a message carried.
+structure EntryIcalEventReply {
+    /// accepted, tentative or declined, which mail the organizer, or needs_action or
+    /// delegated, which do not.
+    @required
+    status: String
+
+    /// One of the person's own addresses, the one the reply goes from.
+    @required
+    sender_email_address: String
+
+    /// One of the person's own calendars, the one accepted or tentative puts the event on.
+    calendar_id: Long
+}
+
+/// Put a calendar file a message carried on a calendar, or bring the calendar's copy up to this
+/// revision. A file already on one of the person's calendars is revised there, whatever
+/// `calendar_id` says; one that is not goes on `calendar_id`, one of the person's own calendars,
+/// and without it is left as it is. Nothing is mailed. 404 when the message, the file or the
+/// calendar is not the person's.
+///
+/// HEY answers with a redirect and no body, 302 or 303, to the calendar file's page,
+/// /entries/{entryId}/ical_events/{icalEventId}, including when it left the file as it was.
+/// It answers with other redirects when it synced nothing: to the family reactivation page when
+/// the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+/// is an error carrying its status; only a redirect to the calendar file's page is the sync. The
+/// Go, Rust, Kotlin and Swift conveniences read the Location and answer the sync or an error that
+/// says it was not made; TypeScript's error carries the Location for a redirect on the API's
+/// origin, which entryIcalEventAnswered reads.
+@http(method: "POST", uri: "/entries/{entryId}/ical_events/{icalEventId}/sync.json")
+@tags(["Calendar Events"])
+@heyNoRedirect
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation SyncEntryIcalEvent {
+    input: SyncEntryIcalEventInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure SyncEntryIcalEventInput {
+    @httpLabel
+    @required
+    entryId: Long
+
+    @httpLabel
+    @required
+    icalEventId: Long
+
+    /// One of the person's own calendars, for a file not on one yet.
+    @httpQuery("calendar_id")
+    calendarId: Long
 }
 
 // =============================================================================
@@ -5658,7 +6743,9 @@ structure TrashTopicInput {
 ///
 /// Open-world: a draft keeps its schedule in the trash, so a restored scheduled draft goes
 /// when it comes due; a scoped token needs send for that, as well as write. Not resent after a
-/// failure, as no open-world write is.
+/// failure, as no open-world write is. Unlike RestoreEntry, this does not first settle a send
+/// Undo Send holds: a held message DeleteMessage trashed comes back a draft with its send still
+/// pending, and HEY sends it when the hold ends. Restore such a message with RestoreEntry first.
 @http(method: "PUT", uri: "/topics/{topicId}/status/active.json")
 @tags(["Topics"])
 @heyIdempotent(natural: false)
@@ -5856,7 +6943,9 @@ operation MarkEntrySpam {
 ///
 /// Open-world, on two counts. Before it changes anything HEY sends on an entry Undo Send
 /// still holds, as it does before every entry status change, so this is not a way to call a
-/// send back (UndoTopicSend is); the delivery makes the thread active. And a draft keeps its
+/// send back (UndoTopicSend is); the delivery makes the thread active. HEY sends only a draft,
+/// though: a held message DeleteMessage trashed is not sent, its pending send is dropped, and
+/// it comes back an unsent draft. And a draft keeps its
 /// schedule in the trash, so a restored scheduled draft goes when it comes due; a scoped
 /// token needs send for that, as well as write. Not resent after a failure, as no open-world
 /// write is.
@@ -7861,6 +8950,335 @@ structure TopicPublication {
     published: Boolean
     /// The public link, when published
     url: String
+}
+
+// =============================================================================
+// NATIVE-APP OPERATIONS
+// =============================================================================
+//
+// Operations HEY's native apps call. Several answer JSON only to a request whose User-Agent
+// names a HEY-Native app (`HEY-Native/<version> (<app>; <platform>; build <n>)`, haystack's
+// ApplicationPlatform::HeyNative); any other client gets the web's redirect. The Kotlin
+// library's heyNativeUserAgent builds that product token.
+
+/// The account's HEY for Families plan: whether this account organizes it, who is in it and
+/// who is invited, and how many places are left. A HEY-Native app is answered 404 for an
+/// account in no family; any other client is redirected to the page that starts one. A
+/// refusal of the account (not subscribed, or a HEY for Domains account) is a 403
+/// {"error": "..."} for a HEY-Native app and a redirect for anyone else.
+@readonly
+@http(method: "GET", uri: "/accounts/{accountId}/families.json")
+@tags(["Accounts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation GetAccountFamily {
+    input: GetAccountFamilyInput
+    output: GetAccountFamilyOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetAccountFamilyInput {
+    @httpLabel
+    @required
+    accountId: Long
+}
+
+structure GetAccountFamilyOutput {
+    /// Whether this account organizes the plan.
+    @required
+    organizer: Boolean
+
+    /// The plan's members and invitations, as haystack's families page lists them.
+    @required
+    relations: FamilyRelationList
+
+    /// Places left in the plan for the organizer; 0 for anyone else.
+    @required
+    open_slots: Integer
+}
+
+list FamilyRelationList {
+    member: FamilyRelation
+}
+
+/// What a family relation is (haystack app/views/accounts/families/show.json.jbuilder): an
+/// account in the plan, or an invitation not yet accepted.
+enum FamilyRelationKind {
+    MEMBERSHIP = "membership"
+    INVITATION = "invitation"
+}
+
+structure FamilyRelation {
+    @required
+    kind: FamilyRelationKind
+
+    /// Whether this relation is the plan's organizer.
+    @required
+    organizer: Boolean
+
+    /// The account's name; null for an invitation to an address with no account yet.
+    @heyNullable
+    account_name: String
+
+    @required
+    @heySensitive(category: "pii")
+    email_address: String
+}
+
+/// Where the storefront takes the account owner to pay for HEY: an address carrying a
+/// sign-in token good for 30 seconds, so it is asked for as the person taps and opened at
+/// once. The owner of the user's account alone (403 otherwise). HEY hands it only to a client
+/// that stands in for the person's browser (the iPhone app's token does; a token from the
+/// macOS app or the CLI is a 403), and it is the same answer whatever the User-Agent.
+@readonly
+@http(method: "GET", uri: "/storefront/users/{userId}/location.json")
+@tags(["Identity"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetStorefrontLocation {
+    input: GetStorefrontLocationInput
+    output: GetStorefrontLocationOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetStorefrontLocationInput {
+    @httpLabel
+    @required
+    userId: Long
+}
+
+structure GetStorefrontLocationOutput {
+    /// The storefront's address, carrying its sign-in token: whoever holds it is signed in.
+    @required
+    @heySensitive(category: "credential", bearer: true)
+    url: String
+}
+
+/// List the calendar files a message carried, by when each starts, as the web's invitation
+/// card draws each: 50 files a page, ordered by attachment, and the next page in the Link
+/// header. `state` is the card's branch: `reply_received` (a REPLY; `replied_by` is who
+/// answered, when the reply names its sender), `out_of_date` (a newer revision came on
+/// `newer_entry_id`), `cancelled`, `changed` (on a calendar since an older revision),
+/// `on_calendar` (at `recording_id`) and `not_on_calendar`. The words shown are the
+/// calendar's copy when it is on one at this revision, and the file's own otherwise.
+///
+/// `invitation` is a REQUEST the person can answer, from `sender_email_address`;
+/// `reply_status` is the answer the card shows chosen. `calendars` is the picker a file not
+/// on a calendar offers, by name, with `calendar_id` the one chosen for them; a single
+/// calendar is offered alone, and none means there is no calendar to add it to. 404 when the
+/// message is not the person's.
+@readonly
+@http(method: "GET", uri: "/entries/{entryId}/ical_events.json")
+@tags(["Calendar Events"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link")
+@heyUntrustedContent(true)
+operation ListEntryIcalEvents {
+    input: ListEntryIcalEventsInput
+    output: ListEntryIcalEventsOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListEntryIcalEventsInput {
+    @httpLabel
+    @required
+    entryId: Long
+
+    /// The calendar the person last chose, which the picker chooses where it offers it; the
+    /// browser's cookie of that name stands in for it on the web.
+    @httpQuery("recently_selected_calendar_id")
+    recentlySelectedCalendarId: Long
+
+    @httpQuery("page")
+    page: String
+}
+
+structure ListEntryIcalEventsOutput {
+    @required
+    ical_events: EntryIcalEventList
+}
+
+list EntryIcalEventList {
+    member: EntryIcalEvent
+}
+
+/// The invitation card's branch for a calendar file
+/// (haystack app/views/entries/calendar/ical_events/_ical_event.json.jbuilder).
+enum IcalEventState {
+    REPLY_RECEIVED = "reply_received"
+    OUT_OF_DATE = "out_of_date"
+    CANCELLED = "cancelled"
+    CHANGED = "changed"
+    ON_CALENDAR = "on_calendar"
+    NOT_ON_CALENDAR = "not_on_calendar"
+}
+
+/// A calendar file a message carried, as the invitation card draws it.
+structure EntryIcalEvent {
+    @required
+    id: Long
+
+    /// The message that carried it.
+    @required
+    entry_id: Long
+
+    /// The file's iTIP method (REQUEST, REPLY, CANCEL or PUBLISH); null for a file that names none.
+    @heyNullable
+    method: String
+
+    /// Whether it is an invitation the person can answer.
+    @required
+    invitation: Boolean
+
+    @required
+    state: IcalEventState
+
+    @heyNullable
+    summary: String
+
+    @required
+    starts_at: DateTime
+
+    @required
+    ends_at: DateTime
+
+    @required
+    all_day: Boolean
+
+    @heyNullable
+    starts_at_time_zone_name: String
+
+    @heyNullable
+    ends_at_time_zone_name: String
+
+    @heyNullable
+    location: String
+
+    /// How it repeats, as "every week 3 times"; null when it does not.
+    @heyNullable
+    recurrence_description: String
+
+    @heyNullable
+    organizer: IcalEventOrganizer
+
+    @required
+    attendees: IcalEventAttendeeList
+
+    @heyNullable
+    replied_by: IcalEventAttendee
+
+    /// The message carrying the revision that supersedes this one.
+    @heyNullable
+    newer_entry_id: Long
+
+    /// The calendar's copy, when it is on one.
+    @heyNullable
+    recording_id: Long
+
+    /// The answer the card shows chosen; null where it shows none.
+    @heyNullable
+    reply_status: AttendanceStatus
+
+    /// The address an answer to the invitation goes from.
+    @heyNullable
+    @heySensitive(category: "pii")
+    sender_email_address: String
+
+    @required
+    calendars: IcalEventCalendarList
+
+    /// The calendar the picker chooses; null when it offers none.
+    @heyNullable
+    calendar_id: Long
+}
+
+structure IcalEventOrganizer {
+    @required
+    @heySensitive(category: "pii")
+    email_address: String
+
+    /// The person's own name for them, else the file's, else the address.
+    @required
+    name: String
+}
+
+structure IcalEventAttendee {
+    @required
+    @heySensitive(category: "pii")
+    email_address: String
+
+    /// The person's own name for them, else the file's, else the address.
+    @required
+    name: String
+
+    @required
+    status: AttendanceStatus
+}
+
+list IcalEventAttendeeList {
+    member: IcalEventAttendee
+}
+
+/// A calendar the picker offers.
+structure IcalEventCalendar {
+    @required
+    id: Long
+
+    @heyNullable
+    name: String
+
+    @heyNullable
+    color: String
+
+    @required
+    kind: CalendarKind
+}
+
+list IcalEventCalendarList {
+    member: IcalEventCalendar
+}
+
+/// Tell HEY the person is editing the contact's note right now, as HEY's page does while
+/// they type in it: HEY tells whoever has the note open, on the contact's typing stream,
+/// that they are editing it. It answers 204 with nothing, and 404 for a
+/// contact the person cannot reach.
+@http(method: "POST", uri: "/contacts/{contactId}/note/typing.json", code: 204)
+@tags(["Contacts"])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation CreateContactNoteTyping {
+    input: CreateContactNoteTypingInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure CreateContactNoteTypingInput {
+    @httpLabel
+    @required
+    contactId: Long
+}
+
+/// Send it again: on the DeliveryError note HEY entered when it gave up sending a message,
+/// send that message again, by its writer, under the same Message-ID and Date. `entryId` is
+/// the DeliveryError note's, never the message's own. 204 when it is pressed (a second press
+/// while the first is on its way counts as pressed); 422 when HEY refuses it (not the
+/// message's writer, not the newest DeliveryError answering it, the thread no longer held, or
+/// the account may not send); 404 when the note answers no message HEY mails. HEY answers
+/// JSON alone here; the web has no such button.
+@http(method: "POST", uri: "/entries/{entryId}/redelivery.json", code: 204)
+@tags(["Entries"])
+@heyDestructive(false)
+@heyOpenWorld(true)
+@heyUntrustedContent(false)
+operation SendEntryAgain {
+    input: SendEntryAgainInput
+    errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure SendEntryAgainInput {
+    @httpLabel
+    @required
+    entryId: Long
 }
 
 // =============================================================================

@@ -3,14 +3,28 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.Page
 import com.basecamp.hey.generated.Routes
+import com.basecamp.hey.generated.models.ListEntryIcalEventsResponseContent
 import com.basecamp.hey.generated.models.ReplyToCalendarEventRequestContent
+import com.basecamp.hey.generated.models.ReplyToEntryIcalEventRequestContent
 import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
 
 /** Options for DeleteCalendarEventOccurrence. */
 data class DeleteCalendarEventOccurrenceOptions(
     val applyToFuture: Boolean? = null,
+)
+
+/** Options for ListEntryIcalEvents. */
+data class ListEntryIcalEventsOptions(
+    val recentlySelectedCalendarId: Long? = null,
+    val page: String? = null,
+)
+
+/** Options for SyncEntryIcalEvent. */
+data class SyncEntryIcalEventOptions(
+    val calendarId: Long? = null,
 )
 
 /**
@@ -46,6 +60,31 @@ open class CalendarEventsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * List the calendar files a message carried, by when each starts, as the web's invitation
+     * card draws each: 50 files a page, ordered by attachment, and the next page in the Link
+     * header. `state` is the card's branch: `reply_received` (a REPLY; `replied_by` is who
+     * answered, when the reply names its sender), `out_of_date` (a newer revision came on
+     * `newer_entry_id`), `cancelled`, `changed` (on a calendar since an older revision),
+     * `on_calendar` (at `recording_id`) and `not_on_calendar`. The words shown are the
+     * calendar's copy when it is on one at this revision, and the file's own otherwise.
+     *
+     * `invitation` is a REQUEST the person can answer, from `sender_email_address`;
+     * `reply_status` is the answer the card shows chosen. `calendars` is the picker a file not
+     * on a calendar offers, by name, with `calendar_id` the one chosen for them; a single
+     * calendar is offered alone, and none means there is no calendar to add it to. 404 when the
+     * message is not the person's.
+     * @param entryId The entry ID
+     * @param options Optional query parameters
+     */
+    suspend fun listForEntry(entryId: Long, options: ListEntryIcalEventsOptions? = null): Page<ListEntryIcalEventsResponseContent> {
+        val operation = client.operation(Routes.LIST_ENTRY_ICAL_EVENTS, listOf(entryId))
+        operation.resourceId(entryId)
+        operation.queryOptional("recently_selected_calendar_id", options?.recentlySelectedCalendarId)
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
+    }
+
+    /**
      * Reply to an event on the person's calendar that they were invited to (RSVP). accepted,
      * tentative and declined mail the organizer the answer; needs_action and delegated record
      * the person's attendance without mailing anyone. A decline on a calendar nobody else is on
@@ -72,6 +111,66 @@ open class CalendarEventsService(client: HeyClient) : BaseService(client) {
         val operation = client.operation(Routes.REPLY_TO_CALENDAR_EVENT, listOf(eventId))
         operation.resourceId(eventId)
         operation.json(body)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Answer an invitation a message carried (RSVP), from `sender_email_address`, one of the
+     * person's own addresses. accepted, tentative and declined mail the organizer the answer;
+     * needs_action and delegated record the person's attendance without mailing anyone. accepted
+     * and tentative put the event on `calendar_id`, one of the person's own calendars, or bring the
+     * calendar's copy up to this revision when it is already on one; a decline takes it off a
+     * calendar nobody else is on, which deletes it. 404 when the message, the file or the calendar
+     * is not the person's; 422 for a status that is none of these or a sender address that is not
+     * the person's; 400 without calendar_event_outbound_reply.
+     *
+     * HEY answers a reply with a redirect and no body, 302 or 303, to the calendar file's page,
+     * /entries/{entryId}/ical_events/{icalEventId}. It answers the same redirect having recorded
+     * and sent nothing when the reply is not a decline, names no calendar, and the file is not on
+     * one of the person's calendars yet: the web shows "Please choose a calendar" there. Nothing on
+     * the wire tells the two apart, so give `calendar_id` for an invitation not on a calendar. HEY
+     * answers with other redirects when it recorded nothing: to the family reactivation page when
+     * the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+     * is an error carrying its status; only a redirect to the calendar file's page is the answer.
+     * The Go, Rust, Kotlin and Swift conveniences read the Location and answer or raise an error
+     * that says no reply was sent; TypeScript's error carries the Location for a redirect on the
+     * API's origin, which entryIcalEventAnswered reads.
+     *
+     * Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
+     * @param entryId The entry ID
+     * @param icalEventId The ical event ID
+     * @param body Request body
+     */
+    suspend fun replyToIcalEvent(entryId: Long, icalEventId: Long, body: ReplyToEntryIcalEventRequestContent): Unit {
+        val operation = client.operation(Routes.REPLY_TO_ENTRY_ICAL_EVENT, listOf(entryId, icalEventId))
+        operation.resourceId(entryId)
+        operation.json(body)
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Put a calendar file a message carried on a calendar, or bring the calendar's copy up to this
+     * revision. A file already on one of the person's calendars is revised there, whatever
+     * `calendar_id` says; one that is not goes on `calendar_id`, one of the person's own calendars,
+     * and without it is left as it is. Nothing is mailed. 404 when the message, the file or the
+     * calendar is not the person's.
+     *
+     * HEY answers with a redirect and no body, 302 or 303, to the calendar file's page,
+     * /entries/{entryId}/ical_events/{icalEventId}, including when it left the file as it was.
+     * It answers with other redirects when it synced nothing: to the family reactivation page when
+     * the account's family organizer has to reactivate it. So this follows no redirect, and a 3xx
+     * is an error carrying its status; only a redirect to the calendar file's page is the sync. The
+     * Go, Rust, Kotlin and Swift conveniences read the Location and answer the sync or an error that
+     * says it was not made; TypeScript's error carries the Location for a redirect on the API's
+     * origin, which entryIcalEventAnswered reads.
+     * @param entryId The entry ID
+     * @param icalEventId The ical event ID
+     * @param options Optional query parameters
+     */
+    suspend fun syncIcalEvent(entryId: Long, icalEventId: Long, options: SyncEntryIcalEventOptions? = null): Unit {
+        val operation = client.operation(Routes.SYNC_ENTRY_ICAL_EVENT, listOf(entryId, icalEventId))
+        operation.resourceId(entryId)
+        operation.queryOptional("calendar_id", options?.calendarId)
         return client.sendUnit(operation)
     }
 }

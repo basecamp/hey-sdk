@@ -141,6 +141,15 @@ impl<'a> Boxes<'a> {
         self.client.send(operation).await
     }
 
+    /// When The Feed or Paper Trail was last glanced at, for the account the request is narrowed
+    /// to: the moment its "New since you last visited" line stands at, null if never. `description`
+    /// is that line's words. Any other box, or a demo account's, answers 404.
+    pub async fn get_glance(&self, box_id: i64) -> Result<GetBoxGlanceResponseContent, Error> {
+        let mut operation = self.client.operation(&routes::GET_BOX_GLANCE, &[&box_id]);
+        operation.resource_id(box_id);
+        self.client.send(operation).await
+    }
+
     /// Read one Set Aside group with the postings in it.
     ///
     /// The postings are paged like a folder's: newest observed first, 30 to a page, with the
@@ -215,6 +224,18 @@ impl<'a> Boxes<'a> {
     /// Mark everything in a box as seen. The work is queued, so the effect is eventually consistent.
     pub async fn mark_seen(&self, box_id: i64) -> Result<(), Error> {
         let mut operation = self.client.operation(&routes::MARK_BOX_SEEN, &[&box_id]);
+        operation.resource_id(box_id);
+        self.client.send_unit(operation).await
+    }
+
+    /// Record a glance at The Feed or Paper Trail, as each visit does on the web, for the account
+    /// the request is narrowed to: the line moves to just after the box's newest posting (never
+    /// past the start of this second), and a box with no postings is left as it is. 204 with no
+    /// body; any other box, or a demo account's, answers 404.
+    pub async fn record_glance(&self, box_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::RECORD_BOX_GLANCE, &[&box_id]);
         operation.resource_id(box_id);
         self.client.send_unit(operation).await
     }

@@ -51,6 +51,21 @@
   },
   {
     "method": "POST",
+    "operationId": "CreateAccountDeletion",
+    "path": "/accounts/{accountId}/deletion.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "CreateAccountExport",
+    "path": "/accounts/{accountId}/exports.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "CreateAccountFamilyInvitationAcceptance",
+    "path": "/accounts/{accountId}/family_invitation_acceptances.json"
+  },
+  {
+    "method": "POST",
     "operationId": "CreateBoxDesignation",
     "path": "/boxes/{boxId}/designations.json"
   },
@@ -91,6 +106,16 @@
   },
   {
     "method": "POST",
+    "operationId": "CreateContactNoteTyping",
+    "path": "/contacts/{contactId}/note/typing.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "CreateDevice",
+    "path": "/devices.json"
+  },
+  {
+    "method": "POST",
     "operationId": "CreateDirectUpload",
     "path": "/rails/active_storage/direct_uploads.json"
   },
@@ -108,6 +133,11 @@
     "method": "POST",
     "operationId": "CreateHabit",
     "path": "/calendar/habits.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "CreateIcalFileUpload",
+    "path": "/calendar/ical/file_uploads.json"
   },
   {
     "method": "POST",
@@ -316,6 +346,11 @@
   },
   {
     "method": "DELETE",
+    "operationId": "DestroyDevice",
+    "path": "/devices/{deviceId}"
+  },
+  {
+    "method": "DELETE",
     "operationId": "DisableNotificationBell",
     "path": "/my/notification_bells/{notifiableSgid}"
   },
@@ -346,8 +381,28 @@
   },
   {
     "method": "GET",
+    "operationId": "GetAccountExportDownload",
+    "path": "/accounts/{accountId}/exports/{exportId}/download.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetAccountFamily",
+    "path": "/accounts/{accountId}/families.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetAccountFamilyInvitation",
+    "path": "/accounts/{accountId}/family_invitation_acceptances/new.json"
+  },
+  {
+    "method": "GET",
     "operationId": "GetAccountInvoice",
     "path": "/accounts/{accountId}/invoices/{invoiceId}"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetAccountPaidStatus",
+    "path": "/accounts/{accountId}/paid_status.json"
   },
   {
     "method": "GET",
@@ -368,6 +423,11 @@
     "method": "GET",
     "operationId": "GetBox",
     "path": "/boxes/{boxId}"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetBoxGlance",
+    "path": "/boxes/{boxId}/glance.json"
   },
   {
     "method": "GET",
@@ -418,6 +478,11 @@
     "method": "GET",
     "operationId": "GetClearances",
     "path": "/clearances.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetClosedAccount",
+    "path": "/accounts/{accountId}/closed.json"
   },
   {
     "method": "GET",
@@ -521,6 +586,11 @@
   },
   {
     "method": "GET",
+    "operationId": "GetStorefrontLocation",
+    "path": "/storefront/users/{userId}/location.json"
+  },
+  {
+    "method": "GET",
     "operationId": "GetTopic",
     "path": "/topics/{topicId}"
   },
@@ -596,8 +666,18 @@
   },
   {
     "method": "GET",
+    "operationId": "ListAccountExports",
+    "path": "/accounts/{accountId}/exports.json"
+  },
+  {
+    "method": "GET",
     "operationId": "ListAddressableContacts",
     "path": "/autocompletable/contacts/addressable.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListAttendableContacts",
+    "path": "/calendar/autocompletable/attendable_contacts.json"
   },
   {
     "method": "GET",
@@ -641,6 +721,21 @@
   },
   {
     "method": "GET",
+    "operationId": "ListContactAttachments",
+    "path": "/contacts/{contactId}/attachments.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListContactEmailsFrom",
+    "path": "/contacts/{contactId}/every_from.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListContactEmailsTo",
+    "path": "/contacts/{contactId}/every_to.json"
+  },
+  {
+    "method": "GET",
     "operationId": "ListContactGroupContacts",
     "path": "/my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json"
   },
@@ -656,8 +751,18 @@
   },
   {
     "method": "GET",
+    "operationId": "ListDomainAttachments",
+    "path": "/domains/{domainId}/attachments.json"
+  },
+  {
+    "method": "GET",
     "operationId": "ListDrafts",
     "path": "/entries/drafts.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "ListEntryIcalEvents",
+    "path": "/entries/{entryId}/ical_events.json"
   },
   {
     "method": "GET",
@@ -800,6 +905,11 @@
     "path": "/clearances/punt.json"
   },
   {
+    "method": "POST",
+    "operationId": "RecordBoxGlance",
+    "path": "/boxes/{boxId}/glance.json"
+  },
+  {
     "method": "DELETE",
     "operationId": "RemovePostingsFromBoxGroup",
     "path": "/postings/box_groups.json"
@@ -813,6 +923,11 @@
     "method": "POST",
     "operationId": "ReplyToCalendarEvent",
     "path": "/calendar/events/{eventId}/outbound_replies.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "ReplyToEntryIcalEvent",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json"
   },
   {
     "method": "POST",
@@ -851,6 +966,11 @@
   },
   {
     "method": "POST",
+    "operationId": "SendEntryAgain",
+    "path": "/entries/{entryId}/redelivery.json"
+  },
+  {
+    "method": "POST",
     "operationId": "StartTimeTrack",
     "path": "/calendar/ongoing_time_track.json"
   },
@@ -858,6 +978,11 @@
     "method": "POST",
     "operationId": "StopHabit",
     "path": "/calendar/habits/{habitId}/stop.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "SyncEntryIcalEvent",
+    "path": "/entries/{entryId}/ical_events/{icalEventId}/sync.json"
   },
   {
     "method": "POST",
@@ -973,6 +1098,11 @@
     "method": "PUT",
     "operationId": "UpdateDefaultSender",
     "path": "/identity/default_sender"
+  },
+  {
+    "method": "PATCH",
+    "operationId": "UpdateDevice",
+    "path": "/devices/{deviceId}"
   },
   {
     "method": "PUT",

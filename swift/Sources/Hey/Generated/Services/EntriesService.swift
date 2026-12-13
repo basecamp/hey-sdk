@@ -131,7 +131,9 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     ///
     /// Open-world, on two counts. Before it changes anything HEY sends on an entry Undo Send
     /// still holds, as it does before every entry status change, so this is not a way to call a
-    /// send back (UndoTopicSend is); the delivery makes the thread active. And a draft keeps its
+    /// send back (UndoTopicSend is); the delivery makes the thread active. HEY sends only a draft,
+    /// though: a held message DeleteMessage trashed is not sent, its pending send is dropped, and
+    /// it comes back an unsent draft. And a draft keeps its
     /// schedule in the trash, so a restored scheduled draft goes when it comes due; a scoped
     /// token needs send for that, as well as write. Not resent after a failure, as no open-world
     /// write is.
@@ -152,6 +154,22 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     ///   - entryId: The entry ID
     public func restore(entryId: Int) async throws {
         var operation = try client.operation(Routes.restoreEntry, [entryId])
+        operation.resourceId(entryId)
+        return try await client.sendVoid(operation)
+    }
+
+    /// Send it again: on the DeliveryError note HEY entered when it gave up sending a message,
+    /// send that message again, by its writer, under the same Message-ID and Date. `entryId` is
+    /// the DeliveryError note's, never the message's own. 204 when it is pressed (a second press
+    /// while the first is on its way counts as pressed); 422 when HEY refuses it (not the
+    /// message's writer, not the newest DeliveryError answering it, the thread no longer held, or
+    /// the account may not send); 404 when the note answers no message HEY mails. HEY answers
+    /// JSON alone here; the web has no such button.
+    ///
+    /// - Parameters:
+    ///   - entryId: The entry ID
+    public func sendEntryAgain(entryId: Int) async throws {
+        var operation = try client.operation(Routes.sendEntryAgain, [entryId])
         operation.resourceId(entryId)
         return try await client.sendVoid(operation)
     }

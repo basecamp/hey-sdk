@@ -207,11 +207,11 @@ func TestCalendarsService_RecordingChanges(t *testing.T) {
 		t.Errorf("requested %q, want the calendar's own feed with the cursor's since and version", requested)
 	}
 	added := changes.Added["Calendar::Event"]
-	if len(added) != 1 || added[0].Id != 88001 || added[0].Title != "Dentist appointment" {
+	if len(added) != 1 || idOf(added[0].Id) != 88001 || added[0].Title != "Dentist appointment" {
 		t.Errorf("added = %+v, want event 88001 under its type key", changes.Added)
 	}
 	updated := changes.Updated["Calendar::JournalEntry"]
-	if len(updated) != 1 || updated[0].Id != 88002 {
+	if len(updated) != 1 || idOf(updated[0].Id) != 88002 {
 		t.Errorf("updated = %+v, want journal entry 88002 under its type key", changes.Updated)
 	}
 	if len(changes.Deleted) != 2 {
@@ -262,7 +262,7 @@ func TestCalendarsService_AllRecordingChangesFollowsPages(t *testing.T) {
 		t.Errorf("second request = %q, want the page from the Link header", requested[1])
 	}
 	added := changes.Added["Calendar::Event"]
-	if len(added) != 2 || added[0].Id != 88001 || added[1].Id != 88004 {
+	if len(added) != 2 || idOf(added[0].Id) != 88001 || idOf(added[1].Id) != 88004 {
 		t.Errorf("added = %+v, want both pages merged under the type key", changes.Added)
 	}
 	if len(changes.Deleted) != 2 || changes.Deleted[0].ID != 88003 || changes.Deleted[1].ID != 88005 {

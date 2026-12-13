@@ -51,10 +51,10 @@ data class HeyConfig(
 
     companion object {
         /** The SDK's own version. `make bump VERSION=x.y.z` moves it with the other SDKs'. */
-        const val VERSION = "0.41.0"
+        const val VERSION = "0.41.1"
 
         /** The HEY API version this SDK targets; `scripts/sync-api-version.sh` moves it with the spec. */
-        const val API_VERSION = "2026-12-09"
+        const val API_VERSION = "2026-12-11"
         const val DEFAULT_BASE_URL = "https://app.hey.com"
 
         /** What the client calls itself: the SDK and the API contract it was built against. */

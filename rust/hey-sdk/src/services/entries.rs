@@ -44,6 +44,24 @@ pub struct ReplyContent {
     pub pop: bool,
 }
 
+/// What Send it again ([`Entries::send_again`]) came to, as HEY answers it. Each is an
+/// answer, not a failure: a person pressed a button and this is what the press did.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum SentAgain {
+    /// Pressed now, or pressed before and still on its way: the message goes again (a
+    /// `204`).
+    Pressed,
+    /// Refused: the person is not the message's writer, the note is not the newest
+    /// `DeliveryError` answering it, the message or its thread is no longer held (thrown
+    /// away, or in the Trash), the account may not send, or the message is not failed, as
+    /// when it went on a try after the note was written (a `422`).
+    Refused,
+    /// No such message: the id is no entry the person may read, or no `DeliveryError`
+    /// answering a message HEY mails (a `404`).
+    NoSuchMessage,
+}
+
 impl Entries<'_> {
     /// Delivers a reply to an entry. HEY does not reply-all on the caller's behalf, and
     /// saves an unaddressed reply as a draft rather than delivering it, so the thread's
@@ -133,7 +151,9 @@ impl Entries<'_> {
     ///
     /// HEY first sends on an entry Undo Send still holds, as before every entry status
     /// change, so this calls no send back ([`crate::services::topics::Topics::undo_topic_send`]
-    /// does), and a restored draft keeps its schedule. It is never sent twice.
+    /// does), and a restored draft keeps its schedule. It is never sent twice. HEY sends only
+    /// a draft, though: a held message `Messages::delete` trashed is not sent, its pending
+    /// send is dropped, and it comes back an unsent draft.
     ///
     /// HEY answers a restore with a redirect to the entry's thread, `/topics/{id}`, which
     /// this takes as the answer rather than follow, and answers the thread
@@ -169,6 +189,47 @@ impl Entries<'_> {
                             "restored",
                             "HEY answered with a redirect that is not the entry's thread, so nothing is known to be restored",
                         )),
+                    }
+                }),
+            )
+            .await
+    }
+
+    /// Send it again on a message HEY gave up delivering: sends the message the
+    /// `DeliveryError` note `delivery_error_id` answers again, by its writer, under the same
+    /// `Message-ID` and `Date`. The id is the note's, the `DeliveryError` entry HEY wrote when
+    /// it gave up, never the message's own.
+    ///
+    /// HEY's `204`, `422` and `404` are each the [`SentAgain`] they mean rather than an
+    /// error, as a person pressed a button and this is what the press did; any other success
+    /// is [`SentAgain::Pressed`], and any other failure is the error the SDK's other calls
+    /// answer.
+    ///
+    /// It is sent once, never resent on a timeout or a `5xx`, as the generated
+    /// [`Entries::send_entry_again`] is: HEY takes a second press while the first is on its
+    /// way as the same press, but one that arrives after the message went out again and
+    /// failed meets a newer note and is refused, which would tell the person something that
+    /// did not happen.
+    pub async fn send_again(&self, delivery_error_id: i64) -> Result<SentAgain, Error> {
+        let mut operation = self
+            .client()
+            .operation(&routes::SEND_ENTRY_AGAIN, &[&delivery_error_id]);
+        operation.resource_id(delivery_error_id);
+        // The refusals are answers the caller gets, so the request goes quiet inside an
+        // operation that ends with what the caller is handed, as the hooks should hear it.
+        operation.quiet();
+        let info = operation.info.clone();
+        self.client()
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    match self.client().send_unit(operation).await {
+                        Ok(()) => Ok(SentAgain::Pressed),
+                        Err(error) if error.http_status() == Some(422) => Ok(SentAgain::Refused),
+                        Err(error) if error.http_status() == Some(404) => {
+                            Ok(SentAgain::NoSuchMessage)
+                        }
+                        Err(error) => Err(error),
                     }
                 }),
             )
@@ -649,6 +710,77 @@ mod tests {
         ] {
             assert_eq!(restored_topic_id(location), None, "{location}");
         }
+    }
+
+    #[tokio::test]
+    async fn send_again_posts_to_the_give_up_notes_redelivery_and_a_204_is_pressed() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/entries/600/redelivery.json"))
+            .respond_with(ResponseTemplate::new(204))
+            .mount(&server)
+            .await;
+
+        let sent_again = client(&server).entries().send_again(600).await.unwrap();
+
+        assert_eq!(sent_again, SentAgain::Pressed);
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].url.path(), "/entries/600/redelivery.json");
+    }
+
+    #[tokio::test]
+    async fn send_again_answers_a_422_as_refused_and_a_404_as_no_such_message() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/entries/600/redelivery.json"))
+            .respond_with(ResponseTemplate::new(422))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/entries/601/redelivery.json"))
+            .respond_with(
+                ResponseTemplate::new(404)
+                    .set_body_json(json!({ "status": 404, "error": "Not Found" })),
+            )
+            .mount(&server)
+            .await;
+        let client = client(&server);
+
+        assert_eq!(
+            client.entries().send_again(600).await.unwrap(),
+            SentAgain::Refused
+        );
+        assert_eq!(
+            client.entries().send_again(601).await.unwrap(),
+            SentAgain::NoSuchMessage
+        );
+    }
+
+    #[tokio::test]
+    async fn send_again_is_sent_once_and_any_other_failure_is_the_error() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/entries/600/redelivery.json"))
+            .respond_with(ResponseTemplate::new(503))
+            .mount(&server)
+            .await;
+        let client = Client::builder(Config::default().with_base_url(server.uri()))
+            .token_provider(StaticTokenProvider::new("t"))
+            .max_retries(3)
+            .max_delay(std::time::Duration::from_millis(1))
+            .build()
+            .unwrap();
+
+        let error = client.entries().send_again(600).await.unwrap_err();
+
+        assert_eq!(error.http_status(), Some(503));
+        assert_eq!(error.code(), ErrorCode::Api);
+        assert_eq!(
+            server.received_requests().await.unwrap().len(),
+            1,
+            "a press that may have gone through is not pressed again"
+        );
     }
 
     fn prefilled_reply() -> ReplyContent {

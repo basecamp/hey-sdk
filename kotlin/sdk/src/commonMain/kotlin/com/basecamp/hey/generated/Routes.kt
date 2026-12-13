@@ -219,6 +219,69 @@ object Routes {
         retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
     )
 
+    /** `POST /accounts/{accountId}/deletion.json` */
+    val CREATE_ACCOUNT_DELETION: Route = Route(
+        id = "CreateAccountDeletion",
+        service = "Accounts",
+        method = Method.POST,
+        path = "/accounts/{accountId}/deletion.json",
+        pattern = "/accounts/{accountId}/deletion",
+        resource = "Accounts",
+        resourceType = "deletion",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+    )
+
+    /** `POST /accounts/{accountId}/exports.json` */
+    val CREATE_ACCOUNT_EXPORT: Route = Route(
+        id = "CreateAccountExport",
+        service = "Accounts",
+        method = Method.POST,
+        path = "/accounts/{accountId}/exports.json",
+        pattern = "/accounts/{accountId}/exports",
+        resource = "Accounts",
+        resourceType = "export",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+    )
+
+    /** `POST /accounts/{accountId}/family_invitation_acceptances.json` */
+    val CREATE_ACCOUNT_FAMILY_INVITATION_ACCEPTANCE: Route = Route(
+        id = "CreateAccountFamilyInvitationAcceptance",
+        service = "Accounts",
+        method = Method.POST,
+        path = "/accounts/{accountId}/family_invitation_acceptances.json",
+        pattern = "/accounts/{accountId}/family_invitation_acceptances",
+        resource = "Accounts",
+        resourceType = "family_invitation",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+    )
+
     /** `POST /boxes/{boxId}/designations.json` */
     val CREATE_BOX_DESIGNATION: Route = Route(
         id = "CreateBoxDesignation",
@@ -379,6 +442,46 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `POST /contacts/{contactId}/note/typing.json` */
+    val CREATE_CONTACT_NOTE_TYPING: Route = Route(
+        id = "CreateContactNoteTyping",
+        service = "Contacts",
+        method = Method.POST,
+        path = "/contacts/{contactId}/note/typing.json",
+        pattern = "/contacts/{contactId}/note/typing",
+        resource = "Contacts",
+        resourceType = "note",
+        params = listOf(
+            RouteParam("contactId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+    )
+
+    /** `POST /devices.json` */
+    val CREATE_DEVICE: Route = Route(
+        id = "CreateDevice",
+        service = "Devices",
+        method = Method.POST,
+        path = "/devices.json",
+        pattern = "/devices",
+        resource = "Devices",
+        resourceType = "device",
+        params = emptyList(),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+    )
+
     /** `POST /rails/active_storage/direct_uploads.json` */
     val CREATE_DIRECT_UPLOAD: Route = Route(
         id = "CreateDirectUpload",
@@ -453,6 +556,26 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `POST /calendar/ical/file_uploads.json` */
+    val CREATE_ICAL_FILE_UPLOAD: Route = Route(
+        id = "CreateIcalFileUpload",
+        service = "Calendars",
+        method = Method.POST,
+        path = "/calendar/ical/file_uploads.json",
+        pattern = "/calendar/ical/file_uploads",
+        resource = "Calendars",
+        resourceType = "calendar",
+        params = emptyList(),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
     )
 
     /** `POST /messages.json` */
@@ -1334,6 +1457,27 @@ object Routes {
         noRedirect = true,
     )
 
+    /** `DELETE /devices/{deviceId}` */
+    val DESTROY_DEVICE: Route = Route(
+        id = "DestroyDevice",
+        service = "Devices",
+        method = Method.DELETE,
+        path = "/devices/{deviceId}",
+        pattern = "/devices/{deviceId}",
+        resource = "Devices",
+        resourceType = "device",
+        params = listOf(
+            RouteParam("deviceId", ParamRole.RECORDING, ParamKind.STRING),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+    )
+
     /** `DELETE /my/notification_bells/{notifiableSgid}` */
     val DISABLE_NOTIFICATION_BELL: Route = Route(
         id = "DisableNotificationBell",
@@ -1454,6 +1598,71 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /accounts/{accountId}/exports/{exportId}/download.json` */
+    val GET_ACCOUNT_EXPORT_DOWNLOAD: Route = Route(
+        id = "GetAccountExportDownload",
+        service = "Accounts",
+        method = Method.GET,
+        path = "/accounts/{accountId}/exports/{exportId}/download.json",
+        pattern = "/accounts/{accountId}/exports/{exportId}/download",
+        resource = "Accounts",
+        resourceType = "export",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("exportId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
+    /** `GET /accounts/{accountId}/families.json` */
+    val GET_ACCOUNT_FAMILY: Route = Route(
+        id = "GetAccountFamily",
+        service = "Accounts",
+        method = Method.GET,
+        path = "/accounts/{accountId}/families.json",
+        pattern = "/accounts/{accountId}/families",
+        resource = "Accounts",
+        resourceType = "family",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /accounts/{accountId}/family_invitation_acceptances/new.json` */
+    val GET_ACCOUNT_FAMILY_INVITATION: Route = Route(
+        id = "GetAccountFamilyInvitation",
+        service = "Accounts",
+        method = Method.GET,
+        path = "/accounts/{accountId}/family_invitation_acceptances/new.json",
+        pattern = "/accounts/{accountId}/family_invitation_acceptances/new",
+        resource = "Accounts",
+        resourceType = "family_invitation",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /accounts/{accountId}/invoices/{invoiceId}` */
     val GET_ACCOUNT_INVOICE: Route = Route(
         id = "GetAccountInvoice",
@@ -1466,6 +1675,27 @@ object Routes {
         params = listOf(
             RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
             RouteParam("invoiceId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /accounts/{accountId}/paid_status.json` */
+    val GET_ACCOUNT_PAID_STATUS: Route = Route(
+        id = "GetAccountPaidStatus",
+        service = "Accounts",
+        method = Method.GET,
+        path = "/accounts/{accountId}/paid_status.json",
+        pattern = "/accounts/{accountId}/paid_status",
+        resource = "Accounts",
+        resourceType = "paid_status",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
         ),
         idempotent = true,
         readonly = true,
@@ -1552,6 +1782,27 @@ object Routes {
         html = false,
         emptyOn = emptyList(),
         pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /boxes/{boxId}/glance.json` */
+    val GET_BOX_GLANCE: Route = Route(
+        id = "GetBoxGlance",
+        service = "Boxes",
+        method = Method.GET,
+        path = "/boxes/{boxId}/glance.json",
+        pattern = "/boxes/{boxId}/glance",
+        resource = "Boxes",
+        resourceType = "box",
+        params = listOf(
+            RouteParam("boxId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
@@ -1759,6 +2010,27 @@ object Routes {
         html = false,
         emptyOn = emptyList(),
         pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /accounts/{accountId}/closed.json` */
+    val GET_CLOSED_ACCOUNT: Route = Route(
+        id = "GetClosedAccount",
+        service = "Accounts",
+        method = Method.GET,
+        path = "/accounts/{accountId}/closed.json",
+        pattern = "/accounts/{accountId}/closed",
+        resource = "Accounts",
+        resourceType = "account",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
@@ -2162,6 +2434,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /storefront/users/{userId}/location.json` */
+    val GET_STOREFRONT_LOCATION: Route = Route(
+        id = "GetStorefrontLocation",
+        service = "Identity",
+        method = Method.GET,
+        path = "/storefront/users/{userId}/location.json",
+        pattern = "/storefront/users/{userId}/location",
+        resource = "Identity",
+        resourceType = "storefront_location",
+        params = listOf(
+            RouteParam("userId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /topics/{topicId}` */
     val GET_TOPIC: Route = Route(
         id = "GetTopic",
@@ -2468,6 +2761,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /accounts/{accountId}/exports.json` */
+    val LIST_ACCOUNT_EXPORTS: Route = Route(
+        id = "ListAccountExports",
+        service = "Accounts",
+        method = Method.GET,
+        path = "/accounts/{accountId}/exports.json",
+        pattern = "/accounts/{accountId}/exports",
+        resource = "Accounts",
+        resourceType = "export",
+        params = listOf(
+            RouteParam("accountId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /autocompletable/contacts/addressable.json` */
     val LIST_ADDRESSABLE_CONTACTS: Route = Route(
         id = "ListAddressableContacts",
@@ -2475,6 +2789,25 @@ object Routes {
         method = Method.GET,
         path = "/autocompletable/contacts/addressable.json",
         pattern = "/autocompletable/contacts/addressable",
+        resource = "Contacts",
+        resourceType = "contact",
+        params = emptyList(),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /calendar/autocompletable/attendable_contacts.json` */
+    val LIST_ATTENDABLE_CONTACTS: Route = Route(
+        id = "ListAttendableContacts",
+        service = "Contacts",
+        method = Method.GET,
+        path = "/calendar/autocompletable/attendable_contacts.json",
+        pattern = "/calendar/autocompletable/attendable_contacts",
         resource = "Contacts",
         resourceType = "contact",
         params = emptyList(),
@@ -2641,6 +2974,69 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /contacts/{contactId}/attachments.json` */
+    val LIST_CONTACT_ATTACHMENTS: Route = Route(
+        id = "ListContactAttachments",
+        service = "Contacts",
+        method = Method.GET,
+        path = "/contacts/{contactId}/attachments.json",
+        pattern = "/contacts/{contactId}/attachments",
+        resource = "Contacts",
+        resourceType = "contact",
+        params = listOf(
+            RouteParam("contactId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /contacts/{contactId}/every_from.json` */
+    val LIST_CONTACT_EMAILS_FROM: Route = Route(
+        id = "ListContactEmailsFrom",
+        service = "Contacts",
+        method = Method.GET,
+        path = "/contacts/{contactId}/every_from.json",
+        pattern = "/contacts/{contactId}/every_from",
+        resource = "Contacts",
+        resourceType = "contact",
+        params = listOf(
+            RouteParam("contactId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /contacts/{contactId}/every_to.json` */
+    val LIST_CONTACT_EMAILS_TO: Route = Route(
+        id = "ListContactEmailsTo",
+        service = "Contacts",
+        method = Method.GET,
+        path = "/contacts/{contactId}/every_to.json",
+        pattern = "/contacts/{contactId}/every_to",
+        resource = "Contacts",
+        resourceType = "contact",
+        params = listOf(
+            RouteParam("contactId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /my/accounts/{accountId}/contact_groups/{contactGroupId}/contacts.json` */
     val LIST_CONTACT_GROUP_CONTACTS: Route = Route(
         id = "ListContactGroupContacts",
@@ -2703,6 +3099,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /domains/{domainId}/attachments.json` */
+    val LIST_DOMAIN_ATTACHMENTS: Route = Route(
+        id = "ListDomainAttachments",
+        service = "Contacts",
+        method = Method.GET,
+        path = "/domains/{domainId}/attachments.json",
+        pattern = "/domains/{domainId}/attachments",
+        resource = "Contacts",
+        resourceType = "contact",
+        params = listOf(
+            RouteParam("domainId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /entries/drafts.json` */
     val LIST_DRAFTS: Route = Route(
         id = "ListDrafts",
@@ -2713,6 +3130,27 @@ object Routes {
         resource = "Entries",
         resourceType = "draft",
         params = emptyList(),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.LINK,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /entries/{entryId}/ical_events.json` */
+    val LIST_ENTRY_ICAL_EVENTS: Route = Route(
+        id = "ListEntryIcalEvents",
+        service = "CalendarEvents",
+        method = Method.GET,
+        path = "/entries/{entryId}/ical_events.json",
+        pattern = "/entries/{entryId}/ical_events",
+        resource = "Calendar Events",
+        resourceType = "ical_event",
+        params = listOf(
+            RouteParam("entryId", ParamRole.PARENT, ParamKind.INT64),
+        ),
         idempotent = true,
         readonly = true,
         html = false,
@@ -3280,6 +3718,27 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `POST /boxes/{boxId}/glance.json` */
+    val RECORD_BOX_GLANCE: Route = Route(
+        id = "RecordBoxGlance",
+        service = "Boxes",
+        method = Method.POST,
+        path = "/boxes/{boxId}/glance.json",
+        pattern = "/boxes/{boxId}/glance",
+        resource = "Boxes",
+        resourceType = "box",
+        params = listOf(
+            RouteParam("boxId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `DELETE /postings/box_groups.json` */
     val REMOVE_POSTINGS_FROM_BOX_GROUP: Route = Route(
         id = "RemovePostingsFromBoxGroup",
@@ -3332,6 +3791,29 @@ object Routes {
         resourceType = "calendar_event",
         params = listOf(
             RouteParam("eventId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
+    )
+
+    /** `POST /entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json` */
+    val REPLY_TO_ENTRY_ICAL_EVENT: Route = Route(
+        id = "ReplyToEntryIcalEvent",
+        service = "CalendarEvents",
+        method = Method.POST,
+        path = "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies.json",
+        pattern = "/entries/{entryId}/ical_events/{icalEventId}/outbound_replies",
+        resource = "Calendar Events",
+        resourceType = "calendar_event",
+        params = listOf(
+            RouteParam("entryId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("icalEventId", ParamRole.PARENT, ParamKind.INT64),
         ),
         idempotent = false,
         readonly = false,
@@ -3491,6 +3973,27 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `POST /entries/{entryId}/redelivery.json` */
+    val SEND_ENTRY_AGAIN: Route = Route(
+        id = "SendEntryAgain",
+        service = "Entries",
+        method = Method.POST,
+        path = "/entries/{entryId}/redelivery.json",
+        pattern = "/entries/{entryId}/redelivery",
+        resource = "Entries",
+        resourceType = "entry",
+        params = listOf(
+            RouteParam("entryId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+    )
+
     /** `POST /calendar/ongoing_time_track.json` */
     val START_TIME_TRACK: Route = Route(
         id = "StartTimeTrack",
@@ -3529,6 +4032,29 @@ object Routes {
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `POST /entries/{entryId}/ical_events/{icalEventId}/sync.json` */
+    val SYNC_ENTRY_ICAL_EVENT: Route = Route(
+        id = "SyncEntryIcalEvent",
+        service = "CalendarEvents",
+        method = Method.POST,
+        path = "/entries/{entryId}/ical_events/{icalEventId}/sync.json",
+        pattern = "/entries/{entryId}/ical_events/{icalEventId}/sync",
+        resource = "Calendar Events",
+        resourceType = "calendar_event",
+        params = listOf(
+            RouteParam("entryId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("icalEventId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        noRedirect = true,
     )
 
     /** `POST /calendars/{calendarId}/toggle` */
@@ -4006,6 +4532,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `PATCH /devices/{deviceId}` */
+    val UPDATE_DEVICE: Route = Route(
+        id = "UpdateDevice",
+        service = "Devices",
+        method = Method.PATCH,
+        path = "/devices/{deviceId}",
+        pattern = "/devices/{deviceId}",
+        resource = "Devices",
+        resourceType = "device",
+        params = listOf(
+            RouteParam("deviceId", ParamRole.RECORDING, ParamKind.STRING),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+    )
+
     /** `PUT /calendar/identity/first_week_day` */
     val UPDATE_FIRST_WEEK_DAY: Route = Route(
         id = "UpdateFirstWeekDay",
@@ -4314,6 +4861,9 @@ object Routes {
         COMPLETE_CALENDAR_TODO,
         COMPLETE_HABIT,
         CREATE_ACCOUNT_CANCELLATION,
+        CREATE_ACCOUNT_DELETION,
+        CREATE_ACCOUNT_EXPORT,
+        CREATE_ACCOUNT_FAMILY_INVITATION_ACCEPTANCE,
         CREATE_BOX_DESIGNATION,
         CREATE_BOX_GROUP,
         CREATE_BULK_REPLY,
@@ -4322,10 +4872,13 @@ object Routes {
         CREATE_COLLECTION,
         CREATE_CONTACT,
         CREATE_CONTACT_GROUP,
+        CREATE_CONTACT_NOTE_TYPING,
+        CREATE_DEVICE,
         CREATE_DIRECT_UPLOAD,
         CREATE_FOLDER,
         CREATE_FOLDER_FOR_POSTINGS,
         CREATE_HABIT,
+        CREATE_ICAL_FILE_UPLOAD,
         CREATE_MESSAGE,
         CREATE_REPLY,
         CREATE_SNIPPET,
@@ -4367,17 +4920,23 @@ object Routes {
         DELETE_WORKFLOW_STAGING,
         DELETE_WORLD_POST,
         DELETE_WORLD_POST_PIN,
+        DESTROY_DEVICE,
         DISABLE_NOTIFICATION_BELL,
         EMPTY_SPAM,
         EMPTY_TRASH,
         ENABLE_NOTIFICATION_BELL,
         FILE_POSTINGS,
         GET_ACCOUNT_BILLING,
+        GET_ACCOUNT_EXPORT_DOWNLOAD,
+        GET_ACCOUNT_FAMILY,
+        GET_ACCOUNT_FAMILY_INVITATION,
         GET_ACCOUNT_INVOICE,
+        GET_ACCOUNT_PAID_STATUS,
         GET_ADVANCED_SEARCH_FILTERS,
         GET_ASIDEBOX,
         GET_AUTO_RESPONDER,
         GET_BOX,
+        GET_BOX_GLANCE,
         GET_BOX_GROUP,
         GET_BOX_POSTING_CHANGES,
         GET_BUBBLEBOX,
@@ -4388,6 +4947,7 @@ object Routes {
         GET_CALENDAR_YEAR,
         GET_CATCHALL,
         GET_CLEARANCES,
+        GET_CLOSED_ACCOUNT,
         GET_COLLECTION,
         GET_CONTACT,
         GET_CONTACT_GROUP,
@@ -4408,6 +4968,7 @@ object Routes {
         GET_ONGOING_TIME_TRACK,
         GET_SENT_TOPICS,
         GET_SPAM_TOPICS,
+        GET_STOREFRONT_LOCATION,
         GET_TOPIC,
         GET_TOPIC_COMMENT_AUDIENCE,
         GET_TOPIC_ENTRIES,
@@ -4423,7 +4984,9 @@ object Routes {
         HIDE_CONTACT,
         JOIN_SPAM_CORPS,
         LEAVE_SPAM_CORPS,
+        LIST_ACCOUNT_EXPORTS,
         LIST_ADDRESSABLE_CONTACTS,
+        LIST_ATTENDABLE_CONTACTS,
         LIST_AUTO_RESPONDERS,
         LIST_BOX_GROUPS,
         LIST_BOXES,
@@ -4432,10 +4995,15 @@ object Routes {
         LIST_CALENDARS,
         LIST_CLIPS,
         LIST_COLLECTIONS,
+        LIST_CONTACT_ATTACHMENTS,
+        LIST_CONTACT_EMAILS_FROM,
+        LIST_CONTACT_EMAILS_TO,
         LIST_CONTACT_GROUP_CONTACTS,
         LIST_CONTACT_GROUPS,
         LIST_CONTACTS,
+        LIST_DOMAIN_ATTACHMENTS,
         LIST_DRAFTS,
+        LIST_ENTRY_ICAL_EVENTS,
         LIST_INBOUND_REDELIVERIES,
         LIST_JOURNAL_ENTRIES,
         LIST_NOTIFICATION_BELLS,
@@ -4464,9 +5032,11 @@ object Routes {
         NEW_ENTRY_FORWARD,
         NEW_ENTRY_REPLY,
         PUNT_CLEARANCES,
+        RECORD_BOX_GLANCE,
         REMOVE_POSTINGS_FROM_BOX_GROUP,
         RENAME_TOPIC,
         REPLY_TO_CALENDAR_EVENT,
+        REPLY_TO_ENTRY_ICAL_EVENT,
         REPOSITION_WORKFLOW_STAGING,
         RESTORE_ENTRY,
         RESTORE_TOPIC,
@@ -4474,8 +5044,10 @@ object Routes {
         REVEAL_CONTACT,
         REVOKE_TOKEN,
         SCHEDULE_POSTINGS_BUBBLE_UP,
+        SEND_ENTRY_AGAIN,
         START_TIME_TRACK,
         STOP_HABIT,
+        SYNC_ENTRY_ICAL_EVENT,
         TOGGLE_CALENDAR,
         TOGGLE_CATCHALL,
         TOGGLE_NOTIFICATION_BELL,
@@ -4499,6 +5071,7 @@ object Routes {
         UPDATE_CONTACT_NOTE,
         UPDATE_CONTACT_USER,
         UPDATE_DEFAULT_SENDER,
+        UPDATE_DEVICE,
         UPDATE_FIRST_WEEK_DAY,
         UPDATE_HABIT,
         UPDATE_JOURNAL_ENTRY,

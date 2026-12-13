@@ -104,7 +104,7 @@ func useIt(client: HeyClient, entryId: Int, a: Int, b: Int) async throws {
     print(trail)
 
     let track = try await client.timeTracks.startTracking()
-    try await client.timeTracks.stop(timeTrackId: track.id)
+    if let id = track.id { try await client.timeTracks.stop(timeTrackId: id) }
     let ongoing = try await client.timeTracks.getOngoing()
     print(ongoing as Any)
 }

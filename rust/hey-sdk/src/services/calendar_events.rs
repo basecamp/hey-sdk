@@ -15,7 +15,10 @@ use crate::client::Response;
 use crate::error::Error;
 use crate::form_success::FormSuccess;
 use crate::generated::routes;
-use crate::generated::types::{CalendarEventReply, Recording, ReplyToCalendarEventRequestContent};
+use crate::generated::types::{
+    CalendarEventReply, EntryIcalEventReply, Recording, ReplyToCalendarEventRequestContent,
+    ReplyToEntryIcalEventRequestContent,
+};
 use crate::http::Method;
 use crate::observability::OperationInfo;
 use crate::services::entries::{against_any_origin, location, segments};
@@ -283,7 +286,7 @@ pub struct CalendarEventUpdate {
 
 /// One day of a repeating event.
 ///
-/// A repeating event's days are served as virtual occurrences: they carry an id of 0, the
+/// A repeating event's days are served as virtual occurrences: they carry a null id, the
 /// series in `parent_id`, and their only handle in `occurrence_id`, which reads
 /// `<event id>_<YYYY-MM-DD>`. So an occurrence is addressed by the series it belongs to
 /// plus the day it falls on, and the writes that take an id cannot touch one.
@@ -308,7 +311,7 @@ pub enum OccurrenceScope {
     /// either truncates the old series to the day before or destroys it if this was its
     /// first day. The answer is still the old occurrence as the request addressed it, not the
     /// new series, so a caller wanting the new event has to read the period again. That
-    /// occurrence is gone by then: its `id` is 0 when the day had never been realized, and
+    /// occurrence is gone by then: its `id` is `None` when the day had never been realized, and
     /// when it had, the id names a recording HEY has just deleted, so neither is an id to
     /// write to. Written `this_and_following`.
     ThisAndFollowing,
@@ -450,7 +453,7 @@ impl CalendarEvents<'_> {
     /// occurrence the request addressed; any redirect is an API error with its status and
     /// request id, not followed, as it is for [`CalendarEvents::create`].
     ///
-    /// A recording whose `id` is 0 is a success too: the edit was made, and the occurrence
+    /// A recording whose `id` is `None` is a success too: the edit was made, and the occurrence
     /// HEY rendered afterwards is one it never saved, so it has no id. That is the usual
     /// answer to [`OccurrenceScope::ThisAndFollowing`] on a day not yet realized (HEY records
     /// a new series rather than the day), and to a move of the series to another calendar.
@@ -816,7 +819,7 @@ fn borrowed<'a>(fields: &'a [(&'static str, String)]) -> Vec<(&'static str, &'a 
 /// The recording a JSON write answers with. The write is a 2xx by then (the form check
 /// refused anything else), so an answer with no recording in it is one whose body did not
 /// arrive: an API error carrying the status and request id, or the read failure itself. A
-/// document naming no id or type (a `{}`) is no recording either, never one with id 0.
+/// document naming no id or type (a `{}`) is no recording either, never one with no id.
 /// [`CalendarEvents::update_occurrence`] alone reads its answer through
 /// [`occurrence_from_form_response`], which takes one more shape as success.
 fn recording_from_form_response(answered: &Response) -> Result<Recording, Error> {
@@ -829,7 +832,7 @@ fn recording_from_form_response(answered: &Response) -> Result<Recording, Error>
 /// is `null`. That happens whenever the edit leaves the addressed day unrealized — "this and
 /// following" splits the series into a new event instead of saving the day, and moving a
 /// series to another calendar saves only its realized days. The edit was made all the same,
-/// so that answer is the write's success, read with id 0. Every other shape is read as
+/// so that answer is the write's success, read with an `id` of `None`. Every other shape is read as
 /// [`recording_from_form_response`] reads it: an absent id, an id of 0 or a missing type is
 /// still no recording.
 fn occurrence_from_form_response(answered: &Response) -> Result<Recording, Error> {
@@ -838,8 +841,9 @@ fn occurrence_from_form_response(answered: &Response) -> Result<Recording, Error
 
 fn read_form_recording(answered: &Response, unsaved_occurrence: bool) -> Result<Recording, Error> {
     let recording: Recording = answered.json()?;
-    let unsaved = unsaved_occurrence && recording.id == 0 && names_null_id(answered);
-    if recording.r#type.is_empty() || (recording.id == 0 && !unsaved) {
+    let no_id = matches!(recording.id, None | Some(0));
+    let unsaved = unsaved_occurrence && recording.id.is_none() && names_null_id(answered);
+    if recording.r#type.is_empty() || (no_id && !unsaved) {
         Err(answered_error(
             answered,
             format!(
@@ -854,7 +858,7 @@ fn read_form_recording(answered: &Response, unsaved_occurrence: bool) -> Result<
 
 /// Whether the answer writes its `id` as `null`, as HEY renders a record it has not saved —
 /// as opposed to leaving the id out, which is no recording at all. The generated
-/// [`Recording`] reads both as 0, so the body itself is asked.
+/// [`Recording`] reads both as `None`, so the body itself is asked.
 fn names_null_id(answered: &Response) -> bool {
     matches!(
         answered.json::<serde_json::Value>(),
@@ -1008,6 +1012,161 @@ fn reply_redirected(response: &Response) -> Error {
         "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"
     };
     let error = Error::api(response.status.as_u16(), message.to_string());
+    match response.header("x-request-id") {
+        Some(request_id) => error.with_request_id(request_id),
+        None => error,
+    }
+}
+
+impl CalendarEvents<'_> {
+    /// Answers an invitation a message carried (RSVP), from `reply.sender_email_address`, one
+    /// of the person's own addresses. `accepted`, `tentative` and `declined` mail the
+    /// organizer; `needs_action` and `delegated` record the attendance alone. `accepted` and
+    /// `tentative` put the event on `reply.calendar_id`, one of the person's own calendars, or
+    /// revise the calendar's copy when it is already on one; a decline takes it off a calendar
+    /// nobody else is on, which deletes it.
+    ///
+    /// HEY answers a reply with a redirect to the calendar file's page,
+    /// `/entries/{entry_id}/ical_events/{ical_event_id}`, which this takes as the answer rather
+    /// than follow ([`entry_ical_event_answered`]). HEY answers the same redirect having
+    /// recorded and sent nothing when the reply is not a decline, names no calendar, and the
+    /// file is not on one of the person's calendars yet, so `Ok` says HEY took the request, not
+    /// that a reply went out; give `calendar_id` for an invitation not on a calendar. Any other
+    /// redirect is HEY recording nothing, an [`crate::ErrorCode::Api`] error whose
+    /// `http_status` is the redirect's: one to the family reactivation page when the account's
+    /// family organizer has to reactivate it. The reply mails the organizer, so it is never
+    /// sent twice.
+    ///
+    /// The generated [`CalendarEvents::reply_to_ical_event`] follows no redirect, so every
+    /// answer HEY gives it is an error carrying the 3xx, a reply's included.
+    pub async fn reply_to_entry_ical_event(
+        &self,
+        entry_id: i64,
+        ical_event_id: i64,
+        reply: &EntryIcalEventReply,
+    ) -> Result<(), Error> {
+        let mut operation = self.client().operation(
+            &routes::REPLY_TO_ENTRY_ICAL_EVENT,
+            &[&entry_id, &ical_event_id],
+        );
+        operation.resource_id(ical_event_id);
+        operation.json(&ReplyToEntryIcalEventRequestContent {
+            calendar_event_outbound_reply: reply.clone(),
+        })?;
+        self.send_entry_ical_event_write(
+            operation,
+            entry_id,
+            ical_event_id,
+            "sent",
+            "HEY answered with a redirect that is not the calendar file, so no reply is known to be sent",
+        )
+        .await
+    }
+
+    /// Puts a calendar file a message carried on a calendar, or brings the calendar's copy up
+    /// to this revision. A file already on one of the person's calendars is revised there,
+    /// whatever `calendar_id` says; one that is not goes on `calendar_id`, one of the person's
+    /// own calendars, and without it is left as it is. Nothing is mailed.
+    ///
+    /// HEY answers with a redirect to the calendar file's page,
+    /// `/entries/{entry_id}/ical_events/{ical_event_id}`, including when it left the file as it
+    /// was, which this takes as the answer rather than follow. Any other redirect is HEY
+    /// syncing nothing, an [`crate::ErrorCode::Api`] error whose `http_status` is the
+    /// redirect's: one to the family reactivation page when the account's family organizer
+    /// has to reactivate it.
+    ///
+    /// The generated [`CalendarEvents::sync_ical_event`] follows no redirect, so every answer
+    /// HEY gives it is an error carrying the 3xx, a sync's included.
+    pub async fn sync_entry_ical_event(
+        &self,
+        entry_id: i64,
+        ical_event_id: i64,
+        calendar_id: Option<i64>,
+    ) -> Result<(), Error> {
+        let mut operation = self
+            .client()
+            .operation(&routes::SYNC_ENTRY_ICAL_EVENT, &[&entry_id, &ical_event_id]);
+        operation.resource_id(ical_event_id);
+        operation.query_optional("calendar_id", calendar_id.as_ref());
+        self.send_entry_ical_event_write(
+            operation,
+            entry_id,
+            ical_event_id,
+            "synced",
+            "HEY answered with a redirect that is not the calendar file, so nothing is known to be synced",
+        )
+        .await
+    }
+
+    /// Sends a write to a message's calendar file whose answer is HEY's redirect to the file's
+    /// page, and makes any other redirect the error inside the operation, so the hooks hear
+    /// the error the caller gets.
+    async fn send_entry_ical_event_write(
+        &self,
+        mut operation: crate::operation::Operation,
+        entry_id: i64,
+        ical_event_id: i64,
+        done: &str,
+        otherwise: &str,
+    ) -> Result<(), Error> {
+        operation.take_refused_redirect();
+        operation.quiet();
+        let info = operation.info.clone();
+        self.client()
+            .as_operation(
+                &info,
+                Box::pin(async {
+                    let response = self.client().execute(operation).await?;
+                    if location(&response).is_some_and(|target| {
+                        entry_ical_event_answered(target, entry_id, ical_event_id)
+                    }) {
+                        Ok(())
+                    } else {
+                        Err(calendar_write_redirected(&response, done, otherwise))
+                    }
+                }),
+            )
+            .await
+    }
+}
+
+/// Whether the redirect HEY answers a reply to, or a sync of, calendar file `ical_event_id`
+/// on message `entry_id` with is HEY taking the request, for a caller holding that `Location`:
+/// the calendar file's page, `/entries/{entry_id}/ical_events/{ical_event_id}`, is. HEY answers
+/// a reply it refused for want of a calendar with the same page, so `true` does not say a reply
+/// was sent.
+pub fn entry_ical_event_answered(location: &str, entry_id: i64, ical_event_id: i64) -> bool {
+    against_any_origin(location).is_some_and(|target| {
+        matches!(
+            segments(&target).as_slice(),
+            ["entries", entry, "ical_events", event]
+                if entry.parse::<i64>().ok() == Some(entry_id)
+                    && event.parse::<i64>().ok() == Some(ical_event_id)
+        )
+    })
+}
+
+/// The error for a redirect HEY answered a calendar write with in place of making it. `done`
+/// says in the past tense what the write would have done, and `otherwise` is the message for a
+/// redirect the SDK has no reading of. The redirect's own status is the error's, and the
+/// `Location` is not quoted.
+pub(crate) fn calendar_write_redirected(response: &Response, done: &str, otherwise: &str) -> Error {
+    let family = location(response)
+        .and_then(against_any_origin)
+        .is_some_and(|target| {
+            matches!(
+                segments(&target).as_slice(),
+                ["accounts", _, "family_reactivations", "new"]
+            )
+        });
+    let message = if family {
+        format!(
+            "the account is inactive until its family organizer reactivates it, so nothing was {done}"
+        )
+    } else {
+        otherwise.to_string()
+    };
+    let error = Error::api(response.status.as_u16(), message);
     match response.header("x-request-id") {
         Some(request_id) => error.with_request_id(request_id),
         None => error,
