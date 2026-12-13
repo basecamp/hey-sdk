@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // A HEY-Native User-Agent, as haystack's ApplicationPlatform::HeyNative reads one.
@@ -159,8 +160,14 @@ func TestContactsService_NoteTyping(t *testing.T) {
 func TestEntriesService_SendAgain(t *testing.T) {
 	for _, tc := range []struct {
 		status int
+		want   SentAgain
 		code   string
-	}{{204, ""}, {422, CodeValidation}, {404, CodeNotFound}, {503, CodeAPI}} {
+	}{
+		{204, SentAgainPressed, ""},
+		{422, SentAgainRefused, ""},
+		{404, SentAgainNoSuchMessage, ""},
+		{503, "", CodeAPI},
+	} {
 		var requests atomic.Int32
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requests.Add(1)
@@ -169,18 +176,41 @@ func TestEntriesService_SendAgain(t *testing.T) {
 			}
 			w.WriteHeader(tc.status)
 		}))
-		client := NewClient(&Config{BaseURL: srv.URL}, &StaticTokenProvider{Token: "t"})
-		err := client.Entries().SendAgain(context.Background(), 9)
+		var ended []error
+		hooks := &sendAgainHooks{onEnd: func(op OperationInfo, err error) {
+			if op.Operation != "SendEntryAgain" || op.ResourceID != 9 {
+				t.Errorf("%d: operation = %s on %d", tc.status, op.Operation, op.ResourceID)
+			}
+			ended = append(ended, err)
+		}}
+		client := NewClient(&Config{BaseURL: srv.URL}, &StaticTokenProvider{Token: "t"}, WithHooks(hooks))
+		got, err := client.Entries().SendAgain(context.Background(), 9)
 		srv.Close()
 		if tc.code == "" {
 			if err != nil {
-				t.Fatalf("send again: %v", err)
+				t.Fatalf("%d: send again: %v", tc.status, err)
+			}
+			if len(ended) != 1 || ended[0] != nil {
+				t.Errorf("%d: hooks heard %v, want one operation ending without error: an answer is no failure", tc.status, ended)
 			}
 		} else {
 			wantCode(t, err, tc.code, tc.status)
 		}
+		if got != tc.want {
+			t.Errorf("%d: answered %q, want %q", tc.status, got, tc.want)
+		}
 		if requests.Load() != 1 {
-			t.Errorf("%d: %d requests, want 1", tc.status, requests.Load())
+			t.Errorf("%d: %d requests, want 1: a press that may have gone through is not pressed again", tc.status, requests.Load())
 		}
 	}
+}
+
+// sendAgainHooks hears how each operation ends.
+type sendAgainHooks struct {
+	NoopHooks
+	onEnd func(OperationInfo, error)
+}
+
+func (h *sendAgainHooks) OnOperationEnd(_ context.Context, op OperationInfo, err error, _ time.Duration) {
+	h.onEnd(op, err)
 }

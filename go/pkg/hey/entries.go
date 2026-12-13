@@ -526,21 +526,58 @@ func (s *EntriesService) NewForward(ctx context.Context, entryID int64) (result 
 	return result, err
 }
 
-// SendAgain sends a message HEY gave up delivering again, by its writer, under the same
-// Message-ID and Date. entryID is the DeliveryError note HEY entered, not the message's own.
-// HEY refusing it (not the message's writer, not the newest DeliveryError answering it, the
-// thread no longer held, or the account may not send) is CodeValidation; a note that answers
-// no message HEY mails is CodeNotFound. Never retried: it delivers mail.
-func (s *EntriesService) SendAgain(ctx context.Context, entryID int64) error {
+// SentAgain is what Send it again (EntriesService.SendAgain) came to, as HEY answers it. Each
+// is an answer, not a failure: a person pressed a button and this is what the press did.
+type SentAgain string
+
+const (
+	// SentAgainPressed is the press taken, now or before and still on its way: the message
+	// goes again (a 204).
+	SentAgainPressed SentAgain = "pressed"
+	// SentAgainRefused is the press refused: the person is not the message's writer, the
+	// note is not the newest DeliveryError answering it, the message or its thread is no
+	// longer held (thrown away, or in the Trash), the account may not send, or the message
+	// is not failed, as when it went on a try after the note was written (a 422).
+	SentAgainRefused SentAgain = "refused"
+	// SentAgainNoSuchMessage is no entry the person may read by that id, or no
+	// DeliveryError answering a message HEY mails (a 404).
+	SentAgainNoSuchMessage SentAgain = "no_such_message"
+)
+
+// SendAgain is Send it again on a message HEY gave up delivering: it sends the message the
+// DeliveryError note deliveryErrorID answers again, by its writer, under the same Message-ID
+// and Date. The id is the note's, the DeliveryError entry HEY wrote when it gave up, never
+// the message's own.
+//
+// HEY's 204, 422 and 404 are each the SentAgain they mean rather than an error, as a person
+// pressed a button and this is what the press did; any other success is SentAgainPressed,
+// and any other failure is the error the SDK's other calls answer. It is sent once, never
+// resent on a timeout or a 5xx: HEY takes a second press while the first is on its way as
+// the same press, but one that arrives after the message went out again and failed meets a
+// newer note and is refused, which would tell the person something that did not happen.
+func (s *EntriesService) SendAgain(ctx context.Context, deliveryErrorID int64) (sentAgain SentAgain, err error) {
 	op := OperationInfo{
 		Service: "Entries", Operation: "SendEntryAgain",
-		ResourceType: "entry", IsMutation: true, ResourceID: entryID,
+		ResourceType: "entry", IsMutation: true, ResourceID: deliveryErrorID,
 	}
-	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, err := s.client.genClient().SendEntryAgainWithResponse(ctx, entryID)
-		if err != nil {
-			return err
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().SendEntryAgainWithResponse(ctx, deliveryErrorID)
+		if rerr != nil {
+			return rerr
 		}
-		return CheckResponse(resp.HTTPResponse)
+		switch resp.StatusCode() {
+		case http.StatusUnprocessableEntity:
+			sentAgain = SentAgainRefused
+			return nil
+		case http.StatusNotFound:
+			sentAgain = SentAgainNoSuchMessage
+			return nil
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		sentAgain = SentAgainPressed
+		return nil
 	})
+	return sentAgain, err
 }

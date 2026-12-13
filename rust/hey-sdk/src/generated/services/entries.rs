@@ -176,7 +176,7 @@ impl<'a> Entries<'a> {
     /// message's writer, not the newest DeliveryError answering it, the thread no longer held, or
     /// the account may not send); 404 when the note answers no message HEY mails. HEY answers
     /// JSON alone here; the web has no such button.
-    pub async fn send_again(&self, entry_id: i64) -> Result<(), Error> {
+    pub async fn send_entry_again(&self, entry_id: i64) -> Result<(), Error> {
         let mut operation = self
             .client
             .operation(&routes::SEND_ENTRY_AGAIN, &[&entry_id]);

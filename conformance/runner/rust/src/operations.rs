@@ -1051,7 +1051,7 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
         "SendEntryAgain" => {
             client
                 .entries()
-                .send_again(int64_param(path, "entryId"))
+                .send_entry_again(int64_param(path, "entryId"))
                 .await?;
             Ok(Outcome::Unit)
         }

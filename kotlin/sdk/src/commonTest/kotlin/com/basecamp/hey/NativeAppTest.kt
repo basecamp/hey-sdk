@@ -165,9 +165,9 @@ class NativeAppTest {
         val client = hey.client { userAgent = NATIVE }
 
         client.contacts.createNoteTyping(88)
-        client.entries.sendAgain(9)
-        assertFailsWith<HeyException> { client.entries.sendAgain(9) }
-        assertFailsWith<HeyException.Validation> { client.entries.sendAgain(9) }
+        client.entries.sendEntryAgain(9)
+        assertFailsWith<HeyException> { client.entries.sendEntryAgain(9) }
+        assertFailsWith<HeyException.Validation> { client.entries.sendEntryAgain(9) }
 
         assertEquals(listOf("POST /contacts/88/note/typing.json", "POST /entries/9/redelivery.json", "POST /entries/9/redelivery.json", "POST /entries/9/redelivery.json"), hey.requests.map { "${it.method} ${it.path}" })
         assertFalse(Routes.SEND_ENTRY_AGAIN.idempotent, "send again delivers mail: a 503 is not a reason to send it twice")

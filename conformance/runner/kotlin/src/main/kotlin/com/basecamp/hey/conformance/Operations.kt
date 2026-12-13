@@ -552,7 +552,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             Outcome.Unit
         }
         "SendEntryAgain" -> {
-            client.entries.sendAgain(path.int64("entryId"))
+            client.entries.sendEntryAgain(path.int64("entryId"))
             Outcome.Unit
         }
         "CreateAccountCancellation" -> {

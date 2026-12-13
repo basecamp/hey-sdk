@@ -50,4 +50,30 @@ final class EntriesTests: XCTestCase {
         XCTAssertNil(plain?["mark_done"])
         XCTAssertNil(plain?["pop"])
     }
+
+    func testSendItAgainAnswersEachOfHEYsAnswersAsWhatThePressDid() async throws {
+        let hey = mockHey(status(204), status(422), status(404, #"{"status":404,"error":"Not Found"}"#))
+        let log = OperationLog()
+        let client = try hey.client(hooks: log)
+        let pressed = try await client.entries.sendAgain(deliveryErrorId: 600)
+        let refused = try await client.entries.sendAgain(deliveryErrorId: 600)
+        let gone = try await client.entries.sendAgain(deliveryErrorId: 601)
+        XCTAssertEqual(pressed, .pressed)
+        XCTAssertEqual(refused, .refused)
+        XCTAssertEqual(gone, .noSuchMessage)
+        XCTAssertEqual(hey.requests[0].method, "POST")
+        XCTAssertEqual(hey.requests[0].path, "/entries/600/redelivery.json", "the note's id, on its redelivery")
+        XCTAssertEqual(hey.requests[2].path, "/entries/601/redelivery.json")
+        XCTAssertEqual(log.started, Array(repeating: "Entries.SendEntryAgain:entry:true:600", count: 2) + ["Entries.SendEntryAgain:entry:true:601"])
+        XCTAssertEqual(log.ended, Array(repeating: "Entries.SendEntryAgain:nil", count: 3), "an answer the caller is handed is no failure for the hooks either")
+    }
+
+    func testSendItAgainIsSentOnceAndAnyOtherFailureThrows() async throws {
+        let hey = mockHey(status(503), status(204))
+        let log = OperationLog()
+        let client = try hey.client(hooks: log, configure: { $0.maxRetries = 3 })
+        await assertThrows(HeyError.codeAPI, try await client.entries.sendAgain(deliveryErrorId: 600))
+        XCTAssertEqual(hey.requests.count, 1, "a press that may have gone through is not pressed again")
+        XCTAssertEqual(log.ended, ["Entries.SendEntryAgain:api_error"])
+    }
 }

@@ -183,7 +183,7 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
      * JSON alone here; the web has no such button.
      * @param entryId The entry ID
      */
-    suspend fun sendAgain(entryId: Long): Unit {
+    suspend fun sendEntryAgain(entryId: Long): Unit {
         val operation = client.operation(Routes.SEND_ENTRY_AGAIN, listOf(entryId))
         operation.resourceId(entryId)
         return client.sendUnit(operation)

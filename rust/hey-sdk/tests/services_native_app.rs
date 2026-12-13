@@ -256,7 +256,7 @@ async fn note_typing_posts_once_and_reads_no_body() {
 
 /// Send again delivers mail, so a refusal and a 503 alike go out once.
 #[tokio::test]
-async fn send_again_posts_once_whatever_hey_answers() {
+async fn send_entry_again_posts_once_whatever_hey_answers() {
     for (status, code) in [
         (204, None),
         (422, Some(ErrorCode::Validation)),
@@ -270,7 +270,7 @@ async fn send_again_posts_once_whatever_hey_answers() {
             .mount(&server)
             .await;
 
-        let sent = client(&server).entries().send_again(9).await;
+        let sent = client(&server).entries().send_entry_again(9).await;
 
         assert_eq!(
             sent.as_ref().err().map(hey_sdk::Error::code),
