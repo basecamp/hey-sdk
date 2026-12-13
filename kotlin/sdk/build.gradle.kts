@@ -50,12 +50,13 @@ kotlin {
             api(libs.ktor.client.core)
             api(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.coroutines.core)
+            // The storage body's lock (StorageHop.kt). Ktor's own I/O already depends on it.
+            implementation(libs.kotlinx.atomicfu)
         }
         jvmMain.dependencies {
             implementation(libs.ktor.client.cio)
         }
         nativeMain.dependencies {
-            implementation(libs.kotlinx.atomicfu)
             implementation(libs.kotlinx.datetime)
             implementation(libs.kotlincrypto.sha2)
             implementation(libs.kotlincrypto.md)
