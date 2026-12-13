@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 class RouteTest {
     @Test
     fun everyOperationHasOneRoute() {
-        assertEquals(224, Routes.ALL.size)
+        assertEquals(235, Routes.ALL.size)
         assertEquals(Routes.ALL.size, Routes.ALL.map { it.id }.toSet().size)
         assertTrue(Routes.ALL.all { it.retry.max >= 0 })
         assertEquals(false, Routes.GET_WORKFLOW_STAGE.html, "HEY answers the stage as JSON")
@@ -35,7 +35,8 @@ class RouteTest {
         assertEquals(tokenEndpoint, Routes.ALL.filter { it.unsigned }.map { it.id }.toSet())
         assertEquals(
             tokenEndpoint + setOf("CreateMessage", "CreateReply", "DeleteCollection", "DeleteMessage", "MarkEntrySpam", "RenameTopic", "ReplyToCalendarEvent", "RestoreEntry", "UpdateMessage", "CreateIcalFileUpload", "ReplyToEntryIcalEvent", "SyncEntryIcalEvent") +
-                setOf("CreateClip", "CreateCollection", "CreateSnippet", "CreateSudoSession", "CreateTopicCollecting", "DeleteClip", "DeleteSpamTopic", "DeleteSnippet", "DeleteTopicCollecting", "UpdateSnippet", "CreateWorldPostPin", "DeleteWorldPost", "DeleteWorldPostPin", "UpdateWorldPost") + workflowWrites,
+                setOf("CreateClip", "CreateCollection", "CreateSnippet", "CreateSudoSession", "CreateTopicCollecting", "DeleteClip", "DeleteSpamTopic", "DeleteSnippet", "DeleteTopicCollecting", "UpdateSnippet", "CreateWorldPostPin", "DeleteWorldPost", "DeleteWorldPostPin", "UpdateWorldPost") + workflowWrites +
+                setOf("GetAccountExportDownload"),
             Routes.ALL.filter { it.noRedirect }.map { it.id }.toSet(),
         )
         assertEquals("OAuth", Routes.CREATE_TOKEN.service)

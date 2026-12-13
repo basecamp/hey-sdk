@@ -179,6 +179,42 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "CreateAccountDeletion": {
+      "destructive": true,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "CreateAccountExport": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "CreateAccountFamilyInvitationAcceptance": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": true,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "CreateBoxDesignation": {
       "destructive": false,
       "idempotent": false,
@@ -306,6 +342,18 @@
       "untrusted_content": true
     },
     "CreateContactNoteTyping": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "CreateDevice": {
       "destructive": false,
       "idempotent": false,
       "no_redirect": false,
@@ -1102,6 +1150,18 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "DestroyDevice": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "DisableNotificationBell": {
       "destructive": false,
       "idempotent": true,
@@ -1210,6 +1270,24 @@
       "unsigned": false,
       "untrusted_content": true
     },
+    "GetAccountExportDownload": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": true,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "GetAccountFamily": {
       "destructive": false,
       "idempotent": false,
@@ -1228,7 +1306,43 @@
       "unsigned": false,
       "untrusted_content": true
     },
+    "GetAccountFamilyInvitation": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
+    },
     "GetAccountInvoice": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "GetAccountPaidStatus": {
       "destructive": false,
       "idempotent": false,
       "no_redirect": false,
@@ -1539,6 +1653,24 @@
       },
       "unsigned": false,
       "untrusted_content": true
+    },
+    "GetClosedAccount": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
     },
     "GetCollection": {
       "destructive": false,
@@ -2218,6 +2350,24 @@
       "no_redirect": false,
       "open_world": false,
       "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "ListAccountExports": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
       "retry": {
         "backoff": "exponential",
         "base_delay_ms": 1000,
@@ -3809,6 +3959,18 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "UpdateDevice": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "UpdateFirstWeekDay": {
       "destructive": false,
       "idempotent": true,
@@ -4135,11 +4297,27 @@
         "redact": true
       }
     ],
+    "FamilyInvitationOrganizer": [
+      {
+        "bearer": false,
+        "category": "pii",
+        "path": "$.email_address",
+        "redact": true
+      }
+    ],
     "FamilyRelation": [
       {
         "bearer": false,
         "category": "pii",
         "path": "$.email_address",
+        "redact": true
+      }
+    ],
+    "GetAccountExportDownloadOutput": [
+      {
+        "bearer": true,
+        "category": "credential",
+        "path": "$.url",
         "redact": true
       }
     ],

@@ -53,6 +53,7 @@ describe("bearer members", () => {
       "CreateTokenRequestContent.code",
       "CreateTokenRequestContent.code_verifier",
       "CreateTokenRequestContent.refresh_token",
+      "GetAccountExportDownloadResponseContent.url",
       "GetAccountInvoiceResponseContent.url",
       "GetStorefrontLocationResponseContent.url",
       "OAuthToken.access_token",
