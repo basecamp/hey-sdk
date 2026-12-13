@@ -36,7 +36,7 @@ async fn creating_a_timed_event_carries_the_clock_times_and_the_zone_they_are_wr
         .await
         .unwrap();
 
-    assert_eq!(recording.id, 99);
+    assert_eq!(recording.id, Some(99));
     assert_eq!(recording.title.as_deref(), Some("Meeting"));
     assert_eq!(recording.r#type, "Calendar::Event");
     assert_eq!(recording.calendar.unwrap().id, 1);
@@ -183,7 +183,7 @@ async fn an_all_day_create_carries_no_clock_times_and_files_its_reminders_as_all
         .await
         .unwrap();
 
-    assert_eq!(recording.id, 100);
+    assert_eq!(recording.id, Some(100));
     assert_eq!(recording.all_day, Some(true));
     assert_eq!(
         sent_form(&server).await,
@@ -317,7 +317,7 @@ async fn an_update_answers_the_recording_it_wrote() {
         .await
         .unwrap();
 
-    assert_eq!(recording.id, 99);
+    assert_eq!(recording.id, Some(99));
     assert_eq!(recording.title.as_deref(), Some("Updated Meeting"));
     assert_eq!(
         sent_form(&server).await,
@@ -736,7 +736,7 @@ async fn an_occurrence_update_names_the_day_and_keeps_the_series_repeating() {
         .await
         .unwrap();
 
-    assert_eq!(recording.id, 153_688_908);
+    assert_eq!(recording.id, Some(153_688_908));
     let requests = server.received_requests().await.unwrap();
     assert_eq!(
         requests[0].url.path(),

@@ -1,7 +1,7 @@
 [
   {
     "name": "A week with a worked-out day of a recurring event reads, the day's id null",
-    "description": "HEY works out the days of a recurring event from its schedule (Calendar::Recording::Occurrences#build_occurrence, an unsaved Calendar::Recording) and answers each with a null id and null timestamps, null ids for its attendances (copied, unsaved, from the series' event) and null ids and timestamps for the reminders it borrows from the series. A reader that required those ids would fail the whole week.",
+    "description": "HEY works out the days of a recurring event from its schedule (Calendar::Recording::Occurrences#build_occurrence, an unsaved Calendar::Recording) and answers each with a null id and null timestamps, null ids for its attendances (copied, unsaved, from the series' event) and null ids and timestamps for the reminders it borrows from the series. A reader that required those ids would fail the whole week. No requestPath assertion: the typed-values tag sends this case through Go's HEY client, which asks for the .json representation, where the generated clients send the path as modelled.",
     "operation": "GetCalendarWeek",
     "method": "GET",
     "path": "/calendar/weeks/{week}",
@@ -66,10 +66,6 @@
     ],
     "assertions": [
       {
-        "type": "requestPath",
-        "expected": "/calendar/weeks/2026-10-26"
-      },
-      {
         "type": "requestMethod",
         "expected": "GET"
       },
@@ -99,7 +95,7 @@
   },
   {
     "name": "A day with nothing in it reads, with no recordings",
-    "description": "HEY leaves recordings out of a period with nothing in it: calendar/days/_day.jbuilder wraps the grouped partial in a `json.recordings do` block, the partial sets one key per group, and jbuilder drops a block that set nothing. A reader that required the key would fail every empty day.",
+    "description": "HEY leaves recordings out of a period with nothing in it: calendar/days/_day.jbuilder wraps the grouped partial in a `json.recordings do` block, the partial sets one key per group, and jbuilder drops a block that set nothing. A reader that required the key would fail every empty day. No requestPath assertion: the typed-values tag sends this case through Go's HEY client, which asks for the .json representation, where the generated clients send the path as modelled.",
     "operation": "GetCalendarDay",
     "method": "GET",
     "path": "/calendar/days/{day}",
@@ -117,10 +113,6 @@
       }
     ],
     "assertions": [
-      {
-        "type": "requestPath",
-        "expected": "/calendar/days/2026-10-27"
-      },
       {
         "type": "requestMethod",
         "expected": "GET"

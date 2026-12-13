@@ -21,7 +21,7 @@ async fn a_new_todo_carries_its_day_as_a_bare_date() {
         .await
         .unwrap();
 
-    assert_eq!(todo.id, 1);
+    assert_eq!(todo.id, Some(1));
     assert_eq!(
         sent_body(&server).await,
         json!({ "calendar_todo": { "title": "Renew the passport", "starts_at": "2026-03-04" } })

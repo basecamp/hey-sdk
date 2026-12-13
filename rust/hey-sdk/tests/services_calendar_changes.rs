@@ -184,9 +184,9 @@ async fn the_recording_feed_keeps_the_type_keys_and_dedupes_the_deletions_across
     );
     let added = &changes.added["Calendar::Event"];
     assert_eq!(added.len(), 1);
-    assert_eq!(added[0].id, 88001);
+    assert_eq!(added[0].id, Some(88001));
     assert_eq!(added[0].title.as_deref(), Some("Dentist appointment"));
-    assert_eq!(changes.updated["Calendar::JournalEntry"][0].id, 88002);
+    assert_eq!(changes.updated["Calendar::JournalEntry"][0].id, Some(88002));
     assert_eq!(changes.deleted.len(), 2);
     assert_eq!(changes.deleted[0].id, 88005);
     assert_eq!(changes.deleted[0].r#type, "Calendar::Habit");
