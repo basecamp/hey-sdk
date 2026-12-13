@@ -3,7 +3,7 @@
 Breaking changes to the SDKs' public surface, by release, with what to change. Wire behavior
 is not versioned here; the conformance fixtures under `conformance/tests/` hold that.
 
-## Every SDK: the first release after 0.40.0
+## Every SDK: 0.41.0
 
 ### HEY World posts are read and written through HEY's JSON API
 
