@@ -355,6 +355,11 @@
     "path": "/my/notification_bells/{notifiableSgid}"
   },
   {
+    "method": "DELETE",
+    "operationId": "DisableTopicNotificationBell",
+    "path": "/topics/{topicId}/notification_bell"
+  },
+  {
     "method": "GET",
     "operationId": "DownloadMessageOriginal",
     "path": "/messages/{messageId}/original"
@@ -373,6 +378,11 @@
     "method": "PUT",
     "operationId": "EnableNotificationBell",
     "path": "/my/notification_bells/{notifiableSgid}"
+  },
+  {
+    "method": "POST",
+    "operationId": "EnableTopicNotificationBell",
+    "path": "/topics/{topicId}/notification_bell"
   },
   {
     "method": "DELETE",
@@ -623,6 +633,11 @@
     "method": "GET",
     "operationId": "GetTopicNettings",
     "path": "/topics/nettings.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetTopicNotificationBell",
+    "path": "/topics/{topicId}/notification_bell"
   },
   {
     "method": "GET",

@@ -131,6 +131,27 @@ describe("HEY transport", () => {
       expect(parseJSON(await m.requests[0]!.text())).toEqual({ topic: { name } });
     },
   );
+  it("reads, turns on and turns off a thread's bell at the thread", async () => {
+    const m = mock([json({ notifying: true }), new Response(null, { status: 204 }), new Response(null, { status: 204 })]);
+    const client = new HeyClient({ token: "secret", fetch: m.fetch });
+
+    const bell = await client.getTopicNotificationBell({ path: { topicId: 9 } });
+    expect(bell.data).toEqual({ notifying: true });
+    expect((await client.enableTopicNotificationBell({ path: { topicId: 9 } })).status).toBe(204);
+    expect((await client.disableTopicNotificationBell({ path: { topicId: 9 } })).status).toBe(204);
+
+    expect(m.requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      "GET https://app.hey.com/topics/9/notification_bell",
+      "POST https://app.hey.com/topics/9/notification_bell",
+      "DELETE https://app.hey.com/topics/9/notification_bell",
+    ]);
+  });
+  it("reports the bell of a thread the caller isn't on as not found", async () => {
+    const m = mock([json({}, 404)]);
+    await expect(new HeyClient({ token: "secret", fetch: m.fetch }).enableTopicNotificationBell({
+      path: { topicId: 9 },
+    })).rejects.toMatchObject({ code: "not_found" });
+  });
   it("reports an inaccessible topic when renaming", async () => {
     const m = mock([json({}, 404)]);
     await expect(new HeyClient({ token: "secret", fetch: m.fetch }).renameTopic({

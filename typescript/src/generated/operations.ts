@@ -5238,6 +5238,81 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "DisableTopicNotificationBell": {
+    "method": "DELETE",
+    "path": "/topics/{topicId}/notification_bell",
+    "parameters": [
+      {
+        "name": "topicId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "GetTopicNotificationBell": {
+    "method": "GET",
+    "path": "/topics/{topicId}/notification_bell",
+    "parameters": [
+      {
+        "name": "topicId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "EnableTopicNotificationBell": {
+    "method": "POST",
+    "path": "/topics/{topicId}/notification_bell",
+    "parameters": [
+      {
+        "name": "topicId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetTopicPublication": {
     "method": "GET",
     "path": "/topics/{topicId}/publication.json",
@@ -7463,6 +7538,24 @@ export class GeneratedOperations {
    * Answers 204 without moving anything when the acting user has no posting for the topic. */
   moveTopic(input: OperationInput<"MoveTopic">, options?: RequestOptions): Promise<OperationResponse<"MoveTopic">> {
     return this.transport.execute("MoveTopic", input, options);
+  }
+
+  /** Stop push notifications for a thread. Turning off a bell that is already off changes
+   * nothing. Returns no content. */
+  disableTopicNotificationBell(input: OperationInput<"DisableTopicNotificationBell">, options?: RequestOptions): Promise<OperationResponse<"DisableTopicNotificationBell">> {
+    return this.transport.execute("DisableTopicNotificationBell", input, options);
+  }
+
+  /** Whether the caller's bell is on for a thread. A thread the caller isn't on, such as one in
+   * an account's catch-all net, is not found. */
+  getTopicNotificationBell(input: OperationInput<"GetTopicNotificationBell">, options?: RequestOptions): Promise<OperationResponse<"GetTopicNotificationBell">> {
+    return this.transport.execute("GetTopicNotificationBell", input, options);
+  }
+
+  /** Get a push notification for each new message on a thread. Turning on a bell that is
+   * already on changes nothing. Returns no content. */
+  enableTopicNotificationBell(input: OperationInput<"EnableTopicNotificationBell">, options?: RequestOptions): Promise<OperationResponse<"EnableTopicNotificationBell">> {
+    return this.transport.execute("EnableTopicNotificationBell", input, options);
   }
 
   /** Whether a thread is shared with a public link, and the link */

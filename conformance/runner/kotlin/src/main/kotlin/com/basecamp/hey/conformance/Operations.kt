@@ -262,6 +262,15 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             Outcome.Unit
         }
         "GetTopic" -> asJson(client.topics.get(path.int64("topicId")))
+        "GetTopicNotificationBell" -> asJson(client.topics.getNotificationBell(path.int64("topicId")))
+        "EnableTopicNotificationBell" -> {
+            client.topics.enableNotificationBell(path.int64("topicId"))
+            Outcome.Unit
+        }
+        "DisableTopicNotificationBell" -> {
+            client.topics.disableNotificationBell(path.int64("topicId"))
+            Outcome.Unit
+        }
         "GetTopicEntries" -> page(client, client.topics.getEntries(path.int64("topicId")), follow)
         "GetTopicCommentAudience" -> asJson(client.topics.getCommentAudience(path.int64("topicId")))
         "CreateTopicComment" -> asJson(client.topics.createComment(path.int64("topicId"), CreateTopicCommentRequestContent(comment = TopicCommentPayload(content = body.string("content")))))

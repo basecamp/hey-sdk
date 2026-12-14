@@ -1621,6 +1621,32 @@
       "operation": "GetTopicNettings"
     }
   ],
+  "topic-notification-bell.json": [
+    {
+      "name": "Reading a thread's bell answers whether it rings",
+      "operation": "GetTopicNotificationBell"
+    },
+    {
+      "name": "Turning a thread's bell on posts to it and reads nothing back",
+      "operation": "EnableTopicNotificationBell"
+    },
+    {
+      "name": "Turning a thread's bell off deletes it and reads nothing back",
+      "operation": "DisableTopicNotificationBell"
+    },
+    {
+      "name": "The bell of a thread the caller isn't on is not found",
+      "operation": "EnableTopicNotificationBell"
+    },
+    {
+      "name": "Turning a bell on is idempotent, so a declared transient failure is retried",
+      "operation": "EnableTopicNotificationBell"
+    },
+    {
+      "name": "A thread keeps whether its bell rings",
+      "operation": "GetTopic"
+    }
+  ],
   "topic-rename.json": [
     {
       "name": "Rename a topic asks for JSON and succeeds without a body or read-back",

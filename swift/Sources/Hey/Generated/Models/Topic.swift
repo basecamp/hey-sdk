@@ -29,6 +29,10 @@ public struct Topic: Codable, Sendable, Equatable {
     /// its sender out; true once they screened it in. Tells an unscreened thread from a
     /// screened-in one that sits in the trash or spam. Present on GetTopic.
     public var screenedIn: Bool?
+    /// Whether the caller's bell is on for the thread, so they get a push notification for
+    /// each new message on it. Present on GetTopic; turn it on or off with
+    /// EnableTopicNotificationBell and DisableTopicNotificationBell.
+    public var notifying: Bool?
 
     public init(
         id: Int,
@@ -47,7 +51,8 @@ public struct Topic: Codable, Sendable, Equatable {
         latestEntry: Entry? = nil,
         posting: Posting? = nil,
         entries: [Entry]? = nil,
-        screenedIn: Bool? = nil
+        screenedIn: Bool? = nil,
+        notifying: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -66,6 +71,7 @@ public struct Topic: Codable, Sendable, Equatable {
         self.posting = posting
         self.entries = entries
         self.screenedIn = screenedIn
+        self.notifying = notifying
     }
 
     enum CodingKeys: String, CodingKey {
@@ -86,6 +92,7 @@ public struct Topic: Codable, Sendable, Equatable {
         case posting
         case entries
         case screenedIn = "screened_in"
+        case notifying
     }
 
     public init(from decoder: any Decoder) throws {
@@ -107,6 +114,7 @@ public struct Topic: Codable, Sendable, Equatable {
         self.posting = try container.decodeIfPresent(Posting.self, forKey: .posting)
         self.entries = try container.decodeIfPresent([Entry].self, forKey: .entries)
         self.screenedIn = try container.decodeIfPresent(Bool.self, forKey: .screenedIn)
+        self.notifying = try container.decodeIfPresent(Bool.self, forKey: .notifying)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -128,5 +136,6 @@ public struct Topic: Codable, Sendable, Equatable {
         try container.encodeIfPresent(self.posting, forKey: .posting)
         try container.encodeIfPresent(self.entries, forKey: .entries)
         try container.encodeIfPresent(self.screenedIn, forKey: .screenedIn)
+        try container.encodeIfPresent(self.notifying, forKey: .notifying)
     }
 }

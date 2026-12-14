@@ -258,6 +258,26 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             Ok(Outcome::Unit)
         }
         "GetTopic" => json(client.topics().get(int64_param(path, "topicId")).await?),
+        "GetTopicNotificationBell" => json(
+            client
+                .topics()
+                .get_notification_bell(int64_param(path, "topicId"))
+                .await?,
+        ),
+        "EnableTopicNotificationBell" => {
+            client
+                .topics()
+                .enable_notification_bell(int64_param(path, "topicId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
+        "DisableTopicNotificationBell" => {
+            client
+                .topics()
+                .disable_notification_bell(int64_param(path, "topicId"))
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "GetTopicEntries" => {
             let result = client
                 .topics()

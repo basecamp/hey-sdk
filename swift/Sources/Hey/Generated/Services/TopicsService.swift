@@ -96,6 +96,17 @@ public final class TopicsService: BaseService, @unchecked Sendable {
         return try await client.sendVoid(operation)
     }
 
+    /// Stop push notifications for a thread. Turning off a bell that is already off changes
+    /// nothing. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - topicId: The topic ID
+    public func disableNotificationBell(topicId: Int) async throws {
+        var operation = try client.operation(Routes.disableTopicNotificationBell, [topicId])
+        operation.resourceId(topicId)
+        return try await client.sendVoid(operation)
+    }
+
     /// Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
     public func emptySpam() async throws {
         let operation = try client.operation(Routes.emptySpam, [])
@@ -105,6 +116,17 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// Empty the trash. Runs synchronously, so it can take a while on a large mailbox.
     public func emptyTrash() async throws {
         let operation = try client.operation(Routes.emptyTrash, [])
+        return try await client.sendVoid(operation)
+    }
+
+    /// Get a push notification for each new message on a thread. Turning on a bell that is
+    /// already on changes nothing. Returns no content.
+    ///
+    /// - Parameters:
+    ///   - topicId: The topic ID
+    public func enableNotificationBell(topicId: Int) async throws {
+        var operation = try client.operation(Routes.enableTopicNotificationBell, [topicId])
+        operation.resourceId(topicId)
         return try await client.sendVoid(operation)
     }
 
@@ -161,6 +183,17 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     public func getNettings(options: GetTopicNettingsOptions? = nil) async throws -> GetTopicNettingsResponseContent {
         var operation = try client.operation(Routes.getTopicNettings, [])
         operation.queryOptional("after", options?.after)
+        return try await client.send(operation)
+    }
+
+    /// Whether the caller's bell is on for a thread. A thread the caller isn't on, such as one in
+    /// an account's catch-all net, is not found.
+    ///
+    /// - Parameters:
+    ///   - topicId: The topic ID
+    public func getNotificationBell(topicId: Int) async throws -> GetTopicNotificationBellResponseContent {
+        var operation = try client.operation(Routes.getTopicNotificationBell, [topicId])
+        operation.resourceId(topicId)
         return try await client.send(operation)
     }
 

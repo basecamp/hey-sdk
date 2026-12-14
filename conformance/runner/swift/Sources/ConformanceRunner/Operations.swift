@@ -138,6 +138,13 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
         try await client.topics.rename(topicId: path.int("topicId"), body: RenameTopicRequestContent(topic: TopicNamePayload(name: body.string("name"))))
         return .unit
     case "GetTopic": return try asJSON(try await client.topics.get(topicId: path.int("topicId")))
+    case "GetTopicNotificationBell": return try asJSON(try await client.topics.getNotificationBell(topicId: path.int("topicId")))
+    case "EnableTopicNotificationBell":
+        try await client.topics.enableNotificationBell(topicId: path.int("topicId"))
+        return .unit
+    case "DisableTopicNotificationBell":
+        try await client.topics.disableNotificationBell(topicId: path.int("topicId"))
+        return .unit
     case "GetTopicEntries": return try await page(client, try await client.topics.getEntries(topicId: path.int("topicId")), follow)
     case "GetTopicCommentAudience": return try asJSON(try await client.topics.getCommentAudience(topicId: path.int("topicId")))
     case "CreateTopicComment":

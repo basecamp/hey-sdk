@@ -96,6 +96,16 @@ impl<'a> Topics<'a> {
         self.client.send_unit(operation).await
     }
 
+    /// Stop push notifications for a thread. Turning off a bell that is already off changes
+    /// nothing. Returns no content.
+    pub async fn disable_notification_bell(&self, topic_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::DISABLE_TOPIC_NOTIFICATION_BELL, &[&topic_id]);
+        operation.resource_id(topic_id);
+        self.client.send_unit(operation).await
+    }
+
     /// Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
     pub async fn empty_spam(&self) -> Result<(), Error> {
         let operation = self.client.operation(&routes::EMPTY_SPAM, &[]);
@@ -105,6 +115,16 @@ impl<'a> Topics<'a> {
     /// Empty the trash. Runs synchronously, so it can take a while on a large mailbox.
     pub async fn empty_trash(&self) -> Result<(), Error> {
         let operation = self.client.operation(&routes::EMPTY_TRASH, &[]);
+        self.client.send_unit(operation).await
+    }
+
+    /// Get a push notification for each new message on a thread. Turning on a bell that is
+    /// already on changes nothing. Returns no content.
+    pub async fn enable_notification_bell(&self, topic_id: i64) -> Result<(), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::ENABLE_TOPIC_NOTIFICATION_BELL, &[&topic_id]);
+        operation.resource_id(topic_id);
         self.client.send_unit(operation).await
     }
 
@@ -162,6 +182,19 @@ impl<'a> Topics<'a> {
     ) -> Result<GetTopicNettingsResponseContent, Error> {
         let mut operation = self.client.operation(&routes::GET_TOPIC_NETTINGS, &[]);
         operation.query_optional("after", params.after.as_ref());
+        self.client.send(operation).await
+    }
+
+    /// Whether the caller's bell is on for a thread. A thread the caller isn't on, such as one in
+    /// an account's catch-all net, is not found.
+    pub async fn get_notification_bell(
+        &self,
+        topic_id: i64,
+    ) -> Result<GetTopicNotificationBellResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::GET_TOPIC_NOTIFICATION_BELL, &[&topic_id]);
+        operation.resource_id(topic_id);
         self.client.send(operation).await
     }
 

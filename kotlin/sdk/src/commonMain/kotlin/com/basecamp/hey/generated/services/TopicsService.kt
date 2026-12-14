@@ -13,6 +13,7 @@ import com.basecamp.hey.generated.models.GetSpamTopicsResponseContent
 import com.basecamp.hey.generated.models.GetTopicCommentAudienceResponseContent
 import com.basecamp.hey.generated.models.GetTopicEntriesResponseContent
 import com.basecamp.hey.generated.models.GetTopicNettingsResponseContent
+import com.basecamp.hey.generated.models.GetTopicNotificationBellResponseContent
 import com.basecamp.hey.generated.models.GetTopicResponseContent
 import com.basecamp.hey.generated.models.GetTrashTopicsResponseContent
 import com.basecamp.hey.generated.models.MoveTopicRequestContent
@@ -93,6 +94,17 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Stop push notifications for a thread. Turning off a bell that is already off changes
+     * nothing. Returns no content.
+     * @param topicId The topic ID
+     */
+    suspend fun disableNotificationBell(topicId: Long): Unit {
+        val operation = client.operation(Routes.DISABLE_TOPIC_NOTIFICATION_BELL, listOf(topicId))
+        operation.resourceId(topicId)
+        return client.sendUnit(operation)
+    }
+
+    /**
      * Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
      */
     suspend fun emptySpam(): Unit {
@@ -105,6 +117,17 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      */
     suspend fun emptyTrash(): Unit {
         val operation = client.operation(Routes.EMPTY_TRASH, listOf())
+        return client.sendUnit(operation)
+    }
+
+    /**
+     * Get a push notification for each new message on a thread. Turning on a bell that is
+     * already on changes nothing. Returns no content.
+     * @param topicId The topic ID
+     */
+    suspend fun enableNotificationBell(topicId: Long): Unit {
+        val operation = client.operation(Routes.ENABLE_TOPIC_NOTIFICATION_BELL, listOf(topicId))
+        operation.resourceId(topicId)
         return client.sendUnit(operation)
     }
 
@@ -161,6 +184,17 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
     suspend fun getNettings(options: GetTopicNettingsOptions? = null): GetTopicNettingsResponseContent {
         val operation = client.operation(Routes.GET_TOPIC_NETTINGS, listOf())
         operation.queryOptional("after", options?.after)
+        return client.send(operation)
+    }
+
+    /**
+     * Whether the caller's bell is on for a thread. A thread the caller isn't on, such as one in
+     * an account's catch-all net, is not found.
+     * @param topicId The topic ID
+     */
+    suspend fun getNotificationBell(topicId: Long): GetTopicNotificationBellResponseContent {
+        val operation = client.operation(Routes.GET_TOPIC_NOTIFICATION_BELL, listOf(topicId))
+        operation.resourceId(topicId)
         return client.send(operation)
     }
 
