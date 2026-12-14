@@ -121,6 +121,7 @@ public final class BodySink: @unchecked Sendable {
     private let lock = NSLock()
     private let handle: FileHandle
     private var count = 0
+    private var handedOver = false
 
     init(_ handle: FileHandle) {
         self.handle = handle
@@ -133,10 +134,19 @@ public final class BodySink: @unchecked Sendable {
         return count
     }
 
+    /// Whether the file has been handed any of the body: a write that fails may have taken part
+    /// of its piece, so from then on a resend could write the file twice.
+    public var reached: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return handedOver
+    }
+
     /// Writes the next piece of the body.
     public func write(_ data: Data) throws {
         lock.lock()
         defer { lock.unlock() }
+        if !data.isEmpty { handedOver = true }
         try handle.write(contentsOf: data)
         count += data.count
     }

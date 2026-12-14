@@ -125,6 +125,20 @@ final class MessagesOriginalTests: XCTestCase {
         XCTAssertEqual(hey.requests.count, 1)
     }
 
+    func testAWriteThatFailsStillCountsAsReachingTheFile() throws {
+        let partial = folder.appendingPathComponent("partial")
+        XCTAssertTrue(FileManager.default.createFile(atPath: partial.path, contents: nil))
+        let handle = try FileHandle(forWritingTo: partial)
+        let sink = BodySink(handle)
+        XCTAssertFalse(sink.reached)
+
+        try handle.close()
+        XCTAssertThrowsError(try sink.write(Data("From: ada".utf8)))
+
+        XCTAssertTrue(sink.reached)
+        XCTAssertEqual(sink.written, 0)
+    }
+
     func testAMessageNeverEmailedHasNoOriginalAndLeavesNoFile() async throws {
         let hey = mockHey(Answer(status: 404))
 

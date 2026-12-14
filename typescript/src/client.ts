@@ -272,8 +272,9 @@ class StallTimer {
 /**
  * Writes a download's body to `destination` as it arrives and closes it; answers the bytes
  * written. A failure aborts `destination`, and is retryable only while nothing was handed to it:
- * a write that fails may have taken part of its chunk. The destination's own writes give way to
- * `signal`, so a timeout or the caller's cancellation ends a download stuck writing.
+ * a write that fails may have taken part of its chunk. Reading the body and writing it both give
+ * way to `signal`, so a timeout or the caller's cancellation ends a download stuck on either,
+ * whatever `fetch` handed back.
  */
 async function writeTo(
   destination: WritableStream<Uint8Array>,
@@ -292,7 +293,7 @@ async function writeTo(
   let handedOver = false;
   try {
     while (reader) {
-      const { done, value } = await reader.read();
+      const { done, value } = await Promise.race([reader.read(), aborted]);
       if (done) break;
       stall.touch();
       if (value.byteLength > 0) handedOver = true;

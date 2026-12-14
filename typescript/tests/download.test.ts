@@ -149,6 +149,34 @@ describe("a message's original email", () => {
     expect(m.requests).toHaveLength(1);
   });
 
+  it("ends when a body the timeout can't reach stops sending, and when the caller cancels", async () => {
+    const stalled = () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(ORIGINAL.slice(0, 10)));
+          },
+        }),
+        { headers: { "Content-Type": "message/rfc822" } },
+      );
+    const m = mock([stalled(), stalled()]);
+    const client = new HeyClient({ token: "secret", fetch: m.fetch, timeoutMs: 100 });
+
+    await expect(
+      client.downloadMessageOriginal({ path: { messageId: 42 } }, collector().stream),
+    ).rejects.toMatchObject({ code: "network", retryable: false });
+
+    const cancel = new AbortController();
+    const cancelled = client.downloadMessageOriginal(
+      { path: { messageId: 42 } },
+      collector().stream,
+      { signal: cancel.signal },
+    );
+    setTimeout(() => cancel.abort(), 20);
+    await expect(cancelled).rejects.toMatchObject({ retryable: false });
+    expect(m.requests).toHaveLength(2);
+  });
+
   it("goes on past the client's timeout while bytes keep arriving", async () => {
     let sent = 0;
     const body = new ReadableStream<Uint8Array>({

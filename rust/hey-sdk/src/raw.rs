@@ -232,40 +232,50 @@ impl Client {
     ) -> Result<(u64, HeaderMap), Error> {
         let info = operation.info.clone();
         operation.quiet();
-        // Once the destination has taken a byte — even part of a piece it never finished
-        // taking — no failure is one to send again, the deadline's included: a second attempt
-        // would double them. A byte only handed to a write that has not yet taken it has not
-        // reached the destination.
-        let mut reached = false;
         Box::pin(self.as_operation(&info, async {
-            let response = self.stream(operation, self.deadline()).await?;
-            let headers = response.headers().clone();
-            let mut body = response.into_body();
-            let mut written = 0;
-            while let Some(chunk) = body.chunk().await? {
-                let mut rest = &chunk[..];
-                while !rest.is_empty() {
-                    let taken = destination.write(rest).await.map_err(Error::from_std)?;
-                    if taken == 0 {
-                        return Err(Error::from_std(std::io::Error::from(
-                            std::io::ErrorKind::WriteZero,
-                        )));
-                    }
-                    reached = true;
-                    rest = &rest[taken..];
+            // Once the destination has taken a byte — even part of a piece it never finished
+            // taking — no failure is one to send again, the deadline's included: a second
+            // attempt would double them. A byte only handed to a write that has not yet taken it
+            // has not reached the destination. The deadline is held in here too, so a timeout is
+            // marked before the hooks hear the operation end with it.
+            let mut reached = false;
+            let deadline = self.deadline();
+            let outcome = self
+                .within_deadline(
+                    deadline,
+                    Box::pin(async {
+                        let response = self.stream(operation, deadline).await?;
+                        let headers = response.headers().clone();
+                        let mut body = response.into_body();
+                        let mut written = 0;
+                        while let Some(chunk) = body.chunk().await? {
+                            let mut rest = &chunk[..];
+                            while !rest.is_empty() {
+                                let taken =
+                                    destination.write(rest).await.map_err(Error::from_std)?;
+                                if taken == 0 {
+                                    return Err(Error::from_std(std::io::Error::from(
+                                        std::io::ErrorKind::WriteZero,
+                                    )));
+                                }
+                                reached = true;
+                                rest = &rest[taken..];
+                            }
+                            written += chunk.len() as u64;
+                        }
+                        Ok((written, headers))
+                    }),
+                )
+                .await;
+            outcome.map_err(|error| {
+                if reached {
+                    error.not_retryable()
+                } else {
+                    error
                 }
-                written += chunk.len() as u64;
-            }
-            Ok((written, headers))
+            })
         }))
         .await
-        .map_err(|error| {
-            if reached {
-                error.not_retryable()
-            } else {
-                error
-            }
-        })
     }
 
     async fn send_json(

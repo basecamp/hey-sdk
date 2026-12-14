@@ -257,17 +257,20 @@ public final class HeyClient: Sendable {
         download.storageHop = true
         download.skipsCache = true
         do {
-            let response = try await execute(download)
-            if sink.written == 0, !response.body.isEmpty {
-                try sink.write(response.body)
+            // The file is finished inside the operation, so the hooks hear it end the way the
+            // caller does.
+            return try await execute(download) { response in
+                if sink.written == 0, !response.body.isEmpty {
+                    try sink.write(response.body)
+                }
+                try handle.close()
+                // rename(2) replaces a file already there in one step, so it's either kept whole
+                // or replaced whole, and refuses a folder that has appeared there since.
+                guard rename(partial.path, file.path) == 0 else {
+                    throw HeyError.usage(message: "the download can't be saved as \(file.lastPathComponent): \(String(cString: strerror(errno)))")
+                }
+                return sink.written
             }
-            try handle.close()
-            // rename(2) replaces a file already there in one step, so it's either kept whole or
-            // replaced whole, and refuses a folder that has appeared there since.
-            guard rename(partial.path, file.path) == 0 else {
-                throw HeyError.usage(message: "the download can't be saved as \(file.lastPathComponent): \(String(cString: strerror(errno)))")
-            }
-            return sink.written
         } catch {
             try? handle.close()
             try? FileManager.default.removeItem(at: partial)
@@ -463,8 +466,8 @@ public final class HeyClient: Sendable {
                     // Still a cancellation, but the transport's names the URL it was cut off from.
                     throw projectedTransportError(error, apiOrigin: shared.baseURL, requested: requestedURL(operation, url))
                 }
-                // Once a download's file has taken a byte, a resend would write the file twice.
-                let reached = (operation.bodySink?.written ?? 0) > 0
+                // Once a download's file has been handed a byte, a resend could write the file twice.
+                let reached = operation.bodySink?.reached ?? false
                 let failure = reached
                     ? networkFailure(error, requested: requestedURL(operation, url), retryable: false)
                     : (error as? HeyError) ?? networkFailure(error, requested: requestedURL(operation, url))
