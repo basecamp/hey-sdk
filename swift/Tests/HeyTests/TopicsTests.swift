@@ -22,6 +22,31 @@ final class TopicsTests: XCTestCase {
             topicId: 9, body: RenameTopicRequestContent(topic: TopicNamePayload(name: "Kitchen renovation"))))
     }
 
+    func testAThreadsBellIsReadTurnedOnAndTurnedOffAtTheThread() async throws {
+        let hey = mockHey(ok(#"{"notifying":true}"#), status(204), status(204))
+        let client = try hey.client()
+        let bell = try await client.topics.getNotificationBell(topicId: 9)
+        XCTAssertTrue(bell.notifying)
+        try await client.topics.enableNotificationBell(topicId: 9)
+        try await client.topics.disableNotificationBell(topicId: 9)
+        XCTAssertEqual(hey.requests.map { "\($0.method) \($0.path)" }, [
+            "GET /topics/9/notification_bell.json",
+            "POST /topics/9/notification_bell.json",
+            "DELETE /topics/9/notification_bell.json",
+        ])
+    }
+
+    func testTheBellOfAThreadTheCallerIsNotOnIsNotFound() async throws {
+        let hey = mockHey(status(404))
+        _ = await assertThrows(HeyError.codeNotFound, try await hey.client().topics.enableNotificationBell(topicId: 9))
+    }
+
+    func testAThreadSaysWhetherItsBellIsOn() async throws {
+        let hey = mockHey(ok(#"{"id":9,"name":"Kitchen renovation","notifying":true}"#))
+        let topic = try await hey.client().topics.get(topicId: 9)
+        XCTAssertEqual(topic.notifying, true)
+    }
+
     func testATopicIsMovedToABoxByItsId() async throws {
         let hey = mockHey(ok(""))
         try await hey.client().topics.moveToBox(topicId: 9, boxId: 3)

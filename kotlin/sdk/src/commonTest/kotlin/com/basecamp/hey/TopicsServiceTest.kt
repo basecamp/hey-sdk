@@ -35,6 +35,35 @@ class TopicsServiceTest {
     }
 
     @Test
+    fun aThreadsBellIsReadTurnedOnAndTurnedOffAtTheThread() = runTest {
+        val hey = mockHey(ok("""{"notifying":true}"""), status(204), status(204))
+        val client = hey.client()
+        assertEquals(true, client.topics.getNotificationBell(9).notifying)
+        client.topics.enableNotificationBell(9)
+        client.topics.disableNotificationBell(9)
+        assertEquals(
+            listOf(
+                "GET /topics/9/notification_bell.json",
+                "POST /topics/9/notification_bell.json",
+                "DELETE /topics/9/notification_bell.json",
+            ),
+            hey.requests.map { "${it.method} ${it.path}" },
+        )
+    }
+
+    @Test
+    fun theBellOfAThreadTheCallerIsNotOnIsNotFound() = runTest {
+        val hey = mockHey(status(404))
+        assertFailsWith<HeyException.NotFound> { hey.client().topics.enableNotificationBell(9) }
+    }
+
+    @Test
+    fun aThreadSaysWhetherItsBellIsOn() = runTest {
+        val hey = mockHey(ok("""{"id":9,"name":"Kitchen renovation","notifying":true}"""))
+        assertEquals(true, hey.client().topics.get(9).notifying)
+    }
+
+    @Test
     fun aTopicIsMovedToABoxByItsId() = runTest {
         val hey = mockHey(ok(""))
         hey.client().topics.moveToBox(9, 3)

@@ -567,3 +567,75 @@ async fn an_undo_takes_its_redirect_without_reading_the_body() {
     assert_eq!(entry_id, Some(77));
     assert_eq!(server.received_requests().await.unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn the_bell_is_read_turned_on_and_turned_off_at_the_thread() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/topics/9/notification_bell.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"notifying": true})))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/topics/9/notification_bell.json"))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
+        .await;
+    Mock::given(method("DELETE"))
+        .and(path("/topics/9/notification_bell.json"))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
+        .await;
+    let client = client(&server);
+    let topics = client.topics();
+
+    assert!(topics.get_notification_bell(9).await.unwrap().notifying);
+    topics.enable_notification_bell(9).await.unwrap();
+    topics.disable_notification_bell(9).await.unwrap();
+
+    let requests = server.received_requests().await.unwrap();
+    let sent: Vec<String> = requests
+        .iter()
+        .map(|request| format!("{} {}", request.method, request.url.path()))
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            "GET /topics/9/notification_bell.json",
+            "POST /topics/9/notification_bell.json",
+            "DELETE /topics/9/notification_bell.json",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn the_bell_of_a_thread_the_caller_is_not_on_is_not_found() {
+    let server = MockServer::start().await;
+    Mock::given(path("/topics/9/notification_bell.json"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&server)
+        .await;
+    let client = client(&server);
+    let topics = client.topics();
+
+    let error = topics.get_notification_bell(9).await.unwrap_err();
+    assert_eq!(error.code(), ErrorCode::NotFound);
+    let error = topics.enable_notification_bell(9).await.unwrap_err();
+    assert_eq!(error.code(), ErrorCode::NotFound);
+}
+
+#[tokio::test]
+async fn a_thread_says_whether_its_bell_is_on() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/topics/9.json"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({"id": 9, "name": "Kitchen renovation", "notifying": true})),
+        )
+        .mount(&server)
+        .await;
+
+    let topic = client(&server).topics().get(9).await.unwrap();
+    assert_eq!(topic.notifying, Some(true));
+}
