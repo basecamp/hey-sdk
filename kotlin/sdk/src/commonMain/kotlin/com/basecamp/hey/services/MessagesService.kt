@@ -68,6 +68,12 @@ data class DraftContent(
     /** When HEY delivers the draft on its own. Null is a draft that waits to be sent. */
     val schedule: DeliverySchedule? = null,
     /**
+     * Bubble the thread up on this day unless someone replies by then: YYYY-MM-DD, "today" or
+     * "tomorrow". HEY's "Send & Bubble Up if no reply"; only sending the draft sends it, and null
+     * asks nothing.
+     */
+    val bubbleUpOn: String? = null,
+    /**
      * Once [MessagesService.sendDraft] delivers a reply drafted in a thread, move the sender's own
      * posting of it to the Imbox: HEY's "Send & Mark Done". Saving a draft ignores it.
      */
@@ -77,12 +83,6 @@ data class DraftContent(
      * on the sender's own posting of it: HEY's "Send & Pop". Saving a draft ignores it.
      */
     val pop: Boolean = false,
-    /**
-     * Bubble the thread up on this day unless someone replies by then: YYYY-MM-DD, "today" or
-     * "tomorrow". HEY's "Send & Bubble Up if no reply"; only sending the draft sends it, and null
-     * asks nothing.
-     */
-    val bubbleUpOn: String? = null,
 )
 
 /** Messages service with delivery and draft conveniences on top of the generated surface (`create`, `update`, `get`, `getEdit`). */
