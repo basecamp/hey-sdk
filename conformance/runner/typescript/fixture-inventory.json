@@ -417,6 +417,20 @@
       "operation": "CreateDraft"
     }
   ],
+  "empty-on-204.json": [
+    {
+      "name": "GetJournalEntry reads a day with no entry (204) as no result",
+      "operation": "GetJournalEntry"
+    },
+    {
+      "name": "GetJournalEntry returns the entry on 200",
+      "operation": "GetJournalEntry"
+    },
+    {
+      "name": "GetJournalEntry still errors on 404",
+      "operation": "GetJournalEntry"
+    }
+  ],
   "empty-on-404.json": [
     {
       "name": "GetOngoingTimeTrack returns nil on 404 (empty-on-404)",

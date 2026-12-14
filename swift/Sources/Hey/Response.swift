@@ -13,8 +13,8 @@ public struct Response: Sendable {
     /// The body came out of the response cache: HEY answered 304 and the SDK read the entry it
     /// was holding.
     public let fromCache: Bool
-    /// The operation takes this status for an answer rather than a failure: a 404 that means
-    /// "nothing there", or the redirect a form request went out to collect.
+    /// The operation takes this status for "nothing there" or for its whole answer: a 404 or a 204
+    /// its route lists as empty, or the redirect a form request went out to collect.
     public let empty: Bool
     /// Set when HEY answered a request the caller wrote (``HeyClient/request(_:_:)``) that is not a
     /// GET with a success status, and its body then could not be read: the connection was lost

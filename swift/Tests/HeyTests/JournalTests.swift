@@ -30,4 +30,16 @@ final class JournalTests: XCTestCase {
             transcript.operations.map(\.operation),
             ["GetJournalEntry", "GetJournalContent", "GetJournalContent", "UpdateJournalEntry", "UpdateJournalEntry"])
     }
+
+    func testTheGeneratedJournalReadTakesADayWithoutAnEntryForNoEntry() async throws {
+        let hey = mockHey(status(204), ok(#"{"id":7,"type":"Calendar::JournalEntry","content":"Shipped it"}"#))
+        let client = try hey.client()
+        let missing = try await client.journal.getEntry(day: "2026-09-15")
+        XCTAssertNil(missing, "the route lists 204 as empty, so a day without an entry is nil rather than a body that will not decode")
+        let entry = try await client.journal.getEntry(day: "2026-09-16")
+        XCTAssertEqual(entry?.id, 7)
+        XCTAssertEqual(
+            hey.requests.map(\.path),
+            ["/calendar/days/2026-09-15/journal_entry.json", "/calendar/days/2026-09-16/journal_entry.json"])
+    }
 }

@@ -463,13 +463,16 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
         "ListCalendars" => json(client.calendars().list().await?),
         "GetCalendarRecordings" => {
             let params = calendars::GetCalendarRecordingsParams {
-                starts_on: string_ptr_param(query, "starts_on"),
-                ends_on: string_ptr_param(query, "ends_on"),
                 page: string_ptr_param(query, "page"),
             };
             let result = client
                 .calendars()
-                .get_recordings(int64_param(path, "calendarId"), &params)
+                .get_recordings(
+                    int64_param(path, "calendarId"),
+                    &string_param(query, "starts_on"),
+                    &string_param(query, "ends_on"),
+                    &params,
+                )
                 .await?;
             page(client, result, follow).await
         }
@@ -548,12 +551,14 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             )
             .await
         }
-        "GetJournalEntry" => json(
-            client
-                .journal()
-                .get_entry(&string_param(path, "day"))
-                .await?,
-        ),
+        "GetJournalEntry" => match client
+            .journal()
+            .get_entry(&string_param(path, "day"))
+            .await?
+        {
+            Some(entry) => json(entry),
+            None => Ok(Outcome::Unit),
+        },
         "UpdateJournalEntry" => {
             let request = models::UpdateJournalEntryRequestContent {
                 calendar_journal_entry: models::JournalEntryPayload {

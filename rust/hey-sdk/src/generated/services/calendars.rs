@@ -11,8 +11,6 @@ use crate::pagination::Page;
 /// Optional query parameters for `GetCalendarRecordings`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GetCalendarRecordingsParams {
-    pub starts_on: Option<String>,
-    pub ends_on: Option<String>,
     pub page: Option<String>,
 }
 
@@ -56,14 +54,16 @@ impl<'a> Calendars<'a> {
     pub async fn get_recordings(
         &self,
         calendar_id: i64,
+        starts_on: &str,
+        ends_on: &str,
         params: &GetCalendarRecordingsParams,
     ) -> Result<Page<GetCalendarRecordingsResponseContent>, Error> {
         let mut operation = self
             .client
             .operation(&routes::GET_CALENDAR_RECORDINGS, &[&calendar_id]);
         operation.resource_id(calendar_id);
-        operation.query_optional("starts_on", params.starts_on.as_ref());
-        operation.query_optional("ends_on", params.ends_on.as_ref());
+        operation.query("starts_on", starts_on);
+        operation.query("ends_on", ends_on);
         operation.query_optional("page", params.page.as_ref());
         self.client.send_page(operation).await
     }

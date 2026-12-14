@@ -168,7 +168,13 @@ async fn every_path_is_read_as_json() {
     );
     assert!(client.boxes().list().await.unwrap().is_empty());
     assert_eq!(
-        client.journal().get_entry("2026-03-04").await.unwrap().id,
+        client
+            .journal()
+            .get_entry("2026-03-04")
+            .await
+            .unwrap()
+            .expect("the day's entry")
+            .id,
         Some(55)
     );
     client

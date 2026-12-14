@@ -42,6 +42,7 @@ it("generates exactly all modeled operations, without account stripping or unsaf
   expect(operationMetadata.DeleteExtenzion.path).toContain("{accountId}");
   expect(operationMetadata.UpdateMessage.safe).toBe(false);
   expect(operationMetadata.GetOngoingTimeTrack.emptyOn).toEqual([404]);
+  expect(operationMetadata.GetJournalEntry.emptyOn).toEqual([204]);
 });
 it("fails on missing behavior, duplicate operations and unsupported request media", () => {
   const b = structuredClone(behavior);

@@ -2272,7 +2272,7 @@ object Routes {
         idempotent = true,
         readonly = true,
         html = false,
-        emptyOn = emptyList(),
+        emptyOn = listOf(204),
         pagination = Pagination.NONE,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),

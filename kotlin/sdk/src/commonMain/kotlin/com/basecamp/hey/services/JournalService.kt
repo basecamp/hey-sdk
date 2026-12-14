@@ -31,9 +31,9 @@ class JournalService(client: HeyClient) : GeneratedJournalService(client) {
     }
 
     /**
-     * The day's journal entry, or null when it has none. The generated [getEntry] reads the
-     * same route but takes the empty answer for a day without an entry as a body it could
-     * not decode.
+     * The day's journal entry, or null when it has none. The generated [getEntry] answers the
+     * same, since the route lists 204 as empty; this one predates that and is kept for the
+     * callers that use it.
      */
     suspend fun entry(day: String): Recording? = recording(client.operation(Routes.GET_JOURNAL_ENTRY, listOf(day)))
 

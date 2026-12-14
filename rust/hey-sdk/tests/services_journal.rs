@@ -51,9 +51,11 @@ async fn a_day_without_an_entry_reads_as_nothing() {
         .await;
     let client = client(&server);
 
+    let generated = client.journal().get_entry("2026-08-19").await.unwrap();
     let entry = client.journal().entry("2026-08-19").await.unwrap();
     let content = client.journal().get_content("2026-08-19").await.unwrap();
 
+    assert!(generated.is_none());
     assert!(entry.is_none());
     assert!(content.is_none());
 }

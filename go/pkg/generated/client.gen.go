@@ -4045,9 +4045,12 @@ type ListCalendarWeeksParams struct {
 
 // GetCalendarRecordingsParams defines parameters for GetCalendarRecordings.
 type GetCalendarRecordingsParams struct {
-	StartsOn *string `form:"starts_on,omitempty" json:"starts_on,omitempty"`
-	EndsOn   *string `form:"ends_on,omitempty" json:"ends_on,omitempty"`
-	Page     *string `form:"page,omitempty" json:"page,omitempty"`
+	// StartsOn First day of the window, YYYY-MM-DD (or "today"). HEY answers 400 without it.
+	StartsOn string `form:"starts_on" json:"starts_on"`
+
+	// EndsOn Last day of the window, YYYY-MM-DD (or "today"). HEY answers 400 without it.
+	EndsOn string  `form:"ends_on" json:"ends_on"`
+	Page   *string `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // GetClearancesParams defines parameters for GetClearances.
@@ -11778,36 +11781,28 @@ func NewGetCalendarRecordingsRequest(server string, calendarId int64, params *Ge
 	if params != nil {
 		queryValues := queryURL.Query()
 
-		if params.StartsOn != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "starts_on", runtime.ParamLocationQuery, *params.StartsOn); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
+		if queryFrag, err := runtime.StyleParamWithLocation("form", true, "starts_on", runtime.ParamLocationQuery, params.StartsOn); err != nil {
+			return nil, err
+		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+			return nil, err
+		} else {
+			for k, v := range parsed {
+				for _, v2 := range v {
+					queryValues.Add(k, v2)
 				}
 			}
-
 		}
 
-		if params.EndsOn != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "ends_on", runtime.ParamLocationQuery, *params.EndsOn); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
+		if queryFrag, err := runtime.StyleParamWithLocation("form", true, "ends_on", runtime.ParamLocationQuery, params.EndsOn); err != nil {
+			return nil, err
+		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+			return nil, err
+		} else {
+			for k, v := range parsed {
+				for _, v2 := range v {
+					queryValues.Add(k, v2)
 				}
 			}
-
 		}
 
 		if params.Page != nil {
@@ -20229,7 +20224,8 @@ type ClientWithResponsesInterface interface {
 
 	// GetJournalEntryWithResponse performs a GET /calendar/days/{day}/journal_entry (the `GetJournalEntry` operationId) request.
 	//
-	// Get journal entry for a day.
+	// Get journal entry for a day. A day with no entry answers 204 and no body, which every
+	// SDK reads as no result (nil, None, null or undefined) rather than an error.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetJournalEntryWithResponse(ctx context.Context, day string, reqEditors ...RequestEditorFn) (*GetJournalEntryResponse, error)
@@ -39242,7 +39238,8 @@ func (c *ClientWithResponses) CompleteHabitWithResponse(ctx context.Context, day
 
 // GetJournalEntryWithResponse performs a GET /calendar/days/{day}/journal_entry (the `GetJournalEntry` operationId) request.
 //
-// Get journal entry for a day.
+// Get journal entry for a day. A day with no entry answers 204 and no body, which every
+// SDK reads as no result (nil, None, null or undefined) rather than an error.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) GetJournalEntryWithResponse(ctx context.Context, day string, reqEditors ...RequestEditorFn) (*GetJournalEntryResponse, error) {

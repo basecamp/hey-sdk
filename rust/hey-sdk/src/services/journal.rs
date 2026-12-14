@@ -30,8 +30,8 @@ impl Journal<'_> {
     }
 
     /// The day's journal entry, or `None` when it has none. The generated
-    /// [`Journal::get_entry`] reads the same route but takes the empty answer for a day
-    /// without an entry as a body it could not decode.
+    /// [`Journal::get_entry`] answers the same, since the route lists 204 as empty; this
+    /// one predates that and is kept for the callers that use it.
     pub async fn entry(&self, day: &str) -> Result<Option<Recording>, Error> {
         let operation = self.client().operation(&routes::GET_JOURNAL_ENTRY, &[&day]);
         self.recording(operation).await

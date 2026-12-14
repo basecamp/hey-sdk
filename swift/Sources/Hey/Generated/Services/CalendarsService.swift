@@ -2,13 +2,9 @@
 
 /// Options for GetCalendarRecordings.
 public struct GetCalendarRecordingsOptions: Sendable, Equatable {
-    public var startsOn: String?
-    public var endsOn: String?
     public var page: String?
 
-    public init(startsOn: String? = nil, endsOn: String? = nil, page: String? = nil) {
-        self.startsOn = startsOn
-        self.endsOn = endsOn
+    public init(page: String? = nil) {
         self.page = page
     }
 }
@@ -41,12 +37,14 @@ public final class CalendarsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - calendarId: The calendar ID
+    ///   - startsOn: The `starts_on` query parameter
+    ///   - endsOn: The `ends_on` query parameter
     ///   - options: Optional query parameters
-    public func getRecordings(calendarId: Int, options: GetCalendarRecordingsOptions? = nil) async throws -> Page<GetCalendarRecordingsResponseContent> {
+    public func getRecordings(calendarId: Int, startsOn: String, endsOn: String, options: GetCalendarRecordingsOptions? = nil) async throws -> Page<GetCalendarRecordingsResponseContent> {
         var operation = try client.operation(Routes.getCalendarRecordings, [calendarId])
         operation.resourceId(calendarId)
-        operation.queryOptional("starts_on", options?.startsOn)
-        operation.queryOptional("ends_on", options?.endsOn)
+        operation.query("starts_on", startsOn)
+        operation.query("ends_on", endsOn)
         operation.queryOptional("page", options?.page)
         return try await client.sendPage(operation)
     }

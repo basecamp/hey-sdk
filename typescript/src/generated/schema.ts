@@ -696,7 +696,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Get journal entry for a day */
+        /**
+         * @description Get journal entry for a day. A day with no entry answers 204 and no body, which every
+         *     SDK reads as no result (nil, None, null or undefined) rather than an error.
+         */
         get: operations["GetJournalEntry"];
         put?: never;
         post?: never;
@@ -10978,9 +10981,11 @@ export interface operations {
     };
     GetCalendarRecordings: {
         parameters: {
-            query?: {
-                starts_on?: string;
-                ends_on?: string;
+            query: {
+                /** @description First day of the window, YYYY-MM-DD (or "today"). HEY answers 400 without it. */
+                starts_on: string;
+                /** @description Last day of the window, YYYY-MM-DD (or "today"). HEY answers 400 without it. */
+                ends_on: string;
                 page?: string;
             };
             header?: never;

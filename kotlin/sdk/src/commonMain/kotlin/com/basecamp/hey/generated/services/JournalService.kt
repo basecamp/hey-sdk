@@ -25,12 +25,13 @@ data class ListJournalEntriesOptions(
  */
 open class JournalService(client: HeyClient) : BaseService(client) {
     /**
-     * Get journal entry for a day
+     * Get journal entry for a day. A day with no entry answers 204 and no body, which every
+     * SDK reads as no result (nil, None, null or undefined) rather than an error.
      * @param day The day
      */
-    suspend fun getEntry(day: String): GetJournalEntryResponseContent {
+    suspend fun getEntry(day: String): GetJournalEntryResponseContent? {
         val operation = client.operation(Routes.GET_JOURNAL_ENTRY, listOf(day))
-        return client.send(operation)
+        return client.sendOptional(operation)
     }
 
     /**

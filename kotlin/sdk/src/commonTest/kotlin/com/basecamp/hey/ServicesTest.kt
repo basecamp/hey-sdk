@@ -756,6 +756,15 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
     }
 
     @Test
+    fun theGeneratedJournalReadTakesADayWithoutAnEntryForNoEntry() = runTest {
+        val hey = mockHey(status(204), ok("""{"id":7,"type":"Calendar::JournalEntry","content":"Shipped it"}"""))
+        val client = hey.client()
+        assertNull(client.journal.getEntry("2026-09-15"), "the route lists 204 as empty, so a day without an entry is null rather than a body that will not decode")
+        assertEquals(7L, client.journal.getEntry("2026-09-16")?.id)
+        assertEquals(listOf("/calendar/days/2026-09-15/journal_entry.json", "/calendar/days/2026-09-16/journal_entry.json"), hey.requests.map { it.path })
+    }
+
+    @Test
     fun theCalendarIndexIsReadWithWhatALiveFollowerNeeds() = runTest {
         val hey = mockHey(
             ok("""{"calendars":[{"calendar":{"id":3,"name":"Work"},"recording_changes_url":"https://app.hey.com/calendars/3/recording/changes?since=2026-09-15T10:00:00.000Z&v=1","signed_stream_name":"stream-3"}],"calendar_changes_url":"https://app.hey.com/calendar/changes?since=2026-09-15T10:00:00.000Z","selected_calendar_ids":[3]}"""),
