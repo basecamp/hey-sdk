@@ -437,6 +437,21 @@
       }
     },
     {
+      "name": "table /contacts/imports/12",
+      "url": "https://app.hey.com/contacts/imports/12",
+      "expect": {
+        "outcome": "resource",
+        "kind": "ContactImport",
+        "operation": "GetContactImport",
+        "params": [
+          {
+            "name": "importId",
+            "value": 12
+          }
+        ]
+      }
+    },
+    {
       "name": "table /contacts/1000005.json",
       "url": "https://app.hey.com/contacts/1000005.json",
       "expect": {

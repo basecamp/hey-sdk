@@ -2182,6 +2182,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /contacts/imports/{importId}` */
+    val GET_CONTACT_IMPORT: Route = Route(
+        id = "GetContactImport",
+        service = "Contacts",
+        method = Method.GET,
+        path = "/contacts/imports/{importId}",
+        pattern = "/contacts/imports/{importId}",
+        resource = "Contacts",
+        resourceType = "contact",
+        params = listOf(
+            RouteParam("importId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /contacts/{contactId}/note.json` */
     val GET_CONTACT_NOTE: Route = Route(
         id = "GetContactNote",
@@ -3638,6 +3659,28 @@ object Routes {
         retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `POST /contacts/{contactId}/merges.json` */
+    val MERGE_CONTACTS: Route = Route(
+        id = "MergeContacts",
+        service = "Contacts",
+        method = Method.POST,
+        path = "/contacts/{contactId}/merges.json",
+        pattern = "/contacts/{contactId}/merges",
+        resource = "Contacts",
+        resourceType = "contact",
+        params = listOf(
+            RouteParam("contactId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = false,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 0, baseDelayMs = 1000L, retryOn = emptyList()),
+        noRedirect = true,
+    )
+
     /** `POST /postings/moves.json` */
     val MOVE_POSTINGS: Route = Route(
         id = "MovePostings",
@@ -5078,6 +5121,7 @@ object Routes {
         GET_COLLECTION,
         GET_CONTACT,
         GET_CONTACT_GROUP,
+        GET_CONTACT_IMPORT,
         GET_CONTACT_NOTE,
         GET_CONTACT_USER,
         GET_EVERYTHING_TOPICS,
@@ -5151,6 +5195,7 @@ object Routes {
         MARK_POSTINGS_SPAM,
         MARK_POSTINGS_UNSEEN,
         MARK_TOPIC_HAM,
+        MERGE_CONTACTS,
         MOVE_POSTINGS,
         MOVE_STICKY,
         MOVE_TOPIC,

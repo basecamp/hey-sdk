@@ -612,6 +612,12 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
         try await client.contacts.deleteAvatar(contactId: path.int("contactId"))
         return .unit
     case "GetContactNote": return try asJSON(try await client.contacts.getNote(contactId: path.int("contactId")))
+    case "MergeContacts":
+        return try asJSON(
+            try await client.contacts.merge(
+                contactId: path.int("contactId"),
+                body: MergeContactsRequestContent(mergingContactIds: body.intList("merging_contact_ids"))))
+    case "GetContactImport": return try asJSON(try await client.contacts.getImport(importId: path.int("importId")))
     case "UpdateContactNote":
         return try asJSON(
             try await client.contacts.updateNote(
@@ -790,6 +796,9 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
                 MessageContent(
                     subject: draft.subject, content: draft.content, to: draft.to, cc: draft.cc, bcc: draft.bcc,
                     actingSenderId: draft.actingSenderId)))
+    case "CreateContactImport":
+        _ = try await client.contacts.createImport(filename: body.string("filename"), vcard: Data(body.string("vcard").utf8))
+        return .unit
     case "ImportWorldSubscribers":
         try await client.world.importSubscribers(
             listEmailAddress: body.string("list_email_address"), filename: body.string("filename"),

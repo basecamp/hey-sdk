@@ -1,7 +1,9 @@
 package com.basecamp.hey.services
 
+import com.basecamp.hey.FormSuccess
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.HeyException
+import com.basecamp.hey.Method
 import com.basecamp.hey.Operation
 import com.basecamp.hey.SensitiveString
 import com.basecamp.hey.generated.Routes
@@ -18,8 +20,12 @@ import com.basecamp.hey.generated.models.UpdateContactClearanceRequestContent
 import com.basecamp.hey.generated.services.ListAddressableContactsOptions
 import com.basecamp.hey.heyJson
 import com.basecamp.hey.json
+import com.basecamp.hey.redirectSegments
+import com.basecamp.hey.submitForm
+import com.basecamp.hey.writeInfo
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.serializer
+import kotlin.random.Random
 import com.basecamp.hey.generated.services.ContactsService as GeneratedContactsService
 
 /** A contact, as its writes take it. */
@@ -142,6 +148,26 @@ class ContactsService(client: HeyClient) : GeneratedContactsService(client) {
     suspend fun screen(contactId: Long, status: ClearanceStatus) =
         updateClearance(contactId, UpdateContactClearanceRequestContent(status = status.wire))
 
+    /**
+     * Uploads a vCard (`.vcf`) file of contacts and answers the import's id. A blank [filename]
+     * becomes `contacts.vcf`. HEY reads the file in the background: poll [getImport] for its
+     * progress.
+     *
+     * HEY answers an upload it took with a redirect to the import, `/contacts/imports/{id}/edit`.
+     * It sends a file that isn't a vCard back to the upload form, `/contacts/imports/new`: that,
+     * and any other redirect or success, is an API error with its status and request id.
+     */
+    suspend fun createImport(filename: String, vcard: ByteArray): Long {
+        val (contentType, body) = contactImportBody(filename, vcard)
+        val operation = client.form(Method.POST, "/contacts/imports")
+        operation.info(writeInfo("Contacts", "CreateContactImport", "contact_import"))
+        operation.bodyBytes(contentType, body)
+        // The check has already read the Location as `/contacts/imports/{id}/edit`.
+        return client.submitForm(operation, FormSuccess.redirectsTo("/contacts/imports/#/edit")) { response ->
+            redirectSegments(response.header("Location").orEmpty()).orEmpty()[2].toLong()
+        }
+    }
+
     /** Writes the private note kept on a contact, replacing whatever was there, and answers the note as it now reads. */
     suspend fun setNote(contactId: Long, note: String): ContactNote {
         val operation = client.operation(Routes.UPDATE_CONTACT_NOTE, listOf(contactId))
@@ -201,6 +227,18 @@ class ContactsService(client: HeyClient) : GeneratedContactsService(client) {
  * autocomplete list has nothing to say about, and a row whose value is empty names nobody to
  * address.
  */
+/** The multipart form HEY's import page sends: the vCard as `import[file]`. */
+internal fun contactImportBody(filename: String, vcard: ByteArray): Pair<String, ByteArray> {
+    // The filename goes into a header line of the multipart body as written; a line break in
+    // it would end that line and start another part's headers.
+    if (filename.any { it == '\r' || it == '\n' }) throw HeyException.Usage("a contact import filename cannot contain a line break")
+    val name = filename.ifEmpty { "contacts.vcf" }.replace("\\", "\\\\").replace("\"", "\\\"")
+    val boundary = Random.nextBytes(16).joinToString("") { byte -> (byte.toInt() and 0xFF).toString(16).padStart(2, '0') }
+    val head = "--$boundary\r\nContent-Disposition: form-data; name=\"import[file]\"; filename=\"$name\"\r\nContent-Type: text/vcard\r\n\r\n"
+    val tail = "\r\n--$boundary--\r\n"
+    return "multipart/form-data; boundary=$boundary" to (head.encodeToByteArray() + vcard + tail.encodeToByteArray())
+}
+
 private fun addressableRecipient(row: List<String>): AddressableRecipient? {
     if (row.size < 2 || row[0].isEmpty()) return null
     return AddressableRecipient(value = SensitiveString(row[0]), label = row[1], detail = row.getOrElse(2) { "" })

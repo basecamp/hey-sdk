@@ -1806,6 +1806,24 @@
       "unsigned": false,
       "untrusted_content": true
     },
+    "GetContactImport": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "GetContactNote": {
       "destructive": false,
       "idempotent": false,
@@ -3218,6 +3236,18 @@
       },
       "unsigned": false,
       "untrusted_content": false
+    },
+    "MergeContacts": {
+      "destructive": true,
+      "idempotent": false,
+      "no_redirect": true,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "max": 0
+      },
+      "unsigned": false,
+      "untrusted_content": true
     },
     "MovePostings": {
       "destructive": false,

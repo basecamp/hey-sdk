@@ -32,6 +32,8 @@ public enum class ResourceKind(public val value: String) {
     COLLECTION("Collection"),
     /** The kind `GetContact` reads. */
     CONTACT("Contact"),
+    /** The kind `GetContactImport` reads. */
+    CONTACT_IMPORT("ContactImport"),
     /** The kind `GetContactNote` reads. */
     CONTACT_NOTE("ContactNote"),
     /** The kind `GetMessageEdit` reads. */
@@ -101,6 +103,7 @@ internal val RESOURCE_ROUTES: List<ResourceRoute> = listOf(
     ResourceRoute(ResourceKind.CLEARANCES, "GetClearances", listOf(), listOf("/clearances")),
     ResourceRoute(ResourceKind.COLLECTION, "GetCollection", listOf(ResourceLabel("collectionId", false)), listOf("/collections/{collectionId}")),
     ResourceRoute(ResourceKind.CONTACT, "GetContact", listOf(ResourceLabel("contactId", false)), listOf("/contacts/{contactId}")),
+    ResourceRoute(ResourceKind.CONTACT_IMPORT, "GetContactImport", listOf(ResourceLabel("importId", false)), listOf("/contacts/imports/{importId}")),
     ResourceRoute(ResourceKind.CONTACT_NOTE, "GetContactNote", listOf(ResourceLabel("contactId", false)), listOf("/contacts/{contactId}/note")),
     ResourceRoute(ResourceKind.DRAFT, "GetMessageEdit", listOf(ResourceLabel("messageId", false)), listOf("/messages/{messageId}/edit")),
     ResourceRoute(ResourceKind.DRAFTS, "ListDrafts", listOf(), listOf("/entries/drafts")),

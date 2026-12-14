@@ -1,9 +1,13 @@
 package hey
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
+	"strconv"
 	"strings"
 	"time"
 
@@ -822,4 +826,101 @@ func (s *ContactsService) EraseScreenedOut(ctx context.Context) error {
 		}
 		return CheckResponse(resp.HTTPResponse)
 	})
+}
+
+// Merge merges contacts into this one: each merged contact becomes an alias of it, and its
+// email address and mail go with it. HEY merges up to three at a time and answers the others
+// as unmerged, so a caller merging more asks again with what came back unmerged. A 422 merged
+// nobody: none of the contacts can be merged into this one. HEY has no unmerge.
+func (s *ContactsService) Merge(ctx context.Context, contactID int64, mergingContactIDs []int64) (result *generated.MergeContactsResponseContent, err error) {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "MergeContacts",
+		ResourceType: "contact", IsMutation: true, ResourceID: contactID,
+	}
+	if len(mergingContactIDs) == 0 {
+		return nil, &Error{Code: CodeValidation, Message: "merging needs at least one contact to merge"}
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, merr := s.client.genClient().MergeContactsWithResponse(ctx, contactID, generated.MergeContactsRequestContent{MergingContactIds: mergingContactIDs})
+		if merr != nil {
+			return merr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
+// CreateImport uploads a vCard (.vcf) file of contacts and answers the import's id. HEY reads
+// the file in the background: poll GetImport for its progress. HEY answers an upload it took
+// with a redirect to the import, /contacts/imports/{id}/edit; it sends a file that isn't a
+// vCard back to the upload form, /contacts/imports/new, which is an API error with its status.
+func (s *ContactsService) CreateImport(ctx context.Context, filename string, vcard []byte) (importID int64, err error) {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "CreateContactImport",
+		ResourceType: "contact_import", IsMutation: true,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body, contentType, berr := contactImportBody(filename, vcard)
+		if berr != nil {
+			return berr
+		}
+		resp, perr := s.client.submitMultipart(ctx, "/contacts/imports", contentType, body, redirectsTo("/contacts/imports/#/edit"))
+		if perr != nil {
+			return perr
+		}
+		segments, _ := redirectSegments(resp.Location)
+		importID, err = strconv.ParseInt(segments[len(segments)-2], 10, 64)
+		return err
+	})
+	return importID, err
+}
+
+// contactImportBody wraps the vCard in the multipart form HEY's import page sends.
+func contactImportBody(filename string, vcard []byte) ([]byte, string, error) {
+	var buffer bytes.Buffer
+	writer := multipart.NewWriter(&buffer)
+
+	if filename == "" {
+		filename = "contacts.vcf"
+	}
+
+	header := make(textproto.MIMEHeader)
+	header.Set("Content-Disposition", fmt.Sprintf(`form-data; name="import[file]"; filename=%q`, filename))
+	header.Set("Content-Type", "text/vcard")
+	part, err := writer.CreatePart(header)
+	if err != nil {
+		return nil, "", err
+	}
+	if _, err = part.Write(vcard); err != nil {
+		return nil, "", err
+	}
+	if err = writer.Close(); err != nil {
+		return nil, "", err
+	}
+	return buffer.Bytes(), writer.FormDataContentType(), nil
+}
+
+// GetImport answers how far HEY got reading an import's vCard file: its status ("pending",
+// "processing", "processed" or "failed") and how many of its cards it has read.
+func (s *ContactsService) GetImport(ctx context.Context, importID int64) (result *generated.ContactImport, err error) {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "GetContactImport",
+		ResourceType: "contact_import", IsMutation: false, ResourceID: importID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, gerr := s.client.genClient().GetContactImportWithResponse(ctx, importID)
+		if gerr != nil {
+			return gerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
 }

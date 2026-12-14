@@ -161,6 +161,19 @@
       ]
     },
     {
+      "kind": "ContactImport",
+      "operation": "GetContactImport",
+      "labels": [
+        {
+          "name": "importId",
+          "type": "integer"
+        }
+      ],
+      "paths": [
+        "/contacts/imports/{importId}"
+      ]
+    },
+    {
       "kind": "ContactNote",
       "operation": "GetContactNote",
       "labels": [

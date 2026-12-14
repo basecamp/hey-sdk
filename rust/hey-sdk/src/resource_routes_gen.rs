@@ -32,6 +32,8 @@ pub enum ResourceKind {
     Collection,
     /// The kind `GetContact` reads.
     Contact,
+    /// The kind `GetContactImport` reads.
+    ContactImport,
     /// The kind `GetContactNote` reads.
     ContactNote,
     /// The kind `GetMessageEdit` reads.
@@ -96,6 +98,7 @@ impl ResourceKind {
             Self::Clearances => "Clearances",
             Self::Collection => "Collection",
             Self::Contact => "Contact",
+            Self::ContactImport => "ContactImport",
             Self::ContactNote => "ContactNote",
             Self::Draft => "Draft",
             Self::Drafts => "Drafts",
@@ -212,6 +215,12 @@ pub(crate) static RESOURCE_ROUTES: &[ResourceRoute] = &[
         operation: "GetContact",
         labels: &[ResourceLabel { name: "contactId", date: false }],
         paths: &["/contacts/{contactId}"],
+    },
+    ResourceRoute {
+        kind: ResourceKind::ContactImport,
+        operation: "GetContactImport",
+        labels: &[ResourceLabel { name: "importId", date: false }],
+        paths: &["/contacts/imports/{importId}"],
     },
     ResourceRoute {
         kind: ResourceKind::ContactNote,

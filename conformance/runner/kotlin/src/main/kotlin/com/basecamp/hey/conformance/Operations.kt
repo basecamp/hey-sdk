@@ -57,6 +57,7 @@ import com.basecamp.hey.generated.models.HabitPayload
 import com.basecamp.hey.generated.models.HabitRequestContent
 import com.basecamp.hey.generated.models.JournalEntryPayload
 import com.basecamp.hey.generated.models.MarkPostingsRequestContent
+import com.basecamp.hey.generated.models.MergeContactsRequestContent
 import com.basecamp.hey.generated.models.MessagePayload
 import com.basecamp.hey.generated.models.MovePostingsRequestContent
 import com.basecamp.hey.generated.models.MoveStickyRequestContent
@@ -774,6 +775,8 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             Outcome.Unit
         }
         "GetContactNote" -> asJson(client.contacts.getNote(path.int64("contactId")))
+        "MergeContacts" -> asJson(client.contacts.merge(path.int64("contactId"), MergeContactsRequestContent(mergingContactIds = body.int64List("merging_contact_ids"))))
+        "GetContactImport" -> asJson(client.contacts.getImport(path.int64("importId")))
         "UpdateContactNote" -> asJson(client.contacts.updateNote(path.int64("contactId"), ContactNoteRequestContent(contact = ContactNotePayload(note = body.string("note")))))
         "DeleteContactNote" -> {
             client.contacts.deleteNote(path.int64("contactId"))
@@ -944,6 +947,10 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
                     ),
                 ),
             )
+        }
+        "CreateContactImport" -> {
+            client.contacts.createImport(body.string("filename"), body.string("vcard").encodeToByteArray())
+            Outcome.Unit
         }
         "ImportWorldSubscribers" -> {
             client.world.importSubscribers(body.string("list_email_address"), body.string("filename"), body.string("csv").encodeToByteArray())

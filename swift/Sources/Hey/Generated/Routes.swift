@@ -2170,6 +2170,27 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /contacts/imports/{importId}`
+    public static let getContactImport = Route(
+        id: "GetContactImport",
+        service: "Contacts",
+        method: .get,
+        path: "/contacts/imports/{importId}",
+        pattern: "/contacts/imports/{importId}",
+        resource: "Contacts",
+        resourceType: "contact",
+        params: [
+            RouteParam(name: "importId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `GET /contacts/{contactId}/note.json`
     public static let getContactNote = Route(
         id: "GetContactNote",
@@ -3626,6 +3647,28 @@ public enum Routes {
         retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `POST /contacts/{contactId}/merges.json`
+    public static let mergeContacts = Route(
+        id: "MergeContacts",
+        service: "Contacts",
+        method: .post,
+        path: "/contacts/{contactId}/merges.json",
+        pattern: "/contacts/{contactId}/merges",
+        resource: "Contacts",
+        resourceType: "contact",
+        params: [
+            RouteParam(name: "contactId", role: .parent, kind: .int64),
+        ],
+        idempotent: false,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 0, baseDelayMs: 1000, retryOn: []),
+        noRedirect: true
+    )
+
     /// `POST /postings/moves.json`
     public static let movePostings = Route(
         id: "MovePostings",
@@ -5066,6 +5109,7 @@ public enum Routes {
         getCollection,
         getContact,
         getContactGroup,
+        getContactImport,
         getContactNote,
         getContactUser,
         getEverythingTopics,
@@ -5139,6 +5183,7 @@ public enum Routes {
         markPostingsSpam,
         markPostingsUnseen,
         markTopicHam,
+        mergeContacts,
         movePostings,
         moveSticky,
         moveTopic,

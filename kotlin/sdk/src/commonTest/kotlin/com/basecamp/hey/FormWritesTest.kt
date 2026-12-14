@@ -4,6 +4,7 @@ import com.basecamp.hey.generated.bulkReplies
 import com.basecamp.hey.generated.calendarEvents
 import com.basecamp.hey.generated.clips
 import com.basecamp.hey.generated.collections
+import com.basecamp.hey.generated.contacts
 import com.basecamp.hey.generated.extenzions
 import com.basecamp.hey.generated.publications
 import com.basecamp.hey.generated.snippets
@@ -78,6 +79,10 @@ class FormWritesTest {
             "World.importSubscribers", "World.ImportWorldSubscribers", see("/world/lists/david@example.com/imports/12"),
             listOf("/world/lists/david@example.com/imports/new", "/world/lists/david@example.com/imports"),
         ) { it.world.importSubscribers("david@example.com", "subscribers.csv", "email_address\n".encodeToByteArray()) },
+        FormWrite(
+            "Contacts.createImport", "Contacts.CreateContactImport", see("/contacts/imports/12/edit"),
+            listOf("/contacts/imports/new", "/contacts/imports/12"),
+        ) { it.contacts.createImport("contacts.vcf", "BEGIN:VCARD\nEND:VCARD\n".encodeToByteArray()) },
         FormWrite("CalendarEvents.create", "CalendarEvents.CreateCalendarEvent", Answer(201, recording), listOf("/calendar/events/99")) {
             it.calendarEvents.create(CreateCalendarEventParams(calendarId = 1, title = "Standup", startsAt = "2026-04-06", allDay = true))
         },

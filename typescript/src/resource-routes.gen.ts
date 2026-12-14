@@ -17,6 +17,7 @@ export type ResourceKind =
   | "Clearances"
   | "Collection"
   | "Contact"
+  | "ContactImport"
   | "ContactNote"
   | "Draft"
   | "Drafts"
@@ -63,6 +64,7 @@ export const RESOURCE_ROUTES: readonly ResourceRoute[] = [
   { kind: "Clearances", operation: "GetClearances", labels: [], paths: ["/clearances"] },
   { kind: "Collection", operation: "GetCollection", labels: [{ name: "collectionId", date: false }], paths: ["/collections/{collectionId}"] },
   { kind: "Contact", operation: "GetContact", labels: [{ name: "contactId", date: false }], paths: ["/contacts/{contactId}"] },
+  { kind: "ContactImport", operation: "GetContactImport", labels: [{ name: "importId", date: false }], paths: ["/contacts/imports/{importId}"] },
   { kind: "ContactNote", operation: "GetContactNote", labels: [{ name: "contactId", date: false }], paths: ["/contacts/{contactId}/note"] },
   { kind: "Draft", operation: "GetMessageEdit", labels: [{ name: "messageId", date: false }], paths: ["/messages/{messageId}/edit"] },
   { kind: "Drafts", operation: "ListDrafts", labels: [], paths: ["/entries/drafts"] },

@@ -7,6 +7,7 @@ import com.basecamp.hey.Page
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.ContactAvatarRequestContent
 import com.basecamp.hey.generated.models.ContactGroupRequestContent
+import com.basecamp.hey.generated.models.ContactImport
 import com.basecamp.hey.generated.models.ContactNoteRequestContent
 import com.basecamp.hey.generated.models.ContactRequestContent
 import com.basecamp.hey.generated.models.CreateContactGroupResponseContent
@@ -26,6 +27,8 @@ import com.basecamp.hey.generated.models.ListContactGroupContactsResponseContent
 import com.basecamp.hey.generated.models.ListContactGroupsResponseContent
 import com.basecamp.hey.generated.models.ListContactsResponseContent
 import com.basecamp.hey.generated.models.ListDomainAttachmentsResponseContent
+import com.basecamp.hey.generated.models.MergeContactsRequestContent
+import com.basecamp.hey.generated.models.MergeContactsResponseContent
 import com.basecamp.hey.generated.models.RevealContactResponseContent
 import com.basecamp.hey.generated.models.UpdateContactAvatarResponseContent
 import com.basecamp.hey.generated.models.UpdateContactClearanceRequestContent
@@ -207,6 +210,17 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Get a contact import: how far HEY got reading its vCard file. status is "pending",
+     * "processing", "processed" or "failed"; processed_cards_count of cards_count are read.
+     * @param importId The import ID
+     */
+    suspend fun getImport(importId: Long): ContactImport {
+        val operation = client.operation(Routes.GET_CONTACT_IMPORT, listOf(importId))
+        operation.resourceId(importId)
+        return client.send(operation)
+    }
+
+    /**
      * Read the private note kept on a contact
      * @param contactId The contact ID
      */
@@ -373,6 +387,20 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
         operation.resourceId(accountId)
         operation.queryOptional("page", options?.page)
         return client.sendPage(operation)
+    }
+
+    /**
+     * Merge contacts into this one: each merged contact becomes an alias of it, and its email
+     * address and mail go with it. HEY merges up to three at a time and names the rest unmerged.
+     * A 422 merges nobody: none of the contacts can be merged into this one. HEY has no unmerge.
+     * @param contactId The contact ID
+     * @param body Request body
+     */
+    suspend fun merge(contactId: Long, body: MergeContactsRequestContent): MergeContactsResponseContent {
+        val operation = client.operation(Routes.MERGE_CONTACTS, listOf(contactId))
+        operation.resourceId(contactId)
+        operation.json(body)
+        return client.send(operation)
     }
 
     /**

@@ -1831,6 +1831,12 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 	case "GetContactNote":
 		contactId := getInt64Param(tc.PathParams, "contactId")
 		return client.GetContactNote(ctx, contactId)
+	case "MergeContacts":
+		contactId := getInt64Param(tc.PathParams, "contactId")
+		body := generated.MergeContactsJSONRequestBody{MergingContactIds: getInt64SliceParam(tc.RequestBody, "merging_contact_ids")}
+		return client.MergeContacts(ctx, contactId, body)
+	case "GetContactImport":
+		return client.GetContactImport(ctx, getInt64Param(tc.PathParams, "importId"))
 	case "UpdateContactNote":
 		contactId := getInt64Param(tc.PathParams, "contactId")
 		body := generated.UpdateContactNoteJSONRequestBody{
@@ -2118,6 +2124,8 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 			Subject: draft.Subject, Content: draft.Content, To: draft.To, CC: draft.CC, BCC: draft.BCC,
 			ActingSenderID: draft.ActingSenderID,
 		})
+	case "CreateContactImport":
+		return client.Contacts().CreateImport(ctx, getStringParam(tc.RequestBody, "filename"), []byte(getStringParam(tc.RequestBody, "vcard")))
 	case "ImportWorldSubscribers":
 		return nil, client.World().ImportSubscribers(ctx, getStringParam(tc.RequestBody, "list_email_address"),
 			getStringParam(tc.RequestBody, "filename"), []byte(getStringParam(tc.RequestBody, "csv")))

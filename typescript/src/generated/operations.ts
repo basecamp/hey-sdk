@@ -2215,6 +2215,31 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "GetContactImport": {
+    "method": "GET",
+    "path": "/contacts/imports/{importId}",
+    "parameters": [
+      {
+        "name": "importId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "HideContact": {
     "method": "DELETE",
     "path": "/contacts/{contactId}",
@@ -2474,6 +2499,23 @@ export const operationMetadata = {
     "pagination": {
       "style": "link"
     },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "MergeContacts": {
+    "method": "POST",
+    "path": "/contacts/{contactId}/merges.json",
+    "parameters": [
+      {
+        "name": "contactId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": false,
+    "noRedirect": true,
     "actingSender": false,
     "actingUser": false
   },
@@ -6626,6 +6668,12 @@ export class GeneratedOperations {
     return this.transport.execute("GetScreenedOutTopics", input, options);
   }
 
+  /** Get a contact import: how far HEY got reading its vCard file. status is "pending",
+   * "processing", "processed" or "failed"; processed_cards_count of cards_count are read. */
+  getContactImport(input: OperationInput<"GetContactImport">, options?: RequestOptions): Promise<OperationResponse<"GetContactImport">> {
+    return this.transport.execute("GetContactImport", input, options);
+  }
+
   /** Hide a contact. Nothing is deleted — RevealContact brings them back. */
   hideContact(input: OperationInput<"HideContact">, options?: RequestOptions): Promise<OperationResponse<"HideContact">> {
     return this.transport.execute("HideContact", input, options);
@@ -6678,6 +6726,13 @@ export class GeneratedOperations {
    * them. Paged by the Link header's `page`. 404 for a contact the person cannot reach. */
   listContactEmailsTo(input: OperationInput<"ListContactEmailsTo">, options?: RequestOptions): Promise<OperationResponse<"ListContactEmailsTo">> {
     return this.transport.execute("ListContactEmailsTo", input, options);
+  }
+
+  /** Merge contacts into this one: each merged contact becomes an alias of it, and its email
+   * address and mail go with it. HEY merges up to three at a time and names the rest unmerged.
+   * A 422 merges nobody: none of the contacts can be merged into this one. HEY has no unmerge. */
+  mergeContacts(input: OperationInput<"MergeContacts">, options?: RequestOptions): Promise<OperationResponse<"MergeContacts">> {
+    return this.transport.execute("MergeContacts", input, options);
   }
 
   /** Clear the private note on a contact */

@@ -1144,6 +1144,21 @@ type ContactGroupsResponse struct {
 	ContactGroups []ContactGroup `json:"contact_groups"`
 }
 
+// ContactImport defines model for ContactImport.
+type ContactImport struct {
+	AppUrl     string `json:"app_url,omitempty"`
+	CardsCount int32  `json:"cards_count"`
+
+	// CreatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	CreatedAt           time.Time `json:"created_at,omitempty,omitzero"`
+	Id                  int64     `json:"id"`
+	ProcessedCardsCount int32     `json:"processed_cards_count"`
+	Status              string    `json:"status"`
+
+	// UpdatedAt ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+	UpdatedAt time.Time `json:"updated_at,omitempty,omitzero"`
+}
+
 // ContactNote A contact's private note. Empty strings when there is no note.
 type ContactNote struct {
 	ContactId int64  `json:"contact_id"`
@@ -2449,6 +2464,21 @@ type ListedAttachment struct {
 // MarkPostingsRequestContent defines model for MarkPostingsRequestContent.
 type MarkPostingsRequestContent struct {
 	PostingIds []int64 `json:"posting_ids"`
+}
+
+// MergeContactsRequestContent Wire format: {merging_contact_ids: [id, ...]}.
+type MergeContactsRequestContent struct {
+	MergingContactIds []int64 `json:"merging_contact_ids"`
+}
+
+// MergeContactsResponseContent defines model for MergeContactsResponseContent.
+type MergeContactsResponseContent struct {
+	// Contact Contact — the identity of someone in HEY
+	Contact          Contact `json:"contact"`
+	MergedContactIds []int64 `json:"merged_contact_ids"`
+
+	// UnmergedContactIds Contacts asked for and not merged: past HEY's three, or not mergeable.
+	UnmergedContactIds []int64 `json:"unmerged_contact_ids"`
 }
 
 // Message Message — full message detail
@@ -4385,6 +4415,9 @@ type UpdateContactJSONRequestBody = ContactRequestContent
 // UpdateContactClearanceJSONRequestBody defines body for UpdateContactClearance for application/json ContentType.
 type UpdateContactClearanceJSONRequestBody = UpdateContactClearanceRequestContent
 
+// MergeContactsJSONRequestBody defines body for MergeContacts for application/json ContentType.
+type MergeContactsJSONRequestBody = MergeContactsRequestContent
+
 // UpdateContactNoteJSONRequestBody defines body for UpdateContactNote for application/json ContentType.
 type UpdateContactNoteJSONRequestBody = ContactNoteRequestContent
 
@@ -4673,6 +4706,7 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"CreateContact":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"EraseScreenedOut":              {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetScreenedOutTopics":          {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"GetContactImport":              {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"HideContact":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetContact":                    {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateContact":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -5560,6 +5594,9 @@ type ClientInterface interface {
 	// GetScreenedOutTopics request
 	GetScreenedOutTopics(ctx context.Context, params *GetScreenedOutTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetContactImport request
+	GetContactImport(ctx context.Context, importId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// HideContact request
 	HideContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -5590,6 +5627,11 @@ type ClientInterface interface {
 
 	// ListContactEmailsTo request
 	ListContactEmailsTo(ctx context.Context, contactId int64, params *ListContactEmailsToParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MergeContactsWithBody request with any body
+	MergeContactsWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	MergeContacts(ctx context.Context, contactId int64, body MergeContactsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteContactNote request
 	DeleteContactNote(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7057,6 +7099,14 @@ func (c *Client) GetScreenedOutTopics(ctx context.Context, params *GetScreenedOu
 	}, true, "GetScreenedOutTopics", reqEditors...)
 }
 
+// GetContactImport is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetContactImport(ctx context.Context, importId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetContactImportRequest(c.Server, importId)
+	}, true, "GetContactImport", reqEditors...)
+}
+
 // HideContact is marked as idempotent and will be retried on transient failures.
 
 func (c *Client) HideContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7149,6 +7199,25 @@ func (c *Client) ListContactEmailsTo(ctx context.Context, contactId int64, param
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewListContactEmailsToRequest(c.Server, contactId, params)
 	}, true, "ListContactEmailsTo", reqEditors...)
+}
+
+// MergeContactsWithBody executes the MergeContacts operation.
+
+func (c *Client) MergeContactsWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewMergeContactsRequestWithBody(c.Server, contactId, contentType, body)
+	}, false, "MergeContacts", reqEditors...)
+}
+
+func (c *Client) MergeContacts(ctx context.Context, contactId int64, body MergeContactsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewMergeContactsRequest(c.Server, contactId, body)
+	}, false, "MergeContacts", reqEditors...)
 }
 
 // DeleteContactNote is marked as idempotent and will be retried on transient failures.
@@ -12657,6 +12726,40 @@ func NewGetScreenedOutTopicsRequest(server string, params *GetScreenedOutTopicsP
 	return req, nil
 }
 
+// NewGetContactImportRequest generates requests for GetContactImport
+func NewGetContactImportRequest(server string, importId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "importId", runtime.ParamLocationPath, importId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/contacts/imports/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewHideContactRequest generates requests for HideContact
 func NewHideContactRequest(server string, contactId int64) (*http.Request, error) {
 	var err error
@@ -13073,6 +13176,53 @@ func NewListContactEmailsToRequest(server string, contactId int64, params *ListC
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewMergeContactsRequest calls the generic MergeContacts builder with application/json body
+func NewMergeContactsRequest(server string, contactId int64, body MergeContactsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMergeContactsRequestWithBody(server, contactId, "application/json", bodyReader)
+}
+
+// NewMergeContactsRequestWithBody generates requests for MergeContacts with any type of body
+func NewMergeContactsRequestWithBody(server string, contactId int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "contactId", runtime.ParamLocationPath, contactId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/contacts/%s/merges.json", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -19361,6 +19511,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"CreateContact":                           {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"EraseScreenedOut":                        {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetScreenedOutTopics":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"GetContactImport":                        {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"HideContact":                             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetContact":                              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateContact":                           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -19370,6 +19521,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"UpdateContactClearance":                  {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListContactEmailsFrom":                   {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListContactEmailsTo":                     {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"MergeContacts":                           {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"DeleteContactNote":                       {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetContactNote":                          {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateContactNote":                       {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -21120,6 +21272,14 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	GetScreenedOutTopicsWithResponse(ctx context.Context, params *GetScreenedOutTopicsParams, reqEditors ...RequestEditorFn) (*GetScreenedOutTopicsResponse, error)
 
+	// GetContactImportWithResponse performs a GET /contacts/imports/{importId} (the `GetContactImport` operationId) request.
+	//
+	// Get a contact import: how far HEY got reading its vCard file. status is "pending",
+	// "processing", "processed" or "failed"; processed_cards_count of cards_count are read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetContactImportWithResponse(ctx context.Context, importId int64, reqEditors ...RequestEditorFn) (*GetContactImportResponse, error)
+
 	// HideContactWithResponse performs a DELETE /contacts/{contactId} (the `HideContact` operationId) request.
 	//
 	// Hide a contact. Nothing is deleted — RevealContact brings them back.
@@ -21207,6 +21367,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ListContactEmailsToWithResponse(ctx context.Context, contactId int64, params *ListContactEmailsToParams, reqEditors ...RequestEditorFn) (*ListContactEmailsToResponse, error)
+
+	// MergeContactsWithBodyWithResponse performs a POST /contacts/{contactId}/merges.json (the `MergeContacts` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Merge contacts into this one: each merged contact becomes an alias of it, and its email
+	// address and mail go with it. HEY merges up to three at a time and names the rest unmerged.
+	// A 422 merges nobody: none of the contacts can be merged into this one. HEY has no unmerge.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	MergeContactsWithBodyWithResponse(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MergeContactsResponse, error)
+
+	// MergeContactsWithResponse performs a POST /contacts/{contactId}/merges.json (the `MergeContacts` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Merge contacts into this one: each merged contact becomes an alias of it, and its email
+	// address and mail go with it. HEY merges up to three at a time and names the rest unmerged.
+	// A 422 merges nobody: none of the contacts can be merged into this one. HEY has no unmerge.
+	MergeContactsWithResponse(ctx context.Context, contactId int64, body MergeContactsJSONRequestBody, reqEditors ...RequestEditorFn) (*MergeContactsResponse, error)
 
 	// DeleteContactNoteWithResponse performs a DELETE /contacts/{contactId}/note.json (the `DeleteContactNote` operationId) request.
 	//
@@ -28922,6 +29100,75 @@ func (r GetScreenedOutTopicsResponse) ContentType() string {
 	return ""
 }
 
+type GetContactImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ContactImport
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetContactImportResponse) GetJSON200() *ContactImport {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetContactImportResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetContactImportResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetContactImportResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetContactImportResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetContactImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetContactImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetContactImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetContactImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type HideContactResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29537,6 +29784,89 @@ func (r ListContactEmailsToResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListContactEmailsToResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MergeContactsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MergeContactsResponseContent
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequestErrorResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MergeContactsResponse) GetJSON200() *MergeContactsResponseContent {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MergeContactsResponse) GetJSON400() *BadRequestErrorResponseContent {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r MergeContactsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MergeContactsResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r MergeContactsResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r MergeContactsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r MergeContactsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MergeContactsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MergeContactsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MergeContactsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MergeContactsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -40940,6 +41270,20 @@ func (c *ClientWithResponses) GetScreenedOutTopicsWithResponse(ctx context.Conte
 	return ParseGetScreenedOutTopicsResponse(rsp)
 }
 
+// GetContactImportWithResponse performs a GET /contacts/imports/{importId} (the `GetContactImport` operationId) request.
+//
+// Get a contact import: how far HEY got reading its vCard file. status is "pending",
+// "processing", "processed" or "failed"; processed_cards_count of cards_count are read.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetContactImportWithResponse(ctx context.Context, importId int64, reqEditors ...RequestEditorFn) (*GetContactImportResponse, error) {
+	rsp, err := c.GetContactImport(ctx, importId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetContactImportResponse(rsp)
+}
+
 // HideContactWithResponse performs a DELETE /contacts/{contactId} (the `HideContact` operationId) request.
 //
 // Hide a contact. Nothing is deleted — RevealContact brings them back.
@@ -41092,6 +41436,36 @@ func (c *ClientWithResponses) ListContactEmailsToWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseListContactEmailsToResponse(rsp)
+}
+
+// MergeContactsWithBodyWithResponse performs a POST /contacts/{contactId}/merges.json (the `MergeContacts` operationId) request,
+// with any type of body and a specified content type.
+//
+// Merge contacts into this one: each merged contact becomes an alias of it, and its email
+// address and mail go with it. HEY merges up to three at a time and names the rest unmerged.
+// A 422 merges nobody: none of the contacts can be merged into this one. HEY has no unmerge.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) MergeContactsWithBodyWithResponse(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MergeContactsResponse, error) {
+	rsp, err := c.MergeContactsWithBody(ctx, contactId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMergeContactsResponse(rsp)
+}
+
+// MergeContactsWithResponse performs a POST /contacts/{contactId}/merges.json (the `MergeContacts` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Merge contacts into this one: each merged contact becomes an alias of it, and its email
+// address and mail go with it. HEY merges up to three at a time and names the rest unmerged.
+// A 422 merges nobody: none of the contacts can be merged into this one. HEY has no unmerge.
+func (c *ClientWithResponses) MergeContactsWithResponse(ctx context.Context, contactId int64, body MergeContactsJSONRequestBody, reqEditors ...RequestEditorFn) (*MergeContactsResponse, error) {
+	rsp, err := c.MergeContacts(ctx, contactId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMergeContactsResponse(rsp)
 }
 
 // DeleteContactNoteWithResponse performs a DELETE /contacts/{contactId}/note.json (the `DeleteContactNote` operationId) request.
@@ -49766,6 +50140,71 @@ func ParseGetScreenedOutTopicsResponse(rsp *http.Response) (*GetScreenedOutTopic
 	return response, nil
 }
 
+// ParseGetContactImportResponse parses an HTTP response from a GetContactImportWithResponse call
+func ParseGetContactImportResponse(rsp *http.Response) (*GetContactImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetContactImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetContactImportResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest ContactImport
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
 // ParseHideContactResponse parses an HTTP response from a HideContactWithResponse call
 func ParseHideContactResponse(rsp *http.Response) (*HideContactResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -50338,6 +50777,91 @@ func ParseListContactEmailsToResponse(rsp *http.Response) (*ListContactEmailsToR
 				return nil, err
 			}
 			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseMergeContactsResponse parses an HTTP response from a MergeContactsWithResponse call
+func ParseMergeContactsResponse(rsp *http.Response) (*MergeContactsResponse, error) {
+	// A redirect is this operation's answer, not a document: its status stands alone.
+	if rsp.StatusCode/100 == 3 {
+		_ = rsp.Body.Close()
+		rsp.Body = http.NoBody
+		return &MergeContactsResponse{HTTPResponse: rsp}, nil
+	}
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MergeContactsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*MergeContactsResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest MergeContactsResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+			var dest BadRequestErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON400 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent

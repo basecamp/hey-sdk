@@ -3,17 +3,21 @@
 
 use std::fmt;
 
+use bytes::{Bytes, BytesMut};
 use serde::de::DeserializeOwned;
 
 use crate::error::Error;
+use crate::form_success::{FormSuccess, redirect_segments};
 use crate::generated::routes;
 use crate::generated::types::{
     ConflictErrorResponseContent, Contact, ContactDetail, ContactNote, ContactNotePayload,
     ContactNoteRequestContent, ContactPayload, ContactRequestContent, CreateContactRequestContent,
     UpdateContactClearanceRequestContent,
 };
+use crate::http::Method;
 use crate::operation::Operation;
 use crate::services::clearances::ClearanceStatus;
+use crate::services::write_info;
 use crate::types::SensitiveString;
 
 pub use crate::generated::services::contacts::*;
@@ -127,6 +131,46 @@ impl Contacts<'_> {
             status: status.as_str().to_string(),
         };
         self.update_clearance(contact_id, &body).await
+    }
+
+    /// Uploads a vCard (`.vcf`) file of contacts and answers the import's id. A blank
+    /// `filename` becomes `contacts.vcf`. HEY reads the file in the background: poll
+    /// [`Contacts::get_import`] for its progress.
+    ///
+    /// HEY answers an upload it took with a redirect to the import,
+    /// `/contacts/imports/{id}/edit`. It sends a file that isn't a vCard back to the upload
+    /// form, `/contacts/imports/new`: that, and any other redirect or success, is an
+    /// `api_error` with its status and request id.
+    pub async fn create_import(&self, filename: &str, vcard: &[u8]) -> Result<i64, Error> {
+        // The filename goes into a header line of the multipart body as written; a line break
+        // in it would end that line and start another part's headers.
+        if filename.contains(['\r', '\n']) {
+            return Err(Error::usage(
+                "a contact import filename cannot contain a line break",
+            ));
+        }
+        let (content_type, body) = contact_import_body(filename, vcard);
+        let mut operation = self.client().form(Method::POST, "/contacts/imports")?;
+        operation.info(write_info(
+            "Contacts",
+            "CreateContactImport",
+            "contact_import",
+            None,
+        ));
+        operation.multipart(content_type, body);
+        let response = self
+            .client()
+            .submit_form(
+                operation,
+                &FormSuccess::redirects_to(&["/contacts/imports/#/edit"]),
+            )
+            .await?;
+        // The success matched `/contacts/imports/#/edit`, so the id is the third segment.
+        Ok(
+            redirect_segments(response.header("location"), &response.url)
+                .and_then(|segments| segments.get(2).and_then(|id| id.parse().ok()))
+                .unwrap_or_default(),
+        )
     }
 
     /// Writes the private note kept on a contact, replacing whatever was there, and answers
@@ -297,6 +341,29 @@ fn conflict_message(payload: &ConflictErrorResponseContent) -> String {
     } else {
         "the contact conflicts with one that already exists".to_string()
     }
+}
+
+/// The multipart form HEY's import page sends: the vCard as `import[file]`.
+fn contact_import_body(filename: &str, vcard: &[u8]) -> (String, Bytes) {
+    let filename = if filename.is_empty() {
+        "contacts.vcf"
+    } else {
+        filename
+    };
+    let boundary = format!("{:032x}", rand::random::<u128>());
+    let mut body = BytesMut::from(
+        format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"import[file]\"; filename=\"{}\"\r\nContent-Type: text/vcard\r\n\r\n",
+            filename.replace('\\', "\\\\").replace('"', "\\\"")
+        )
+        .as_bytes(),
+    );
+    body.extend_from_slice(vcard);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    (
+        format!("multipart/form-data; boundary={boundary}"),
+        body.freeze(),
+    )
 }
 
 impl fmt::Display for ContactConflict {

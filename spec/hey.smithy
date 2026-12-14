@@ -320,6 +320,8 @@ service HEY {
         BundleContact
         UnbundleContact
         UpdateContactClearance
+        MergeContacts
+        GetContactImport
         GetClearances
         UpdateClearance
         BulkUpdateClearances
@@ -7316,6 +7318,95 @@ structure UpdateContactClearanceInput {
 structure UpdateContactClearanceRequestContent {
     @required
     status: String
+}
+
+/// Merge contacts into this one: each merged contact becomes an alias of it, and its email
+/// address and mail go with it. HEY merges up to three at a time and names the rest unmerged.
+/// A 422 merges nobody: none of the contacts can be merged into this one. HEY has no unmerge.
+@http(method: "POST", uri: "/contacts/{contactId}/merges.json", code: 200)
+@tags(["Contacts"])
+@heyNoRedirect
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(true)
+operation MergeContacts {
+    input: MergeContactsInput
+    output: MergeContactsOutput
+    errors: [BadRequestError, UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure MergeContactsInput {
+    @httpLabel
+    @required
+    contactId: Long
+
+    @httpPayload
+    @required
+    body: MergeContactsRequestContent
+}
+
+/// Wire format: {merging_contact_ids: [id, ...]}.
+structure MergeContactsRequestContent {
+    @required
+    merging_contact_ids: ContactIdList
+}
+
+structure MergeContactsOutput {
+    /// The contact the others were merged into.
+    @required
+    contact: Contact
+
+    @required
+    merged_contact_ids: ContactIdList
+
+    /// Contacts asked for and not merged: past HEY's three, or not mergeable.
+    @required
+    unmerged_contact_ids: ContactIdList
+}
+
+/// Get a contact import: how far HEY got reading its vCard file. status is "pending",
+/// "processing", "processed" or "failed"; processed_cards_count of cards_count are read.
+@readonly
+@http(method: "GET", uri: "/contacts/imports/{importId}")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+@heyResourceRoute(kind: "ContactImport")
+operation GetContactImport {
+    input: GetContactImportInput
+    output: GetContactImportOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetContactImportInput {
+    @httpLabel
+    @required
+    importId: Long
+}
+
+structure GetContactImportOutput {
+    @httpPayload
+    @required
+    contactImport: ContactImport
+}
+
+structure ContactImport {
+    @required
+    id: Long
+
+    @required
+    status: String
+
+    created_at: DateTime
+    updated_at: DateTime
+
+    @required
+    processed_cards_count: Integer
+
+    @required
+    cards_count: Integer
+
+    app_url: String
 }
 
 /// Get The Screener — the pending count, and the senders waiting when asked for them

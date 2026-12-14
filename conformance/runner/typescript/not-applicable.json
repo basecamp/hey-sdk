@@ -136,5 +136,17 @@
     "name": "Syncing a message's calendar file is HEY's redirect to the file, not followed",
     "operation": "SyncEntryIcalEvent",
     "reason": "Go, Rust, Kotlin and Swift hand-write a convenience that takes the sync's redirect to the calendar file as the sync. The TypeScript surface is generated only: its syncEntryIcalEvent surfaces the redirect as a HeyError whose httpStatus is the redirect's and whose location entryIcalEventAnswered reads."
+  },
+  {
+    "file": "contact-merges-imports.json",
+    "name": "CreateContactImport answered with the import it took is the import",
+    "operation": "CreateContactImport",
+    "reason": "Go, Rust, Kotlin and Swift hand-write a contact import convenience over multipart, which reads HEY's redirect to the import as the import and any other answer as an error. CreateContactImport is not a modeled operation, so the generated-only TypeScript surface has no call to run."
+  },
+  {
+    "file": "contact-merges-imports.json",
+    "name": "CreateContactImport sent back to the upload form imported nothing",
+    "operation": "CreateContactImport",
+    "reason": "Go, Rust, Kotlin and Swift hand-write a contact import convenience over multipart, which reads HEY's redirect to the import as the import and any other answer as an error. CreateContactImport is not a modeled operation, so the generated-only TypeScript surface has no call to run."
   }
 ]

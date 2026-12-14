@@ -1275,11 +1275,6 @@
     "reason": "phase-2: collections"
   },
   {
-    "method": "POST",
-    "path": "/contacts/{contact_id}/merges",
-    "reason": "phase-2: contact CRUD"
-  },
-  {
     "method": "PATCH",
     "path": "/contacts/{contact_id}/name",
     "reason": "phase-2: contact CRUD"
@@ -1342,15 +1337,10 @@
   {
     "method": "POST",
     "path": "/contacts/imports",
-    "reason": "phase-2: contact import"
+    "reason": "hand-written: ContactsService CreateImport, a multipart upload HEY answers by redirecting to the import"
   },
   {
     "method": "DELETE",
-    "path": "/contacts/imports/{id}",
-    "reason": "phase-2: contact import"
-  },
-  {
-    "method": "GET",
     "path": "/contacts/imports/{id}",
     "reason": "phase-2: contact import"
   },
