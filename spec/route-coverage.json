@@ -355,6 +355,11 @@
     "path": "/my/notification_bells/{notifiableSgid}"
   },
   {
+    "method": "GET",
+    "operationId": "DownloadMessageOriginal",
+    "path": "/messages/{messageId}/original"
+  },
+  {
     "method": "DELETE",
     "operationId": "EmptySpam",
     "path": "/topics/spam/all.json"

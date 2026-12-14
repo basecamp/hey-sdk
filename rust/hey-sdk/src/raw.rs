@@ -82,44 +82,7 @@ impl Client {
         path: &str,
         destination: &mut (impl AsyncWrite + Unpin),
     ) -> Result<(u64, HeaderMap), Error> {
-        let deadline = self.deadline();
-        let response = self.stream(self.blob(path)?, deadline).await?;
-        let headers = response.headers().clone();
-        let mut body = response.into_body();
-        // The hooks heard the operation end when the answer arrived; the operation's one
-        // deadline still holds over the bytes that follow it. Once the destination has taken
-        // a byte — even part of a piece it never finished taking — no failure is one to send
-        // again, the deadline's included: a second attempt would double them. A byte only
-        // handed to a write that has not yet taken it has not reached the destination.
-        let mut reached = false;
-        let written = self
-            .within_deadline(deadline, async {
-                let mut written = 0;
-                while let Some(chunk) = body.chunk().await? {
-                    let mut rest = &chunk[..];
-                    while !rest.is_empty() {
-                        let taken = destination.write(rest).await.map_err(Error::from_std)?;
-                        if taken == 0 {
-                            return Err(Error::from_std(std::io::Error::from(
-                                std::io::ErrorKind::WriteZero,
-                            )));
-                        }
-                        reached = true;
-                        rest = &rest[taken..];
-                    }
-                    written += chunk.len() as u64;
-                }
-                Ok(written)
-            })
-            .await
-            .map_err(|error| {
-                if reached {
-                    error.not_retryable()
-                } else {
-                    error
-                }
-            })?;
-        Ok((written, headers))
+        self.download(self.blob(path)?, destination).await
     }
 
     /// Posts a JSON body to a path the model does not cover.
@@ -256,6 +219,53 @@ impl Client {
         operation.accept("*/*").no_cache();
         operation.storage = true;
         Ok(operation)
+    }
+
+    /// Sends `operation` and writes its answer to `destination` as it arrives, as
+    /// [`Client::download_blob`] describes.
+    pub(crate) async fn download(
+        &self,
+        operation: Operation,
+        destination: &mut (impl AsyncWrite + Unpin),
+    ) -> Result<(u64, HeaderMap), Error> {
+        let deadline = self.deadline();
+        let response = self.stream(operation, deadline).await?;
+        let headers = response.headers().clone();
+        let mut body = response.into_body();
+        // The hooks heard the operation end when the answer arrived; the operation's one
+        // deadline still holds over the bytes that follow it. Once the destination has taken
+        // a byte — even part of a piece it never finished taking — no failure is one to send
+        // again, the deadline's included: a second attempt would double them. A byte only
+        // handed to a write that has not yet taken it has not reached the destination.
+        let mut reached = false;
+        let written = self
+            .within_deadline(deadline, async {
+                let mut written = 0;
+                while let Some(chunk) = body.chunk().await? {
+                    let mut rest = &chunk[..];
+                    while !rest.is_empty() {
+                        let taken = destination.write(rest).await.map_err(Error::from_std)?;
+                        if taken == 0 {
+                            return Err(Error::from_std(std::io::Error::from(
+                                std::io::ErrorKind::WriteZero,
+                            )));
+                        }
+                        reached = true;
+                        rest = &rest[taken..];
+                    }
+                    written += chunk.len() as u64;
+                }
+                Ok(written)
+            })
+            .await
+            .map_err(|error| {
+                if reached {
+                    error.not_retryable()
+                } else {
+                    error
+                }
+            })?;
+        Ok((written, headers))
     }
 
     async fn send_json(

@@ -33,8 +33,8 @@ data class TestCase(
 
     val runs: Int get() = maxOf(repeatOperation, 1)
 
-    /** Whether the case's operation reads a page HEY serves as HTML, which the SDK asks for as written. */
-    val asksForHtml: Boolean get() = Routes.ALL.any { it.id == operation && it.html }
+    /** Whether the case's operation reads a page HEY serves as HTML, or a file it downloads, which the SDK asks for as written. */
+    val asksAsWritten: Boolean get() = Routes.ALL.any { it.id == operation && (it.html || it.download != null) }
 
     /**
      * Whether the operation is a generated route. A hand-written convenience has none, and its

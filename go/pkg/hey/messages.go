@@ -52,6 +52,38 @@ func (s *MessagesService) Get(ctx context.Context, messageID int64) (result *gen
 	return resp.JSON200, nil
 }
 
+// DownloadOriginal writes a message's original email, its whole RFC 822 source, to
+// destination as it arrives, and returns how many bytes it wrote. A message that was never
+// emailed, such as a sign-up welcome, has no original and is a not-found error.
+//
+// It is bounded as Client.DownloadBlob is: wherever no bytes move, never as a whole. A
+// failure before any byte reaches destination is resent on the operation's policy; once
+// bytes have, nothing is resent and the error is not retryable.
+func (s *MessagesService) DownloadOriginal(ctx context.Context, messageID int64, destination io.Writer) (written int64, err error) {
+	if destination == nil {
+		return 0, ErrUsage("downloading a message's original needs a destination")
+	}
+	op := OperationInfo{
+		Service: "Messages", Operation: "DownloadMessageOriginal",
+		ResourceType: "message", IsMutation: false, ResourceID: messageID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		req, err := generated.NewDownloadMessageOriginalRequest(strings.TrimSuffix(s.client.cfg.BaseURL, "/")+"/", messageID)
+		if err != nil {
+			return err
+		}
+		ctx = contextWithAccept(ctx, "message/rfc822")
+		ctx = contextWithoutCache(ctx)
+		ctx = markProjectedRequest(ctx)
+		ctx = markStorageTransfer(ctx)
+		ctx, stream := contextWithStreamDestination(ctx, destination)
+		_, err = s.client.doRequestURLWithBudget(ctx, http.MethodGet, req.URL.String(), nil, s.client.operationBudget(op.Operation))
+		written = stream.written
+		return err
+	})
+	return written, err
+}
+
 // Delete trashes one message by its entry ID, as Get or Topics().GetEntries reports
 // it. Other active messages remain in the thread. The thread goes to the trash too
 // when the message is its only entry, or when the thread is active and this was its

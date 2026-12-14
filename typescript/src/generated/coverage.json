@@ -72,6 +72,7 @@
     "DeleteWorldPostPin",
     "DestroyDevice",
     "DisableNotificationBell",
+    "DownloadMessageOriginal",
     "EmptySpam",
     "EmptyTrash",
     "EnableNotificationBell",

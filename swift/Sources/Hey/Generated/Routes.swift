@@ -1487,6 +1487,28 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /messages/{messageId}/original`
+    public static let downloadMessageOriginal = Route(
+        id: "DownloadMessageOriginal",
+        service: "Messages",
+        method: .get,
+        path: "/messages/{messageId}/original",
+        pattern: "/messages/{messageId}/original",
+        resource: "Messages",
+        resourceType: "message",
+        params: [
+            RouteParam(name: "messageId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503]),
+        download: "message/rfc822"
+    )
+
     /// `DELETE /topics/spam/all.json`
     public static let emptySpam = Route(
         id: "EmptySpam",
@@ -4948,6 +4970,7 @@ public enum Routes {
         deleteWorldPostPin,
         destroyDevice,
         disableNotificationBell,
+        downloadMessageOriginal,
         emptySpam,
         emptyTrash,
         enableNotificationBell,

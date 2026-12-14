@@ -44,6 +44,10 @@ pub(crate) fn render_service(service: &Service) -> String {
     {
         out.push_str("use crate::pagination::Page;\n");
     }
+    if service.operations.iter().any(downloads) {
+        out.push_str("use crate::http::HeaderMap;\n");
+        out.push_str("use tokio::io::AsyncWrite;\n");
+    }
     out.push('\n');
 
     for operation in &service.operations {
@@ -112,6 +116,9 @@ fn render_method(out: &mut String, operation: &Operation) {
     if let Some(body) = &operation.body {
         arguments.push(format!("body: &{body}"));
     }
+    if downloads(operation) {
+        arguments.push("destination: &mut (impl AsyncWrite + Unpin)".to_string());
+    }
 
     out.push_str(&doc_comment(operation.description.as_deref(), "    "));
     writeln!(
@@ -173,12 +180,16 @@ fn render_method(out: &mut String, operation: &Operation) {
     if operation.body.is_some() {
         out.push_str("        operation.json(body)?;\n");
     }
-    writeln!(
-        out,
-        "        self.client.{}(operation).await",
-        send_method(operation)
-    )
-    .unwrap();
+    if downloads(operation) {
+        out.push_str("        self.client.download(operation, destination).await\n");
+    } else {
+        writeln!(
+            out,
+            "        self.client.{}(operation).await",
+            send_method(operation)
+        )
+        .unwrap();
+    }
     out.push_str("    }\n\n");
 }
 
@@ -207,6 +218,10 @@ fn resource_id(param: &PathParam) -> String {
     }
 }
 
+fn downloads(operation: &Operation) -> bool {
+    matches!(operation.response, Response::Download(..))
+}
+
 fn uses_types(operation: &Operation) -> bool {
     operation.body.is_some() || matches!(operation.response, Response::Json(_) | Response::Html(_))
 }
@@ -229,6 +244,7 @@ fn return_type(operation: &Operation) -> String {
         (Response::Json(name), true, _) => format!("Page<{name}>"),
         (Response::Json(name), _, false) => format!("Option<{name}>"),
         (Response::Json(name), _, true) | (Response::Html(name), _, _) => name.clone(),
+        (Response::Download(..), _, _) => "(u64, HeaderMap)".into(),
     }
 }
 
@@ -243,6 +259,7 @@ fn send_method(operation: &Operation) -> &'static str {
         (Response::Json(_), _, false) => "send_optional",
         (Response::Json(_), _, true) => "send",
         (Response::Html(_), _, _) => "send_text",
+        (Response::Download(..), _, _) => "download",
     }
 }
 

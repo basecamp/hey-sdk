@@ -228,6 +228,48 @@ public final class HeyClient: Sendable {
         try await execute(operation) { FormResponse.of($0) }
     }
 
+    /// Writes the file `operation` answers to `file` as it arrives, a piece at a time, and answers
+    /// how many bytes it wrote. The file appears only once it is whole: until then the bytes go to
+    /// a file of their own beside it, which a failure removes, leaving whatever was at `file` as
+    /// it was.
+    ///
+    /// It is bounded wherever no bytes move, never as a whole, as an attachment's storage hop is,
+    /// so a large file on a slow link still arrives. A failure before the first byte is resent on
+    /// the operation's policy; once the file has taken one, nothing is resent and the error is not
+    /// retryable.
+    public func download(_ operation: HeyOperation, to file: URL) async throws -> Int {
+        guard operation.method == .get else {
+            throw HeyError.usage(message: "a download is a GET, not a \(operation.method.rawValue)")
+        }
+        let partial = file.deletingLastPathComponent()
+            .appendingPathComponent(".\(file.lastPathComponent).\(UUID().uuidString).partial")
+        guard FileManager.default.createFile(atPath: partial.path, contents: nil) else {
+            throw HeyError.usage(message: "the download can't be written beside \(file.lastPathComponent)")
+        }
+        let handle = try FileHandle(forWritingTo: partial)
+        let sink = BodySink(handle)
+        var download = operation
+        download.bodySink = sink
+        download.storageHop = true
+        download.skipsCache = true
+        do {
+            let response = try await execute(download)
+            if sink.written == 0, !response.body.isEmpty {
+                try sink.write(response.body)
+            }
+            try handle.close()
+            if FileManager.default.fileExists(atPath: file.path) {
+                try FileManager.default.removeItem(at: file)
+            }
+            try FileManager.default.moveItem(at: partial, to: file)
+            return sink.written
+        } catch {
+            try? handle.close()
+            try? FileManager.default.removeItem(at: partial)
+            throw error
+        }
+    }
+
     private func decode<T: Decodable>(_ response: Response, _ type: T.Type, _ label: String) throws -> T {
         do {
             return try response.json(type)
@@ -416,7 +458,11 @@ public final class HeyClient: Sendable {
                     // Still a cancellation, but the transport's names the URL it was cut off from.
                     throw projectedTransportError(error, apiOrigin: shared.baseURL, requested: requestedURL(operation, url))
                 }
-                let failure = (error as? HeyError) ?? networkFailure(error, requested: requestedURL(operation, url))
+                // Once a download's file has taken a byte, a resend would write the file twice.
+                let reached = (operation.bodySink?.written ?? 0) > 0
+                let failure = reached
+                    ? networkFailure(error, requested: requestedURL(operation, url), retryable: false)
+                    : (error as? HeyError) ?? networkFailure(error, requested: requestedURL(operation, url))
                 hooks.onRequestEnd(info, result: RequestResult(statusCode: 0, duration: shared.clock() - started, error: failure))
                 if failure.isRetryable, attempt < attempts {
                     let wait = waitFor(delay)
@@ -673,6 +719,7 @@ public final class HeyClient: Sendable {
     private func prepare(_ operation: HeyOperation, _ url: URL, _ previous: (key: String, entry: CachedResponse)?) async throws -> Prepared {
         var request = HTTPRequest(method: operation.method.rawValue, url: url)
         request.storageHop = operation.storageHop
+        request.bodySink = operation.bodySink
         request.headers.set("User-Agent", shared.config.userAgent)
         request.headers.set("Accept", operation.accept)
         for (name, value) in operation.headers { request.headers.add(name, value) }
@@ -853,6 +900,7 @@ public final class HeyClient: Sendable {
         var request = HTTPRequest(method: keepBody ? outgoing.method : "GET", url: to)
         // A storage hop's redirect is still the storage service's transfer.
         request.storageHop = outgoing.storageHop
+        request.bodySink = outgoing.bodySink
         let sameOrigin = isSameOrigin(from, to)
         for (name, value) in outgoing.headers {
             // The validator was the resource asked for's; the one pointed to has its own.

@@ -7,6 +7,7 @@ import {
 import type { components } from "./generated/schema.js";
 import type {
   ApiResponse,
+  DownloadResponse,
   OperationName,
   OperationInput,
   OperationResponse,
@@ -123,6 +124,12 @@ type Metadata = {
   /** The operation refuses in RFC 6749's `{"error", "error_description"}` shape. */
   oauthErrors?: true;
   responseMediaType?: "text/html";
+  /**
+   * The media type of the file the operation answers — an email's source — when it answers
+   * one rather than a document. It is asked for as written, no `.json`, with that `Accept`,
+   * and written to a destination as it arrives.
+   */
+  download?: string;
 };
 type RawInput = {
   path?: Record<string, unknown>;
@@ -232,6 +239,75 @@ class Credentials {
     await this.refreshing;
   }
 }
+/**
+ * A timeout that runs only while nothing moves: each piece of a download starts it again, so
+ * a long file on a slow link is never cut off for being long.
+ */
+class StallTimer {
+  private readonly controller = new AbortController();
+  private timer: ReturnType<typeof setTimeout>;
+  constructor(private readonly ms: number) {
+    this.timer = this.start();
+  }
+  get signal(): AbortSignal {
+    return this.controller.signal;
+  }
+  touch(): void {
+    clearTimeout(this.timer);
+    this.timer = this.start();
+  }
+  stop(): void {
+    clearTimeout(this.timer);
+  }
+  private start(): ReturnType<typeof setTimeout> {
+    return setTimeout(
+      () =>
+        this.controller.abort(
+          new DOMException("The download went quiet", "TimeoutError"),
+        ),
+      this.ms,
+    );
+  }
+}
+/**
+ * Writes a download's body to `destination` as it arrives and closes it; answers the bytes
+ * written. A failure aborts `destination`, and is retryable only while no byte reached it.
+ */
+async function writeTo(
+  destination: WritableStream<Uint8Array>,
+  response: Response,
+  signal: AbortSignal,
+  stall: StallTimer,
+): Promise<number> {
+  const writer = destination.getWriter();
+  const reader = response.body?.getReader();
+  let written = 0;
+  try {
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      stall.touch();
+      await writer.write(value);
+      written += value.byteLength;
+      stall.touch();
+    }
+    await writer.close();
+    return written;
+  } catch (cause) {
+    reader?.cancel().catch(() => {});
+    writer.abort(cause).catch(() => {});
+    const reason = signal.aborted ? signal.reason : cause;
+    throw new HeyError(
+      "network",
+      "The download failed part way",
+      response.status,
+      written === 0,
+      response.headers.get("X-Request-Id") ?? "",
+      "",
+      { cause: reason },
+    );
+  }
+}
 class HttpTransport implements Transport {
   readonly base: URL;
   readonly fetch: typeof globalThis.fetch;
@@ -312,6 +388,7 @@ class HttpTransport implements Transport {
     if (
       options.format === "json" &&
       meta.responseMediaType !== "text/html" &&
+      !meta.download &&
       !path.endsWith(".json")
     )
       path += ".json";
@@ -336,11 +413,41 @@ class HttpTransport implements Transport {
       options,
     ) as Promise<OperationResponse<K>>;
   }
+  /**
+   * Writes the file `operation` answers to `destination` as it arrives, and closes it once the
+   * file is whole. Bounded wherever no bytes move, never as a whole: the client's timeout ends
+   * it only once HEY has sent nothing for that long, so a large file on a slow link still
+   * arrives. A failure before HEY answers is resent as any read's is; once the file has begun,
+   * nothing is resent, `destination` is aborted, and the error is retryable only while no byte
+   * has reached it.
+   */
+  async download<K extends OperationName>(
+    operation: K,
+    input: OperationInput<K>,
+    destination: WritableStream<Uint8Array>,
+    options: RequestOptions = {},
+  ): Promise<DownloadResponse> {
+    if (!(operationMetadata[operation] as Metadata).download)
+      throw new HeyError("usage", `${operation} answers no file to download`);
+    const answer = await this.request(
+      operation,
+      this.url(operation, input, options),
+      input,
+      options,
+      destination,
+    );
+    return {
+      written: answer.data as number,
+      status: answer.status,
+      headers: answer.headers,
+    };
+  }
   async request(
     operation: OperationName,
     url: URL,
     input: RawInput,
     options: RequestOptions,
+    destination?: WritableStream<Uint8Array>,
   ): Promise<ApiResponse<unknown>> {
     const meta: Metadata = operationMetadata[operation];
     url = sameOriginURL(url.href, this.base);
@@ -359,10 +466,26 @@ class HttpTransport implements Transport {
       body = value;
     }
     const encoded = body === undefined ? undefined : stringifyJSON(body);
+    const stall = destination ? new StallTimer(this.timeout) : undefined;
     const signal = AbortSignal.any([
-      AbortSignal.timeout(this.timeout),
+      stall?.signal ?? AbortSignal.timeout(this.timeout),
       ...(options.signal ? [options.signal] : []),
     ]);
+    try {
+      return await this.send(operation, meta, url, encoded, signal, destination, stall);
+    } finally {
+      stall?.stop();
+    }
+  }
+  private async send(
+    operation: OperationName,
+    meta: Metadata,
+    url: URL,
+    encoded: string | undefined,
+    signal: AbortSignal,
+    destination: WritableStream<Uint8Array> | undefined,
+    stall: StallTimer | undefined,
+  ): Promise<ApiResponse<unknown>> {
     let refreshed = false;
     const retries = Math.min(
       this.options.maxRetries ?? 3,
@@ -376,7 +499,7 @@ class HttpTransport implements Transport {
       if (token && !token.value)
         throw new HeyError("auth_required", "A HEY access token is required");
       const headers = new Headers({
-        Accept: meta.responseMediaType ?? "application/json",
+        Accept: meta.download ?? meta.responseMediaType ?? "application/json",
         "User-Agent": this.options.userAgent ?? USER_AGENT,
       });
       if (token) {
@@ -394,7 +517,8 @@ class HttpTransport implements Transport {
       if (encoded !== undefined)
         headers.set("Content-Type", "application/json");
       const cacheKey = `${token ? createHash("sha256").update(token.value).digest("hex") : "unsigned"} ${url.href}`;
-      const cacheable = this.options.cache && meta.method === "GET";
+      const cacheable =
+        this.options.cache && meta.method === "GET" && !destination;
       const cached = cacheable ? this.cache.get(cacheKey) : undefined;
       if (cached) headers.set("If-None-Match", cached.headers.get("ETag")!);
       let response: Response;
@@ -449,6 +573,12 @@ class HttpTransport implements Transport {
           };
         throw responseError(response, undefined, false, String(url));
       }
+      if (destination && response.status >= 200 && response.status < 300)
+        return {
+          data: await writeTo(destination, response, signal, stall!),
+          status: response.status,
+          headers: response.headers,
+        };
       let text: string;
       try {
         text = await readBounded(response, this.maxBytes, signal);

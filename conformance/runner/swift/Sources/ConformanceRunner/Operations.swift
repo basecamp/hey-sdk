@@ -164,6 +164,11 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "DeleteMessage":
         try await client.messages.delete(messageId: path.int("messageId"))
         return .unit
+    case "DownloadMessageOriginal":
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("conformance-original-\(UUID().uuidString).eml")
+        defer { try? FileManager.default.removeItem(at: file) }
+        _ = try await client.messages.downloadOriginal(messageId: path.int("messageId"), to: file)
+        return .unit
     case "GetMessageEdit": return try asJSON(try await client.messages.getEdit(messageId: path.int("messageId")))
     case "CreateDirectUpload":
         return try asJSON(
@@ -710,7 +715,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     let body = testCase.requestBody
     switch testCase.operation {
     // Generated operations, sent through the client a HEY-layer case configures.
-    case "DeleteMessage", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow", "CreateSnippet",
+    case "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow", "CreateSnippet",
         "CreateTopicCollecting", "CreateClip", "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip":
         return try await executeOperation(client, testCase)
     // The restore convenience answers the thread; Go's answers nothing, so the cases read only

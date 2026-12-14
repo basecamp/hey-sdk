@@ -627,6 +627,20 @@
       "operation": "DeleteMessage"
     }
   ],
+  "message-original.json": [
+    {
+      "name": "DownloadMessageOriginal asks for the email source at its own path, as written",
+      "operation": "DownloadMessageOriginal"
+    },
+    {
+      "name": "DownloadMessageOriginal of a message never emailed is not found",
+      "operation": "DownloadMessageOriginal"
+    },
+    {
+      "name": "DownloadMessageOriginal is resent after a 503 that sent nothing",
+      "operation": "DownloadMessageOriginal"
+    }
+  ],
   "native-app.json": [
     {
       "name": "GetAccountFamily reads the family plan",

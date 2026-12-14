@@ -6,6 +6,8 @@ use crate::client::Client;
 use crate::error::Error;
 use crate::generated::routes;
 use crate::generated::types::*;
+use crate::http::HeaderMap;
+use tokio::io::AsyncWrite;
 
 pub struct Messages<'a> {
     client: &'a Client,
@@ -82,6 +84,22 @@ impl<'a> Messages<'a> {
             .operation(&routes::DELETE_MESSAGE, &[&message_id]);
         operation.resource_id(message_id);
         self.client.send_unit(operation).await
+    }
+
+    /// A message as it was emailed: its whole RFC 822 source, headers and every MIME part, as
+    /// the web app's "View original" downloads it. A message that was never emailed, such as a
+    /// sign-up welcome, has no original and is a 404. Each SDK writes the source to a destination
+    /// as it arrives rather than holding it.
+    pub async fn download_original(
+        &self,
+        message_id: i64,
+        destination: &mut (impl AsyncWrite + Unpin),
+    ) -> Result<(u64, HeaderMap), Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::DOWNLOAD_MESSAGE_ORIGINAL, &[&message_id]);
+        operation.resource_id(message_id);
+        self.client.download(operation, destination).await
     }
 
     /// Get a message

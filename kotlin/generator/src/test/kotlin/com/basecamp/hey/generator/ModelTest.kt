@@ -223,6 +223,26 @@ class ModelTest {
     }
 
     @Test
+    fun anEmailSourceIsDownloadedToAFileFromThePathAsWritten() {
+        val paths = boxPaths.replace("text/html", "message/rfc822")
+        val built = model(paths, boxSchemas)
+        val service = built.services.first { it.name == "workflows" }
+        val source = renderService(service, built)
+        assertContains(source, "import kotlinx.io.files.Path\n")
+        assertContains(source, "to: Path, progress: (received: Long) -> Unit = {}): Long {")
+        assertContains(source, "        return client.download(operation, to, progress)\n")
+        assertContains(renderRoutes(built), "        download = \"message/rfc822\",\n")
+    }
+
+    @Test
+    fun aDownloadWhoseSchemaIsNotAStringIsRefused() {
+        val paths = boxPaths.replace("text/html", "message/rfc822")
+        val schemas = boxSchemas.replace(""""StagePage": {"type":"string"}""", """"StagePage": {"type":"object","properties":{}}""")
+        val error = assertFailsWith<GeneratorException> { model(paths, schemas) }
+        assertContains(error.message!!, "GetWorkflowStage answers message/rfc822 as StagePage, which is not a string schema")
+    }
+
+    @Test
     fun anUnknownRepresentationIsRefused() {
         val paths = boxPaths.replace("text/html", "image/png")
         val error = assertFailsWith<GeneratorException> { model(paths, boxSchemas) }

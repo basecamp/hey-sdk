@@ -40,6 +40,9 @@ export interface Behavior {
 }
 const banner =
   "// Generated from openapi.json and behavior-model.json. Do not edit.\n";
+/** The files an operation can answer that are written to a destination as they arrive. */
+const DOWNLOADS = ["message/rfc822"];
+
 export function generateOperations(spec: Spec, behavior: Behavior) {
   const metadata: Record<string, unknown> = {};
   const methods: string[] = [];
@@ -73,12 +76,19 @@ export function generateOperations(spec: Spec, behavior: Behavior) {
       if (
         responseMedia.some(
           (mediaType) =>
-            mediaType !== "application/json" && mediaType !== "text/html",
+            mediaType !== "application/json" &&
+            mediaType !== "text/html" &&
+            !DOWNLOADS.includes(mediaType),
         )
       )
         throw new Error(`Unsupported response media for ${id}: ${responseMedia}`);
       if (responseMedia.includes("text/html") && responseMedia.length !== 1)
         throw new Error(`Ambiguous HTML response media for ${id}: ${responseMedia}`);
+      const download = responseMedia.find((mediaType) =>
+        DOWNLOADS.includes(mediaType),
+      );
+      if (download && responseMedia.length !== 1)
+        throw new Error(`Ambiguous download response media for ${id}: ${responseMedia}`);
       metadata[id] = {
         method: method.toUpperCase(),
         path,
@@ -119,6 +129,7 @@ export function generateOperations(spec: Spec, behavior: Behavior) {
         responseMediaType: responseMedia.includes("text/html")
           ? "text/html"
           : undefined,
+        download,
         actingSender: !!properties?.acting_sender_id,
         actingUser: !!properties?.acting_user_id,
       };
@@ -129,9 +140,14 @@ export function generateOperations(spec: Spec, behavior: Behavior) {
         .split("\n")
         .map((line) => line.trimEnd())
         .join("\n   * ");
-      methods.push(
-        `  /** ${description} */\n  ${name}(input: OperationInput<${JSON.stringify(id)}>${required ? "" : " = {}"}, options?: RequestOptions): Promise<OperationResponse<${JSON.stringify(id)}>> {\n    return this.transport.execute(${JSON.stringify(id)}, input, options);\n  }`,
-      );
+      if (download)
+        methods.push(
+          `  /** ${description} */\n  ${name}(input: OperationInput<${JSON.stringify(id)}>, destination: WritableStream<Uint8Array>, options?: RequestOptions): Promise<DownloadResponse> {\n    return this.transport.download(${JSON.stringify(id)}, input, destination, options);\n  }`,
+        );
+      else
+        methods.push(
+          `  /** ${description} */\n  ${name}(input: OperationInput<${JSON.stringify(id)}>${required ? "" : " = {}"}, options?: RequestOptions): Promise<OperationResponse<${JSON.stringify(id)}>> {\n    return this.transport.execute(${JSON.stringify(id)}, input, options);\n  }`,
+        );
     }
   }
   const ids = Object.keys(metadata).sort();
@@ -180,7 +196,7 @@ export function generateOperations(spec: Spec, behavior: Behavior) {
     }
   }
   return {
-    "operations.ts": `${banner}import type { OperationInput, OperationResponse, RequestOptions, Transport } from '../protocol.js';\n\nexport const operationMetadata = ${JSON.stringify(metadata, null, 2)} as const;\nexport type OperationName = keyof typeof operationMetadata;\n\nexport class GeneratedOperations {\n  constructor(protected transport: Transport) {}\n${methods.join("\n\n")}\n}\n`,
+    "operations.ts": `${banner}import type { DownloadResponse, OperationInput, OperationResponse, RequestOptions, Transport } from '../protocol.js';\n\nexport const operationMetadata = ${JSON.stringify(metadata, null, 2)} as const;\nexport type OperationName = keyof typeof operationMetadata;\n\nexport class GeneratedOperations {\n  constructor(protected transport: Transport) {}\n${methods.join("\n\n")}\n}\n`,
     "guards.ts": `${banner}import type { components } from './schema.js';\n${guards.join("\n\n")}\n`,
     "coverage.json":
       JSON.stringify({ generated: true, operations: ids }, null, 2) + "\n",

@@ -2939,6 +2939,9 @@ pub struct Domain {
     pub avatar_url: Option<String>,
 }
 
+/// An email's RFC 822 source.
+pub type DownloadMessageOriginalOutputPayload = String;
+
 /// DraftMessage — a draft entry
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]

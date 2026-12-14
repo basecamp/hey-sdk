@@ -1499,6 +1499,28 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /messages/{messageId}/original` */
+    val DOWNLOAD_MESSAGE_ORIGINAL: Route = Route(
+        id = "DownloadMessageOriginal",
+        service = "Messages",
+        method = Method.GET,
+        path = "/messages/{messageId}/original",
+        pattern = "/messages/{messageId}/original",
+        resource = "Messages",
+        resourceType = "message",
+        params = listOf(
+            RouteParam("messageId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+        download = "message/rfc822",
+    )
+
     /** `DELETE /topics/spam/all.json` */
     val EMPTY_SPAM: Route = Route(
         id = "EmptySpam",
@@ -4960,6 +4982,7 @@ object Routes {
         DELETE_WORLD_POST_PIN,
         DESTROY_DEVICE,
         DISABLE_NOTIFICATION_BELL,
+        DOWNLOAD_MESSAGE_ORIGINAL,
         EMPTY_SPAM,
         EMPTY_TRASH,
         ENABLE_NOTIFICATION_BELL,

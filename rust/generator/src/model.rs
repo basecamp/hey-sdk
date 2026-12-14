@@ -169,6 +169,9 @@ pub(crate) enum Response {
     Json(String),
     /// A page HEY serves as HTML, with the name of the `String` alias the schema became.
     Html(String),
+    /// A file HEY serves in another representation — an email's source — written to a
+    /// destination as it arrives: its media type, and the `String` alias the schema became.
+    Download(String, String),
 }
 
 impl Response {
@@ -177,6 +180,7 @@ impl Response {
             Response::Empty => "no body".to_string(),
             Response::Json(name) => format!("{name} as JSON"),
             Response::Html(name) => format!("{name} as HTML"),
+            Response::Download(media_type, name) => format!("{name} as {media_type}"),
         }
     }
 }
@@ -226,13 +230,20 @@ impl Model {
 /// parser for.
 fn check_html_responses(schemas: &[Schema], services: &[Service]) -> Result<(), String> {
     for operation in services.iter().flat_map(|service| &service.operations) {
-        if let Response::Html(name) = &operation.response
-            && !resolves_to_string(schemas, name)
-        {
-            return Err(format!(
-                "{} answers text/html as {name}, which is not a string schema; an HTML page is handed back as a String",
-                operation.id
-            ));
+        match &operation.response {
+            Response::Html(name) if !resolves_to_string(schemas, name) => {
+                return Err(format!(
+                    "{} answers text/html as {name}, which is not a string schema; an HTML page is handed back as a String",
+                    operation.id
+                ));
+            }
+            Response::Download(media_type, name) if !resolves_to_string(schemas, name) => {
+                return Err(format!(
+                    "{} answers {media_type} as {name}, which is not a string schema; a file is written to a destination as bytes",
+                    operation.id
+                ));
+            }
+            _ => {}
         }
     }
     Ok(())
@@ -627,11 +638,15 @@ fn body_of(operation: &Value, naming: &Naming) -> Result<Option<String>, String>
         .transpose()
 }
 
-/// The representations the generator can emit a method for. Anything else fails generation:
-/// a route the model describes and the crate cannot call is worse than no crate at all,
-/// and a method that silently returned `()` for a page HEY serves is how the gate went red
-/// after the first `text/html` route arrived.
+/// The documents the generator can emit a method for. A file in any other representation —
+/// an email's source — is a download, written to a destination as it arrives; anything
+/// else a 2xx could be fails generation: a route the model describes and the crate cannot
+/// call is worse than no crate at all, and a method that silently returned `()` for a page
+/// HEY serves is how the gate went red after the first `text/html` route arrived.
 const REPRESENTATIONS: &[&str] = &["application/json", "text/html"];
+
+/// The files the generator emits a download for.
+const DOWNLOADS: &[&str] = &["message/rfc822"];
 
 fn response_of(operation: &Value, naming: &Naming) -> Result<Response, String> {
     let id = operation["operationId"].as_str().unwrap_or("operation");
@@ -689,10 +704,11 @@ fn representation_of(
             ));
         }
     };
-    if !REPRESENTATIONS.contains(&media_type) {
+    if !REPRESENTATIONS.contains(&media_type) && !DOWNLOADS.contains(&media_type) {
         return Err(format!(
-            "{id} answers {status} as {media_type}, which the generator has no representation for; it emits {}",
-            REPRESENTATIONS.join(" and ")
+            "{id} answers {status} as {media_type}, which the generator has no representation for; it emits {} and downloads {}",
+            REPRESENTATIONS.join(" and "),
+            DOWNLOADS.join(" and ")
         ));
     }
     let reference = body["schema"]["$ref"].as_str().ok_or(format!(
@@ -700,8 +716,9 @@ fn representation_of(
     ))?;
     let name = naming.type_for(&reference_name(reference)?);
     Ok(match media_type {
+        "application/json" => Response::Json(name),
         "text/html" => Response::Html(name),
-        _ => Response::Json(name),
+        _ => Response::Download(media_type.to_string(), name),
     })
 }
 
@@ -802,7 +819,9 @@ fn check_references(schemas: &[Schema], services: &[Service]) -> Result<(), Stri
             operation.body.as_deref(),
             match &operation.response {
                 Response::Empty => None,
-                Response::Json(name) | Response::Html(name) => Some(name.as_str()),
+                Response::Json(name) | Response::Html(name) | Response::Download(_, name) => {
+                    Some(name.as_str())
+                }
             },
         ];
         for name in mentioned.into_iter().flatten() {

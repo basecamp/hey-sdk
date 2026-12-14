@@ -313,6 +313,7 @@ fun renderRoutes(model: Model): String = buildString {
         if (operation.lenientSuccess) appendLine("        lenientSuccess = true,")
         if (operation.unsigned) appendLine("        unsigned = true,")
         if (operation.noRedirect) appendLine("        noRedirect = true,")
+        (operation.response as? Response.Download)?.let { appendLine("        download = ${literal(it.mediaType)},") }
         appendLine("    )")
         appendLine()
     }
@@ -341,6 +342,7 @@ fun renderService(service: Service, model: Model): String = buildString {
         imports += "com.basecamp.hey.Page"
     }
     if (service.operations.any { it.body != null }) imports += "com.basecamp.hey.json"
+    if (service.operations.any { it.response is Response.Download }) imports += "kotlinx.io.files.Path"
     for (operation in service.operations) {
         operation.body?.let { imports += "com.basecamp.hey.generated.models.$it" }
         (operation.response as? Response.Json)?.let { imports += "com.basecamp.hey.generated.models.${it.name}" }
@@ -392,6 +394,11 @@ private fun renderMethod(out: StringBuilder, operation: Operation) {
     if (hasOptions) {
         arguments += "options: ${operation.id}Options? = null"
     }
+    val downloads = operation.response is Response.Download
+    if (downloads) {
+        arguments += "to: Path"
+        arguments += "progress: (received: Long) -> Unit = {}"
+    }
 
     out.append(kdoc(methodDoc(operation), "    "))
     out.appendLine("    suspend fun ${operation.methodName}(${arguments.joinToString(", ")}): ${returnType(operation)} {")
@@ -411,7 +418,11 @@ private fun renderMethod(out: StringBuilder, operation: Operation) {
     if (operation.body != null) {
         out.appendLine("        operation.json(body)")
     }
-    out.appendLine("        return client.${sendMethod(operation)}(operation)")
+    if (downloads) {
+        out.appendLine("        return client.download(operation, to, progress)")
+    } else {
+        out.appendLine("        return client.${sendMethod(operation)}(operation)")
+    }
     out.appendLine("    }")
 }
 
@@ -432,6 +443,12 @@ private fun methodDoc(operation: Operation): String = buildString {
     if (operation.queryParams.any { !it.required }) {
         if (isNotEmpty()) append("\n")
         append("@param options Optional query parameters")
+    }
+    if (operation.response is Response.Download) {
+        if (isNotEmpty()) append("\n")
+        append("@param to The file the download is written to\n")
+        append("@param progress Hears the bytes written as they go in\n")
+        append("@return The bytes written")
     }
 }
 
@@ -461,6 +478,7 @@ private fun returnType(operation: Operation): String {
     return when {
         response is Response.Empty -> "Unit"
         response is Response.Html -> "String"
+        response is Response.Download -> "Long"
         response is Response.Json && paginated(operation) -> "Page<${response.name}>"
         response is Response.Json && operation.emptyOn.isNotEmpty() -> "${response.name}?"
         response is Response.Json -> response.name

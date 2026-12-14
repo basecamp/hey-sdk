@@ -81,6 +81,7 @@ public final class URLSessionTransport: Transport, @unchecked Sendable {
 
         let task = session.dataTask(with: urlRequest)
         let state = TaskState(bodyLimit: bodyLimit)
+        state.sink = request.bodySink
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<HTTPResponse, Error>) in
                 state.continuation = continuation
@@ -111,6 +112,10 @@ public final class URLSessionTransport: Transport, @unchecked Sendable {
         var limit: Int?
         var readBody = true
         var body = Data()
+        /// Where a success's body goes instead of `body`, and what writing it there threw.
+        var sink: BodySink?
+        var streaming = false
+        var sinkFailure: (any Error)?
         var exceeded = false
         /// Guarded by the delegate's lock: the deadline fires on a queue of its own.
         var timedOut = false
@@ -262,7 +267,8 @@ public final class URLSessionTransport: Transport, @unchecked Sendable {
                 }
                 state.headers = headers
                 state.limit = state.bodyLimit(http.statusCode, headers)
-                state.readBody = state.limit != nil
+                state.streaming = state.sink != nil && (200...299).contains(http.statusCode)
+                state.readBody = state.limit != nil || state.streaming
                 if !state.readBody {
                     // A body the client will not look at is let go rather than read.
                     completionHandler(.cancel)
@@ -274,6 +280,16 @@ public final class URLSessionTransport: Transport, @unchecked Sendable {
 
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
             progress(dataTask, nil)
+            if let state = state(for: dataTask), state.streaming, let sink = state.sink {
+                guard state.sinkFailure == nil else { return }
+                do {
+                    try sink.write(data)
+                } catch {
+                    state.sinkFailure = error
+                    dataTask.cancel()
+                }
+                return
+            }
             guard let state = state(for: dataTask), state.readBody, !state.exceeded, let limit = state.limit else { return }
             let room = limit + 1 - state.body.count
             if data.count >= room {
@@ -291,6 +307,13 @@ public final class URLSessionTransport: Transport, @unchecked Sendable {
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
             guard let (state, timedOut, stalled) = finish(task), let continuation = state.continuation else { return }
             state.continuation = nil
+            if let failure = state.sinkFailure {
+                // The file could not take the body: that is the failure, not the cancellation it
+                // caused.
+                continuation.resume(returning: HTTPResponse(
+                    status: state.status, headers: state.headers, body: Data(), interruption: failure))
+                return
+            }
             if let stalled, !state.exceeded {
                 // Read before the error, which is the cancellation the watchdog caused: the hop
                 // stalled, and the caller cancelled nothing. Once the status is in it stands, as a

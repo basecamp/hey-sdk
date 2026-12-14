@@ -289,6 +289,28 @@ final class ModelTests: XCTestCase {
         }
     }
 
+    func testAnEmailSourceIsDownloadedToAFileFromThePathAsWritten() throws {
+        let paths = boxPaths.replacingOccurrences(of: "text/html", with: "message/rfc822")
+        let built = try model(paths, boxSchemas)
+        let stage = try XCTUnwrap(built.services.first { $0.name == "workflows" }?.operations.first)
+        XCTAssertEqual(stage.response, .download("message/rfc822", "StagePage"))
+        let files = Dictionary(uniqueKeysWithValues: render(built))
+        let workflows = try XCTUnwrap(files["Services/WorkflowsService.swift"])
+        XCTAssertTrue(workflows.contains("import Foundation\n"), workflows)
+        XCTAssertTrue(workflows.contains("public func getStage(workflowId: Int, stageId: Int32, to file: URL) async throws -> Int {"), workflows)
+        XCTAssertTrue(workflows.contains("return try await client.download(operation, to: file)"), workflows)
+        let routes = try XCTUnwrap(files["Routes.swift"])
+        XCTAssertTrue(routes.contains("download: \"message/rfc822\""), routes)
+    }
+
+    func testADownloadThatIsNotAStringIsRefused() {
+        let paths = boxPaths.replacingOccurrences(of: "text/html", with: "message/rfc822")
+        let schemas = boxSchemas.replacingOccurrences(of: #""StagePage": {"type":"string"}"#, with: #""StagePage": {"type":"object","properties":{}}"#)
+        XCTAssertThrowsError(try model(paths, schemas)) { error in
+            XCTAssertTrue("\(error)".contains("GetWorkflowStage answers message/rfc822 as StagePage, which is not a string schema"), "\(error)")
+        }
+    }
+
     func testAnUnknownRepresentationIsRefused() {
         let paths = boxPaths.replacingOccurrences(of: "text/html", with: "image/png")
         XCTAssertThrowsError(try model(paths, boxSchemas)) { error in
