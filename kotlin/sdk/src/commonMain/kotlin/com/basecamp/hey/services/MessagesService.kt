@@ -73,6 +73,16 @@ data class DraftContent(
      * asks nothing.
      */
     val bubbleUpOn: String? = null,
+    /**
+     * Once [MessagesService.sendDraft] delivers a reply drafted in a thread, move the sender's own
+     * posting of it to the Imbox: HEY's "Send & Mark Done". Saving a draft ignores it.
+     */
+    val markDone: Boolean = false,
+    /**
+     * Once [MessagesService.sendDraft] delivers a reply drafted in a thread, cancel the bubble up
+     * on the sender's own posting of it: HEY's "Send & Pop". Saving a draft ignores it.
+     */
+    val pop: Boolean = false,
 )
 
 /** Messages service with delivery and draft conveniences on top of the generated surface (`create`, `update`, `get`, `getEdit`). */
@@ -189,7 +199,10 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
         val body = CreateMessageRequestContent(
             actingSenderId = draft.actingSenderId ?: client.defaultSenderId(),
             message = MessagePayload(subject = draft.subject, content = draft.content),
-            entry = deliveredEntry(draft.to, draft.cc, draft.bcc).scheduleBubbleUp(draft.bubbleUpOn),
+            entry = deliveredEntry(draft.to, draft.cc, draft.bcc).scheduleBubbleUp(draft.bubbleUpOn).copy(
+                markDone = "true".takeIf { draft.markDone },
+                pop = "true".takeIf { draft.pop },
+            ),
         )
         val operation = client.operation(Routes.UPDATE_MESSAGE, listOf(entryId))
         operation.resourceId(entryId)

@@ -1558,6 +1558,25 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `DELETE /contacts/denied.json` */
+    val ERASE_SCREENED_OUT: Route = Route(
+        id = "EraseScreenedOut",
+        service = "Contacts",
+        method = Method.DELETE,
+        path = "/contacts/denied.json",
+        pattern = "/contacts/denied",
+        resource = "Contacts",
+        resourceType = "contact",
+        params = emptyList(),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `POST /postings/filings.json` */
     val FILE_POSTINGS: Route = Route(
         id = "FilePostings",
@@ -2392,6 +2411,25 @@ object Routes {
         html = false,
         emptyOn = listOf(404),
         pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /contacts/denied.json` */
+    val GET_SCREENED_OUT_TOPICS: Route = Route(
+        id = "GetScreenedOutTopics",
+        service = "Contacts",
+        method = Method.GET,
+        path = "/contacts/denied.json",
+        pattern = "/contacts/denied",
+        resource = "Contacts",
+        resourceType = "contact",
+        params = emptyList(),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.LINK,
         pageParameter = null,
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
@@ -4925,6 +4963,7 @@ object Routes {
         EMPTY_SPAM,
         EMPTY_TRASH,
         ENABLE_NOTIFICATION_BELL,
+        ERASE_SCREENED_OUT,
         FILE_POSTINGS,
         GET_ACCOUNT_BILLING,
         GET_ACCOUNT_EXPORT_DOWNLOAD,
@@ -4966,6 +5005,7 @@ object Routes {
         GET_MY_CLEARANCES,
         GET_NAVIGATION,
         GET_ONGOING_TIME_TRACK,
+        GET_SCREENED_OUT_TOPICS,
         GET_SENT_TOPICS,
         GET_SPAM_TOPICS,
         GET_STOREFRONT_LOCATION,

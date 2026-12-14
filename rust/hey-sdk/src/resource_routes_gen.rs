@@ -56,6 +56,8 @@ pub enum ResourceKind {
     Laterbox,
     /// The kind `GetMessage` reads.
     Message,
+    /// The kind `GetScreenedOutTopics` reads.
+    ScreenedOutTopics,
     /// The kind `GetSentTopics` reads.
     SentTopics,
     /// The kind `GetSpamTopics` reads.
@@ -106,6 +108,7 @@ impl ResourceKind {
             Self::JournalEntry => "JournalEntry",
             Self::Laterbox => "Laterbox",
             Self::Message => "Message",
+            Self::ScreenedOutTopics => "ScreenedOutTopics",
             Self::SentTopics => "SentTopics",
             Self::SpamTopics => "SpamTopics",
             Self::Topic => "Topic",
@@ -281,6 +284,12 @@ pub(crate) static RESOURCE_ROUTES: &[ResourceRoute] = &[
         operation: "GetMessage",
         labels: &[ResourceLabel { name: "messageId", date: false }],
         paths: &["/messages/{messageId}"],
+    },
+    ResourceRoute {
+        kind: ResourceKind::ScreenedOutTopics,
+        operation: "GetScreenedOutTopics",
+        labels: &[],
+        paths: &["/contacts/denied"],
     },
     ResourceRoute {
         kind: ResourceKind::SentTopics,

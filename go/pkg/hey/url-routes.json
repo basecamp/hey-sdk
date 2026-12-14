@@ -758,6 +758,15 @@
       "params": {}
     },
     {
+      "pattern": "/contacts/denied",
+      "resource": "Contacts",
+      "operations": {
+        "DELETE": "EraseScreenedOut",
+        "GET": "GetScreenedOutTopics"
+      },
+      "params": {}
+    },
+    {
       "pattern": "/contacts/{contactId}",
       "resource": "Contacts",
       "operations": {

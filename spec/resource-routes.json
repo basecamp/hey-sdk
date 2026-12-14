@@ -283,6 +283,14 @@
       ]
     },
     {
+      "kind": "ScreenedOutTopics",
+      "operation": "GetScreenedOutTopics",
+      "labels": [],
+      "paths": [
+        "/contacts/denied"
+      ]
+    },
+    {
       "kind": "SentTopics",
       "operation": "GetSentTopics",
       "labels": [],

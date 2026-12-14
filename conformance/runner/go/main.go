@@ -1255,6 +1255,8 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.GetSentTopics(ctx, nil)
 	case "GetSpamTopics":
 		return client.GetSpamTopics(ctx, nil)
+	case "GetScreenedOutTopics":
+		return client.GetScreenedOutTopics(ctx, nil)
 	case "GetTrashTopics":
 		return client.GetTrashTopics(ctx, nil)
 	case "GetEverythingTopics":
@@ -1626,6 +1628,8 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.DeleteSpamTopic(ctx, getInt64Param(tc.PathParams, "topicId"))
 	case "EmptySpam":
 		return client.EmptySpam(ctx)
+	case "EraseScreenedOut":
+		return client.EraseScreenedOut(ctx)
 	case "JoinSpamCorps":
 		return client.JoinSpamCorps(ctx)
 	case "GetAccountBilling":
@@ -2140,6 +2144,10 @@ func draftContentParam(requestBody map[string]interface{}) hey.DraftContent {
 		To:             getStringSliceParam(requestBody, "to"),
 		CC:             getStringSliceParam(requestBody, "cc"),
 		BCC:            getStringSliceParam(requestBody, "bcc"),
+		Triage: hey.ReplyTriage{
+			MarkDone: getBoolParam(requestBody, "mark_done"),
+			Pop:      getBoolParam(requestBody, "pop"),
+		},
 	}
 }
 

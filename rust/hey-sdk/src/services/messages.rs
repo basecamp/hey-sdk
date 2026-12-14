@@ -65,6 +65,12 @@ pub struct DraftContent {
     pub acting_sender_id: Option<i64>,
     /// When HEY delivers the draft on its own. `None` is a draft that waits to be sent.
     pub schedule: Option<DeliverySchedule>,
+    /// Once [`Messages::send_draft`] delivers a reply drafted in a thread, move the sender's
+    /// own posting of it to the Imbox: HEY's "Send & Mark Done". Saving a draft ignores it.
+    pub mark_done: bool,
+    /// Once [`Messages::send_draft`] delivers a reply drafted in a thread, cancel the bubble
+    /// up on the sender's own posting of it: HEY's "Send & Pop". Saving a draft ignores it.
+    pub pop: bool,
     /// Bubble the thread up on this day unless someone replies by then: YYYY-MM-DD,
     /// "today" or "tomorrow". HEY's "Send & Bubble Up if no reply"; only sending the draft
     /// sends it, and `None` asks nothing.
@@ -238,10 +244,14 @@ impl Messages<'_> {
                 subject: draft.subject.clone(),
                 content: draft.content.clone(),
             },
-            entry: Some(schedule_bubble_up(
-                delivered_entry(&draft.to, &draft.cc, &draft.bcc),
-                draft.bubble_up_on.as_deref(),
-            )),
+            entry: Some(MessageEntryPayload {
+                mark_done: draft.mark_done.then(|| "true".to_string()),
+                pop: draft.pop.then(|| "true".to_string()),
+                ..schedule_bubble_up(
+                    delivered_entry(&draft.to, &draft.cc, &draft.bcc),
+                    draft.bubble_up_on.as_deref(),
+                )
+            }),
         };
         let mut operation = self
             .client()

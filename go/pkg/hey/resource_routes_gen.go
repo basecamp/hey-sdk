@@ -80,6 +80,9 @@ const (
 	// ResourceKindMessage is the kind GetMessage reads.
 	ResourceKindMessage ResourceKind = "Message"
 
+	// ResourceKindScreenedOutTopics is the kind GetScreenedOutTopics reads.
+	ResourceKindScreenedOutTopics ResourceKind = "ScreenedOutTopics"
+
 	// ResourceKindSentTopics is the kind GetSentTopics reads.
 	ResourceKindSentTopics ResourceKind = "SentTopics"
 
@@ -134,6 +137,7 @@ var resourceRoutes = []resourceRoute{
 	{kind: ResourceKindJournalEntry, operation: "GetJournalEntry", labels: []resourceLabel{{name: "day", date: true}}, paths: []string{"/calendar/days/{day}/journal_entry"}},
 	{kind: ResourceKindLaterbox, operation: "GetLaterbox", labels: []resourceLabel{}, paths: []string{"/reply_later"}},
 	{kind: ResourceKindMessage, operation: "GetMessage", labels: []resourceLabel{{name: "messageId", date: false}}, paths: []string{"/messages/{messageId}"}},
+	{kind: ResourceKindScreenedOutTopics, operation: "GetScreenedOutTopics", labels: []resourceLabel{}, paths: []string{"/contacts/denied"}},
 	{kind: ResourceKindSentTopics, operation: "GetSentTopics", labels: []resourceLabel{}, paths: []string{"/topics/sent"}},
 	{kind: ResourceKindSpamTopics, operation: "GetSpamTopics", labels: []resourceLabel{}, paths: []string{"/topics/spam"}},
 	{kind: ResourceKindTopic, operation: "GetTopic", labels: []resourceLabel{{name: "topicId", date: false}}, paths: []string{"/topics/{topicId}"}},

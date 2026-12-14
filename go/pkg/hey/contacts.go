@@ -769,3 +769,57 @@ func (s *ContactsService) NoteTyping(ctx context.Context, contactID int64) error
 		return CheckResponse(resp.HTTPResponse)
 	})
 }
+
+// GetScreenedOut returns Screened Out: the threads of the senders you screened out.
+func (s *ContactsService) GetScreenedOut(ctx context.Context, params *generated.GetScreenedOutTopicsParams) (*generated.TopicListResponse, error) {
+	response, _, err := s.getScreenedOut(ctx, params)
+	return response, err
+}
+
+// GetScreenedOutPage returns one page of Screened Out with the next-page cursor from the Link
+// header and the total count. An empty page argument reads the first page.
+func (s *ContactsService) GetScreenedOutPage(ctx context.Context, page string) (*TopicListPage, error) {
+	response, header, err := s.getScreenedOut(ctx, &generated.GetScreenedOutTopicsParams{Page: topicListCursor(page)})
+	if err != nil {
+		return nil, err
+	}
+	return newTopicListPage(response, header), nil
+}
+
+func (s *ContactsService) getScreenedOut(ctx context.Context, params *generated.GetScreenedOutTopicsParams) (result *generated.TopicListResponse, header http.Header, err error) {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "GetScreenedOutTopics",
+		ResourceType: "topic", IsMutation: false,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().GetScreenedOutTopicsWithResponse(ctx, params)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		result = resp.JSON200
+		if resp.HTTPResponse != nil {
+			header = resp.HTTPResponse.Header
+		}
+		return nil
+	})
+	return result, header, err
+}
+
+// EraseScreenedOut deletes every thread from the senders you screened out. HEY deletes them in
+// the background, so they can take a little while to go.
+func (s *ContactsService) EraseScreenedOut(ctx context.Context) error {
+	op := OperationInfo{
+		Service: "Contacts", Operation: "EraseScreenedOut",
+		ResourceType: "topic", IsMutation: true,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().EraseScreenedOutWithResponse(ctx)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}

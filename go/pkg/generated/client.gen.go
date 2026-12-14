@@ -2099,6 +2099,9 @@ type GetNavigationResponseContent = NavigationResponse
 // GetOngoingTimeTrackResponseContent Recording — polymorphic by `type`, with direct and namespaced calendar wire values
 type GetOngoingTimeTrackResponseContent = Recording
 
+// GetScreenedOutTopicsResponseContent TopicListResponse — wrapped topic list (sent, spam, trash, everything)
+type GetScreenedOutTopicsResponseContent = TopicListResponse
+
 // GetSentTopicsResponseContent TopicListResponse — wrapped topic list (sent, spam, trash, everything)
 type GetSentTopicsResponseContent = TopicListResponse
 
@@ -4085,6 +4088,11 @@ type ListContactsParams struct {
 	Q    *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// GetScreenedOutTopicsParams defines parameters for GetScreenedOutTopics.
+type GetScreenedOutTopicsParams struct {
+	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // GetContactParams defines parameters for GetContact.
 type GetContactParams struct {
 	Page *string `form:"page,omitempty" json:"page,omitempty"`
@@ -4649,6 +4657,8 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"UpdateCollection":              {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListContacts":                  {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"CreateContact":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"EraseScreenedOut":              {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"GetScreenedOutTopics":          {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"HideContact":                   {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetContact":                    {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateContact":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -5525,6 +5535,12 @@ type ClientInterface interface {
 	CreateContactWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	CreateContact(ctx context.Context, body CreateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EraseScreenedOut request
+	EraseScreenedOut(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetScreenedOutTopics request
+	GetScreenedOutTopics(ctx context.Context, params *GetScreenedOutTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// HideContact request
 	HideContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6993,6 +7009,22 @@ func (c *Client) CreateContact(ctx context.Context, body CreateContactJSONReques
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewCreateContactRequest(c.Server, body)
 	}, false, "CreateContact", reqEditors...)
+}
+
+// EraseScreenedOut is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) EraseScreenedOut(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewEraseScreenedOutRequest(c.Server)
+	}, true, "EraseScreenedOut", reqEditors...)
+}
+
+// GetScreenedOutTopics is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetScreenedOutTopics(ctx context.Context, params *GetScreenedOutTopicsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetScreenedOutTopicsRequest(c.Server, params)
+	}, true, "GetScreenedOutTopics", reqEditors...)
 }
 
 // HideContact is marked as idempotent and will be retried on transient failures.
@@ -12483,6 +12515,82 @@ func NewCreateContactRequestWithBody(server string, contentType string, body io.
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewEraseScreenedOutRequest generates requests for EraseScreenedOut
+func NewEraseScreenedOutRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/contacts/denied.json")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetScreenedOutTopicsRequest generates requests for GetScreenedOutTopics
+func NewGetScreenedOutTopicsRequest(server string, params *GetScreenedOutTopicsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/contacts/denied.json")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "page", runtime.ParamLocationQuery, *params.Page); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -19053,6 +19161,8 @@ var operationMetadata = map[string]OperationMetadata{
 	"UpdateCollection":                        {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListContacts":                            {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateContact":                           {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"EraseScreenedOut":                        {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"GetScreenedOutTopics":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"HideContact":                             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetContact":                              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateContact":                           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -20792,6 +20902,21 @@ type ClientWithResponsesInterface interface {
 	//
 	// Add a contact. Answers the contact that was created.
 	CreateContactWithResponse(ctx context.Context, body CreateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateContactResponse, error)
+
+	// EraseScreenedOutWithResponse performs a DELETE /contacts/denied.json (the `EraseScreenedOut` operationId) request.
+	//
+	// Erase Screened Out: delete every thread from the senders you screened out. HEY deletes them
+	// in the background, so they can take a little while to go.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	EraseScreenedOutWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*EraseScreenedOutResponse, error)
+
+	// GetScreenedOutTopicsWithResponse performs a GET /contacts/denied.json (the `GetScreenedOutTopics` operationId) request.
+	//
+	// Get Screened Out: the threads of the senders you screened out, newest first.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetScreenedOutTopicsWithResponse(ctx context.Context, params *GetScreenedOutTopicsParams, reqEditors ...RequestEditorFn) (*GetScreenedOutTopicsResponse, error)
 
 	// HideContactWithResponse performs a DELETE /contacts/{contactId} (the `HideContact` operationId) request.
 	//
@@ -28438,6 +28563,123 @@ func (r CreateContactResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateContactResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EraseScreenedOutResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r EraseScreenedOutResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r EraseScreenedOutResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r EraseScreenedOutResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r EraseScreenedOutResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EraseScreenedOutResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EraseScreenedOutResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EraseScreenedOutResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetScreenedOutTopicsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetScreenedOutTopicsResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetScreenedOutTopicsResponse) GetJSON200() *GetScreenedOutTopicsResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetScreenedOutTopicsResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetScreenedOutTopicsResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetScreenedOutTopicsResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetScreenedOutTopicsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetScreenedOutTopicsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetScreenedOutTopicsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetScreenedOutTopicsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -40173,6 +40415,33 @@ func (c *ClientWithResponses) CreateContactWithResponse(ctx context.Context, bod
 	return ParseCreateContactResponse(rsp)
 }
 
+// EraseScreenedOutWithResponse performs a DELETE /contacts/denied.json (the `EraseScreenedOut` operationId) request.
+//
+// Erase Screened Out: delete every thread from the senders you screened out. HEY deletes them
+// in the background, so they can take a little while to go.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) EraseScreenedOutWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*EraseScreenedOutResponse, error) {
+	rsp, err := c.EraseScreenedOut(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEraseScreenedOutResponse(rsp)
+}
+
+// GetScreenedOutTopicsWithResponse performs a GET /contacts/denied.json (the `GetScreenedOutTopics` operationId) request.
+//
+// Get Screened Out: the threads of the senders you screened out, newest first.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetScreenedOutTopicsWithResponse(ctx context.Context, params *GetScreenedOutTopicsParams, reqEditors ...RequestEditorFn) (*GetScreenedOutTopicsResponse, error) {
+	rsp, err := c.GetScreenedOutTopics(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetScreenedOutTopicsResponse(rsp)
+}
+
 // HideContactWithResponse performs a DELETE /contacts/{contactId} (the `HideContact` operationId) request.
 //
 // Hide a contact. Nothing is deleted — RevealContact brings them back.
@@ -48804,6 +49073,118 @@ func ParseCreateContactResponse(rsp *http.Response) (*CreateContactResponse, err
 				return nil, err
 			}
 			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseEraseScreenedOutResponse parses an HTTP response from a EraseScreenedOutWithResponse call
+func ParseEraseScreenedOutResponse(rsp *http.Response) (*EraseScreenedOutResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EraseScreenedOutResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*EraseScreenedOutResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseGetScreenedOutTopicsResponse parses an HTTP response from a GetScreenedOutTopicsWithResponse call
+func ParseGetScreenedOutTopicsResponse(rsp *http.Response) (*GetScreenedOutTopicsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetScreenedOutTopicsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetScreenedOutTopicsResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest GetScreenedOutTopicsResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent

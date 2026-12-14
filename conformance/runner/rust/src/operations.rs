@@ -298,6 +298,17 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             )
             .await
         }
+        "GetScreenedOutTopics" => {
+            page(
+                client,
+                client
+                    .contacts()
+                    .get_screened_out_topics(&contacts::GetScreenedOutTopicsParams::default())
+                    .await?,
+                follow,
+            )
+            .await
+        }
         "GetSpamTopics" => {
             page(
                 client,
@@ -1009,6 +1020,10 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
         }
         "EmptySpam" => {
             client.topics().empty_spam().await?;
+            Ok(Outcome::Unit)
+        }
+        "EraseScreenedOut" => {
+            client.contacts().erase_screened_out().await?;
             Ok(Outcome::Unit)
         }
         "JoinSpamCorps" => {
@@ -2067,6 +2082,8 @@ fn draft_content(body: &Params) -> DraftContent {
         cc: string_list_param(body, "cc"),
         bcc: string_list_param(body, "bcc"),
         schedule: None,
+        mark_done: body.get("mark_done").and_then(Value::as_bool).unwrap_or(false),
+        pop: body.get("pop").and_then(Value::as_bool).unwrap_or(false),
         bubble_up_on: string_ptr_param(body, "bubble_up_on"),
     }
 }

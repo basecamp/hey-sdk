@@ -16,6 +16,7 @@ import com.basecamp.hey.generated.models.GetContactGroupResponseContent
 import com.basecamp.hey.generated.models.GetContactNoteResponseContent
 import com.basecamp.hey.generated.models.GetContactResponseContent
 import com.basecamp.hey.generated.models.GetContactUserResponseContent
+import com.basecamp.hey.generated.models.GetScreenedOutTopicsResponseContent
 import com.basecamp.hey.generated.models.ListAddressableContactsResponseContent
 import com.basecamp.hey.generated.models.ListAttendableContactsResponseContent
 import com.basecamp.hey.generated.models.ListContactAttachmentsResponseContent
@@ -36,6 +37,11 @@ import com.basecamp.hey.services.BaseService
 
 /** Options for GetContact. */
 data class GetContactOptions(
+    val page: String? = null,
+)
+
+/** Options for GetScreenedOutTopics. */
+data class GetScreenedOutTopicsOptions(
     val page: String? = null,
 )
 
@@ -169,6 +175,15 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
     }
 
     /**
+     * Erase Screened Out: delete every thread from the senders you screened out. HEY deletes them
+     * in the background, so they can take a little while to go.
+     */
+    suspend fun eraseScreenedOut(): Unit {
+        val operation = client.operation(Routes.ERASE_SCREENED_OUT, listOf())
+        return client.sendUnit(operation)
+    }
+
+    /**
      * Get a contact, with a page of the threads they are on
      * @param contactId The contact ID
      * @param options Optional query parameters
@@ -199,6 +214,16 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
         val operation = client.operation(Routes.GET_CONTACT_NOTE, listOf(contactId))
         operation.resourceId(contactId)
         return client.send(operation)
+    }
+
+    /**
+     * Get Screened Out: the threads of the senders you screened out, newest first.
+     * @param options Optional query parameters
+     */
+    suspend fun getScreenedOutTopics(options: GetScreenedOutTopicsOptions? = null): Page<GetScreenedOutTopicsResponseContent> {
+        val operation = client.operation(Routes.GET_SCREENED_OUT_TOPICS, listOf())
+        operation.queryOptional("page", options?.page)
+        return client.sendPage(operation)
     }
 
     /**

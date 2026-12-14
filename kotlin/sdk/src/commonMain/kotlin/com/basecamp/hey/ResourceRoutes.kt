@@ -56,6 +56,8 @@ public enum class ResourceKind(public val value: String) {
     LATERBOX("Laterbox"),
     /** The kind `GetMessage` reads. */
     MESSAGE("Message"),
+    /** The kind `GetScreenedOutTopics` reads. */
+    SCREENED_OUT_TOPICS("ScreenedOutTopics"),
     /** The kind `GetSentTopics` reads. */
     SENT_TOPICS("SentTopics"),
     /** The kind `GetSpamTopics` reads. */
@@ -111,6 +113,7 @@ internal val RESOURCE_ROUTES: List<ResourceRoute> = listOf(
     ResourceRoute(ResourceKind.JOURNAL_ENTRY, "GetJournalEntry", listOf(ResourceLabel("day", true)), listOf("/calendar/days/{day}/journal_entry")),
     ResourceRoute(ResourceKind.LATERBOX, "GetLaterbox", listOf(), listOf("/reply_later")),
     ResourceRoute(ResourceKind.MESSAGE, "GetMessage", listOf(ResourceLabel("messageId", false)), listOf("/messages/{messageId}")),
+    ResourceRoute(ResourceKind.SCREENED_OUT_TOPICS, "GetScreenedOutTopics", listOf(), listOf("/contacts/denied")),
     ResourceRoute(ResourceKind.SENT_TOPICS, "GetSentTopics", listOf(), listOf("/topics/sent")),
     ResourceRoute(ResourceKind.SPAM_TOPICS, "GetSpamTopics", listOf(), listOf("/topics/spam")),
     ResourceRoute(ResourceKind.TOPIC, "GetTopic", listOf(ResourceLabel("topicId", false)), listOf("/topics/{topicId}")),

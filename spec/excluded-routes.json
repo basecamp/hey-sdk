@@ -1396,16 +1396,6 @@
   },
   {
     "method": "DELETE",
-    "path": "/contacts/denied",
-    "reason": "phase-2: denied contacts"
-  },
-  {
-    "method": "GET",
-    "path": "/contacts/denied",
-    "reason": "phase-2: denied contacts"
-  },
-  {
-    "method": "DELETE",
     "path": "/domains/{domain_id}/auto_screening",
     "reason": "phase-2: domain management"
   },

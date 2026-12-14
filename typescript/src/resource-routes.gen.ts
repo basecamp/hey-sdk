@@ -29,6 +29,7 @@ export type ResourceKind =
   | "JournalEntry"
   | "Laterbox"
   | "Message"
+  | "ScreenedOutTopics"
   | "SentTopics"
   | "SpamTopics"
   | "Topic"
@@ -74,6 +75,7 @@ export const RESOURCE_ROUTES: readonly ResourceRoute[] = [
   { kind: "JournalEntry", operation: "GetJournalEntry", labels: [{ name: "day", date: true }], paths: ["/calendar/days/{day}/journal_entry"] },
   { kind: "Laterbox", operation: "GetLaterbox", labels: [], paths: ["/reply_later"] },
   { kind: "Message", operation: "GetMessage", labels: [{ name: "messageId", date: false }], paths: ["/messages/{messageId}"] },
+  { kind: "ScreenedOutTopics", operation: "GetScreenedOutTopics", labels: [], paths: ["/contacts/denied"] },
   { kind: "SentTopics", operation: "GetSentTopics", labels: [], paths: ["/topics/sent"] },
   { kind: "SpamTopics", operation: "GetSpamTopics", labels: [], paths: ["/topics/spam"] },
   { kind: "Topic", operation: "GetTopic", labels: [{ name: "topicId", date: false }], paths: ["/topics/{topicId}"] },

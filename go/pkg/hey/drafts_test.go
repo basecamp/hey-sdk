@@ -221,6 +221,39 @@ func TestMessagesService_SendDraft(t *testing.T) {
 	}
 }
 
+func TestMessagesService_SendDraft_CarriesTheTriage(t *testing.T) {
+	for _, tc := range []struct {
+		triage        ReplyTriage
+		markDone, pop any
+	}{
+		{ReplyTriage{}, nil, nil},
+		{ReplyTriage{MarkDone: true}, "true", nil},
+		{ReplyTriage{Pop: true}, nil, "true"},
+	} {
+		client := newDraftTestClient(t, map[string]draftTestRoute{
+			"/messages/12345.json": {
+				method: "PUT",
+				body:   `{"id":99}`,
+				validate: func(t *testing.T, body map[string]any) {
+					t.Helper()
+					entry, _ := body["entry"].(map[string]any)
+					if entry["mark_done"] != tc.markDone || entry["pop"] != tc.pop {
+						t.Errorf("triage %+v sent mark_done=%v pop=%v", tc.triage, entry["mark_done"], entry["pop"])
+					}
+				},
+			},
+		})
+		if _, err := client.Messages().SendDraft(context.Background(), 12345, DraftContent{
+			Subject: "Re: Quarterly planning",
+			Content: "<div>Works for me.</div>",
+			To:      []string{"maria@example.com"},
+			Triage:  tc.triage,
+		}); err != nil {
+			t.Fatalf("triage %+v: %v", tc.triage, err)
+		}
+	}
+}
+
 func TestMessagesService_SendDraftSchedulesABubbleUpIfNoReply(t *testing.T) {
 	client := newDraftTestClient(t, map[string]draftTestRoute{
 		"/messages/12345.json": {

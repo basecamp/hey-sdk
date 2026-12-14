@@ -147,6 +147,7 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
                 body: CreateTopicCommentRequestContent(comment: TopicCommentPayload(content: body.string("content")))))
     case "GetSentTopics": return try await page(client, try await client.topics.getSent(), follow)
     case "GetSpamTopics": return try await page(client, try await client.topics.getSpam(), follow)
+    case "GetScreenedOutTopics": return try await page(client, try await client.contacts.getScreenedOutTopics(), follow)
     case "GetCatchall":
         return try asJSON(try await client.accounts.getCatchall(accountId: path.int("accountId")))
     case "ToggleCatchall":
@@ -411,6 +412,9 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
         return .unit
     case "EmptySpam":
         try await client.topics.emptySpam()
+        return .unit
+    case "EraseScreenedOut":
+        try await client.contacts.eraseScreenedOut()
         return .unit
     case "JoinSpamCorps":
         try await client.identity.joinSpamCorps()
@@ -861,5 +865,6 @@ private func replyContent(_ body: FixtureJSON) -> ReplyContent {
 private func draftContent(_ body: FixtureJSON) -> DraftContent {
     DraftContent(
         subject: body.string("subject"), content: body.string("content"), to: body.stringList("to"), cc: body.stringList("cc"),
-        bcc: body.stringList("bcc"), actingSenderId: body.gatedInt("acting_sender_id"))
+        bcc: body.stringList("bcc"), actingSenderId: body.gatedInt("acting_sender_id"),
+        markDone: body.boolOrNil("mark_done") ?? false, pop: body.boolOrNil("pop") ?? false)
 }

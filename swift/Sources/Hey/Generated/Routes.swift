@@ -1546,6 +1546,25 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `DELETE /contacts/denied.json`
+    public static let eraseScreenedOut = Route(
+        id: "EraseScreenedOut",
+        service: "Contacts",
+        method: .delete,
+        path: "/contacts/denied.json",
+        pattern: "/contacts/denied",
+        resource: "Contacts",
+        resourceType: "contact",
+        params: [],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `POST /postings/filings.json`
     public static let filePostings = Route(
         id: "FilePostings",
@@ -2380,6 +2399,25 @@ public enum Routes {
         html: false,
         emptyOn: [404],
         pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /contacts/denied.json`
+    public static let getScreenedOutTopics = Route(
+        id: "GetScreenedOutTopics",
+        service: "Contacts",
+        method: .get,
+        path: "/contacts/denied.json",
+        pattern: "/contacts/denied",
+        resource: "Contacts",
+        resourceType: "contact",
+        params: [],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .link,
         pageParameter: nil,
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
@@ -4913,6 +4951,7 @@ public enum Routes {
         emptySpam,
         emptyTrash,
         enableNotificationBell,
+        eraseScreenedOut,
         filePostings,
         getAccountBilling,
         getAccountExportDownload,
@@ -4954,6 +4993,7 @@ public enum Routes {
         getMyClearances,
         getNavigation,
         getOngoingTimeTrack,
+        getScreenedOutTopics,
         getSentTopics,
         getSpamTopics,
         getStorefrontLocation,

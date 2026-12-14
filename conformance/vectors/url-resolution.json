@@ -977,6 +977,26 @@
       }
     },
     {
+      "name": "table /contacts/denied",
+      "url": "https://app.hey.com/contacts/denied",
+      "expect": {
+        "outcome": "resource",
+        "kind": "ScreenedOutTopics",
+        "operation": "GetScreenedOutTopics",
+        "params": []
+      }
+    },
+    {
+      "name": "table /contacts/denied.json",
+      "url": "https://app.hey.com/contacts/denied.json",
+      "expect": {
+        "outcome": "resource",
+        "kind": "ScreenedOutTopics",
+        "operation": "GetScreenedOutTopics",
+        "params": []
+      }
+    },
+    {
       "name": "table /topics/spam",
       "url": "https://app.hey.com/topics/spam",
       "expect": {

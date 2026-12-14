@@ -691,11 +691,20 @@ func TestTopicsService_TopicListPages(t *testing.T) {
 	views := []struct {
 		name string
 		path string
-		read func(*TopicsService, context.Context, string) (*TopicListPage, error)
+		read func(*Client, context.Context, string) (*TopicListPage, error)
 	}{
-		{"Spam", "/topics/spam.json", (*TopicsService).GetSpamPage},
-		{"Trash", "/topics/trash.json", (*TopicsService).GetTrashPage},
-		{"Everything", "/topics/everything.json", (*TopicsService).GetEverythingPage},
+		{"Spam", "/topics/spam.json", func(c *Client, ctx context.Context, p string) (*TopicListPage, error) {
+			return c.Topics().GetSpamPage(ctx, p)
+		}},
+		{"Trash", "/topics/trash.json", func(c *Client, ctx context.Context, p string) (*TopicListPage, error) {
+			return c.Topics().GetTrashPage(ctx, p)
+		}},
+		{"Everything", "/topics/everything.json", func(c *Client, ctx context.Context, p string) (*TopicListPage, error) {
+			return c.Topics().GetEverythingPage(ctx, p)
+		}},
+		{"Screened Out", "/contacts/denied.json", func(c *Client, ctx context.Context, p string) (*TopicListPage, error) {
+			return c.Contacts().GetScreenedOutPage(ctx, p)
+		}},
 	}
 	for _, view := range views {
 		t.Run(view.name, func(t *testing.T) {
@@ -718,7 +727,7 @@ func TestTopicsService_TopicListPages(t *testing.T) {
 			t.Cleanup(server.Close)
 			client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"}, WithMaxRetries(0))
 
-			first, err := view.read(client.Topics(), context.Background(), "")
+			first, err := view.read(client, context.Background(), "")
 			if err != nil {
 				t.Fatalf("first page: %v", err)
 			}
@@ -735,7 +744,7 @@ func TestTopicsService_TopicListPages(t *testing.T) {
 				t.Errorf("total count = %d, want 47", first.TotalCount)
 			}
 
-			last, err := view.read(client.Topics(), context.Background(), first.NextPage)
+			last, err := view.read(client, context.Background(), first.NextPage)
 			if err != nil {
 				t.Fatalf("last page: %v", err)
 			}
@@ -759,9 +768,10 @@ func TestTopicsService_TopicListPageErrors(t *testing.T) {
 	client := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "test-token"}, WithMaxRetries(0))
 
 	for name, read := range map[string]func(context.Context, string) (*TopicListPage, error){
-		"Spam":       client.Topics().GetSpamPage,
-		"Trash":      client.Topics().GetTrashPage,
-		"Everything": client.Topics().GetEverythingPage,
+		"Spam":         client.Topics().GetSpamPage,
+		"Trash":        client.Topics().GetTrashPage,
+		"Everything":   client.Topics().GetEverythingPage,
+		"Screened Out": client.Contacts().GetScreenedOutPage,
 	} {
 		page, err := read(context.Background(), "")
 		if err == nil {
@@ -3287,6 +3297,13 @@ func TestTopicsService_EmptyTrashAndSpam(t *testing.T) {
 	one := newRequestTestClient(t, "POST", "/topics/%s/spam_deletion.json", nil, 204, "")
 	if err := one.Topics().DeleteSpam(context.Background(), 1); err != nil {
 		t.Fatalf("unexpected error deleting a spam thread: %v", err)
+	}
+}
+
+func TestContactsService_EraseScreenedOut(t *testing.T) {
+	client := newRequestTestClient(t, "DELETE", "/contacts/denied.json", nil, 204, "")
+	if err := client.Contacts().EraseScreenedOut(context.Background()); err != nil {
+		t.Fatalf("unexpected error erasing Screened Out: %v", err)
 	}
 }
 

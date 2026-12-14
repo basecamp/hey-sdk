@@ -68,6 +68,12 @@ public struct DraftContent: Sendable, Equatable {
     public var actingSenderId: Int?
     /// When HEY delivers the draft on its own. Nil is a draft that waits to be sent.
     public var schedule: DeliverySchedule?
+    /// Once ``MessagesService/sendDraft(entryId:draft:)`` delivers a reply drafted in a thread, move
+    /// the sender's own posting of it to the Imbox: HEY's "Send & Mark Done". Saving a draft ignores it.
+    public var markDone: Bool
+    /// Once ``MessagesService/sendDraft(entryId:draft:)`` delivers a reply drafted in a thread, cancel
+    /// the bubble up on the sender's own posting of it: HEY's "Send & Pop". Saving a draft ignores it.
+    public var pop: Bool
     /// Bubble the thread up on this day unless someone replies by then: YYYY-MM-DD, "today" or
     /// "tomorrow". HEY's "Send & Bubble Up if no reply"; only sending the draft sends it, and nil asks nothing.
     public var bubbleUpOn: String?
@@ -75,7 +81,8 @@ public struct DraftContent: Sendable, Equatable {
     /// A draft from its parts.
     public init(
         subject: String = "", content: String = "", to: [String] = [], cc: [String] = [], bcc: [String] = [],
-        actingSenderId: Int? = nil, schedule: DeliverySchedule? = nil, bubbleUpOn: String? = nil
+        actingSenderId: Int? = nil, schedule: DeliverySchedule? = nil, bubbleUpOn: String? = nil,
+        markDone: Bool = false, pop: Bool = false
     ) {
         self.subject = subject
         self.content = content
@@ -84,6 +91,8 @@ public struct DraftContent: Sendable, Equatable {
         self.bcc = bcc
         self.actingSenderId = actingSenderId
         self.schedule = schedule
+        self.markDone = markDone
+        self.pop = pop
         self.bubbleUpOn = bubbleUpOn
     }
 }
@@ -199,10 +208,13 @@ extension MessagesService {
         guard messageHasRecipients(draft.to, draft.cc, draft.bcc) else {
             throw HeyError.usage(message: "sending a draft needs at least one recipient (to, cc or bcc)")
         }
+        var entry = deliveredMessageEntry(draft.to, draft.cc, draft.bcc)
+        entry.markDone = draft.markDone ? "true" : nil
+        entry.pop = draft.pop ? "true" : nil
         let body = CreateMessageRequestContent(
             actingSenderId: try await senderId(draft.actingSenderId),
             message: MessagePayload(subject: draft.subject, content: draft.content),
-            entry: scheduleBubbleUp(deliveredMessageEntry(draft.to, draft.cc, draft.bcc), on: draft.bubbleUpOn))
+            entry: scheduleBubbleUp(entry, on: draft.bubbleUpOn))
         var operation = try client.operation(Routes.updateMessage, [entryId])
         operation.resourceId(entryId)
         try operation.json(body)
