@@ -30,10 +30,12 @@ journal entry failed to decode.
 - **`journal.getEntry(day)` returns a nullable (Kotlin) or optional (Swift) result** (#394): handle `null`/`nil` as a day without an entry.
 - **`calendars.getRecordings(calendarId, startsOn, endsOn, options)` takes the window positionally, and `GetCalendarRecordingsOptions` keeps only `page`** (#394): move the dates out of the options.
 - **`Recording.id`, `Attendance.id` and `Reminder.id` are optional, and so is `CalendarPeriod.recordings`** (#389): unwrap them.
+- **`BillingSubscription` gains a required `duration: BillingDuration`, the constructor's (Kotlin) or memberwise initializer's (Swift) member with no default** (#389): a `BillingSubscription` built in code, a test fixture say, passes `duration`; decoding is unaffected, since HEY always sends it.
 
 ### TypeScript
 
 - **`getCalendarRecordings` requires `query.starts_on` and `query.ends_on`** (#394): pass both; a call without them is now a type error.
+- **`BillingSubscription` has a required `duration`** (#389): an object literal typed as one, a test fixture say, sets it.
 - **`Recording.id`, `Attendance.id` and `Reminder.id` may be absent or `null`, `Recording` and `Reminder`'s `created_at` and `updated_at` may be `null`, and `CalendarPeriod.recordings` may be absent** (#389): narrow before use.
 
 ## Every SDK: 0.41.0
