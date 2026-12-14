@@ -28,6 +28,9 @@ pub struct MessageContent {
     pub bcc: Vec<String>,
     /// The identity the message goes out as. `None` resolves the client's default sender.
     pub acting_sender_id: Option<i64>,
+    /// Bubble the new thread up on this day unless someone replies by then: YYYY-MM-DD,
+    /// "today" or "tomorrow". HEY's "Send & Bubble Up if no reply"; `None` asks nothing.
+    pub bubble_up_on: Option<String>,
 }
 
 /// When a draft goes out, read in UTC, as HEY's API reads every JSON request's times.
@@ -68,6 +71,10 @@ pub struct DraftContent {
     /// Once [`Messages::send_draft`] delivers a reply drafted in a thread, cancel the bubble
     /// up on the sender's own posting of it: HEY's "Send & Pop". Saving a draft ignores it.
     pub pop: bool,
+    /// Bubble the thread up on this day unless someone replies by then: YYYY-MM-DD,
+    /// "today" or "tomorrow". HEY's "Send & Bubble Up if no reply"; only sending the draft
+    /// sends it, and `None` asks nothing.
+    pub bubble_up_on: Option<String>,
 }
 
 impl Messages<'_> {
@@ -100,7 +107,10 @@ impl Messages<'_> {
                 subject: message.subject.clone(),
                 content: message.content.clone(),
             },
-            entry: Some(delivered_entry(&message.to, &message.cc, &message.bcc)),
+            entry: Some(schedule_bubble_up(
+                delivered_entry(&message.to, &message.cc, &message.bcc),
+                message.bubble_up_on.as_deref(),
+            )),
         };
         let mut operation = self.client().operation(&routes::CREATE_MESSAGE, &[]);
         operation.json(&body)?;
@@ -237,7 +247,10 @@ impl Messages<'_> {
             entry: Some(MessageEntryPayload {
                 mark_done: draft.mark_done.then(|| "true".to_string()),
                 pop: draft.pop.then(|| "true".to_string()),
-                ..delivered_entry(&draft.to, &draft.cc, &draft.bcc)
+                ..schedule_bubble_up(
+                    delivered_entry(&draft.to, &draft.cc, &draft.bcc),
+                    draft.bubble_up_on.as_deref(),
+                )
             }),
         };
         let mut operation = self
@@ -342,6 +355,22 @@ pub(crate) async fn saved_draft(
 
 pub(crate) fn has_recipients(to: &[String], cc: &[String], bcc: &[String]) -> bool {
     !to.is_empty() || !cc.is_empty() || !bcc.is_empty()
+}
+
+/// Asks HEY to bubble the thread up on a day unless someone replies by then: HEY's "Send &
+/// Bubble Up if no reply". `None` or an empty day asks nothing.
+pub(crate) fn schedule_bubble_up(
+    entry: MessageEntryPayload,
+    on: Option<&str>,
+) -> MessageEntryPayload {
+    match on.filter(|day| !day.is_empty()) {
+        Some(day) => MessageEntryPayload {
+            scheduled_bubble_up: Some("true".to_string()),
+            scheduled_bubble_up_on: Some(day.to_string()),
+            ..entry
+        },
+        None => entry,
+    }
 }
 
 /// The entry of a message HEY delivers, whose recipient kinds are the ones that name

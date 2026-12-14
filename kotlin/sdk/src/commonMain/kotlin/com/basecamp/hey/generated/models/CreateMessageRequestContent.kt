@@ -6,7 +6,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: "..."}}}
+ * Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: "..."}, scheduled_bubble_up, scheduled_bubble_up_on}}
  */
 @Serializable
 data class CreateMessageRequestContent(

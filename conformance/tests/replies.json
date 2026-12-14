@@ -152,6 +152,57 @@
     ]
   },
   {
+    "name": "CreateReply wrapper asks HEY to bubble the thread up if no reply",
+    "description": "Send & Bubble Up if no reply: a reply asked to bubble its thread up on a day sends entry.scheduled_bubble_up as the string \"true\" and entry.scheduled_bubble_up_on as that day",
+    "operation": "CreateReply",
+    "method": "POST",
+    "path": "/entries/{entryId}/replies.json",
+    "pathParams": {
+      "entryId": 456
+    },
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Re: From the support address",
+      "content": "Reply text",
+      "to": ["someone@example.com"],
+      "bubble_up_on": "2026-12-20"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "notice": "sent"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "entry.addressed.directly.0": "someone@example.com",
+          "entry.scheduled_bubble_up": "true",
+          "entry.scheduled_bubble_up_on": "2026-12-20",
+          "entry.mark_done": null,
+          "entry.pop": null
+        }
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "replies",
+      "triage"
+    ]
+  },
+  {
     "name": "CreateReply wrapper sends no triage unless asked",
     "description": "A reply asked for no triage sends neither entry.mark_done nor entry.pop",
     "operation": "CreateReply",

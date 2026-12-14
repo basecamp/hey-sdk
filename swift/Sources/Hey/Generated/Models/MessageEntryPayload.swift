@@ -23,6 +23,14 @@ public struct MessageEntryPayload: Codable, Sendable, Equatable {
     /// once the reply is delivered: HEY's "Send & Pop" for a bubbled-up thread. "true" is
     /// the only value HEY reads; omit it otherwise.
     public var pop: String?
+    /// "true" bubbles the thread up on scheduled_bubble_up_on unless someone replies by
+    /// then: HEY's "Send & Bubble Up if no reply", on a reply or a new message. "true" is
+    /// the only value HEY reads; omit it otherwise.
+    public var scheduledBubbleUp: String?
+    /// The day to bubble the thread up if no reply has come: YYYY-MM-DD, "today" or
+    /// "tomorrow". HEY reads it only with scheduled_bubble_up and ignores a date it can't
+    /// parse.
+    public var scheduledBubbleUpOn: String?
 
     public init(
         addressed: MessageAddressed? = nil,
@@ -31,7 +39,9 @@ public struct MessageEntryPayload: Codable, Sendable, Equatable {
         scheduledDeliveryAtDate: String? = nil,
         scheduledDeliveryAtHour: String? = nil,
         markDone: String? = nil,
-        pop: String? = nil
+        pop: String? = nil,
+        scheduledBubbleUp: String? = nil,
+        scheduledBubbleUpOn: String? = nil
     ) {
         self.addressed = addressed
         self.status = status
@@ -40,6 +50,8 @@ public struct MessageEntryPayload: Codable, Sendable, Equatable {
         self.scheduledDeliveryAtHour = scheduledDeliveryAtHour
         self.markDone = markDone
         self.pop = pop
+        self.scheduledBubbleUp = scheduledBubbleUp
+        self.scheduledBubbleUpOn = scheduledBubbleUpOn
     }
 
     enum CodingKeys: String, CodingKey {
@@ -50,5 +62,7 @@ public struct MessageEntryPayload: Codable, Sendable, Equatable {
         case scheduledDeliveryAtHour = "scheduled_delivery_at_hour"
         case markDone = "mark_done"
         case pop
+        case scheduledBubbleUp = "scheduled_bubble_up"
+        case scheduledBubbleUpOn = "scheduled_bubble_up_on"
     }
 }

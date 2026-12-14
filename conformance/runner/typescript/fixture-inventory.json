@@ -1369,6 +1369,10 @@
       "operation": "CreateReply"
     },
     {
+      "name": "CreateReply wrapper asks HEY to bubble the thread up if no reply",
+      "operation": "CreateReply"
+    },
+    {
       "name": "CreateReply wrapper sends no triage unless asked",
       "operation": "CreateReply"
     },

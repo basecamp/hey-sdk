@@ -45,4 +45,18 @@ data class MessageEntryPayload(
      * the only value HEY reads; omit it otherwise.
      */
     val pop: String? = null,
+    /**
+     * "true" bubbles the thread up on scheduled_bubble_up_on unless someone replies by
+     * then: HEY's "Send & Bubble Up if no reply", on a reply or a new message. "true" is
+     * the only value HEY reads; omit it otherwise.
+     */
+    @SerialName("scheduled_bubble_up")
+    val scheduledBubbleUp: String? = null,
+    /**
+     * The day to bubble the thread up if no reply has come: YYYY-MM-DD, "today" or
+     * "tomorrow". HEY reads it only with scheduled_bubble_up and ignores a date it can't
+     * parse.
+     */
+    @SerialName("scheduled_bubble_up_on")
+    val scheduledBubbleUpOn: String? = null,
 )

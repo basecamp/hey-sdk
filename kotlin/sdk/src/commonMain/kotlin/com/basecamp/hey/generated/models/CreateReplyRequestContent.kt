@@ -6,7 +6,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop}}
+ * Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop, scheduled_bubble_up, scheduled_bubble_up_on}}
  * entry.addressed is optional on the wire but a reply posted without it is saved as a
  * draft rather than delivered — HEY does not reply-all for the caller. Resolve the
  * thread's recipients first and always send them.

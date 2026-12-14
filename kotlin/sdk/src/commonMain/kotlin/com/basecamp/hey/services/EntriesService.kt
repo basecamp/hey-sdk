@@ -37,6 +37,11 @@ data class ReplyContent(
      * HEY's "Send & Pop" for a bubbled-up thread. A reply draft does not send it.
      */
     val pop: Boolean = false,
+    /**
+     * Bubble the thread up on this day unless someone replies by then: YYYY-MM-DD, "today" or
+     * "tomorrow". HEY's "Send & Bubble Up if no reply"; null asks nothing. A reply draft does not send it.
+     */
+    val bubbleUpOn: String? = null,
 )
 
 /**
@@ -86,7 +91,7 @@ class EntriesService(client: HeyClient) : GeneratedEntriesService(client) {
             entry = deliveredEntry(reply.to, reply.cc, reply.bcc).copy(
                 markDone = "true".takeIf { reply.markDone },
                 pop = "true".takeIf { reply.pop },
-            ),
+            ).scheduleBubbleUp(reply.bubbleUpOn),
         )
         val operation = client.operation(Routes.CREATE_REPLY, listOf(entryId))
         operation.resourceId(entryId)

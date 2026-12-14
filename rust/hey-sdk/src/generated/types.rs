@@ -2653,7 +2653,7 @@ pub struct CreateIcalFileUploadRequestContent {
     pub calendar_ical_upload_file: IcalFileUpload,
 }
 
-/// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: "..."}}}
+/// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: "..."}, scheduled_bubble_up, scheduled_bubble_up_on}}
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CreateMessageRequestContent {
     #[serde(
@@ -2669,7 +2669,7 @@ pub struct CreateMessageRequestContent {
 
 pub type CreateMessageResponseContent = SentMessage;
 
-/// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop}}
+/// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop, scheduled_bubble_up, scheduled_bubble_up_on}}
 /// entry.addressed is optional on the wire but a reply posted without it is saved as a
 /// draft rather than delivered — HEY does not reply-all for the caller. Resolve the
 /// thread's recipients first and always send them.
@@ -4356,6 +4356,16 @@ pub struct MessageEntryPayload {
     /// the only value HEY reads; omit it otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pop: Option<String>,
+    /// "true" bubbles the thread up on scheduled_bubble_up_on unless someone replies by
+    /// then: HEY's "Send & Bubble Up if no reply", on a reply or a new message. "true" is
+    /// the only value HEY reads; omit it otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scheduled_bubble_up: Option<String>,
+    /// The day to bubble the thread up if no reply has come: YYYY-MM-DD, "today" or
+    /// "tomorrow". HEY reads it only with scheduled_bubble_up and ignores a date it can't
+    /// parse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scheduled_bubble_up_on: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
