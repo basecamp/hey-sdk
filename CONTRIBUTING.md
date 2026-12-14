@@ -72,6 +72,7 @@ Two steps, in this order.
 make bump VERSION=x.y.z     # rewrites Go, Rust, TypeScript, Kotlin and Swift versions and lockfiles
 # commit that, open a PR, merge it
 make release VERSION=x.y.z  # checks main's CI passed, then tags vx.y.z; go/vx.y.z follows once approved
+make approve-release VERSION=x.y.z  # approves every publish of vx.y.z at once
 ```
 
 The bump has to land on main *before* the tag, because the release workflows check that
@@ -94,6 +95,17 @@ and `release-github.yml` waits and then creates the GitHub release. Both git tag
 git-dependency on the crate pins (there is no `rust/vx.y.z` tag; Cargo does not resolve tags
 by path), and the `go/` one is what `go get github.com/basecamp/hey-sdk/go` resolves, since
 the module lives in a subdirectory.
+
+Each publish job waits in its own environment (`release-go`, `release-github-packages`,
+`release-npm`, `release-crates`) for a required reviewer. `make approve-release VERSION=x.y.z`
+approves them in one step: `scripts/approve-release` refuses a tag whose commit is not on
+`main`, reads from the release workflows at that commit which environment each job enters,
+waits (up to an hour; run it again to keep waiting) until every one is pending on the tag push's
+own runs, prints them, asks once, checks nothing changed while it asked, and approves them as you,
+one request per run, stopping at the first failure. It approves nothing if a run was rejected or
+failed, if the tag was pushed more than once at that commit, or if you aren't a reviewer of every
+one; `--list` shows the state and approves nothing. The reviewers stay where they are, so this
+removes the clicking, not a control. A person runs it; agents don't.
 
 `Version` is not decorative — it goes out on every request as part of the User-Agent,
 alongside `APIVersion`, which is how HEY sees which SDK and which contract a client is

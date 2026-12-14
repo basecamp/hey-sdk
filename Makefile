@@ -243,6 +243,21 @@ endif
 	# No go/ tag here: release-go.yml's tag job pushes it once a reviewer approves,
 	# since the module proxy serves a go/ tag the moment it exists.
 	git push origin "v$(VERSION)"
+	@echo "Approve every publish at once with: make approve-release VERSION=$(VERSION)"
+
+# Approve every publish of a release tag in one step: make approve-release VERSION=x.y.z
+# Waits until each publish environment the release workflows name is pending,
+# prints them, asks once, then approves them all as you. Each environment keeps
+# its own required reviewers; this only saves the clicking. A person runs it.
+.PHONY: approve-release test-approve-release
+approve-release:
+ifndef VERSION
+	$(error VERSION is required. Usage: make approve-release VERSION=x.y.z)
+endif
+	@./scripts/approve-release "v$(VERSION)"
+
+test-approve-release:
+	@ruby ./scripts/test-approve-release.rb
 
 #------------------------------------------------------------------------------
 # Go SDK
@@ -472,7 +487,7 @@ audit-check:
 
 # Supported gate: Smithy + shipped Go, Rust, TypeScript, Kotlin and Swift SDKs
 check-mvp: smithy-check behavior-model-check behavior-traits-test account-scope-test open-enum-collapse-test drift-check-mvp \
-           url-routes-check resource-routes-check test-check-resource-routes go-check go-check-drift rs-check rs-check-drift \
+           url-routes-check resource-routes-check test-check-resource-routes test-approve-release go-check go-check-drift rs-check rs-check-drift \
            ts-check kt-check kt-check-drift swift-check swift-check-drift \
            sync-api-version-check provenance-check conformance-mvp
 	@echo "==> MVP gate passed"

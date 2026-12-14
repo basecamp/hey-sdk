@@ -421,6 +421,13 @@ jobs:
       - name: Check resource routes and their gate
         run: make resource-routes-check test-check-resource-routes
 
+      # scripts/approve-release submits a person's approval for every publish
+      # environment of a tag; the self-test pins what it waits for and what it
+      # refuses to approve (a tag off main, an environment the workflows don't
+      # name, a release with a rejected or failed run, runs from two pushes).
+      - name: Release approval script self-test
+        run: make test-approve-release
+
       # The API version every SDK reports, and the haystack commit and date it was taken from.
       # make release tags on this run passing, so whatever check-mvp holds has to run here.
       - name: Check the API version and its provenance
