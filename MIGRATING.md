@@ -22,7 +22,7 @@ journal entry failed to decode.
 
 ### Go
 
-- **`Recording.Id`, `Attendance.Id` and `Reminder.Id` are `*int64`** (#389): dereference after a nil check.
+- **`Recording.Id`, `Attendance.Id` and `Reminder.Id` are `*int64`, and `Recording` and `Reminder`'s `CreatedAt` and `UpdatedAt` are `*time.Time`** (#389): dereference after a nil check.
 - **`GetCalendarRecordingsParams.StartsOn` and `EndsOn` are `string`, and `Calendars().GetRecordings` refuses nil params or an empty bound as a usage error** (#394): always pass both dates.
 
 ### Kotlin and Swift
@@ -34,7 +34,7 @@ journal entry failed to decode.
 ### TypeScript
 
 - **`getCalendarRecordings` requires `query.starts_on` and `query.ends_on`** (#394): pass both; a call without them is now a type error.
-- **`Recording.id`, `Attendance.id` and `Reminder.id` may be absent or `null`, and `CalendarPeriod.recordings` may be absent** (#389): narrow before use.
+- **`Recording.id`, `Attendance.id` and `Reminder.id` may be absent or `null`, `Recording` and `Reminder`'s `created_at` and `updated_at` may be `null`, and `CalendarPeriod.recordings` may be absent** (#389): narrow before use.
 
 ## Every SDK: 0.41.0
 
