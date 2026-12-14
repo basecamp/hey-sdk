@@ -66,6 +66,12 @@ fn render_route(out: &mut String, operation: &Operation) {
         matches!(operation.response, Response::Html(_))
     )
     .unwrap();
+    match &operation.response {
+        Response::Download(media_type, _) => {
+            writeln!(out, "    download: Some(\"{media_type}\"),").unwrap();
+        }
+        _ => out.push_str("    download: None,\n"),
+    }
     writeln!(out, "    empty_on: &{:?},", operation.empty_on).unwrap();
     writeln!(out, "    lenient_success: {},", operation.lenient_success).unwrap();
     writeln!(out, "    unsigned: {},", operation.unsigned).unwrap();

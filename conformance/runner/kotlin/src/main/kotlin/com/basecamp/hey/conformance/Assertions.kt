@@ -164,7 +164,7 @@ private fun lastStatus(run: Run): Int = run.recorded.statuses.lastOrNull() ?: 0
 
 private fun checkRequestPath(run: Run, assertion: Assertion, which: Which) {
     val raw = expectedString(assertion, "requestPath")
-    val expected = if (run.case.asksForHtml || !run.case.isGeneratedRoute) raw else withJsonExtension(raw)
+    val expected = if (run.case.asksAsWritten || !run.case.isGeneratedRoute) raw else withJsonExtension(raw)
     val actual = which.pick(run.recorded.paths) ?: fail(noRequests())
     if (actual != expected) fail("Expected ${which.label} request path \"$expected\", got \"$actual\"")
 }

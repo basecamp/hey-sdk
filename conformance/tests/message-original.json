@@ -1,0 +1,51 @@
+[
+  {
+    "name": "DownloadMessageOriginal asks for the email source at its own path, as written",
+    "operation": "DownloadMessageOriginal",
+    "method": "GET",
+    "path": "/messages/{messageId}/original",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [{ "status": 200, "headers": { "Content-Type": "message/rfc822" } }],
+    "assertions": [
+      { "type": "requestMethod", "expected": "GET" },
+      { "type": "requestPath", "expected": "/messages/42/original" },
+      { "type": "lastRequestHeader", "path": "Accept", "expected": "message/rfc822" },
+      { "type": "requestCount", "expected": 1 },
+      { "type": "noError" }
+    ],
+    "configOverrides": { "clientLayer": "hey" },
+    "tags": ["messages", "download"]
+  },
+  {
+    "name": "DownloadMessageOriginal of a message never emailed is not found",
+    "operation": "DownloadMessageOriginal",
+    "method": "GET",
+    "path": "/messages/{messageId}/original",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [{ "status": 404 }],
+    "assertions": [
+      { "type": "errorCode", "expected": "not_found" },
+      { "type": "statusCode", "expected": 404 },
+      { "type": "requestCount", "expected": 1 }
+    ],
+    "configOverrides": { "clientLayer": "hey" },
+    "tags": ["messages", "download"]
+  },
+  {
+    "name": "DownloadMessageOriginal is resent after a 503 that sent nothing",
+    "operation": "DownloadMessageOriginal",
+    "method": "GET",
+    "path": "/messages/{messageId}/original",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [
+      { "status": 503, "headers": { "Retry-After": "0" } },
+      { "status": 200, "headers": { "Content-Type": "message/rfc822" } }
+    ],
+    "assertions": [
+      { "type": "requestCount", "expected": 2 },
+      { "type": "noError" }
+    ],
+    "configOverrides": { "clientLayer": "hey", "maxRetries": 2, "baseDelayMs": 1 },
+    "tags": ["messages", "download", "retry"]
+  }
+]

@@ -35,8 +35,9 @@ public struct TestCase: Sendable {
 
     public var runs: Int { max(repeatOperation, 1) }
 
-    /// Whether the case's operation reads a page HEY serves as HTML, which the SDK asks for as written.
-    public var asksForHTML: Bool { Routes.all.contains { $0.id == operation && $0.html } }
+    /// Whether the case's operation reads a page HEY serves as HTML, or a file it downloads, which the
+    /// SDK asks for as written.
+    public var asksAsWritten: Bool { Routes.all.contains { $0.id == operation && ($0.html || $0.download != nil) } }
 
     /// Whether the operation is a generated route. A hand-written convenience has none, and its
     /// fixture writes the path as the convenience sends it: a form write to `/snippets` goes there

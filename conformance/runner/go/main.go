@@ -1300,6 +1300,8 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.UpdateMessage(ctx, messageId, body)
 	case "DeleteMessage":
 		return client.DeleteMessage(ctx, getInt64Param(tc.PathParams, "messageId"))
+	case "DownloadMessageOriginal":
+		return client.DownloadMessageOriginal(ctx, getInt64Param(tc.PathParams, "messageId"))
 	case "GetMessageEdit":
 		messageId := getInt64Param(tc.PathParams, "messageId")
 		return client.GetMessageEdit(ctx, messageId)
@@ -1960,6 +1962,9 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 	switch tc.Operation {
 	case "DeleteMessage":
 		return nil, client.Messages().Delete(ctx, getInt64Param(tc.PathParams, "messageId"))
+	case "DownloadMessageOriginal":
+		_, err := client.Messages().DownloadOriginal(ctx, getInt64Param(tc.PathParams, "messageId"), io.Discard)
+		return nil, err
 	case "GetAccountInvoice":
 		return client.Accounts().GetInvoiceURL(ctx, getInt64Param(tc.PathParams, "accountId"), getInt64Param(tc.PathParams, "invoiceId"))
 	case "GetClosedAccount":

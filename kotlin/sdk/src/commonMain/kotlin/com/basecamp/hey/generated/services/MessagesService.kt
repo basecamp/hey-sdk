@@ -11,6 +11,7 @@ import com.basecamp.hey.generated.models.GetMessageResponseContent
 import com.basecamp.hey.generated.models.UpdateMessageResponseContent
 import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
+import kotlinx.io.files.Path
 
 /**
  * Service for Messages operations.
@@ -80,6 +81,22 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
         val operation = client.operation(Routes.DELETE_MESSAGE, listOf(messageId))
         operation.resourceId(messageId)
         return client.sendUnit(operation)
+    }
+
+    /**
+     * A message as it was emailed: its whole RFC 822 source, headers and every MIME part, as
+     * the web app's "View original" downloads it. A message that was never emailed, such as a
+     * sign-up welcome, has no original and is a 404. Each SDK writes the source to a destination
+     * as it arrives rather than holding it.
+     * @param messageId The message ID
+     * @param to The file the download is written to
+     * @param progress Hears the bytes written as they go in
+     * @return The bytes written
+     */
+    suspend fun downloadOriginal(messageId: Long, to: Path, progress: (received: Long) -> Unit = {}): Long {
+        val operation = client.operation(Routes.DOWNLOAD_MESSAGE_ORIGINAL, listOf(messageId))
+        operation.resourceId(messageId)
+        return client.download(operation, to, progress)
     }
 
     /**

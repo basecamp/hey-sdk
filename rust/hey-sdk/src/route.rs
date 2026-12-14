@@ -33,6 +33,10 @@ pub struct Route {
     /// The route answers a page as HTML rather than a JSON document, so it is asked for as
     /// written — no `.json` suffix — with `Accept: text/html`.
     pub html: bool,
+    /// The media type of the file the route answers — an email's source — when it answers
+    /// one rather than a document. It is asked for as written, with that `Accept`, and
+    /// written to a destination as it arrives rather than read into memory.
+    pub download: Option<&'static str>,
     /// The statuses that mean HEY has nothing for this route rather than that it failed — a
     /// 404 for a record that may simply not be there. Such an answer is empty, not an error.
     pub empty_on: &'static [u16],

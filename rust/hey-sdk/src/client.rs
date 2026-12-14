@@ -2368,6 +2368,7 @@ mod tests {
         idempotent: true,
         readonly: true,
         html: true,
+        download: None,
         empty_on: &[],
         lenient_success: false,
         unsigned: false,

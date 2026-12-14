@@ -401,6 +401,13 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 .await?;
             Ok(Outcome::Unit)
         }
+        "DownloadMessageOriginal" => {
+            client
+                .messages()
+                .download_original(int64_param(path, "messageId"), &mut tokio::io::sink())
+                .await?;
+            Ok(Outcome::Unit)
+        }
         "GetMessageEdit" => json(
             client
                 .messages()
@@ -1763,6 +1770,7 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
     match case.operation.as_str() {
         // Generated operations, sent through the client a HEY-layer case configures.
         "DeleteMessage"
+        | "DownloadMessageOriginal"
         | "GetAccountInvoice"
         | "RenameTopic"
         | "GetCollection"

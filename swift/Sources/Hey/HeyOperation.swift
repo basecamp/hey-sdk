@@ -56,6 +56,8 @@ public struct HeyOperation: Sendable, CustomStringConvertible {
     /// An attachment's upload to its storage URL, which the transport the SDK ships bounds by
     /// phase rather than by the client's timeout (`StorageHopBounds`).
     var storageHop = false
+    /// Where a download's body goes as it arrives (``HeyClient/download(_:to:)``).
+    var bodySink: BodySink?
     /// Set by ``unsigned()``; a route the model marks unsigned goes unsigned without it.
     private var unsignedRequested = false
 
@@ -68,8 +70,8 @@ public struct HeyOperation: Sendable, CustomStringConvertible {
         self.url = url
         self.idempotent = route?.idempotent ?? [.get, .put, .delete].contains(method)
         self.emptyOn = route?.emptyOn ?? []
-        self.accept = route?.html == true ? "text/html" : "application/json"
-        self.appendsJSONSuffix = route?.html != true
+        self.accept = route?.download ?? (route?.html == true ? "text/html" : "application/json")
+        self.appendsJSONSuffix = route?.html != true && route?.download == nil
     }
 
     /// Adds a query parameter. The same name may be added more than once.

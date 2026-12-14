@@ -91,13 +91,14 @@ impl TestCase {
         self.repeat_operation.max(1)
     }
 
-    /// Whether the case's operation reads a page HEY serves as HTML, which the SDK asks
-    /// for as written rather than with a `.json` suffix. The route says so, whatever the
-    /// mock answers: an error case for such an operation mocks JSON and still goes there.
-    pub fn asks_for_html(&self) -> bool {
-        ROUTES
-            .iter()
-            .any(|route| route.id == self.operation && route.html)
+    /// Whether the case's operation reads a page HEY serves as HTML, or a file it downloads,
+    /// which the SDK asks for as written rather than with a `.json` suffix. The route says so,
+    /// whatever the mock answers: an error case for such an operation mocks JSON and still
+    /// goes there.
+    pub fn asks_as_written(&self) -> bool {
+        ROUTES.iter().any(|route| {
+            route.id == self.operation && (route.html || route.download.is_some())
+        })
     }
 
     /// Whether the case's operation is a hand-written form convenience, which posts to HEY's

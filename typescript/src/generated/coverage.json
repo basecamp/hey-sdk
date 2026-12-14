@@ -73,6 +73,7 @@
     "DestroyDevice",
     "DisableNotificationBell",
     "DisableTopicNotificationBell",
+    "DownloadMessageOriginal",
     "EmptySpam",
     "EmptyTrash",
     "EnableNotificationBell",

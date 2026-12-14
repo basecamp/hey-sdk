@@ -135,6 +135,14 @@ the page as HEY serves it (no `.json` suffix, `Accept: text/html`) and answers t
 operation answers HTML today (the workflow stage did until HEY served it as JSON); the
 generator fixtures and the core tests, on a route of their own, keep the path working.
 
+An operation whose 2xx is a file — an email's source, `message/rfc822` — is a download: every
+generator emits a method that takes a destination (an `AsyncWrite` in Rust, a file in Kotlin
+and Swift, a `WritableStream` in TypeScript; Go's `Messages().DownloadOriginal` is the
+hand-written wrapper that takes an `io.Writer`), asks for the path as written with that media
+type as `Accept`, and writes the body there as it arrives. Each is bounded where no bytes move,
+never as a whole, and resent only before the destination takes its first byte. The media types
+a download may answer are listed in each generator (`DOWNLOADS`).
+
 A 2xx in any other representation — an image, a CSV, two representations on one status, a
 schema that is not a `$ref` — fails generation naming the operation. A method the crate
 cannot call is worse than no method, and one that quietly answered `()` for a page is how

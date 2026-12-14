@@ -147,12 +147,16 @@ enum Response: Equatable {
     case empty
     case json(String)
     case html(String)
+    /// A file in another representation — an email's source — written to a file as it arrives:
+    /// its media type, and the `String` alias the schema became.
+    case download(String, String)
 
     var describe: String {
         switch self {
         case .empty: return "no body"
         case let .json(name): return "\(name) as JSON"
         case let .html(name): return "\(name) as HTML"
+        case let .download(mediaType, name): return "\(name) as \(mediaType)"
         }
     }
 }
@@ -167,8 +171,11 @@ struct Retry {
 
 private let schemaReference = "#/components/schemas/"
 
-/// The representations the generator can emit a method for. Anything else fails generation.
+/// The documents the generator can emit a method for.
 private let representations = ["application/json", "text/html"]
+
+/// The files the generator emits a download for. Anything else fails generation.
+private let downloads = ["message/rfc822"]
 
 private func buildSchemas(_ openapi: JSON, _ naming: Naming) throws -> [Schema] {
     guard let components = openapi["components"]?["schemas"]?.object else {
@@ -522,16 +529,20 @@ private func representationOf(_ id: String, _ status: String, _ response: JSON, 
         throw GeneratorError(
             "\(id) answers \(status) in \(mediaTypes.count) representations (\(mediaTypes.joined(separator: ", "))); the generator emits one")
     }
-    guard representations.contains(mediaType) else {
+    guard representations.contains(mediaType) || downloads.contains(mediaType) else {
         throw GeneratorError(
-            "\(id) answers \(status) as \(mediaType), which the generator has no representation for; it emits \(representations.joined(separator: " and "))")
+            "\(id) answers \(status) as \(mediaType), which the generator has no representation for; it emits \(representations.joined(separator: " and ")) and downloads \(downloads.joined(separator: " and "))")
     }
     guard let reference = content[mediaType]?["schema"]?["$ref"]?.string else {
         throw GeneratorError(
             "\(id) answers \(status) as \(mediaType) with a schema that is not a $ref to components.schemas")
     }
     let name = naming.type(for: try referenceName(reference))
-    return mediaType == "text/html" ? .html(name) : .json(name)
+    switch mediaType {
+    case "application/json": return .json(name)
+    case "text/html": return .html(name)
+    default: return .download(mediaType, name)
+    }
 }
 
 /// Whether the route may be sent again after a failure: an explicit `x-hey-idempotent`
@@ -601,7 +612,7 @@ private func checkReferences(_ schemas: [Schema], _ services: [Service]) throws 
         if let body = operation.body { mentioned.append(body) }
         switch operation.response {
         case .empty: break
-        case let .json(name), let .html(name): mentioned.append(name)
+        case let .json(name), let .html(name), let .download(_, name): mentioned.append(name)
         }
         for name in mentioned where !known.contains(name) {
             throw GeneratorError("\(operation.id) refers to \(name), which is not in components.schemas")
@@ -613,10 +624,15 @@ private func checkReferences(_ schemas: [Schema], _ services: [Service]) throws 
 /// has to be a string alias.
 private func checkHtmlResponses(_ schemas: [Schema], _ services: [Service]) throws {
     for operation in services.flatMap(\.operations) {
-        guard case let .html(name) = operation.response else { continue }
-        if !resolvesToString(schemas, name) {
+        switch operation.response {
+        case let .html(name) where !resolvesToString(schemas, name):
             throw GeneratorError(
                 "\(operation.id) answers text/html as \(name), which is not a string schema; an HTML page is handed back as a String")
+        case let .download(mediaType, name) where !resolvesToString(schemas, name):
+            throw GeneratorError(
+                "\(operation.id) answers \(mediaType) as \(name), which is not a string schema; a file is written to a destination as bytes")
+        default:
+            continue
         }
     }
 }

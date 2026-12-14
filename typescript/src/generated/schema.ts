@@ -2381,6 +2381,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/{messageId}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A message as it was emailed: its whole RFC 822 source, headers and every MIME part, as
+         *     the web app's "View original" downloads it. A message that was never emailed, such as a
+         *     sign-up welcome, has no original and is a 404. Each SDK writes the source to a destination
+         *     as it arrives rather than holding it.
+         */
+        get: operations["DownloadMessageOriginal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/my/accounts/{accountId}/contact_groups.json": {
         parameters: {
             query?: never;
@@ -4965,6 +4987,8 @@ export interface components {
             app_url?: string;
             avatar_url?: string;
         };
+        /** @description An email's RFC 822 source. */
+        DownloadMessageOriginalOutputPayload: string;
         /** @description DraftMessage — a draft entry */
         DraftMessage: {
             /** Format: int64 */
@@ -15045,6 +15069,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DownloadMessageOriginal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DownloadMessageOriginal 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "message/rfc822": components["schemas"]["DownloadMessageOriginalOutputPayload"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
                 };
             };
             /** @description NotFoundError 404 response */

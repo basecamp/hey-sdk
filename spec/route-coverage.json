@@ -360,6 +360,11 @@
     "path": "/topics/{topicId}/notification_bell"
   },
   {
+    "method": "GET",
+    "operationId": "DownloadMessageOriginal",
+    "path": "/messages/{messageId}/original"
+  },
+  {
     "method": "DELETE",
     "operationId": "EmptySpam",
     "path": "/topics/spam/all.json"

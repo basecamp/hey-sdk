@@ -89,7 +89,7 @@ func (s *TopicsService) Rename(ctx context.Context, topicID int64, name string) 
 func (s *TopicsService) GetNotificationBell(ctx context.Context, topicID int64) (notifying bool, err error) {
 	op := OperationInfo{
 		Service: "Topics", Operation: "GetTopicNotificationBell",
-		ResourceType: "notification_bell", IsMutation: false, ResourceID: topicID,
+		ResourceType: "topic", IsMutation: false, ResourceID: topicID,
 	}
 
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
@@ -114,7 +114,7 @@ func (s *TopicsService) GetNotificationBell(ctx context.Context, topicID int64) 
 func (s *TopicsService) EnableNotificationBell(ctx context.Context, topicID int64) error {
 	op := OperationInfo{
 		Service: "Topics", Operation: "EnableTopicNotificationBell",
-		ResourceType: "notification_bell", IsMutation: true, ResourceID: topicID,
+		ResourceType: "topic", IsMutation: true, ResourceID: topicID,
 	}
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
 		resp, err := s.client.genClient().EnableTopicNotificationBellWithResponse(ctx, topicID)
@@ -130,7 +130,7 @@ func (s *TopicsService) EnableNotificationBell(ctx context.Context, topicID int6
 func (s *TopicsService) DisableNotificationBell(ctx context.Context, topicID int64) error {
 	op := OperationInfo{
 		Service: "Topics", Operation: "DisableTopicNotificationBell",
-		ResourceType: "notification_bell", IsMutation: true, ResourceID: topicID,
+		ResourceType: "topic", IsMutation: true, ResourceID: topicID,
 	}
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
 		resp, err := s.client.genClient().DisableTopicNotificationBellWithResponse(ctx, topicID)

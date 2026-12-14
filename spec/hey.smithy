@@ -36,6 +36,7 @@ use smithy.api#httpBearerAuth
 use smithy.api#httpLabel
 use smithy.api#httpQuery
 use smithy.api#httpPayload
+use smithy.api#mediaType
 use smithy.api#required
 use smithy.api#readonly
 use smithy.api#idempotent
@@ -207,6 +208,7 @@ service HEY {
 
         // Messages (3 MVP)
         GetMessage
+        DownloadMessageOriginal
         CreateMessage
         UpdateMessage
         DeleteMessage
@@ -3249,6 +3251,37 @@ structure GetMessageOutput {
     @required
     message: Message
 }
+
+/// A message as it was emailed: its whole RFC 822 source, headers and every MIME part, as
+/// the web app's "View original" downloads it. A message that was never emailed, such as a
+/// sign-up welcome, has no original and is a 404. Each SDK writes the source to a destination
+/// as it arrives rather than holding it.
+@readonly
+@http(method: "GET", uri: "/messages/{messageId}/original")
+@tags(["Messages"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation DownloadMessageOriginal {
+    input: DownloadMessageOriginalInput
+    output: DownloadMessageOriginalOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure DownloadMessageOriginalInput {
+    @httpLabel
+    @required
+    messageId: Long
+}
+
+structure DownloadMessageOriginalOutput {
+    @httpPayload
+    @required
+    original: MessageOriginal
+}
+
+/// An email's RFC 822 source.
+@mediaType("message/rfc822")
+blob MessageOriginal
 
 /// Create a new message (start a new topic).
 /// The acting sender ID must be included; the Go SDK resolves this automatically.

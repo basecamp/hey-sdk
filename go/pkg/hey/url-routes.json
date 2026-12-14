@@ -1227,6 +1227,19 @@
       }
     },
     {
+      "pattern": "/messages/{messageId}/original",
+      "resource": "Messages",
+      "operations": {
+        "GET": "DownloadMessageOriginal"
+      },
+      "params": {
+        "messageId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/my/accounts/{accountId}/contact_groups",
       "resource": "Contacts",
       "operations": {

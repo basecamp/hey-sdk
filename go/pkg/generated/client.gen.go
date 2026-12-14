@@ -1574,6 +1574,9 @@ type Domain struct {
 	Id        int64  `json:"id"`
 }
 
+// DownloadMessageOriginalOutputPayload An email's RFC 822 source.
+type DownloadMessageOriginalOutputPayload = string
+
 // DraftMessage DraftMessage — a draft entry
 type DraftMessage struct {
 	AccountId         int64     `json:"account_id,omitempty"`
@@ -4713,6 +4716,7 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"GetMessage":                    {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateMessage":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetMessageEdit":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"DownloadMessageOriginal":       {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListContactGroups":             {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"CreateContactGroup":            {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteContactGroup":            {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -5734,6 +5738,9 @@ type ClientInterface interface {
 
 	// GetMessageEdit request
 	GetMessageEdit(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DownloadMessageOriginal request
+	DownloadMessageOriginal(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListContactGroups request
 	ListContactGroups(ctx context.Context, accountId int64, params *ListContactGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7616,6 +7623,14 @@ func (c *Client) GetMessageEdit(ctx context.Context, messageId int64, reqEditors
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetMessageEditRequest(c.Server, messageId)
 	}, true, "GetMessageEdit", reqEditors...)
+}
+
+// DownloadMessageOriginal is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DownloadMessageOriginal(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDownloadMessageOriginalRequest(c.Server, messageId)
+	}, true, "DownloadMessageOriginal", reqEditors...)
 }
 
 // ListContactGroups is marked as idempotent and will be retried on transient failures.
@@ -14719,6 +14734,40 @@ func NewGetMessageEditRequest(server string, messageId int64) (*http.Request, er
 	return req, nil
 }
 
+// NewDownloadMessageOriginalRequest generates requests for DownloadMessageOriginal
+func NewDownloadMessageOriginalRequest(server string, messageId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "messageId", runtime.ParamLocationPath, messageId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/messages/%s/original", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListContactGroupsRequest generates requests for ListContactGroups
 func NewListContactGroupsRequest(server string, accountId int64, params *ListContactGroupsParams) (*http.Request, error) {
 	var err error
@@ -19361,6 +19410,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"GetMessage":                              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateMessage":                           {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"GetMessageEdit":                          {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"DownloadMessageOriginal":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListContactGroups":                       {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateContactGroup":                      {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteContactGroup":                      {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -21844,6 +21894,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetMessageEditWithResponse(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*GetMessageEditResponse, error)
+
+	// DownloadMessageOriginalWithResponse performs a GET /messages/{messageId}/original (the `DownloadMessageOriginal` operationId) request.
+	//
+	// A message as it was emailed: its whole RFC 822 source, headers and every MIME part, as
+	// the web app's "View original" downloads it. A message that was never emailed, such as a
+	// sign-up welcome, has no original and is a 404. Each SDK writes the source to a destination
+	// as it arrives rather than holding it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DownloadMessageOriginalWithResponse(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*DownloadMessageOriginalResponse, error)
 
 	// ListContactGroupsWithResponse performs a GET /my/accounts/{accountId}/contact_groups.json (the `ListContactGroups` operationId) request.
 	//
@@ -32194,6 +32254,75 @@ func (r GetMessageEditResponse) ContentType() string {
 	return ""
 }
 
+type DownloadMessageOriginalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DownloadMessageOriginalResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DownloadMessageOriginalResponse) GetJSON403() *ForbiddenErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DownloadMessageOriginalResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DownloadMessageOriginalResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DownloadMessageOriginalResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DownloadMessageOriginalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DownloadMessageOriginalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DownloadMessageOriginalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DownloadMessageOriginalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListContactGroupsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -41974,6 +42103,22 @@ func (c *ClientWithResponses) GetMessageEditWithResponse(ctx context.Context, me
 		return nil, err
 	}
 	return ParseGetMessageEditResponse(rsp)
+}
+
+// DownloadMessageOriginalWithResponse performs a GET /messages/{messageId}/original (the `DownloadMessageOriginal` operationId) request.
+//
+// A message as it was emailed: its whole RFC 822 source, headers and every MIME part, as
+// the web app's "View original" downloads it. A message that was never emailed, such as a
+// sign-up welcome, has no original and is a 404. Each SDK writes the source to a destination
+// as it arrives rather than holding it.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DownloadMessageOriginalWithResponse(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*DownloadMessageOriginalResponse, error) {
+	rsp, err := c.DownloadMessageOriginal(ctx, messageId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDownloadMessageOriginalResponse(rsp)
 }
 
 // ListContactGroupsWithResponse performs a GET /my/accounts/{accountId}/contact_groups.json (the `ListContactGroups` operationId) request.
@@ -52848,6 +52993,71 @@ func ParseGetMessageEditResponse(rsp *http.Response) (*GetMessageEditResponse, e
 				return nil, err
 			}
 			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseDownloadMessageOriginalResponse parses an HTTP response from a DownloadMessageOriginalWithResponse call
+func ParseDownloadMessageOriginalResponse(rsp *http.Response) (*DownloadMessageOriginalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DownloadMessageOriginalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DownloadMessageOriginalResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest ForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 			var dest NotFoundErrorResponseContent
