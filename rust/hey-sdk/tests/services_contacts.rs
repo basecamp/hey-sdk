@@ -443,7 +443,9 @@ async fn screened_out_is_read_a_page_at_a_time_with_its_total() {
 
     let first = client
         .contacts()
-        .get_screened_out_topics(&hey_sdk::services::contacts::GetScreenedOutTopicsParams::default())
+        .get_screened_out_topics(
+            &hey_sdk::services::contacts::GetScreenedOutTopicsParams::default(),
+        )
         .await
         .unwrap();
     assert_eq!(Some("Screened Out"), first.value().title.as_deref());
@@ -472,5 +474,9 @@ async fn erasing_screened_out_is_one_delete_hey_answers_with_no_content() {
         .expect(1)
         .mount(&server)
         .await;
-    client(&server).contacts().erase_screened_out().await.unwrap();
+    client(&server)
+        .contacts()
+        .erase_screened_out()
+        .await
+        .unwrap();
 }
