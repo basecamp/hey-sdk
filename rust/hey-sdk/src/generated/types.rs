@@ -3710,6 +3710,17 @@ pub type GetTopicEntriesResponseContent = Vec<Entry>;
 
 pub type GetTopicNettingsResponseContent = TopicNettingsResponse;
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetTopicNotificationBellResponseContent {
+    /// True while the caller gets a push notification for each new message on the thread.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub notifying: bool,
+}
+
 pub type GetTopicPublicationResponseContent = TopicPublication;
 
 pub type GetTopicResponseContent = Topic;
@@ -5774,6 +5785,11 @@ pub struct Topic {
     /// screened-in one that sits in the trash or spam. Present on GetTopic.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub screened_in: Option<bool>,
+    /// Whether the caller's bell is on for the thread, so they get a push notification for
+    /// each new message on it. Present on GetTopic; turn it on or off with
+    /// EnableTopicNotificationBell and DisableTopicNotificationBell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notifying: Option<bool>,
 }
 
 /// Who a note on a topic reaches.

@@ -1487,6 +1487,27 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `DELETE /topics/{topicId}/notification_bell`
+    public static let disableTopicNotificationBell = Route(
+        id: "DisableTopicNotificationBell",
+        service: "Topics",
+        method: .delete,
+        path: "/topics/{topicId}/notification_bell",
+        pattern: "/topics/{topicId}/notification_bell",
+        resource: "Topics",
+        resourceType: "topic",
+        params: [
+            RouteParam(name: "topicId", role: .parent, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `DELETE /topics/spam/all.json`
     public static let emptySpam = Route(
         id: "EmptySpam",
@@ -1536,6 +1557,27 @@ public enum Routes {
         resourceType: "notification_bell",
         params: [
             RouteParam(name: "notifiableSgid", role: .recording, kind: .string),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `POST /topics/{topicId}/notification_bell`
+    public static let enableTopicNotificationBell = Route(
+        id: "EnableTopicNotificationBell",
+        service: "Topics",
+        method: .post,
+        path: "/topics/{topicId}/notification_bell",
+        pattern: "/topics/{topicId}/notification_bell",
+        resource: "Topics",
+        resourceType: "topic",
+        params: [
+            RouteParam(name: "topicId", role: .parent, kind: .int64),
         ],
         idempotent: true,
         readonly: false,
@@ -2554,6 +2596,27 @@ public enum Routes {
         resource: "Topics",
         resourceType: "topic",
         params: [],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /topics/{topicId}/notification_bell`
+    public static let getTopicNotificationBell = Route(
+        id: "GetTopicNotificationBell",
+        service: "Topics",
+        method: .get,
+        path: "/topics/{topicId}/notification_bell",
+        pattern: "/topics/{topicId}/notification_bell",
+        resource: "Topics",
+        resourceType: "topic",
+        params: [
+            RouteParam(name: "topicId", role: .parent, kind: .int64),
+        ],
         idempotent: true,
         readonly: true,
         html: false,
@@ -4948,9 +5011,11 @@ public enum Routes {
         deleteWorldPostPin,
         destroyDevice,
         disableNotificationBell,
+        disableTopicNotificationBell,
         emptySpam,
         emptyTrash,
         enableNotificationBell,
+        enableTopicNotificationBell,
         eraseScreenedOut,
         filePostings,
         getAccountBilling,
@@ -5001,6 +5066,7 @@ public enum Routes {
         getTopicCommentAudience,
         getTopicEntries,
         getTopicNettings,
+        getTopicNotificationBell,
         getTopicPublication,
         getTrailbox,
         getTrashTopics,

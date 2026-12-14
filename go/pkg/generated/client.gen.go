@@ -2140,6 +2140,12 @@ type GetTopicEntriesResponseContent = []Entry
 // GetTopicNettingsResponseContent TopicNettingsResponse — one page of the Catch-all
 type GetTopicNettingsResponseContent = TopicNettingsResponse
 
+// GetTopicNotificationBellResponseContent defines model for GetTopicNotificationBellResponseContent.
+type GetTopicNotificationBellResponseContent struct {
+	// Notifying True while the caller gets a push notification for each new message on the thread.
+	Notifying bool `json:"notifying"`
+}
+
 // GetTopicPublicationResponseContent defines model for GetTopicPublicationResponseContent.
 type GetTopicPublicationResponseContent = TopicPublication
 
@@ -3390,6 +3396,11 @@ type Topic struct {
 	// LatestEntry Entry — a message entry within a topic
 	LatestEntry Entry  `json:"latest_entry,omitempty"`
 	Name        string `json:"name,omitempty"`
+
+	// Notifying Whether the caller's bell is on for the thread, so they get a push notification for
+	// each new message on it. Present on GetTopic; turn it on or off with
+	// EnableTopicNotificationBell and DisableTopicNotificationBell.
+	Notifying bool `json:"notifying,omitempty"`
 
 	// Posting Posting — polymorphic by `kind` (topic, bundle, entry)
 	Posting Posting `json:"posting,omitempty"`
@@ -4772,6 +4783,9 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"GetTopicCommentAudience":       {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetTopicEntries":               {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"MoveTopic":                     {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"DisableTopicNotificationBell":  {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"GetTopicNotificationBell":      {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"EnableTopicNotificationBell":   {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetTopicPublication":           {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DeleteSpamTopic":               {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"RestoreTopic":                  {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -5995,6 +6009,15 @@ type ClientInterface interface {
 	MoveTopicWithBody(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	MoveTopic(ctx context.Context, topicId int64, body MoveTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DisableTopicNotificationBell request
+	DisableTopicNotificationBell(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTopicNotificationBell request
+	GetTopicNotificationBell(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EnableTopicNotificationBell request
+	EnableTopicNotificationBell(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTopicPublication request
 	GetTopicPublication(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8485,6 +8508,30 @@ func (c *Client) MoveTopic(ctx context.Context, topicId int64, body MoveTopicJSO
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewMoveTopicRequest(c.Server, topicId, body)
 	}, false, "MoveTopic", reqEditors...)
+}
+
+// DisableTopicNotificationBell is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) DisableTopicNotificationBell(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewDisableTopicNotificationBellRequest(c.Server, topicId)
+	}, true, "DisableTopicNotificationBell", reqEditors...)
+}
+
+// GetTopicNotificationBell is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetTopicNotificationBell(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetTopicNotificationBellRequest(c.Server, topicId)
+	}, true, "GetTopicNotificationBell", reqEditors...)
+}
+
+// EnableTopicNotificationBell is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) EnableTopicNotificationBell(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewEnableTopicNotificationBellRequest(c.Server, topicId)
+	}, true, "EnableTopicNotificationBell", reqEditors...)
 }
 
 // GetTopicPublication is marked as idempotent and will be retried on transient failures.
@@ -17822,6 +17869,108 @@ func NewMoveTopicRequestWithBody(server string, topicId int64, contentType strin
 	return req, nil
 }
 
+// NewDisableTopicNotificationBellRequest generates requests for DisableTopicNotificationBell
+func NewDisableTopicNotificationBellRequest(server string, topicId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "topicId", runtime.ParamLocationPath, topicId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/topics/%s/notification_bell", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetTopicNotificationBellRequest generates requests for GetTopicNotificationBell
+func NewGetTopicNotificationBellRequest(server string, topicId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "topicId", runtime.ParamLocationPath, topicId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/topics/%s/notification_bell", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewEnableTopicNotificationBellRequest generates requests for EnableTopicNotificationBell
+func NewEnableTopicNotificationBellRequest(server string, topicId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "topicId", runtime.ParamLocationPath, topicId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/topics/%s/notification_bell", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTopicPublicationRequest generates requests for GetTopicPublication
 func NewGetTopicPublicationRequest(server string, topicId int64) (*http.Request, error) {
 	var err error
@@ -19285,6 +19434,9 @@ var operationMetadata = map[string]OperationMetadata{
 	"GetTopicCommentAudience":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetTopicEntries":                         {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"MoveTopic":                               {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"DisableTopicNotificationBell":            {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"GetTopicNotificationBell":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"EnableTopicNotificationBell":             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetTopicPublication":                     {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteSpamTopic":                         {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"RestoreTopic":                            {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -22530,6 +22682,30 @@ type ClientWithResponsesInterface interface {
 	//
 	// Answers 204 without moving anything when the acting user has no posting for the topic.
 	MoveTopicWithResponse(ctx context.Context, topicId int64, body MoveTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveTopicResponse, error)
+
+	// DisableTopicNotificationBellWithResponse performs a DELETE /topics/{topicId}/notification_bell (the `DisableTopicNotificationBell` operationId) request.
+	//
+	// Stop push notifications for a thread. Turning off a bell that is already off changes
+	// nothing. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DisableTopicNotificationBellWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*DisableTopicNotificationBellResponse, error)
+
+	// GetTopicNotificationBellWithResponse performs a GET /topics/{topicId}/notification_bell (the `GetTopicNotificationBell` operationId) request.
+	//
+	// Whether the caller's bell is on for a thread. A thread the caller isn't on, such as one in
+	// an account's catch-all net, is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetTopicNotificationBellWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*GetTopicNotificationBellResponse, error)
+
+	// EnableTopicNotificationBellWithResponse performs a POST /topics/{topicId}/notification_bell (the `EnableTopicNotificationBell` operationId) request.
+	//
+	// Get a push notification for each new message on a thread. Turning on a bell that is
+	// already on changes nothing. Returns no content.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	EnableTopicNotificationBellWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*EnableTopicNotificationBellResponse, error)
 
 	// GetTopicPublicationWithResponse performs a GET /topics/{topicId}/publication.json (the `GetTopicPublication` operationId) request.
 	//
@@ -36775,6 +36951,199 @@ func (r MoveTopicResponse) ContentType() string {
 	return ""
 }
 
+type DisableTopicNotificationBellResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DisableTopicNotificationBellResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DisableTopicNotificationBellResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DisableTopicNotificationBellResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DisableTopicNotificationBellResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DisableTopicNotificationBellResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DisableTopicNotificationBellResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DisableTopicNotificationBellResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DisableTopicNotificationBellResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetTopicNotificationBellResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetTopicNotificationBellResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTopicNotificationBellResponse) GetJSON200() *GetTopicNotificationBellResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetTopicNotificationBellResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetTopicNotificationBellResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetTopicNotificationBellResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetTopicNotificationBellResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTopicNotificationBellResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTopicNotificationBellResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTopicNotificationBellResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTopicNotificationBellResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EnableTopicNotificationBellResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r EnableTopicNotificationBellResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r EnableTopicNotificationBellResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r EnableTopicNotificationBellResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r EnableTopicNotificationBellResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r EnableTopicNotificationBellResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EnableTopicNotificationBellResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EnableTopicNotificationBellResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EnableTopicNotificationBellResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetTopicPublicationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -43049,6 +43418,48 @@ func (c *ClientWithResponses) MoveTopicWithResponse(ctx context.Context, topicId
 		return nil, err
 	}
 	return ParseMoveTopicResponse(rsp)
+}
+
+// DisableTopicNotificationBellWithResponse performs a DELETE /topics/{topicId}/notification_bell (the `DisableTopicNotificationBell` operationId) request.
+//
+// Stop push notifications for a thread. Turning off a bell that is already off changes
+// nothing. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DisableTopicNotificationBellWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*DisableTopicNotificationBellResponse, error) {
+	rsp, err := c.DisableTopicNotificationBell(ctx, topicId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisableTopicNotificationBellResponse(rsp)
+}
+
+// GetTopicNotificationBellWithResponse performs a GET /topics/{topicId}/notification_bell (the `GetTopicNotificationBell` operationId) request.
+//
+// Whether the caller's bell is on for a thread. A thread the caller isn't on, such as one in
+// an account's catch-all net, is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetTopicNotificationBellWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*GetTopicNotificationBellResponse, error) {
+	rsp, err := c.GetTopicNotificationBell(ctx, topicId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTopicNotificationBellResponse(rsp)
+}
+
+// EnableTopicNotificationBellWithResponse performs a POST /topics/{topicId}/notification_bell (the `EnableTopicNotificationBell` operationId) request.
+//
+// Get a push notification for each new message on a thread. Turning on a bell that is
+// already on changes nothing. Returns no content.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) EnableTopicNotificationBellWithResponse(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*EnableTopicNotificationBellResponse, error) {
+	rsp, err := c.EnableTopicNotificationBell(ctx, topicId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEnableTopicNotificationBellResponse(rsp)
 }
 
 // GetTopicPublicationWithResponse performs a GET /topics/{topicId}/publication.json (the `GetTopicPublication` operationId) request.
@@ -57065,6 +57476,193 @@ func ParseMoveTopicResponse(rsp *http.Response) (*MoveTopicResponse, error) {
 	if _, err := func() (*MoveTopicResponse, error) {
 		switch {
 		case rsp.StatusCode == 200:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseDisableTopicNotificationBellResponse parses an HTTP response from a DisableTopicNotificationBellWithResponse call
+func ParseDisableTopicNotificationBellResponse(rsp *http.Response) (*DisableTopicNotificationBellResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DisableTopicNotificationBellResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*DisableTopicNotificationBellResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
+			break // No content-type
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseGetTopicNotificationBellResponse parses an HTTP response from a GetTopicNotificationBellWithResponse call
+func ParseGetTopicNotificationBellResponse(rsp *http.Response) (*GetTopicNotificationBellResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTopicNotificationBellResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetTopicNotificationBellResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest GetTopicNotificationBellResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseEnableTopicNotificationBellResponse parses an HTTP response from a EnableTopicNotificationBellWithResponse call
+func ParseEnableTopicNotificationBellResponse(rsp *http.Response) (*EnableTopicNotificationBellResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EnableTopicNotificationBellResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*EnableTopicNotificationBellResponse, error) {
+		switch {
+		case rsp.StatusCode == 204:
 			break // No content-type
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:

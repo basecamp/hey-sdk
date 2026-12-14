@@ -1499,6 +1499,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `DELETE /topics/{topicId}/notification_bell` */
+    val DISABLE_TOPIC_NOTIFICATION_BELL: Route = Route(
+        id = "DisableTopicNotificationBell",
+        service = "Topics",
+        method = Method.DELETE,
+        path = "/topics/{topicId}/notification_bell",
+        pattern = "/topics/{topicId}/notification_bell",
+        resource = "Topics",
+        resourceType = "topic",
+        params = listOf(
+            RouteParam("topicId", ParamRole.PARENT, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `DELETE /topics/spam/all.json` */
     val EMPTY_SPAM: Route = Route(
         id = "EmptySpam",
@@ -1548,6 +1569,27 @@ object Routes {
         resourceType = "notification_bell",
         params = listOf(
             RouteParam("notifiableSgid", ParamRole.RECORDING, ParamKind.STRING),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `POST /topics/{topicId}/notification_bell` */
+    val ENABLE_TOPIC_NOTIFICATION_BELL: Route = Route(
+        id = "EnableTopicNotificationBell",
+        service = "Topics",
+        method = Method.POST,
+        path = "/topics/{topicId}/notification_bell",
+        pattern = "/topics/{topicId}/notification_bell",
+        resource = "Topics",
+        resourceType = "topic",
+        params = listOf(
+            RouteParam("topicId", ParamRole.PARENT, ParamKind.INT64),
         ),
         idempotent = true,
         readonly = false,
@@ -2566,6 +2608,27 @@ object Routes {
         resource = "Topics",
         resourceType = "topic",
         params = emptyList(),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /topics/{topicId}/notification_bell` */
+    val GET_TOPIC_NOTIFICATION_BELL: Route = Route(
+        id = "GetTopicNotificationBell",
+        service = "Topics",
+        method = Method.GET,
+        path = "/topics/{topicId}/notification_bell",
+        pattern = "/topics/{topicId}/notification_bell",
+        resource = "Topics",
+        resourceType = "topic",
+        params = listOf(
+            RouteParam("topicId", ParamRole.PARENT, ParamKind.INT64),
+        ),
         idempotent = true,
         readonly = true,
         html = false,
@@ -4960,9 +5023,11 @@ object Routes {
         DELETE_WORLD_POST_PIN,
         DESTROY_DEVICE,
         DISABLE_NOTIFICATION_BELL,
+        DISABLE_TOPIC_NOTIFICATION_BELL,
         EMPTY_SPAM,
         EMPTY_TRASH,
         ENABLE_NOTIFICATION_BELL,
+        ENABLE_TOPIC_NOTIFICATION_BELL,
         ERASE_SCREENED_OUT,
         FILE_POSTINGS,
         GET_ACCOUNT_BILLING,
@@ -5013,6 +5078,7 @@ object Routes {
         GET_TOPIC_COMMENT_AUDIENCE,
         GET_TOPIC_ENTRIES,
         GET_TOPIC_NETTINGS,
+        GET_TOPIC_NOTIFICATION_BELL,
         GET_TOPIC_PUBLICATION,
         GET_TRAILBOX,
         GET_TRASH_TOPICS,

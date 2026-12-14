@@ -138,7 +138,7 @@ enum TimeFormat {
 @httpBearerAuth
 @heyAccountScope(query: "filtered_account_id")
 service HEY {
-    version: "2026-12-11"
+    version: "2026-12-14"
     operations: [
         // Identity (4 MVP)
         GetIdentity
@@ -189,6 +189,9 @@ service HEY {
         // Topics (6 MVP)
         GetTopic
         RenameTopic
+        GetTopicNotificationBell
+        EnableTopicNotificationBell
+        DisableTopicNotificationBell
         GetTopicEntries
         GetSentTopics
         GetSpamTopics
@@ -1043,6 +1046,11 @@ structure Topic {
     /// its sender out; true once they screened it in. Tells an unscreened thread from a
     /// screened-in one that sits in the trash or spam. Present on GetTopic.
     screened_in: Boolean
+
+    /// Whether the caller's bell is on for the thread, so they get a push notification for
+    /// each new message on it. Present on GetTopic; turn it on or off with
+    /// EnableTopicNotificationBell and DisableTopicNotificationBell.
+    notifying: Boolean
 }
 
 list TopicList {
@@ -2775,6 +2783,59 @@ structure GetTopicInput {
 structure GetTopicOutput {
     @required
     topic: Topic
+}
+
+/// Whether the caller's bell is on for a thread. A thread the caller isn't on, such as one in
+/// an account's catch-all net, is not found.
+@readonly
+@http(method: "GET", uri: "/topics/{topicId}/notification_bell")
+@tags(["Topics"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(false)
+operation GetTopicNotificationBell {
+    input: TopicNotificationBellInput
+    output: GetTopicNotificationBellOutput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetTopicNotificationBellOutput {
+    /// True while the caller gets a push notification for each new message on the thread.
+    @required
+    notifying: Boolean
+}
+
+/// Get a push notification for each new message on a thread. Turning on a bell that is
+/// already on changes nothing. Returns no content.
+@idempotent
+@http(method: "POST", uri: "/topics/{topicId}/notification_bell", code: 204)
+@tags(["Topics"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation EnableTopicNotificationBell {
+    input: TopicNotificationBellInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+/// Stop push notifications for a thread. Turning off a bell that is already off changes
+/// nothing. Returns no content.
+@idempotent
+@http(method: "DELETE", uri: "/topics/{topicId}/notification_bell", code: 204)
+@tags(["Topics"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation DisableTopicNotificationBell {
+    input: TopicNotificationBellInput
+    errors: [UnauthorizedError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure TopicNotificationBellInput {
+    @httpLabel
+    @required
+    topicId: Long
 }
 
 /// Rename a topic. HEY normalizes a blank name to "No subject" and truncates

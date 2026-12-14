@@ -1180,6 +1180,24 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "DisableTopicNotificationBell": {
+      "destructive": false,
+      "idempotent": true,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "EmptySpam": {
       "destructive": true,
       "idempotent": true,
@@ -1217,6 +1235,24 @@
       "untrusted_content": false
     },
     "EnableNotificationBell": {
+      "destructive": false,
+      "idempotent": true,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
+    "EnableTopicNotificationBell": {
       "destructive": false,
       "idempotent": true,
       "no_redirect": false,
@@ -2199,6 +2235,24 @@
       },
       "unsigned": false,
       "untrusted_content": true
+    },
+    "GetTopicNotificationBell": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
     },
     "GetTopicPublication": {
       "destructive": false,

@@ -3298,5 +3298,10 @@
     "method": "GET",
     "path": "/outpost/.well-known/jwks.json",
     "reason": "infrastructure: the public keys that verify the tokens HEY issues to a separate service, not an API of the mailbox"
+  },
+  {
+    "method": "GET",
+    "path": "/messages/{message_id}/original",
+    "reason": "pending: DownloadMessageOriginal models it in hey-sdk#397, which drops this exclusion"
   }
 ]

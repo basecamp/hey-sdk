@@ -83,6 +83,64 @@ func (s *TopicsService) Rename(ctx context.Context, topicID int64, name string) 
 	})
 }
 
+// GetNotificationBell answers whether the caller's bell is on for the topic, so they get a
+// push notification for each new message on it. A topic the caller isn't on, such as one in
+// an account's catch-all net, is not found.
+func (s *TopicsService) GetNotificationBell(ctx context.Context, topicID int64) (notifying bool, err error) {
+	op := OperationInfo{
+		Service: "Topics", Operation: "GetTopicNotificationBell",
+		ResourceType: "notification_bell", IsMutation: false, ResourceID: topicID,
+	}
+
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, rerr := s.client.genClient().GetTopicNotificationBellWithResponse(ctx, topicID)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the bell of topic %d", resp.StatusCode(), topicID))
+		}
+		notifying = resp.JSON200.Notifying
+		return nil
+	})
+	return notifying, err
+}
+
+// EnableNotificationBell turns on the caller's bell for the topic. Turning on a bell that is
+// already on changes nothing.
+func (s *TopicsService) EnableNotificationBell(ctx context.Context, topicID int64) error {
+	op := OperationInfo{
+		Service: "Topics", Operation: "EnableTopicNotificationBell",
+		ResourceType: "notification_bell", IsMutation: true, ResourceID: topicID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().EnableTopicNotificationBellWithResponse(ctx, topicID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
+// DisableNotificationBell turns off the caller's bell for the topic. Turning off a bell that
+// is already off changes nothing.
+func (s *TopicsService) DisableNotificationBell(ctx context.Context, topicID int64) error {
+	op := OperationInfo{
+		Service: "Topics", Operation: "DisableTopicNotificationBell",
+		ResourceType: "notification_bell", IsMutation: true, ResourceID: topicID,
+	}
+	return s.client.instrument(ctx, op, func(ctx context.Context) error {
+		resp, err := s.client.genClient().DisableTopicNotificationBellWithResponse(ctx, topicID)
+		if err != nil {
+			return err
+		}
+		return CheckResponse(resp.HTTPResponse)
+	})
+}
+
 // GetEntries returns entries for a specific topic.
 //
 // The entry index is paginated by geared_pagination, so the page in params is a cursor out

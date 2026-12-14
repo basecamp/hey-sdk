@@ -58,4 +58,10 @@ data class Topic(
      */
     @SerialName("screened_in")
     val screenedIn: Boolean? = null,
+    /**
+     * Whether the caller's bell is on for the thread, so they get a push notification for
+     * each new message on it. Present on GetTopic; turn it on or off with
+     * EnableTopicNotificationBell and DisableTopicNotificationBell.
+     */
+    val notifying: Boolean? = null,
 )

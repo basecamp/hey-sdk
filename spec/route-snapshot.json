@@ -4049,6 +4049,10 @@
   },
   {
     "method": "GET",
+    "path": "/messages/{message_id}/original"
+  },
+  {
+    "method": "GET",
     "path": "/messages/{message_id}/print"
   },
   {
@@ -4673,6 +4677,10 @@
   },
   {
     "method": "POST",
+    "path": "/oauth/authorizations/switch"
+  },
+  {
+    "method": "POST",
     "path": "/oauth/clients"
   },
   {
@@ -4690,6 +4698,10 @@
   {
     "method": "POST",
     "path": "/oauth/device_verification/approve"
+  },
+  {
+    "method": "POST",
+    "path": "/oauth/device_verification/switch"
   },
   {
     "method": "POST",
@@ -5926,6 +5938,18 @@
   {
     "method": "GET",
     "path": "/topics/{topic_id}/notices"
+  },
+  {
+    "method": "DELETE",
+    "path": "/topics/{topic_id}/notification_bell"
+  },
+  {
+    "method": "GET",
+    "path": "/topics/{topic_id}/notification_bell"
+  },
+  {
+    "method": "POST",
+    "path": "/topics/{topic_id}/notification_bell"
   },
   {
     "method": "POST",

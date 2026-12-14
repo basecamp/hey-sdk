@@ -1811,6 +1811,21 @@
       }
     },
     {
+      "pattern": "/topics/{topicId}/notification_bell",
+      "resource": "Topics",
+      "operations": {
+        "DELETE": "DisableTopicNotificationBell",
+        "GET": "GetTopicNotificationBell",
+        "POST": "EnableTopicNotificationBell"
+      },
+      "params": {
+        "topicId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/topics/{topicId}/publication",
       "resource": "Publications",
       "operations": {

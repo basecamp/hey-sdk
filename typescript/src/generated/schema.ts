@@ -3496,6 +3496,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/topics/{topicId}/notification_bell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Whether the caller's bell is on for a thread. A thread the caller isn't on, such as one in
+         *     an account's catch-all net, is not found.
+         */
+        get: operations["GetTopicNotificationBell"];
+        put?: never;
+        /**
+         * @description Get a push notification for each new message on a thread. Turning on a bell that is
+         *     already on changes nothing. Returns no content.
+         */
+        post: operations["EnableTopicNotificationBell"];
+        /**
+         * @description Stop push notifications for a thread. Turning off a bell that is already off changes
+         *     nothing. Returns no content.
+         */
+        delete: operations["DisableTopicNotificationBell"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/topics/{topicId}/publication.json": {
         parameters: {
             query?: never;
@@ -5341,6 +5369,10 @@ export interface components {
         GetTopicCommentAudienceResponseContent: components["schemas"]["TopicCommentAudience"];
         GetTopicEntriesResponseContent: components["schemas"]["Entry"][];
         GetTopicNettingsResponseContent: components["schemas"]["TopicNettingsResponse"];
+        GetTopicNotificationBellResponseContent: {
+            /** @description True while the caller gets a push notification for each new message on the thread. */
+            notifying: boolean;
+        };
         GetTopicPublicationResponseContent: components["schemas"]["TopicPublication"];
         GetTopicResponseContent: components["schemas"]["Topic"];
         GetTrailboxResponseContent: components["schemas"]["BoxShowResponse"];
@@ -6452,6 +6484,12 @@ export interface components {
              *     screened-in one that sits in the trash or spam. Present on GetTopic.
              */
             screened_in?: boolean;
+            /**
+             * @description Whether the caller's bell is on for the thread, so they get a push notification for
+             *     each new message on it. Present on GetTopic; turn it on or off with
+             *     EnableTopicNotificationBell and DisableTopicNotificationBell.
+             */
+            notifying?: boolean;
         };
         /** @description Who a note on a topic reaches. */
         TopicCommentAudience: {
@@ -19239,6 +19277,176 @@ export interface operations {
         responses: {
             /** @description MoveTopic 200 response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetTopicNotificationBell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetTopicNotificationBell 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetTopicNotificationBellResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    EnableTopicNotificationBell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description EnableTopicNotificationBell 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    DisableTopicNotificationBell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DisableTopicNotificationBell 204 response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
