@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "HEY",
-    "version": "2026-12-11",
+    "version": "2026-12-14",
     "description": "HEY API",
     "contact": {
       "name": "Basecamp",
@@ -13226,6 +13226,109 @@
         "x-hey-untrusted-content": true
       }
     },
+    "/messages/{messageId}/original": {
+      "get": {
+        "description": "A message as it was emailed: its whole RFC 822 source, headers and every MIME part, as\nthe web app's \"View original\" downloads it. A message that was never emailed, such as a\nsign-up welcome, has no original and is a 404. Each SDK writes the source to a destination\nas it arrives rather than holding it.",
+        "operationId": "DownloadMessageOriginal",
+        "parameters": [
+          {
+            "name": "messageId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "DownloadMessageOriginal 200 response",
+            "content": {
+              "message/rfc822": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadMessageOriginalOutputPayload"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ForbiddenError 403 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Messages"
+        ],
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
+      }
+    },
     "/my/accounts/{accountId}/contact_groups.json": {
       "get": {
         "description": "List the caller's contact groups in an account, by name. Each group carries the number of\nits contacts; ListContactGroupContacts lists them.",
@@ -25732,6 +25835,11 @@
         "required": [
           "id"
         ]
+      },
+      "DownloadMessageOriginalOutputPayload": {
+        "type": "string",
+        "description": "An email's RFC 822 source.",
+        "contentEncoding": "byte"
       },
       "DraftMessage": {
         "type": "object",

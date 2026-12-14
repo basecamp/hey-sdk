@@ -51,10 +51,22 @@ export interface ApiResponse<T> {
   /** Validated same-origin URL; sync bookmarks in data are never followed. */
   nextUrl?: string;
 }
+/** A download's answer: the bytes written to its destination, and the status and headers they came with. */
+export interface DownloadResponse {
+  written: number;
+  status: number;
+  headers: Headers;
+}
 export interface Transport {
   execute<K extends OperationName>(
     operation: K,
     input: OperationInput<K>,
     options?: RequestOptions,
   ): Promise<OperationResponse<K>>;
+  download<K extends OperationName>(
+    operation: K,
+    input: OperationInput<K>,
+    destination: WritableStream<Uint8Array>,
+    options?: RequestOptions,
+  ): Promise<DownloadResponse>;
 }

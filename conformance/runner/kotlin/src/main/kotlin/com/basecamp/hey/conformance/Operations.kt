@@ -121,9 +121,13 @@ import com.basecamp.hey.services.ReplyContent
 import com.basecamp.hey.services.UpdateCalendarEventParams
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.files.SystemTemporaryDirectory
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -293,6 +297,15 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "UpdateMessage" -> asJson(client.messages.update(path.int64("messageId"), messageBody(body)))
         "DeleteMessage" -> {
             client.messages.delete(path.int64("messageId"))
+            Outcome.Unit
+        }
+        "DownloadMessageOriginal" -> {
+            val to = Path(SystemTemporaryDirectory, "conformance-original-${Random.nextLong()}.eml")
+            try {
+                client.messages.downloadOriginal(path.int64("messageId"), to)
+            } finally {
+                SystemFileSystem.delete(to, mustExist = false)
+            }
             Outcome.Unit
         }
         "GetMessageEdit" -> asJson(client.messages.getEdit(path.int64("messageId")))
@@ -846,7 +859,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
     val body = case.requestBody
     return when (case.operation) {
         // Generated operations, sent through the client a HEY-layer case configures.
-        "DeleteMessage", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow",
+        "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow",
         "CreateSnippet", "CreateTopicCollecting", "CreateClip",
         "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip" -> executeOperation(client, case)
         // The restore convenience answers the thread; Go's answers nothing, so the cases read

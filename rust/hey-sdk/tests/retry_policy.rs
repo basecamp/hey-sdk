@@ -31,6 +31,7 @@ const fn route(retry: Retry) -> Route {
         idempotent: true,
         readonly: true,
         html: false,
+        download: None,
         empty_on: &[],
         lenient_success: false,
         unsigned: false,

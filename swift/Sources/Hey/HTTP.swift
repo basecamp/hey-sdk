@@ -62,6 +62,10 @@ public struct HTTPRequest: Sendable {
     /// bounds by phase rather than by its timeout (`StorageHopBounds`). A transport of the
     /// caller's own cannot see it, and sends the upload as it sends any request.
     var storageHop = false
+    /// Where the body of a success goes as it arrives, for a download: a transport that writes it
+    /// here holds none of it. One that does not hands the body back as usual, and the client
+    /// writes it here itself.
+    public internal(set) var bodySink: BodySink?
 
     public init(method: String, url: URL, headers: HTTPHeaders = HTTPHeaders(), body: Data? = nil) {
         self.method = method
@@ -110,4 +114,40 @@ public protocol Transport: Sendable {
     func send(
         _ request: HTTPRequest, bodyLimit: @escaping @Sendable (_ status: Int, _ headers: HTTPHeaders) -> Int?
     ) async throws -> HTTPResponse
+}
+
+/// Where a download's body goes as it arrives: a file, written a piece at a time.
+public final class BodySink: @unchecked Sendable {
+    private let lock = NSLock()
+    private let handle: FileHandle
+    private var count = 0
+    private var handedOver = false
+
+    init(_ handle: FileHandle) {
+        self.handle = handle
+    }
+
+    /// The bytes written so far.
+    public var written: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
+    }
+
+    /// Whether the file has been handed any of the body: a write that fails may have taken part
+    /// of its piece, so from then on a resend could write the file twice.
+    public var reached: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return handedOver
+    }
+
+    /// Writes the next piece of the body.
+    public func write(_ data: Data) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        if !data.isEmpty { handedOver = true }
+        try handle.write(contentsOf: data)
+        count += data.count
+    }
 }

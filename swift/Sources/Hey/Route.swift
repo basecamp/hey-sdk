@@ -119,12 +119,16 @@ public struct Route: Sendable, Equatable {
     /// nothing sent to the `Location` and nothing retried. Its body carries secrets a 307 or 308
     /// would carry wherever it pointed.
     public var noRedirect: Bool
+    /// The media type of the file the route answers — an email's source — when it answers one
+    /// rather than a document. It is asked for as written, no `.json` suffix, with that `Accept`,
+    /// and written to a file as it arrives by ``HeyClient/download(_:to:)``.
+    public var download: String?
 
     public init(
         id: String, service: String, method: HTTPMethod, path: String, pattern: String, resource: String,
         resourceType: String, params: [RouteParam], idempotent: Bool, readonly: Bool, html: Bool,
         emptyOn: [Int], pagination: Pagination, pageParameter: String?, retry: RetryPolicy,
-        lenientSuccess: Bool = false, unsigned: Bool = false, noRedirect: Bool = false
+        lenientSuccess: Bool = false, unsigned: Bool = false, noRedirect: Bool = false, download: String? = nil
     ) {
         self.id = id
         self.service = service
@@ -144,6 +148,7 @@ public struct Route: Sendable, Equatable {
         self.lenientSuccess = lenientSuccess
         self.unsigned = unsigned
         self.noRedirect = noRedirect
+        self.download = download
     }
 
     /// Substitutes the path parameters, in order, percent-encoding each value.

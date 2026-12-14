@@ -137,10 +137,14 @@ sealed class Response {
     data class Json(val name: String) : Response()
     data class Html(val name: String) : Response()
 
+    /** A file in another representation — an email's source — written to a destination as it arrives. */
+    data class Download(val mediaType: String, val name: String) : Response()
+
     fun describe(): String = when (this) {
         Empty -> "no body"
         is Json -> "$name as JSON"
         is Html -> "$name as HTML"
+        is Download -> "$name as $mediaType"
     }
 }
 
@@ -150,8 +154,11 @@ class Retry(val max: Int, val baseDelayMs: Long, val on: List<Int>)
 
 private const val SCHEMA_REFERENCE = "#/components/schemas/"
 
-/** The representations the generator can emit a method for. Anything else fails generation. */
+/** The documents the generator can emit a method for. */
 private val REPRESENTATIONS = listOf("application/json", "text/html")
+
+/** The files the generator emits a download for. Anything else fails generation. */
+private val DOWNLOADS = listOf("message/rfc822")
 
 private fun buildSchemas(openapi: JsonObject, naming: Naming): List<Schema> {
     val components = openapi.obj("components")?.obj("schemas")
@@ -437,15 +444,19 @@ private fun representationOf(id: String, status: String, response: JsonObject, n
             "$id answers $status in ${representations.size} representations (${representations.joinToString(", ")}); the generator emits one",
         )
     }
-    if (mediaType !in REPRESENTATIONS) {
+    if (mediaType !in REPRESENTATIONS && mediaType !in DOWNLOADS) {
         throw GeneratorException(
-            "$id answers $status as $mediaType, which the generator has no representation for; it emits ${REPRESENTATIONS.joinToString(" and ")}",
+            "$id answers $status as $mediaType, which the generator has no representation for; it emits ${REPRESENTATIONS.joinToString(" and ")} and downloads ${DOWNLOADS.joinToString(" and ")}",
         )
     }
     val reference = content.obj(mediaType)?.obj("schema")?.string("\$ref")
         ?: throw GeneratorException("$id answers $status as $mediaType with a schema that is not a \$ref to components.schemas")
     val name = naming.typeFor(referenceName(reference))
-    return if (mediaType == "text/html") Response.Html(name) else Response.Json(name)
+    return when (mediaType) {
+        "application/json" -> Response.Json(name)
+        "text/html" -> Response.Html(name)
+        else -> Response.Download(mediaType, name)
+    }
 }
 
 /**
@@ -513,6 +524,7 @@ private fun checkReferences(schemas: List<Schema>, services: List<Service>) {
                 Response.Empty -> null
                 is Response.Json -> response.name
                 is Response.Html -> response.name
+                is Response.Download -> response.name
             },
         )
         for (name in mentioned) {
@@ -523,14 +535,24 @@ private fun checkReferences(schemas: List<Schema>, services: List<Service>) {
     }
 }
 
-/** A page is handed back as the `String` it arrived as, so the schema an HTML response names has to be a string alias. */
+/**
+ * A page is handed back as the `String` it arrived as, and a file is written as the bytes it
+ * arrived as, so the schema either names has to be a string alias.
+ */
 private fun checkHtmlResponses(schemas: List<Schema>, services: List<Service>) {
     for (operation in services.flatMap { it.operations }) {
-        val response = operation.response as? Response.Html ?: continue
-        if (!resolvesToString(schemas, response.name)) {
-            throw GeneratorException(
-                "${operation.id} answers text/html as ${response.name}, which is not a string schema; an HTML page is handed back as a String",
-            )
+        when (val response = operation.response) {
+            is Response.Html -> if (!resolvesToString(schemas, response.name)) {
+                throw GeneratorException(
+                    "${operation.id} answers text/html as ${response.name}, which is not a string schema; an HTML page is handed back as a String",
+                )
+            }
+            is Response.Download -> if (!resolvesToString(schemas, response.name)) {
+                throw GeneratorException(
+                    "${operation.id} answers ${response.mediaType} as ${response.name}, which is not a string schema; a file is written to a destination as bytes",
+                )
+            }
+            else -> {}
         }
     }
 }

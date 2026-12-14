@@ -49,10 +49,10 @@ class Operation internal constructor(
     internal var body: Body? = null
     internal var idempotent: Boolean = route?.idempotent ?: (method == Method.GET || method == Method.PUT || method == Method.DELETE)
     internal var emptyOn: List<Int> = route?.emptyOn ?: emptyList()
-    internal var accept: String = if (route?.html == true) "text/html" else "application/json"
+    internal var accept: String = route?.download ?: if (route?.html == true) "text/html" else "application/json"
 
     /** HEY answers JSON to paths that end in `.json`, so a modelled route gets one put back on. */
-    internal var jsonSuffix: Boolean = route?.html != true
+    internal var jsonSuffix: Boolean = route?.html != true && route?.download == null
     internal var noCache: Boolean = false
 
     /**

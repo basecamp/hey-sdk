@@ -227,10 +227,16 @@ async function run(tc: Fixture) {
       result = undefined;
       error = undefined;
       try {
-        result = await (client as any)[method](
-          input,
-          tc.configOverrides?.clientLayer === "hey" ? { format: "json" } : {},
-        );
+        const options =
+          tc.configOverrides?.clientLayer === "hey" ? { format: "json" } : {};
+        result = (operationMetadata[operation] as { download?: string })
+          .download
+          ? await (client as any)[method](
+              input,
+              new WritableStream<Uint8Array>(),
+              options,
+            )
+          : await (client as any)[method](input, options);
       } catch (invocationError) {
         error = invocationError;
       }

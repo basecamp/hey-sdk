@@ -292,8 +292,11 @@ func renderRoutes(_ model: Model) -> String {
         out += "        pageParameter: \(operation.pageParameter.map(literal) ?? "nil"),\n"
         out += "        retry: RetryPolicy(max: \(operation.retry.max), baseDelayMs: \(operation.retry.baseDelayMs), retryOn: \(intList(operation.retry.on)))"
         // The flags default to false, so a route writes only the ones it carries.
-        let flags = [("lenientSuccess", operation.lenientSuccess), ("unsigned", operation.unsigned), ("noRedirect", operation.noRedirect)]
+        var flags = [("lenientSuccess", operation.lenientSuccess), ("unsigned", operation.unsigned), ("noRedirect", operation.noRedirect)]
             .filter(\.1).map { "        \($0.0): true" }
+        if case let .download(mediaType, _) = operation.response {
+            flags.append("        download: \(literal(mediaType))")
+        }
         out += (flags.isEmpty ? "" : ",\n" + flags.joined(separator: ",\n")) + "\n"
         out += "    )\n\n"
     }
@@ -313,12 +316,20 @@ extension Response {
         if case .html = self { return true }
         return false
     }
+
+    var isDownload: Bool {
+        if case .download = self { return true }
+        return false
+    }
 }
 
 // MARK: - Services
 
 func renderService(_ service: Service) -> String {
     var out = header
+    if service.operations.contains(where: { $0.response.isDownload }) {
+        out += "import Foundation\n\n"
+    }
     for operation in service.operations {
         out += renderOptions(operation)
     }
@@ -361,6 +372,7 @@ private func renderMethod(_ operation: Operation) -> String {
     if let body = operation.body { arguments.append("body: \(body)") }
     let hasOptions = operation.queryParams.contains { !$0.required }
     if hasOptions { arguments.append("options: \(operation.id)Options? = nil") }
+    if operation.response.isDownload { arguments.append("to file: URL") }
 
     var out = docComment(methodDoc(operation), indent: "    ")
     let returns = returnType(operation)
@@ -383,7 +395,11 @@ private func renderMethod(_ operation: Operation) -> String {
     if operation.body != nil {
         out += "        try operation.json(body)\n"
     }
-    out += "        return try await client.\(sendMethod(operation))(operation)\n"
+    if operation.response.isDownload {
+        out += "        return try await client.download(operation, to: file)\n"
+    } else {
+        out += "        return try await client.\(sendMethod(operation))(operation)\n"
+    }
     out += "    }\n"
     return out
 }
@@ -402,6 +418,7 @@ private func methodDoc(_ operation: Operation) -> String {
     }
     if operation.body != nil { parameters.append("body: Request body") }
     if operation.queryParams.contains(where: { !$0.required }) { parameters.append("options: Optional query parameters") }
+    if operation.response.isDownload { parameters.append("file: The file the download is written to") }
     if !parameters.isEmpty {
         if !lines.isEmpty { lines.append("") }
         lines.append("- Parameters:")
@@ -429,6 +446,7 @@ private func returnType(_ operation: Operation) -> String? {
     switch operation.response {
     case .empty: return nil
     case .html: return "String"
+    case .download: return "Int"
     case let .json(name):
         if operation.pagination != .none { return "Page<\(name)>" }
         if !operation.emptyOn.isEmpty { return "\(name)?" }
@@ -440,6 +458,7 @@ private func sendMethod(_ operation: Operation) -> String {
     switch operation.response {
     case .empty: return "sendVoid"
     case .html: return "sendText"
+    case .download: return "download"
     case .json:
         if operation.pagination != .none { return "sendPage" }
         if !operation.emptyOn.isEmpty { return "sendOptional" }

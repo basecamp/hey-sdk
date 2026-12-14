@@ -107,17 +107,17 @@ impl Operation {
             body: None,
             idempotent: route.idempotent,
             empty_on: route.empty_on,
-            accept: if route.html {
-                "text/html"
-            } else {
-                "application/json"
+            accept: match (route.download, route.html) {
+                (Some(media_type), _) => media_type,
+                (None, true) => "text/html",
+                (None, false) => "application/json",
             },
-            json_suffix: !route.html,
-            no_cache: false,
+            json_suffix: !route.html && route.download.is_none(),
+            no_cache: route.download.is_some(),
             capture_redirects: false,
             takes_refused_redirect: false,
             quiet: false,
-            storage: false,
+            storage: route.download.is_some(),
         }
     }
 

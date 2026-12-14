@@ -126,7 +126,7 @@ fn an_unsupported_representation_fails_generation() {
 
     assert_eq!(
         error,
-        "GetBoxBadge answers 200 as image/png, which the generator has no representation for; it emits application/json and text/html"
+        "GetBoxBadge answers 200 as image/png, which the generator has no representation for; it emits application/json and text/html and downloads message/rfc822"
     );
 }
 
@@ -199,7 +199,7 @@ fn a_second_success_status_answered_differently_fails_generation() {
     .unwrap();
     assert_eq!(
         error,
-        "GetBox answers 202 as image/png, which the generator has no representation for; it emits application/json and text/html"
+        "GetBox answers 202 as image/png, which the generator has no representation for; it emits application/json and text/html and downloads message/rfc822"
     );
 
     let mut operation = read("GetBox", "Boxes", &["id"], &json_body("Box"));
@@ -328,6 +328,44 @@ fn an_html_page_is_read_as_text_from_the_path_as_written() {
 }
 
 #[test]
+fn an_email_source_is_downloaded_to_a_destination_from_the_path_as_written() {
+    let response = json!({ "content": { "message/rfc822": { "schema": { "$ref": "#/components/schemas/Original" } } } });
+    let files = generate(
+        json!({ "/stages/{id}/original": read("DownloadStageOriginal", "Stages", &["id"], &response) }),
+        json!({ "Original": { "type": "string", "contentEncoding": "byte" } }),
+        &["DownloadStageOriginal"],
+    );
+
+    let service = file(&files, "services/stages.rs");
+    assert!(service.contains("use tokio::io::AsyncWrite;\n"));
+    assert!(service.contains(
+        "pub async fn download_original(&self, id: i64, destination: &mut (impl AsyncWrite + Unpin)) -> Result<(u64, HeaderMap), Error> {"
+    ));
+    assert!(service.contains("self.client.download(operation, destination).await"));
+    let original = route(file(&files, "routes.rs"), "DOWNLOAD_STAGE_ORIGINAL");
+    assert!(original.contains("    path: \"/stages/{id}/original\",\n"));
+    assert!(original.contains("    html: false,\n"));
+    assert!(original.contains("    download: Some(\"message/rfc822\"),\n"));
+}
+
+#[test]
+fn a_download_whose_schema_is_not_a_string_fails_generation() {
+    let response = json!({ "content": { "message/rfc822": { "schema": { "$ref": "#/components/schemas/Box" } } } });
+    let error = build(
+        json!({ "/boxes/{id}/original": read("GetBoxOriginal", "Boxes", &["id"], &response) }),
+        box_schema(),
+        &["GetBoxOriginal"],
+    )
+    .err()
+    .unwrap();
+
+    assert_eq!(
+        error,
+        "GetBoxOriginal answers message/rfc822 as Mailbox, which is not a string schema; a file is written to a destination as bytes"
+    );
+}
+
+#[test]
 fn json_and_empty_responses_take_their_own_send() {
     let files = generate(
         json!({
@@ -347,6 +385,7 @@ fn json_and_empty_responses_take_their_own_send() {
     ));
     let routes = file(&files, "routes.rs");
     assert!(route(routes, "GET_BOX").contains("    html: false,\n"));
+    assert!(route(routes, "GET_BOX").contains("    download: None,\n"));
     assert!(route(routes, "GET_BOX_SEEN").contains("    html: false,\n"));
 }
 

@@ -107,6 +107,12 @@ data class Route(
      * points.
      */
     val noRedirect: Boolean = false,
+    /**
+     * The media type of the file the route answers — an email's source — when it answers one
+     * rather than a document. It is asked for as written, no `.json` suffix, with that
+     * `Accept`, and written to a file as it arrives by [HeyClient.download].
+     */
+    val download: String? = null,
 ) {
     /**
      * Substitutes the path parameters, in order, percent-encoding each value.

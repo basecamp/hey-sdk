@@ -1,5 +1,5 @@
 // Generated from openapi.json and behavior-model.json. Do not edit.
-import type { OperationInput, OperationResponse, RequestOptions, Transport } from '../protocol.js';
+import type { DownloadResponse, OperationInput, OperationResponse, RequestOptions, Transport } from '../protocol.js';
 
 export const operationMetadata = {
   "GetAccountBilling": {
@@ -3424,6 +3424,32 @@ export const operationMetadata = {
         503
       ]
     },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "DownloadMessageOriginal": {
+    "method": "GET",
+    "path": "/messages/{messageId}/original",
+    "parameters": [
+      {
+        "name": "messageId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "download": "message/rfc822",
     "actingSender": false,
     "actingUser": false
   },
@@ -6988,6 +7014,14 @@ export class GeneratedOperations {
    * composer would load them (GET /messages/{id}/edit). */
   getMessageEdit(input: OperationInput<"GetMessageEdit">, options?: RequestOptions): Promise<OperationResponse<"GetMessageEdit">> {
     return this.transport.execute("GetMessageEdit", input, options);
+  }
+
+  /** A message as it was emailed: its whole RFC 822 source, headers and every MIME part, as
+   * the web app's "View original" downloads it. A message that was never emailed, such as a
+   * sign-up welcome, has no original and is a 404. Each SDK writes the source to a destination
+   * as it arrives rather than holding it. */
+  downloadMessageOriginal(input: OperationInput<"DownloadMessageOriginal">, destination: WritableStream<Uint8Array>, options?: RequestOptions): Promise<DownloadResponse> {
+    return this.transport.download("DownloadMessageOriginal", input, destination, options);
   }
 
   /** List the caller's contact groups in an account, by name. Each group carries the number of

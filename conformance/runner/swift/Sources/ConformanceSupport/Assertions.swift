@@ -196,7 +196,7 @@ private func checkStatusCode(_ run: Run, _ assertion: Assertion) throws {
 
 private func checkRequestPath(_ run: Run, _ assertion: Assertion, _ which: Which) throws {
     let raw = try expectedString(assertion, "requestPath")
-    let expected = run.testCase.asksForHTML || !run.testCase.isGeneratedRoute ? raw : withJSONExtension(raw)
+    let expected = run.testCase.asksAsWritten || !run.testCase.isGeneratedRoute ? raw : withJSONExtension(raw)
     guard let actual = which.pick(run.recorded.paths) else { throw fail(noRequests) }
     if actual != expected { throw fail("Expected \(which.label) request path \"\(expected)\", got \"\(actual)\"") }
 }
