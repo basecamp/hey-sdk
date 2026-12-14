@@ -102,9 +102,10 @@ approves them in one step: `scripts/approve-release` refuses a tag whose commit 
 `main`, reads from the release workflows at that commit which environment each job enters,
 waits (up to an hour; run it again to keep waiting) until every one is pending on the tag push's
 own runs, prints them, asks once, checks nothing changed while it asked, and approves them as you,
-one request per run, stopping at the first failure. It approves nothing if a run was rejected or
-failed, if the tag was pushed more than once at that commit, or if you aren't a reviewer of every
-one; `--list` shows the state and approves nothing. The reviewers stay where they are, so this
+one request per run, stopping at the first failure. It approves nothing if a release run was rejected or failed (Swift's
+included; not the GitHub Release's, which fails whenever another run does, so a failed SDK run
+can be re-run and approved), if the tag was pushed more than once at that commit, or if you aren't a reviewer of every
+one; `--list` shows the state and approves nothing; no flag skips the prompt. The reviewers stay where they are, so this
 removes the clicking, not a control. A person runs it; agents don't.
 
 `Version` is not decorative — it goes out on every request as part of the User-Agent,
