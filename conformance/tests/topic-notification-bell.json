@@ -1,0 +1,85 @@
+[
+  {
+    "name": "Reading a thread's bell answers whether it rings",
+    "operation": "GetTopicNotificationBell",
+    "method": "GET",
+    "path": "/topics/{topicId}/notification_bell",
+    "pathParams": { "topicId": 42 },
+    "mockResponses": [{ "status": 200, "body": { "notifying": true } }],
+    "assertions": [
+      { "type": "requestMethod", "expected": "GET" },
+      { "type": "noError" },
+      { "type": "responseBody", "path": "notifying", "expected": true }
+    ],
+    "tags": ["topics", "notification_bell"]
+  },
+  {
+    "name": "Turning a thread's bell on posts to it and reads nothing back",
+    "operation": "EnableTopicNotificationBell",
+    "method": "POST",
+    "path": "/topics/{topicId}/notification_bell",
+    "pathParams": { "topicId": 42 },
+    "mockResponses": [{ "status": 204 }],
+    "assertions": [
+      { "type": "requestMethod", "expected": "POST" },
+      { "type": "requestCount", "expected": 1 },
+      { "type": "noError" }
+    ],
+    "tags": ["topics", "notification_bell", "mutation"]
+  },
+  {
+    "name": "Turning a thread's bell off deletes it and reads nothing back",
+    "operation": "DisableTopicNotificationBell",
+    "method": "DELETE",
+    "path": "/topics/{topicId}/notification_bell",
+    "pathParams": { "topicId": 42 },
+    "mockResponses": [{ "status": 204 }],
+    "assertions": [
+      { "type": "requestMethod", "expected": "DELETE" },
+      { "type": "requestCount", "expected": 1 },
+      { "type": "noError" }
+    ],
+    "tags": ["topics", "notification_bell", "mutation"]
+  },
+  {
+    "name": "The bell of a thread the caller isn't on is not found",
+    "operation": "EnableTopicNotificationBell",
+    "method": "POST",
+    "path": "/topics/{topicId}/notification_bell",
+    "pathParams": { "topicId": 42 },
+    "mockResponses": [{ "status": 404 }],
+    "assertions": [
+      { "type": "errorCode", "expected": "not_found" },
+      { "type": "statusCode", "expected": 404 },
+      { "type": "requestCount", "expected": 1 }
+    ],
+    "tags": ["topics", "notification_bell", "errors"]
+  },
+  {
+    "name": "Turning a bell on is idempotent, so a declared transient failure is retried",
+    "operation": "EnableTopicNotificationBell",
+    "method": "POST",
+    "path": "/topics/{topicId}/notification_bell",
+    "pathParams": { "topicId": 42 },
+    "mockResponses": [{ "status": 503 }, { "status": 204 }],
+    "assertions": [
+      { "type": "requestCount", "expected": 2 },
+      { "type": "noError" }
+    ],
+    "configOverrides": { "maxRetries": 3 },
+    "tags": ["topics", "notification_bell", "retry", "idempotency"]
+  },
+  {
+    "name": "A thread keeps whether its bell rings",
+    "operation": "GetTopic",
+    "method": "GET",
+    "path": "/topics/{topicId}",
+    "pathParams": { "topicId": 42 },
+    "mockResponses": [{ "status": 200, "body": { "id": 42, "name": "Kitchen renovation", "notifying": true } }],
+    "assertions": [
+      { "type": "noError" },
+      { "type": "responseBody", "path": "notifying", "expected": true }
+    ],
+    "tags": ["topics", "notification_bell"]
+  }
+]

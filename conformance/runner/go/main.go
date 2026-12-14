@@ -1240,6 +1240,12 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 	case "GetTopic":
 		topicId := getInt64Param(tc.PathParams, "topicId")
 		return client.GetTopic(ctx, topicId)
+	case "GetTopicNotificationBell":
+		return client.GetTopicNotificationBell(ctx, getInt64Param(tc.PathParams, "topicId"))
+	case "EnableTopicNotificationBell":
+		return client.EnableTopicNotificationBell(ctx, getInt64Param(tc.PathParams, "topicId"))
+	case "DisableTopicNotificationBell":
+		return client.DisableTopicNotificationBell(ctx, getInt64Param(tc.PathParams, "topicId"))
 	case "GetTopicEntries":
 		topicId := getInt64Param(tc.PathParams, "topicId")
 		return client.GetTopicEntries(ctx, topicId, nil)
