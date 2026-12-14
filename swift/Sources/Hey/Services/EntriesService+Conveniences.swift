@@ -23,9 +23,12 @@ public struct ReplyContent: Sendable, Equatable {
     /// Once the reply is delivered, cancel the bubble up on the sender's own posting of the thread:
     /// HEY's "Send & Pop" for a bubbled-up thread. A reply draft does not send it.
     public var pop: Bool
+    /// Bubble the thread up on this day unless someone replies by then: YYYY-MM-DD, "today" or
+    /// "tomorrow". HEY's "Send & Bubble Up if no reply"; nil asks nothing. A reply draft does not send it.
+    public var bubbleUpOn: String?
 
     /// A reply from its parts.
-    public init(actingSenderId: Int = 0, subject: String = "", content: String = "", to: [String] = [], cc: [String] = [], bcc: [String] = [], markDone: Bool = false, pop: Bool = false) {
+    public init(actingSenderId: Int = 0, subject: String = "", content: String = "", to: [String] = [], cc: [String] = [], bcc: [String] = [], markDone: Bool = false, pop: Bool = false, bubbleUpOn: String? = nil) {
         self.actingSenderId = actingSenderId
         self.subject = subject
         self.content = content
@@ -34,6 +37,7 @@ public struct ReplyContent: Sendable, Equatable {
         self.bcc = bcc
         self.markDone = markDone
         self.pop = pop
+        self.bubbleUpOn = bubbleUpOn
     }
 }
 
@@ -106,7 +110,7 @@ extension EntriesService {
         if reply.pop {
             entry.pop = "true"
         }
-        return entry
+        return scheduleBubbleUp(entry, on: reply.bubbleUpOn)
     }
 
     private func replyPayload(_ reply: ReplyContent) -> ReplyMessagePayload {

@@ -3240,7 +3240,7 @@ structure CreateMessageInput {
     body: CreateMessageRequestContent
 }
 
-/// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: "..."}}}
+/// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: "..."}, scheduled_bubble_up, scheduled_bubble_up_on}}
 structure CreateMessageRequestContent {
     @required
     acting_sender_id: Long
@@ -3502,6 +3502,16 @@ structure MessageEntryPayload {
     /// once the reply is delivered: HEY's "Send & Pop" for a bubbled-up thread. "true" is
     /// the only value HEY reads; omit it otherwise.
     pop: String
+
+    /// "true" bubbles the thread up on scheduled_bubble_up_on unless someone replies by
+    /// then: HEY's "Send & Bubble Up if no reply", on a reply or a new message. "true" is
+    /// the only value HEY reads; omit it otherwise.
+    scheduled_bubble_up: String
+
+    /// The day to bubble the thread up if no reply has come: YYYY-MM-DD, "today" or
+    /// "tomorrow". HEY reads it only with scheduled_bubble_up and ignores a date it can't
+    /// parse.
+    scheduled_bubble_up_on: String
 }
 
 /// Recipients per kind, each a list of email addresses.
@@ -3640,7 +3650,7 @@ structure CreateReplyInput {
     body: CreateReplyRequestContent
 }
 
-/// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop}}
+/// Wire format: {acting_sender_id, message: {subject, content}, entry: {addressed: {directly: [...]}, mark_done, pop, scheduled_bubble_up, scheduled_bubble_up_on}}
 /// entry.addressed is optional on the wire but a reply posted without it is saved as a
 /// draft rather than delivered — HEY does not reply-all for the caller. Resolve the
 /// thread's recipients first and always send them.

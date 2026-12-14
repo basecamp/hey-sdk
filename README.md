@@ -81,6 +81,9 @@ _, _ = client.Entries().CreateReply(ctx, entryID, prefill.Sender.Id, prefill.Sub
 // thread) triage the sender's own posting of the thread once the reply is delivered.
 _, _ = client.Entries().CreateReplyWithTriage(ctx, entryID, prefill.Sender.Id, prefill.Subject, "Reply body", to, nil, nil, hey.ReplyTriage{MarkDone: true})
 
+// Send & Bubble Up if no reply: the thread bubbles up on that day unless someone answers first.
+_, _ = client.Entries().CreateReplyWithTriage(ctx, entryID, prefill.Sender.Id, prefill.Subject, "Reply body", to, nil, nil, hey.ReplyTriage{BubbleUpOn: "2026-12-20"})
+
 // Postings are bulk operations, as they are in HEY.
 _ = client.Postings().MoveToSetAside(ctx, postingID)
 _ = client.Postings().MarkSeen(ctx, []int64{a, b})

@@ -841,6 +841,30 @@ func TestMessagesService_Create(t *testing.T) {
 	}
 }
 
+func TestMessagesService_SendSchedulesABubbleUpIfNoReply(t *testing.T) {
+	client := newMutationTestClientWithValidation(t, "POST", "/messages.json",
+		func(t *testing.T, body map[string]any) {
+			t.Helper()
+			entry, _ := body["entry"].(map[string]any)
+			if entry["scheduled_bubble_up"] != "true" || entry["scheduled_bubble_up_on"] != "tomorrow" {
+				t.Errorf("entry = %v, want a bubble up tomorrow if no reply", entry)
+			}
+		},
+		`{"notice":"sent"}`,
+	)
+
+	_, err := client.Messages().Send(context.Background(), MessageContent{
+		Subject:        "Lunch?",
+		Content:        "Friday?",
+		To:             []string{"jane@example.com"},
+		ActingSenderID: 314,
+		BubbleUpOn:     "tomorrow",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
 func TestMessagesService_SendUsesSelectedSender(t *testing.T) {
 	client := newMutationTestClientWithValidation(t, "POST", "/messages.json",
 		func(t *testing.T, body map[string]any) {
@@ -915,11 +939,13 @@ func TestEntriesService_CreateReply(t *testing.T) {
 
 func TestEntriesService_CreateReplyWithTriage(t *testing.T) {
 	cases := []struct {
-		triage        ReplyTriage
-		markDone, pop any
+		triage               ReplyTriage
+		markDone, pop        any
+		bubbleUp, bubbleUpOn any
 	}{
-		{ReplyTriage{MarkDone: true, Pop: true}, "true", "true"},
-		{ReplyTriage{}, nil, nil},
+		{ReplyTriage{MarkDone: true, Pop: true}, "true", "true", nil, nil},
+		{ReplyTriage{BubbleUpOn: "2026-12-20"}, nil, nil, "true", "2026-12-20"},
+		{ReplyTriage{}, nil, nil, nil, nil},
 	}
 	for _, c := range cases {
 		client := newMutationTestClientWithValidation(t, "POST", "/entries/%s/replies.json",
@@ -931,6 +957,10 @@ func TestEntriesService_CreateReplyWithTriage(t *testing.T) {
 				}
 				if entry["pop"] != c.pop {
 					t.Errorf("%+v: entry.pop = %v, want %v", c.triage, entry["pop"], c.pop)
+				}
+				if entry["scheduled_bubble_up"] != c.bubbleUp || entry["scheduled_bubble_up_on"] != c.bubbleUpOn {
+					t.Errorf("%+v: entry scheduled bubble up = %v on %v, want %v on %v", c.triage,
+						entry["scheduled_bubble_up"], entry["scheduled_bubble_up_on"], c.bubbleUp, c.bubbleUpOn)
 				}
 			},
 			`{"notice":"sent"}`,

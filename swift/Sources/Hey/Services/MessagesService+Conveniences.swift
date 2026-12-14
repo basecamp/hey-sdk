@@ -14,11 +14,14 @@ public struct MessageContent: Sendable, Equatable {
     public var bcc: [String]
     /// The identity the message goes out as. Nil resolves the client's default sender.
     public var actingSenderId: Int?
+    /// Bubble the new thread up on this day unless someone replies by then: YYYY-MM-DD, "today" or
+    /// "tomorrow". HEY's "Send & Bubble Up if no reply"; nil asks nothing.
+    public var bubbleUpOn: String?
 
     /// A message from its parts.
     public init(
         subject: String = "", content: String = "", to: [String] = [], cc: [String] = [], bcc: [String] = [],
-        actingSenderId: Int? = nil
+        actingSenderId: Int? = nil, bubbleUpOn: String? = nil
     ) {
         self.subject = subject
         self.content = content
@@ -26,6 +29,7 @@ public struct MessageContent: Sendable, Equatable {
         self.cc = cc
         self.bcc = bcc
         self.actingSenderId = actingSenderId
+        self.bubbleUpOn = bubbleUpOn
     }
 }
 
@@ -64,11 +68,14 @@ public struct DraftContent: Sendable, Equatable {
     public var actingSenderId: Int?
     /// When HEY delivers the draft on its own. Nil is a draft that waits to be sent.
     public var schedule: DeliverySchedule?
+    /// Bubble the thread up on this day unless someone replies by then: YYYY-MM-DD, "today" or
+    /// "tomorrow". HEY's "Send & Bubble Up if no reply"; only sending the draft sends it, and nil asks nothing.
+    public var bubbleUpOn: String?
 
     /// A draft from its parts.
     public init(
         subject: String = "", content: String = "", to: [String] = [], cc: [String] = [], bcc: [String] = [],
-        actingSenderId: Int? = nil, schedule: DeliverySchedule? = nil
+        actingSenderId: Int? = nil, schedule: DeliverySchedule? = nil, bubbleUpOn: String? = nil
     ) {
         self.subject = subject
         self.content = content
@@ -77,6 +84,7 @@ public struct DraftContent: Sendable, Equatable {
         self.bcc = bcc
         self.actingSenderId = actingSenderId
         self.schedule = schedule
+        self.bubbleUpOn = bubbleUpOn
     }
 }
 
@@ -107,7 +115,7 @@ extension MessagesService {
         let body = CreateMessageRequestContent(
             actingSenderId: try await senderId(message.actingSenderId),
             message: MessagePayload(subject: message.subject, content: message.content),
-            entry: deliveredMessageEntry(message.to, message.cc, message.bcc))
+            entry: scheduleBubbleUp(deliveredMessageEntry(message.to, message.cc, message.bcc), on: message.bubbleUpOn))
         var operation = try client.operation(Routes.createMessage, [])
         try operation.json(body)
         operation.captureRedirects()
@@ -194,7 +202,7 @@ extension MessagesService {
         let body = CreateMessageRequestContent(
             actingSenderId: try await senderId(draft.actingSenderId),
             message: MessagePayload(subject: draft.subject, content: draft.content),
-            entry: deliveredMessageEntry(draft.to, draft.cc, draft.bcc))
+            entry: scheduleBubbleUp(deliveredMessageEntry(draft.to, draft.cc, draft.bcc), on: draft.bubbleUpOn))
         var operation = try client.operation(Routes.updateMessage, [entryId])
         operation.resourceId(entryId)
         try operation.json(body)
@@ -269,6 +277,16 @@ func messageHasRecipients(_ to: [String], _ cc: [String], _ bcc: [String]) -> Bo
 }
 
 /// The entry of a message HEY delivers, whose recipient kinds are the ones that name somebody.
+/// Asks HEY to bubble the thread up on a day unless someone replies by then: HEY's "Send & Bubble Up
+/// if no reply". A nil or empty day asks nothing.
+func scheduleBubbleUp(_ entry: MessageEntryPayload, on day: String?) -> MessageEntryPayload {
+    guard let day, !day.isEmpty else { return entry }
+    var scheduled = entry
+    scheduled.scheduledBubbleUp = "true"
+    scheduled.scheduledBubbleUpOn = day
+    return scheduled
+}
+
 func deliveredMessageEntry(_ to: [String], _ cc: [String], _ bcc: [String]) -> MessageEntryPayload {
     MessageEntryPayload(
         addressed: MessageAddressed(

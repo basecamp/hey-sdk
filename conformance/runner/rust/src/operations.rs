@@ -1921,6 +1921,7 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
                         cc: draft.cc,
                         bcc: draft.bcc,
                         acting_sender_id: draft.acting_sender_id,
+                        bubble_up_on: None,
                     })
                     .await?,
             )
@@ -2050,6 +2051,7 @@ fn reply_content(body: &Params) -> ReplyContent {
         bcc: string_list_param(body, "bcc"),
         mark_done: bool_ptr_param(body, "mark_done").unwrap_or_default(),
         pop: bool_ptr_param(body, "pop").unwrap_or_default(),
+        bubble_up_on: string_ptr_param(body, "bubble_up_on"),
     }
 }
 
@@ -2065,6 +2067,7 @@ fn draft_content(body: &Params) -> DraftContent {
         cc: string_list_param(body, "cc"),
         bcc: string_list_param(body, "bcc"),
         schedule: None,
+        bubble_up_on: string_ptr_param(body, "bubble_up_on"),
     }
 }
 
