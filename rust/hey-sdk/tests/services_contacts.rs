@@ -415,3 +415,62 @@ async fn sent_json(server: &MockServer, index: usize) -> Value {
     let requests = server.received_requests().await.unwrap();
     serde_json::from_slice(&requests[index].body).unwrap()
 }
+
+#[tokio::test]
+async fn screened_out_is_read_a_page_at_a_time_with_its_total() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/contacts/denied.json"))
+        .and(wiremock::matchers::query_param("page", "2:after-981"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("X-Total-Count", "47")
+                .set_body_json(json!({ "title": "Screened Out", "topics": [] })),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/contacts/denied.json"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("Link", "</contacts/denied.json?page=2%3Aafter-981>; rel=\"next\"")
+                .insert_header("X-Total-Count", "47")
+                .set_body_json(json!({ "title": "Screened Out", "topics": [{ "id": 981, "name": "Quarterly planning" }] })),
+        )
+        .mount(&server)
+        .await;
+    let client = client(&server);
+
+    let first = client
+        .contacts()
+        .get_screened_out_topics(&hey_sdk::services::contacts::GetScreenedOutTopicsParams::default())
+        .await
+        .unwrap();
+    assert_eq!(Some("Screened Out"), first.value().title.as_deref());
+    let topics = first.value().topics.as_ref().unwrap();
+    assert_eq!(vec![981], topics.iter().map(|t| t.id).collect::<Vec<_>>());
+    assert_eq!(Some("2:after-981"), first.next_page());
+    assert_eq!(Some(47), first.total_count());
+
+    let last = client
+        .contacts()
+        .get_screened_out_topics(&hey_sdk::services::contacts::GetScreenedOutTopicsParams {
+            page: first.next_page().map(str::to_string),
+        })
+        .await
+        .unwrap();
+    assert_eq!(Some(0), last.value().topics.as_ref().map(Vec::len));
+    assert_eq!(None, last.next_page());
+}
+
+#[tokio::test]
+async fn erasing_screened_out_is_one_delete_hey_answers_with_no_content() {
+    let server = MockServer::start().await;
+    Mock::given(method("DELETE"))
+        .and(path("/contacts/denied.json"))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&server)
+        .await;
+    client(&server).contacts().erase_screened_out().await.unwrap();
+}
