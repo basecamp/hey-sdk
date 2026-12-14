@@ -271,7 +271,9 @@ class StallTimer {
 }
 /**
  * Writes a download's body to `destination` as it arrives and closes it; answers the bytes
- * written. A failure aborts `destination`, and is retryable only while no byte reached it.
+ * written. A failure aborts `destination`, and is retryable only while nothing was handed to it:
+ * a write that fails may have taken part of its chunk. The destination's own writes give way to
+ * `signal`, so a timeout or the caller's cancellation ends a download stuck writing.
  */
 async function writeTo(
   destination: WritableStream<Uint8Array>,
@@ -281,17 +283,24 @@ async function writeTo(
 ): Promise<number> {
   const writer = destination.getWriter();
   const reader = response.body?.getReader();
+  const aborted = new Promise<never>((_, reject) => {
+    if (signal.aborted) reject(signal.reason);
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+  aborted.catch(() => {});
   let written = 0;
+  let handedOver = false;
   try {
     while (reader) {
       const { done, value } = await reader.read();
       if (done) break;
       stall.touch();
-      await writer.write(value);
+      if (value.byteLength > 0) handedOver = true;
+      await Promise.race([writer.write(value), aborted]);
       written += value.byteLength;
       stall.touch();
     }
-    await writer.close();
+    await Promise.race([writer.close(), aborted]);
     return written;
   } catch (cause) {
     reader?.cancel().catch(() => {});
@@ -301,7 +310,7 @@ async function writeTo(
       "network",
       "The download failed part way",
       response.status,
-      written === 0,
+      !handedOver,
       response.headers.get("X-Request-Id") ?? "",
       "",
       { cause: reason },

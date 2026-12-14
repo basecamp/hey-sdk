@@ -243,6 +243,10 @@ public final class HeyClient: Sendable {
         }
         let partial = file.deletingLastPathComponent()
             .appendingPathComponent(".\(file.lastPathComponent).\(UUID().uuidString).partial")
+        var isFolder: ObjCBool = false
+        if FileManager.default.fileExists(atPath: file.path, isDirectory: &isFolder), isFolder.boolValue {
+            throw HeyError.usage(message: "the download can't replace the folder \(file.lastPathComponent)")
+        }
         guard FileManager.default.createFile(atPath: partial.path, contents: nil) else {
             throw HeyError.usage(message: "the download can't be written beside \(file.lastPathComponent)")
         }
@@ -258,10 +262,11 @@ public final class HeyClient: Sendable {
                 try sink.write(response.body)
             }
             try handle.close()
-            if FileManager.default.fileExists(atPath: file.path) {
-                try FileManager.default.removeItem(at: file)
+            // rename(2) replaces a file already there in one step, so it's either kept whole or
+            // replaced whole, and refuses a folder that has appeared there since.
+            guard rename(partial.path, file.path) == 0 else {
+                throw HeyError.usage(message: "the download can't be saved as \(file.lastPathComponent): \(String(cString: strerror(errno)))")
             }
-            try FileManager.default.moveItem(at: partial, to: file)
             return sink.written
         } catch {
             try? handle.close()

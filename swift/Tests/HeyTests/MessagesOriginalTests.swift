@@ -12,6 +12,7 @@ private let original = "From: ada@example.com\r\nTo: bob@example.com\r\nSubject:
 /// Sends a message's original in pieces, as a connection does, or cuts it off after the first.
 final class OriginalProtocol: URLProtocol {
     nonisolated(unsafe) static var cutsOff = false
+    nonisolated(unsafe) static var folder: URL?
     private static let lock = NSLock()
     nonisolated(unsafe) private static var seen = 0
 
@@ -21,11 +22,21 @@ final class OriginalProtocol: URLProtocol {
         return seen
     }
 
-    static func reset(cutsOff: Bool) {
+    static func reset(cutsOff: Bool, folder: URL? = nil) {
         lock.lock()
         seen = 0
         self.cutsOff = cutsOff
+        self.folder = folder
         lock.unlock()
+    }
+
+    // Whether the first bytes of the original are in a file in the folder the download writes to.
+    private static func firstBytesWritten(_ count: Int) -> Bool {
+        guard let folder, let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return false }
+        return names.contains { name in
+            let size = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(name).path)[.size]) as? Int
+            return (size ?? 0) >= count
+        }
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -42,7 +53,15 @@ final class OriginalProtocol: URLProtocol {
         let bytes = Data(original.utf8)
         client?.urlProtocol(self, didLoad: bytes.prefix(10))
         if cutsOff {
-            client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+            // The connection drops once those bytes are in the file: URLSession on macOS hands
+            // a failure on before the bytes that came ahead of it.
+            DispatchQueue.global().async {
+                let deadline = Date().addingTimeInterval(5)
+                while !Self.firstBytesWritten(10), Date() < deadline {
+                    Thread.sleep(forTimeInterval: 0.01)
+                }
+                self.client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+            }
             return
         }
         client?.urlProtocol(self, didLoad: bytes.dropFirst(10))
@@ -52,9 +71,7 @@ final class OriginalProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
-#if !canImport(FoundationNetworking)
 extension OriginalProtocol: @unchecked Sendable {}
-#endif
 
 final class MessagesOriginalTests: XCTestCase {
     private var folder: URL!
@@ -91,6 +108,23 @@ final class MessagesOriginalTests: XCTestCase {
         XCTAssertEqual(log.started, ["Messages.DownloadMessageOriginal:message:false:42"])
     }
 
+    func testAnOriginalReplacesAFileAlreadyThereButNeverAFolder() async throws {
+        try "an older download".write(to: file, atomically: true, encoding: .utf8)
+        let hey = mockHey(Answer(status: 200, body: original, headers: [("Content-Type", "message/rfc822")]))
+
+        _ = try await hey.client().messages.downloadOriginal(messageId: 42, to: file)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), original)
+        XCTAssertEqual(try leftovers(), ["42.eml"])
+
+        let mail = folder.appendingPathComponent("Mail")
+        try FileManager.default.createDirectory(at: mail, withIntermediateDirectories: false)
+        try "kept".write(to: mail.appendingPathComponent("note.txt"), atomically: true, encoding: .utf8)
+        await assertThrows(HeyError.codeUsage, try await hey.client().messages.downloadOriginal(messageId: 42, to: mail))
+        XCTAssertEqual(try String(contentsOf: mail.appendingPathComponent("note.txt"), encoding: .utf8), "kept")
+        XCTAssertEqual(try leftovers(), ["42.eml", "Mail"])
+        XCTAssertEqual(hey.requests.count, 1)
+    }
+
     func testAMessageNeverEmailedHasNoOriginalAndLeavesNoFile() async throws {
         let hey = mockHey(Answer(status: 404))
 
@@ -111,7 +145,7 @@ final class MessagesOriginalTests: XCTestCase {
     }
 
     func testAnOriginalCutOffPartWayIsNotResentAndLeavesNoFile() async throws {
-        OriginalProtocol.reset(cutsOff: true)
+        OriginalProtocol.reset(cutsOff: true, folder: folder)
         let transport = URLSessionTransport(timeout: .seconds(5), protocolClasses: [OriginalProtocol.self])
         let client = try HeyClient(
             accessToken: "test-token",

@@ -111,6 +111,44 @@ describe("a message's original email", () => {
     expect(destination.aborted()).toBe(true);
   });
 
+  it("is not retryable once a write to the destination fails, even part way through its chunk", async () => {
+    const taken: string[] = [];
+    const destination = new WritableStream<Uint8Array>({
+      write: (chunk) => {
+        taken.push(new TextDecoder().decode(chunk.slice(0, 4)));
+        throw new Error("disk full");
+      },
+    });
+    const m = mock([
+      new Response(ORIGINAL, { headers: { "Content-Type": "message/rfc822" } }),
+      new Response(ORIGINAL, { headers: { "Content-Type": "message/rfc822" } }),
+    ]);
+
+    await expect(
+      new HeyClient({ token: "secret", fetch: m.fetch }).downloadMessageOriginal(
+        { path: { messageId: 42 } },
+        destination,
+      ),
+    ).rejects.toMatchObject({ code: "network", retryable: false });
+    expect(m.requests).toHaveLength(1);
+    expect(taken).toEqual(["From"]);
+  });
+
+  it("ends when the destination stops taking bytes and nothing moves for the client's timeout", async () => {
+    const destination = new WritableStream<Uint8Array>({
+      write: () => new Promise<void>(() => {}),
+    });
+    const m = mock([new Response(ORIGINAL, { headers: { "Content-Type": "message/rfc822" } })]);
+
+    await expect(
+      new HeyClient({ token: "secret", fetch: m.fetch, timeoutMs: 100 }).downloadMessageOriginal(
+        { path: { messageId: 42 } },
+        destination,
+      ),
+    ).rejects.toMatchObject({ code: "network", retryable: false });
+    expect(m.requests).toHaveLength(1);
+  });
+
   it("goes on past the client's timeout while bytes keep arriving", async () => {
     let sent = 0;
     const body = new ReadableStream<Uint8Array>({

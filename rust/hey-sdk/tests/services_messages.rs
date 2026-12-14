@@ -3,11 +3,18 @@
 
 mod support;
 
-use hey_sdk::ErrorCode;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
+use std::time::Duration;
+
+use hey_sdk::observability::{Hooks, OperationInfo, OperationState};
+use hey_sdk::{Error, ErrorCode};
+use tokio::io::AsyncWrite;
 use wiremock::matchers::{header, method, path, query_param_is_missing};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use support::client;
+use support::{builder, client};
 
 #[tokio::test]
 async fn delete_trashes_one_entry_with_no_draft_only_filter_or_read_back() {
@@ -82,4 +89,68 @@ async fn download_original_of_a_message_never_emailed_is_not_found_and_writes_no
         .unwrap_err();
     assert_eq!(error.code(), ErrorCode::NotFound);
     assert!(destination.is_empty());
+}
+
+/// How each operation ended, as the hooks heard it.
+#[derive(Default)]
+struct Endings(Mutex<Vec<Result<(), ErrorCode>>>);
+
+impl Hooks for Endings {
+    fn on_operation_end(
+        &self,
+        _op: &OperationInfo,
+        _state: OperationState,
+        outcome: Result<(), &Error>,
+        _duration: Duration,
+    ) {
+        self.0.lock().unwrap().push(outcome.map_err(Error::code));
+    }
+}
+
+/// A destination that takes nothing: a full disk.
+struct Full;
+
+impl AsyncWrite for Full {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+        _: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        Poll::Ready(Err(std::io::Error::other("disk full")))
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+}
+
+#[tokio::test]
+async fn download_original_ends_once_the_bytes_are_written_not_when_hey_answers() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/messages/42/original"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(ORIGINAL, "message/rfc822"))
+        .mount(&server)
+        .await;
+    let endings = Arc::new(Endings::default());
+    let client = builder(&server).hooks(endings.clone()).build().unwrap();
+
+    let error = client
+        .messages()
+        .download_original(42, &mut Full)
+        .await
+        .unwrap_err();
+    let mut destination = Vec::new();
+    client
+        .messages()
+        .download_original(42, &mut destination)
+        .await
+        .unwrap();
+
+    assert_eq!(*endings.0.lock().unwrap(), [Err(error.code()), Ok(())]);
+    assert_eq!(destination, ORIGINAL.as_bytes());
 }
