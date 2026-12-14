@@ -196,6 +196,16 @@ impl<'a> Contacts<'a> {
         self.client.send(operation).await
     }
 
+    /// Get a contact import: how far HEY got reading its vCard file. status is "pending",
+    /// "processing", "processed" or "failed"; processed_cards_count of cards_count are read.
+    pub async fn get_import(&self, import_id: i64) -> Result<ContactImport, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::GET_CONTACT_IMPORT, &[&import_id]);
+        operation.resource_id(import_id);
+        self.client.send(operation).await
+    }
+
     /// Read the private note kept on a contact
     pub async fn get_note(&self, contact_id: i64) -> Result<GetContactNoteResponseContent, Error> {
         let mut operation = self
@@ -375,6 +385,22 @@ impl<'a> Contacts<'a> {
         operation.resource_id(account_id);
         operation.query_optional("page", params.page.as_ref());
         self.client.send_page(operation).await
+    }
+
+    /// Merge contacts into this one: each merged contact becomes an alias of it, and its email
+    /// address and mail go with it. HEY merges up to three at a time and names the rest unmerged.
+    /// A 422 merges nobody: none of the contacts can be merged into this one. HEY has no unmerge.
+    pub async fn merge(
+        &self,
+        contact_id: i64,
+        body: &MergeContactsRequestContent,
+    ) -> Result<MergeContactsResponseContent, Error> {
+        let mut operation = self
+            .client
+            .operation(&routes::MERGE_CONTACTS, &[&contact_id]);
+        operation.resource_id(contact_id);
+        operation.json(body)?;
+        self.client.send(operation).await
     }
 
     /// Put a hidden contact back in the contact list

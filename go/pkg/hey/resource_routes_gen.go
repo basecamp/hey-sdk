@@ -44,6 +44,9 @@ const (
 	// ResourceKindContact is the kind GetContact reads.
 	ResourceKindContact ResourceKind = "Contact"
 
+	// ResourceKindContactImport is the kind GetContactImport reads.
+	ResourceKindContactImport ResourceKind = "ContactImport"
+
 	// ResourceKindContactNote is the kind GetContactNote reads.
 	ResourceKindContactNote ResourceKind = "ContactNote"
 
@@ -125,6 +128,7 @@ var resourceRoutes = []resourceRoute{
 	{kind: ResourceKindClearances, operation: "GetClearances", labels: []resourceLabel{}, paths: []string{"/clearances"}},
 	{kind: ResourceKindCollection, operation: "GetCollection", labels: []resourceLabel{{name: "collectionId", date: false}}, paths: []string{"/collections/{collectionId}"}},
 	{kind: ResourceKindContact, operation: "GetContact", labels: []resourceLabel{{name: "contactId", date: false}}, paths: []string{"/contacts/{contactId}"}},
+	{kind: ResourceKindContactImport, operation: "GetContactImport", labels: []resourceLabel{{name: "importId", date: false}}, paths: []string{"/contacts/imports/{importId}"}},
 	{kind: ResourceKindContactNote, operation: "GetContactNote", labels: []resourceLabel{{name: "contactId", date: false}}, paths: []string{"/contacts/{contactId}/note"}},
 	{kind: ResourceKindDraft, operation: "GetMessageEdit", labels: []resourceLabel{{name: "messageId", date: false}}, paths: []string{"/messages/{messageId}/edit"}},
 	{kind: ResourceKindDrafts, operation: "ListDrafts", labels: []resourceLabel{}, paths: []string{"/entries/drafts"}},

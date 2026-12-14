@@ -2335,6 +2335,39 @@ pub struct ContactGroupsResponse {
     pub contact_groups: Vec<ContactGroup>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ContactImport {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub id: i64,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub status: String,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<DateTime>,
+    /// ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<DateTime>,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub processed_cards_count: i32,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub cards_count: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_url: Option<String>,
+}
+
 /// A contact's private note. Empty strings when there is no note.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -4196,6 +4229,34 @@ pub struct MarkPostingsRequestContent {
         deserialize_with = "crate::types::null_as_default::deserialize"
     )]
     pub posting_ids: Vec<i64>,
+}
+
+/// Wire format: {merging_contact_ids: [id, ...]}.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MergeContactsRequestContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub merging_contact_ids: Vec<i64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct MergeContactsResponseContent {
+    #[serde(default)]
+    pub contact: Contact,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub merged_contact_ids: Vec<i64>,
+    /// Contacts asked for and not merged: past HEY's three, or not mergeable.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub unmerged_contact_ids: Vec<i64>,
 }
 
 /// Message — full message detail

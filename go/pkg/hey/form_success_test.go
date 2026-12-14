@@ -52,6 +52,10 @@ func formWrites() []formWrite {
 		{"World.ImportSubscribers", func(c *Client) error {
 			return c.World().ImportSubscribers(ctx, "david@example.com", "subscribers.csv", []byte("email_address\n"))
 		}, 303, "/world/lists/david@example.com/imports/12", []string{"/world/lists/david@example.com/imports/new"}, false},
+		{"Contacts.CreateImport", func(c *Client) error {
+			_, err := c.Contacts().CreateImport(ctx, "contacts.vcf", []byte("BEGIN:VCARD\nEND:VCARD\n"))
+			return err
+		}, 303, "/contacts/imports/12/edit", []string{"/contacts/imports/new", "/contacts/imports/12"}, false},
 		{"CalendarEvents.Create", func(c *Client) error {
 			_, err := c.CalendarEvents().Create(ctx, CreateCalendarEventParams{CalendarID: 1, Title: "Standup", StartsAt: "2026-04-06", AllDay: true})
 			return err

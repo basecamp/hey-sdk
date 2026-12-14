@@ -767,6 +767,19 @@
       "params": {}
     },
     {
+      "pattern": "/contacts/imports/{importId}",
+      "resource": "Contacts",
+      "operations": {
+        "GET": "GetContactImport"
+      },
+      "params": {
+        "importId": {
+          "role": "recording",
+          "type": "int64"
+        }
+      }
+    },
+    {
       "pattern": "/contacts/{contactId}",
       "resource": "Contacts",
       "operations": {
@@ -839,6 +852,19 @@
       "resource": "Contacts",
       "operations": {
         "GET": "ListContactEmailsTo"
+      },
+      "params": {
+        "contactId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/contacts/{contactId}/merges",
+      "resource": "Contacts",
+      "operations": {
+        "POST": "MergeContacts"
       },
       "params": {
         "contactId": {

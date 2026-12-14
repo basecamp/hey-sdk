@@ -1412,6 +1412,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Get a contact import: how far HEY got reading its vCard file. status is "pending",
+         *     "processing", "processed" or "failed"; processed_cards_count of cards_count are read.
+         */
+        get: operations["GetContactImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{contactId}": {
         parameters: {
             query?: never;
@@ -1528,6 +1548,27 @@ export interface paths {
         get: operations["ListContactEmailsTo"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{contactId}/merges.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Merge contacts into this one: each merged contact becomes an alias of it, and its email
+         *     address and mail go with it. HEY merges up to three at a time and names the rest unmerged.
+         *     A 422 merges nobody: none of the contacts can be merged into this one. HEY has no unmerge.
+         */
+        post: operations["MergeContacts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4676,6 +4717,26 @@ export interface components {
         ContactGroupsResponse: {
             contact_groups: components["schemas"]["ContactGroup"][];
         };
+        ContactImport: {
+            /** Format: int64 */
+            id: number | bigint;
+            status: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            created_at?: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time timestamp (overrides restJson1 epoch-seconds default)
+             */
+            updated_at?: string;
+            /** Format: int32 */
+            processed_cards_count: number;
+            /** Format: int32 */
+            cards_count: number;
+            app_url?: string;
+        };
         /** @description A contact's private note. Empty strings when there is no note. */
         ContactNote: {
             /** Format: int64 */
@@ -5591,6 +5652,16 @@ export interface components {
         };
         MarkPostingsRequestContent: {
             posting_ids: (number | bigint)[];
+        };
+        /** @description Wire format: {merging_contact_ids: [id, ...]}. */
+        MergeContactsRequestContent: {
+            merging_contact_ids: (number | bigint)[];
+        };
+        MergeContactsResponseContent: {
+            contact: components["schemas"]["Contact"];
+            merged_contact_ids: (number | bigint)[];
+            /** @description Contacts asked for and not merged: past HEY's three, or not mergeable. */
+            unmerged_contact_ids: (number | bigint)[];
         };
         /** @description Message — full message detail */
         Message: {
@@ -12102,6 +12173,64 @@ export interface operations {
             };
         };
     };
+    GetContactImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetContactImport 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactImport"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     GetContact: {
         parameters: {
             query?: {
@@ -12646,6 +12775,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    MergeContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contactId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeContactsRequestContent"];
+            };
+        };
+        responses: {
+            /** @description MergeContacts 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeContactsResponseContent"];
+                };
+            };
+            /** @description BadRequestError 400 response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadRequestErrorResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */

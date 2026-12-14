@@ -210,6 +210,17 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// Get a contact import: how far HEY got reading its vCard file. status is "pending",
+    /// "processing", "processed" or "failed"; processed_cards_count of cards_count are read.
+    ///
+    /// - Parameters:
+    ///   - importId: The import ID
+    public func getImport(importId: Int) async throws -> ContactImport {
+        var operation = try client.operation(Routes.getContactImport, [importId])
+        operation.resourceId(importId)
+        return try await client.send(operation)
+    }
+
     /// Read the private note kept on a contact
     ///
     /// - Parameters:
@@ -377,6 +388,20 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         operation.resourceId(accountId)
         operation.queryOptional("page", options?.page)
         return try await client.sendPage(operation)
+    }
+
+    /// Merge contacts into this one: each merged contact becomes an alias of it, and its email
+    /// address and mail go with it. HEY merges up to three at a time and names the rest unmerged.
+    /// A 422 merges nobody: none of the contacts can be merged into this one. HEY has no unmerge.
+    ///
+    /// - Parameters:
+    ///   - contactId: The contact ID
+    ///   - body: Request body
+    public func merge(contactId: Int, body: MergeContactsRequestContent) async throws -> MergeContactsResponseContent {
+        var operation = try client.operation(Routes.mergeContacts, [contactId])
+        operation.resourceId(contactId)
+        try operation.json(body)
+        return try await client.send(operation)
     }
 
     /// Put a hidden contact back in the contact list

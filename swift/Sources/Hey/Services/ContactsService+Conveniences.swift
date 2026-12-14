@@ -126,6 +126,25 @@ extension ContactsService {
         try await updateClearance(contactId: contactId, body: UpdateContactClearanceRequestContent(status: try status.decision()))
     }
 
+    /// Uploads a vCard (`.vcf`) file of contacts and answers the import's id. A blank `filename`
+    /// becomes `contacts.vcf`. HEY reads the file in the background: poll ``getImport(importId:)``
+    /// for its progress.
+    ///
+    /// HEY answers an upload it took with a redirect to the import, `/contacts/imports/{id}/edit`.
+    /// It sends a file that isn't a vCard back to the upload form, `/contacts/imports/new`: that,
+    /// and any other redirect or success, is an API error with its status and request id.
+    public func createImport(filename: String, vcard: Data) async throws -> Int {
+        let (contentType, body) = try contactImportBody(filename: filename, vcard: vcard)
+        var operation = client.form(.post, "/contacts/imports", success: .redirectsTo("/contacts/imports/#/edit"))
+        operation.info = writeInfo(service: "Contacts", operation: "CreateContactImport", resourceType: "contact_import")
+        operation.bodyBytes(contentType: contentType, body)
+        // The answer is checked before it is handed back: by the time it is read it is the
+        // redirect to `/contacts/imports/{id}/edit`.
+        return try await client.execute(operation) { response in
+            Int(formRedirectSegments(FormResponse.of(response).location ?? "")?[2] ?? "") ?? 0
+        }
+    }
+
     /// Writes the private note kept on a contact, replacing whatever was there, and answers the
     /// note as it now reads.
     public func setNote(contactId: Int, note: String) async throws -> ContactNote {
@@ -204,6 +223,24 @@ extension ContactsService {
 /// The suggestion a row names. A row too short to carry both a value and a label is one the
 /// autocomplete list has nothing to say about, and a row whose value is empty names nobody to
 /// address.
+/// The multipart form HEY's import page sends: the vCard as `import[file]`.
+func contactImportBody(filename: String, vcard: Data) throws -> (contentType: String, body: Data) {
+    // The filename goes into a header line of the multipart body as written; a line break in it
+    // would end that line and start another part's headers.
+    if filename.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" }) {
+        throw HeyError.usage(message: "a contact import filename cannot contain a line break")
+    }
+    let name = (filename.isEmpty ? "contacts.vcf" : filename)
+        .replacingOccurrences(of: "\\", with: "\\\\")
+        .replacingOccurrences(of: "\"", with: "\\\"")
+    let boundary = (0..<16).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max)) }.joined()
+    let head = "--\(boundary)\r\nContent-Disposition: form-data; name=\"import[file]\"; filename=\"\(name)\"\r\nContent-Type: text/vcard\r\n\r\n"
+    var body = Data(head.utf8)
+    body.append(vcard)
+    body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+    return ("multipart/form-data; boundary=\(boundary)", body)
+}
+
 private func addressableRecipient(_ row: [String]) -> AddressableRecipient? {
     guard row.count >= 2, !row[0].isEmpty else { return nil }
     return AddressableRecipient(value: SensitiveString(row[0]), label: row[1], detail: row.count > 2 ? row[2] : "")

@@ -337,6 +337,28 @@
       "operation": "ListClips"
     }
   ],
+  "contact-merges-imports.json": [
+    {
+      "name": "MergeContacts answers the contact and which contacts it merged",
+      "operation": "MergeContacts"
+    },
+    {
+      "name": "MergeContacts refused for every contact merges nobody",
+      "operation": "MergeContacts"
+    },
+    {
+      "name": "GetContactImport reads how far the import got",
+      "operation": "GetContactImport"
+    },
+    {
+      "name": "CreateContactImport answered with the import it took is the import",
+      "operation": "CreateContactImport"
+    },
+    {
+      "name": "CreateContactImport sent back to the upload form imported nothing",
+      "operation": "CreateContactImport"
+    }
+  ],
   "credential-refresh.json": [
     {
       "name": "A 401 on a generated read is answered by a refresh and one resend",

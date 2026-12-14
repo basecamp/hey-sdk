@@ -1528,6 +1528,23 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 .await?;
             Ok(Outcome::Unit)
         }
+        "MergeContacts" => {
+            let request = models::MergeContactsRequestContent {
+                merging_contact_ids: int64_list_param(body, "merging_contact_ids"),
+            };
+            json(
+                client
+                    .contacts()
+                    .merge(int64_param(path, "contactId"), &request)
+                    .await?,
+            )
+        }
+        "GetContactImport" => json(
+            client
+                .contacts()
+                .get_import(int64_param(path, "importId"))
+                .await?,
+        ),
         "GetContactNote" => json(
             client
                 .contacts()
@@ -1968,6 +1985,16 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
                     })
                     .await?,
             )
+        }
+        "CreateContactImport" => {
+            client
+                .contacts()
+                .create_import(
+                    &string_param(body, "filename"),
+                    string_param(body, "vcard").as_bytes(),
+                )
+                .await?;
+            Ok(Outcome::Unit)
         }
         "ImportWorldSubscribers" => {
             client

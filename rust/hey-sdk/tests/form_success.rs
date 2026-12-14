@@ -111,6 +111,17 @@ fn form_writes() -> Vec<FormWrite> {
             refusals_only: false,
         },
         FormWrite {
+            name: "Contacts.create_import",
+            call: call!(|c| c
+                .contacts()
+                .create_import("contacts.vcf", b"BEGIN:VCARD\nEND:VCARD\n")
+                .await),
+            success_status: 303,
+            success: Some("/contacts/imports/12/edit"),
+            elsewhere: &["/contacts/imports/new", "/contacts/imports/12"],
+            refusals_only: false,
+        },
+        FormWrite {
             name: "World.publish",
             call: call!(|c| c.world().publish("Hello", "World").await),
             success_status: 303,

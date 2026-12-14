@@ -521,6 +521,11 @@
   },
   {
     "method": "GET",
+    "operationId": "GetContactImport",
+    "path": "/contacts/imports/{importId}"
+  },
+  {
+    "method": "GET",
     "operationId": "GetContactNote",
     "path": "/contacts/{contactId}/note.json"
   },
@@ -883,6 +888,11 @@
     "method": "PUT",
     "operationId": "MarkTopicHam",
     "path": "/topics/{topicId}/status/ham.json"
+  },
+  {
+    "method": "POST",
+    "operationId": "MergeContacts",
+    "path": "/contacts/{contactId}/merges.json"
   },
   {
     "method": "POST",

@@ -1,0 +1,282 @@
+[
+  {
+    "name": "MergeContacts answers the contact and which contacts it merged",
+    "description": "Contacts::MergesController#create merges up to three contacts into the one in the path and answers it, with the ids it merged and the ids it left unmerged.",
+    "operation": "MergeContacts",
+    "method": "POST",
+    "path": "/contacts/{contactId}/merges.json",
+    "pathParams": {
+      "contactId": 7
+    },
+    "requestBody": {
+      "merging_contact_ids": [
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "contact": {
+            "id": 7,
+            "name": "Jane Dawson",
+            "email_address": "jane.dawson@example.com"
+          },
+          "merged_contact_ids": [
+            8,
+            9,
+            10
+          ],
+          "unmerged_contact_ids": [
+            11
+          ]
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/contacts/7/merges.json"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "merging_contact_ids": [
+            8,
+            9,
+            10,
+            11
+          ]
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "merged_contact_ids.2",
+        "expected": 10
+      },
+      {
+        "type": "responseBody",
+        "path": "unmerged_contact_ids.0",
+        "expected": 11
+      }
+    ],
+    "tags": [
+      "contacts",
+      "merge"
+    ]
+  },
+  {
+    "name": "MergeContacts refused for every contact merges nobody",
+    "description": "Contacts::MergesController#create answers 422 when none of the contacts can be merged into the one in the path. It is a write, so it is not retried.",
+    "operation": "MergeContacts",
+    "method": "POST",
+    "path": "/contacts/{contactId}/merges.json",
+    "pathParams": {
+      "contactId": 7
+    },
+    "requestBody": {
+      "merging_contact_ids": [
+        7
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 422,
+        "body": {
+          "error": "None of those contacts can be merged into this one"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "validation"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 422
+      }
+    ],
+    "tags": [
+      "contacts",
+      "merge",
+      "error"
+    ]
+  },
+  {
+    "name": "GetContactImport reads how far the import got",
+    "description": "Contacts::ImportsController#show answers the import's status and how many of its cards HEY has read.",
+    "operation": "GetContactImport",
+    "method": "GET",
+    "path": "/contacts/imports/{importId}",
+    "pathParams": {
+      "importId": 12
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "id": 12,
+          "status": "processing",
+          "created_at": "2026-12-14T09:00:00Z",
+          "updated_at": "2026-12-14T09:00:05Z",
+          "processed_cards_count": 40,
+          "cards_count": 120,
+          "app_url": "https://app.hey.com/contacts/imports/12"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "GET"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/contacts/imports/12"
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "processed_cards_count",
+        "expected": 40
+      }
+    ],
+    "tags": [
+      "contacts",
+      "import"
+    ]
+  },
+  {
+    "name": "CreateContactImport answered with the import it took is the import",
+    "description": "Contacts::ImportsController#create saves a vCard and redirects to the import's page, /contacts/imports/{id}/edit, with a 303 as HEY answers every non-GET redirect, then reads the file in the background. The import convenience takes that redirect as the import and does not follow it.",
+    "operation": "CreateContactImport",
+    "method": "POST",
+    "path": "/contacts/imports",
+    "requestBody": {
+      "filename": "contacts.vcf",
+      "vcard": "BEGIN:VCARD\nVERSION:3.0\nFN:Jane Dawson\nEMAIL:jane.dawson@example.com\nEND:VCARD\n"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/contacts/imports/12/edit"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "POST"
+      },
+      {
+        "type": "requestPath",
+        "expected": "/contacts/imports"
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "contacts",
+      "import",
+      "redirect",
+      "sdk-layer"
+    ]
+  },
+  {
+    "name": "CreateContactImport sent back to the upload form imported nothing",
+    "description": "Contacts::ImportsController#create sends a file that isn't a vCard back to the upload form, /contacts/imports/new, and imports nothing. The mock answers with that refusal whatever the file holds: the case is how the SDK reads the answer, not which files HEY refuses. The import convenience takes every answer but the import itself as an error with its status and request id, and follows nothing.",
+    "operation": "CreateContactImport",
+    "method": "POST",
+    "path": "/contacts/imports",
+    "requestBody": {
+      "filename": "contacts.csv",
+      "vcard": "name,email\n"
+    },
+    "mockResponses": [
+      {
+        "status": 303,
+        "headers": {
+          "Location": "/contacts/imports/new",
+          "X-Request-Id": "req-contact-import-refused"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 303
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-contact-import-refused"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "contacts",
+      "import",
+      "redirect",
+      "sdk-layer"
+    ]
+  }
+]

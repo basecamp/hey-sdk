@@ -1130,6 +1130,79 @@ func TestContactsService_Get(t *testing.T) {
 	}
 }
 
+func TestContactsService_Merge(t *testing.T) {
+	var sent generated.MergeContactsRequestContent
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/contacts/7/merges.json" {
+			t.Errorf("request = %s %s, want POST /contacts/7/merges.json", r.Method, r.URL.Path)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&sent); err != nil {
+			t.Errorf("decoding the merge: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"contact":{"id":7,"name":"Jane"},"merged_contact_ids":[8,9,10],"unmerged_contact_ids":[11]}`))
+	})
+
+	result, err := client.Contacts().Merge(context.Background(), 7, []int64{8, 9, 10, 11})
+	if err != nil {
+		t.Fatalf("Merge: %v", err)
+	}
+	if !slices.Equal(sent.MergingContactIds, []int64{8, 9, 10, 11}) {
+		t.Errorf("sent merging_contact_ids %v", sent.MergingContactIds)
+	}
+	if result.Contact.Id != 7 || !slices.Equal(result.MergedContactIds, []int64{8, 9, 10}) || !slices.Equal(result.UnmergedContactIds, []int64{11}) {
+		t.Errorf("Merge answered %+v", result)
+	}
+
+	if _, err = client.Contacts().Merge(context.Background(), 7, nil); err == nil {
+		t.Error("merging nobody went through")
+	}
+}
+
+func TestContactsService_CreateImportAnswersTheImportItsRedirectNames(t *testing.T) {
+	var filename, contentType string
+	var vcard []byte
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/contacts/imports" {
+			t.Errorf("request = %s %s, want POST /contacts/imports", r.Method, r.URL.Path)
+		}
+		file, header, err := r.FormFile("import[file]")
+		if err != nil {
+			t.Fatalf("reading import[file]: %v", err)
+		}
+		defer file.Close()
+		filename, contentType = header.Filename, header.Header.Get("Content-Type")
+		vcard, _ = io.ReadAll(file)
+		w.Header().Set("Location", "/contacts/imports/12/edit")
+		w.WriteHeader(http.StatusSeeOther)
+	})
+
+	importID, err := client.Contacts().CreateImport(context.Background(), "", []byte("BEGIN:VCARD\nEND:VCARD\n"))
+	if err != nil {
+		t.Fatalf("CreateImport: %v", err)
+	}
+	if importID != 12 {
+		t.Errorf("import id = %d, want 12", importID)
+	}
+	if filename != "contacts.vcf" || contentType != "text/vcard" || string(vcard) != "BEGIN:VCARD\nEND:VCARD\n" {
+		t.Errorf("sent %q (%s): %q", filename, contentType, vcard)
+	}
+}
+
+func TestContactsService_GetImport(t *testing.T) {
+	client := newServiceTestClient(t, map[string]string{
+		"/contacts/imports/%s": `{"id":12,"status":"processing","processed_cards_count":40,"cards_count":120}`,
+	})
+
+	result, err := client.Contacts().GetImport(context.Background(), 12)
+	if err != nil {
+		t.Fatalf("GetImport: %v", err)
+	}
+	if result.Id != 12 || result.Status != "processing" || result.ProcessedCardsCount != 40 || result.CardsCount != 120 {
+		t.Errorf("GetImport answered %+v", result)
+	}
+}
+
 func TestContactsService_ThreadsPage(t *testing.T) {
 	var queries []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

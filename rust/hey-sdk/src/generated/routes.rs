@@ -3005,6 +3005,35 @@ pub static GET_CONTACT_GROUP: Route = Route {
     },
 };
 
+pub static GET_CONTACT_IMPORT: Route = Route {
+    id: "GetContactImport",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/contacts/imports/{importId}",
+    pattern: "/contacts/imports/{importId}",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[RouteParam {
+        name: "importId",
+        role: ParamRole::Recording,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    download: None,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static GET_CONTACT_NOTE: Route = Route {
     id: "GetContactNote",
     service: "Contacts",
@@ -4976,6 +5005,35 @@ pub static MARK_TOPIC_HAM: Route = Route {
     },
 };
 
+pub static MERGE_CONTACTS: Route = Route {
+    id: "MergeContacts",
+    service: "Contacts",
+    method: Method::POST,
+    path: "/contacts/{contactId}/merges.json",
+    pattern: "/contacts/{contactId}/merges",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[RouteParam {
+        name: "contactId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: false,
+    readonly: false,
+    html: false,
+    download: None,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: true,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 0,
+        base_delay_ms: 1000,
+        retry_on: &[],
+    },
+};
+
 pub static MOVE_POSTINGS: Route = Route {
     id: "MovePostings",
     service: "Postings",
@@ -6926,6 +6984,7 @@ pub static ROUTES: &[&Route] = &[
     &GET_COLLECTION,
     &GET_CONTACT,
     &GET_CONTACT_GROUP,
+    &GET_CONTACT_IMPORT,
     &GET_CONTACT_NOTE,
     &GET_CONTACT_USER,
     &GET_EVERYTHING_TOPICS,
@@ -6999,6 +7058,7 @@ pub static ROUTES: &[&Route] = &[
     &MARK_POSTINGS_SPAM,
     &MARK_POSTINGS_UNSEEN,
     &MARK_TOPIC_HAM,
+    &MERGE_CONTACTS,
     &MOVE_POSTINGS,
     &MOVE_STICKY,
     &MOVE_TOPIC,

@@ -30,6 +30,8 @@ public enum ResourceKind: String, Sendable, CaseIterable {
     case collection = "Collection"
     /// The kind `GetContact` reads.
     case contact = "Contact"
+    /// The kind `GetContactImport` reads.
+    case contactImport = "ContactImport"
     /// The kind `GetContactNote` reads.
     case contactNote = "ContactNote"
     /// The kind `GetMessageEdit` reads.
@@ -102,6 +104,7 @@ let resourceRoutes: [ResourceRoute] = [
     ResourceRoute(kind: .clearances, operation: "GetClearances", labels: [], paths: ["/clearances"]),
     ResourceRoute(kind: .collection, operation: "GetCollection", labels: [ResourceLabel(name: "collectionId", date: false)], paths: ["/collections/{collectionId}"]),
     ResourceRoute(kind: .contact, operation: "GetContact", labels: [ResourceLabel(name: "contactId", date: false)], paths: ["/contacts/{contactId}"]),
+    ResourceRoute(kind: .contactImport, operation: "GetContactImport", labels: [ResourceLabel(name: "importId", date: false)], paths: ["/contacts/imports/{importId}"]),
     ResourceRoute(kind: .contactNote, operation: "GetContactNote", labels: [ResourceLabel(name: "contactId", date: false)], paths: ["/contacts/{contactId}/note"]),
     ResourceRoute(kind: .draft, operation: "GetMessageEdit", labels: [ResourceLabel(name: "messageId", date: false)], paths: ["/messages/{messageId}/edit"]),
     ResourceRoute(kind: .drafts, operation: "ListDrafts", labels: [], paths: ["/entries/drafts"]),

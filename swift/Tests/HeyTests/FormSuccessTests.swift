@@ -43,6 +43,10 @@ private let formWrites: [FormWrite] = [
         call: { try await $0.world.importSubscribers(listEmailAddress: "david@example.com", filename: "subscribers.csv", csv: Data("email_address\n".utf8)) },
         successStatus: 303, success: "/world/lists/david@example.com/imports/12", elsewhere: ["/world/lists/david@example.com/imports/new"]),
     FormWrite(
+        name: "Contacts.createImport",
+        call: { _ = try await $0.contacts.createImport(filename: "contacts.vcf", vcard: Data("BEGIN:VCARD\nEND:VCARD\n".utf8)) },
+        successStatus: 303, success: "/contacts/imports/12/edit", elsewhere: ["/contacts/imports/new", "/contacts/imports/12"]),
+    FormWrite(
         name: "World.publish", call: { _ = try await $0.world.publish(subject: "Hello", content: "World") }, successStatus: 303,
         success: "/world/posts/a1b2c3d4", elsewhere: ["/messages/5/edit", "/topics/5?expanded_draft=6", "/world/posts/new", "/world/posts/A1B2C3D4"]),
     FormWrite(
