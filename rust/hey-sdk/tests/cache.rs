@@ -126,6 +126,72 @@ async fn a_new_etag_replaces_what_the_cache_holds() {
     assert_eq!(requests[2].headers["if-none-match"], "\"v2\"");
 }
 
+// A day whose entry was deleted answers 204. What the cache held for it goes, or the next
+// read would send its ETag again and a 304 would hand back the deleted entry.
+#[tokio::test]
+async fn an_empty_answer_drops_what_the_cache_held() {
+    let server = MockServer::start().await;
+    let day = "/calendar/days/2026-08-19/journal_entry.json";
+    Mock::given(method("GET"))
+        .and(path(day))
+        .and(header("if-none-match", "\"v1\""))
+        .respond_with(ResponseTemplate::new(204))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(day))
+        .and(header("if-none-match", "\"v1\""))
+        .respond_with(ResponseTemplate::new(304).insert_header("ETag", "\"v1\""))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(day))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("ETag", "\"v1\"")
+                .set_body_json(
+                    json!({ "id": 13, "type": "Calendar::JournalEntry", "content": "Planning" }),
+                ),
+        )
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(day))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
+        .await;
+
+    let client = builder(&server)
+        .cache(InMemoryCache::new())
+        .build()
+        .unwrap();
+    assert!(
+        client
+            .journal()
+            .get_entry("2026-08-19")
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        client
+            .journal()
+            .get_entry("2026-08-19")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let third = client.journal().get_entry("2026-08-19").await.unwrap();
+
+    assert!(third.is_none());
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 3);
+    assert_eq!(requests[1].headers["if-none-match"], "\"v1\"");
+    assert!(!requests[2].headers.contains_key("if-none-match"));
+}
+
 #[tokio::test]
 async fn a_client_without_a_cache_never_revalidates() {
     let server = MockServer::start().await;

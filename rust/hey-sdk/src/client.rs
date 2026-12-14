@@ -1370,6 +1370,38 @@ impl Client {
         })
     }
 
+    /// Keeps a success for the next read to revalidate, or drops what was held for it: a
+    /// success that cannot be revalidated — an empty answer, or one with no validator — has
+    /// replaced what was held, so the old entry goes rather than being sent back as a
+    /// validator a later 304 would answer with it.
+    async fn remember(
+        &self,
+        operation: &Operation,
+        cached: Option<(String, CachedResponse)>,
+        headers: &HeaderMap,
+        body: &Bytes,
+        empty: bool,
+    ) {
+        if let (Some((key, held)), Some(cache)) = (cached, self.cacheable(operation)) {
+            match headers.get("etag").and_then(|value| value.to_str().ok()) {
+                Some(etag) if !empty => {
+                    cache_set(
+                        cache,
+                        &key,
+                        CachedResponse {
+                            etag: etag.to_string(),
+                            body: body.clone(),
+                            headers: storable_headers(headers),
+                        },
+                    )
+                    .await;
+                }
+                _ if !held.etag.is_empty() => cache_invalidate(cache, &key).await,
+                _ => {}
+            }
+        }
+    }
+
     /// What the cache holds for a key, as the attempt should carry it: the stored entry, an
     /// empty stand-in when there is nothing stored, and nothing at all when what is stored
     /// is longer than the client would hold — which is thrown away on the way past.
@@ -1651,20 +1683,8 @@ impl Client {
             // A success the route lists as empty (a 204 for a day with no journal entry) is
             // "nothing there", not a body to decode, and nothing to hold for a later 304.
             let empty = operation.empty_on.contains(&status.as_u16());
-            if let (false, Some((key, _)), Some(cache)) = (empty, cached, self.cacheable(operation))
-                && let Some(etag) = headers.get("etag").and_then(|value| value.to_str().ok())
-            {
-                cache_set(
-                    cache,
-                    &key,
-                    CachedResponse {
-                        etag: etag.to_string(),
-                        body: body.clone(),
-                        headers: storable_headers(&headers),
-                    },
-                )
+            self.remember(operation, cached, &headers, &body, empty)
                 .await;
-            }
             Ok(Response {
                 status,
                 headers,
