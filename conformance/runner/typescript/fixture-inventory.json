@@ -357,6 +357,10 @@
     {
       "name": "CreateContactImport sent back to the upload form imported nothing",
       "operation": "CreateContactImport"
+    },
+    {
+      "name": "CreateContactImport made while the last import is still read is a conflict",
+      "operation": "CreateContactImport"
     }
   ],
   "credential-refresh.json": [

@@ -151,20 +151,28 @@ class ContactsService(client: HeyClient) : GeneratedContactsService(client) {
     /**
      * Uploads a vCard (`.vcf`) file of contacts and answers the import's id. A blank [filename]
      * becomes `contacts.vcf`. HEY reads the file in the background: poll [getImport] for its
-     * progress.
+     * progress. On a client scoped to an account the contacts are imported into that account, as
+     * its user; otherwise HEY imports them into the identity's first account.
      *
      * HEY answers an upload it took with a redirect to the import, `/contacts/imports/{id}/edit`.
-     * It sends a file that isn't a vCard back to the upload form, `/contacts/imports/new`: that,
-     * and any other redirect or success, is an API error with its status and request id.
+     * One made while the last import is still being read is turned away with a redirect to
+     * `/contacts`: that is a [HeyException.Conflict], and nothing was imported. It sends a file
+     * that isn't a vCard back to the upload form, `/contacts/imports/new`: that, and any other
+     * redirect or success, is an API error with its status and request id.
      */
     suspend fun createImport(filename: String, vcard: ByteArray): Long {
-        val (contentType, body) = contactImportBody(filename, vcard)
+        val (contentType, body) = contactImportBody(filename, vcard, actingUserId(null))
         val operation = client.form(Method.POST, "/contacts/imports")
         operation.info(writeInfo("Contacts", "CreateContactImport", "contact_import"))
         operation.bodyBytes(contentType, body)
-        // The check has already read the Location as `/contacts/imports/{id}/edit`.
-        return client.submitForm(operation, FormSuccess.redirectsTo("/contacts/imports/#/edit")) { response ->
-            redirectSegments(response.header("Location").orEmpty()).orEmpty()[2].toLong()
+        // The check has already read the Location as `/contacts/imports/{id}/edit` or `/contacts`.
+        // Read inside the operation, so its hooks end with the conflict the caller gets.
+        return client.submitForm(operation, FormSuccess.redirectsTo("/contacts/imports/#/edit", "/contacts")) { response ->
+            val segments = redirectSegments(response.header("Location").orEmpty()).orEmpty()
+            if (segments.size == 1) {
+                throw HeyException.Conflict("HEY is still importing the last contacts file; nothing was imported", requestId = response.header("X-Request-Id"))
+            }
+            segments[2].toLong()
         }
     }
 
@@ -228,13 +236,14 @@ class ContactsService(client: HeyClient) : GeneratedContactsService(client) {
  * address.
  */
 /** The multipart form HEY's import page sends: the vCard as `import[file]`. */
-internal fun contactImportBody(filename: String, vcard: ByteArray): Pair<String, ByteArray> {
+internal fun contactImportBody(filename: String, vcard: ByteArray, actingUserId: Long? = null): Pair<String, ByteArray> {
     // The filename goes into a header line of the multipart body as written; a line break in
     // it would end that line and start another part's headers.
     if (filename.any { it == '\r' || it == '\n' }) throw HeyException.Usage("a contact import filename cannot contain a line break")
     val name = filename.ifEmpty { "contacts.vcf" }.replace("\\", "\\\\").replace("\"", "\\\"")
     val boundary = Random.nextBytes(16).joinToString("") { byte -> (byte.toInt() and 0xFF).toString(16).padStart(2, '0') }
-    val head = "--$boundary\r\nContent-Disposition: form-data; name=\"import[file]\"; filename=\"$name\"\r\nContent-Type: text/vcard\r\n\r\n"
+    val actingUser = actingUserId?.let { "--$boundary\r\nContent-Disposition: form-data; name=\"acting_user_id\"\r\n\r\n$it\r\n" }.orEmpty()
+    val head = actingUser + "--$boundary\r\nContent-Disposition: form-data; name=\"import[file]\"; filename=\"$name\"\r\nContent-Type: text/vcard\r\n\r\n"
     val tail = "\r\n--$boundary--\r\n"
     return "multipart/form-data; boundary=$boundary" to (head.encodeToByteArray() + vcard + tail.encodeToByteArray())
 }

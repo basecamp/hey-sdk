@@ -278,5 +278,53 @@
       "redirect",
       "sdk-layer"
     ]
+  },
+  {
+    "name": "CreateContactImport made while the last import is still read is a conflict",
+    "description": "Contacts::ImportsController#create turns an upload away while the identity's last import is still being read, redirecting to /contacts with a notice, and imports nothing. The import convenience takes that redirect as a conflict carrying the request id, and follows nothing.",
+    "operation": "CreateContactImport",
+    "method": "POST",
+    "path": "/contacts/imports",
+    "requestBody": {
+      "filename": "contacts.vcf",
+      "vcard": "BEGIN:VCARD\nVERSION:3.0\nFN:Jane Dawson\nEND:VCARD\n"
+    },
+    "mockResponses": [
+      {
+        "status": 302,
+        "headers": {
+          "Location": "/contacts",
+          "X-Request-Id": "req-contact-import-busy"
+        }
+      },
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "conflict"
+      },
+      {
+        "type": "errorField",
+        "path": "requestId",
+        "expected": "req-contact-import-busy"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "contacts",
+      "import",
+      "redirect",
+      "sdk-layer"
+    ]
   }
 ]

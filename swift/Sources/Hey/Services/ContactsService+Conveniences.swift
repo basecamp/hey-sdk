@@ -128,20 +128,30 @@ extension ContactsService {
 
     /// Uploads a vCard (`.vcf`) file of contacts and answers the import's id. A blank `filename`
     /// becomes `contacts.vcf`. HEY reads the file in the background: poll ``getImport(importId:)``
-    /// for its progress.
+    /// for its progress. On a client scoped to an account the contacts are imported into that
+    /// account, as its user; otherwise HEY imports them into the identity's first account.
     ///
     /// HEY answers an upload it took with a redirect to the import, `/contacts/imports/{id}/edit`.
-    /// It sends a file that isn't a vCard back to the upload form, `/contacts/imports/new`: that,
-    /// and any other redirect or success, is an API error with its status and request id.
+    /// One made while the last import is still being read is turned away with a redirect to
+    /// `/contacts`: that is ``HeyError/conflict(message:detail:)``, and nothing was imported. It
+    /// sends a file that isn't a vCard back to the upload form, `/contacts/imports/new`: that, and
+    /// any other redirect or success, is an API error with its status and request id.
     public func createImport(filename: String, vcard: Data) async throws -> Int {
-        let (contentType, body) = try contactImportBody(filename: filename, vcard: vcard)
-        var operation = client.form(.post, "/contacts/imports", success: .redirectsTo("/contacts/imports/#/edit"))
+        let (contentType, body) = try contactImportBody(filename: filename, vcard: vcard, actingUserId: try await actingUserId(nil))
+        var operation = client.form(.post, "/contacts/imports", success: .redirectsTo("/contacts/imports/#/edit", "/contacts"))
         operation.info = writeInfo(service: "Contacts", operation: "CreateContactImport", resourceType: "contact_import")
         operation.bodyBytes(contentType: contentType, body)
         // The answer is checked before it is handed back: by the time it is read it is the
-        // redirect to `/contacts/imports/{id}/edit`.
+        // redirect to `/contacts/imports/{id}/edit` or to `/contacts`.
+        // Read inside the operation, so its hooks end with the conflict the caller gets.
         return try await client.execute(operation) { response in
-            Int(formRedirectSegments(FormResponse.of(response).location ?? "")?[2] ?? "") ?? 0
+            let segments = formRedirectSegments(FormResponse.of(response).location ?? "") ?? []
+            if segments.count == 1 {
+                throw HeyError.conflict(
+                    message: "HEY is still importing the last contacts file; nothing was imported",
+                    detail: ErrorDetail(requestId: response.header("X-Request-Id")))
+            }
+            return Int(segments[2]) ?? 0
         }
     }
 
@@ -224,7 +234,7 @@ extension ContactsService {
 /// autocomplete list has nothing to say about, and a row whose value is empty names nobody to
 /// address.
 /// The multipart form HEY's import page sends: the vCard as `import[file]`.
-func contactImportBody(filename: String, vcard: Data) throws -> (contentType: String, body: Data) {
+func contactImportBody(filename: String, vcard: Data, actingUserId: Int? = nil) throws -> (contentType: String, body: Data) {
     // The filename goes into a header line of the multipart body as written; a line break in it
     // would end that line and start another part's headers.
     if filename.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" }) {
@@ -234,8 +244,11 @@ func contactImportBody(filename: String, vcard: Data) throws -> (contentType: St
         .replacingOccurrences(of: "\\", with: "\\\\")
         .replacingOccurrences(of: "\"", with: "\\\"")
     let boundary = (0..<16).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max)) }.joined()
-    let head = "--\(boundary)\r\nContent-Disposition: form-data; name=\"import[file]\"; filename=\"\(name)\"\r\nContent-Type: text/vcard\r\n\r\n"
-    var body = Data(head.utf8)
+    var body = Data()
+    if let actingUserId {
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"acting_user_id\"\r\n\r\n\(actingUserId)\r\n".utf8))
+    }
+    body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"import[file]\"; filename=\"\(name)\"\r\nContent-Type: text/vcard\r\n\r\n".utf8))
     body.append(vcard)
     body.append(Data("\r\n--\(boundary)--\r\n".utf8))
     return ("multipart/form-data; boundary=\(boundary)", body)

@@ -391,6 +391,60 @@ fn jane() -> ContactParams {
     }
 }
 
+#[tokio::test]
+async fn a_scoped_client_imports_a_vcard_as_its_accounts_user() {
+    let server = MockServer::start().await;
+    mock_identity(&server).await;
+    Mock::given(method("POST"))
+        .and(path("/contacts/imports"))
+        .respond_with(
+            ResponseTemplate::new(303).insert_header("Location", "/contacts/imports/12/edit"),
+        )
+        .mount(&server)
+        .await;
+    let scoped = client(&server).for_account(42).await.unwrap();
+
+    let import_id = scoped
+        .contacts()
+        .create_import("contacts.vcf", b"BEGIN:VCARD\nEND:VCARD\n")
+        .await
+        .unwrap();
+
+    assert_eq!(import_id, 12);
+    let requests = server.received_requests().await.unwrap();
+    let body = String::from_utf8_lossy(&requests[1].body);
+    assert!(
+        body.contains("name=\"acting_user_id\"\r\n\r\n4849\r\n"),
+        "the import names its account's user: {body}"
+    );
+}
+
+#[tokio::test]
+async fn an_import_made_while_the_last_is_still_read_is_a_conflict() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/contacts/imports"))
+        .respond_with(
+            ResponseTemplate::new(302)
+                .insert_header("Location", "/contacts")
+                .insert_header("X-Request-Id", "req-import-busy"),
+        )
+        .mount(&server)
+        .await;
+
+    let error = client(&server)
+        .contacts()
+        .create_import("contacts.vcf", b"BEGIN:VCARD\nEND:VCARD\n")
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.code(), ErrorCode::Conflict);
+    assert_eq!(error.request_id(), Some("req-import-busy"));
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 1);
+    assert!(!String::from_utf8_lossy(&requests[0].body).contains("acting_user_id"));
+}
+
 async fn mock_identity(server: &MockServer) {
     Mock::given(method("GET"))
         .and(path("/identity.json"))
