@@ -855,34 +855,56 @@ func (s *ContactsService) Merge(ctx context.Context, contactID int64, mergingCon
 }
 
 // CreateImport uploads a vCard (.vcf) file of contacts and answers the import's id. HEY reads
-// the file in the background: poll GetImport for its progress. HEY answers an upload it took
-// with a redirect to the import, /contacts/imports/{id}/edit; it sends a file that isn't a
-// vCard back to the upload form, /contacts/imports/new, which is an API error with its status.
+// the file in the background: poll GetImport for its progress. On a client scoped to an account
+// the contacts are imported into that account, as its user; otherwise HEY imports them into the
+// identity's first account.
+//
+// HEY answers an upload it took with a redirect to the import, /contacts/imports/{id}/edit. One
+// made while the last import is still being read is turned away with a redirect to /contacts:
+// that is CodeConflict, and nothing was imported. A file that isn't a vCard is sent back to the
+// upload form, /contacts/imports/new, which is an API error with its status.
 func (s *ContactsService) CreateImport(ctx context.Context, filename string, vcard []byte) (importID int64, err error) {
 	op := OperationInfo{
 		Service: "Contacts", Operation: "CreateContactImport",
 		ResourceType: "contact_import", IsMutation: true,
 	}
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		body, contentType, berr := contactImportBody(filename, vcard)
+		var actingUserID int64
+		if _, scoped := s.client.AccountID(); scoped {
+			var uerr error
+			if actingUserID, uerr = s.client.AccountUserID(ctx); uerr != nil {
+				return uerr
+			}
+		}
+		body, contentType, berr := contactImportBody(filename, vcard, actingUserID)
 		if berr != nil {
 			return berr
 		}
-		resp, perr := s.client.submitMultipart(ctx, "/contacts/imports", contentType, body, redirectsTo("/contacts/imports/#/edit"))
+		resp, perr := s.client.submitMultipart(ctx, "/contacts/imports", contentType, body, redirectsTo("/contacts/imports/#/edit", "/contacts"))
 		if perr != nil {
 			return perr
 		}
 		segments, _ := redirectSegments(resp.Location)
-		importID, err = strconv.ParseInt(segments[len(segments)-2], 10, 64)
+		if len(segments) == 1 {
+			return &Error{Code: CodeConflict, Message: "HEY is still importing the last contacts file; nothing was imported", HTTPStatus: resp.StatusCode, RequestID: resp.RequestID}
+		}
+		importID, err = strconv.ParseInt(segments[2], 10, 64)
 		return err
 	})
 	return importID, err
 }
 
-// contactImportBody wraps the vCard in the multipart form HEY's import page sends.
-func contactImportBody(filename string, vcard []byte) ([]byte, string, error) {
+// contactImportBody wraps the vCard in the multipart form HEY's import page sends, with the user
+// importing it when one is chosen.
+func contactImportBody(filename string, vcard []byte, actingUserID int64) ([]byte, string, error) {
 	var buffer bytes.Buffer
 	writer := multipart.NewWriter(&buffer)
+
+	if actingUserID != 0 {
+		if err := writer.WriteField("acting_user_id", strconv.FormatInt(actingUserID, 10)); err != nil {
+			return nil, "", err
+		}
+	}
 
 	if filename == "" {
 		filename = "contacts.vcf"

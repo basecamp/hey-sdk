@@ -853,6 +853,31 @@ func TestScopedContactCreateResolvesAndValidatesAccountUser(t *testing.T) {
 	}
 }
 
+func TestScopedContactImportIsTheAccountUsers(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/identity.json":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"id":1,"all_users":[{"id":101,"account_id":1},{"id":202,"account_id":2}]}`)
+		case "/contacts/imports":
+			if got := r.FormValue("acting_user_id"); got != "202" {
+				t.Errorf("acting_user_id = %q, want 202", got)
+			}
+			w.Header().Set("Location", "/contacts/imports/12/edit")
+			w.WriteHeader(http.StatusSeeOther)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	root := NewClient(&Config{BaseURL: server.URL}, &StaticTokenProvider{Token: "token"}, WithMaxRetries(0))
+	importID, err := scopedTestClient(root, 2).Contacts().CreateImport(context.Background(), "contacts.vcf", []byte("BEGIN:VCARD\nEND:VCARD\n"))
+	if err != nil || importID != 12 {
+		t.Fatalf("CreateImport = %d, %v", importID, err)
+	}
+}
+
 func TestSeparateIdentityClientsDoNotShareCachedResponses(t *testing.T) {
 	var mu sync.Mutex
 	conditionals := map[string][]string{}

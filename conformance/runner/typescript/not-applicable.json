@@ -148,5 +148,11 @@
     "name": "CreateContactImport sent back to the upload form imported nothing",
     "operation": "CreateContactImport",
     "reason": "Go, Rust, Kotlin and Swift hand-write a contact import convenience over multipart, which reads HEY's redirect to the import as the import and any other answer as an error. CreateContactImport is not a modeled operation, so the generated-only TypeScript surface has no call to run."
+  },
+  {
+    "file": "contact-merges-imports.json",
+    "name": "CreateContactImport made while the last import is still read is a conflict",
+    "operation": "CreateContactImport",
+    "reason": "Go, Rust, Kotlin and Swift hand-write a contact import convenience over multipart, which reads HEY's redirect to the import as the import and any other answer as an error. CreateContactImport is not a modeled operation, so the generated-only TypeScript surface has no call to run."
   }
 ]

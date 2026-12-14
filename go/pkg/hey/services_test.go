@@ -1189,6 +1189,25 @@ func TestContactsService_CreateImportAnswersTheImportItsRedirectNames(t *testing
 	}
 }
 
+func TestContactsService_CreateImportWhileTheLastIsStillReadIsAConflict(t *testing.T) {
+	var actingUser string
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		actingUser = r.FormValue("acting_user_id")
+		w.Header().Set("X-Request-Id", "req-import-busy")
+		w.Header().Set("Location", "/contacts")
+		w.WriteHeader(http.StatusFound)
+	})
+
+	_, err := client.Contacts().CreateImport(context.Background(), "contacts.vcf", []byte("BEGIN:VCARD\nEND:VCARD\n"))
+	var sdkErr *Error
+	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeConflict || sdkErr.RequestID != "req-import-busy" {
+		t.Fatalf("CreateImport while busy = %v, want a conflict carrying the request id", err)
+	}
+	if actingUser != "" {
+		t.Errorf("an unscoped import named acting user %q", actingUser)
+	}
+}
+
 func TestContactsService_GetImport(t *testing.T) {
 	client := newServiceTestClient(t, map[string]string{
 		"/contacts/imports/%s": `{"id":12,"status":"processing","processed_cards_count":40,"cards_count":120}`,

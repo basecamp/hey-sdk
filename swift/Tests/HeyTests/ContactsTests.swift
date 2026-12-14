@@ -38,6 +38,22 @@ final class ContactsTests: XCTestCase {
         XCTAssertEqual(hey.requests.count, 2)
     }
 
+    func testAScopedClientImportsAVCardAsItsAccountsUser() async throws {
+        let hey = mockHey(ok(identityJSON), status(303, nil, [("Location", "/contacts/imports/12/edit")]))
+        let importId = try await hey.client().forAccount(42).contacts.createImport(filename: "contacts.vcf", vcard: Data("BEGIN:VCARD\nEND:VCARD\n".utf8))
+        XCTAssertEqual(importId, 12)
+        let sent = hey.requests[1].body
+        XCTAssertTrue(sent.contains("name=\"acting_user_id\"\r\n\r\n1000\r\n"), "the import names its account's user")
+    }
+
+    func testAnImportMadeWhileTheLastIsStillReadIsAConflict() async throws {
+        let hey = mockHey(status(302, nil, [("Location", "/contacts"), ("X-Request-Id", "req-import-busy")]))
+        let error = await assertThrows(HeyError.codeConflict, try await hey.client().contacts.createImport(filename: "contacts.vcf", vcard: Data("BEGIN:VCARD\nEND:VCARD\n".utf8)))
+        XCTAssertEqual(error?.requestId, "req-import-busy")
+        XCTAssertEqual(hey.requests.count, 1)
+        XCTAssertFalse(hey.requests[0].body.contains("acting_user_id"), "unscoped, HEY imports into the first account")
+    }
+
     func testAnUpdateReadsTheContactFirstAndFillsInWhatTheCallerLeftUnset() async throws {
         let current = #"{"id":77,"name":"Ann","email_address":"ann@example.com","aliases":[{"id":78,"email_address":"a@example.com"},{"id":79,"email_address":"annie@example.com"}]}"#
         let hey = mockHey(ok(current), ok(#"{"id":77,"name":"Ann Smith"}"#), ok(current), ok(#"{"id":77,"name":"Ann"}"#))
