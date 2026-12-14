@@ -263,6 +263,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "CreateTopicComment" -> asJson(client.topics.createComment(path.int64("topicId"), CreateTopicCommentRequestContent(comment = TopicCommentPayload(content = body.string("content")))))
         "GetSentTopics" -> page(client, client.topics.getSent(), follow)
         "GetSpamTopics" -> page(client, client.topics.getSpam(), follow)
+        "GetScreenedOutTopics" -> page(client, client.contacts.getScreenedOutTopics(), follow)
         "GetCatchall" -> asJson(client.accounts.getCatchall(path.int64("accountId")))
         "ToggleCatchall" -> asJson(client.accounts.toggleCatchall(path.int64("accountId")))
         "GetTopicNettings" -> asJson(client.topics.getNettings(GetTopicNettingsOptions(after = query.stringOrNull("after"))))
@@ -548,6 +549,10 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         }
         "EmptySpam" -> {
             client.topics.emptySpam()
+            Outcome.Unit
+        }
+        "EraseScreenedOut" -> {
+            client.contacts.eraseScreenedOut()
             Outcome.Unit
         }
         "JoinSpamCorps" -> {
@@ -1015,4 +1020,6 @@ private fun draftContent(body: JsonObject): DraftContent = DraftContent(
     cc = body.stringList("cc"),
     bcc = body.stringList("bcc"),
     actingSenderId = body.gatedInt64("acting_sender_id"),
+    markDone = body.boolOrNull("mark_done") ?: false,
+    pop = body.boolOrNull("pop") ?: false,
 )

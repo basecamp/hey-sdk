@@ -6088,5 +6088,57 @@
     "tags": [
       "world"
     ]
+  },
+  {
+    "name": "GetScreenedOutTopics uses /contacts/denied.json path",
+    "description": "Verifies that GetScreenedOutTopics constructs the URL path /contacts/denied.json",
+    "operation": "GetScreenedOutTopics",
+    "method": "GET",
+    "path": "/contacts/denied.json",
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/contacts/denied.json"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "path",
+      "contacts"
+    ]
+  },
+  {
+    "name": "EraseScreenedOut uses /contacts/denied.json path",
+    "description": "Verifies that EraseScreenedOut sends DELETE to /contacts/denied.json",
+    "operation": "EraseScreenedOut",
+    "method": "DELETE",
+    "path": "/contacts/denied.json",
+    "mockResponses": [
+      {
+        "status": 204,
+        "body": {}
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/contacts/denied.json"
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "path",
+      "contacts"
+    ]
   }
 ]

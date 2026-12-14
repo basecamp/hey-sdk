@@ -2168,6 +2168,53 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": true
   },
+  "EraseScreenedOut": {
+    "method": "DELETE",
+    "path": "/contacts/denied.json",
+    "parameters": [],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "GetScreenedOutTopics": {
+    "method": "GET",
+    "path": "/contacts/denied.json",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "pagination": {
+      "style": "link",
+      "totalCountHeader": "X-Total-Count"
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "HideContact": {
     "method": "DELETE",
     "path": "/contacts/{contactId}",
@@ -6465,6 +6512,17 @@ export class GeneratedOperations {
   /** Add a contact. Answers the contact that was created. */
   createContact(input: OperationInput<"CreateContact">, options?: RequestOptions): Promise<OperationResponse<"CreateContact">> {
     return this.transport.execute("CreateContact", input, options);
+  }
+
+  /** Erase Screened Out: delete every thread from the senders you screened out. HEY deletes them
+   * in the background, so they can take a little while to go. */
+  eraseScreenedOut(input: OperationInput<"EraseScreenedOut"> = {}, options?: RequestOptions): Promise<OperationResponse<"EraseScreenedOut">> {
+    return this.transport.execute("EraseScreenedOut", input, options);
+  }
+
+  /** Get Screened Out: the threads of the senders you screened out, newest first. */
+  getScreenedOutTopics(input: OperationInput<"GetScreenedOutTopics"> = {}, options?: RequestOptions): Promise<OperationResponse<"GetScreenedOutTopics">> {
+    return this.transport.execute("GetScreenedOutTopics", input, options);
   }
 
   /** Hide a contact. Nothing is deleted — RevealContact brings them back. */

@@ -370,6 +370,11 @@
     "path": "/my/notification_bells/{notifiableSgid}"
   },
   {
+    "method": "DELETE",
+    "operationId": "EraseScreenedOut",
+    "path": "/contacts/denied.json"
+  },
+  {
     "method": "POST",
     "operationId": "FilePostings",
     "path": "/postings/filings.json"
@@ -573,6 +578,11 @@
     "method": "GET",
     "operationId": "GetOngoingTimeTrack",
     "path": "/calendar/ongoing_time_track.json"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetScreenedOutTopics",
+    "path": "/contacts/denied.json"
   },
   {
     "method": "GET",

@@ -310,6 +310,8 @@ service HEY {
         CreateBulkReply
 
         // Contacts — bundles and screening
+        GetScreenedOutTopics
+        EraseScreenedOut
         BundleContact
         UnbundleContact
         UpdateContactClearance
@@ -2957,6 +2959,38 @@ operation GetSpamTopics {
 structure GetSpamTopicsOutput {
     @required
     response: TopicListResponse
+}
+
+/// Get Screened Out: the threads of the senders you screened out, newest first.
+@readonly
+@http(method: "GET", uri: "/contacts/denied.json")
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyPagination(style: "link", totalCountHeader: "X-Total-Count")
+@heyUntrustedContent(true)
+@heyResourceRoute(kind: "ScreenedOutTopics")
+operation GetScreenedOutTopics {
+    input: PagedInput
+    output: GetScreenedOutTopicsOutput
+    errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetScreenedOutTopicsOutput {
+    @required
+    response: TopicListResponse
+}
+
+/// Erase Screened Out: delete every thread from the senders you screened out. HEY deletes them
+/// in the background, so they can take a little while to go.
+@idempotent
+@http(method: "DELETE", uri: "/contacts/denied.json", code: 204)
+@tags(["Contacts"])
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(true)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation EraseScreenedOut {
+    errors: [UnauthorizedError, InternalServerError, ServiceUnavailableError]
 }
 
 /// Get trash topics

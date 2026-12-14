@@ -64,6 +64,7 @@
   "GetMyClearances": "c477f38fb70e472bc2e653f56a812de9e161e364bbab6fb6c5a7e68183723547",
   "GetNavigation": "37f9720f7dbacb2beb0dba5eaa65937569f2d4ac7b1feafb6980f0c7ecc618fe",
   "GetOngoingTimeTrack": "1a011516b31b02ee0229083aec5e0d75b2500cd16d803c2dbf264ac7899868d6",
+  "GetScreenedOutTopics": "5ab636f4161d5b0f9302582c3f6925c9e0256cb60bc3b39965c07d23870a953e",
   "GetSentTopics": "71c0d4f58d450b6b8d4b5a4654053e122103622fabf7e76929aab8c61ed5c2fb",
   "GetSpamTopics": "397fc7c57adfd21dc74e0dbd0f5bac9d223f927cd2ab1cb6f0ab4eac9e57ef4a",
   "GetStorefrontLocation": "b5e62e43ba0ffe13d90c8f2a6623e9abf09f4cd9f586da03ca3a6afcbfbf7a0b",

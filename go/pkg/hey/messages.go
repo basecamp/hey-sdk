@@ -271,6 +271,11 @@ type DraftContent struct {
 	// slices omit entry.addressed. Pass a non-nil empty slice (e.g. To: []string{})
 	// to explicitly clear recipients during an autosave.
 	Autodraft bool
+
+	// Triage is what HEY does to the sender's own posting of the thread once SendDraft
+	// delivers a reply drafted in it: Send & Mark Done or Send & Pop, as a reply sent
+	// straight away has with CreateReplyWithTriage. Saving a draft ignores it.
+	Triage ReplyTriage
 }
 
 // DraftSchedule names a delivery time to the hour, read in UTC: HEY's API reads
@@ -527,6 +532,12 @@ func (s *MessagesService) SendDraft(ctx context.Context, entryID int64, draft Dr
 		entry := entryPayload(draft.To, draft.CC, draft.BCC)
 		if draft.Schedule != nil {
 			entry = draftEntryPayload(draft)
+		}
+		if draft.Triage.MarkDone {
+			entry.MarkDone = "true"
+		}
+		if draft.Triage.Pop {
+			entry.Pop = "true"
 		}
 		body := messageRequestBody(senderID, draft, entry)
 

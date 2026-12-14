@@ -14,6 +14,12 @@ pub struct GetContactParams {
     pub page: Option<String>,
 }
 
+/// Optional query parameters for `GetScreenedOutTopics`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct GetScreenedOutTopicsParams {
+    pub page: Option<String>,
+}
+
 /// Optional query parameters for `ListContacts`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ListContactsParams {
@@ -157,6 +163,13 @@ impl<'a> Contacts<'a> {
         self.client.send_unit(operation).await
     }
 
+    /// Erase Screened Out: delete every thread from the senders you screened out. HEY deletes them
+    /// in the background, so they can take a little while to go.
+    pub async fn erase_screened_out(&self) -> Result<(), Error> {
+        let operation = self.client.operation(&routes::ERASE_SCREENED_OUT, &[]);
+        self.client.send_unit(operation).await
+    }
+
     /// Get a contact, with a page of the threads they are on
     pub async fn get(
         &self,
@@ -190,6 +203,16 @@ impl<'a> Contacts<'a> {
             .operation(&routes::GET_CONTACT_NOTE, &[&contact_id]);
         operation.resource_id(contact_id);
         self.client.send(operation).await
+    }
+
+    /// Get Screened Out: the threads of the senders you screened out, newest first.
+    pub async fn get_screened_out_topics(
+        &self,
+        params: &GetScreenedOutTopicsParams,
+    ) -> Result<Page<GetScreenedOutTopicsResponseContent>, Error> {
+        let mut operation = self.client.operation(&routes::GET_SCREENED_OUT_TOPICS, &[]);
+        operation.query_optional("page", params.page.as_ref());
+        self.client.send_page(operation).await
     }
 
     /// Get the name and name tag of a user in the caller's account, by the user's contact.

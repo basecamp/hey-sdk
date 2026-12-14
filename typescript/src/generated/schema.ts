@@ -1391,6 +1391,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/denied.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Get Screened Out: the threads of the senders you screened out, newest first. */
+        get: operations["GetScreenedOutTopics"];
+        put?: never;
+        post?: never;
+        /**
+         * @description Erase Screened Out: delete every thread from the senders you screened out. HEY deletes them
+         *     in the background, so they can take a little while to go.
+         */
+        delete: operations["EraseScreenedOut"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{contactId}": {
         parameters: {
             query?: never;
@@ -5310,6 +5331,7 @@ export interface components {
         GetMyClearancesResponseContent: components["schemas"]["ClearanceListResponse"];
         GetNavigationResponseContent: components["schemas"]["NavigationResponse"];
         GetOngoingTimeTrackResponseContent: components["schemas"]["Recording"];
+        GetScreenedOutTopicsResponseContent: components["schemas"]["TopicListResponse"];
         GetSentTopicsResponseContent: components["schemas"]["TopicListResponse"];
         GetSpamTopicsResponseContent: components["schemas"]["TopicListResponse"];
         GetStorefrontLocationResponseContent: {
@@ -11890,6 +11912,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    GetScreenedOutTopics: {
+        parameters: {
+            query?: {
+                page?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description GetScreenedOutTopics 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetScreenedOutTopicsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    EraseScreenedOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description EraseScreenedOut 204 response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */

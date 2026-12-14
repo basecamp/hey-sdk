@@ -3687,6 +3687,8 @@ pub type GetNavigationResponseContent = NavigationResponse;
 
 pub type GetOngoingTimeTrackResponseContent = Recording;
 
+pub type GetScreenedOutTopicsResponseContent = TopicListResponse;
+
 pub type GetSentTopicsResponseContent = TopicListResponse;
 
 pub type GetSpamTopicsResponseContent = TopicListResponse;

@@ -415,6 +415,10 @@
     {
       "name": "CreateDraft redirected to a draft's editor names no kept draft",
       "operation": "CreateDraft"
+    },
+    {
+      "name": "SendDraft carries Send & Mark Done",
+      "operation": "SendDraft"
     }
   ],
   "empty-on-204.json": [
@@ -1341,6 +1345,14 @@
     {
       "name": "GetWorldPostEdit reads the subject and editor content",
       "operation": "GetWorldPostEdit"
+    },
+    {
+      "name": "GetScreenedOutTopics uses /contacts/denied.json path",
+      "operation": "GetScreenedOutTopics"
+    },
+    {
+      "name": "EraseScreenedOut uses /contacts/denied.json path",
+      "operation": "EraseScreenedOut"
     }
   ],
   "replies.json": [

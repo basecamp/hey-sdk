@@ -641,5 +641,55 @@
       "redirect",
       "sdk-layer"
     ]
+  },
+  {
+    "name": "SendDraft carries Send & Mark Done",
+    "description": "Verifies MessagesService.SendDraft sends entry.mark_done when the draft is sent with Send & Mark Done, and no pop",
+    "operation": "SendDraft",
+    "method": "PUT",
+    "path": "/messages/{entryId}.json",
+    "pathParams": {
+      "entryId": 777
+    },
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Re: Quarterly planning",
+      "content": "Works for me",
+      "to": [
+        "someone@example.com"
+      ],
+      "mark_done": true
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "id": 777
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "entry.mark_done": "true",
+          "entry.pop": null
+        }
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "drafts",
+      "triage"
+    ]
   }
 ]

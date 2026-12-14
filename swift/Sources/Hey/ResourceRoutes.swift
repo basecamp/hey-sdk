@@ -54,6 +54,8 @@ public enum ResourceKind: String, Sendable, CaseIterable {
     case laterbox = "Laterbox"
     /// The kind `GetMessage` reads.
     case message = "Message"
+    /// The kind `GetScreenedOutTopics` reads.
+    case screenedOutTopics = "ScreenedOutTopics"
     /// The kind `GetSentTopics` reads.
     case sentTopics = "SentTopics"
     /// The kind `GetSpamTopics` reads.
@@ -112,6 +114,7 @@ let resourceRoutes: [ResourceRoute] = [
     ResourceRoute(kind: .journalEntry, operation: "GetJournalEntry", labels: [ResourceLabel(name: "day", date: true)], paths: ["/calendar/days/{day}/journal_entry"]),
     ResourceRoute(kind: .laterbox, operation: "GetLaterbox", labels: [], paths: ["/reply_later"]),
     ResourceRoute(kind: .message, operation: "GetMessage", labels: [ResourceLabel(name: "messageId", date: false)], paths: ["/messages/{messageId}"]),
+    ResourceRoute(kind: .screenedOutTopics, operation: "GetScreenedOutTopics", labels: [], paths: ["/contacts/denied"]),
     ResourceRoute(kind: .sentTopics, operation: "GetSentTopics", labels: [], paths: ["/topics/sent"]),
     ResourceRoute(kind: .spamTopics, operation: "GetSpamTopics", labels: [], paths: ["/topics/spam"]),
     ResourceRoute(kind: .topic, operation: "GetTopic", labels: [ResourceLabel(name: "topicId", date: false)], paths: ["/topics/{topicId}"]),

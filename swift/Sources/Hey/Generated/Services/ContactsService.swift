@@ -9,6 +9,15 @@ public struct GetContactOptions: Sendable, Equatable {
     }
 }
 
+/// Options for GetScreenedOutTopics.
+public struct GetScreenedOutTopicsOptions: Sendable, Equatable {
+    public var page: String?
+
+    public init(page: String? = nil) {
+        self.page = page
+    }
+}
+
 /// Options for ListContacts.
 public struct ListContactsOptions: Sendable, Equatable {
     public var page: String?
@@ -171,6 +180,13 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         return try await client.sendVoid(operation)
     }
 
+    /// Erase Screened Out: delete every thread from the senders you screened out. HEY deletes them
+    /// in the background, so they can take a little while to go.
+    public func eraseScreenedOut() async throws {
+        let operation = try client.operation(Routes.eraseScreenedOut, [])
+        return try await client.sendVoid(operation)
+    }
+
     /// Get a contact, with a page of the threads they are on
     ///
     /// - Parameters:
@@ -202,6 +218,16 @@ public final class ContactsService: BaseService, @unchecked Sendable {
         var operation = try client.operation(Routes.getContactNote, [contactId])
         operation.resourceId(contactId)
         return try await client.send(operation)
+    }
+
+    /// Get Screened Out: the threads of the senders you screened out, newest first.
+    ///
+    /// - Parameters:
+    ///   - options: Optional query parameters
+    public func getScreenedOutTopics(options: GetScreenedOutTopicsOptions? = nil) async throws -> Page<GetScreenedOutTopicsResponseContent> {
+        var operation = try client.operation(Routes.getScreenedOutTopics, [])
+        operation.queryOptional("page", options?.page)
+        return try await client.sendPage(operation)
     }
 
     /// Get the name and name tag of a user in the caller's account, by the user's contact.

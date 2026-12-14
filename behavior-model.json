@@ -1234,6 +1234,24 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "EraseScreenedOut": {
+      "destructive": true,
+      "idempotent": true,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 2,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "FilePostings": {
       "destructive": false,
       "idempotent": false,
@@ -2021,6 +2039,28 @@
       },
       "unsigned": false,
       "untrusted_content": false
+    },
+    "GetScreenedOutTopics": {
+      "destructive": false,
+      "idempotent": false,
+      "no_redirect": false,
+      "open_world": false,
+      "pagination": {
+        "style": "link",
+        "totalCountHeader": "X-Total-Count"
+      },
+      "readonly": true,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 3,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": true
     },
     "GetSentTopics": {
       "destructive": false,

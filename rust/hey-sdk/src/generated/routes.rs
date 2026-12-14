@@ -2057,6 +2057,30 @@ pub static ENABLE_NOTIFICATION_BELL: Route = Route {
     },
 };
 
+pub static ERASE_SCREENED_OUT: Route = Route {
+    id: "EraseScreenedOut",
+    service: "Contacts",
+    method: Method::DELETE,
+    path: "/contacts/denied.json",
+    pattern: "/contacts/denied",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static FILE_POSTINGS: Route = Route {
     id: "FilePostings",
     service: "Postings",
@@ -3170,6 +3194,30 @@ pub static GET_ONGOING_TIME_TRACK: Route = Route {
     unsigned: false,
     no_redirect: false,
     pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_SCREENED_OUT_TOPICS: Route = Route {
+    id: "GetScreenedOutTopics",
+    service: "Contacts",
+    method: Method::GET,
+    path: "/contacts/denied.json",
+    pattern: "/contacts/denied",
+    resource: "Contacts",
+    resource_type: "contact",
+    params: &[],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::Link,
     retry: Retry {
         max: 3,
         base_delay_ms: 1000,
@@ -6495,6 +6543,7 @@ pub static ROUTES: &[&Route] = &[
     &EMPTY_SPAM,
     &EMPTY_TRASH,
     &ENABLE_NOTIFICATION_BELL,
+    &ERASE_SCREENED_OUT,
     &FILE_POSTINGS,
     &GET_ACCOUNT_BILLING,
     &GET_ACCOUNT_EXPORT_DOWNLOAD,
@@ -6536,6 +6585,7 @@ pub static ROUTES: &[&Route] = &[
     &GET_MY_CLEARANCES,
     &GET_NAVIGATION,
     &GET_ONGOING_TIME_TRACK,
+    &GET_SCREENED_OUT_TOPICS,
     &GET_SENT_TOPICS,
     &GET_SPAM_TOPICS,
     &GET_STOREFRONT_LOCATION,
