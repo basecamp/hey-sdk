@@ -1151,7 +1151,8 @@
       "pattern": "/folders/{folderId}",
       "resource": "Folders",
       "operations": {
-        "GET": "GetFolder"
+        "GET": "GetFolder",
+        "PATCH": "UpdateFolder"
       },
       "params": {
         "folderId": {

@@ -8,6 +8,8 @@ import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateFolderRequestContent
 import com.basecamp.hey.generated.models.CreateFolderResponseContent
 import com.basecamp.hey.generated.models.GetFolderResponseContent
+import com.basecamp.hey.generated.models.UpdateFolderRequestContent
+import com.basecamp.hey.generated.models.UpdateFolderResponseContent
 import com.basecamp.hey.json
 import com.basecamp.hey.services.BaseService
 
@@ -44,5 +46,18 @@ class FoldersService(client: HeyClient) : BaseService(client) {
         operation.resourceId(folderId)
         operation.queryOptional("page", options?.page)
         return client.sendPage(operation)
+    }
+
+    /**
+     * Rename a folder (label). Answers the renamed label; a name that's already another label, or
+     * one past the length limit, answers 422 with the reason and leaves the label as it was.
+     * @param folderId The folder ID
+     * @param body Request body
+     */
+    suspend fun update(folderId: Long, body: UpdateFolderRequestContent): UpdateFolderResponseContent {
+        val operation = client.operation(Routes.UPDATE_FOLDER, listOf(folderId))
+        operation.resourceId(folderId)
+        operation.json(body)
+        return client.send(operation)
     }
 }

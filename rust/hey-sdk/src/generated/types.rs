@@ -6127,6 +6127,15 @@ pub struct UpdateFirstWeekDayRequestContent {
 
 pub type UpdateFirstWeekDayResponseContent = FirstWeekDayPreference;
 
+/// Wire format: {folder: {name}}
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateFolderRequestContent {
+    #[serde(default)]
+    pub folder: FolderParams,
+}
+
+pub type UpdateFolderResponseContent = Folder;
+
 pub type UpdateHabitResponseContent = Recording;
 
 /// Wire format: {calendar_journal_entry: {content}}

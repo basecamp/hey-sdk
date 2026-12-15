@@ -140,5 +140,112 @@
       "path",
       "folders"
     ]
+  },
+  {
+    "name": "UpdateFolder uses PATCH /folders/{folderId} and answers the renamed label",
+    "description": "Verifies that UpdateFolder sends PATCH /folders/31 with the name nested under folder, and reads the 200 HEY answers with the renamed label",
+    "operation": "UpdateFolder",
+    "method": "PATCH",
+    "path": "/folders/{folderId}",
+    "pathParams": {
+      "folderId": 31
+    },
+    "requestBody": {
+      "name": "Receipts 2026"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "id": 31,
+          "name": "Receipts 2026",
+          "app_url": "https://app.hey.com/folders/31"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/folders/31"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "folder.name": "Receipts 2026"
+        }
+      },
+      {
+        "type": "noError"
+      },
+      {
+        "type": "responseBody",
+        "path": "id",
+        "expected": 31
+      },
+      {
+        "type": "responseBody",
+        "path": "name",
+        "expected": "Receipts 2026"
+      }
+    ],
+    "tags": [
+      "path",
+      "folders"
+    ]
+  },
+  {
+    "name": "UpdateFolder with a name that's taken is a validation error",
+    "description": "Verifies that HEY's 422 for a name that's already another label, or one that's too long, is a validation error that isn't retried",
+    "operation": "UpdateFolder",
+    "method": "PATCH",
+    "path": "/folders/{folderId}",
+    "pathParams": {
+      "folderId": 31
+    },
+    "requestBody": {
+      "name": "Home"
+    },
+    "mockResponses": [
+      {
+        "status": 422,
+        "body": {
+          "errors": [
+            "There’s already a label with that name"
+          ]
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestPath",
+        "expected": "/folders/31"
+      },
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "errorCode",
+        "expected": "validation"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 422
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "path",
+      "folders"
+    ]
   }
 ]

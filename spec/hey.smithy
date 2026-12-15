@@ -355,6 +355,7 @@ service HEY {
         // Folders
         GetFolder
         CreateFolder
+        UpdateFolder
 
         // Collections
         ListCollections
@@ -7886,6 +7887,37 @@ structure CreateFolderRequestContent {
 structure FolderParams {
     @required
     name: String
+}
+
+/// Rename a folder (label). Answers the renamed label; a name that's already another label, or
+/// one past the length limit, answers 422 with the reason and leaves the label as it was.
+@idempotent
+@http(method: "PATCH", uri: "/folders/{folderId}")
+@tags(["Folders"])
+@heyRetry(maxAttempts: 2, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyDestructive(false)
+@heyOpenWorld(false)
+@heyUntrustedContent(false)
+operation UpdateFolder {
+    input: UpdateFolderInput
+    output: FolderWriteOutput
+    errors: [UnauthorizedError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure UpdateFolderInput {
+    @httpLabel
+    @required
+    folderId: Long
+
+    @httpPayload
+    @required
+    body: UpdateFolderRequestContent
+}
+
+/// Wire format: {folder: {name}}
+structure UpdateFolderRequestContent {
+    @required
+    folder: FolderParams
 }
 
 /// The written folder.

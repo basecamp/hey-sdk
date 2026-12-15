@@ -267,6 +267,10 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "CreateFolder":
         return try asJSON(
             try await client.folders.create(body: CreateFolderRequestContent(folder: FolderParams(name: body.string("name")))))
+    case "UpdateFolder":
+        return try asJSON(
+            try await client.folders.update(
+                folderId: path.int("folderId"), body: UpdateFolderRequestContent(folder: FolderParams(name: body.string("name")))))
     case "CreateCollection":
         let accountId = body.int("account_id")
         return try asJSON(
@@ -729,7 +733,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     switch testCase.operation {
     // Generated operations, sent through the client a HEY-layer case configures.
     case "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow", "CreateSnippet",
-        "CreateTopicCollecting", "CreateClip", "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip":
+        "CreateTopicCollecting", "CreateClip", "CreateCollection", "CreateFolder", "UpdateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip":
         return try await executeOperation(client, testCase)
     // The restore convenience answers the thread; Go's answers nothing, so the cases read only
     // whether it went through.

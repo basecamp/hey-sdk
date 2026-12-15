@@ -6495,6 +6495,35 @@ pub static UPDATE_FIRST_WEEK_DAY: Route = Route {
     },
 };
 
+pub static UPDATE_FOLDER: Route = Route {
+    id: "UpdateFolder",
+    service: "Folders",
+    method: Method::PATCH,
+    path: "/folders/{folderId}",
+    pattern: "/folders/{folderId}",
+    resource: "Folders",
+    resource_type: "folder",
+    params: &[RouteParam {
+        name: "folderId",
+        role: ParamRole::Recording,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: false,
+    html: false,
+    download: None,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 2,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static UPDATE_HABIT: Route = Route {
     id: "UpdateHabit",
     service: "Habits",
@@ -7110,6 +7139,7 @@ pub static ROUTES: &[&Route] = &[
     &UPDATE_DEFAULT_SENDER,
     &UPDATE_DEVICE,
     &UPDATE_FIRST_WEEK_DAY,
+    &UPDATE_FOLDER,
     &UPDATE_HABIT,
     &UPDATE_JOURNAL_ENTRY,
     &UPDATE_MESSAGE,

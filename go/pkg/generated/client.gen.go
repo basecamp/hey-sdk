@@ -3641,6 +3641,14 @@ type UpdateFirstWeekDayRequestContent struct {
 // UpdateFirstWeekDayResponseContent defines model for UpdateFirstWeekDayResponseContent.
 type UpdateFirstWeekDayResponseContent = FirstWeekDayPreference
 
+// UpdateFolderRequestContent Wire format: {folder: {name}}
+type UpdateFolderRequestContent struct {
+	Folder FolderParams `json:"folder"`
+}
+
+// UpdateFolderResponseContent Folder — email folder
+type UpdateFolderResponseContent = Folder
+
 // UpdateHabitResponseContent Recording — polymorphic by `type`, with direct and namespaced calendar wire values
 type UpdateHabitResponseContent = Recording
 
@@ -4442,6 +4450,9 @@ type CreateReplyJSONRequestBody = CreateReplyRequestContent
 // CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
 type CreateFolderJSONRequestBody = CreateFolderRequestContent
 
+// UpdateFolderJSONRequestBody defines body for UpdateFolder for application/json ContentType.
+type UpdateFolderJSONRequestBody = UpdateFolderRequestContent
+
 // UpdateAutoTimeZoneJSONRequestBody defines body for UpdateAutoTimeZone for application/json ContentType.
 type UpdateAutoTimeZoneJSONRequestBody = UpdateAutoTimeZoneRequestContent
 
@@ -4738,6 +4749,7 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"MarkEntrySpam":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetFeedbox":                    {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetFolder":                     {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"UpdateFolder":                  {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetIdentity":                   {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateAutoTimeZone":            {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateDefaultSender":           {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -5732,6 +5744,11 @@ type ClientInterface interface {
 
 	// GetFolder request
 	GetFolder(ctx context.Context, folderId int64, params *GetFolderParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateFolderWithBody request with any body
+	UpdateFolderWithBody(ctx context.Context, folderId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateFolder(ctx context.Context, folderId int64, body UpdateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetIdentity request
 	GetIdentity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7530,6 +7547,25 @@ func (c *Client) GetFolder(ctx context.Context, folderId int64, params *GetFolde
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewGetFolderRequest(c.Server, folderId, params)
 	}, true, "GetFolder", reqEditors...)
+}
+
+// UpdateFolderWithBody is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) UpdateFolderWithBody(ctx context.Context, folderId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	body, rewind, finish := resendableBody(body)
+	defer finish()
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		if err := rewind(); err != nil {
+			return nil, err
+		}
+		return NewUpdateFolderRequestWithBody(c.Server, folderId, contentType, body)
+	}, true, "UpdateFolder", reqEditors...)
+}
+
+func (c *Client) UpdateFolder(ctx context.Context, folderId int64, body UpdateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewUpdateFolderRequest(c.Server, folderId, body)
+	}, true, "UpdateFolder", reqEditors...)
 }
 
 // GetIdentity is marked as idempotent and will be retried on transient failures.
@@ -14410,6 +14446,53 @@ func NewGetFolderRequest(server string, folderId int64, params *GetFolderParams)
 	return req, nil
 }
 
+// NewUpdateFolderRequest calls the generic UpdateFolder builder with application/json body
+func NewUpdateFolderRequest(server string, folderId int64, body UpdateFolderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateFolderRequestWithBody(server, folderId, "application/json", bodyReader)
+}
+
+// NewUpdateFolderRequestWithBody generates requests for UpdateFolder with any type of body
+func NewUpdateFolderRequestWithBody(server string, folderId int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "folderId", runtime.ParamLocationPath, folderId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/folders/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetIdentityRequest generates requests for GetIdentity
 func NewGetIdentityRequest(server string) (*http.Request, error) {
 	var err error
@@ -19550,6 +19633,7 @@ var operationMetadata = map[string]OperationMetadata{
 	"GetFeedbox":                              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"CreateFolder":                            {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetFolder":                               {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"UpdateFolder":                            {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetIdentity":                             {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateAutoTimeZone":                      {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateDefaultSender":                     {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -21819,6 +21903,22 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetFolderWithResponse(ctx context.Context, folderId int64, params *GetFolderParams, reqEditors ...RequestEditorFn) (*GetFolderResponse, error)
+
+	// UpdateFolderWithBodyWithResponse performs a PATCH /folders/{folderId} (the `UpdateFolder` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Rename a folder (label). Answers the renamed label; a name that's already another label, or
+	// one past the length limit, answers 422 with the reason and leaves the label as it was.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	UpdateFolderWithBodyWithResponse(ctx context.Context, folderId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateFolderResponse, error)
+
+	// UpdateFolderWithResponse performs a PATCH /folders/{folderId} (the `UpdateFolder` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Rename a folder (label). Answers the renamed label; a name that's already another label, or
+	// one past the length limit, answers 422 with the reason and leaves the label as it was.
+	UpdateFolderWithResponse(ctx context.Context, folderId int64, body UpdateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFolderResponse, error)
 
 	// GetIdentityWithResponse performs a GET /identity.json (the `GetIdentity` operationId) request.
 	//
@@ -31778,6 +31878,82 @@ func (r GetFolderResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetFolderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateFolderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateFolderResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateFolderResponse) GetJSON200() *UpdateFolderResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateFolderResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateFolderResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r UpdateFolderResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r UpdateFolderResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UpdateFolderResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateFolderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateFolderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateFolderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateFolderResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -42116,6 +42292,34 @@ func (c *ClientWithResponses) GetFolderWithResponse(ctx context.Context, folderI
 		return nil, err
 	}
 	return ParseGetFolderResponse(rsp)
+}
+
+// UpdateFolderWithBodyWithResponse performs a PATCH /folders/{folderId} (the `UpdateFolder` operationId) request,
+// with any type of body and a specified content type.
+//
+// Rename a folder (label). Answers the renamed label; a name that's already another label, or
+// one past the length limit, answers 422 with the reason and leaves the label as it was.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) UpdateFolderWithBodyWithResponse(ctx context.Context, folderId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateFolderResponse, error) {
+	rsp, err := c.UpdateFolderWithBody(ctx, folderId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateFolderResponse(rsp)
+}
+
+// UpdateFolderWithResponse performs a PATCH /folders/{folderId} (the `UpdateFolder` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Rename a folder (label). Answers the renamed label; a name that's already another label, or
+// one past the length limit, answers 422 with the reason and leaves the label as it was.
+func (c *ClientWithResponses) UpdateFolderWithResponse(ctx context.Context, folderId int64, body UpdateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFolderResponse, error) {
+	rsp, err := c.UpdateFolder(ctx, folderId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateFolderResponse(rsp)
 }
 
 // GetIdentityWithResponse performs a GET /identity.json (the `GetIdentity` operationId) request.
@@ -52734,6 +52938,78 @@ func ParseGetFolderResponse(rsp *http.Response) (*GetFolderResponse, error) {
 				return nil, err
 			}
 			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseUpdateFolderResponse parses an HTTP response from a UpdateFolderWithResponse call
+func ParseUpdateFolderResponse(rsp *http.Response) (*UpdateFolderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateFolderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*UpdateFolderResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest UpdateFolderResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 			var dest InternalServerErrorResponseContent

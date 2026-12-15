@@ -646,6 +646,19 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 })
                 .await?,
         ),
+        "UpdateFolder" => json(
+            client
+                .folders()
+                .update(
+                    int64_param(path, "folderId"),
+                    &models::UpdateFolderRequestContent {
+                        folder: models::FolderParams {
+                            name: string_param(body, "name"),
+                        },
+                    },
+                )
+                .await?,
+        ),
         "CreateCollection" => json(
             client
                 .collections()
@@ -1799,6 +1812,7 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
         | "CreateClip"
         | "CreateCollection"
         | "CreateFolder"
+        | "UpdateFolder"
         | "UpdateSnippet"
         | "DeleteSnippet"
         | "DeleteTopicCollecting"

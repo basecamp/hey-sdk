@@ -555,6 +555,14 @@
     {
       "name": "CreateFolder past the label limit is a validation error",
       "operation": "CreateFolder"
+    },
+    {
+      "name": "UpdateFolder uses PATCH /folders/{folderId} and answers the renamed label",
+      "operation": "UpdateFolder"
+    },
+    {
+      "name": "UpdateFolder with a name that's taken is a validation error",
+      "operation": "UpdateFolder"
     }
   ],
   "form-success.json": [

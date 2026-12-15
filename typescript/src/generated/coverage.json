@@ -231,6 +231,7 @@
     "UpdateDefaultSender",
     "UpdateDevice",
     "UpdateFirstWeekDay",
+    "UpdateFolder",
     "UpdateHabit",
     "UpdateJournalEntry",
     "UpdateMessage",

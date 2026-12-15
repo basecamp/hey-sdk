@@ -1575,14 +1575,9 @@
     "reason": "phase-2: folder management"
   },
   {
-    "method": "PATCH",
-    "path": "/folders/{id}",
-    "reason": "phase-2: folder management"
-  },
-  {
     "method": "PUT",
     "path": "/folders/{id}",
-    "reason": "phase-2: folder management"
+    "reason": "modelled as PATCH UpdateFolder; PUT is the same Rails route"
   },
   {
     "method": "GET",

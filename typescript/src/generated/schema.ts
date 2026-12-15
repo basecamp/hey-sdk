@@ -2157,7 +2157,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * @description Rename a folder (label). Answers the renamed label; a name that's already another label, or
+         *     one past the length limit, answers 422 with the reason and leaves the label as it was.
+         */
+        patch: operations["UpdateFolder"];
         trace?: never;
     };
     "/identity.json": {
@@ -6743,6 +6747,11 @@ export interface components {
             identity_preference: components["schemas"]["FirstWeekDayParams"];
         };
         UpdateFirstWeekDayResponseContent: components["schemas"]["FirstWeekDayPreference"];
+        /** @description Wire format: {folder: {name}} */
+        UpdateFolderRequestContent: {
+            folder: components["schemas"]["FolderParams"];
+        };
+        UpdateFolderResponseContent: components["schemas"]["Folder"];
         UpdateHabitResponseContent: components["schemas"]["Recording"];
         /** @description Wire format: {calendar_journal_entry: {content}} */
         UpdateJournalEntryRequestContent: {
@@ -14587,6 +14596,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
+    UpdateFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                folderId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFolderRequestContent"];
+            };
+        };
+        responses: {
+            /** @description UpdateFolder 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateFolderResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description UnprocessableEntityError 422 response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */

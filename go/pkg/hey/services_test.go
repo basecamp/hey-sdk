@@ -3859,6 +3859,47 @@ func TestFoldersService_CreateWithoutTheFolder(t *testing.T) {
 	}
 }
 
+func TestFoldersService_Update(t *testing.T) {
+	var body string
+	client := newRequestTestClient(t, "PATCH", "/folders/%s.json", func(t *testing.T, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		body = string(raw)
+	}, 200, `{"id":31,"name":"Receipts 2026","app_url":"https://app.hey.com/folders/31"}`)
+
+	folder, err := client.Folders().Update(context.Background(), 31, "Receipts 2026")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if body != `{"folder":{"name":"Receipts 2026"}}` {
+		t.Errorf("unexpected body %s", body)
+	}
+	if folder.Id != 31 || folder.Name != "Receipts 2026" {
+		t.Errorf("unexpected folder %+v", folder)
+	}
+}
+
+func TestFoldersService_UpdateRefused(t *testing.T) {
+	client := newRequestTestClient(t, "PATCH", "/folders/%s.json", nil, 422, `{"errors":["There’s already a label with that name"]}`)
+
+	_, err := client.Folders().Update(context.Background(), 31, "Home")
+	if err == nil || !strings.Contains(err.Error(), "There’s already a label with that name") {
+		t.Fatalf("expected HEY's reason in the error, got %v", err)
+	}
+}
+
+func TestFoldersService_UpdateWithoutTheFolder(t *testing.T) {
+	for _, answer := range []struct {
+		status int
+		body   string
+	}{{204, ""}, {200, "{}"}, {200, "null"}} {
+		client := newRequestTestClient(t, "PATCH", "/folders/%s.json", nil, answer.status, answer.body)
+
+		if _, err := client.Folders().Update(context.Background(), 31, "Receipts"); err == nil {
+			t.Errorf("expected an error when HEY answers %d %q without the label", answer.status, answer.body)
+		}
+	}
+}
+
 func TestCollectionsService_Delete(t *testing.T) {
 	client := newRequestTestClient(t, "DELETE", "/collections/%s.json", nil, 204, "")
 	if err := client.Collections().Delete(context.Background(), 55); err != nil {
