@@ -215,6 +215,45 @@ describe("upload to storage", () => {
     expect(storage.accepted()).toBe(1);
   });
 
+  it("carries no location on storage's redirect: where storage points is not HEY's", async () => {
+    const storage = await blackHole(
+      readsRequest((socket) =>
+        socket.end(
+          "HTTP/1.1 302 Found\r\nLocation: /bucket/elsewhere\r\nContent-Length: 0\r\n\r\n",
+        ),
+      ),
+    );
+    const error = await failure(
+      new HeyClient({ token: "x" }).uploadBytes(
+        target(storage.url()),
+        new Uint8Array([1]),
+      ),
+    );
+    expect(error).toMatchObject({ code: "api_error", httpStatus: 302 });
+    expect(error.location).toBeUndefined();
+    expect(storage.accepted()).toBe(1);
+  });
+
+  it.each<Record<string, string>>([
+    { "X-Bad": "a\r\nInjected: b" },
+    { "Bad Name": "value" },
+  ])("refuses a header storage cannot be sent, without quoting it: %o", async (headers) => {
+    const storage = await blackHole((socket) => socket.resume());
+    const error = await failure(
+      new HeyClient({ token: "x" }).uploadBytes(
+        {
+          ...target(storage.url()),
+          direct_upload: { url: storage.url(), headers },
+        },
+        new Uint8Array([1]),
+      ),
+    );
+    expect(error).toMatchObject({ code: "api_error" });
+    expect(error.cause).toBeUndefined();
+    expect(error.message).not.toMatch(/Injected|Bad Name|X-Bad/);
+    expect(storage.accepted()).toBe(0);
+  });
+
   it("bounds the connection by the stall bound when it is shorter: a host that never speaks TLS", async () => {
     storageBounds.stallMs = 300;
     const storage = await blackHole((socket) => socket.resume());

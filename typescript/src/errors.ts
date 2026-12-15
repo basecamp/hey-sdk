@@ -127,6 +127,7 @@ export function responseError(
   body: unknown,
   oauth = false,
   requested?: string,
+  ownRedirect = true,
 ): HeyError {
   const status = response.status;
   const codes: Record<number, ErrorCode> = {
@@ -140,7 +141,9 @@ export function responseError(
   };
   const reasons = reasonsIn(body);
   const redirect =
-    status >= 300 && status < 400 ? redirectTarget(response, requested) : undefined;
+    ownRedirect && status >= 300 && status < 400
+      ? redirectTarget(response, requested)
+      : undefined;
   const message = redirect?.userinfo
     ? `HEY returned HTTP ${status}: its Location to ${redirect.userinfo} carries a username or password`
     : reasons.map(reasonText).join("; ") || `HEY returned HTTP ${status}`;
@@ -165,6 +168,13 @@ export function responseError(
       : undefined,
     status === 302 || status === 303 ? redirect?.location : undefined,
   );
+}
+/**
+ * The error a storage service's answer to a direct upload's PUT maps to: its status's, with
+ * no `location`. Where storage redirects is not HEY's to describe, and no helper reads it.
+ */
+export function storageResponseError(response: Response): HeyError {
+  return responseError(response, undefined, false, undefined, false);
 }
 /**
  * Whether a 403's body is HEY's `{"error": "sudo_required"}`: the session is out of sudo,

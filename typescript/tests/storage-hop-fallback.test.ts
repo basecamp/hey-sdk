@@ -99,6 +99,25 @@ describe("with a proxy in play", () => {
     }
   });
 
+  it("carries no location on storage's redirect answered through fetch", async () => {
+    vi.stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
+    const fetch = vi.fn(async () => {
+      const response = new Response(null, {
+        status: 302,
+        headers: { Location: "/bucket/elsewhere" },
+      });
+      // A real fetch names where the answer came from.
+      Object.defineProperty(response, "url", { value: upload.direct_upload.url });
+      return response;
+    });
+    const error = await new HeyClient({ token: "x", fetch })
+      .uploadBytes(upload, new Uint8Array([1]))
+      .catch((value: unknown) => value);
+    expect(error).toMatchObject({ code: "api_error", httpStatus: 302 });
+    expect((error as { location?: string }).location).toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   // An answer body that moves a byte, then stalls, read through fetch.
   const stalling = (cancelled: { at?: number }, empty = false) =>
     new ReadableStream<Uint8Array>({

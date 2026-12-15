@@ -1,7 +1,7 @@
 import http from "node:http";
 import https from "node:https";
 import type { Socket } from "node:net";
-import { HeyError, responseError } from "./errors.js";
+import { HeyError, storageResponseError } from "./errors.js";
 import { networkFailure } from "./security.js";
 
 /**
@@ -312,7 +312,7 @@ export function putToStorage(
             new HeyError("api_error", `HEY returned HTTP ${status}`, status),
           );
         }
-        settle(responseError(response, undefined, false, url.href));
+        settle(storageResponseError(response));
       };
       let size = 0;
       res.on("data", (chunk: Buffer) => {

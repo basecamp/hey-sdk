@@ -14,7 +14,7 @@ import type {
   RequestOptions,
   Transport,
 } from "./protocol.js";
-import { HeyError, responseError } from "./errors.js";
+import { HeyError, responseError, storageResponseError } from "./errors.js";
 import {
   assertSafeNumbers,
   networkFailure,
@@ -903,7 +903,17 @@ export class HeyClient extends GeneratedOperations {
     if (!target?.url)
       throw new HeyError("usage", "Missing direct upload target");
     const url = secureURL(target.url);
-    const headers = new Headers(target.headers);
+    let headers: Headers;
+    try {
+      headers = new Headers(target.headers);
+    } catch {
+      // Headers refuses a name or value it cannot send with a TypeError that quotes it, and
+      // HEY named these, so the refusal is passed on without it.
+      throw new HeyError(
+        "api_error",
+        "The direct upload names a header that is not a valid header",
+      );
+    }
     headers.delete("Authorization");
     headers.delete("Cookie");
     // One copy of the caller's bytes, taken now: the PUT reads them as the socket takes
@@ -949,6 +959,6 @@ export class HeyClient extends GeneratedOperations {
     } catch (cause) {
       networkFailure(cause, callerSignal);
     }
-    if (!response.ok) throw responseError(response, undefined);
+    if (!response.ok) throw storageResponseError(response);
   }
 }
