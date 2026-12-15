@@ -28,7 +28,7 @@ func TestRawGetDoesNotWaitOutARetryAfterPastTheCeiling(t *testing.T) {
 		"86400",
 		"99999999999",
 		"9999999999999999999999999",
-		"Fri, 31 Dec 9998 23:59:59 GMT",
+		"Thu, 31 Dec 9998 23:59:59 GMT",
 	} {
 		t.Run(header, func(t *testing.T) {
 			var requests atomic.Int32
@@ -99,7 +99,7 @@ func TestParseRetryAfterSaturatesAndRoundsUp(t *testing.T) {
 		{"+5", 0},
 		{"99999999999", math.MaxInt32},
 		{"9999999999999999999999999", math.MaxInt32},
-		{"Fri, 31 Dec 9998 23:59:59 GMT", math.MaxInt32},
+		{"Thu, 31 Dec 9998 23:59:59 GMT", math.MaxInt32},
 	}
 	for _, tc := range cases {
 		if got := parseRetryAfter(tc.header); got != tc.want {

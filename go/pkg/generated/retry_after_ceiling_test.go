@@ -68,7 +68,7 @@ func TestGeneratedRetryAfterPastTheCeilingIsTheAnswer(t *testing.T) {
 		{http.StatusTooManyRequests, "61"},
 		{http.StatusTooManyRequests, "86400"},
 		{http.StatusTooManyRequests, "9999999999999999999999999"},
-		{http.StatusTooManyRequests, "Fri, 31 Dec 9998 23:59:59 GMT"},
+		{http.StatusTooManyRequests, "Thu, 31 Dec 9998 23:59:59 GMT"},
 		{http.StatusServiceUnavailable, "61"},
 		{http.StatusServiceUnavailable, "86400"},
 	}

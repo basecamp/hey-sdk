@@ -165,7 +165,7 @@
       {
         "status": 429,
         "headers": {
-          "Retry-After": "Fri, 31 Dec 9998 23:59:59 GMT"
+          "Retry-After": "Thu, 31 Dec 9998 23:59:59 GMT"
         }
       },
       {
