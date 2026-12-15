@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/basecamp/hey-sdk/go/pkg/hey"
 )
@@ -16,6 +17,16 @@ import (
 type Discoverer struct {
 	httpClient *http.Client
 	config     *hey.Config
+	timeout    time.Duration
+}
+
+// DiscovererOption configures a Discoverer at construction.
+type DiscovererOption func(*Discoverer)
+
+// WithDiscovererTimeout bounds each discovery request, its answer read included, at d
+// instead of DefaultTimeout, as WithExchangerTimeout does for token requests.
+func WithDiscovererTimeout(d time.Duration) DiscovererOption {
+	return func(dd *Discoverer) { dd.timeout = d }
 }
 
 // ConfiguredBy is the discoverer letting plain HTTP through to the base URL of cfg, for the
@@ -31,14 +42,19 @@ func (d *Discoverer) ConfiguredBy(cfg *hey.Config) *Discoverer {
 // settings. Either way the discoverer follows no redirect: the metadata names the endpoints
 // a code, its verifier, the client secret and refresh tokens go to, and a redirect would take
 // them from whatever answered it. The issuer fixes the metadata's URL, so a 3xx is an error.
-// The caller's client is copied, not changed.
-func NewDiscoverer(httpClient *http.Client) *Discoverer {
+// The caller's client is copied, not changed. Each request is bounded by DefaultTimeout
+// unless WithDiscovererTimeout says otherwise.
+func NewDiscoverer(httpClient *http.Client, opts ...DiscovererOption) *Discoverer {
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
 	unredirected := *httpClient
 	unredirected.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &Discoverer{httpClient: &unredirected}
+	d := &Discoverer{httpClient: &unredirected}
+	for _, opt := range opts {
+		opt(d)
+	}
+	return d
 }
 
 // Discover fetches the metadata the issuer at baseURL publishes (RFC 8414). The issuer must be
@@ -67,6 +83,8 @@ func (d *Discoverer) Discover(ctx context.Context, baseURL string) (*Config, err
 	}
 	discoveryURL := url.URL{Scheme: issuer.Scheme, Host: issuer.Host, Path: path, RawPath: escaped}
 
+	ctx, cancel := context.WithTimeout(ctx, boundedTimeout(d.timeout))
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", discoveryURL.String(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("creating discovery request: %w", err)

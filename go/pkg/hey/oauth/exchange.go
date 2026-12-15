@@ -13,10 +13,41 @@ import (
 	"github.com/basecamp/hey-sdk/go/pkg/hey"
 )
 
-// Exchanger handles OAuth 2.0 token exchange and refresh operations.
+// Exchanger handles OAuth 2.0 token exchange and refresh operations. Each token request,
+// its answer read included, is bounded by WithExchangerTimeout's deadline (DefaultTimeout,
+// 30 seconds, unless set).
 type Exchanger struct {
 	httpClient *http.Client
 	config     *hey.Config
+	timeout    time.Duration
+}
+
+// DefaultTimeout bounds each token-endpoint and discovery request, its answer read
+// included, when no timeout is set.
+const DefaultTimeout = 30 * time.Second
+
+// MaxTimeout is the longest timeout WithExchangerTimeout and WithDiscovererTimeout take; a
+// longer one, or one that is not positive, is DefaultTimeout.
+const MaxTimeout = time.Hour
+
+// ExchangerOption configures an Exchanger at construction.
+type ExchangerOption func(*Exchanger)
+
+// WithExchangerTimeout bounds each token request at d instead of DefaultTimeout. A value
+// that is not positive, or is past MaxTimeout, is DefaultTimeout. The bound is a deadline
+// on the request's context, not a change to the client, so it holds on a client the caller
+// supplied too; a caller's context with a sooner deadline, or a client Timeout shorter
+// than it, still wins.
+func WithExchangerTimeout(d time.Duration) ExchangerOption {
+	return func(e *Exchanger) { e.timeout = d }
+}
+
+// boundedTimeout is d, or DefaultTimeout when d is not positive or is past MaxTimeout.
+func boundedTimeout(d time.Duration) time.Duration {
+	if d <= 0 || d > MaxTimeout {
+		return DefaultTimeout
+	}
+	return d
 }
 
 // ConfiguredBy is the exchanger letting plain HTTP through to the base URL of cfg, when
@@ -31,14 +62,19 @@ func (e *Exchanger) ConfiguredBy(cfg *hey.Config) *Exchanger {
 // settings. Either way the exchanger follows no redirect: its form carries the authorization
 // code with its verifier, or the refresh token, and the client secret, which a 307 or 308 keeps,
 // and a token endpoint never redirects, so a 3xx is an error. The caller's client is copied, not
-// changed.
-func NewExchanger(httpClient *http.Client) *Exchanger {
+// changed. Each request is bounded by DefaultTimeout unless WithExchangerTimeout says
+// otherwise.
+func NewExchanger(httpClient *http.Client, opts ...ExchangerOption) *Exchanger {
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
 	unredirected := *httpClient
 	unredirected.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &Exchanger{httpClient: &unredirected}
+	e := &Exchanger{httpClient: &unredirected}
+	for _, opt := range opts {
+		opt(e)
+	}
+	return e
 }
 
 // Exchange exchanges an authorization code for access and refresh tokens.
@@ -109,6 +145,8 @@ func (e *Exchanger) doTokenRequest(ctx context.Context, tokenEndpoint string, da
 		return nil, fmt.Errorf("token endpoint validation failed for %q: %w", tokenEndpoint, err)
 	}
 
+	ctx, cancel := context.WithTimeout(ctx, boundedTimeout(e.timeout))
+	defer cancel()
 	httpReq, err := http.NewRequestWithContext(ctx, "POST", tokenEndpoint, strings.NewReader(data.Encode()))
 	if err != nil {
 		return nil, fmt.Errorf("creating token request: %w", err)
