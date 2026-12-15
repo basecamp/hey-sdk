@@ -20,7 +20,9 @@ import {
   networkFailure,
   nextLink,
   parseJSON,
+  MAX_ERROR_BODY_BYTES,
   readBounded,
+  readPrefix,
   sameOriginURL,
   secureURL,
   stringifyJSON,
@@ -595,8 +597,18 @@ class HttpTransport implements Transport {
           headers: response.headers,
         };
       let text: string;
+      // An error's body is read to a prefix of at most 1 MiB, the status keeping its
+      // mapping; a success's is refused past maxResponseBodyBytes. A token exchange or
+      // revocation is held to 1 MiB on any status, as the OAuth helpers are.
+      const errorBody = response.status >= 400;
+      const limit =
+        errorBody || meta.unsigned
+          ? Math.min(this.maxBytes, MAX_ERROR_BODY_BYTES)
+          : this.maxBytes;
       try {
-        text = await readBounded(response, this.maxBytes, signal);
+        text = errorBody
+          ? await readPrefix(response, limit, signal)
+          : await readBounded(response, limit, signal);
       } catch (error) {
         signal.throwIfAborted();
         // An operation whose work is done once HEY answers a success reads a 2xx body it

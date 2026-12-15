@@ -858,7 +858,12 @@ describe("HEY transport", () => {
     expect(restoredTopicId("/topics/9223372036854775808")).toBeUndefined();
   });
   it("bounds success and error bodies including decompressed streamed chunks", async () => {
-    for (const status of [200, 503]) {
+    // A success past the cap is refused; an error's body is read to the cap and the prefix
+    // stands in for it, the status keeping its mapping.
+    for (const [status, expected] of [
+      [200, { code: "response_too_large", httpStatus: 200, retryable: false }],
+      [503, { code: "api_error", httpStatus: 503, retryable: true }],
+    ] as const) {
       let cancelled = false;
       const response = new Response(
         new ReadableStream({
@@ -877,15 +882,56 @@ describe("HEY transport", () => {
           token: "secret",
           fetch: m.fetch,
           maxResponseBodyBytes: 50,
+          maxRetries: 0,
         }).listBoxes(),
-      ).rejects.toMatchObject({
-        code: "response_too_large",
-        httpStatus: status,
-        retryable: false,
-      });
+      ).rejects.toMatchObject(expected);
       expect(cancelled).toBe(true);
       expect(m.requests).toHaveLength(1);
     }
+  });
+  it("reads at most 1 MiB of an error's body, whatever maxResponseBodyBytes allows", async () => {
+    let pulled = 0;
+    let cancelled = false;
+    const chunk = new TextEncoder().encode(`{"error":"gone",${" ".repeat(64 * 1024 - 16)}`);
+    const response = new Response(
+      new ReadableStream({
+        pull(c) {
+          pulled += chunk.byteLength;
+          c.enqueue(chunk);
+        },
+        cancel() {
+          cancelled = true;
+        },
+      }, { highWaterMark: 0 }),
+      { status: 404 },
+    );
+    const m = mock([response]);
+    await expect(
+      new HeyClient({ token: "secret", fetch: m.fetch }).listBoxes(),
+    ).rejects.toMatchObject({
+      code: "not_found",
+      httpStatus: 404,
+      message: "HEY returned HTTP 404",
+    });
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThanOrEqual(1024 * 1024 + chunk.byteLength);
+  });
+  it("answers an error whose body fills 1 MiB and then stalls without waiting on it", async () => {
+    let sent = 0;
+    const response = new Response(
+      new ReadableStream({
+        pull(c) {
+          if (sent >= 1024 * 1024) return new Promise<void>(() => {});
+          sent += 64 * 1024;
+          c.enqueue(new Uint8Array(64 * 1024).fill(0x20));
+        },
+      }, { highWaterMark: 0 }),
+      { status: 500 },
+    );
+    const m = mock([response]);
+    await expect(
+      new HeyClient({ token: "secret", fetch: m.fetch }).listBoxes(),
+    ).rejects.toMatchObject({ code: "api_error", httpStatus: 500 });
   });
   it("returns undefined only for annotated 404, and empty 204 success", async () => {
     const m = mock([

@@ -184,8 +184,11 @@ An error whose body is cut off keeps its status.
 
 HTTPS is mandatory except localhost HTTP. Default timeout is 30 seconds per operation,
 including retries (`timeoutMs`); the attachment upload's PUT to storage is bounded by
-phase instead (see Attachments). Pass `{ signal }` for cancellation. JSON/error bodies are capped at
-16 MiB of decompressed bytes (`maxResponseBodyBytes`, positive and finite). Options
+phase instead (see Attachments). Pass `{ signal }` for cancellation. JSON bodies are capped at
+16 MiB of decompressed bytes (`maxResponseBodyBytes`, positive and finite); a larger one is
+refused as `response_too_large`. An error's body is read to its first 1 MiB (or
+`maxResponseBodyBytes`, when smaller) and no further, and its status keeps its mapping. A token
+exchange or revocation (`createToken`, `revokeToken`) reads at most 1 MiB on any status. Options
 include `maxRetries`, `maxPages`, `timeoutMs`, `fetch` and opt-in `cache` (bounded ETag
 revalidation partitioned by current token and scoped URL). No Go circuit breaker,
 bulkhead, hooks, persistent token store, or streaming download parity is claimed.

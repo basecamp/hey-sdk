@@ -116,6 +116,39 @@ export async function readBounded(
     reader.releaseLock();
   }
 }
+/** The most of an error's body read (1 MiB): past it, the prefix stands in for the body. */
+export const MAX_ERROR_BODY_BYTES = 1024 * 1024;
+/**
+ * The text of `response`'s body, read to at most `max` bytes: an error's body, whose status
+ * is the answer whatever the body holds. Reading stops the moment the prefix fills, and the
+ * rest of the stream is cancelled, so a server that sends on and on is read no further and
+ * one that stops at the limit is not waited on for a byte past it.
+ */
+export async function readPrefix(
+  response: Response,
+  max: number,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  let size = 0;
+  const chunks: Uint8Array[] = [];
+  try {
+    while (size < max) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const take = Math.min(value.byteLength, max - size);
+      chunks.push(take === value.byteLength ? value : value.subarray(0, take));
+      size += take;
+    }
+    if (size >= max) reader.cancel().catch(() => {});
+    return Buffer.concat(chunks).toString("utf8");
+  } catch (cause) {
+    networkFailure(cause, signal);
+  } finally {
+    reader.releaseLock();
+  }
+}
 function splitOutsideQuotes(value: string, separator: string): string[] {
   const parts: string[] = [];
   let start = 0;
