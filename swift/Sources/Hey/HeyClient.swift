@@ -785,10 +785,11 @@ public final class HeyClient: Sendable {
     /// Sends one request and follows the redirects it is answered with, up to ten hops, unless the
     /// operation is one that takes the redirect for its answer or follows none: a write follows
     /// none (``HeyOperation/followsHops``), but for the upload's PUT to storage. Credentials stay on
-    /// the origin they were meant for: a hop to another origin goes out without the headers the
-    /// auth strategy set, whatever it called them, and without the usual suspects. A hop that stays
-    /// on HEY keeps the client's account scope, unless the request went out unsigned: that URL is
-    /// the storage service's, wherever it lives, and its hops go as named.
+    /// the origin they were meant for: once the chain has left it, every hop goes out with the
+    /// `User-Agent`, the `Accept` and, when it carries the body, the `Content-Type`, and nothing
+    /// else — no header the auth strategy set, whatever it called them, and none the caller added.
+    /// A hop that stays on HEY keeps the client's account scope, unless the request went out
+    /// unsigned: that URL is the storage service's, wherever it lives, and its hops go as named.
     ///
     /// The transport reads each body only as far as its bound, so a body is refused while it is
     /// still arriving rather than after all of it has been held.
@@ -799,6 +800,9 @@ public final class HeyClient: Sendable {
         var signedUnder = prepared.signedUnder
         var hops = 0
         var authenticated = !operation.isUnsigned
+        // Set once a hop leaves the origin the chain started on, and never cleared: a hop that comes
+        // back goes where a server elsewhere chose, and is no more HEY's than the one before it.
+        var leftOrigin = false
         let captures = operation.capturesRedirects
         // A route whose body is itself a credential takes no hop, and neither does a write: any
         // 3xx is its answer.
@@ -844,8 +848,11 @@ public final class HeyClient: Sendable {
                 let next = operation.isUnsigned ? target : scoped(target)
                 try requireSecureEndpoint(next)
                 let sameOrigin = isSameOrigin(url, next)
-                if !sameOrigin { authenticated = false }
-                request = redirected(request, status: response.status, from: url, to: next, credentialNames: credentials.names)
+                if !sameOrigin {
+                    authenticated = false
+                    leftOrigin = true
+                }
+                request = redirected(request, status: response.status, to: next, credentialNames: credentials.names, offOrigin: leftOrigin)
                 // The signature was for the URL and method the hop left behind; on the origin it is
                 // made again for the ones it goes to, and off it never is. The count moves with it: a
                 // 401 on the hop is about the credentials it carried.
@@ -902,10 +909,11 @@ public final class HeyClient: Sendable {
         }
     }
 
-    /// The request for the hop: the outgoing one's headers less the validator, less the strategy's
-    /// own headers (a fresh signing puts them back when the hop stays on the origin), and less
-    /// anything credential-like when it does not.
-    private func redirected(_ outgoing: HTTPRequest, status: Int, from: URL, to: URL, credentialNames: Set<String>) -> HTTPRequest {
+    /// The request for the hop. On the origin: the outgoing one's headers less the validator and
+    /// the strategy's own headers (a fresh signing puts them back). Once the chain is `offOrigin`:
+    /// only what any client sends anywhere, by allowlist (``isHeaderKeptOffOrigin(_:carriesBody:)``),
+    /// since a denylist misses whatever a strategy or a caller named its credential.
+    private func redirected(_ outgoing: HTTPRequest, status: Int, to: URL, credentialNames: Set<String>, offOrigin: Bool) -> HTTPRequest {
         // A 303 says fetch the answer, whatever the method; a 301 or 302 is only allowed to turn a
         // POST into a GET, and leaves a PUT, PATCH or DELETE as it was, since a GET in its place
         // would report a mutation done that never reached where it was sent; a 307 or 308 keeps
@@ -920,12 +928,14 @@ public final class HeyClient: Sendable {
         // A storage hop's redirect is still the storage service's transfer.
         request.storageHop = outgoing.storageHop
         request.bodySink = outgoing.bodySink
-        let sameOrigin = isSameOrigin(from, to)
         for (name, value) in outgoing.headers {
+            if offOrigin {
+                if isHeaderKeptOffOrigin(name, carriesBody: keepBody && outgoing.body != nil) { request.headers.add(name, value) }
+                continue
+            }
             // The validator was the resource asked for's; the one pointed to has its own.
             if name.caseInsensitiveCompare("If-None-Match") == .orderedSame { continue }
             if credentialNames.contains(name.lowercased()) { continue }
-            if !sameOrigin, isSensitiveHeader(name) { continue }
             // A hop that drops the body drops everything that described it — the type, the length,
             // the checksum storage wanted — since a GET with a Content-MD5 and nothing to check it
             // against is a request the destination may well refuse.

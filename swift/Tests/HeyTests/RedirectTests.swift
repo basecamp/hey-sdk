@@ -295,4 +295,57 @@ final class RedirectTests: XCTestCase {
         XCTAssertEqual(hey.requests.count, 2, "the first hop is followed; the one carrying a userinfo is not")
         XCTAssertNil(hey.requests[1].url.user)
     }
+
+    /// Off the origin a hop keeps only what any client sends anywhere: a header the caller added,
+    /// or one a strategy named in a way no denylist knows, stays behind.
+    func testAHopToAnotherOriginKeepsOnlyTheAllowlist() async throws {
+        let hey = mockHey(status(302, nil, [("Location", "https://files.example.com/thing.json")]), ok("{}"))
+        let client = try hey.client(auth: APIKeyAuth())
+        var read = client.request(.get, "/thing")
+        read.header("X-Session-Token", "distinctive-secret")
+        read.header("X-Trace", "trace-1")
+        try await client.execute(read)
+
+        XCTAssertEqual(hey.requests.count, 2)
+        XCTAssertEqual(hey.requests[0].header("X-Session-Token"), "distinctive-secret", "the first request carries what the caller added")
+        let hop = hey.requests[1]
+        XCTAssertEqual(hop.url.host, "files.example.com")
+        XCTAssertEqual(Set(hop.headers.names.map { $0.lowercased() }), ["user-agent", "accept"])
+        XCTAssertEqual(hop.header("Accept"), "application/json")
+        XCTAssertEqual(hop.header("User-Agent"), HeyConfig.defaultUserAgent)
+    }
+
+    func testAHopToAnotherOriginThatKeepsTheBodyKeepsItsTypeAlone() async throws {
+        let hey = mockHey(status(307, nil, [("Location", "https://files.example.com/thing.json")]), ok("{}"))
+        let client = try hey.client()
+        var read = client.request(.get, "/thing")
+        read.jsonBody(Data(#"{"q":1}"#.utf8))
+        read.header("Content-Disposition", "inline")
+        try await client.execute(read)
+
+        let hop = hey.requests[1]
+        XCTAssertEqual(hop.body, #"{"q":1}"#)
+        XCTAssertEqual(Set(hop.headers.names.map { $0.lowercased() }), ["user-agent", "accept", "content-type"])
+    }
+
+    /// Once the chain has left the origin it stays left: a hop that comes back to HEY is not
+    /// signed, and carries no more than the allowlist.
+    func testAHopBackToTheOriginStaysStripped() async throws {
+        let hey = mockHey(
+            status(302, nil, [("Location", "https://files.example.com/a.json")]),
+            status(302, nil, [("Location", "https://files.example.com/b.json")]),
+            status(302, nil, [("Location", "https://app.hey.com/c.json")]),
+            ok("{}"))
+        let client = try hey.client(auth: APIKeyAuth())
+        var read = client.request(.get, "/thing")
+        read.header("X-Trace", "trace-1")
+        try await client.execute(read)
+
+        XCTAssertEqual(hey.requests.count, 4)
+        for index in 1...3 {
+            XCTAssertEqual(
+                Set(hey.requests[index].headers.names.map { $0.lowercased() }), ["user-agent", "accept"], "hop \(index)")
+        }
+        XCTAssertEqual(hey.requests[3].url.host, "app.hey.com")
+    }
 }
