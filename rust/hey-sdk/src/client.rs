@@ -1101,7 +1101,7 @@ impl Client {
                         refreshed = true;
                         attempt += 1;
                         attempts = attempts.max(attempt);
-                    } else if retryable && attempt < attempts {
+                    } else if retryable && attempt < attempts && !past_ceiling(retry_after) {
                         let cause = Error::from_response(
                             status,
                             &operation.method,
@@ -2030,6 +2030,15 @@ fn request_id(headers: &HeaderMap) -> Option<&str> {
     headers
         .get("x-request-id")
         .and_then(|value| value.to_str().ok())
+}
+
+/// The longest `Retry-After` the client waits out. A longer one is not slept on or
+/// resent: the answer that named it is the result, mapped to its error, and no retry hook
+/// is told.
+const RETRY_AFTER_CEILING: Duration = Duration::from_secs(60);
+
+fn past_ceiling(retry_after: Option<u64>) -> bool {
+    retry_after.is_some_and(|seconds| Duration::from_secs(seconds) > RETRY_AFTER_CEILING)
 }
 
 /// The wait HEY asked for, on a status that earns a resend. A `Retry-After` on any other
