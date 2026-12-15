@@ -1495,10 +1495,14 @@ impl Client {
                 redirect_target(&url, &response)
             };
             let downgrade = target.as_ref().is_some_and(|next| is_downgrade(&url, next));
-            if downgrade {
+            // A blob read that has left HEY's origin is at the storage service HEY signed it
+            // to, and goes no further (basecamp-sdk#809): a redirect from there is the
+            // answer, as a downgrade is, and its Location is never asked.
+            let off_storage = operation.storage && !to_hey && target.is_some();
+            if downgrade || off_storage {
                 *response.body_mut() = Body::empty();
             }
-            let next = target.filter(|_| !downgrade);
+            let next = target.filter(|_| !downgrade && !off_storage);
             match next {
                 None => {
                     // A blob's answer is not handed on until its first byte is in: a body
@@ -1639,8 +1643,14 @@ impl Client {
         }
 
         let bound = self.buffer_bound(operation);
-        let body = match read_body(response.into_body(), bound, &operation.method, url.path()).await
-        {
+        // A failure's body is diagnostic: its first MAX_ERROR_BODY_BYTES are read, and the
+        // rest is never waited on, so a refusal that streams on is still its status's error.
+        let read = if status.is_success() || bound <= crate::error::MAX_ERROR_BODY_BYTES {
+            read_body(response.into_body(), bound, &operation.method, url.path()).await
+        } else {
+            read_prefix(response.into_body(), crate::error::MAX_ERROR_BODY_BYTES).await
+        };
+        let body = match read {
             Ok(body) => body,
             // A route whose work is done once HEY answers a success reads a 2xx body it
             // could not hold as no body at all: the write went through either way.
@@ -2132,6 +2142,21 @@ pub(crate) async fn read_body(
 ) -> Result<Bytes, Error> {
     body.collect(limit, || Error::response_too_large(limit, method, path))
         .await
+}
+
+/// Reads a body's first `limit` bytes and stops there, leaving the rest unread.
+async fn read_prefix(mut body: Body, limit: usize) -> Result<Bytes, Error> {
+    let mut kept = bytes::BytesMut::new();
+    while kept.len() < limit {
+        match body.chunk().await? {
+            Some(chunk) => {
+                let room = limit - kept.len();
+                kept.extend_from_slice(&chunk[..chunk.len().min(room)]);
+            }
+            None => break,
+        }
+    }
+    Ok(kept.freeze())
 }
 
 #[cfg(test)]
