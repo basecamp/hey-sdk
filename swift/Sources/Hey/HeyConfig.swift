@@ -46,7 +46,8 @@ public struct HeyConfig: Sendable, Equatable {
     /// when longer.
     public var baseRetryDelay: Duration?
     /// The most the client waits between attempts, jitter included. The wait a `Retry-After`
-    /// names is honoured as given.
+    /// names is honoured as given up to 60 seconds; a longer one is not waited out, and the
+    /// answer comes back as its error without a resend.
     public var maxRetryDelay: Duration
     /// The most added at random to each wait, so resends from many clients do not land together.
     public var maxRetryJitter: Duration

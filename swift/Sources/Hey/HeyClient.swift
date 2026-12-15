@@ -13,6 +13,12 @@ private let accountFilterParameter = "filtered_account_id"
 private let maxRedirects = 10
 private let redirectStatuses: Set<Int> = [301, 302, 303, 307, 308]
 
+/// The longest `Retry-After` the client waits out, in seconds (basecamp-sdk SPEC §6
+/// `RETRY_AFTER_CEILING_SECONDS`). A longer one is not slept and the request is not resent: the
+/// answer comes back as the error its status maps to, carrying what HEY asked for. Not a cap,
+/// which would wait this long and resend early.
+let retryAfterCeilingSeconds = 60
+
 /// The redirects a browser form answers a completed write with, as the raw form transport
 /// (``HeyClient/sendForm(_:)``) hands them back. A 301, 307 or 308 is a request to send it again,
 /// not an answer. A form write that declared its success (``FormSuccess``) takes only that.
@@ -508,12 +514,15 @@ public final class HeyClient: Sendable {
                     continue
                 }
             }
-            if retryable, attempt < attempts {
+            // A Retry-After on any status that earns a resend — a 503 says how long the outage is
+            // expected to last as plainly as a 429 says how long to back off — honoured as given up
+            // to the ceiling, zero included: HEY saying "now" is not a reason to wait the backoff
+            // instead. Past the ceiling it is not waited out: the answer goes back as its error, as
+            // on the last attempt, with HEY's value on it and no resend heard.
+            let asked = retryAfterSeconds(received.headers["Retry-After"])
+            if retryable, attempt < attempts, (asked ?? 0) <= retryAfterCeilingSeconds {
                 let cause = HeyError.fromResponse(status: status, method: operation.method, headers: received.headers, body: Data())
-                // A Retry-After on any status that earns a resend — a 503 says how long the outage
-                // is expected to last as plainly as a 429 says how long to back off — honoured as
-                // given, zero included: HEY saying "now" is not a reason to wait the backoff instead.
-                let wait = retryAfterSeconds(received.headers["Retry-After"]).map { Duration.seconds($0) } ?? waitFor(delay)
+                let wait = asked.map { Duration.seconds($0) } ?? waitFor(delay)
                 hooks.onRequestEnd(info, result: RequestResult(statusCode: status, duration: duration, error: cause))
                 hooks.onRetry(info, attempt: attempt + 1, error: cause, delay: wait)
                 try await shared.sleep(wait)

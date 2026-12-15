@@ -186,6 +186,69 @@ final class RetryTests: XCTestCase {
         XCTAssertEqual(hey.sleeps, [.seconds(2)])
     }
 
+    func testARetryAfterPastTheCeilingOnA429IsTheErrorAtOnce() async throws {
+        let hey = mockHey(status(429, nil, [("Retry-After", "86400")]), ok(#"{"id":1,"kind":"imbox","name":"Imbox"}"#))
+        let retries = RetryLog()
+        let error = await assertThrows(HeyError.codeRateLimit, try await hey.client(hooks: retries).boxes.get(boxId: 1))
+        guard case let .rateLimit(_, retryAfter, _) = error else { return XCTFail("\(String(describing: error))") }
+        XCTAssertEqual(retryAfter, 86400, "the error carries what HEY asked for, not the ceiling")
+        XCTAssertEqual(hey.requests.count, 1, "nothing is resent")
+        XCTAssertEqual(hey.sleeps, [], "and nothing is slept")
+        XCTAssertEqual(retries.attempts, [], "and no retry is heard")
+    }
+
+    func testARetryAfterPastTheCeilingOnA503IsItsAPIErrorAtOnce() async throws {
+        let hey = mockHey(status(503, nil, [("Retry-After", "86400")]), ok("[]"))
+        let retries = RetryLog()
+        let error = await assertThrows(HeyError.codeAPI, try await hey.client(hooks: retries).boxes.list())
+        XCTAssertEqual(error?.httpStatus, 503)
+        XCTAssertEqual(hey.requests.count, 1)
+        XCTAssertEqual(hey.sleeps, [])
+        XCTAssertEqual(retries.attempts, [])
+    }
+
+    func testSixtySecondsIsWaitedAndSixtyOneIsNot() async throws {
+        let waited = mockHey(status(429, nil, [("Retry-After", "60")]), ok("[]"))
+        _ = try await waited.client().boxes.list()
+        XCTAssertEqual(waited.requests.count, 2)
+        XCTAssertEqual(waited.sleeps, [.seconds(60)])
+
+        let refused = mockHey(status(429, nil, [("Retry-After", "61")]), ok("[]"))
+        await assertThrows(HeyError.codeRateLimit, try await refused.client().boxes.list())
+        XCTAssertEqual(refused.requests.count, 1)
+        XCTAssertEqual(refused.sleeps, [])
+    }
+
+    func testAFarFutureRetryAfterDateIsTheErrorAtOnce() async throws {
+        let hey = mockHey(status(429, nil, [("Retry-After", "Fri, 31 Dec 9998 23:59:59 GMT")]), ok("[]"))
+        let error = await assertThrows(HeyError.codeRateLimit, try await hey.client().boxes.list())
+        guard case let .rateLimit(_, retryAfter, _) = error else { return XCTFail("\(String(describing: error))") }
+        XCTAssertGreaterThan(retryAfter ?? 0, 60)
+        XCTAssertEqual(hey.requests.count, 1)
+        XCTAssertEqual(hey.sleeps, [])
+    }
+
+    func testARetryAfterPastTheCeilingOnARawPathIsTheErrorAtOnce() async throws {
+        let hey = mockHey(status(503, nil, [("Retry-After", "120")]), ok("{}"))
+        let client = try hey.client()
+        let error = await assertThrows(HeyError.codeAPI, try await client.execute(client.request(.get, "/thing")))
+        XCTAssertEqual(error?.httpStatus, 503)
+        XCTAssertEqual(hey.requests.count, 1)
+        XCTAssertEqual(hey.sleeps, [])
+    }
+
+    func testARetryAfterPastTheCeilingOnADownloadIsTheErrorAtOnce() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("hey-retry-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("42.eml")
+        let hey = mockHey(status(429, nil, [("Retry-After", "3600")]), Answer(status: 200, body: "From: a", headers: [("Content-Type", "message/rfc822")]))
+        await assertThrows(HeyError.codeRateLimit, try await hey.client().messages.downloadOriginal(messageId: 42, to: file))
+        XCTAssertEqual(hey.requests.count, 1)
+        XCTAssertEqual(hey.sleeps, [])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [], "and no file is left")
+    }
+
     func testANegativeRetryAfterIsNoWaitHEYNamed() async throws {
         XCTAssertNil(retryAfterSeconds("-1"))
         XCTAssertEqual(retryAfterSeconds("0"), 0)
