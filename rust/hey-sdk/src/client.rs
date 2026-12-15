@@ -1645,7 +1645,8 @@ impl Client {
         let bound = self.buffer_bound(operation);
         // A failure's body is diagnostic: its first MAX_ERROR_BODY_BYTES are read, and the
         // rest is never waited on, so a refusal that streams on is still its status's error.
-        let read = if status.is_success() || bound <= crate::error::MAX_ERROR_BODY_BYTES {
+        // A client bound below that refuses a body past it, as it does a success's.
+        let read = if status.is_success() || bound < crate::error::MAX_ERROR_BODY_BYTES {
             read_body(response.into_body(), bound, &operation.method, url.path()).await
         } else {
             read_prefix(response.into_body(), crate::error::MAX_ERROR_BODY_BYTES).await
