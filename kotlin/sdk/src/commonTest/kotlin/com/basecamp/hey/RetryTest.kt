@@ -9,6 +9,7 @@ import com.basecamp.hey.generated.Routes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -191,5 +192,62 @@ class RetryTest {
             }
         }.boxes.list()
         assertEquals(1000L, waited, "the backoff the policy names, not a wait of nothing")
+    }
+    /** A client whose hooks count the resends they are told of. */
+    private class Resends : HeyHooks {
+        var heard = 0
+        override fun onRetry(info: RequestInfo, attempt: Int, error: Throwable, delayMs: Long) { heard += 1 }
+    }
+
+    @Test
+    fun aRetryAfterOfAMinuteIsStillWaitedOut() = runTest {
+        val resends = Resends()
+        val hey = mockHey(status(429, headers = mapOf("Retry-After" to "60")), ok("""{"id":1,"kind":"imbox","name":"Imbox"}"""))
+        hey.client { hooks = resends }.boxes.get(1)
+        assertEquals(2, hey.requests.size)
+        assertEquals(60_000L, testScheduler.currentTime, "the ceiling itself is waited")
+        assertEquals(1, resends.heard)
+    }
+
+    @Test
+    fun aRetryAfterPastTheCeilingOnA429IsNotWaitedOutOrResent() = runTest {
+        for (value in listOf("61", "86400", "Fri, 31 Dec 9998 23:59:59 GMT")) {
+            val resends = Resends()
+            val hey = mockHey(status(429, headers = mapOf("Retry-After" to value)), ok("""{"id":1,"kind":"imbox","name":"Imbox"}"""))
+            val started = testScheduler.currentTime
+            val error = assertFailsWith<HeyException.RateLimit>(value) { hey.client { hooks = resends }.boxes.get(1) }
+            assertEquals(1, hey.requests.size, "$value: nothing is resent")
+            assertEquals(started, testScheduler.currentTime, "$value: nothing is slept")
+            assertEquals(0, resends.heard, "$value: no resend is heard")
+            val seconds = assertNotNull(error.retryAfterSeconds, value)
+            assertTrue(seconds > RETRY_AFTER_CEILING_SECONDS, "$value: the server's wait, never the ceiling: $seconds")
+            if (value == "86400") assertEquals(86400L, seconds)
+        }
+    }
+
+    @Test
+    fun aRetryAfterPastTheCeilingOnA503ComesBackAsItsErrorWithTheWait() = runTest {
+        val resends = Resends()
+        val hey = mockHey(status(503, headers = mapOf("Retry-After" to "61")), ok("[]"))
+        val error = assertFailsWith<HeyException.Api> { hey.client { hooks = resends }.boxes.list() }
+        assertEquals(1, hey.requests.size)
+        assertEquals(0L, testScheduler.currentTime)
+        assertEquals(0, resends.heard)
+        assertEquals(503, error.httpStatus)
+        assertEquals("Retry after 61 seconds", error.hint, "the server's wait reaches the caller")
+
+        val said = mockHey(status(503, body = """{"error":"down for maintenance"}""", headers = mapOf("Retry-After" to "3600")))
+        val again = assertFailsWith<HeyException.Api> { said.client().boxes.list() }
+        assertEquals("down for maintenance (retry after 3600 seconds)", again.hint)
+    }
+
+    @Test
+    fun aRetryAfterPastTheCeilingOnAResendStopsThere() = runTest {
+        val resends = Resends()
+        val hey = mockHey(status(503, headers = mapOf("Retry-After" to "2")), status(503, headers = mapOf("Retry-After" to "120")), ok("[]"))
+        assertFailsWith<HeyException.Api> { hey.client { hooks = resends }.boxes.list() }
+        assertEquals(2, hey.requests.size, "the short wait is waited and the long one is not")
+        assertEquals(2_000L, testScheduler.currentTime)
+        assertEquals(1, resends.heard)
     }
 }

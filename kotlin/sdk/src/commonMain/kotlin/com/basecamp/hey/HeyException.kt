@@ -308,7 +308,21 @@ sealed class HeyException(
                     val retryAfter = retryAfterSeconds(headers["Retry-After"])
                     RateLimit(retryAfter, said("rate limited - try again later"), hint = message ?: retryHint(retryAfter), requestId = requestId, body = stored)
                 }
-                else -> Api(said("API error: $status"), httpStatus = status, hint = message, retryable = status in 500..599, requestId = requestId, body = stored)
+                else -> Api(said("API error: $status"), httpStatus = status, hint = serverHint(status, headers, message), retryable = status in 500..599, requestId = requestId, body = stored)
+            }
+        }
+
+        /**
+         * A server error's hint: what its body said, and the wait its `Retry-After` named, since
+         * [Api] has no field of its own for it and a wait past the client's ceiling comes back
+         * here unwaited, for the caller to honour.
+         */
+        private fun serverHint(status: Int, headers: Headers, message: String?): String? {
+            val retryAfter = if (status in 500..599) retryAfterSeconds(headers["Retry-After"]) else null
+            return when {
+                retryAfter == null -> message
+                message == null -> retryHint(retryAfter)
+                else -> "$message (retry after $retryAfter seconds)"
             }
         }
 

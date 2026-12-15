@@ -323,7 +323,10 @@ earn another, and the wait before the second. The client's own settings only mak
 gentler — `maxRetries` caps the sends, `baseRetryDelay` holds the first wait up,
 `maxRetryDelay` holds every wait down — so an operation the model calls non-idempotent is sent once whatever the
 client says, and one whose policy allows two sends gets two however high the client's ceiling.
-A `Retry-After` on a 429 is honoured as given. A 401 is answered by one credential refresh and
+A `Retry-After` on any status that earns a resend, a 429 or a 503, is honoured as given up to
+60 seconds. A longer one is not waited out and nothing is resent: the answer comes back at once
+as its error, a `RateLimit` carrying the server's `retryAfterSeconds`, or an `Api` error whose
+hint names the wait. A 401 is answered by one credential refresh and
 one resend, for any operation.
 
 ## Cache

@@ -68,6 +68,14 @@ private val DEFAULT_BASE_DELAY: Duration = 1.seconds
 
 /** The statuses a request the model says nothing about — a path the caller wrote — is resent on. */
 private val RETRYABLE_STATUSES = listOf(429, 500, 502, 503, 504)
+
+/**
+ * The longest `Retry-After` the client waits out before resending. A longer one is not slept
+ * and nothing is resent: the answer comes back at once as the error its status maps to,
+ * carrying the server's value, so the caller decides whether to wait a day for HEY. Not a cap:
+ * waiting the ceiling and resending early would be asking again before HEY said to.
+ */
+internal const val RETRY_AFTER_CEILING_SECONDS: Long = 60
 private const val ACCOUNT_FILTER_PARAMETER = "filtered_account_id"
 private const val MAX_REDIRECTS = 10
 private val REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
@@ -132,7 +140,11 @@ class HeyClientBuilder {
     /** The least the client waits before the first resend. A route's own policy holds it up when longer. */
     var baseRetryDelay: Duration? = null
 
-    /** The most the client waits between attempts, jitter included. The wait a `Retry-After` names is honoured as given. */
+    /**
+     * The most the client waits between attempts, jitter included. The wait a `Retry-After`
+     * names is honoured as given up to a minute; a longer one is not waited out, and the
+     * answer comes back as its error, carrying the server's value.
+     */
     var maxRetryDelay: Duration = HeyConfig.DEFAULT_MAX_RETRY_DELAY
 
     /** The most added at random to each wait. */
@@ -834,11 +846,14 @@ class HeyClient internal constructor(
                 attempts = maxOf(attempts, attempt)
                 continue
             }
-            if (retryable && attempt < attempts) {
+            // A Retry-After on any status that earns a resend — a 503 says how long the
+            // outage is expected to last as plainly as a 429 says how long to back off. One
+            // past the ceiling is not waited out: the answer goes back as it came, for its
+            // status to map to the error carrying the server's value, and no resend is heard.
+            val retryAfter = if (retryable) retryAfterSeconds(received.headers["Retry-After"]) else null
+            val waitsTooLong = retryAfter != null && retryAfter > RETRY_AFTER_CEILING_SECONDS
+            if (retryable && attempt < attempts && !waitsTooLong) {
                 val cause = HeyException.fromResponse(status, operation.method, received.headers, ByteArray(0))
-                // A Retry-After on any status that earns a resend — a 503 says how long the
-                // outage is expected to last as plainly as a 429 says how long to back off.
-                val retryAfter = retryAfterSeconds(received.headers["Retry-After"])
                 // A Retry-After is honoured as given, zero included: HEY saying "now" is not a
                 // reason to wait the backoff instead.
                 val wait = if (retryAfter != null) retryAfter.seconds else waitFor(delay)
