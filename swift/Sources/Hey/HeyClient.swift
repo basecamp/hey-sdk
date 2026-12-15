@@ -828,10 +828,12 @@ public final class HeyClient: Sendable {
                 return bound
             }
             // A hop from https down to plain http is never taken, on any hop of the chain: a 307 or
-            // 308 would resend the body in the clear. The 3xx is the answer, an error carrying its
-            // status, as for a route that follows no redirect.
+            // 308 would resend the body in the clear. Nor is one to a URL carrying a userinfo, on
+            // any origin: it would go out as credentials, and be rendered wherever the URL is. The
+            // 3xx is the answer, an error carrying its status, as for a route that follows no
+            // redirect, naming nothing of the Location.
             if follows, redirectStatuses.contains(response.status), let location = response.headers["Location"],
-               let target = resolveReference(url, location), !isDowngrade(url, target)
+               let target = resolveReference(url, location), !isDowngrade(url, target), !carriesUserinfo(target)
             {
                 guard hops < maxRedirects else {
                     throw HeyError.network(

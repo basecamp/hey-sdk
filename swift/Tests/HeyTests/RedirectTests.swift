@@ -257,4 +257,42 @@ final class RedirectTests: XCTestCase {
         XCTAssertEqual(error?.httpStatus, 307)
         XCTAssertEqual(hey.requests.count, 2, "the first hop stays on https and is followed; the second is not")
     }
+
+    /// A Location carrying a userinfo is never followed, off HEY or on it, written absolute or as
+    /// a network-path reference, an empty userinfo included: the 3xx is the answer, and nothing of
+    /// the userinfo reaches the error or the hooks.
+    func testAHopToALocationCarryingAUserinfoIsTheAnswer() async throws {
+        let locations = [
+            "https://user:distinctive-secret@files.example.com/boxes.json",
+            "https://distinctive-secret@app.hey.com/boxes/all.json",
+            "//user:distinctive-secret@files.example.com/boxes.json",
+            "https://@files.example.com/boxes.json",
+            "https://:@app.hey.com/boxes/all.json",
+        ]
+        for code in [301, 302, 303, 307, 308] {
+            for location in locations {
+                let hey = mockHey(status(code, nil, [("Location", location)]), ok("[]"))
+                let heard = HeardErrors()
+                let error = await assertThrows(HeyError.codeAPI, try await hey.client(hooks: heard).boxes.list())
+                XCTAssertEqual(error?.httpStatus, code, "\(code) to \(location)")
+                XCTAssertEqual(error?.isRetryable, false)
+                XCTAssertEqual(hey.requests.count, 1, "a \(code) to \(location) is never followed")
+                let texts = [error?.message ?? "", error?.hint ?? "", String(describing: error as Any), String(reflecting: error as Any)] + heard.texts
+                for text in texts {
+                    XCTAssertFalse(text.contains("distinctive-secret"), "\(location) leaked into \(text)")
+                }
+            }
+        }
+    }
+
+    func testALaterHopToALocationCarryingAUserinfoIsRefusedToo() async throws {
+        let hey = mockHey(
+            status(302, nil, [("Location", "https://files.example.com/a.json")]),
+            status(307, nil, [("Location", "https://user:pw@files.example.com/b.json")]),
+            ok("{}"))
+        let error = await assertThrows(HeyError.codeAPI, try await hey.client().boxes.get(boxId: 7))
+        XCTAssertEqual(error?.httpStatus, 307)
+        XCTAssertEqual(hey.requests.count, 2, "the first hop is followed; the one carrying a userinfo is not")
+        XCTAssertNil(hey.requests[1].url.user)
+    }
 }

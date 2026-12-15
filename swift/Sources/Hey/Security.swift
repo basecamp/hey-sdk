@@ -42,6 +42,15 @@ func isDowngrade(_ from: URL, _ to: URL) -> Bool {
     from.scheme?.lowercased() == "https" && to.scheme?.lowercased() == "http"
 }
 
+/// Whether a URL carries a userinfo, an empty one (`https://@host`, `https://:@host`) included. A
+/// redirect to one is never followed: the transport would offer it as credentials, and every hook
+/// and log that renders the URL would print it.
+func carriesUserinfo(_ url: URL) -> Bool {
+    if url.user != nil || url.password != nil { return true }
+    guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return false }
+    return components.percentEncodedUser != nil || components.percentEncodedPassword != nil
+}
+
 /// Whether a host is this machine: `localhost`, a `.localhost` name, or a loopback address.
 func isLocalhostHost(_ host: String) -> Bool {
     var lowered = host.lowercased()
