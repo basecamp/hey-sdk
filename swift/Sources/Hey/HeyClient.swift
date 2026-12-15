@@ -243,6 +243,10 @@ public final class HeyClient: Sendable {
     /// so a large file on a slow link still arrives. A failure before the first byte is resent on
     /// the operation's policy; once the file has taken one, nothing is resent and the error is not
     /// retryable.
+    ///
+    /// HEY's redirect to the storage service is followed; a redirect from there is not, and is an
+    /// API error carrying its status: the signed URL HEY named is the one destination it vouched
+    /// for.
     public func download(_ operation: HeyOperation, to file: URL) async throws -> Int {
         guard operation.method == .get else {
             throw HeyError.usage(message: "a download is a GET, not a \(operation.method.rawValue)")
@@ -428,6 +432,9 @@ public final class HeyClient: Sendable {
         /// Why the body of a success went unread, on a write the caller wrote
         /// (``HeyOperation/keepsUnreadSuccess``): the connection was lost mid-body.
         var bodyError: HeyError? = nil
+        /// Whether a hop of the chain left the origin it started on: a download's answer from
+        /// there is the storage service's, whose redirect is not followed.
+        var leftOrigin = false
     }
 
     /// The auth strategy failed to sign a hop; the failure is passed on as the strategy threw it.
@@ -837,7 +844,10 @@ public final class HeyClient: Sendable {
             // 3xx is the answer, an error carrying its status, as for a route that follows no
             // redirect, naming nothing of the Location.
             if follows, redirectStatuses.contains(response.status), let location = response.headers["Location"],
-               let target = resolveReference(url, location), !isDowngrade(url, target), !carriesUserinfo(target)
+               let target = resolveReference(url, location), !isDowngrade(url, target), !carriesUserinfo(target),
+               // A download's hop off HEY is the signed storage URL HEY named: the one destination
+               // it vouched for, and nothing that destination names in turn.
+               !(operation.bodySink != nil && leftOrigin)
             {
                 guard hops < maxRedirects else {
                     throw HeyError.network(
@@ -905,7 +915,8 @@ public final class HeyClient: Sendable {
             return Received(
                 url: url, status: response.status, headers: response.headers,
                 body: response.bodyExceeded ? Data() : response.body, refusal: refusal, redirected: hops > 0,
-                authenticated: authenticated, signedUnder: signedUnder, bearer: credentials.headers["authorization"]?.first)
+                authenticated: authenticated, signedUnder: signedUnder, bearer: credentials.headers["authorization"]?.first,
+                leftOrigin: leftOrigin)
         }
     }
 
@@ -1026,6 +1037,11 @@ public final class HeyClient: Sendable {
             throw HeyError.api(
                 message: "\(operation.label) answered \(status) and follows no redirect: its body would go wherever the Location points",
                 httpStatus: status, retryable: false, detail: ErrorDetail(requestId: headers["X-Request-Id"]))
+        }
+        if operation.bodySink != nil, received.leftOrigin, redirectStatuses.contains(status) {
+            throw HeyError.api(
+                message: "redirect \(status) on the signed download hop is not followed", httpStatus: status, retryable: false,
+                detail: ErrorDetail())
         }
         if !operation.followsHops, (300...399).contains(status) {
             throw HeyError.api(

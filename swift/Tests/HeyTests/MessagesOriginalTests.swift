@@ -176,4 +176,32 @@ final class MessagesOriginalTests: XCTestCase {
         XCTAssertEqual(OriginalProtocol.requests, 1)
         XCTAssertEqual(try leftovers(), [])
     }
+
+    /// HEY's redirect to the signed storage URL is followed; a redirect from storage is not, and
+    /// its Location is never dialled.
+    func testARedirectFromTheStorageHopIsNotFollowed() async throws {
+        for code in [301, 302, 303, 307, 308] {
+            let hey = mockHey(
+                status(302, nil, [("Location", "https://storage.example.com/originals/42?signature=s")]),
+                status(code, nil, [("Location", "https://elsewhere.example.com/42.eml")]),
+                Answer(status: 200, body: original, headers: [("Content-Type", "message/rfc822")]))
+            let error = await assertThrows(HeyError.codeAPI, try await hey.client().messages.downloadOriginal(messageId: 42, to: file))
+            XCTAssertEqual(error?.httpStatus, code)
+            XCTAssertEqual(error?.isRetryable, false)
+            XCTAssertEqual(error?.message, "redirect \(code) on the signed download hop is not followed")
+            XCTAssertEqual(hey.requests.count, 2, "\(code): elsewhere is never asked")
+            XCTAssertEqual(try leftovers(), [], "\(code): and no file is left")
+        }
+    }
+
+    func testARedirectOnHEYsOwnOriginBeforeStorageIsStillFollowed() async throws {
+        let hey = mockHey(
+            status(302, nil, [("Location", "/messages/42/original/moved")]),
+            status(302, nil, [("Location", "https://storage.example.com/originals/42?signature=s")]),
+            Answer(status: 200, body: original, headers: [("Content-Type", "message/rfc822")]))
+        let written = try await hey.client().messages.downloadOriginal(messageId: 42, to: file)
+        XCTAssertEqual(written, original.utf8.count)
+        XCTAssertEqual(hey.requests.count, 3)
+        XCTAssertEqual(hey.requests[2].url.host, "storage.example.com")
+    }
 }
