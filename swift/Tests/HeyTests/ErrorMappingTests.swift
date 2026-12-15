@@ -223,6 +223,36 @@ final class ErrorMappingTests: XCTestCase {
         XCTAssertEqual(api?.responseTooLarge, true)
     }
 
+    /// An error answer is read no further than the part of it an error keeps, on a JSON read and
+    /// a blob alike, while a success is read to the configured cap; the transport stops there.
+    func testAnErrorAnswerIsReadNoFurtherThanAnErrorKeeps() async throws {
+        let big = String(repeating: "x", count: 2 * HeyError.maxErrorBodyBytes)
+        let probe = BodyLimitProbe(mockHey(ok("[]"), status(500, big), status(404, big), status(422, big)))
+        let client = try HeyClient(
+            auth: BearerAuth(tokenProvider: try StaticTokenProvider("t")),
+            config: HeyConfig(enableRetry: false, timeout: nil), hooks: nil, transport: probe, cache: nil,
+            clock: ContinuousClock().monotonicNow, sleeper: { _ in })
+        _ = try await client.boxes.list()
+        let failed = await assertThrows(HeyError.codeAPI, try await client.boxes.list())
+        await assertThrows(HeyError.codeNotFound, try await client.boxes.list())
+        await assertThrows(HeyError.codeValidation, try await client.boxes.list())
+        XCTAssertEqual(
+            probe.limits, [HeyConfig.defaultMaxResponseBodyBytes] + Array(repeating: HeyError.maxErrorBodyBytes, count: 3))
+        XCTAssertEqual(failed?.body?.count, HeyError.maxErrorBodyBytes, "the error keeps what was read of its body")
+        XCTAssertEqual(failed?.responseTooLarge, false, "an error body past the error bound is cut, not refused")
+        XCTAssertEqual(failed?.httpStatus, 500)
+
+        let blob = BodyLimitProbe(mockHey(status(503, big)))
+        let blobClient = try HeyClient(
+            auth: BearerAuth(tokenProvider: try StaticTokenProvider("t")),
+            config: HeyConfig(enableRetry: false, timeout: nil), hooks: nil, transport: blob, cache: nil,
+            clock: ContinuousClock().monotonicNow, sleeper: { _ in })
+        var read = blobClient.request(.get, "/export.zip")
+        read.accept = "application/zip"
+        await assertThrows(HeyError.codeAPI, try await blobClient.execute(read))
+        XCTAssertEqual(blob.limits, [HeyError.maxErrorBodyBytes], "a blob's error is held to the error bound, not the blob's")
+    }
+
     func testA400IsAnAPIErrorAsItIsInTheOtherSDKs() async throws {
         let hey = mockHey(status(400, #"{"error":"unparsable timestamp"}"#))
         let error = await assertThrows(HeyError.codeAPI, try await hey.client().boxes.list())

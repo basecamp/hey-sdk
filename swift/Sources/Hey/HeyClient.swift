@@ -799,7 +799,9 @@ public final class HeyClient: Sendable {
     /// unsigned: that URL is the storage service's, wherever it lives, and its hops go as named.
     ///
     /// The transport reads each body only as far as its bound, so a body is refused while it is
-    /// still arriving rather than after all of it has been held.
+    /// still arriving rather than after all of it has been held: a success to the configured cap
+    /// (the fixed one for a blob), an error answer and anything the token endpoint answers to
+    /// ``HeyError/maxErrorBodyBytes``.
     private func transmit(_ operation: HeyOperation, _ start: URL, _ prepared: Prepared) async throws -> Received {
         var url = start
         var request = prepared.request
@@ -817,6 +819,13 @@ public final class HeyClient: Sendable {
         let follows = !captures && !refusesRedirects
         let emptyOn = operation.emptyOn
         let bound = isParsed(operation.accept) ? shared.config.effectiveMaxResponseBodyBytes : HeyConfig.maxResponseBodyBytes
+        // An error answer is read no further than the SDK keeps of one (``HeyError/maxErrorBodyBytes``),
+        // and so is anything the token endpoint answers, on any status: a token is a few hundred
+        // bytes, and a body past that is not one. The transport stops reading at the limit.
+        let readsLittle = operation.route?.unsigned == true
+        let limitFor: @Sendable (Int) -> Int = { status in
+            status >= 400 || readsLittle ? min(bound, HeyError.maxErrorBodyBytes) : bound
+        }
 
         while true {
             let from = url
@@ -836,7 +845,7 @@ public final class HeyClient: Sendable {
                 {
                     return nil
                 }
-                return bound
+                return limitFor(status)
             }
             // A hop from https down to plain http is never taken, on any hop of the chain: a 307 or
             // 308 would resend the body in the clear. Nor is one to a URL carrying a userinfo, on
@@ -907,14 +916,20 @@ public final class HeyClient: Sendable {
                     bodyError: kept && !lenient
                         ? networkFailure(interruption, requested: hops > 0 ? nil : requestedURL(operation, url), retryable: false) : nil)
             }
-            let refusal: HeyError? = response.bodyExceeded
+            let limit = limitFor(response.status)
+            // An error body past the error limit is kept to that limit, as it always was: its prefix
+            // still maps to the status. Past the limit the client was configured with, any body is
+            // refused, as is a token endpoint's success.
+            let keepsPrefix = response.bodyExceeded && response.status >= 400 && limit < bound
+            let refusal: HeyError? = response.bodyExceeded && !keepsPrefix
                 ? .api(
-                    message: "response body exceeds \(bound) bytes", httpStatus: nil, retryable: false,
+                    message: "response body exceeds \(limit) bytes", httpStatus: nil, retryable: false,
                     detail: ErrorDetail(responseTooLarge: true))
                 : nil
+            let body = keepsPrefix ? Data(response.body.prefix(limit)) : response.bodyExceeded ? Data() : response.body
             return Received(
                 url: url, status: response.status, headers: response.headers,
-                body: response.bodyExceeded ? Data() : response.body, refusal: refusal, redirected: hops > 0,
+                body: body, refusal: refusal, redirected: hops > 0,
                 authenticated: authenticated, signedUnder: signedUnder, bearer: credentials.headers["authorization"]?.first,
                 leftOrigin: leftOrigin)
         }

@@ -166,4 +166,31 @@ final class TransportTests: XCTestCase {
         XCTAssertEqual(server.requests.last?.header("Accept"), "application/json")
         XCTAssertEqual(server.requests.last?.header("User-Agent"), HeyConfig.defaultUserAgent)
     }
+
+    /// Over a real connection, the token endpoint's answer is read no further than the error
+    /// bound, and an error answer is cut to it: neither is held whole.
+    func testTheClientReadsTheTokenEndpointAndAnErrorOnlyToTheErrorBound() async throws {
+        let padding = String(repeating: "x", count: 4 << 20)
+        let server = try LoopbackServer { _, request in
+            request.path == "/oauth/tokens.json"
+                ? ServedResponse(status: 200, body: Data(#"{"access_token":"\#(padding)","token_type":"bearer"}"#.utf8))
+                : ServedResponse(status: 500, body: Data(padding.utf8))
+        }
+        defer { server.stop() }
+        let client = try HeyClient(accessToken: "t", config: HeyConfig(baseURL: server.baseURL, enableRetry: false))
+        do {
+            _ = try await client.oauth.createToken(body: CreateTokenRequestContent(grantType: "authorization_code", clientId: "c", installId: "i", code: "x"))
+            XCTFail("a token answer past the bound is refused")
+        } catch let error as HeyError {
+            XCTAssertEqual(error.responseTooLarge, true)
+            XCTAssertEqual(error.message, "response body exceeds \(HeyError.maxErrorBodyBytes) bytes")
+        }
+        do {
+            _ = try await client.boxes.list()
+            XCTFail("a 500 is an error")
+        } catch let error as HeyError {
+            XCTAssertEqual(error.httpStatus, 500)
+            XCTAssertEqual(error.body?.count, HeyError.maxErrorBodyBytes)
+        }
+    }
 }
