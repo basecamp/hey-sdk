@@ -44,56 +44,35 @@ final class AttachmentsTests: XCTestCase {
         XCTAssertEqual(transcript.requests[1], "PUT https://storage.example.com", "a URL that signs itself is heard as its origin alone")
     }
 
-    func testAStorageHopOnHEYsOwnOriginStaysUnscopedAndUnsigned() async throws {
-        // Storage can live on HEY's origin, and a 307 there is still the storage service's: the
-        // URL it names authenticates itself, so neither hop gets the account scope or HEY's
-        // credentials, and the bytes go again as they went the first time.
-        let hey = mockHey(
-            ok(identityJSON),
-            ok(directUpload("https://app.hey.com/storage/blobs/abc?signature=secret")),
-            status(307, nil, [("Location", "/storage/blobs/abc-moved?signature=secret2")]),
-            ok(""))
-        let client = try await hey.client().forAccount(42)
-        _ = try await client.attachments.upload(filename: "report.pdf", contentType: "application/pdf", content: Data("hello".utf8))
-        XCTAssertEqual(hey.requests.count, 4)
-        XCTAssertEqual(hey.requests[1].query("filtered_account_id"), "42", "the reservation is HEY's, and scoped")
-        for index in 2...3 {
-            let put = hey.requests[index]
-            XCTAssertEqual(put.method, "PUT", "hop \(index)")
-            XCTAssertEqual(put.body, "hello", "hop \(index) keeps the bytes")
-            XCTAssertNil(put.query("filtered_account_id"), "hop \(index) carries no account scope")
-            XCTAssertNil(put.header("Authorization"), "hop \(index) carries no HEY credentials")
-        }
-        XCTAssertEqual(hey.requests[3].path, "/storage/blobs/abc-moved")
-        XCTAssertEqual(hey.requests[3].query("signature"), "secret2", "the hop goes exactly where storage said")
-        XCTAssertEqual(hey.requests[3].header("Content-Type"), "application/pdf", "with the headers storage named")
-        XCTAssertEqual(hey.requests[3].header("Content-MD5"), "XUFAKrxLKna5cZ2REBfFkg==", "the checksum included, since the bytes go again")
-        XCTAssertEqual(hey.requests[3].header("Content-Disposition"), #"inline; filename="report.pdf""#, "and the disposition HEY named")
-    }
-
-    func testAStorageHopThatDropsTheBytesDropsWhatDescribedThem() async throws {
-        // A 303 says fetch the answer: the PUT becomes a bodyless GET, and the type, length and
-        // checksum that described the bytes go with them, or the destination would be asked to
-        // check a checksum against nothing. The hop is still unsigned and unscoped.
-        let hey = mockHey(
-            ok(identityJSON),
-            ok(directUpload("https://app.hey.com/storage/blobs/abc?signature=secret")),
-            status(303, nil, [("Location", "/storage/blobs/abc/status?signature=secret3")]),
-            ok(""))
-        _ = try await hey.client().forAccount(42).attachments.upload(filename: "report.pdf", contentType: "application/pdf", content: Data("hello".utf8))
-        XCTAssertEqual(hey.requests.count, 4)
-        let put = hey.requests[2]
-        XCTAssertEqual(put.method, "PUT")
-        XCTAssertEqual(put.header("Content-MD5"), "XUFAKrxLKna5cZ2REBfFkg==")
-        let fetched = hey.requests[3]
-        XCTAssertEqual(fetched.method, "GET")
-        XCTAssertEqual(fetched.body, "")
-        XCTAssertEqual(fetched.path, "/storage/blobs/abc/status")
-        XCTAssertEqual(fetched.query("signature"), "secret3", "exactly the URL storage signed")
-        XCTAssertNil(fetched.query("filtered_account_id"))
-        XCTAssertNil(fetched.header("Authorization"))
-        for name in ["Content-Type", "Content-Length", "Content-MD5", "Content-Disposition"] {
-            XCTAssertNil(fetched.header(name), "\(name) described bytes the hop no longer carries")
+    /// The PUT to storage follows no redirect, on HEY's origin or storage's, whatever the 3xx: the
+    /// signed URL HEY named is the one destination for the bytes. The 3xx is an API error carrying
+    /// its status, and the bytes go once.
+    func testAStorageRedirectIsAnErrorAndTheBytesGoOnce() async throws {
+        for code in [301, 302, 303, 307, 308] {
+            for (target, location) in [
+                ("https://app.hey.com/storage/blobs/abc?signature=secret", "/storage/blobs/abc-moved?signature=secret2"),
+                ("https://storage.example.com/blobs/abc", "https://storage.example.com/blobs/abc-moved"),
+                ("https://storage.example.com/blobs/abc", "https://elsewhere.example.com/blobs/abc"),
+            ] {
+                let hey = mockHey(
+                    ok(identityJSON),
+                    ok(directUpload(target)),
+                    status(code, nil, [("Location", location)]),
+                    ok(""))
+                let client = try await hey.client().forAccount(42)
+                let error = await assertThrows(
+                    HeyError.codeAPI,
+                    try await client.attachments.upload(filename: "report.pdf", contentType: "application/pdf", content: Data("hello".utf8)))
+                XCTAssertEqual(error?.httpStatus, code, "\(code) to \(location)")
+                XCTAssertEqual(error?.isRetryable, false)
+                XCTAssertEqual(hey.requests.count, 3, "\(code) to \(location): the bytes go once, and nowhere else")
+                let put = hey.requests[2]
+                XCTAssertEqual(put.method, "PUT")
+                XCTAssertEqual(put.body, "hello")
+                XCTAssertNil(put.query("filtered_account_id"), "the put carries no account scope")
+                XCTAssertNil(put.header("Authorization"), "nor HEY's credentials")
+                XCTAssertFalse(error?.message.contains("secret") ?? true, error?.message ?? "")
+            }
         }
     }
 
@@ -121,12 +100,14 @@ final class AttachmentsTests: XCTestCase {
             ok(directUpload("https://storage.example.com/blobs/abc")),
             status(307, nil, [("Location", "https://storage.example.com/blobs/abc-moved")]),
             ok(""))
-        _ = try await redirecting.client(auth: BearerAuth(tokenProvider: credentials)).attachments.upload(
-            filename: "a.txt", contentType: "text/plain", content: Data("x".utf8))
-        XCTAssertEqual(redirecting.requests.count, 3)
-        XCTAssertEqual(redirecting.requests[2].path, "/blobs/abc-moved")
-        XCTAssertNil(redirecting.requests[2].header("Authorization"), "a hop on storage's own origin is not signed: the put never was")
-        XCTAssertEqual(redirecting.requests[2].body, "x", "a 307 keeps the bytes")
+        let redirected = await assertThrows(
+            HeyError.codeAPI,
+            try await redirecting.client(auth: BearerAuth(tokenProvider: credentials)).attachments.upload(
+                filename: "a.txt", contentType: "text/plain", content: Data("x".utf8)))
+        XCTAssertEqual(redirected?.httpStatus, 307)
+        XCTAssertEqual(redirecting.requests.count, 2, "a storage redirect is not followed")
+        XCTAssertNil(redirecting.requests[1].header("Authorization"), "and the put was never signed")
+        XCTAssertEqual(credentials.refreshes, 0)
     }
 
     func testAnAttachmentWithNoContentTypeIsAStreamOfBytesAndOneWithoutAFilenameIsRefused() async throws {

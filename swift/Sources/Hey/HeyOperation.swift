@@ -190,8 +190,9 @@ public struct HeyOperation: Sendable, CustomStringConvertible {
     /// its answer (basecamp-sdk SPEC §13 "Redirect Handling"). HEY redirects a shared topic's
     /// trash to a confirmation page, whose page would read as the write's answer though nothing was
     /// written, and a 307 or 308 would send the write again wherever it points. The attachment
-    /// upload's PUT to storage keeps the hop policy: it is not a write to HEY.
-    var followsHops: Bool { followsRedirects && (method == .get || storageHop) }
+    /// upload's PUT to storage is no exception: the signed URL HEY named is the one destination
+    /// the bytes go to, and a 3xx from it is an error, the bytes not sent again.
+    var followsHops: Bool { followsRedirects && method == .get }
 
     /// What an error or a log calls the operation.
     var label: String { info.service == "Raw" ? method.rawValue : info.operation }

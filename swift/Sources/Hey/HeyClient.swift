@@ -791,7 +791,7 @@ public final class HeyClient: Sendable {
 
     /// Sends one request and follows the redirects it is answered with, up to ten hops, unless the
     /// operation is one that takes the redirect for its answer or follows none: a write follows
-    /// none (``HeyOperation/followsHops``), but for the upload's PUT to storage. Credentials stay on
+    /// none (``HeyOperation/followsHops``), the upload's PUT to storage included. Credentials stay on
     /// the origin they were meant for: once the chain has left it, every hop goes out with the
     /// `User-Agent`, the `Accept` and, when it carries the body, the `Content-Type`, and nothing
     /// else — no header the auth strategy set, whatever it called them, and none the caller added.
@@ -936,7 +936,7 @@ public final class HeyClient: Sendable {
         default: keepBody = true
         }
         var request = HTTPRequest(method: keepBody ? outgoing.method : "GET", url: to)
-        // A storage hop's redirect is still the storage service's transfer.
+        // A download's hop to storage is still bounded as the storage service's transfer.
         request.storageHop = outgoing.storageHop
         request.bodySink = outgoing.bodySink
         for (name, value) in outgoing.headers {
