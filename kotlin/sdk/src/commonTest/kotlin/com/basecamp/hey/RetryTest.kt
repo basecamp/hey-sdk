@@ -211,7 +211,7 @@ class RetryTest {
 
     @Test
     fun aRetryAfterPastTheCeilingOnA429IsNotWaitedOutOrResent() = runTest {
-        for (value in listOf("61", "86400", "Fri, 31 Dec 9998 23:59:59 GMT")) {
+        for (value in listOf("61", "86400", "Thu, 31 Dec 9998 23:59:59 GMT")) {
             val resends = Resends()
             val hey = mockHey(status(429, headers = mapOf("Retry-After" to value)), ok("""{"id":1,"kind":"imbox","name":"Imbox"}"""))
             val started = testScheduler.currentTime
