@@ -2,10 +2,13 @@ package hey
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestStaticTokenProvider(t *testing.T) {
@@ -325,5 +328,46 @@ func TestAuthManager_Logout(t *testing.T) {
 
 	if mgr.IsAuthenticated() {
 		t.Fatal("expected not authenticated after logout")
+	}
+}
+
+// deadlineRecorder answers every request with a 500, keeping the deadline it was sent under.
+type deadlineRecorder struct {
+	deadline time.Time
+	bounded  bool
+}
+
+func (d *deadlineRecorder) RoundTrip(req *http.Request) (*http.Response, error) {
+	d.deadline, d.bounded = req.Context().Deadline()
+	return &http.Response{StatusCode: http.StatusInternalServerError, Body: io.NopCloser(strings.NewReader("")), Request: req}, nil
+}
+
+// The refresh runs under the manager's lock, so a client with no timeout of its own is
+// bounded at DefaultTimeout for it, and the caller's client is left as it was.
+func TestAuthManager_RefreshIsBoundedOnAClientWithNoTimeout(t *testing.T) {
+	t.Setenv("HEY_NO_KEYRING", "1")
+	store := &CredentialStore{useKeyring: false, fallbackDir: t.TempDir()}
+	origin := NormalizeBaseURL("https://app.hey.com")
+	if err := store.Save(origin, &Credentials{
+		AccessToken: "old-token", RefreshToken: "old-refresh", ExpiresAt: 1,
+		TokenEndpoint: "http://127.0.0.1/oauth/tokens", InstallID: "install-1",
+	}); err != nil {
+		t.Fatalf("Save failed: %v", err)
+	}
+	recorder := &deadlineRecorder{}
+	client := &http.Client{Transport: recorder}
+	mgr := NewAuthManagerWithStore(DefaultConfig(), client, store)
+
+	started := time.Now()
+	_ = mgr.Refresh(context.Background())
+
+	if !recorder.bounded {
+		t.Fatal("the refresh was sent with no deadline")
+	}
+	if left := recorder.deadline.Sub(started); left > DefaultTimeout+time.Second || left < DefaultTimeout-5*time.Second {
+		t.Errorf("the refresh was bounded at %v, want about %v", left, DefaultTimeout)
+	}
+	if client.Timeout != 0 {
+		t.Errorf("the caller's client was changed: Timeout %v", client.Timeout)
 	}
 }
