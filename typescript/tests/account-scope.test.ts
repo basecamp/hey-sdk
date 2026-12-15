@@ -115,7 +115,12 @@ it("uploads exact bytes/headers to signed URLs without HEY credentials, scope or
   const origin = `http://127.0.0.1:${(storage.address() as { port: number }).port}`;
   try {
     const m = server();
-    const c = await new HeyClient({ token: "a", fetch: m.fetch }).forAccount(42);
+    // Plain-http storage is taken only by a client that talks to HEY over plain http.
+    const c = await new HeyClient({
+      token: "a",
+      fetch: m.fetch,
+      baseUrl: "http://localhost",
+    }).forAccount(42);
     const sentToHey = m.requests.length;
     const target = (path: string) => ({
       direct_upload: {
@@ -160,7 +165,7 @@ it("does not start a direct upload for an already-aborted request", async () => 
   await new Promise<void>((resolve) => storage.listen(0, "127.0.0.1", resolve));
   try {
     await expect(
-      new HeyClient({ token: "a", fetch }).uploadBytes(
+      new HeyClient({ token: "a", fetch, baseUrl: "http://localhost" }).uploadBytes(
         {
           direct_upload: {
             url: `http://127.0.0.1:${(storage.address() as { port: number }).port}/upload`,

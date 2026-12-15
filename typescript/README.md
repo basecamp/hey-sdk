@@ -200,7 +200,8 @@ Call generated `createDirectUpload` with the filename, byte size, base64 MD5 che
 (Active Storage's integrity requirement), and content type. Then call
 `uploadBytes(result.data!, bytes)` with the returned target. Signed upload URLs receive
 only returned headers (Authorization/Cookie removed) and the exact bytes, never the
-HEY token or account filter. Redirects and insecure targets are refused. The PUT is sent
+HEY token or account filter. Redirects and insecure targets are refused; a plain-http
+(localhost) target is taken only when `baseUrl` is itself plain http. The PUT is sent
 once, and the bytes are copied when `uploadBytes` is called. It is never bounded as a
 whole, so `timeoutMs` does not cut a large file on a slow link. With no proxy in play it
 goes on the SDK's own node:http(s) transport, not the client's `fetch`, bounded wherever

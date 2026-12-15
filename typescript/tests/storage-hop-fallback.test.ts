@@ -36,7 +36,7 @@ it("takes the SDK's own transport when no proxy is in play", async () => {
   try {
     const { port } = storage.address() as AddressInfo;
     const fetch = vi.fn(async () => new Response(null, { status: 204 }));
-    await new HeyClient({ token: "x", fetch }).uploadBytes(
+    await new HeyClient({ token: "x", fetch, baseUrl: "http://localhost" }).uploadBytes(
       {
         ...upload,
         direct_upload: {

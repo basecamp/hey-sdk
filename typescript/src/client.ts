@@ -903,6 +903,13 @@ export class HeyClient extends GeneratedOperations {
     if (!target?.url)
       throw new HeyError("usage", "Missing direct upload target");
     const url = secureURL(target.url);
+    // Plain http is the local development server's, so it is taken for storage only when the
+    // client itself talks to HEY over plain http; under an https baseUrl it is refused.
+    if (url.protocol === "http:" && this.http.base.protocol !== "http:")
+      throw new HeyError(
+        "usage",
+        "The direct upload's URL must use HTTPS when baseUrl does",
+      );
     let headers: Headers;
     try {
       headers = new Headers(target.headers);

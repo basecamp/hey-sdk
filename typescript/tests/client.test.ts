@@ -1767,7 +1767,7 @@ it("normalizes storage connection and answer failures without leaking details, o
   try {
     for (const port of [refusedPort, cutOffPort]) {
       const fetch = vi.fn();
-      const error = await new HeyClient({ token: "x", fetch })
+      const error = await new HeyClient({ token: "x", fetch, baseUrl: "http://localhost" })
         .uploadBytes(
           {
             signed_id: "signed",

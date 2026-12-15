@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createServer as createHttpServer,
   type IncomingMessage,
@@ -11,6 +11,8 @@ import { storageBounds } from "../src/storage-hop.js";
 // builds: only the stall bound is shortened, through storageBounds.stallMs.
 
 const SECRET = "STORAGESIGNATURE";
+// Plain-http storage is taken only by a client that talks to HEY over plain http.
+const LOOPBACK = "http://localhost";
 const defaultStall = storageBounds.stallMs;
 const servers: Server[] = [];
 afterEach(() => {
@@ -100,7 +102,7 @@ describe("upload to storage", () => {
     const storage = await blackHole((socket) => socket.resume());
     const start = performance.now();
     const error = await failure(
-      new HeyClient({ token: "x" }).uploadBytes(
+      new HeyClient({ token: "x", baseUrl: LOOPBACK }).uploadBytes(
         target(storage.url()),
         new Uint8Array([1, 2, 3]),
       ),
@@ -118,7 +120,7 @@ describe("upload to storage", () => {
     const storage = await blackHole((socket) => socket.pause());
     const start = performance.now();
     const error = await failure(
-      new HeyClient({ token: "x" }).uploadBytes(
+      new HeyClient({ token: "x", baseUrl: LOOPBACK }).uploadBytes(
         target(storage.url()),
         new Uint8Array(64 << 20),
       ),
@@ -167,7 +169,7 @@ describe("upload to storage", () => {
     );
     const { port } = storage.address() as { port: number };
     const start = performance.now();
-    await new HeyClient({ token: "x", timeoutMs: stall / 2 }).uploadBytes(
+    await new HeyClient({ token: "x", baseUrl: LOOPBACK, timeoutMs: stall / 2 }).uploadBytes(
       target(`http://127.0.0.1:${port}/bucket/key?X-Amz-Signature=${SECRET}`),
       new Uint8Array(bursts * burst),
     );
@@ -185,7 +187,7 @@ describe("upload to storage", () => {
         socket.write("HTTP/1.1 201 Created\r\nContent-Length: 10\r\n\r\nab"),
       ),
     );
-    await new HeyClient({ token: "x" }).uploadBytes(
+    await new HeyClient({ token: "x", baseUrl: LOOPBACK }).uploadBytes(
       target(storage.url()),
       new Uint8Array([1]),
     );
@@ -202,7 +204,7 @@ describe("upload to storage", () => {
       ),
     );
     const error = await failure(
-      new HeyClient({ token: "x" }).uploadBytes(
+      new HeyClient({ token: "x", baseUrl: LOOPBACK }).uploadBytes(
         target(storage.url()),
         new Uint8Array([1]),
       ),
@@ -215,6 +217,28 @@ describe("upload to storage", () => {
     expect(storage.accepted()).toBe(1);
   });
 
+  it.each([undefined, "https://app.hey.com"])(
+    "refuses plain-http storage under an https baseUrl (%s), connecting nowhere",
+    async (baseUrl) => {
+      const storage = await blackHole(
+        readsRequest((socket) =>
+          socket.end("HTTP/1.1 204 No Content\r\n\r\n"),
+        ),
+      );
+      const fetch = vi.fn();
+      const error = await failure(
+        new HeyClient({ token: "x", baseUrl, fetch }).uploadBytes(
+          target(storage.url()),
+          new Uint8Array([1]),
+        ),
+      );
+      expect(error.code).toBe("usage");
+      expect(error.message).not.toContain(SECRET);
+      expect(storage.accepted()).toBe(0);
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
   it("carries no location on storage's redirect: where storage points is not HEY's", async () => {
     const storage = await blackHole(
       readsRequest((socket) =>
@@ -224,7 +248,7 @@ describe("upload to storage", () => {
       ),
     );
     const error = await failure(
-      new HeyClient({ token: "x" }).uploadBytes(
+      new HeyClient({ token: "x", baseUrl: LOOPBACK }).uploadBytes(
         target(storage.url()),
         new Uint8Array([1]),
       ),
@@ -240,7 +264,7 @@ describe("upload to storage", () => {
   ])("refuses a header storage cannot be sent, without quoting it: %o", async (headers) => {
     const storage = await blackHole((socket) => socket.resume());
     const error = await failure(
-      new HeyClient({ token: "x" }).uploadBytes(
+      new HeyClient({ token: "x", baseUrl: LOOPBACK }).uploadBytes(
         {
           ...target(storage.url()),
           direct_upload: { url: storage.url(), headers },
@@ -288,7 +312,7 @@ describe("upload to storage", () => {
   it("is cancelled by the caller's signal as an AbortError, not a timeout", async () => {
     const storage = await blackHole((socket) => socket.resume());
     const controller = new AbortController();
-    const upload = new HeyClient({ token: "x" }).uploadBytes(
+    const upload = new HeyClient({ token: "x", baseUrl: LOOPBACK }).uploadBytes(
       target(storage.url()),
       new Uint8Array([1]),
       { signal: controller.signal },
@@ -318,7 +342,7 @@ describe("upload body", () => {
     );
     const { port } = storage.address() as { port: number };
     const bytes = new Uint8Array(4 << 20).fill(0xaa);
-    const upload = new HeyClient({ token: "x" }).uploadBytes(
+    const upload = new HeyClient({ token: "x", baseUrl: LOOPBACK }).uploadBytes(
       target(`http://127.0.0.1:${port}/bucket/key?X-Amz-Signature=${SECRET}`),
       bytes,
     );
