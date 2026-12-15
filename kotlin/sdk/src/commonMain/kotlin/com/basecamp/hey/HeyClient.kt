@@ -14,6 +14,7 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.timeout
+import io.ktor.client.utils.EmptyContent
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareRequest
@@ -557,8 +558,10 @@ class HeyClient internal constructor(
      *
      * The client's timeout ends the download only once the transport has given nothing for that
      * long, never because a large file on a slow connection runs long; the engines' own socket
-     * timeouts still stand where they have them. A redirect is followed as any read's is, to
-     * the storage service's own host too, and the credentials stay on HEY's. A refusal is
+     * timeouts still stand where they have them. A redirect on HEY is followed as any read's
+     * is, to the storage service's own host too, and the credentials stay on HEY's; a redirect
+     * the storage service answers with is not followed, and is an [HeyException.Api] error
+     * carrying its status, since the host HEY named is the only one the file comes from. A refusal is
      * the error its status maps to, its body read as any other refusal's and never written to
      * [to]. A file that cannot be written fails as [HeyException.Usage].
      */
@@ -1125,10 +1128,12 @@ class HeyClient internal constructor(
     /**
      * Sends one request and follows the redirects it is answered with, up to [MAX_REDIRECTS]
      * hops, unless the operation is one that takes the redirect for its answer. Credentials
-     * stay on the origin they were meant for: a hop to another origin goes out without the
-     * headers the auth strategy set, whatever it called them, and without the usual suspects.
-     * A hop that stays on HEY keeps the client's account scope, unless the request went out
-     * unsigned: that URL is the storage service's, wherever it lives, and its hops go as named.
+     * stay on the origin they were meant for: once the chain leaves the origin it started on,
+     * every hop goes out with only the headers [crossesOrigins] allows, whatever the auth
+     * strategy or the caller called theirs. A hop that stays on HEY keeps the client's account
+     * scope, unless the request went out unsigned: that URL is the storage service's, wherever
+     * it lives, and its hops go as named. A `Location` naming a username or a password is not
+     * followed, and neither is a download's redirect once it has left HEY for storage.
      *
      * Each response is read through Ktor's streaming form, so the body is bounded while it
      * is still arriving rather than after the transport has held all of it.
@@ -1140,6 +1145,9 @@ class HeyClient internal constructor(
         var signedUnder = prepared.signedUnder
         var hops = 0
         var authenticated = !operation.unsigned
+        // Whether a hop has left the origin the request started on: from then on, every hop
+        // carries only the allowlisted headers, even one that comes back.
+        var left = false
         while (true) {
             // The storage hop goes under a watchdog of its own, each hop of it afresh, rather
             // than the client's timeout; every other request goes as built.
@@ -1163,11 +1171,19 @@ class HeyClient internal constructor(
                     // a 307 or 308 would resend the body in the clear. The 3xx is the answer, an
                     // error carrying its status, as for a route that follows no redirect.
                     val target = if (operation.captureRedirects) null else redirectTarget(url, response)
-                    val downgrade = target != null && isDowngrade(url, target)
-                    val next = target.takeUnless { downgrade }
+                    // Nor is one to a Location naming a username or a password, on any origin:
+                    // the hop would send them as Basic credentials. The error names no Location.
+                    // And a download's hop to storage is the host HEY named, not one that host
+                    // names in turn: once off HEY's origin, a download's redirect is its answer.
+                    val refused = target != null && (
+                        isDowngrade(url, target) ||
+                            carriesUserinfo(target, response.headers[HttpHeaders.Location].orEmpty()) ||
+                            (operation.download != null && !isSameOrigin(url, shared.baseUrl))
+                        )
+                    val next = target.takeUnless { refused }
                     // A request whose body is itself a credential takes no hop, since a redirect that
                     // kept the body would hand it to wherever the Location points: the 3xx is its answer.
-                    if (next != null && operation.followsHops) Outcome.Redirect(next, response.status.value) else Outcome.Answer(receive(operation, url, response, hops > 0, authenticated, signedUnder, credentials.headers["authorization"]?.firstOrNull(), refusedHop = downgrade, hop = hop))
+                    if (next != null && operation.followsHops) Outcome.Redirect(next, response.status.value) else Outcome.Answer(receive(operation, url, response, hops > 0, authenticated, signedUnder, credentials.headers["authorization"]?.firstOrNull(), refusedHop = refused, hop = hop))
                 }
             }
             val outcome = hop?.guard(exchange) ?: exchange()
@@ -1183,7 +1199,8 @@ class HeyClient internal constructor(
                     requireSecureEndpoint(next)
                     val sameOrigin = isSameOrigin(url, next)
                     if (!sameOrigin) authenticated = false
-                    request = redirected(request, outcome.status, url, next, credentials.names)
+                    if (!isSameOrigin(start, next)) left = true
+                    request = redirected(request, outcome.status, next, credentials.names, left, download = operation.download != null)
                     // The signature was for the URL and method the hop left behind; on the
                     // origin it is made again for the ones it goes to, and off it never is. The
                     // count moves with it: a 401 on the hop is about the credentials it carried.
@@ -1277,9 +1294,10 @@ class HeyClient internal constructor(
     /**
      * The request for the hop: the outgoing one's headers less the validator, less the
      * strategy's own headers (they are put back by a fresh signing when the hop stays on the
-     * origin), and less anything credential-like when it does not.
+     * origin), and, once the chain has [left] its origin, less everything [crossesOrigins] does
+     * not allow.
      */
-    private fun redirected(outgoing: HttpRequestBuilder, status: Int, from: Url, to: Url, credentialHeaders: Set<String>): HttpRequestBuilder {
+    private fun redirected(outgoing: HttpRequestBuilder, status: Int, to: Url, credentialHeaders: Set<String>, left: Boolean, download: Boolean): HttpRequestBuilder {
         val request = HttpRequestBuilder()
         // A 303 says fetch the answer, whatever the method; a 301 or 302 is only allowed to
         // turn a POST into a GET, and leaves a PUT, PATCH or DELETE as it was, since a GET in
@@ -1292,12 +1310,12 @@ class HeyClient internal constructor(
         }
         request.method = if (keepBody) outgoing.method else HttpMethod.Get
         request.url(to)
-        val sameOrigin = isSameOrigin(from, to)
+        val withBody = keepBody && outgoing.body !is EmptyContent
         outgoing.headers.entries().forEach { (name, values) ->
             // The validator was the resource asked for's; the one pointed to has its own.
             if (name.equals(HttpHeaders.IfNoneMatch, true)) return@forEach
             if (name.lowercase() in credentialHeaders) return@forEach
-            if (!sameOrigin && isSensitiveHeader(name)) return@forEach
+            if (left && !crossesOrigins(name, withBody, download)) return@forEach
             // A hop that drops the body drops everything that described it — the type, the
             // length, the checksum storage wanted — since a GET with a Content-MD5 and nothing
             // to check it against is a request the destination may well refuse.

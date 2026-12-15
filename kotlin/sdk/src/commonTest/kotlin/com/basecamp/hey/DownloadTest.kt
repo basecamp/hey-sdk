@@ -221,6 +221,45 @@ class DownloadTest {
         assertContentEquals(bytes, read(to))
     }
 
+    // The storage service HEY's redirect named is the one place the file comes from: a redirect
+    // it answers with in turn is not followed, and is the error its status maps to, naming
+    // nothing of where it pointed. The redirect on HEY's own origin still is.
+    @Test
+    fun aRedirectFromStorageIsNotFollowed() = runTest {
+        for (code in listOf(301, 302, 303, 307, 308)) {
+            val hey = mockHey(
+                status(code = 302, headers = mapOf("Location" to "https://storage.example.com/blobs/1?signature=s")),
+                status(code, headers = mapOf("Location" to "https://elsewhere.example.com/blobs/1?signature=S1GNED")),
+                ok("the file"),
+            )
+            val to = target()
+
+            val error = assertFailsWith<HeyException.Api>("$code") {
+                hey.client().attachments.download("/rails/active_storage/blobs/redirect/abc--def/video.mov", to)
+            }
+
+            assertEquals(code, error.httpStatus)
+            assertEquals(listOf("app.hey.com", "storage.example.com"), hey.requests.map { it.url.host }, "$code: elsewhere is never asked")
+            assertFalse("S1GNED" in "${error.message} ${error.hint}")
+            assertEquals(emptyList(), names(), "$code: nothing is written")
+        }
+    }
+
+    @Test
+    fun aRedirectOnHeyBeforeStorageIsStillFollowed() = runTest {
+        val hey = mockHey(
+            status(302, headers = mapOf("Location" to "/rails/active_storage/blobs/redirect/abc--def/moved.mov")),
+            status(302, headers = mapOf("Location" to "https://storage.example.com/blobs/1?signature=s")),
+            ok("the file"),
+        )
+        val to = target()
+
+        hey.client().attachments.download("/rails/active_storage/blobs/redirect/abc--def/video.mov", to)
+
+        assertEquals(listOf("app.hey.com", "app.hey.com", "storage.example.com"), hey.requests.map { it.url.host })
+        assertContentEquals("the file".encodeToByteArray(), read(to))
+    }
+
     @Test
     fun aSlowDownloadRedirectedToStorageStillOutlivesTheTimeoutWithoutTheToken() = runTest {
         val bytes = Random.nextBytes(16 shl 20)
