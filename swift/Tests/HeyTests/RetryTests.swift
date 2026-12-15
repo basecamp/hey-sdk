@@ -220,7 +220,7 @@ final class RetryTests: XCTestCase {
     }
 
     func testAFarFutureRetryAfterDateIsTheErrorAtOnce() async throws {
-        let hey = mockHey(status(429, nil, [("Retry-After", "Fri, 31 Dec 9998 23:59:59 GMT")]), ok("[]"))
+        let hey = mockHey(status(429, nil, [("Retry-After", "Thu, 31 Dec 9998 23:59:59 GMT")]), ok("[]"))
         let error = await assertThrows(HeyError.codeRateLimit, try await hey.client().boxes.list())
         guard case let .rateLimit(_, retryAfter, _) = error else { return XCTFail("\(String(describing: error))") }
         XCTAssertGreaterThan(retryAfter ?? 0, 60)
