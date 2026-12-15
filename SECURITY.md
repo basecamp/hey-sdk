@@ -132,8 +132,8 @@ Go's `hey.Client` follows onward hops under the rules above.
 
 An error from a transport failure names the origin it was talking to, not the URL: a signed
 storage URL's query, or a path, does not reach the error's text (Go's `hey.Client`, Rust).
-`hey.Client`'s walk of an error tree, for redaction and for the debug log's code, visits at most 256 errors, so a
-caller's error that leads back to itself cannot hang or overflow it (ported from
-fizzy-sdk#313). Go's generated client's debug log names the operation, the attempt, the
+Each walk `hey.Client` makes of a transport's error, to redact it, to classify it and to find
+the debug log's code, visits at most 256 errors, so one that leads back to itself cannot hang
+or overflow it (ported from fizzy-sdk#313). Go's generated client's debug log names the operation, the attempt, the
 request's origin and the error's type and kind, never the error's text (ported from
 basecamp-sdk#1272).
