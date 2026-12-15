@@ -63,7 +63,8 @@ the client's own credentials — no `Authorization`, no DPoP proof, and the prov
 not asked — take a 401 as the answer rather than a reason to refresh, and take a redirect as a
 failure carrying its status rather than following it, since the code, verifier or token rides in
 the body. The model marks them so (`Route.unsigned`, `Route.noRedirect`), and any route it marks
-is sent the same way.
+is sent the same way. Each exchange is bounded by 30 seconds whatever the client's `timeout`
+(a shorter one still wins), and its answer is read to a mebibyte at most.
 
 An app that holds no token yet builds its client with `NoCredentials`, which sends those
 operations and refuses any other with `auth_required` before anything goes out. A client with
