@@ -1210,7 +1210,9 @@ func (c *Client) doRequestURLWithBudget(ctx context.Context, method, url string,
 
 		var delay time.Duration
 		if re, ok := err.(*retryableError); ok {
-			if !budget.resends(http.StatusTooManyRequests) {
+			// A Retry-After past RetryAfterCeiling is not waited out: the 429 goes back
+			// as its error, unresent, with no OnRetry.
+			if !budget.resends(http.StatusTooManyRequests) || re.retryAfter > RetryAfterCeiling {
 				return nil, re.err
 			}
 			lastErr = re.err
@@ -1254,12 +1256,52 @@ func (c *Client) doRequestURLWithBudget(ctx context.Context, method, url string,
 	return nil, fmt.Errorf("request failed after %d retries: %w", budget.attempts-1, lastErr)
 }
 
-func errorCodeForLog(err error) string {
-	var sdkErr *Error
-	if errors.As(err, &sdkErr) {
-		return sdkErr.Code
+// errorCodeForLog is the code of the first *Error in err's tree, for the debug log, or
+// CodeAPI when there is none or its code is not one of the SDK's own. It walks the tree
+// itself, breadth first, visiting at most errorWalkBudget errors, rather than calling
+// errors.As: an error can lead back to itself through Unwrap, which errors.As follows
+// forever, and a caller's As or Unwrap method can panic. Neither stops the log line —
+// past the budget, or at a panic, the walk ends with what it found.
+func errorCodeForLog(err error) (code string) {
+	code = CodeAPI
+	defer func() { _ = recover() }()
+	queue := []error{err}
+	for seen := 0; len(queue) > 0 && seen < errorWalkBudget; seen++ {
+		e := queue[0]
+		queue = queue[1:]
+		if sdkErr, ok := e.(*Error); ok && sdkErr != nil { //nolint:errorlint // one node of a bounded walk
+			if isErrorCode(sdkErr.Code) {
+				code = sdkErr.Code
+			}
+			return code
+		}
+		switch u := e.(type) { //nolint:errorlint // one node of a bounded walk
+		case interface{ Unwrap() error }:
+			if cause := u.Unwrap(); cause != nil {
+				queue = append(queue, cause)
+			}
+		case interface{ Unwrap() []error }:
+			members := u.Unwrap()
+			queue = append(queue, members[:min(len(members), errorWalkBudget)]...)
+		}
 	}
-	return CodeAPI
+	return code
+}
+
+// errorWalkBudget is how many errors a walk of an error tree visits: far more than any
+// tree net/http builds, or a caller's own wrapping and joining, so only a cycle or a tree
+// as unbounded reaches it, and few enough that a cycle ends at once however it branches.
+const errorWalkBudget = 256
+
+// isErrorCode reports whether code is one of the SDK's own error codes: an *Error's Code
+// is a string anyone can fill, and the debug log prints only what the SDK names.
+func isErrorCode(code string) bool {
+	switch code {
+	case CodeUsage, CodeNotFound, CodeAuth, CodeForbidden, CodeRateLimit, CodeNetwork,
+		CodeAPI, CodeValidation, CodeAmbiguous, CodeConflict, CodeSudoRequired:
+		return true
+	}
+	return false
 }
 
 func (c *Client) singleRequest(ctx context.Context, method, url string, body any, attempt int) (*Response, error) {
@@ -1568,22 +1610,46 @@ func parseNextLink(linkHeader string) string {
 	return ""
 }
 
-// parseRetryAfter parses the Retry-After header value.
+// parseRetryAfter reads a Retry-After header as whole seconds: delta-seconds, digits only
+// (a sign is no value), saturating at maxRetryAfterSeconds rather than failing to parse,
+// or an HTTP-date, rounded up. Anything else, or a time already past, is 0. A value too
+// long to read as an int is still a long wait, which RetryAfterCeiling then refuses to
+// wait out; reading it as no value would retry at once.
 func parseRetryAfter(header string) int {
+	header = strings.TrimSpace(header)
 	if header == "" {
 		return 0
 	}
-	if seconds, err := strconv.Atoi(header); err == nil && seconds > 0 {
-		return seconds
+	if strings.Trim(header, "0123456789") == "" {
+		seconds := 0
+		for _, digit := range header {
+			if seconds > (maxRetryAfterSeconds-9)/10 {
+				return maxRetryAfterSeconds
+			}
+			seconds = seconds*10 + int(digit-'0')
+		}
+		return min(seconds, maxRetryAfterSeconds)
 	}
 	if t, err := http.ParseTime(header); err == nil {
-		seconds := int(time.Until(t).Seconds())
-		if seconds > 0 {
-			return seconds
+		if wait := time.Until(t); wait > 0 {
+			seconds := wait / time.Second
+			if wait%time.Second != 0 {
+				seconds++
+			}
+			return int(min(seconds, maxRetryAfterSeconds))
 		}
 	}
 	return 0
 }
+
+// maxRetryAfterSeconds is where parseRetryAfter saturates: small enough that
+// time.Duration(n) * time.Second stays positive on every target.
+const maxRetryAfterSeconds = math.MaxInt32
+
+// RetryAfterCeiling is the longest Retry-After the client waits out. A 429 or 503 naming
+// a longer one is not slept on and not resent: it comes back at once as the error its
+// status maps to.
+const RetryAfterCeiling = 60 * time.Second
 
 // Config returns a copy of the client configuration.
 func (c *Client) Config() Config {
