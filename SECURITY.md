@@ -63,15 +63,16 @@ a confirmation page), and a 307 or 308 would send the write, and its body, again
 points. A form write still takes its 302 or 303 for its answer, and a convenience that reads
 HEY's redirect (Undo Send, a restore, an RSVP) still reads its `Location`. The attachment
 upload's PUT to the signed storage URL HEY named is a transfer to storage, not a write to HEY.
-Kotlin, Swift and TypeScript follow no redirect from it: a 3xx is an API error carrying its
-status, and the bytes go once. Go keeps its hop policy for it (below).
+Kotlin, Rust, Swift and TypeScript follow no redirect from it: a 3xx is an API error carrying
+its status, and the bytes go once. Go's `hey.Client` keeps its hop policy for it (below).
 `conformance/tests/write-redirects.json` holds every SDK to the rule for writes.
 
 ### Plain HTTP goes only to this machine
 
-Every SDK refuses a base URL, and every hop, that is not `https`, except to `localhost`, a
-`.localhost` name or a loopback address. Go and Rust also take plain HTTP to the one origin
-`AllowPlainHTTP` names (the config field, or `HEY_ALLOW_PLAIN_HTTP`), and to nowhere else. A
+The Kotlin, Rust, Swift and TypeScript clients, and Go's `hey.Client`, refuse a base URL, and
+every hop, that is not `https`, except to `localhost`, a `.localhost` name or a loopback
+address. Go's `hey.Client` and Rust also take plain HTTP to the one origin `AllowPlainHTTP`
+names (the config field, or `HEY_ALLOW_PLAIN_HTTP`), and to nowhere else. A
 redirect from `https` down to plain `http`, on any hop of a chain, is never followed: a 307 or
 308 would resend the body in the clear. TypeScript takes a plain-`http` upload target HEY names
 only when its `baseUrl` is plain `http` itself.
@@ -81,9 +82,9 @@ only when its `baseUrl` is plain `http` itself.
 Once a read's redirect leaves HEY's origin, nothing it sends is signed again, even on a hop that
 returns.
 
-- **Go** drops `Authorization`, every header the auth strategy set, `Referer` and the cookie
-  jar's cookies on the way off the origin, and refuses a `Location` carrying a username or
-  password on any origin.
+- **Go's `hey.Client`** drops `Authorization`, every header the auth strategy set, `Referer`
+  and the cookie jar's cookies on the way off the origin, and refuses a `Location` carrying a
+  username or password on any origin.
 - **Kotlin and Swift** send a hop off the origin only `User-Agent`, `Accept` and, when the hop
   carries a body, `Content-Type` (Kotlin also `Range` and `If-Range` on a download, so a resumed
   one still resumes), and keep to that for the rest of the chain. A `Location`
@@ -96,19 +97,21 @@ returns.
 A blob or attachment download follows HEY's redirect to the storage service it signed. In
 Kotlin, Rust and Swift that hop goes no further: a redirect from the storage service is an API
 error carrying its status, and its `Location` is never asked (ported from basecamp-sdk#809).
-Go follows onward hops under the rules above.
+Go's `hey.Client` follows onward hops under the rules above.
 
 ### What the SDKs read is bounded
 
-- **A failure's body** is read to its first 1 MiB and no further, in every SDK; the status
-  keeps its mapping. An error's message from HEY is cut at 500 bytes (Go, Rust).
+- **A failure's body** is read to its first 1 MiB and no further by the Kotlin, Rust, Swift
+  and TypeScript clients and Go's `hey.Client`; the status keeps its mapping. An error's
+  message from HEY is cut at 500 bytes (Go's `hey.Client`, Rust).
 - **The token endpoint's answer** is read to 1 MiB, on any status (ported from fizzy-sdk#312).
 - **A document** is read to a configured cap, 16 MiB by default.
 
 ### Waits are bounded
 
-- **A request** is bounded at 30 seconds by default (in TypeScript, its retries and their waits
-  included). Storage transfers are bounded by phase instead: connecting, and a stall in the
+- **A request** is bounded at 30 seconds by default in the Kotlin, Rust, Swift and TypeScript
+  clients and Go's `hey.Client`; in TypeScript that bound covers its retries and their waits
+  too. Storage transfers are bounded by phase instead: connecting, and a stall in the
   bytes.
 - **OAuth.** Go's `oauth.Exchanger` and `oauth.Discoverer` bound each request at 30 seconds
   (`WithExchangerTimeout`, `WithDiscovererTimeout`), and `AuthManager`'s refresh bounds a client
@@ -120,13 +123,16 @@ Go follows onward hops under the rules above.
   no retry hook is told. A value too long to hold saturates rather than reading as no wait, and
   an HTTP-date rounds up. This is not a cap on how long to wait; it is when to give the answer
   back to the caller instead (ported from basecamp-sdk#1271). `conformance/tests/retry.json`
-  holds every SDK to it.
+  holds every SDK to it. Two qualifications: in TypeScript the request's own timeout (30 seconds
+  by default) covers the wait, so a `Retry-After` it cannot finish ends in that timeout; and Go's
+  `hey.Client` raw methods (`Get`, `Post` and the rest) resend a 503 on their own backoff, as
+  before, reading no `Retry-After` from it, where its services and every 429 follow the rule.
 
 ### Errors and logs name what failed, not where it went
 
 An error from a transport failure names the origin it was talking to, not the URL: a signed
-storage URL's query, or a path, does not reach the error's text (Go, Rust). Go's walk of an
-error tree, for redaction and for the debug log's code, visits at most 256 errors, so a
+storage URL's query, or a path, does not reach the error's text (Go's `hey.Client`, Rust).
+`hey.Client`'s walk of an error tree, for redaction and for the debug log's code, visits at most 256 errors, so a
 caller's error that leads back to itself cannot hang or overflow it (ported from
 fizzy-sdk#313). Go's generated client's debug log names the operation, the attempt, the
 request's origin and the error's type and kind, never the error's text (ported from
