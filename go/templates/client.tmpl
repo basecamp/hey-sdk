@@ -371,10 +371,14 @@ func (c *{{ $clientTypeName }}) doAttempts(ctx context.Context, buildRequest fun
 		if err != nil {
 			lastErr = err
 			if c.Logger != nil {
+				// The error's text is the transport's own and can quote the request URL,
+				// its query included: the line names its shape and the origin instead.
 				c.Logger.Debug("request failed",
 					"operation", operationId,
 					"attempt", attempt,
-					"error", err,
+					"url", logOrigin(req.URL),
+					"error_type", logErrorType(err),
+					"error_kind", logErrorKind(err),
 				)
 			}
 			// Network errors are retryable while attempts remain
@@ -407,18 +411,21 @@ func (c *{{ $clientTypeName }}) doAttempts(ctx context.Context, buildRequest fun
 			return resp, req, nil
 		}
 
-		// Close body before retry
-		_ = resp.Body.Close()
-
-		// For 429 responses, respect Retry-After header if present
+		// A 429 or 503 naming a Retry-After waits that long instead of the backoff, up to
+		// retryAfterCeiling. A longer one is not waited out: the response is the answer,
+		// unresent, and parsing maps it to its error.
 		retryDelay := delay
-		if resp.StatusCode == http.StatusTooManyRequests {
-			if retryAfter := resp.Header.Get("Retry-After"); retryAfter != "" {
-				if seconds, err := strconv.Atoi(retryAfter); err == nil && seconds > 0 {
-					retryDelay = time.Duration(seconds) * time.Second
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+			if seconds := parseRetryAfter(resp.Header.Get("Retry-After")); seconds > 0 {
+				if time.Duration(seconds)*time.Second > retryAfterCeiling {
+					return resp, req, nil
 				}
+				retryDelay = time.Duration(seconds) * time.Second
 			}
 		}
+
+		// Close body before retry
+		_ = resp.Body.Close()
 
 		if err := c.resend(ctx, Retry{Request: req, Attempt: attempt + 1, Response: resp}, retryDelay); err != nil {
 			return nil, nil, err
@@ -505,6 +512,117 @@ func (c *{{ $clientTypeName }}) resend(ctx context.Context, retry Retry, delay t
 // nextDelay grows the backoff delay for the following resend, up to the configured ceiling.
 func (c *{{ $clientTypeName }}) nextDelay(delay time.Duration) time.Duration {
 	return min(time.Duration(float64(delay)*c.RetryConfig.Multiplier), c.RetryConfig.MaxDelay)
+}
+
+// retryAfterCeiling is the longest Retry-After the client waits out. A longer one comes
+// back at once as the response that named it, with nothing resent.
+const retryAfterCeiling = 60 * time.Second
+
+// maxRetryAfterSeconds is where parseRetryAfter saturates: small enough that
+// time.Duration(n) * time.Second stays positive on every target.
+const maxRetryAfterSeconds = 1<<31 - 1
+
+// parseRetryAfter reads a Retry-After header as whole seconds: delta-seconds, digits only
+// (a sign is no value), saturating at maxRetryAfterSeconds rather than failing to parse,
+// or an HTTP-date, rounded up. Anything else, or a time already past, is 0. A value too
+// long to read as an int is still a long wait, which retryAfterCeiling refuses to wait
+// out; reading it as no value would retry at once.
+func parseRetryAfter(header string) int {
+	header = strings.TrimSpace(header)
+	if header == "" {
+		return 0
+	}
+	if strings.Trim(header, "0123456789") == "" {
+		seconds := 0
+		for _, digit := range header {
+			if seconds > (maxRetryAfterSeconds-9)/10 {
+				return maxRetryAfterSeconds
+			}
+			seconds = seconds*10 + int(digit-'0')
+		}
+		return min(seconds, maxRetryAfterSeconds)
+	}
+	if t, err := http.ParseTime(header); err == nil {
+		if wait := time.Until(t); wait > 0 {
+			seconds := wait / time.Second
+			if wait%time.Second != 0 {
+				seconds++
+			}
+			return int(min(seconds, maxRetryAfterSeconds))
+		}
+	}
+	return 0
+}
+
+// logOrigin is the part of a request URL the debug log prints: its scheme and host. The
+// operation the line names already says which route it was.
+func logOrigin(u *url.URL) string {
+	if u == nil {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
+}
+
+// logErrorType names an error's Go type for the debug log, and a *url.Error's cause's
+// type beneath it, without reading either's text.
+func logErrorType(err error) string {
+	if urlErr, ok := err.(*url.Error); ok && urlErr != nil { //nolint:errorlint // the error net/http returned, not its tree
+		return fmt.Sprintf("url.Error / %T", urlErr.Err)
+	}
+	return fmt.Sprintf("%T", err)
+}
+
+// errorWalkBudget is how many errors logErrorKind visits: far more than any tree net/http
+// builds, so only a cycle reaches it.
+const errorWalkBudget = 256
+
+// logErrorKind classifies an error for the debug log as "canceled" or "timeout", or "".
+// It walks the tree itself, breadth first and bounded, comparing against the context
+// sentinels and asking Timeout only of a leaf: errors.Is follows a self-unwrapping error
+// forever, and (*url.Error).Timeout asks its cause, so a *url.Error that is its own cause
+// recurses past any stack. A caller's method that panics ends the walk with what it found.
+func logErrorKind(err error) (kind string) {
+	var canceled, timeout bool
+	func() {
+		defer func() { _ = recover() }()
+		queue := []error{err}
+		for seen := 0; len(queue) > 0 && seen < errorWalkBudget; seen++ {
+			e := queue[0]
+			queue = queue[1:]
+			if e == nil {
+				continue
+			}
+			switch e { //nolint:errorlint // one node of a bounded walk
+			case context.Canceled:
+				canceled = true
+			case context.DeadlineExceeded:
+				timeout = true
+			}
+			leaf := true
+			switch u := e.(type) { //nolint:errorlint // one node of a bounded walk
+			case interface{ Unwrap() error }:
+				if cause := u.Unwrap(); cause != nil {
+					queue = append(queue, cause)
+					leaf = false
+				}
+			case interface{ Unwrap() []error }:
+				if members := u.Unwrap(); len(members) > 0 {
+					queue = append(queue, members[:min(len(members), errorWalkBudget)]...)
+					leaf = false
+				}
+			}
+			if t, ok := e.(interface{ Timeout() bool }); ok && leaf && t.Timeout() {
+				timeout = true
+			}
+		}
+	}()
+	switch {
+	case canceled:
+		return "canceled"
+	case timeout:
+		return "timeout"
+	}
+	return ""
 }
 
 // The interface specification for the client above.
