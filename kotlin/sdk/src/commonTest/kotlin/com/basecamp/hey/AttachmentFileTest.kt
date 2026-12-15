@@ -6,6 +6,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.buffered
@@ -55,17 +56,29 @@ class AttachmentFileTest {
         assertEquals("XUFAKrxLKna5cZ2REBfFkg==", put.header("Content-MD5"))
     }
 
+    // The storage put follows no redirect, on its own host or another: the signed URL HEY named
+    // is the one place the file goes. The 3xx is an error carrying its status, and the file is
+    // sent once.
     @Test
-    fun aStorageHopThatKeepsTheBodyReadsTheFileAgain() = runTest {
-        val hey = mockHey(
-            ok(directUpload("https://storage.example.com/blobs/abc?signature=secret")),
-            status(307, headers = mapOf("Location" to "https://storage.example.com/blobs/abc-moved?signature=secret2")),
-            ok(""),
-        )
+    fun aStorageRedirectIsAnErrorAndTheFileIsNotSentAgain() = runTest {
+        for (code in listOf(301, 302, 303, 307, 308)) {
+            for (location in listOf("https://storage.example.com/blobs/abc-moved?signature=secret2", "https://elsewhere.example.com/blobs/abc")) {
+                val hey = mockHey(
+                    ok(directUpload("https://storage.example.com/blobs/abc?signature=secret")),
+                    status(code, headers = mapOf("Location" to location)),
+                    ok(""),
+                )
 
-        hey.client().attachments.upload("report.pdf", "application/pdf", file("hello"))
+                val error = assertFailsWith<HeyException.Api>("$code to $location") {
+                    hey.client().attachments.upload("report.pdf", "application/pdf", file("hello"))
+                }
 
-        assertEquals(listOf("hello", "hello"), hey.requests.drop(1).map { it.body }, "each hop sends the whole file")
+                assertEquals(code, error.httpStatus)
+                assertEquals(false, error.retryable)
+                assertFalse(error.message!!.contains("secret"), "the error names nothing of the Location: ${error.message}")
+                assertEquals(listOf("POST", "PUT"), hey.requests.map { it.method }, "$code to $location: nothing goes where it points")
+            }
+        }
     }
 
     // Changes the file at [path] as the storage put starts, after its length and checksum were

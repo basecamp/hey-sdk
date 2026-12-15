@@ -294,17 +294,21 @@ class UploadProgressTest {
         assertEquals(bytes.size.toLong(), storage.received, "every byte reached the storage service")
     }
 
+    // A storage service sending the put to its region first, as S3 can with a 307, is not
+    // followed: the 307 is the answer, and the file is not sent again to where it points.
     @Test
-    fun aSlowPutRedirectedOnceStillOutlivesTheTimeout() = runTest {
-        val bytes = Random.nextBytes(16 shl 20)
-        val storage = SlowStorage(piece = 256 shl 10, pace = 50.milliseconds, redirect = true)
+    fun aRedirectedPutIsAnErrorAndTheFileIsNotSentAgain() = runTest {
+        val bytes = Random.nextBytes(1 shl 20)
+        val storage = SlowStorage(piece = 256 shl 10, pace = 1.milliseconds, redirect = true)
 
-        val upload = withContext(Dispatchers.Default) {
-            storage.client(timeout = 1.seconds).attachments.upload("video.mov", "video/quicktime", file(bytes))
+        val error = withContext(Dispatchers.Default) {
+            assertFailsWith<HeyException.Api> {
+                storage.client(timeout = 1.seconds).attachments.upload("video.mov", "video/quicktime", file(bytes))
+            }
         }
 
-        assertEquals("signed-1", upload.signedId)
-        assertEquals(bytes.size.toLong(), storage.received)
+        assertEquals(307, error.httpStatus)
+        assertEquals(0L, storage.received, "no second put took the file")
     }
 
     // The body as an engine reads it, all of it, failing as the channel closed if it did.
