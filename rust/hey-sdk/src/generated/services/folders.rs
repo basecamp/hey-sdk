@@ -51,4 +51,17 @@ impl<'a> Folders<'a> {
         operation.query_optional("page", params.page.as_ref());
         self.client.send_page(operation).await
     }
+
+    /// Rename a folder (label). Answers the renamed label; a name that's already another label, or
+    /// one past the length limit, answers 422 with the reason and leaves the label as it was.
+    pub async fn update(
+        &self,
+        folder_id: i64,
+        body: &UpdateFolderRequestContent,
+    ) -> Result<UpdateFolderResponseContent, Error> {
+        let mut operation = self.client.operation(&routes::UPDATE_FOLDER, &[&folder_id]);
+        operation.resource_id(folder_id);
+        operation.json(body)?;
+        self.client.send(operation).await
+    }
 }

@@ -1438,6 +1438,8 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 		return client.GetWorkflowStage(ctx, getInt64Param(tc.PathParams, "workflowId"), getInt64Param(tc.PathParams, "stageId"))
 	case "CreateFolder":
 		return client.CreateFolder(ctx, generated.CreateFolderJSONRequestBody{Folder: generated.FolderParams{Name: getStringParam(tc.RequestBody, "name")}})
+	case "UpdateFolder":
+		return client.UpdateFolder(ctx, getInt64Param(tc.PathParams, "folderId"), generated.UpdateFolderJSONRequestBody{Folder: generated.FolderParams{Name: getStringParam(tc.RequestBody, "name")}})
 	case "CreateCollection":
 		return client.CreateCollection(ctx, generated.CreateCollectionJSONRequestBody{
 			AccountId:  getInt64Param(tc.RequestBody, "account_id"),
@@ -1981,6 +1983,8 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.Collections().Delete(ctx, getInt64Param(tc.PathParams, "collectionId"))
 	case "CreateFolder":
 		return client.Folders().Create(ctx, getStringParam(tc.RequestBody, "name"))
+	case "UpdateFolder":
+		return client.Folders().Update(ctx, getInt64Param(tc.PathParams, "folderId"), getStringParam(tc.RequestBody, "name"))
 	case "CreateCollection":
 		return client.Collections().Create(ctx, hey.CreateCollectionParams{
 			Name: getStringParam(tc.RequestBody, "name"), AccountID: getInt64Param(tc.RequestBody, "account_id"),

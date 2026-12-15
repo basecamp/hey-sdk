@@ -34,4 +34,17 @@ public final class FoldersService: BaseService, @unchecked Sendable {
         operation.queryOptional("page", options?.page)
         return try await client.sendPage(operation)
     }
+
+    /// Rename a folder (label). Answers the renamed label; a name that's already another label, or
+    /// one past the length limit, answers 422 with the reason and leaves the label as it was.
+    ///
+    /// - Parameters:
+    ///   - folderId: The folder ID
+    ///   - body: Request body
+    public func update(folderId: Int, body: UpdateFolderRequestContent) async throws -> UpdateFolderResponseContent {
+        var operation = try client.operation(Routes.updateFolder, [folderId])
+        operation.resourceId(folderId)
+        try operation.json(body)
+        return try await client.send(operation)
+    }
 }

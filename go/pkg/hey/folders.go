@@ -89,3 +89,29 @@ func (s *FoldersService) Create(ctx context.Context, name string) (result *gener
 	})
 	return result, err
 }
+
+// Update renames a folder (label) and returns it. A name that's already another label, or one
+// past the length limit, is a validation error carrying HEY's reason, and the label keeps its
+// old name.
+func (s *FoldersService) Update(ctx context.Context, folderID int64, name string) (result *generated.Folder, err error) {
+	op := OperationInfo{
+		Service: "Folders", Operation: "UpdateFolder",
+		ResourceType: "folder", IsMutation: true, ResourceID: folderID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.UpdateFolderJSONRequestBody{Folder: generated.FolderParams{Name: name}}
+		resp, rerr := s.client.genClient().UpdateFolderWithResponse(ctx, folderID, body)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil || resp.JSON200.Id == 0 {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the label", resp.StatusCode()))
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}

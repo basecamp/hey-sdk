@@ -80,6 +80,7 @@ import com.basecamp.hey.generated.models.TrashPostingsRequestContent
 import com.basecamp.hey.generated.models.UpdateClearanceRequestContent
 import com.basecamp.hey.generated.models.UpdateCollectionRequestContent
 import com.basecamp.hey.generated.models.UpdateContactClearanceRequestContent
+import com.basecamp.hey.generated.models.UpdateFolderRequestContent
 import com.basecamp.hey.generated.models.UpdateJournalEntryRequestContent
 import com.basecamp.hey.generated.models.UpdateMyClearanceRequestContent
 import com.basecamp.hey.generated.models.UpdateSnippetRequestContent
@@ -399,6 +400,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "ListSnippets" -> asJson(client.snippets.list())
         "GetWorkflow" -> asJson(client.workflows.get(path.int64("workflowId")))
         "CreateFolder" -> asJson(client.folders.create(CreateFolderRequestContent(folder = FolderParams(name = body.string("name")))))
+        "UpdateFolder" -> asJson(client.folders.update(path.int64("folderId"), UpdateFolderRequestContent(folder = FolderParams(name = body.string("name")))))
         "CreateCollection" -> asJson(
             client.collections.create(
                 CreateCollectionRequestContent(accountId = body.int64("account_id").takeIf { it != 0L }, collection = CollectionParams(name = body.string("name"))),
@@ -873,7 +875,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
         // Generated operations, sent through the client a HEY-layer case configures.
         "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow",
         "CreateSnippet", "CreateTopicCollecting", "CreateClip",
-        "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip" -> executeOperation(client, case)
+        "CreateCollection", "CreateFolder", "UpdateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip" -> executeOperation(client, case)
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" -> {

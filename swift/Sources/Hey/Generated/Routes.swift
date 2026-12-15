@@ -4726,6 +4726,27 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `PATCH /folders/{folderId}`
+    public static let updateFolder = Route(
+        id: "UpdateFolder",
+        service: "Folders",
+        method: .patch,
+        path: "/folders/{folderId}",
+        pattern: "/folders/{folderId}",
+        resource: "Folders",
+        resourceType: "folder",
+        params: [
+            RouteParam(name: "folderId", role: .recording, kind: .int64),
+        ],
+        idempotent: true,
+        readonly: false,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 2, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `PATCH /calendar/habits/{habitId}`
     public static let updateHabit = Route(
         id: "UpdateHabit",
@@ -5235,6 +5256,7 @@ public enum Routes {
         updateDefaultSender,
         updateDevice,
         updateFirstWeekDay,
+        updateFolder,
         updateHabit,
         updateJournalEntry,
         updateMessage,

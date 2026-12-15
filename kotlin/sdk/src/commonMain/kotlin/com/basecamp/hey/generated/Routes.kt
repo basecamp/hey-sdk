@@ -4738,6 +4738,27 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `PATCH /folders/{folderId}` */
+    val UPDATE_FOLDER: Route = Route(
+        id = "UpdateFolder",
+        service = "Folders",
+        method = Method.PATCH,
+        path = "/folders/{folderId}",
+        pattern = "/folders/{folderId}",
+        resource = "Folders",
+        resourceType = "folder",
+        params = listOf(
+            RouteParam("folderId", ParamRole.RECORDING, ParamKind.INT64),
+        ),
+        idempotent = true,
+        readonly = false,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 2, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `PATCH /calendar/habits/{habitId}` */
     val UPDATE_HABIT: Route = Route(
         id = "UpdateHabit",
@@ -5247,6 +5268,7 @@ object Routes {
         UPDATE_DEFAULT_SENDER,
         UPDATE_DEVICE,
         UPDATE_FIRST_WEEK_DAY,
+        UPDATE_FOLDER,
         UPDATE_HABIT,
         UPDATE_JOURNAL_ENTRY,
         UPDATE_MESSAGE,

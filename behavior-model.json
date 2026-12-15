@@ -4134,6 +4134,24 @@
       "unsigned": false,
       "untrusted_content": false
     },
+    "UpdateFolder": {
+      "destructive": false,
+      "idempotent": true,
+      "no_redirect": false,
+      "open_world": false,
+      "readonly": false,
+      "retry": {
+        "backoff": "exponential",
+        "base_delay_ms": 1000,
+        "max": 2,
+        "retry_on": [
+          429,
+          503
+        ]
+      },
+      "unsigned": false,
+      "untrusted_content": false
+    },
     "UpdateHabit": {
       "destructive": false,
       "idempotent": true,

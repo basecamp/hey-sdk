@@ -3206,6 +3206,31 @@ export const operationMetadata = {
     "actingSender": false,
     "actingUser": false
   },
+  "UpdateFolder": {
+    "method": "PATCH",
+    "path": "/folders/{folderId}",
+    "parameters": [
+      {
+        "name": "folderId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": true,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 2,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetIdentity": {
     "method": "GET",
     "path": "/identity.json",
@@ -7010,6 +7035,12 @@ export class GeneratedOperations {
   /** Get a folder (label) and the postings filed in it */
   getFolder(input: OperationInput<"GetFolder">, options?: RequestOptions): Promise<OperationResponse<"GetFolder">> {
     return this.transport.execute("GetFolder", input, options);
+  }
+
+  /** Rename a folder (label). Answers the renamed label; a name that's already another label, or
+   * one past the length limit, answers 422 with the reason and leaves the label as it was. */
+  updateFolder(input: OperationInput<"UpdateFolder">, options?: RequestOptions): Promise<OperationResponse<"UpdateFolder">> {
+    return this.transport.execute("UpdateFolder", input, options);
   }
 
   /** Get the current identity (authenticated user profile) */
