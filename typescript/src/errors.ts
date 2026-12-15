@@ -56,8 +56,9 @@ export class HeyError extends Error {
      * the `Location` as HEY sent it. A write HEY answers with a redirect says what it did
      * there (`restoredTopicId`, `undoneEntryId`). Absent for any other error, for any other
      * 3xx (HEY answers a write with neither, and a 307 or 308 asks for the request again
-     * rather than saying what it did), and for a redirect anywhere else, which is not HEY's
-     * to describe.
+     * rather than saying what it did), for a redirect anywhere else, which is not HEY's
+     * to describe, and for a `Location` carrying a username or password, on any origin: the
+     * error's message then names the origin it points at, and none of the rest.
      */
     readonly location?: string,
   ) {
@@ -138,8 +139,11 @@ export function responseError(
     429: "rate_limit",
   };
   const reasons = reasonsIn(body);
-  const message =
-    reasons.map(reasonText).join("; ") || `HEY returned HTTP ${status}`;
+  const redirect =
+    status >= 300 && status < 400 ? redirectTarget(response, requested) : undefined;
+  const message = redirect?.userinfo
+    ? `HEY returned HTTP ${status}: its Location to ${redirect.userinfo} carries a username or password`
+    : reasons.map(reasonText).join("; ") || `HEY returned HTTP ${status}`;
   const sudo = status === 403 && asksForSudo(body);
   return new HeyError(
     sudo ? "sudo_required" : (codes[status] ?? "api_error"),
@@ -159,7 +163,7 @@ export function responseError(
     oauth && body && typeof body === "object"
       ? [(body as Record<string, unknown>).error].find(text)
       : undefined,
-    status === 302 || status === 303 ? sameOriginLocation(response, requested) : undefined,
+    status === 302 || status === 303 ? redirect?.location : undefined,
   );
 }
 /**
@@ -175,18 +179,41 @@ function asksForSudo(body: unknown): boolean {
   );
 }
 /**
- * A redirect's `Location` when it points at the origin the request went to: the response's
- * own URL, or the one requested when a fetch leaves that empty.
+ * A redirect's `Location`, kept as HEY sent it when it points at the origin the request went
+ * to (the response's own URL, or the one requested when a fetch leaves that empty). One
+ * carrying a username or password is never kept, on any origin: `userinfo` then names the
+ * origin it points at, and nothing more.
  */
-function sameOriginLocation(response: Response, requested?: string): string | undefined {
+function redirectTarget(
+  response: Response,
+  requested?: string,
+): { location?: string; userinfo?: string } | undefined {
   const location = response.headers.get("Location");
   const origin = response.url || requested;
   if (!location || !origin) return undefined;
   try {
     const from = new URL(origin);
-    return new URL(location, from).origin === from.origin ? location : undefined;
+    const target = new URL(location, from);
+    if (target.username || target.password || hadUserinfo(location, from, target))
+      return { userinfo: target.origin };
+    return target.origin === from.origin ? { location } : undefined;
   } catch {
     return undefined;
+  }
+}
+/**
+ * Whether the parser took userinfo out of a Location, empty or not. The WHATWG parser drops
+ * an empty one ("https://:@host") and accepts many spellings of an authority (extra slashes,
+ * backslashes), so the raw text is not judged by its shape. An "@" can only end userinfo: a
+ * host may not hold one, and a path, query or fragment keeps it as data. So the Location is
+ * parsed again with every "@" written as "%40", and it carried userinfo exactly when that
+ * parse fails or lands on another host. (Ported from basecamp-sdk's redirect.ts.)
+ */
+function hadUserinfo(location: string, base: URL, parsed: URL): boolean {
+  try {
+    return new URL(location.replaceAll("@", "%40"), base).host !== parsed.host;
+  } catch {
+    return true;
   }
 }
 /**

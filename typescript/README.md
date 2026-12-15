@@ -165,7 +165,8 @@ HTTP method inference (notably `UpdateMessage` PUT). Ambiguous network errors ar
 replayed. There are no invented idempotency headers. Redirects are surfaced as errors.
 HEY answers two writes with a redirect when they go through, `undoTopicSend` and
 `restoreEntry`, and the redirect's `HeyError` carries its `location` when it points at
-HEY itself. An undo's 302 or 303 is the success, and `undoneEntryId(error.location)` names
+HEY itself. A `Location` carrying a username or password is never carried, on any origin: the
+error's message names the origin it points at, and nothing more. An undo's 302 or 303 is the success, and `undoneEntryId(error.location)` names
 the entry it called back; its 400 is nothing left to call back. A restore's redirect is the
 success only when `restoredTopicId(error.location)` names the thread: a redirect to the
 draft's editor (a held message HEY could not send) or to the family reactivation page

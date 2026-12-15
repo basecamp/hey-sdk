@@ -663,6 +663,39 @@ describe("HEY transport", () => {
       expect(restoredTopicId((redirected as HeyError).location)).toBeUndefined();
     }
   });
+  it("never carries a Location holding a username or password, and names only its origin", async () => {
+    for (const [location, origin] of [
+      ["https://user:pass@app.hey.com/topics/9", "https://app.hey.com"],
+      ["https://user@app.hey.com/topics/9", "https://app.hey.com"],
+      ["https://:@app.hey.com/topics/9", "https://app.hey.com"],
+      ["//user@app.hey.com/topics/9", "https://app.hey.com"],
+      ["/\\user:pass@app.hey.com/topics/9", "https://app.hey.com"],
+      ["https://user:pass@elsewhere.example/topics/9", "https://elsewhere.example"],
+    ] as const) {
+      const m = mock([new Response(null, { status: 302, headers: { Location: location } })]);
+      const error = await new HeyClient({ token: "secret", fetch: m.fetch })
+        .restoreEntry({ path: { entryId: 77 } })
+        .catch((e: HeyError) => e);
+      expect(error).toBeInstanceOf(HeyError);
+      expect((error as HeyError).code).toBe("api_error");
+      expect((error as HeyError).httpStatus).toBe(302);
+      expect((error as HeyError).location).toBeUndefined();
+      expect((error as HeyError).message).toBe(
+        `HEY returned HTTP 302: its Location to ${origin} carries a username or password`,
+      );
+      expect((error as HeyError).message).not.toMatch(/user[:@]|pass@|:@|\/topics/);
+      expect(m.requests).toHaveLength(1);
+    }
+    // An "@" in a path or query is data, not userinfo.
+    for (const location of ["/topics/9?to=a@b.example", "/a@b/c", "https://app.hey.com/@x"]) {
+      const m = mock([new Response(null, { status: 302, headers: { Location: location } })]);
+      const error = await new HeyClient({ token: "secret", fetch: m.fetch })
+        .restoreEntry({ path: { entryId: 77 } })
+        .catch((e: HeyError) => e);
+      expect((error as HeyError).location).toBe(location);
+      expect((error as HeyError).message).toBe("HEY returned HTTP 302");
+    }
+  });
   it("follows no redirect from an RSVP, and reads the reply out of its Location", async () => {
     for (const [status, location, replied] of [
       [302, "/calendar/events/91", { eventDeleted: false }],
