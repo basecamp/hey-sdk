@@ -406,17 +406,23 @@ public enum HeyError: Error, Sendable, LocalizedError, CustomStringConvertible {
     }
 }
 
-/// The seconds a `Retry-After` header names: an integer, or an HTTP-date reduced to the time
-/// left until it. Nil for a header that is missing or unreadable, or a negative number, which is
-/// no wait HEY named.
+/// Where a `Retry-After` reading saturates: a count too long to hold is still a long wait, and
+/// reading it as none would resend on the backoff.
+let maxRetryAfterSeconds = Int(Int32.max)
+
+/// The seconds a `Retry-After` header names: a count, digits only, or an HTTP-date reduced to the
+/// time left until it, either saturating at `maxRetryAfterSeconds`. Nil for a header that is
+/// missing or unreadable, or a signed number, which is no wait HEY named.
 func retryAfterSeconds(_ value: String?) -> Int? {
     guard let trimmed = value?.trimmingCharacters(in: .whitespaces), !trimmed.isEmpty else { return nil }
-    if let seconds = Int(trimmed) { return seconds < 0 ? nil : seconds }
+    if trimmed.utf8.allSatisfy({ $0 >= UInt8(ascii: "0") && $0 <= UInt8(ascii: "9") }) {
+        return Int(trimmed).map { min($0, maxRetryAfterSeconds) } ?? maxRetryAfterSeconds
+    }
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.timeZone = TimeZone(identifier: "GMT")
     formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
     guard let date = formatter.date(from: trimmed) else { return nil }
     let remaining = date.timeIntervalSinceNow
-    return remaining > 0 ? Int(remaining.rounded(.up)) : 0
+    return remaining > 0 ? Int(min(remaining.rounded(.up), Double(maxRetryAfterSeconds))) : 0
 }

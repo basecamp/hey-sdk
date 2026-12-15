@@ -197,6 +197,15 @@ final class RetryTests: XCTestCase {
         XCTAssertEqual(retries.attempts, [], "and no retry is heard")
     }
 
+    func testARetryAfterTooLongToHoldIsPastTheCeilingNotNoValue() async throws {
+        let hey = mockHey(status(429, nil, [("Retry-After", "99999999999999999999999")]), ok(#"{"id":1,"kind":"imbox","name":"Imbox"}"#))
+        let error = await assertThrows(HeyError.codeRateLimit, try await hey.client().boxes.get(boxId: 1))
+        guard case let .rateLimit(_, retryAfter, _) = error else { return XCTFail("\(String(describing: error))") }
+        XCTAssertEqual(retryAfter, maxRetryAfterSeconds)
+        XCTAssertEqual(hey.requests.count, 1, "nothing is resent")
+        XCTAssertEqual(hey.sleeps, [], "and nothing is slept")
+    }
+
     func testARetryAfterPastTheCeilingOnA503IsItsAPIErrorAtOnce() async throws {
         let hey = mockHey(status(503, nil, [("Retry-After", "86400")]), ok("[]"))
         let retries = RetryLog()
@@ -253,7 +262,9 @@ final class RetryTests: XCTestCase {
         XCTAssertNil(retryAfterSeconds("-1"))
         XCTAssertEqual(retryAfterSeconds("0"), 0)
         XCTAssertNil(retryAfterSeconds("soon"))
-        XCTAssertNil(retryAfterSeconds("99999999999999999999999"))
+        XCTAssertNil(retryAfterSeconds("+5"))
+        XCTAssertEqual(retryAfterSeconds("99999999999999999999999"), maxRetryAfterSeconds, "a count too long to hold saturates")
+        XCTAssertEqual(retryAfterSeconds("Thu, 31 Dec 9998 23:59:59 GMT"), maxRetryAfterSeconds)
         let future = Date().addingTimeInterval(90)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
