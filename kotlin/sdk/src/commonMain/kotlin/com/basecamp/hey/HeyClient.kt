@@ -1248,7 +1248,15 @@ class HeyClient internal constructor(
                 Received(url, status, headers, ByteArray(0), refusal, redirected, authenticated, signedUnder, bearer)
             }
         }
-        val bound = if (isParsed(operation.accept)) shared.config.maxResponseBodyBytes else HeyConfig.MAX_RESPONSE_BODY_BYTES
+        val cap = if (isParsed(operation.accept)) shared.config.maxResponseBodyBytes else HeyConfig.MAX_RESPONSE_BODY_BYTES
+        // The token endpoint answers a few hundred bytes of JSON, whatever its status: it is
+        // read to a mebibyte at most, a success past that refused like any other.
+        val bound = if (operation.route?.unsigned == true) minOf(cap, HeyException.MAX_ERROR_BODY_BYTES) else cap
+        // A refusal is read only as far as the error keeps of it, and that much is kept: the
+        // read stops at the mebibyte without waiting on a byte past it, so a body that fills
+        // it and then stalls still answers with its status. A configured cap below that
+        // still refuses the body past it, as it refuses a success's.
+        val prefix = status >= 400 && bound >= HeyException.MAX_ERROR_BODY_BYTES
         // A body lost mid-read: what the status makes of it.
         fun lost(error: Exception): Received =
             // A route whose work is done once HEY answers a success reads a 2xx body lost
@@ -1270,7 +1278,8 @@ class HeyClient internal constructor(
                 throw error
             }
         return try {
-            Received(url, status, headers, readBody(response, bound, hop, download), refusal = null, redirected, authenticated, signedUnder, bearer)
+            val body = if (prefix) readBody(response, HeyException.MAX_ERROR_BODY_BYTES, hop, download, prefix = true) else readBody(response, bound, hop, download)
+            Received(url, status, headers, body, refusal = null, redirected, authenticated, signedUnder, bearer)
         } catch (refusal: HeyException) {
             Received(url, status, headers, ByteArray(0), refusal, redirected, authenticated, signedUnder, bearer)
         } catch (error: CancellationException) {
@@ -1403,16 +1412,34 @@ class HeyClient internal constructor(
     /**
      * Reads a body up to its bound and refuses it on the first byte past. The buffer never
      * grows past the bound plus one byte — the one that proves the bound was passed — so a
-     * body at the bound is held once and a body past it costs no more than the bound.
+     * body at the bound is held once and a body past it costs no more than the bound. A body
+     * whose `Content-Length` already says it is past the bound is refused before any of it is
+     * read. With [prefix], the body is read to the bound and no further, and what was read is
+     * the answer: the rest is let go unread, never waited on.
      */
-    private suspend fun readBody(response: HttpResponse, bound: Int, hop: StorageHop? = null, download: DownloadSink? = null): ByteArray {
+    private suspend fun readBody(response: HttpResponse, bound: Int, hop: StorageHop? = null, download: DownloadSink? = null, prefix: Boolean = false): ByteArray {
+        if (!prefix) {
+            val declared = response.headers[HttpHeaders.ContentLength]?.trim()?.toLongOrNull()
+            if (declared != null && declared > bound) {
+                val refusal = tooLarge(bound)
+                response.bodyAsChannel().cancel(refusal)
+                throw refusal
+            }
+        }
         val channel = response.bodyAsChannel()
         hop?.reading(channel)
         download?.readingAnswer(response, channel)
-        val limit = if (bound == Int.MAX_VALUE) Int.MAX_VALUE else bound + 1
+        // A prefix needs no byte past its bound: it is not refused, so nothing is to be proved.
+        val limit = if (prefix || bound == Int.MAX_VALUE) bound else bound + 1
         var out = ByteArray(minOf(16 * 1024, limit))
         var size = 0
         while (true) {
+            if (prefix && size == bound) {
+                // As much as an error keeps: the rest is never read, so a body that stalls
+                // past it holds nothing up.
+                channel.cancel(null)
+                break
+            }
             if (size == out.size) out = out.copyOf(minOf(out.size.toLong() * 2, limit.toLong()).toInt())
             val read = channel.readAvailable(out, size, out.size - size)
             if (read < 0) break
@@ -1422,7 +1449,7 @@ class HeyClient internal constructor(
             }
             size += read
             if (size > bound) {
-                val refusal = HeyException.Api("response body exceeds $bound bytes", httpStatus = null, retryable = false, responseTooLarge = true)
+                val refusal = tooLarge(bound)
                 // Let the transport go of the rest right here, rather than leaving a body it
                 // will never be read for the connection's cleanup to drain or wait on.
                 channel.cancel(refusal)
@@ -1431,6 +1458,9 @@ class HeyClient internal constructor(
         }
         return out.copyOf(size)
     }
+
+    private fun tooLarge(bound: Int): HeyException =
+        HeyException.Api("response body exceeds $bound bytes", httpStatus = null, retryable = false, responseTooLarge = true)
 
     private fun waitFor(delay: Duration): Duration {
         val jitter = shared.config.maxRetryJitter
