@@ -193,4 +193,23 @@ final class TransportTests: XCTestCase {
             XCTAssertEqual(error.body?.count, HeyError.maxErrorBodyBytes)
         }
     }
+
+    /// An error's body is done the moment as much of it as an error keeps is in: a server that
+    /// sends exactly that much and then stalls is not waited on.
+    func testAnErrorBodyThatStallsAtTheErrorBoundIsNotWaitedOn() async throws {
+        let server = try LoopbackServer { _, _ in
+            ServedResponse(status: 404, body: Data(repeating: 0x78, count: HeyError.maxErrorBodyBytes), stall: .seconds(6))
+        }
+        defer { server.stop() }
+        let client = try HeyClient(accessToken: "t", config: HeyConfig(baseURL: server.baseURL, enableRetry: false, timeout: .seconds(20)))
+        let started = ContinuousClock.now
+        do {
+            _ = try await client.boxes.list()
+            XCTFail("a 404 is an error")
+        } catch let error as HeyError {
+            XCTAssertEqual(error.httpStatus, 404)
+            XCTAssertEqual(error.body?.count, HeyError.maxErrorBodyBytes)
+        }
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(4), "the client waited on the stalled body")
+    }
 }

@@ -821,10 +821,17 @@ public final class HeyClient: Sendable {
         let bound = isParsed(operation.accept) ? shared.config.effectiveMaxResponseBodyBytes : HeyConfig.maxResponseBodyBytes
         // An error answer is read no further than the SDK keeps of one (``HeyError/maxErrorBodyBytes``),
         // and so is anything the token endpoint answers, on any status: a token is a few hundred
-        // bytes, and a body past that is not one. The transport stops reading at the limit.
+        // bytes, and a body past that is not one.
+        //
+        // An error's body is cut to that rather than refused, so nothing past it is worth waiting
+        // for. A transport reads one byte past the limit it is given, to tell a body over it from
+        // one exactly at it, so the limit is one short: the read ends the moment the prefix is
+        // full, though the server sends nothing more and never closes. A client bound below the
+        // error limit still refuses a body past it.
         let readsLittle = operation.route?.unsigned == true
         let limitFor: @Sendable (Int) -> Int = { status in
-            status >= 400 || readsLittle ? min(bound, HeyError.maxErrorBodyBytes) : bound
+            if status >= 400 { return bound < HeyError.maxErrorBodyBytes ? bound : HeyError.maxErrorBodyBytes - 1 }
+            return readsLittle ? min(bound, HeyError.maxErrorBodyBytes) : bound
         }
 
         while true {
@@ -920,13 +927,13 @@ public final class HeyClient: Sendable {
             // An error body past the error limit is kept to that limit, as it always was: its prefix
             // still maps to the status. Past the limit the client was configured with, any body is
             // refused, as is a token endpoint's success.
-            let keepsPrefix = response.bodyExceeded && response.status >= 400 && limit < bound
+            let keepsPrefix = response.bodyExceeded && response.status >= 400 && bound >= HeyError.maxErrorBodyBytes
             let refusal: HeyError? = response.bodyExceeded && !keepsPrefix
                 ? .api(
                     message: "response body exceeds \(limit) bytes", httpStatus: nil, retryable: false,
                     detail: ErrorDetail(responseTooLarge: true))
                 : nil
-            let body = keepsPrefix ? Data(response.body.prefix(limit)) : response.bodyExceeded ? Data() : response.body
+            let body = keepsPrefix ? Data(response.body.prefix(HeyError.maxErrorBodyBytes)) : response.bodyExceeded ? Data() : response.body
             return Received(
                 url: url, status: response.status, headers: response.headers,
                 body: body, refusal: refusal, redirected: hops > 0,

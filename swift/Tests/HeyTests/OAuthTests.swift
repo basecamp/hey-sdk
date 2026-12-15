@@ -139,7 +139,7 @@ final class OAuthTests: XCTestCase {
         _ = try await client.oauth.createToken(body: codeGrant)
         try await client.oauth.revokeToken(body: revocation)
         await assertThrows(HeyError.codeAPI, try await client.oauth.createToken(body: refreshGrant))
-        XCTAssertEqual(probe.limits, Array(repeating: HeyError.maxErrorBodyBytes, count: 3))
+        XCTAssertEqual(probe.limits, [HeyError.maxErrorBodyBytes, HeyError.maxErrorBodyBytes, HeyError.maxErrorBodyBytes - 1])
 
         let padding = String(repeating: "x", count: HeyError.maxErrorBodyBytes)
         let huge = mockHey(ok(#"{"access_token":"\#(padding)","token_type":"bearer","expires_in":1}"#))

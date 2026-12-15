@@ -237,7 +237,8 @@ final class ErrorMappingTests: XCTestCase {
         await assertThrows(HeyError.codeNotFound, try await client.boxes.list())
         await assertThrows(HeyError.codeValidation, try await client.boxes.list())
         XCTAssertEqual(
-            probe.limits, [HeyConfig.defaultMaxResponseBodyBytes] + Array(repeating: HeyError.maxErrorBodyBytes, count: 3))
+            probe.limits, [HeyConfig.defaultMaxResponseBodyBytes] + Array(repeating: HeyError.maxErrorBodyBytes - 1, count: 3),
+            "one short of what an error keeps, since a transport reads one byte past the limit")
         XCTAssertEqual(failed?.body?.count, HeyError.maxErrorBodyBytes, "the error keeps what was read of its body")
         XCTAssertEqual(failed?.responseTooLarge, false, "an error body past the error bound is cut, not refused")
         XCTAssertEqual(failed?.httpStatus, 500)
@@ -250,7 +251,23 @@ final class ErrorMappingTests: XCTestCase {
         var read = blobClient.request(.get, "/export.zip")
         read.accept = "application/zip"
         await assertThrows(HeyError.codeAPI, try await blobClient.execute(read))
-        XCTAssertEqual(blob.limits, [HeyError.maxErrorBodyBytes], "a blob's error is held to the error bound, not the blob's")
+        XCTAssertEqual(blob.limits, [HeyError.maxErrorBodyBytes - 1], "a blob's error is held to the error bound, not the blob's")
+    }
+
+    /// A cap equal to the error bound keeps the prefix as a larger one does; only a cap below it
+    /// refuses an error's body.
+    func testAnErrorBodyIsCutRatherThanRefusedAtACapEqualToTheErrorBound() async throws {
+        let bound = HeyError.maxErrorBodyBytes
+        for (cap, size, kept) in [(bound, 2 * bound, bound), (bound, bound, bound), (bound, bound - 1, bound - 1), (bound + 1, bound, bound)] {
+            let hey = mockHey(status(404, String(repeating: "x", count: size)))
+            let client = try hey.client { $0.maxResponseBodyBytes = cap }
+            let error = await assertThrows(HeyError.codeNotFound, try await client.boxes.list())
+            XCTAssertEqual(error?.body?.count, kept, "cap \(cap), body \(size)")
+            XCTAssertEqual(error?.responseTooLarge, false, "cap \(cap), body \(size)")
+        }
+        let refusing = try mockHey(status(404, String(repeating: "x", count: bound))).client { $0.maxResponseBodyBytes = bound - 1 }
+        let refused = await assertThrows(HeyError.codeNotFound, try await refusing.boxes.list())
+        XCTAssertEqual(refused?.responseTooLarge, true)
     }
 
     func testA400IsAnAPIErrorAsItIsInTheOtherSDKs() async throws {
