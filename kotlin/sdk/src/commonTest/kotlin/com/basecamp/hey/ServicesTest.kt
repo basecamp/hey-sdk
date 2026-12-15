@@ -19,6 +19,7 @@ import com.basecamp.hey.services.MessageContent
 import com.basecamp.hey.services.OccurrenceId
 import com.basecamp.hey.services.OccurrenceScope
 import com.basecamp.hey.services.ReplyContent
+import com.basecamp.hey.services.SavedDraft
 import com.basecamp.hey.generated.*
 import com.basecamp.hey.generated.models.SentMessage
 import io.ktor.http.decodeURLQueryComponent
@@ -99,6 +100,27 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
         val delivered = body(hey.requests[2])
         assertNull(delivered.getValue("entry").jsonObject["status"])
         assertEquals("someone@example.com", delivered.getValue("entry").jsonObject.getValue("addressed").jsonObject.getValue("directly").jsonArray[0].jsonPrimitive.content)
+    }
+
+    @Test
+    fun aDraftSaveAnswersTheVersionHeyStored() = runTest {
+        val hey = mockHey(
+            status(204, headers = mapOf("Location" to "https://app.hey.com/messages/777", "Draft-Fingerprint" to "0f3a")),
+            status(204, headers = mapOf("Location" to "https://app.hey.com/messages/777", "Draft-Fingerprint" to "9bc1")),
+            status(204, headers = mapOf("Location" to "https://app.hey.com/messages/778")),
+            status(204, headers = mapOf("Location" to "https://app.hey.com/messages/778")),
+        )
+        val client = hey.client()
+        val draft = DraftContent("Subject", "Body", actingSenderId = 314)
+
+        assertEquals(SavedDraft(777, "0f3a"), client.messages.createVersionedDraft(draft))
+        assertEquals(SavedDraft(777, "9bc1"), client.messages.updateVersionedDraft(777, draft))
+        assertEquals("PUT", hey.requests[1].method)
+        assertEquals("/messages/777.json", hey.requests[1].path)
+        assertEquals("drafted", body(hey.requests[1]).getValue("entry").jsonObject.getValue("status").jsonPrimitive.content)
+
+        assertEquals(SavedDraft(778, null), client.messages.createVersionedDraft(draft), "a HEY that answers no version")
+        assertEquals(SavedDraft(778, null), client.messages.updateVersionedDraft(778, draft))
     }
 
     @Test

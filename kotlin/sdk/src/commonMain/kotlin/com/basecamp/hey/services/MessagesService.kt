@@ -86,6 +86,14 @@ data class DraftContent(
 )
 
 /** Messages service with delivery and draft conveniences on top of the generated surface (`create`, `update`, `get`, `getEdit`). */
+/**
+ * A draft as HEY stored it: its entry id, and its [version], the fingerprint HEY's sync names a
+ * draft by, which HEY answers a JSON draft save with in `Draft-Fingerprint`. A sync save naming
+ * that version keeps its words beside anything saved since, never over it. Null from a HEY that
+ * answers none.
+ */
+data class SavedDraft(val entryId: Long, val version: String?)
+
 class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
     /**
      * Delivers a new message through HEY's undo-delay window, and answers what HEY said about
@@ -139,10 +147,13 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
      * save it can name, and is a [HeyException.Api] whose `httpStatus` is the redirect's; it is not
      * followed.
      */
-    suspend fun createDraft(draft: DraftContent): Long {
+    suspend fun createDraft(draft: DraftContent): Long = createVersionedDraft(draft).entryId
+
+    /** As [createDraft], answering the version HEY stored too. */
+    suspend fun createVersionedDraft(draft: DraftContent): SavedDraft {
         val operation = client.operation(Routes.CREATE_MESSAGE, emptyList())
         operation.json(draftedRequest(draft))
-        return client.savedDraft(operation, 0, "HEY did not save the draft: it answered with a redirect, not the draft's Location")
+        return client.savedVersionedDraft(operation, 0, "HEY did not save the draft: it answered with a redirect, not the draft's Location")
     }
 
     /**
@@ -156,13 +167,18 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
      * held by Undo Send, is a 422 saying it was already sent.
      */
     suspend fun updateDraft(entryId: Long, draft: DraftContent) {
+        updateVersionedDraft(entryId, draft)
+    }
+
+    /** As [updateDraft], answering the version HEY stored. */
+    suspend fun updateVersionedDraft(entryId: Long, draft: DraftContent): SavedDraft {
         val operation = client.operation(Routes.UPDATE_MESSAGE, listOf(entryId))
         operation.resourceId(entryId)
         operation.json(draftedRequest(draft))
         operation.captureRedirects()
         // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        client.asOperation(operation.info) {
+        return client.asOperation(operation.info) {
             val response = client.execute(operation)
             if (response.status in 300..399) {
                 throw entryWriteRedirected(
@@ -170,6 +186,7 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
                     otherwise = "HEY did not save the draft: entry $entryId is not a draft it can revise (a message sent and since trashed)",
                 )
             }
+            SavedDraft(entryId, draftVersionOf(response))
         }
     }
 
@@ -250,7 +267,11 @@ internal fun sendRedirected(what: String): String =
  * Sends a draft save and answers the draft's entry id out of its `Location`. The route follows no
  * redirect, and one is the error, made inside the operation so the hooks hear the error the caller gets.
  */
-internal suspend fun HeyClient.savedDraft(operation: com.basecamp.hey.Operation, entryId: Long, otherwise: String): Long {
+internal suspend fun HeyClient.savedDraft(operation: com.basecamp.hey.Operation, entryId: Long, otherwise: String): Long =
+    savedVersionedDraft(operation, entryId, otherwise).entryId
+
+/** As [savedDraft], with the version HEY answered ([draftVersionOf]). */
+internal suspend fun HeyClient.savedVersionedDraft(operation: com.basecamp.hey.Operation, entryId: Long, otherwise: String): SavedDraft {
     operation.captureRedirects()
     operation.quiet()
     return asOperation(operation.info) {
@@ -258,9 +279,13 @@ internal suspend fun HeyClient.savedDraft(operation: com.basecamp.hey.Operation,
         if (response.status in 300..399) {
             throw entryWriteRedirected(response, entryId, flushes = false, done = "saved", otherwise = otherwise)
         }
-        entryIdFromLocation(response)
+        SavedDraft(entryIdFromLocation(response), draftVersionOf(response))
     }
 }
+
+/** The version a draft save answers in `Draft-Fingerprint`, or null where HEY answered none. */
+internal fun draftVersionOf(response: com.basecamp.hey.Response): String? =
+    response.header("Draft-Fingerprint")?.takeIf { it.isNotBlank() }
 
 internal fun hasRecipients(to: List<String>, cc: List<String>, bcc: List<String>): Boolean =
     to.isNotEmpty() || cc.isNotEmpty() || bcc.isNotEmpty()
