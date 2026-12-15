@@ -220,3 +220,33 @@ jobs:
 
       - name: Run gosec
         run: gosec -severity high -exclude-dir=pkg/generated ./...
+
+  # gitleaks over the checked-out tree (--no-git), as basecamp-sdk runs it: a secret present at
+  # the head of a pull request or of main fails the job. History is not scanned. The release
+  # tarball is pinned by version and by its own SHA-256, so a re-tagged release can't change
+  # what runs, and it is unpacked outside the workspace so the scan doesn't read it. --redact
+  # keeps a finding's value out of the log; the rule, file and line are still printed.
+  secrets:
+    name: Secret Scanning
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: '8.22.0'
+          GITLEAKS_SHA256: 'ad66410e1e0bf262f864b6837b09cfa585f6b5816164023ee64847d3f7415eed'
+        run: |
+          tarball="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -sSfL -o "$tarball" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${tarball}" | sha256sum --check --strict
+          tar -xzf "$tarball" -C "$RUNNER_TEMP" gitleaks
+
+      - name: Run gitleaks
+        run: |
+          "$RUNNER_TEMP/gitleaks" detect --source . --no-git --redact -v
