@@ -117,6 +117,156 @@ jobs:
           sarif_file: 'trivy-rust-conformance-results.sarif'
           category: 'trivy-rust-conformance'
 
+  # The TypeScript SDK's lockfile, which npm audit above also reads: this job fails on a HIGH or
+  # CRITICAL finding as the other SDKs' Trivy jobs do, and puts its findings on the Security tab.
+  trivy-typescript:
+    name: Trivy (TypeScript SDK)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: 'fs'
+          scan-ref: './typescript'
+          severity: 'HIGH,CRITICAL'
+          limit-severities-for-sarif: true
+          exit-code: '1'
+          ignore-unfixed: true
+          format: 'sarif'
+          output: 'trivy-typescript-results.sarif'
+
+      - name: Upload Trivy scan results to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        if: always()
+        continue-on-error: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == true }}
+        with:
+          sarif_file: 'trivy-typescript-results.sarif'
+          category: 'trivy-typescript'
+
+  # Trivy reads a Gradle build's dependencies from gradle.lockfile, and the Kotlin build commits
+  # none (its versions are in gradle/libs.versions.toml, which no scanner resolves). So this job
+  # has Gradle resolve every configuration of the library, the generator and the conformance
+  # runner and write the result into lockfiles in the checkout, through an init script that
+  # turns locking on for this run alone, and Trivy scans those. That is the whole resolved
+  # graph, transitive versions included, and also the Kotlin toolchain's own classpaths
+  # (compiler, Kotlin/Native bundle, Swift export), which Gradle resolves as configurations too.
+  trivy-kotlin:
+    name: Trivy (Kotlin SDK)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          # Kotlin Tests (test.yml) writes the shared Gradle cache; this job only reads it.
+          cache-read-only: true
+
+      # A lockfile that isn't written, or a graph that only partly resolved, would leave Trivy
+      # scanning less than the build uses and passing. `dependencies` exits 0 when a dependency
+      # fails to resolve and marks it FAILED in its report, so the report is checked for that,
+      # and each lockfile the scan depends on for being there.
+      - name: Write the resolved dependency graph to lockfiles
+        working-directory: kotlin
+        run: |
+          report="$RUNNER_TEMP/gradle-dependencies.txt"
+          ./gradlew --quiet --init-script ../.github/gradle/dependency-locking.init.gradle.kts \
+            :hey-sdk:dependencies :generator:dependencies :conformance:dependencies \
+            --write-locks > "$report"
+          if grep -n 'FAILED' "$report"; then
+            echo "::error::Gradle could not resolve the dependencies above"
+            exit 1
+          fi
+          for lockfile in sdk/gradle.lockfile generator/gradle.lockfile ../conformance/runner/kotlin/gradle.lockfile; do
+            test -s "$lockfile" || { echo "::error::Gradle wrote no $lockfile"; exit 1; }
+          done
+
+      - name: Run Trivy vulnerability scanner (kotlin)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: 'fs'
+          scan-ref: './kotlin'
+          severity: 'HIGH,CRITICAL'
+          limit-severities-for-sarif: true
+          exit-code: '1'
+          ignore-unfixed: true
+          format: 'sarif'
+          output: 'trivy-kotlin-results.sarif'
+
+      - name: Upload Trivy scan results to GitHub Security tab (kotlin)
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        if: always()
+        continue-on-error: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == true }}
+        with:
+          sarif_file: 'trivy-kotlin-results.sarif'
+          category: 'trivy-kotlin'
+
+      - name: Run Trivy vulnerability scanner (conformance/runner/kotlin)
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: 'fs'
+          scan-ref: './conformance/runner/kotlin'
+          severity: 'HIGH,CRITICAL'
+          limit-severities-for-sarif: true
+          exit-code: '1'
+          ignore-unfixed: true
+          format: 'sarif'
+          output: 'trivy-kotlin-conformance-results.sarif'
+          skip-setup-trivy: true
+
+      - name: Upload Trivy scan results to GitHub Security tab (conformance/runner/kotlin)
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        if: always()
+        continue-on-error: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == true }}
+        with:
+          sarif_file: 'trivy-kotlin-conformance-results.sarif'
+          category: 'trivy-kotlin-conformance'
+
+  # The Swift package has no dependency to scan: no tracked Package.swift names a remote package
+  # (the conformance runner's one dependency is the SDK, by path), and swift/Package.resolved is
+  # gitignored, so a Trivy job here would pass on nothing, for good. This job instead fails the
+  # day a manifest gains a remote package or binary target, so that a dependency arrives with a
+  # scan rather than silently without one.
+  swift-dependencies:
+    name: Swift Dependencies
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: No Package.swift names a remote package
+        run: |
+          if git ls-files -z -- '*Package.swift' | xargs -0 grep -Hn 'url:'; then
+            echo "::error::A Package.swift names a remote package or binary target (above). Commit its Package.resolved (it is gitignored today) and scan it with Trivy, as the other SDKs' lockfiles are, then replace this check."
+            exit 1
+          fi
+
   govulncheck:
     name: Go Vulnerability Check
     runs-on: ubuntu-latest
