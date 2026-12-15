@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -224,7 +226,8 @@ func RedactHeaders(headers http.Header) http.Header {
 // error is ever seen twice — and the walk would otherwise follow it until the stack
 // overflowed, which no recover catches. Past the budget an error is replaced by a bare
 // transportFailureError, unread — not even classified, since classifying walks the error
-// again — so whatever lies beyond it is dropped rather than shown unprojected.
+// again, under a bound of its own (see findInTree) — so whatever lies beyond it is dropped
+// rather than shown unprojected.
 func redactTransportError(err error, apiOrigin string) error {
 	budget := errorWalkBudget
 	_, redacted := projectTransportError(err, apiOrigin, &budget)
@@ -383,14 +386,73 @@ func transportOp(op string) string {
 // unwrapping to the context sentinels it wrapped, so errors.Is still sees a
 // cancellation or a deadline. classified reports whether the failure had any of those
 // to carry; beneath a projected URL the stand-in is kept either way.
+//
+// It sees what errors.Is and errors.As would, but through findInTree, since either would
+// follow an error that leads back to itself forever.
 func classifyFailure(err error) (stand *transportFailureError, classified bool) {
 	stand = &transportFailureError{sentinel: contextSentinels(err)}
 	var netErr net.Error
-	if errors.As(err, &netErr) {
-		stand.timeout, stand.temporary = netErr.Timeout(), netErr.Temporary()
+	found := findInTree(err, func(e error) bool {
+		if ne, ok := e.(net.Error); ok { //nolint:errorlint // one node of a bounded walk
+			netErr = ne
+			return true
+		}
+		as, ok := e.(interface{ As(any) bool })
+		return ok && as.As(&netErr)
+	})
+	if found && netErr != nil {
+		if flagsTerminate(netErr) {
+			stand.timeout, stand.temporary = netErr.Timeout(), netErr.Temporary()
+		}
 		classified = true
 	}
 	return stand, classified || stand.sentinel != nil
+}
+
+// findInTree reports whether match accepts an error in err's tree, trying them in the order
+// errors.Is and errors.As do, and at most errorWalkBudget of them: an error can lead back to
+// itself through Unwrap, which those two follow forever.
+func findInTree(err error, match func(error) bool) bool {
+	stack := []error{err}
+	for seen := 0; len(stack) > 0 && seen < errorWalkBudget; seen++ {
+		e := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if e == nil {
+			continue
+		}
+		if match(e) {
+			return true
+		}
+		switch u := e.(type) { //nolint:errorlint // one node of a bounded walk
+		case interface{ Unwrap() error }:
+			stack = append(stack, u.Unwrap())
+		case interface{ Unwrap() []error }:
+			members := u.Unwrap()
+			for _, member := range slices.Backward(members[:min(len(members), errorWalkBudget)]) {
+				stack = append(stack, member)
+			}
+		}
+	}
+	return false
+}
+
+// flagsTerminate reports whether err's Timeout and Temporary return. The standard library's
+// wrappers ask their cause for its own, so a cause that leads back to one of them through
+// those wrappers alone would recurse until the stack overflowed.
+func flagsTerminate(err error) bool {
+	for range errorWalkBudget {
+		switch e := err.(type) { //nolint:errorlint // following the delegation node by node is the point
+		case *url.Error:
+			err = e.Err
+		case *net.OpError:
+			err = e.Err
+		case *os.SyscallError:
+			err = e.Err
+		default:
+			return true
+		}
+	}
+	return false
 }
 
 // contextSentinels is every bare context sentinel err wraps — one, both joined, or
@@ -398,7 +460,13 @@ func classifyFailure(err error) (stand *transportFailureError, classified bool) 
 func contextSentinels(err error) error {
 	var sentinels []error
 	for _, sentinel := range []error{context.Canceled, context.DeadlineExceeded} {
-		if errors.Is(err, sentinel) {
+		if findInTree(err, func(e error) bool {
+			if e == sentinel { //nolint:errorlint // one node of a bounded walk
+				return true
+			}
+			is, ok := e.(interface{ Is(error) bool })
+			return ok && is.Is(sentinel)
+		}) {
 			sentinels = append(sentinels, sentinel)
 		}
 	}

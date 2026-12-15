@@ -3,6 +3,8 @@ package hey
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -58,16 +60,17 @@ func (f cycleRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) 
 const cycleChildDone = "transport error cycle: call returned a network error"
 
 // TestTransportErrorCycleThroughClient makes one call through a client whose transport
-// fails with an error that leads back to itself through As, on the API origin, where the
-// redaction keeps walking beneath the URL. The redaction's walk used to follow the cycle
+// fails with an error that leads back to itself: through As, on the API origin, where the
+// redaction keeps walking beneath the URL, and through Unwrap off it, where what is beneath
+// is classified. The redaction's walk used to follow the cycle
 // until the stack overflowed, a fatal error that no recover catches, so each call runs in
 // a child test binary with a small stack limit and a deadline.
 func TestTransportErrorCycleThroughClient(t *testing.T) {
 	if shape := os.Getenv("HEY_TRANSPORT_ERROR_CYCLE_CHILD"); shape != "" {
-		transportErrorCycleChild(t, shape == "branch")
+		transportErrorCycleChild(t, shape)
 		return
 	}
-	for _, shape := range []string{"self", "branch"} {
+	for _, shape := range []string{"self", "branch", "off origin", "url error"} {
 		t.Run(shape, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
@@ -87,11 +90,21 @@ func TestTransportErrorCycleThroughClient(t *testing.T) {
 	}
 }
 
-func transportErrorCycleChild(t *testing.T, branch bool) {
+func transportErrorCycleChild(t *testing.T, shape string) {
 	debug.SetMaxStack(64 << 20)
 	const base = "http://127.0.0.1:1"
 	failing := cycleRoundTripper(func(*http.Request) (*http.Response, error) {
-		return nil, &selfExposingError{url: base + "/x", branch: branch}
+		switch shape {
+		case "off origin":
+			// Off the API origin the URL is projected and its cause only classified.
+			return nil, &url.Error{Op: "Get", URL: "https://storage.example.com/x", Err: &selfUnwrappingError{}}
+		case "url error":
+			// Its Timeout asks its cause's, which is its own.
+			cycle := &url.Error{Op: "Get", URL: "https://storage.example.com/x"}
+			cycle.Err = cycle
+			return nil, cycle
+		}
+		return nil, &selfExposingError{url: base + "/x", branch: shape == "branch"}
 	})
 	client := NewClient(&Config{BaseURL: base}, &StaticTokenProvider{Token: "test"},
 		WithTransport(failing), WithMaxRetries(1))
@@ -230,5 +243,83 @@ func TestErrorCodeForLogWalkIsBounded(t *testing.T) {
 				t.Fatal("errorCodeForLog did not return")
 			}
 		})
+	}
+}
+
+// TestClassifyFailureWalkIsBounded checks that classifying a failure returns on errors that
+// errors.Is and errors.As never return from, or whose flags ask themselves, and still finds
+// what those two would in any other tree.
+func TestClassifyFailureWalkIsBounded(t *testing.T) {
+	urlCycle := &url.Error{Op: "Get", URL: "https://storage.example.com"}
+	urlCycle.Err = urlCycle
+	opCycle := &net.OpError{Op: "dial"}
+	opCycle.Err = &url.Error{Op: "Get", URL: "https://storage.example.com", Err: os.NewSyscallError("connect", opCycle)}
+
+	cases := []struct {
+		name       string
+		err        error
+		sentinels  []error
+		timeout    bool
+		classified bool
+	}{
+		{"self-unwrapping", &selfUnwrappingError{}, nil, false, false},
+		{"joined with itself", errors.Join(&selfUnwrappingError{}, &selfUnwrappingError{}), nil, false, false},
+		{"a *url.Error that is its own cause", urlCycle, nil, false, true},
+		{"a cycle through every wrapper that delegates", opCycle, nil, false, true},
+		{"a sentinel beside a cycle", errors.Join(context.Canceled, &selfUnwrappingError{}), []error{context.Canceled}, false, false},
+		{"a wrapped sentinel", fmt.Errorf("x: %w", context.DeadlineExceeded), []error{context.DeadlineExceeded}, true, true},
+		{"both sentinels", errors.Join(context.DeadlineExceeded, context.Canceled), []error{context.Canceled, context.DeadlineExceeded}, true, true},
+		{"the first net.Error decides", errors.Join(&net.OpError{Op: "read", Err: errors.New("x")}, timeoutError{}), nil, false, true},
+		{"flags through the standard wrappers", &url.Error{Op: "Get", Err: &net.OpError{Op: "read", Err: timeoutError{}}}, nil, true, true},
+		{"nothing to classify", errors.New("x"), nil, false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			type result struct {
+				stand      *transportFailureError
+				classified bool
+			}
+			done := make(chan result, 1)
+			go func() {
+				stand, classified := classifyFailure(tc.err)
+				done <- result{stand, classified}
+			}()
+			select {
+			case got := <-done:
+				if got.stand.timeout != tc.timeout || got.classified != (tc.classified || tc.sentinels != nil) {
+					t.Errorf("timeout %v, classified %v", got.stand.timeout, got.classified)
+				}
+				for _, sentinel := range []error{context.Canceled, context.DeadlineExceeded} {
+					want := false
+					for _, s := range tc.sentinels {
+						want = want || s == sentinel //nolint:errorlint // identity is the point
+					}
+					if errors.Is(got.stand, sentinel) != want {
+						t.Errorf("errors.Is(%v) = %v, want %v", sentinel, !want, want)
+					}
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("classifyFailure did not return")
+			}
+		})
+	}
+}
+
+// TestStorageTimeoutWalkIsBounded checks that looking for a bound's own error returns on a
+// transport failure that leads back to itself, and still finds one beneath a wrap.
+func TestStorageTimeoutWalkIsBounded(t *testing.T) {
+	origin := func() string { return "https://storage.example.com" }
+	done := make(chan *Error, 1)
+	go func() { done <- storageTimeout(&selfUnwrappingError{}, origin, true) }()
+	select {
+	case got := <-done:
+		if got != nil {
+			t.Errorf("got %v, want nil", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("storageTimeout did not return")
+	}
+	if got := storageTimeout(&url.Error{Op: "Get", Err: &storageTimeoutError{}}, origin, true); got == nil || got.Code != CodeNetwork {
+		t.Errorf("a wrapped bound should be found, got %v", got)
 	}
 }
