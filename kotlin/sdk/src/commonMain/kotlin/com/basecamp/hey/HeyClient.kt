@@ -77,6 +77,13 @@ private val RETRYABLE_STATUSES = listOf(429, 500, 502, 503, 504)
  * waiting the ceiling and resending early would be asking again before HEY said to.
  */
 internal const val RETRY_AFTER_CEILING_SECONDS: Long = 60
+
+/**
+ * The most one exchange with the token endpoint (CreateToken, RevokeToken) may take, whatever
+ * the client's own timeout: it carries a grant or a token, and a stalled one must not hold a
+ * sign-in or a refresh for ever. A client timeout shorter than this still wins.
+ */
+internal val TOKEN_TIMEOUT: Duration = 30.seconds
 private const val ACCOUNT_FILTER_PARAMETER = "filtered_account_id"
 private const val MAX_REDIRECTS = 10
 private val REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
@@ -174,6 +181,12 @@ class HeyClientBuilder {
     internal var storageStallTimeout: Duration = STORAGE_STALL_TIMEOUT
 
     /**
+     * The most the token endpoint's exchange may take ([TOKEN_TIMEOUT]), whatever [timeout] says.
+     * Only a test has reason to shorten it.
+     */
+    internal var tokenTimeout: Duration = TOKEN_TIMEOUT
+
+    /**
      * Custom Ktor [HttpClientEngine] (e.g., for testing with MockEngine). The client built
      * on it is the SDK's own: there is no way to hand over a configured
      * [HttpClient], since a plugin on one — a retry, a default request, redirect following,
@@ -266,6 +279,7 @@ class HeyClientBuilder {
             hooks = hooks,
             timeSource = timeSource,
             storageStall = storageStallTimeout,
+            tokenTimeout = tokenTimeout,
             io = ioDispatcher,
             background = backgroundDispatcher,
         )
@@ -275,8 +289,10 @@ class HeyClientBuilder {
     private fun HttpClientConfig<*>.configure(timeout: Duration) {
         expectSuccess = false
         followRedirects = false
-        if (timeout.isFinite()) {
-            install(HttpTimeout) {
+        // Installed with no timeout too, setting none: a request that names its own bound, the
+        // token endpoint's, is held to it only by the plugin, whatever the client's timeout.
+        install(HttpTimeout) {
+            if (timeout.isFinite()) {
                 requestTimeoutMillis = timeout.inWholeMilliseconds
                 connectTimeoutMillis = timeout.inWholeMilliseconds
                 socketTimeoutMillis = timeout.inWholeMilliseconds
@@ -305,6 +321,8 @@ internal class Shared(
     val timeSource: TimeSource,
     /** The storage hop's stall bound ([HeyClientBuilder.storageStallTimeout]). */
     val storageStall: Duration = STORAGE_STALL_TIMEOUT,
+    /** The token endpoint's bound ([HeyClientBuilder.tokenTimeout]). */
+    val tokenTimeout: Duration = TOKEN_TIMEOUT,
     /** Where the client's own file work runs ([HeyClientBuilder.ioDispatcher]). */
     val io: CoroutineDispatcher = Dispatchers.IO,
     background: CoroutineDispatcher = Dispatchers.Default,
@@ -1091,6 +1109,13 @@ class HeyClient internal constructor(
             // A resend asks only for what the sends before it did not write.
             download.range()?.let { request.header(HttpHeaders.Range, it) }
             download.ifRange()?.let { request.header(HttpHeaders.IfRange, it) }
+        }
+        // The token endpoint's exchange carries a grant or a token to revoke, and is bounded by
+        // its own deadline whatever the client's timeout, Duration.INFINITE included; a client
+        // timeout shorter than that still wins. Each attempt is bounded afresh.
+        if (operation.route?.unsigned == true && HttpTimeoutCapability in shared.http.engine.supportedCapabilities) {
+            val bound = minOf(shared.tokenTimeout, shared.config.timeout)
+            request.timeout { requestTimeoutMillis = bound.inWholeMilliseconds.coerceAtLeast(1) }
         }
         // An unsigned request goes out as built: no strategy touches it, so nothing partitions
         // a cache for it and a 401 it earns is about the credentials it carried of its own.

@@ -4,10 +4,17 @@ import com.basecamp.hey.generated.boxes
 import com.basecamp.hey.generated.models.CreateTokenRequestContent
 import com.basecamp.hey.generated.models.RevokeTokenRequestContent
 import com.basecamp.hey.generated.oauth
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
@@ -16,6 +23,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -361,5 +370,49 @@ class OAuthTest {
         assertContains(dead.message!!, "Invalid refresh token.")
         assertContains(misconfigured.message!!, "OAuth client is not authorized to revoke this token.")
         assertEquals(listOf("auth_required", "auth_required"), listOf(dead.code, misconfigured.code))
+    }
+    /** A client on [timeout] whose engine records the request bound each request carried, answering [answer]. */
+    private class Bounds(timeout: Duration, answer: String = """{"access_token":"a","token_type":"bearer","expires_in":1,"refresh_token":"r"}""") {
+        val seen = mutableListOf<Pair<String, Long?>>()
+        val client = HeyClient {
+            accessToken("the-session")
+            engine = MockEngine { request ->
+                seen += request.url.encodedPath to request.getCapabilityOrNull(HttpTimeoutCapability)?.requestTimeoutMillis
+                respond(answer, io.ktor.http.HttpStatusCode.OK, io.ktor.http.headersOf(HttpHeaders.ContentType, "application/json"))
+            }
+            this.timeout = timeout
+        }
+    }
+
+    // The token endpoint's exchange is bounded by its own 30 seconds whatever the client's
+    // timeout, none included; a shorter client timeout still wins. Other requests keep the client's.
+    @Test
+    fun theTokenEndpointIsBoundedByItsOwnDeadline() = runTest {
+        for ((timeout, expected) in listOf(Duration.INFINITE to 30_000L, 2.minutes to 30_000L, 5.seconds to 5_000L)) {
+            val bounds = Bounds(timeout)
+            bounds.client.oauth.createToken(code)
+            bounds.client.oauth.revokeToken(revocation)
+            assertEquals<List<Pair<String, Long?>>>(listOf("/oauth/tokens.json" to expected, "/oauth/tokens.json" to expected), bounds.seen, "under $timeout")
+        }
+        val unbounded = Bounds(Duration.INFINITE, answer = "[]")
+        unbounded.client.boxes.list()
+        assertNull(unbounded.seen.single().second, "a client with no timeout bounds nothing else")
+    }
+
+    // Held to it by the transport: a token endpoint that never answers fails as a network timeout
+    // under a client that has none of its own.
+    @Test
+    fun aTokenEndpointThatNeverAnswersTimesOutUnderAClientWithNoTimeout() = runTest {
+        val client = HeyClient {
+            auth(NoCredentials)
+            engine = MockEngine { awaitCancellation() }
+            timeout = Duration.INFINITE
+            tokenTimeout = 200.milliseconds
+        }
+        val error = withContext(Dispatchers.Default) {
+            withTimeout(20.seconds) { assertFailsWith<HeyException.Network> { client.oauth.createToken(code) } }
+        }
+        assertEquals(HeyException.CODE_NETWORK, error.code)
+        client.close()
     }
 }
