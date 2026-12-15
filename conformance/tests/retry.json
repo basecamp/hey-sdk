@@ -194,5 +194,48 @@
       "rate-limit",
       "retry-after-ceiling"
     ]
+  },
+  {
+    "name": "A Retry-After count too long to hold is past the ceiling, not no value",
+    "description": "A delta-seconds value past every integer type saturates: it is still a long wait, and reading it as no value would resend on the backoff.",
+    "operation": "GetBox",
+    "method": "GET",
+    "path": "/boxes/{boxId}",
+    "pathParams": {
+      "boxId": 12345
+    },
+    "mockResponses": [
+      {
+        "status": 429,
+        "headers": {
+          "Retry-After": "99999999999999999999999999"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 12345,
+          "kind": "imbox",
+          "name": "Imbox",
+          "title": "Imbox"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "rate_limit"
+      }
+    ],
+    "tags": [
+      "retry",
+      "429",
+      "rate-limit",
+      "retry-after-ceiling"
+    ]
   }
 ]

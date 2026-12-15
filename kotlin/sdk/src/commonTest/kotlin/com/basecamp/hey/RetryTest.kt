@@ -183,7 +183,10 @@ class RetryTest {
     @Test
     fun aNegativeRetryAfterIsNoWaitHeyNamed() = runTest {
         assertEquals(null, retryAfterSeconds("-1"))
+        assertEquals(null, retryAfterSeconds("+5"))
         assertEquals(0L, retryAfterSeconds("0"))
+        assertEquals(MAX_RETRY_AFTER_SECONDS, retryAfterSeconds("99999999999999999999999999"), "a count too long to hold saturates")
+        assertEquals(MAX_RETRY_AFTER_SECONDS, retryAfterSeconds("Thu, 31 Dec 9998 23:59:59 GMT"))
         val hey = mockHey(status(503, headers = mapOf("Retry-After" to "-1")), ok("[]"))
         var waited = -1L
         hey.client {

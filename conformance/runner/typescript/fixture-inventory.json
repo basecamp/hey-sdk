@@ -1479,6 +1479,10 @@
     {
       "name": "A saturating Retry-After HTTP-date far in the future is not waited out",
       "operation": "GetBox"
+    },
+    {
+      "name": "A Retry-After count too long to hold is past the ceiling, not no value",
+      "operation": "GetBox"
     }
   ],
   "security.json": [
