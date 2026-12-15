@@ -1121,6 +1121,65 @@ describe("HEY transport", () => {
     },
   );
   it.each([
+    { status: 429, retryAfter: () => "86400", code: "rate_limit" },
+    { status: 503, retryAfter: () => "61", code: "api_error" },
+    {
+      status: 503,
+      retryAfter: () => new Date(Date.now() + 120_000).toUTCString(),
+      code: "api_error",
+    },
+  ])(
+    "answers a $status whose Retry-After is past the 60-second ceiling at once, unresent",
+    async ({ status, retryAfter, code }) => {
+      vi.useFakeTimers();
+      try {
+        const m = mock([
+          json({ error: "slow down" }, status, { "Retry-After": retryAfter() }),
+          json([]),
+        ]);
+        const request = new HeyClient({ token: "secret", fetch: m.fetch }).listBoxes();
+        const settled = request.then(
+          () => "resolved",
+          (error: unknown) => error,
+        );
+        await vi.advanceTimersByTimeAsync(0);
+        expect(m.requests).toHaveLength(1);
+        // Already settled: nothing was waited out.
+        const result = await Promise.race([settled, Promise.resolve("pending")]);
+        expect(result).toMatchObject({
+          code,
+          httpStatus: status,
+          message: "slow down",
+        });
+        await vi.advanceTimersByTimeAsync(86_400_000);
+        expect(m.requests).toHaveLength(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+  it("waits out a Retry-After of exactly the 60-second ceiling", async () => {
+    // node:timers/promises is not faked, so the wait is seen begun, then cancelled.
+    const m = mock([json({}, 429, { "Retry-After": "60" }), json([])]);
+    const controller = new AbortController();
+    const request = new HeyClient({
+      token: "secret",
+      fetch: m.fetch,
+      timeoutMs: 120_000,
+    }).listBoxes({}, { signal: controller.signal });
+    const settled = request.then(
+      () => "resolved",
+      (error: unknown) => error,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await Promise.race([settled, Promise.resolve("pending")])).toBe("pending");
+    expect(m.requests).toHaveLength(1);
+    const reason = new Error("caller gave up");
+    controller.abort(reason);
+    expect(await settled).toBe(reason);
+    expect(m.requests).toHaveLength(1);
+  });
+  it.each([
     "999999999999",
     "Fri, 31 Dec 9999 23:59:59 GMT",
   ])(

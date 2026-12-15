@@ -1467,6 +1467,18 @@
     {
       "name": "Non-retryable error not retried",
       "operation": "GetBox"
+    },
+    {
+      "name": "A Retry-After past the 60-second ceiling on a 429 is not waited out",
+      "operation": "GetBox"
+    },
+    {
+      "name": "A Retry-After one second past the ceiling on a 503 is not waited out",
+      "operation": "GetBox"
+    },
+    {
+      "name": "A saturating Retry-After HTTP-date far in the future is not waited out",
+      "operation": "GetBox"
     }
   ],
   "security.json": [

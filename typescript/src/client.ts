@@ -176,6 +176,11 @@ function responseErrorFromText(
   }
   return responseError(response, body, oauth);
 }
+/**
+ * The longest Retry-After a retry waits out, in seconds. A longer one ends the retries: the
+ * response is the answer, as the error its status maps to.
+ */
+const RETRY_AFTER_CEILING_SECONDS = 60;
 function retryDelayMs(
   meta: Metadata,
   options: ClientOptions,
@@ -632,19 +637,19 @@ class HttpTransport implements Transport {
         let ms = retryDelayMs(meta, this.options, attempt);
         if (retryAfter !== null) {
           const value = retryAfter.trim();
-          if (/^\d+$/.test(value)) {
-            const seconds = Number(value);
-            if (
-              !Number.isFinite(seconds) ||
-              seconds > Math.floor(2_147_483_647 / 1000)
-            )
-              throw responseErrorFromText(response, text, meta.oauthErrors);
-            ms = Math.max(ms, seconds * 1000);
-          } else {
+          // The server's wait, in milliseconds, when it names one.
+          let asked: number | undefined;
+          if (/^\d+$/.test(value)) asked = Number(value) * 1000;
+          else {
             const parsed = Date.parse(value) - Date.now();
-            if (Number.isFinite(parsed) && parsed >= 0)
-              ms = Math.max(ms, parsed);
+            if (Number.isFinite(parsed) && parsed >= 0) asked = parsed;
           }
+          // A wait past the ceiling is not taken and the request is not resent: the answer
+          // is the error its status maps to, now. Waiting the ceiling and resending early
+          // would go against what the server asked.
+          if (asked !== undefined && !(asked <= RETRY_AFTER_CEILING_SECONDS * 1000))
+            throw responseErrorFromText(response, text, meta.oauthErrors);
+          if (asked !== undefined) ms = Math.max(ms, asked);
         }
         // Never retry earlier than Retry-After, nor overflow the platform timer.
         if (ms > 2_147_483_647)

@@ -159,7 +159,8 @@ than `forbidden`: HEY wants the person's password again, so enter sudo with `cre
 and make the call again.
 Error messages are bounded and HTML error pages are not echoed. `retryable` describes
 the error, not permission to replay a mutation. Only model-declared safe operations
-retry 429/503 with Retry-After/exponential delay. Explicit `natural: false` overrides
+retry 429/503 with Retry-After/exponential delay. A Retry-After past 60 seconds is not
+waited out: the response is answered at once as the error its status maps to, unresent. Explicit `natural: false` overrides
 HTTP method inference (notably `UpdateMessage` PUT). Ambiguous network errors are not
 replayed. There are no invented idempotency headers. Redirects are surfaced as errors.
 HEY answers two writes with a redirect when they go through, `undoTopicSend` and
