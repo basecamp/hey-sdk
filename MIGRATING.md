@@ -3,6 +3,41 @@
 Breaking changes to the SDKs' public surface, by release, with what to change. Wire behavior
 is not versioned here; the conformance fixtures under `conformance/tests/` hold that.
 
+## Every SDK: 0.42.0
+
+Each line names a break and what to change. Every call these signatures now refuse already
+failed against HEY: a recordings read without its window got a 400, and a day without a
+journal entry failed to decode.
+
+### Rust
+
+- **`Journal::get_entry` returns `Option<GetJournalEntryResponseContent>`** (#394): HEY's 204 for a day without an entry is `None`; match on it, or keep using `journal().entry(day)`.
+- **`Calendars::get_recordings(calendar_id, starts_on, ends_on, &params)`** (#394): the window is required and positional, and `GetCalendarRecordingsParams` keeps only `page`; move `starts_on`/`ends_on` out of the params into the call.
+- **`Recording.id`, `Attendance.id` and `Reminder.id` are `Option<i64>`, and `CalendarPeriod.recordings` is an `Option`** (#389): HEY sends `null` for an occurrence it worked out and leaves `recordings` out of an empty day; read them with `if let Some(..)` or `.unwrap_or_default()`.
+- **`DraftContent` gains `mark_done`, `pop` and `bubble_up_on`; `ReplyContent` and `MessageContent` gain `bubble_up_on`** (#395, #396): a struct literal without `..Default::default()` stops compiling; add it, or set the new fields.
+- **`MessageEntryPayload` gains `scheduled_bubble_up` and `scheduled_bubble_up_on`** (#395): same remedy, `..Default::default()` in a literal.
+- **`Route` gains `download: Option<&'static str>`** (#397): a hand-written `Route` for `Client::operation` sets `download: None`.
+- **`ResourceKind` gains `ContactImport` and `ScreenedOutTopics`, shifting the implicit discriminants after them** (#396, #399): match on the variants, never `as` a number.
+- **The response cache drops a held entry when a cacheable read answers empty, or without an `ETag`** (#394): a later 304 can no longer hand back a body HEY has since replaced; nothing to change, but expect a full read where one used to come from the cache.
+
+### Go
+
+- **`Recording.Id`, `Attendance.Id` and `Reminder.Id` are `*int64`, and `Recording` and `Reminder`'s `CreatedAt` and `UpdatedAt` are `*time.Time`** (#389): dereference after a nil check.
+- **`GetCalendarRecordingsParams.StartsOn` and `EndsOn` are `string`, and `Calendars().GetRecordings` refuses nil params or an empty bound as a usage error** (#394): always pass both dates.
+
+### Kotlin and Swift
+
+- **`journal.getEntry(day)` returns a nullable (Kotlin) or optional (Swift) result** (#394): handle `null`/`nil` as a day without an entry.
+- **`calendars.getRecordings(calendarId, startsOn, endsOn, options)` takes the window positionally, and `GetCalendarRecordingsOptions` keeps only `page`** (#394): move the dates out of the options.
+- **`Recording.id`, `Attendance.id` and `Reminder.id` are optional, and so is `CalendarPeriod.recordings`** (#389): unwrap them.
+- **`BillingSubscription` gains a required `duration: BillingDuration`, the constructor's (Kotlin) or memberwise initializer's (Swift) member with no default** (#389): a `BillingSubscription` built in code, a test fixture say, passes `duration`; decoding is unaffected, since HEY always sends it.
+
+### TypeScript
+
+- **`getCalendarRecordings` requires `query.starts_on` and `query.ends_on`** (#394): pass both; a call without them is now a type error.
+- **`BillingSubscription` has a required `duration`** (#389): an object literal typed as one, a test fixture say, sets it.
+- **`Recording.id`, `Attendance.id` and `Reminder.id` may be absent or `null`, `Recording` and `Reminder`'s `created_at` and `updated_at` may be `null`, and `CalendarPeriod.recordings` may be absent** (#389): narrow before use.
+
 ## Every SDK: 0.41.0
 
 ### HEY World posts are read and written through HEY's JSON API
