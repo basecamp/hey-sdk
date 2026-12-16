@@ -348,4 +348,30 @@ final class RedirectTests: XCTestCase {
         }
         XCTAssertEqual(hey.requests[3].url.host, "app.hey.com")
     }
+
+    /// A strategy may put its credential under a name the allowlist keeps: what it set still goes
+    /// to no other origin, on any hop.
+    func testAnAllowlistedHeaderTheStrategySetDoesNotLeaveTheOrigin() async throws {
+        struct AllowlistedNames: AuthStrategy {
+            func authenticate(_ request: inout HTTPRequest) async throws {
+                request.headers.set("User-Agent", "agent/secret")
+                request.headers.set("Accept", "application/json; key=secret")
+                request.headers.set("Content-Type", "application/json; key=secret")
+            }
+        }
+        let hey = mockHey(
+            status(307, nil, [("Location", "https://files.example.com/a")]),
+            status(307, nil, [("Location", "https://app.hey.com/b")]),
+            ok("{}"))
+        let client = try hey.client(auth: AllowlistedNames())
+        var read = client.request(.get, "/thing")
+        read.jsonBody(Data("{}".utf8))
+        try await client.execute(read)
+
+        XCTAssertEqual(hey.requests.count, 3)
+        XCTAssertEqual(hey.requests[0].header("User-Agent"), "agent/secret")
+        for index in 1...2 {
+            XCTAssertEqual(hey.requests[index].headers.names, [], "hop \(index)")
+        }
+    }
 }

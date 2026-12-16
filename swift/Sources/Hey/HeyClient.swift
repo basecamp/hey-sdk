@@ -944,8 +944,9 @@ public final class HeyClient: Sendable {
 
     /// The request for the hop. On the origin: the outgoing one's headers less the validator and
     /// the strategy's own headers (a fresh signing puts them back). Once the chain is `offOrigin`:
-    /// only what any client sends anywhere, by allowlist (``isHeaderKeptOffOrigin(_:carriesBody:)``),
-    /// since a denylist misses whatever a strategy or a caller named its credential.
+    /// of what is left, only what any client sends anywhere, by allowlist
+    /// (``isHeaderKeptOffOrigin(_:carriesBody:)``), since a denylist misses whatever a caller named
+    /// its credential.
     private func redirected(_ outgoing: HTTPRequest, status: Int, to: URL, credentialNames: Set<String>, offOrigin: Bool) -> HTTPRequest {
         // A 303 says fetch the answer, whatever the method; a 301 or 302 is only allowed to turn a
         // POST into a GET, and leaves a PUT, PATCH or DELETE as it was, since a GET in its place
@@ -962,13 +963,14 @@ public final class HeyClient: Sendable {
         request.storageHop = outgoing.storageHop
         request.bodySink = outgoing.bodySink
         for (name, value) in outgoing.headers {
+            // First, since a strategy may put its credential under a name the allowlist keeps.
+            if credentialNames.contains(name.lowercased()) { continue }
             if offOrigin {
                 if isHeaderKeptOffOrigin(name, carriesBody: keepBody && outgoing.body != nil) { request.headers.add(name, value) }
                 continue
             }
             // The validator was the resource asked for's; the one pointed to has its own.
             if name.caseInsensitiveCompare("If-None-Match") == .orderedSame { continue }
-            if credentialNames.contains(name.lowercased()) { continue }
             // A hop that drops the body drops everything that described it — the type, the length,
             // the checksum storage wanted — since a GET with a Content-MD5 and nothing to check it
             // against is a request the destination may well refuse.

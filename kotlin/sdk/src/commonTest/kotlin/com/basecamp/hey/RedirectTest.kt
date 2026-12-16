@@ -195,6 +195,24 @@ class RedirectTest {
         assertNull(hop.header(CONTENT_VERSION_HEADER))
     }
 
+    // A strategy may put its credential under a name the allowlist keeps: it still stays behind.
+    @Test
+    fun anAllowlistedHeaderTheStrategySetDoesNotLeaveTheOrigin() = runTest {
+        val hey = mockHey(status(302, headers = mapOf("Location" to "https://files.example.com/thing.json")), ok("{}"))
+        val client = HeyClient {
+            auth(object : AuthStrategy {
+                override suspend fun authenticate(request: HttpRequestBuilder) { request.headers[HttpHeaders.UserAgent] = "agent/secret" }
+            })
+            engine = hey.engine
+            timeout = Duration.INFINITE
+        }
+        client.execute(client.request(Method.GET, "/thing"))
+
+        assertEquals("agent/secret", hey.requests[0].header("User-Agent"))
+        assertEquals("files.example.com", hey.requests[1].url.host)
+        assertEquals(false, hey.requests[1].headers.entries().any { (_, values) -> values.any { "secret" in it } })
+    }
+
     @Test
     fun aHopOnTheSameOriginKeepsTheCallersHeaders() = runTest {
         val hey = mockHey(status(302, headers = mapOf("Location" to "/moved.json")), ok("{}"))
