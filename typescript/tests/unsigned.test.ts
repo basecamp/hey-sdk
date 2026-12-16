@@ -54,6 +54,18 @@ describe("unsigned operations", () => {
     expect(parseJSON(await request!.text())).toEqual(grant);
     expect(credentials.getToken).not.toHaveBeenCalled();
   });
+  it("refuses an oversized answer without waiting on a cancel that never settles", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      pull: (controller) => controller.enqueue(new Uint8Array(512 * 1024)),
+      cancel: () => new Promise<void>(() => {}),
+    });
+    const m = mock([new Response(body)]);
+    await expect(
+      new HeyClient({ token: NoCredentials, fetch: m.fetch }).createToken({
+        body: grant,
+      }),
+    ).rejects.toMatchObject({ code: "response_too_large", httpStatus: 200 });
+  });
   it.each([
     ["createToken", { body: grant }],
     ["revokeToken", { body: { client_id: "client", token: "access" } }],

@@ -100,11 +100,9 @@ export async function readBounded(
           false,
           response.headers.get("X-Request-Id") ?? "",
         );
-        try {
-          await reader.cancel();
-        } catch {
-          // The size violation remains authoritative if stream cancellation also fails.
-        }
+        // Not waited on: the size violation is the answer whether the cancellation fails or,
+        // on a caller's fetch, never settles.
+        reader.cancel().catch(() => {});
         throw error;
       }
       chunks.push(value);
