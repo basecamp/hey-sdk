@@ -102,7 +102,11 @@ Go's `hey.Client` follows onward hops under the rules above.
 ### What the SDKs read is bounded
 
 - **A failure's body** is read to its first 1 MiB and no further by the Kotlin, Rust, Swift
-  and TypeScript clients and Go's `hey.Client`; the status keeps its mapping. An error's
+  and TypeScript clients and Go's `hey.Client`; the status keeps its mapping. Two exceptions: a
+  client configured with a cap below 1 MiB drops a failure's body past that cap in Kotlin, Rust
+  and Swift, the status still mapped; and TypeScript's exported OAuth functions (`discover`,
+  `exchangeCode`, `refreshToken`) answer a body past 1 MiB, on any status, with
+  `response_too_large`, the status on the error's `httpStatus`. An error's
   message from HEY is cut at 500 bytes (Go's `hey.Client`, Rust).
 - **The token endpoint's answer** is read to 1 MiB, on any status (ported from fizzy-sdk#312).
 - **A document** is read to a configured cap, 16 MiB by default.
