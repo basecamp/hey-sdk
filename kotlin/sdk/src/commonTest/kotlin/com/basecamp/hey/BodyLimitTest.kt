@@ -37,6 +37,8 @@ class BodyLimitTest {
      */
     @Test
     fun aBodyPastTheCapIsRefusedWhileItIsStillArriving() = runTest(timeout = 30.seconds) {
+        // A repeated run (`--ktest_repeat`) keeps this instance, and the last run's count with it.
+        produced = 0
         val cap = 100 * 1024
         val chunk = ByteArray(64 * 1024) { '1'.code.toByte() }
         val total = 64L * 1024 * 1024
@@ -88,18 +90,18 @@ class BodyLimitTest {
         val error = assertFailsWith<HeyException.Api> { over.client { maxResponseBodyBytes = cap }.execute(over.client { maxResponseBodyBytes = cap }.request(Method.GET, "/big")) }
         assertEquals(true, error.responseTooLarge)
     }
-    /** A body that delivers [total] bytes of `x` and then, unless [closes], holds the connection open with nothing more. */
-    private fun dripping(total: Long, closes: Boolean, producers: CoroutineScope): ByteChannel {
+    /** A body that delivers [total] bytes of `x` and then holds the connection open with nothing more. */
+    private fun dripping(total: Long, producers: CoroutineScope): ByteChannel {
         val channel = ByteChannel(autoFlush = true)
         val chunk = ByteArray(64 * 1024) { 'x'.code.toByte() }
         producers.launch {
             try {
-                while (produced < total) {
-                    val piece = minOf(chunk.size.toLong(), total - produced).toInt()
+                var left = total
+                while (left > 0) {
+                    val piece = minOf(chunk.size.toLong(), left).toInt()
                     channel.writeFully(chunk, 0, piece)
-                    produced += piece
+                    left -= piece
                 }
-                if (closes) channel.flushAndClose()
             } catch (_: Throwable) {
                 // The reader went away.
             }
@@ -115,18 +117,22 @@ class BodyLimitTest {
     }
 
     // A refusal's body is read only as far as the error keeps of it, a mebibyte, under the
-    // 16 MiB a success may run to: the rest is never pulled off the wire.
+    // 16 MiB a success may run to. This one sends eight and never ends, so a read that went on
+    // past the mebibyte would wait for the end and never answer. How much the body's producer got
+    // to send says nothing of it: Ktor copies the body into a channel of its own, and that and
+    // this test's fill for as long as the producer is scheduled, whatever the SDK takes of them.
     @Test
     fun anErrorBodyIsReadNoFurtherThanAMebibyte() = runTest(timeout = 30.seconds) {
         val producers = CoroutineScope(Dispatchers.Default + SupervisorJob())
-        val channel = dripping(64L shl 20, closes = true, producers)
+        val channel = dripping(8L shl 20, producers)
         val client = answering(channel, HttpStatusCode.InternalServerError)
         try {
-            val error = withContext(Dispatchers.Default) { assertFailsWith<HeyException.Api> { client.boxes.list() } }
+            val error = withContext(Dispatchers.Default) {
+                withTimeout(10.seconds) { assertFailsWith<HeyException.Api> { client.boxes.list() } }
+            }
             assertEquals(500, error.httpStatus)
             assertEquals(HeyException.MAX_ERROR_BODY_BYTES, error.body?.size, "the mebibyte read is kept")
             assertEquals(false, error.responseTooLarge)
-            assertTrue(produced < 4L shl 20, "the SDK read on past the mebibyte: $produced bytes were produced")
         } finally {
             producers.cancel()
             channel.cancel(null)
@@ -139,7 +145,7 @@ class BodyLimitTest {
     @Test
     fun anErrorBodyThatFillsTheMebibyteAndStallsAnswersAtOnce() = runTest(timeout = 30.seconds) {
         val producers = CoroutineScope(Dispatchers.Default + SupervisorJob())
-        val channel = dripping(HeyException.MAX_ERROR_BODY_BYTES.toLong(), closes = false, producers)
+        val channel = dripping(HeyException.MAX_ERROR_BODY_BYTES.toLong(), producers)
         val client = answering(channel, HttpStatusCode.NotFound)
         try {
             val error = withContext(Dispatchers.Default) {
