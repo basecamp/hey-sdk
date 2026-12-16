@@ -261,6 +261,8 @@ describe("upload to storage", () => {
   it.each<Record<string, string>>([
     { "X-Bad": "a\r\nInjected: b" },
     { "Bad Name": "value" },
+    { "X-Bad": "a\u0001b" },
+    { "X-Bad": "a\u007fb" },
   ])("refuses a header storage cannot be sent, without quoting it: %o", async (headers) => {
     const storage = await blackHole((socket) => socket.resume());
     const error = await failure(

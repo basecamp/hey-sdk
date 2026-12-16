@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { createHash } from "node:crypto";
+import { validateHeaderValue } from "node:http";
 import {
   GeneratedOperations,
   operationMetadata,
@@ -913,8 +914,11 @@ export class HeyClient extends GeneratedOperations {
     let headers: Headers;
     try {
       headers = new Headers(target.headers);
+      // Headers lets through control characters that node:http refuses, which would
+      // otherwise surface as a retryable network failure carrying that refusal.
+      headers.forEach((value, name) => validateHeaderValue(name, value));
     } catch {
-      // Headers refuses a name or value it cannot send with a TypeError that quotes it, and
+      // Either refuses a name or value it cannot send with a TypeError that names it, and
       // HEY named these, so the refusal is passed on without it.
       throw new HeyError(
         "api_error",
