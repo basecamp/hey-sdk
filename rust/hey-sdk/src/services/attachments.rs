@@ -101,8 +101,9 @@ fn reserved(upload: DirectUpload) -> Result<DirectUpload, Error> {
 /// The status is the answer: a 2xx means the bytes are stored. The body after it is read to
 /// its end under [`MAX_RESPONSE_BODY_BYTES`] and the stall bound, so the connection goes
 /// back to the pool, and a body that stalls or says too much changes nothing about the
-/// status. The error carries its status alone, never the document, which can echo the
-/// signature it refused.
+/// status. Any other status is the error as soon as it comes, its body dropped unread, so the
+/// operation's limit cannot lapse on the body and take the status's place. The error carries
+/// its status alone, never the document, which can echo the signature it refused.
 async fn store(client: &Client, target: &DirectUploadTarget, content: Bytes) -> Result<(), Error> {
     let url = Url::parse(&target.url)?;
     require_secure_endpoint_or(&url, client.plain_http_to())
@@ -128,14 +129,16 @@ async fn store(client: &Client, target: &DirectUploadTarget, content: Bytes) -> 
             let answered = client.send_to_storage(request, &hop).await?;
             let status = answered.status();
             let headers = answered.headers().clone();
-            // Read only to free the connection: the status has already said how it went.
-            let _drained = read_body(
-                answered.into_body(),
-                MAX_RESPONSE_BODY_BYTES,
-                &Method::PUT,
-                &named,
-            )
-            .await;
+            if status.is_success() {
+                // Read only to free the connection: the status has already said how it went.
+                let _drained = read_body(
+                    answered.into_body(),
+                    MAX_RESPONSE_BODY_BYTES,
+                    &Method::PUT,
+                    &named,
+                )
+                .await;
+            }
             Ok((status, headers))
         })
         .await?;

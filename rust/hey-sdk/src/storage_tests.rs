@@ -342,6 +342,26 @@ async fn an_upload_whose_answer_body_stalls_keeps_the_status() {
     }
 }
 
+/// A refusal is its status as soon as its head is in. Its body is not waited on, so one that
+/// stalls cannot let the operation's limit lapse first and turn the status into a timeout.
+#[tokio::test]
+async fn a_refused_upload_answers_its_status_without_waiting_on_the_body() {
+    let storage = raw(answers_then_stalls("403 Forbidden")).await;
+    let hey = reserving(&storage.url()).await;
+
+    let error = stalling(&hey.uri(), Duration::from_secs(120))
+        .operation_timeout(Duration::from_secs(3))
+        .build()
+        .unwrap()
+        .attachments()
+        .upload("a.txt", None, b"hello".as_slice())
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.http_status(), Some(403), "{error:?}");
+    assert_eq!(storage.accepted(), 1);
+}
+
 /// What separates the stall bound from a cap on the whole transfer, the client's timeout
 /// included: storage reads the body in bursts with a pause after each, never as long as the
 /// bound, so the PUT takes several bounds and many client timeouts in all. Storage's receive
