@@ -159,6 +159,48 @@ describe("with a proxy in play", () => {
     },
   );
 
+  // The stall bound stays at its two minutes here, past the test's own limit.
+  it.each([
+    ["stalls", (cancelled: { at?: number }) => stalling(cancelled)],
+    [
+      "runs past the body cap",
+      (cancelled: { at?: number }) =>
+        new ReadableStream<Uint8Array>({
+          pull: (controller) => controller.enqueue(new Uint8Array(1000)),
+          cancel: () => {
+            cancelled.at = performance.now();
+          },
+        }),
+    ],
+    [
+      "fails",
+      (cancelled: { at?: number }) =>
+        new ReadableStream<Uint8Array>({
+          pull: () => {
+            cancelled.at = performance.now();
+            throw new Error("cut off");
+          },
+        }),
+    ],
+  ])("answers a 503 with its status when its body %s", async (_, body) => {
+    vi.stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
+    const cancelled: { at?: number } = {};
+    const fetch = vi.fn(
+      async () => new Response(body(cancelled), { status: 503 }),
+    );
+    const error = await new HeyClient({
+      token: "x",
+      fetch,
+      maxResponseBodyBytes: 100,
+    })
+      .uploadBytes(upload, new Uint8Array([1]))
+      .catch((value: unknown) => value);
+    expect(error).toMatchObject({ code: "api_error", httpStatus: 503 });
+    // The body is let go, not left open.
+    expect(cancelled.at).toBeDefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("is cancelled by the caller's signal while reading an answer that ignores it", async () => {
     vi.stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
     const cancelled: { at?: number } = {};

@@ -206,12 +206,14 @@ once, and the bytes are copied when `uploadBytes` is called. It is never bounded
 whole, so `timeoutMs` does not cut a large file on a slow link. With no proxy in play it
 goes on the SDK's own node:http(s) transport, not the client's `fetch`, bounded wherever
 no bytes move: 30 seconds to connect, 10 for the TLS handshake, and two minutes in which
-the socket takes no byte of the file, storage doesn't answer once the file is sent, or its
-answer sends no byte. A lapse fails as a retryable `network` HeyError naming the phase.
+the socket takes no byte of the file, storage doesn't answer once the file is sent, or a 2xx
+answer's body sends no byte. A lapse before the answer fails as a retryable `network` HeyError
+naming the phase; one in a 2xx's body leaves the upload stored. Any other status is its error
+at once, its body unread.
 Whenever a proxy is in play (`HTTP_PROXY`, `HTTPS_PROXY`, `http_proxy`, `https_proxy` or
 `NODE_USE_ENV_PROXY` in the environment, or a `proxyEnv` on Node's global agents), the PUT
 goes through the client's `fetch`, which chooses the proxy: fetch's own connect bounds
-apply, and the answer's body is read under the two-minute stall bound. There is no
+apply, and a 2xx answer's body is read under the two-minute stall bound. There is no
 automatic signing/download helper: returned signed download URLs remain opaque data.
 
 ## Development

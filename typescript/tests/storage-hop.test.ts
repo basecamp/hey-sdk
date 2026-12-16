@@ -194,25 +194,32 @@ describe("upload to storage", () => {
     expect(storage.accepted()).toBe(1);
   });
 
-  it("keeps a 503 status whose answer body then stalls", async () => {
-    storageBounds.stallMs = 300;
+  // The stall bound stays at its two minutes here, past the test's own limit, so an answer that
+  // waited on the body at all would fail the test.
+  it.each([
+    ["stalls", "Content-Length: 10\r\n\r\nab", false],
+    ["runs past the body cap", `Content-Length: 1000\r\n\r\n${"x".repeat(1000)}`, false],
+    ["is cut off", "Content-Length: 10\r\n\r\nab", true],
+  ])("answers a 503 with its status when its body %s", async (_, rest, cut) => {
     const storage = await blackHole(
-      readsRequest((socket) =>
-        socket.write(
-          "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 10\r\n\r\nab",
-        ),
-      ),
+      readsRequest((socket) => {
+        const answer = `HTTP/1.1 503 Service Unavailable\r\nX-Request-Id: r\r\n${rest}`;
+        if (cut) socket.end(answer);
+        else socket.write(answer);
+      }),
     );
     const error = await failure(
-      new HeyClient({ token: "x", baseUrl: LOOPBACK }).uploadBytes(
-        target(storage.url()),
-        new Uint8Array([1]),
-      ),
+      new HeyClient({
+        token: "x",
+        baseUrl: LOOPBACK,
+        maxResponseBodyBytes: 100,
+      }).uploadBytes(target(storage.url()), new Uint8Array([1])),
     );
     expect(error).toMatchObject({
       code: "api_error",
       httpStatus: 503,
       retryable: true,
+      requestId: "r",
     });
     expect(storage.accepted()).toBe(1);
   });

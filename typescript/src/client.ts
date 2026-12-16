@@ -944,7 +944,7 @@ export class HeyClient extends GeneratedOperations {
 
   /**
    * The storage PUT on the client's fetch, used when a proxy is in play: no whole-request
-   * cap, fetch's own connect bounds, and the answer's body read under the stall bound.
+   * cap, fetch's own connect bounds, and a 2xx answer's body read under the stall bound.
    */
   private async putThroughFetch(
     url: URL,
@@ -965,11 +965,16 @@ export class HeyClient extends GeneratedOperations {
     } catch (cause) {
       networkFailure(cause, callerSignal);
     }
+    if (!response.ok) {
+      // The status is the error, whatever becomes of the body, which is let go unread. The
+      // cancellation is not waited on: on a caller's fetch it may never settle.
+      response.body?.cancel().catch(() => {});
+      throw storageResponseError(response);
+    }
     try {
       await drainStorageAnswer(response, this.http.maxBytes, callerSignal);
     } catch (cause) {
       networkFailure(cause, callerSignal);
     }
-    if (!response.ok) throw storageResponseError(response);
   }
 }
