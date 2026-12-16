@@ -18,8 +18,10 @@ extension AttachmentsService {
     /// as a whole, so a large file on a slow link still goes. It fails as a network error naming
     /// the phase when connecting takes over 30 seconds, or when no bytes move for 2 minutes while
     /// the file is sent, while the storage service is awaited, or while its answer is read — though
-    /// once its status is in, that status is the answer. It is sent once, never resent. A transport
-    /// of the caller's own sends it with the bounds that transport keeps.
+    /// once its status is in, that status is the answer. It is sent once, never resent, and follows
+    /// no redirect: a 3xx from storage is an API error carrying its status, and the bytes do not go
+    /// where its `Location` points. A transport of the caller's own sends it with the bounds that
+    /// transport keeps.
     public func upload(filename: String, contentType: String? = nil, content: Data) async throws -> DirectUpload {
         if filename.isEmpty { throw HeyError.usage(message: "an attachment needs a filename") }
         let body = CreateDirectUploadRequestContent(

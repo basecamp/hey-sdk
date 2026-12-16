@@ -33,12 +33,17 @@ public struct ServedResponse: Sendable {
     public var body: Data
     /// How long to wait before answering.
     public var delay: Duration
+    /// How long to stall once ``body`` is sent, having promised more than it, before closing.
+    public var stall: Duration
 
-    public init(status: Int, headers: [(String, String)] = [], body: Data = Data(), delay: Duration = .zero) {
+    public init(
+        status: Int, headers: [(String, String)] = [], body: Data = Data(), delay: Duration = .zero, stall: Duration = .zero
+    ) {
         self.status = status
         self.headers = headers
         self.body = body
         self.delay = delay
+        self.stall = stall
     }
 }
 
@@ -197,13 +202,17 @@ public final class LoopbackServer: @unchecked Sendable {
         received.append(request)
         lock.unlock()
         var response = respond(index, request)
-        if response.delay > .zero {
-            Thread.sleep(forTimeInterval: Double(response.delay.components.seconds) + Double(response.delay.components.attoseconds) / 1e18)
-        }
+        sleep(response.delay)
         if !response.headers.contains(where: { $0.0.caseInsensitiveCompare("Content-Type") == .orderedSame }) {
             response.headers.append(("Content-Type", "application/json"))
         }
         answer(connection, response)
+        sleep(response.stall)
+    }
+
+    private func sleep(_ duration: Duration) {
+        guard duration > .zero else { return }
+        Thread.sleep(forTimeInterval: Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18)
     }
 
     private func readChunked(_ connection: Int32, initial: Data) -> Data {
@@ -233,7 +242,7 @@ public final class LoopbackServer: @unchecked Sendable {
         var head = "HTTP/1.1 \(response.status) \(reason.isEmpty ? "Status" : reason.capitalized)\r\n"
         for (name, value) in response.headers { head += "\(name): \(value)\r\n" }
         let bodiless = response.status == 204 || response.status == 304 || (100..<200).contains(response.status)
-        if !bodiless { head += "Content-Length: \(response.body.count)\r\n" }
+        if !bodiless { head += "Content-Length: \(response.body.count + (response.stall > .zero ? 1 : 0))\r\n" }
         head += "Connection: close\r\n\r\n"
         write(connection, Data(head.utf8))
         if !bodiless { write(connection, response.body) }

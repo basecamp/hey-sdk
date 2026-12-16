@@ -54,6 +54,32 @@ describe("unsigned operations", () => {
     expect(parseJSON(await request!.text())).toEqual(grant);
     expect(credentials.getToken).not.toHaveBeenCalled();
   });
+  it("refuses an oversized answer without waiting on a cancel that never settles", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      pull: (controller) => controller.enqueue(new Uint8Array(512 * 1024)),
+      cancel: () => new Promise<void>(() => {}),
+    });
+    const m = mock([new Response(body)]);
+    await expect(
+      new HeyClient({ token: NoCredentials, fetch: m.fetch }).createToken({
+        body: grant,
+      }),
+    ).rejects.toMatchObject({ code: "response_too_large", httpStatus: 200 });
+  });
+  it.each([
+    ["createToken", { body: grant }],
+    ["revokeToken", { body: { client_id: "client", token: "access" } }],
+  ] as const)("reads at most 1 MiB of %s's answer, on a success too", async (name, input) => {
+    const body = stringifyJSON({ ...tokens, padding: "x".repeat(1024 * 1024) });
+    const m = mock([
+      new Response(body, { headers: { "Content-Type": "application/json" } }),
+    ]);
+    const client = new HeyClient({ token: NoCredentials, fetch: m.fetch });
+    await expect(
+      (client[name] as (i: typeof input) => Promise<unknown>)(input),
+    ).rejects.toMatchObject({ code: "response_too_large", httpStatus: 200 });
+    expect(m.requests).toHaveLength(1);
+  });
   it("revokes a token in a JSON body, not the query, with no Authorization", async () => {
     const m = mock([json({})]);
     await new HeyClient({ token: "secret", fetch: m.fetch }).revokeToken({

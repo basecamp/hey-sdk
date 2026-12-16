@@ -663,6 +663,39 @@ describe("HEY transport", () => {
       expect(restoredTopicId((redirected as HeyError).location)).toBeUndefined();
     }
   });
+  it("never carries a Location holding a username or password, and names only its origin", async () => {
+    for (const [location, origin] of [
+      ["https://user:pass@app.hey.com/topics/9", "https://app.hey.com"],
+      ["https://user@app.hey.com/topics/9", "https://app.hey.com"],
+      ["https://:@app.hey.com/topics/9", "https://app.hey.com"],
+      ["//user@app.hey.com/topics/9", "https://app.hey.com"],
+      ["/\\user:pass@app.hey.com/topics/9", "https://app.hey.com"],
+      ["https://user:pass@elsewhere.example/topics/9", "https://elsewhere.example"],
+    ] as const) {
+      const m = mock([new Response(null, { status: 302, headers: { Location: location } })]);
+      const error = await new HeyClient({ token: "secret", fetch: m.fetch })
+        .restoreEntry({ path: { entryId: 77 } })
+        .catch((e: HeyError) => e);
+      expect(error).toBeInstanceOf(HeyError);
+      expect((error as HeyError).code).toBe("api_error");
+      expect((error as HeyError).httpStatus).toBe(302);
+      expect((error as HeyError).location).toBeUndefined();
+      expect((error as HeyError).message).toBe(
+        `HEY returned HTTP 302: its Location to ${origin} carries a username or password`,
+      );
+      expect((error as HeyError).message).not.toMatch(/user[:@]|pass@|:@|\/topics/);
+      expect(m.requests).toHaveLength(1);
+    }
+    // An "@" in a path or query is data, not userinfo.
+    for (const location of ["/topics/9?to=a@b.example", "/a@b/c", "https://app.hey.com/@x"]) {
+      const m = mock([new Response(null, { status: 302, headers: { Location: location } })]);
+      const error = await new HeyClient({ token: "secret", fetch: m.fetch })
+        .restoreEntry({ path: { entryId: 77 } })
+        .catch((e: HeyError) => e);
+      expect((error as HeyError).location).toBe(location);
+      expect((error as HeyError).message).toBe("HEY returned HTTP 302");
+    }
+  });
   it("follows no redirect from an RSVP, and reads the reply out of its Location", async () => {
     for (const [status, location, replied] of [
       [302, "/calendar/events/91", { eventDeleted: false }],
@@ -858,7 +891,12 @@ describe("HEY transport", () => {
     expect(restoredTopicId("/topics/9223372036854775808")).toBeUndefined();
   });
   it("bounds success and error bodies including decompressed streamed chunks", async () => {
-    for (const status of [200, 503]) {
+    // A success past the cap is refused; an error's body is read to the cap and the prefix
+    // stands in for it, the status keeping its mapping.
+    for (const [status, expected] of [
+      [200, { code: "response_too_large", httpStatus: 200, retryable: false }],
+      [503, { code: "api_error", httpStatus: 503, retryable: true }],
+    ] as const) {
       let cancelled = false;
       const response = new Response(
         new ReadableStream({
@@ -877,15 +915,56 @@ describe("HEY transport", () => {
           token: "secret",
           fetch: m.fetch,
           maxResponseBodyBytes: 50,
+          maxRetries: 0,
         }).listBoxes(),
-      ).rejects.toMatchObject({
-        code: "response_too_large",
-        httpStatus: status,
-        retryable: false,
-      });
+      ).rejects.toMatchObject(expected);
       expect(cancelled).toBe(true);
       expect(m.requests).toHaveLength(1);
     }
+  });
+  it("reads at most 1 MiB of an error's body, whatever maxResponseBodyBytes allows", async () => {
+    let pulled = 0;
+    let cancelled = false;
+    const chunk = new TextEncoder().encode(`{"error":"gone",${" ".repeat(64 * 1024 - 16)}`);
+    const response = new Response(
+      new ReadableStream({
+        pull(c) {
+          pulled += chunk.byteLength;
+          c.enqueue(chunk);
+        },
+        cancel() {
+          cancelled = true;
+        },
+      }, { highWaterMark: 0 }),
+      { status: 404 },
+    );
+    const m = mock([response]);
+    await expect(
+      new HeyClient({ token: "secret", fetch: m.fetch }).listBoxes(),
+    ).rejects.toMatchObject({
+      code: "not_found",
+      httpStatus: 404,
+      message: "HEY returned HTTP 404",
+    });
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThanOrEqual(1024 * 1024 + chunk.byteLength);
+  });
+  it("answers an error whose body fills 1 MiB and then stalls without waiting on it", async () => {
+    let sent = 0;
+    const response = new Response(
+      new ReadableStream({
+        pull(c) {
+          if (sent >= 1024 * 1024) return new Promise<void>(() => {});
+          sent += 64 * 1024;
+          c.enqueue(new Uint8Array(64 * 1024).fill(0x20));
+        },
+      }, { highWaterMark: 0 }),
+      { status: 500 },
+    );
+    const m = mock([response]);
+    await expect(
+      new HeyClient({ token: "secret", fetch: m.fetch }).listBoxes(),
+    ).rejects.toMatchObject({ code: "api_error", httpStatus: 500 });
   });
   it("returns undefined only for annotated 404, and empty 204 success", async () => {
     const m = mock([
@@ -1120,6 +1199,65 @@ describe("HEY transport", () => {
       }
     },
   );
+  it.each([
+    { status: 429, retryAfter: () => "86400", code: "rate_limit" },
+    { status: 503, retryAfter: () => "61", code: "api_error" },
+    {
+      status: 503,
+      retryAfter: () => new Date(Date.now() + 120_000).toUTCString(),
+      code: "api_error",
+    },
+  ])(
+    "answers a $status whose Retry-After is past the 60-second ceiling at once, unresent",
+    async ({ status, retryAfter, code }) => {
+      vi.useFakeTimers();
+      try {
+        const m = mock([
+          json({ error: "slow down" }, status, { "Retry-After": retryAfter() }),
+          json([]),
+        ]);
+        const request = new HeyClient({ token: "secret", fetch: m.fetch }).listBoxes();
+        const settled = request.then(
+          () => "resolved",
+          (error: unknown) => error,
+        );
+        await vi.advanceTimersByTimeAsync(0);
+        expect(m.requests).toHaveLength(1);
+        // Already settled: nothing was waited out.
+        const result = await Promise.race([settled, Promise.resolve("pending")]);
+        expect(result).toMatchObject({
+          code,
+          httpStatus: status,
+          message: "slow down",
+        });
+        await vi.advanceTimersByTimeAsync(86_400_000);
+        expect(m.requests).toHaveLength(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+  it("waits out a Retry-After of exactly the 60-second ceiling", async () => {
+    // node:timers/promises is not faked, so the wait is seen begun, then cancelled.
+    const m = mock([json({}, 429, { "Retry-After": "60" }), json([])]);
+    const controller = new AbortController();
+    const request = new HeyClient({
+      token: "secret",
+      fetch: m.fetch,
+      timeoutMs: 120_000,
+    }).listBoxes({}, { signal: controller.signal });
+    const settled = request.then(
+      () => "resolved",
+      (error: unknown) => error,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await Promise.race([settled, Promise.resolve("pending")])).toBe("pending");
+    expect(m.requests).toHaveLength(1);
+    const reason = new Error("caller gave up");
+    controller.abort(reason);
+    expect(await settled).toBe(reason);
+    expect(m.requests).toHaveLength(1);
+  });
   it.each([
     "999999999999",
     "Fri, 31 Dec 9999 23:59:59 GMT",
@@ -1629,7 +1767,7 @@ it("normalizes storage connection and answer failures without leaking details, o
   try {
     for (const port of [refusedPort, cutOffPort]) {
       const fetch = vi.fn();
-      const error = await new HeyClient({ token: "x", fetch })
+      const error = await new HeyClient({ token: "x", fetch, baseUrl: "http://localhost" })
         .uploadBytes(
           {
             signed_id: "signed",

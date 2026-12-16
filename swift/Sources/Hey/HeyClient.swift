@@ -13,6 +13,12 @@ private let accountFilterParameter = "filtered_account_id"
 private let maxRedirects = 10
 private let redirectStatuses: Set<Int> = [301, 302, 303, 307, 308]
 
+/// The longest `Retry-After` the client waits out, in seconds (basecamp-sdk SPEC §6
+/// `RETRY_AFTER_CEILING_SECONDS`). A longer one is not slept and the request is not resent: the
+/// answer comes back as the error its status maps to, carrying what HEY asked for. Not a cap,
+/// which would wait this long and resend early.
+let retryAfterCeilingSeconds = 60
+
 /// The redirects a browser form answers a completed write with, as the raw form transport
 /// (``HeyClient/sendForm(_:)``) hands them back. A 301, 307 or 308 is a request to send it again,
 /// not an answer. A form write that declared its success (``FormSuccess``) takes only that.
@@ -237,6 +243,10 @@ public final class HeyClient: Sendable {
     /// so a large file on a slow link still arrives. A failure before the first byte is resent on
     /// the operation's policy; once the file has taken one, nothing is resent and the error is not
     /// retryable.
+    ///
+    /// HEY's redirect to the storage service is followed; a redirect from there is not, and is an
+    /// API error carrying its status: the signed URL HEY named is the one destination it vouched
+    /// for.
     public func download(_ operation: HeyOperation, to file: URL) async throws -> Int {
         guard operation.method == .get else {
             throw HeyError.usage(message: "a download is a GET, not a \(operation.method.rawValue)")
@@ -422,6 +432,9 @@ public final class HeyClient: Sendable {
         /// Why the body of a success went unread, on a write the caller wrote
         /// (``HeyOperation/keepsUnreadSuccess``): the connection was lost mid-body.
         var bodyError: HeyError? = nil
+        /// Whether a hop of the chain left the origin it started on: a download's answer from
+        /// there is the storage service's, whose redirect is not followed.
+        var leftOrigin = false
     }
 
     /// The auth strategy failed to sign a hop; the failure is passed on as the strategy threw it.
@@ -508,12 +521,15 @@ public final class HeyClient: Sendable {
                     continue
                 }
             }
-            if retryable, attempt < attempts {
+            // A Retry-After on any status that earns a resend — a 503 says how long the outage is
+            // expected to last as plainly as a 429 says how long to back off — honoured as given up
+            // to the ceiling, zero included: HEY saying "now" is not a reason to wait the backoff
+            // instead. Past the ceiling it is not waited out: the answer goes back as its error, as
+            // on the last attempt, with HEY's value on it and no resend heard.
+            let asked = retryAfterSeconds(received.headers["Retry-After"])
+            if retryable, attempt < attempts, (asked ?? 0) <= retryAfterCeilingSeconds {
                 let cause = HeyError.fromResponse(status: status, method: operation.method, headers: received.headers, body: Data())
-                // A Retry-After on any status that earns a resend — a 503 says how long the outage
-                // is expected to last as plainly as a 429 says how long to back off — honoured as
-                // given, zero included: HEY saying "now" is not a reason to wait the backoff instead.
-                let wait = retryAfterSeconds(received.headers["Retry-After"]).map { Duration.seconds($0) } ?? waitFor(delay)
+                let wait = asked.map { Duration.seconds($0) } ?? waitFor(delay)
                 hooks.onRequestEnd(info, result: RequestResult(statusCode: status, duration: duration, error: cause))
                 hooks.onRetry(info, attempt: attempt + 1, error: cause, delay: wait)
                 try await shared.sleep(wait)
@@ -775,14 +791,17 @@ public final class HeyClient: Sendable {
 
     /// Sends one request and follows the redirects it is answered with, up to ten hops, unless the
     /// operation is one that takes the redirect for its answer or follows none: a write follows
-    /// none (``HeyOperation/followsHops``), but for the upload's PUT to storage. Credentials stay on
-    /// the origin they were meant for: a hop to another origin goes out without the headers the
-    /// auth strategy set, whatever it called them, and without the usual suspects. A hop that stays
-    /// on HEY keeps the client's account scope, unless the request went out unsigned: that URL is
-    /// the storage service's, wherever it lives, and its hops go as named.
+    /// none (``HeyOperation/followsHops``), the upload's PUT to storage included. Credentials stay on
+    /// the origin they were meant for: once the chain has left it, every hop goes out with the
+    /// `User-Agent`, the `Accept` and, when it carries the body, the `Content-Type`, and nothing
+    /// else — no header the auth strategy set, whatever it called them, and none the caller added.
+    /// A hop that stays on HEY keeps the client's account scope, unless the request went out
+    /// unsigned: that URL is the storage service's, wherever it lives, and its hops go as named.
     ///
     /// The transport reads each body only as far as its bound, so a body is refused while it is
-    /// still arriving rather than after all of it has been held.
+    /// still arriving rather than after all of it has been held: a success to the configured cap
+    /// (the fixed one for a blob), an error answer and anything the token endpoint answers to
+    /// ``HeyError/maxErrorBodyBytes``.
     private func transmit(_ operation: HeyOperation, _ start: URL, _ prepared: Prepared) async throws -> Received {
         var url = start
         var request = prepared.request
@@ -790,6 +809,9 @@ public final class HeyClient: Sendable {
         var signedUnder = prepared.signedUnder
         var hops = 0
         var authenticated = !operation.isUnsigned
+        // Set once a hop leaves the origin the chain started on, and never cleared: a hop that comes
+        // back goes where a server elsewhere chose, and is no more HEY's than the one before it.
+        var leftOrigin = false
         let captures = operation.capturesRedirects
         // A route whose body is itself a credential takes no hop, and neither does a write: any
         // 3xx is its answer.
@@ -797,6 +819,20 @@ public final class HeyClient: Sendable {
         let follows = !captures && !refusesRedirects
         let emptyOn = operation.emptyOn
         let bound = isParsed(operation.accept) ? shared.config.effectiveMaxResponseBodyBytes : HeyConfig.maxResponseBodyBytes
+        // An error answer is read no further than the SDK keeps of one (``HeyError/maxErrorBodyBytes``),
+        // and so is anything the token endpoint answers, on any status: a token is a few hundred
+        // bytes, and a body past that is not one.
+        //
+        // An error's body is cut to that rather than refused, so nothing past it is worth waiting
+        // for. A transport reads one byte past the limit it is given, to tell a body over it from
+        // one exactly at it, so the limit is one short: the read ends the moment the prefix is
+        // full, though the server sends nothing more and never closes. A client bound below the
+        // error limit still refuses a body past it.
+        let readsLittle = operation.route?.unsigned == true
+        let limitFor: @Sendable (Int) -> Int = { status in
+            if status >= 400 { return bound < HeyError.maxErrorBodyBytes ? bound : HeyError.maxErrorBodyBytes - 1 }
+            return readsLittle ? min(bound, HeyError.maxErrorBodyBytes) : bound
+        }
 
         while true {
             let from = url
@@ -816,13 +852,18 @@ public final class HeyClient: Sendable {
                 {
                     return nil
                 }
-                return bound
+                return limitFor(status)
             }
             // A hop from https down to plain http is never taken, on any hop of the chain: a 307 or
-            // 308 would resend the body in the clear. The 3xx is the answer, an error carrying its
-            // status, as for a route that follows no redirect.
+            // 308 would resend the body in the clear. Nor is one to a URL carrying a userinfo, on
+            // any origin: it would go out as credentials, and be rendered wherever the URL is. The
+            // 3xx is the answer, an error carrying its status, as for a route that follows no
+            // redirect, naming nothing of the Location.
             if follows, redirectStatuses.contains(response.status), let location = response.headers["Location"],
-               let target = resolveReference(url, location), !isDowngrade(url, target)
+               let target = resolveReference(url, location), !isDowngrade(url, target), !carriesUserinfo(target),
+               // A download's hop off HEY is the signed storage URL HEY named: the one destination
+               // it vouched for, and nothing that destination names in turn.
+               !(operation.bodySink != nil && leftOrigin)
             {
                 guard hops < maxRedirects else {
                     throw HeyError.network(
@@ -833,8 +874,11 @@ public final class HeyClient: Sendable {
                 let next = operation.isUnsigned ? target : scoped(target)
                 try requireSecureEndpoint(next)
                 let sameOrigin = isSameOrigin(url, next)
-                if !sameOrigin { authenticated = false }
-                request = redirected(request, status: response.status, from: url, to: next, credentialNames: credentials.names)
+                if !sameOrigin {
+                    authenticated = false
+                    leftOrigin = true
+                }
+                request = redirected(request, status: response.status, to: next, credentialNames: credentials.names, offOrigin: leftOrigin)
                 // The signature was for the URL and method the hop left behind; on the origin it is
                 // made again for the ones it goes to, and off it never is. The count moves with it: a
                 // 401 on the hop is about the credentials it carried.
@@ -879,22 +923,31 @@ public final class HeyClient: Sendable {
                     bodyError: kept && !lenient
                         ? networkFailure(interruption, requested: hops > 0 ? nil : requestedURL(operation, url), retryable: false) : nil)
             }
-            let refusal: HeyError? = response.bodyExceeded
+            let limit = limitFor(response.status)
+            // An error body past the error limit is kept to that limit, as it always was: its prefix
+            // still maps to the status. Past the limit the client was configured with, any body is
+            // refused, as is a token endpoint's success.
+            let keepsPrefix = response.bodyExceeded && response.status >= 400 && bound >= HeyError.maxErrorBodyBytes
+            let refusal: HeyError? = response.bodyExceeded && !keepsPrefix
                 ? .api(
-                    message: "response body exceeds \(bound) bytes", httpStatus: nil, retryable: false,
+                    message: "response body exceeds \(limit) bytes", httpStatus: nil, retryable: false,
                     detail: ErrorDetail(responseTooLarge: true))
                 : nil
+            let body = keepsPrefix ? Data(response.body.prefix(HeyError.maxErrorBodyBytes)) : response.bodyExceeded ? Data() : response.body
             return Received(
                 url: url, status: response.status, headers: response.headers,
-                body: response.bodyExceeded ? Data() : response.body, refusal: refusal, redirected: hops > 0,
-                authenticated: authenticated, signedUnder: signedUnder, bearer: credentials.headers["authorization"]?.first)
+                body: body, refusal: refusal, redirected: hops > 0,
+                authenticated: authenticated, signedUnder: signedUnder, bearer: credentials.headers["authorization"]?.first,
+                leftOrigin: leftOrigin)
         }
     }
 
-    /// The request for the hop: the outgoing one's headers less the validator, less the strategy's
-    /// own headers (a fresh signing puts them back when the hop stays on the origin), and less
-    /// anything credential-like when it does not.
-    private func redirected(_ outgoing: HTTPRequest, status: Int, from: URL, to: URL, credentialNames: Set<String>) -> HTTPRequest {
+    /// The request for the hop. On the origin: the outgoing one's headers less the validator and
+    /// the strategy's own headers (a fresh signing puts them back). Once the chain is `offOrigin`:
+    /// of what is left, only what any client sends anywhere, by allowlist
+    /// (``isHeaderKeptOffOrigin(_:carriesBody:)``), since a denylist misses whatever a caller named
+    /// its credential.
+    private func redirected(_ outgoing: HTTPRequest, status: Int, to: URL, credentialNames: Set<String>, offOrigin: Bool) -> HTTPRequest {
         // A 303 says fetch the answer, whatever the method; a 301 or 302 is only allowed to turn a
         // POST into a GET, and leaves a PUT, PATCH or DELETE as it was, since a GET in its place
         // would report a mutation done that never reached where it was sent; a 307 or 308 keeps
@@ -906,15 +959,18 @@ public final class HeyClient: Sendable {
         default: keepBody = true
         }
         var request = HTTPRequest(method: keepBody ? outgoing.method : "GET", url: to)
-        // A storage hop's redirect is still the storage service's transfer.
+        // A download's hop to storage is still bounded as the storage service's transfer.
         request.storageHop = outgoing.storageHop
         request.bodySink = outgoing.bodySink
-        let sameOrigin = isSameOrigin(from, to)
         for (name, value) in outgoing.headers {
+            // First, since a strategy may put its credential under a name the allowlist keeps.
+            if credentialNames.contains(name.lowercased()) { continue }
+            if offOrigin {
+                if isHeaderKeptOffOrigin(name, carriesBody: keepBody && outgoing.body != nil) { request.headers.add(name, value) }
+                continue
+            }
             // The validator was the resource asked for's; the one pointed to has its own.
             if name.caseInsensitiveCompare("If-None-Match") == .orderedSame { continue }
-            if credentialNames.contains(name.lowercased()) { continue }
-            if !sameOrigin, isSensitiveHeader(name) { continue }
             // A hop that drops the body drops everything that described it — the type, the length,
             // the checksum storage wanted — since a GET with a Content-MD5 and nothing to check it
             // against is a request the destination may well refuse.
@@ -1005,6 +1061,11 @@ public final class HeyClient: Sendable {
             throw HeyError.api(
                 message: "\(operation.label) answered \(status) and follows no redirect: its body would go wherever the Location points",
                 httpStatus: status, retryable: false, detail: ErrorDetail(requestId: headers["X-Request-Id"]))
+        }
+        if operation.bodySink != nil, received.leftOrigin, redirectStatuses.contains(status) {
+            throw HeyError.api(
+                message: "redirect \(status) on the signed download hop is not followed", httpStatus: status, retryable: false,
+                detail: ErrorDetail())
         }
         if !operation.followsHops, (300...399).contains(status) {
             throw HeyError.api(

@@ -317,7 +317,7 @@ private const val CHANGED = "the file changed while it was uploaded"
  * the file afresh and tells the [hop]'s watchdog, and [progress] as a running count from zero,
  * as the engine takes it. The length is known, so it goes with a `Content-Length` as the bytes
  * always have. Undressed — no [hop] — it is the body a request built for a file carries until
- * the hop dresses it ([StorageHop.dress]), and a redirect that keeps the body carries it on.
+ * the hop dresses it ([StorageHop.dress]). The put follows no redirect, so the body goes once.
  *
  * A read body rather than a written one ([OutgoingContent.WriteChannelContent]): every engine
  * but CIO runs a written body in a writer of its own and reads the channel that writer fills,

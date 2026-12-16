@@ -46,12 +46,14 @@ public struct HeyConfig: Sendable, Equatable {
     /// when longer.
     public var baseRetryDelay: Duration?
     /// The most the client waits between attempts, jitter included. The wait a `Retry-After`
-    /// names is honoured as given.
+    /// names is honoured as given up to 60 seconds; a longer one is not waited out, and the
+    /// answer comes back as its error without a resend.
     public var maxRetryDelay: Duration
     /// The most added at random to each wait, so resends from many clients do not land together.
     public var maxRetryJitter: Duration
     /// The most a JSON or HTML answer may deliver before the client refuses to hold it. Zero or
-    /// less is the default.
+    /// less is the default. An error answer, and anything the token endpoint answers, is read to
+    /// at most ``HeyError/maxErrorBodyBytes`` whatever this says.
     public var maxResponseBodyBytes: Int
 
     public init(

@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { createHash } from "node:crypto";
+import { validateHeaderValue } from "node:http";
 import {
   GeneratedOperations,
   operationMetadata,
@@ -14,13 +15,15 @@ import type {
   RequestOptions,
   Transport,
 } from "./protocol.js";
-import { HeyError, responseError } from "./errors.js";
+import { HeyError, responseError, storageResponseError } from "./errors.js";
 import {
   assertSafeNumbers,
   networkFailure,
   nextLink,
   parseJSON,
+  MAX_ERROR_BODY_BYTES,
   readBounded,
+  readPrefix,
   sameOriginURL,
   secureURL,
   stringifyJSON,
@@ -176,6 +179,11 @@ function responseErrorFromText(
   }
   return responseError(response, body, oauth);
 }
+/**
+ * The longest Retry-After a retry waits out, in seconds. A longer one ends the retries: the
+ * response is the answer, as the error its status maps to.
+ */
+const RETRY_AFTER_CEILING_SECONDS = 60;
 function retryDelayMs(
   meta: Metadata,
   options: ClientOptions,
@@ -590,8 +598,18 @@ class HttpTransport implements Transport {
           headers: response.headers,
         };
       let text: string;
+      // An error's body is read to a prefix of at most 1 MiB, the status keeping its
+      // mapping; a success's is refused past maxResponseBodyBytes. A token exchange or
+      // revocation is held to 1 MiB on any status, as the OAuth helpers are.
+      const errorBody = response.status >= 400;
+      const limit =
+        errorBody || meta.unsigned
+          ? Math.min(this.maxBytes, MAX_ERROR_BODY_BYTES)
+          : this.maxBytes;
       try {
-        text = await readBounded(response, this.maxBytes, signal);
+        text = errorBody
+          ? await readPrefix(response, limit, signal)
+          : await readBounded(response, limit, signal);
       } catch (error) {
         signal.throwIfAborted();
         // An operation whose work is done once HEY answers a success reads a 2xx body it
@@ -632,19 +650,19 @@ class HttpTransport implements Transport {
         let ms = retryDelayMs(meta, this.options, attempt);
         if (retryAfter !== null) {
           const value = retryAfter.trim();
-          if (/^\d+$/.test(value)) {
-            const seconds = Number(value);
-            if (
-              !Number.isFinite(seconds) ||
-              seconds > Math.floor(2_147_483_647 / 1000)
-            )
-              throw responseErrorFromText(response, text, meta.oauthErrors);
-            ms = Math.max(ms, seconds * 1000);
-          } else {
+          // The server's wait, in milliseconds, when it names one.
+          let asked: number | undefined;
+          if (/^\d+$/.test(value)) asked = Number(value) * 1000;
+          else {
             const parsed = Date.parse(value) - Date.now();
-            if (Number.isFinite(parsed) && parsed >= 0)
-              ms = Math.max(ms, parsed);
+            if (Number.isFinite(parsed) && parsed >= 0) asked = parsed;
           }
+          // A wait past the ceiling is not taken and the request is not resent: the answer
+          // is the error its status maps to, now. Waiting the ceiling and resending early
+          // would go against what the server asked.
+          if (asked !== undefined && !(asked <= RETRY_AFTER_CEILING_SECONDS * 1000))
+            throw responseErrorFromText(response, text, meta.oauthErrors);
+          if (asked !== undefined) ms = Math.max(ms, asked);
         }
         // Never retry earlier than Retry-After, nor overflow the platform timer.
         if (ms > 2_147_483_647)
@@ -886,7 +904,27 @@ export class HeyClient extends GeneratedOperations {
     if (!target?.url)
       throw new HeyError("usage", "Missing direct upload target");
     const url = secureURL(target.url);
-    const headers = new Headers(target.headers);
+    // Plain http is the local development server's, so it is taken for storage only when the
+    // client itself talks to HEY over plain http; under an https baseUrl it is refused.
+    if (url.protocol === "http:" && this.http.base.protocol !== "http:")
+      throw new HeyError(
+        "usage",
+        "The direct upload's URL must use HTTPS when baseUrl does",
+      );
+    let headers: Headers;
+    try {
+      headers = new Headers(target.headers);
+      // Headers lets through control characters that node:http refuses, which would
+      // otherwise surface as a retryable network failure carrying that refusal.
+      headers.forEach((value, name) => validateHeaderValue(name, value));
+    } catch {
+      // Either refuses a name or value it cannot send with a TypeError that names it, and
+      // HEY named these, so the refusal is passed on without it.
+      throw new HeyError(
+        "api_error",
+        "The direct upload names a header that is not a valid header",
+      );
+    }
     headers.delete("Authorization");
     headers.delete("Cookie");
     // One copy of the caller's bytes, taken now: the PUT reads them as the socket takes
@@ -906,7 +944,7 @@ export class HeyClient extends GeneratedOperations {
 
   /**
    * The storage PUT on the client's fetch, used when a proxy is in play: no whole-request
-   * cap, fetch's own connect bounds, and the answer's body read under the stall bound.
+   * cap, fetch's own connect bounds, and a 2xx answer's body read under the stall bound.
    */
   private async putThroughFetch(
     url: URL,
@@ -927,11 +965,16 @@ export class HeyClient extends GeneratedOperations {
     } catch (cause) {
       networkFailure(cause, callerSignal);
     }
+    if (!response.ok) {
+      // The status is the error, whatever becomes of the body, which is let go unread. The
+      // cancellation is not waited on: on a caller's fetch it may never settle.
+      response.body?.cancel().catch(() => {});
+      throw storageResponseError(response);
+    }
     try {
       await drainStorageAnswer(response, this.http.maxBytes, callerSignal);
     } catch (cause) {
       networkFailure(cause, callerSignal);
     }
-    if (!response.ok) throw responseError(response, undefined);
   }
 }

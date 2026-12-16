@@ -66,5 +66,176 @@
       {"type": "statusCode", "expected": 404}
     ],
     "tags": ["retry", "404"]
+  },
+  {
+    "name": "A Retry-After past the 60-second ceiling on a 429 is not waited out",
+    "description": "A Retry-After of at most 60 seconds is waited and the request resent. A longer one is not slept: the 429 comes back at once as rate_limit, with nothing resent.",
+    "operation": "GetBox",
+    "method": "GET",
+    "path": "/boxes/{boxId}",
+    "pathParams": {
+      "boxId": 12345
+    },
+    "mockResponses": [
+      {
+        "status": 429,
+        "headers": {
+          "Retry-After": "86400"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 12345,
+          "kind": "imbox",
+          "name": "Imbox",
+          "title": "Imbox"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "rate_limit"
+      }
+    ],
+    "tags": [
+      "retry",
+      "429",
+      "rate-limit",
+      "retry-after-ceiling"
+    ]
+  },
+  {
+    "name": "A Retry-After one second past the ceiling on a 503 is not waited out",
+    "description": "61 seconds is past the 60-second ceiling, so the 503 comes back at once as the error its status maps to, with nothing resent.",
+    "operation": "GetBox",
+    "method": "GET",
+    "path": "/boxes/{boxId}",
+    "pathParams": {
+      "boxId": 12345
+    },
+    "mockResponses": [
+      {
+        "status": 503,
+        "headers": {
+          "Retry-After": "61"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 12345,
+          "kind": "imbox",
+          "name": "Imbox",
+          "title": "Imbox"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "api_error"
+      }
+    ],
+    "tags": [
+      "retry",
+      "503",
+      "retry-after-ceiling"
+    ]
+  },
+  {
+    "name": "A saturating Retry-After HTTP-date far in the future is not waited out",
+    "description": "An HTTP-date years away is past the ceiling like any long delta.",
+    "operation": "GetBox",
+    "method": "GET",
+    "path": "/boxes/{boxId}",
+    "pathParams": {
+      "boxId": 12345
+    },
+    "mockResponses": [
+      {
+        "status": 429,
+        "headers": {
+          "Retry-After": "Thu, 31 Dec 9998 23:59:59 GMT"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 12345,
+          "kind": "imbox",
+          "name": "Imbox",
+          "title": "Imbox"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "rate_limit"
+      }
+    ],
+    "tags": [
+      "retry",
+      "429",
+      "rate-limit",
+      "retry-after-ceiling"
+    ]
+  },
+  {
+    "name": "A Retry-After count too long to hold is past the ceiling, not no value",
+    "description": "A delta-seconds value past every integer type saturates: it is still a long wait, and reading it as no value would resend on the backoff.",
+    "operation": "GetBox",
+    "method": "GET",
+    "path": "/boxes/{boxId}",
+    "pathParams": {
+      "boxId": 12345
+    },
+    "mockResponses": [
+      {
+        "status": 429,
+        "headers": {
+          "Retry-After": "99999999999999999999999999"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 12345,
+          "kind": "imbox",
+          "name": "Imbox",
+          "title": "Imbox"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "rate_limit"
+      }
+    ],
+    "tags": [
+      "retry",
+      "429",
+      "rate-limit",
+      "retry-after-ceiling"
+    ]
   }
 ]

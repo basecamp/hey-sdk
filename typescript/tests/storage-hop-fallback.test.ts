@@ -36,7 +36,7 @@ it("takes the SDK's own transport when no proxy is in play", async () => {
   try {
     const { port } = storage.address() as AddressInfo;
     const fetch = vi.fn(async () => new Response(null, { status: 204 }));
-    await new HeyClient({ token: "x", fetch }).uploadBytes(
+    await new HeyClient({ token: "x", fetch, baseUrl: "http://localhost" }).uploadBytes(
       {
         ...upload,
         direct_upload: {
@@ -99,6 +99,25 @@ describe("with a proxy in play", () => {
     }
   });
 
+  it("carries no location on storage's redirect answered through fetch", async () => {
+    vi.stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
+    const fetch = vi.fn(async () => {
+      const response = new Response(null, {
+        status: 302,
+        headers: { Location: "/bucket/elsewhere" },
+      });
+      // A real fetch names where the answer came from.
+      Object.defineProperty(response, "url", { value: upload.direct_upload.url });
+      return response;
+    });
+    const error = await new HeyClient({ token: "x", fetch })
+      .uploadBytes(upload, new Uint8Array([1]))
+      .catch((value: unknown) => value);
+    expect(error).toMatchObject({ code: "api_error", httpStatus: 302 });
+    expect((error as { location?: string }).location).toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   // An answer body that moves a byte, then stalls, read through fetch.
   const stalling = (cancelled: { at?: number }, empty = false) =>
     new ReadableStream<Uint8Array>({
@@ -139,6 +158,48 @@ describe("with a proxy in play", () => {
       expect(cancelled.at).toBeDefined();
     },
   );
+
+  // The stall bound stays at its two minutes here, past the test's own limit.
+  it.each([
+    ["stalls", (cancelled: { at?: number }) => stalling(cancelled)],
+    [
+      "runs past the body cap",
+      (cancelled: { at?: number }) =>
+        new ReadableStream<Uint8Array>({
+          pull: (controller) => controller.enqueue(new Uint8Array(1000)),
+          cancel: () => {
+            cancelled.at = performance.now();
+          },
+        }),
+    ],
+    [
+      "fails",
+      (cancelled: { at?: number }) =>
+        new ReadableStream<Uint8Array>({
+          pull: () => {
+            cancelled.at = performance.now();
+            throw new Error("cut off");
+          },
+        }),
+    ],
+  ])("answers a 503 with its status when its body %s", async (_, body) => {
+    vi.stubEnv("HTTPS_PROXY", "http://proxy.test:3128");
+    const cancelled: { at?: number } = {};
+    const fetch = vi.fn(
+      async () => new Response(body(cancelled), { status: 503 }),
+    );
+    const error = await new HeyClient({
+      token: "x",
+      fetch,
+      maxResponseBodyBytes: 100,
+    })
+      .uploadBytes(upload, new Uint8Array([1]))
+      .catch((value: unknown) => value);
+    expect(error).toMatchObject({ code: "api_error", httpStatus: 503 });
+    // The body is let go, not left open.
+    expect(cancelled.at).toBeDefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 
   it("is cancelled by the caller's signal while reading an answer that ignores it", async () => {
     vi.stubEnv("HTTPS_PROXY", "http://proxy.test:3128");

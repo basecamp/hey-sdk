@@ -38,6 +38,28 @@ internal fun resolveReference(base: Url, reference: String): Url? {
     }.getOrNull()
 }
 
+/**
+ * The authority of an absolute or network-path reference as written, "" for any other: a
+ * parser may drop an empty userinfo (`https://@host`, `https://:@host`), which shows only here.
+ */
+private fun rawAuthority(reference: String): String {
+    val start = reference.indexOf("//")
+    if (start < 0) return ""
+    val scheme = reference.substring(0, start)
+    if (scheme.isNotEmpty() && !URI_SCHEME.matches(scheme)) return ""
+    return reference.substring(start + 2).split('/', '?', '#', '\\').first()
+}
+
+private val URI_SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:$")
+
+/**
+ * Whether a redirect's [location], resolved to [target], names a username or a password: the
+ * hop would send them as Basic credentials, and hooks and logs would render them. An `@` in
+ * the path or the query is no userinfo.
+ */
+internal fun carriesUserinfo(target: Url, location: String): Boolean =
+    target.user != null || target.password != null || '@' in rawAuthority(location.trim())
+
 /** Whether a hop from [from] to [to] leaves https for plain http, which a redirect never may. */
 internal fun isDowngrade(from: Url, to: Url): Boolean =
     from.protocol.name.equals("https", ignoreCase = true) && to.protocol.name.equals("http", ignoreCase = true)
@@ -106,6 +128,25 @@ private val BODY_HEADERS = setOf("digest", "repr-digest", "last-modified")
 internal fun isContentHeader(name: String): Boolean {
     val lowered = name.lowercase()
     return lowered.startsWith("content-") || lowered in BODY_HEADERS
+}
+
+/**
+ * The only headers a redirect hop carries once the chain has left the origin it started on:
+ * an allowlist, not a denylist, so a header the SDK cannot name — a caller's own, or HEY's
+ * `Hey-Content-Version` — never goes along. `Content-Type` goes only with a body, and a
+ * download's `Range` and `If-Range` only on a download, which asks storage for the rest of a
+ * file it already began.
+ */
+private val CROSS_ORIGIN_HEADERS = setOf("user-agent", "accept")
+private val CROSS_ORIGIN_BODY_HEADERS = setOf("content-type")
+private val CROSS_ORIGIN_DOWNLOAD_HEADERS = setOf("range", "if-range")
+
+/** Whether [name] may go on a hop once the chain has left its origin ([CROSS_ORIGIN_HEADERS]). */
+internal fun crossesOrigins(name: String, withBody: Boolean, download: Boolean): Boolean {
+    val lowered = name.lowercase()
+    return lowered in CROSS_ORIGIN_HEADERS ||
+        (withBody && lowered in CROSS_ORIGIN_BODY_HEADERS) ||
+        (download && lowered in CROSS_ORIGIN_DOWNLOAD_HEADERS)
 }
 
 /** Whether a header carries credentials and must be neither logged nor sent to another origin. */

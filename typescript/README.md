@@ -159,12 +159,14 @@ than `forbidden`: HEY wants the person's password again, so enter sudo with `cre
 and make the call again.
 Error messages are bounded and HTML error pages are not echoed. `retryable` describes
 the error, not permission to replay a mutation. Only model-declared safe operations
-retry 429/503 with Retry-After/exponential delay. Explicit `natural: false` overrides
+retry 429/503 with Retry-After/exponential delay. A Retry-After past 60 seconds is not
+waited out: the response is answered at once as the error its status maps to, unresent. Explicit `natural: false` overrides
 HTTP method inference (notably `UpdateMessage` PUT). Ambiguous network errors are not
 replayed. There are no invented idempotency headers. Redirects are surfaced as errors.
 HEY answers two writes with a redirect when they go through, `undoTopicSend` and
 `restoreEntry`, and the redirect's `HeyError` carries its `location` when it points at
-HEY itself. An undo's 302 or 303 is the success, and `undoneEntryId(error.location)` names
+HEY itself. A `Location` carrying a username or password is never carried, on any origin: the
+error's message names the origin it points at, and nothing more. An undo's 302 or 303 is the success, and `undoneEntryId(error.location)` names
 the entry it called back; its 400 is nothing left to call back. A restore's redirect is the
 success only when `restoredTopicId(error.location)` names the thread: a redirect to the
 draft's editor (a held message HEY could not send) or to the family reactivation page
@@ -183,8 +185,11 @@ An error whose body is cut off keeps its status.
 
 HTTPS is mandatory except localhost HTTP. Default timeout is 30 seconds per operation,
 including retries (`timeoutMs`); the attachment upload's PUT to storage is bounded by
-phase instead (see Attachments). Pass `{ signal }` for cancellation. JSON/error bodies are capped at
-16 MiB of decompressed bytes (`maxResponseBodyBytes`, positive and finite). Options
+phase instead (see Attachments). Pass `{ signal }` for cancellation. JSON bodies are capped at
+16 MiB of decompressed bytes (`maxResponseBodyBytes`, positive and finite); a larger one is
+refused as `response_too_large`. An error's body is read to its first 1 MiB (or
+`maxResponseBodyBytes`, when smaller) and no further, and its status keeps its mapping. A token
+exchange or revocation (`createToken`, `revokeToken`) reads at most 1 MiB on any status. Options
 include `maxRetries`, `maxPages`, `timeoutMs`, `fetch` and opt-in `cache` (bounded ETag
 revalidation partitioned by current token and scoped URL). No Go circuit breaker,
 bulkhead, hooks, persistent token store, or streaming download parity is claimed.
@@ -195,17 +200,20 @@ Call generated `createDirectUpload` with the filename, byte size, base64 MD5 che
 (Active Storage's integrity requirement), and content type. Then call
 `uploadBytes(result.data!, bytes)` with the returned target. Signed upload URLs receive
 only returned headers (Authorization/Cookie removed) and the exact bytes, never the
-HEY token or account filter. Redirects and insecure targets are refused. The PUT is sent
+HEY token or account filter. Redirects and insecure targets are refused; a plain-http
+(localhost) target is taken only when `baseUrl` is itself plain http. The PUT is sent
 once, and the bytes are copied when `uploadBytes` is called. It is never bounded as a
 whole, so `timeoutMs` does not cut a large file on a slow link. With no proxy in play it
 goes on the SDK's own node:http(s) transport, not the client's `fetch`, bounded wherever
 no bytes move: 30 seconds to connect, 10 for the TLS handshake, and two minutes in which
-the socket takes no byte of the file, storage doesn't answer once the file is sent, or its
-answer sends no byte. A lapse fails as a retryable `network` HeyError naming the phase.
+the socket takes no byte of the file, storage doesn't answer once the file is sent, or a 2xx
+answer's body sends no byte. A lapse before the answer fails as a retryable `network` HeyError
+naming the phase; one in a 2xx's body leaves the upload stored. Any other status is its error
+at once, its body unread.
 Whenever a proxy is in play (`HTTP_PROXY`, `HTTPS_PROXY`, `http_proxy`, `https_proxy` or
 `NODE_USE_ENV_PROXY` in the environment, or a `proxyEnv` on Node's global agents), the PUT
 goes through the client's `fetch`, which chooses the proxy: fetch's own connect bounds
-apply, and the answer's body is read under the two-minute stall bound. There is no
+apply, and a 2xx answer's body is read under the two-minute stall bound. There is no
 automatic signing/download helper: returned signed download URLs remain opaque data.
 
 ## Development

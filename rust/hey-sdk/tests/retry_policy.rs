@@ -559,3 +559,61 @@ async fn a_put_the_spec_calls_not_idempotent_is_sent_once() {
     assert_eq!(error.http_status(), Some(503));
     assert_eq!(requests(&server).await, 1);
 }
+
+/// Counts the resends the client announces.
+#[derive(Default)]
+struct CountingRetries(std::sync::atomic::AtomicUsize);
+
+impl hey_sdk::observability::Hooks for CountingRetries {
+    fn on_retry(&self, _: &hey_sdk::observability::RequestInfo, _: u32, _: &hey_sdk::Error) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// A `Retry-After` longer than the client's 60-second ceiling is not slept on or resent:
+/// the answer that named it is the result, at once, and no retry is announced. A count too
+/// long to hold saturates rather than reading as no value, which would resend at once.
+#[tokio::test]
+async fn a_retry_after_past_the_ceiling_is_not_waited_out() {
+    for (status, asked) in [
+        (429, "61"),
+        (429, "86400"),
+        (429, "99999999999999999999999999"),
+        (429, "Thu, 31 Dec 9998 23:59:59 GMT"),
+        (503, "61"),
+        (503, "86400"),
+    ] {
+        let server = MockServer::start().await;
+        first(
+            &server,
+            "/boxes.json",
+            1,
+            ResponseTemplate::new(status).insert_header("Retry-After", asked),
+        )
+        .await;
+        always(
+            &server,
+            "GET",
+            "/boxes.json",
+            ResponseTemplate::new(200).set_body_json(json!([])),
+        )
+        .await;
+        let retries = std::sync::Arc::new(CountingRetries::default());
+        let client = builder(&server).hooks(retries.clone()).build().unwrap();
+
+        let started = Instant::now();
+        let error = client.boxes().list().await.unwrap_err();
+
+        assert_eq!(error.http_status(), Some(status), "{status} {asked}");
+        assert_eq!(requests(&server).await, 1, "{status} {asked}");
+        assert_eq!(
+            retries.0.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "{status} {asked}"
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "{status} {asked}"
+        );
+    }
+}

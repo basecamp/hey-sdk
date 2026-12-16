@@ -412,3 +412,65 @@ async fn reserved_blob(server: &MockServer) -> Value {
     let body: Value = serde_json::from_slice(&requests[0].body).unwrap();
     body["blob"].clone()
 }
+
+/// A blob read follows HEY's redirect to the storage service it signed, and no further: a
+/// redirect from the storage service is the answer, an error carrying its status, and its
+/// Location is never asked. A redirect on HEY's own origin before it is still followed.
+#[tokio::test]
+async fn a_blob_read_follows_no_redirect_from_the_storage_service() {
+    let elsewhere = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(CONTENTS))
+        .mount(&elsewhere)
+        .await;
+    let storage = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/blob"))
+        .respond_with(
+            ResponseTemplate::new(307)
+                .insert_header("Location", format!("{}/onward", elsewhere.uri())),
+        )
+        .mount(&storage)
+        .await;
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/rails/blobs/abc"))
+        .respond_with(ResponseTemplate::new(302).insert_header(
+            "Location",
+            format!("{}/rails/blobs/abc/file.bin", server.uri()),
+        ))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/rails/blobs/abc/file.bin"))
+        .respond_with(
+            ResponseTemplate::new(302)
+                .insert_header("Location", format!("{}/blob?signature=s", storage.uri())),
+        )
+        .mount(&server)
+        .await;
+
+    let client = client(&server);
+    let mut destination = Vec::new();
+    let refused = client
+        .download_blob("/rails/blobs/abc", &mut destination)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), ErrorCode::Api);
+    assert_eq!(refused.http_status(), Some(307));
+    assert!(destination.is_empty());
+
+    let read = client.get_blob("/rails/blobs/abc").await.unwrap_err();
+    assert_eq!(read.http_status(), Some(307));
+
+    assert_eq!(
+        server.received_requests().await.unwrap().len(),
+        4,
+        "HEY's own redirect is followed"
+    );
+    assert_eq!(storage.received_requests().await.unwrap().len(), 2);
+    assert!(
+        elsewhere.received_requests().await.unwrap().is_empty(),
+        "the storage service's Location was asked"
+    );
+}

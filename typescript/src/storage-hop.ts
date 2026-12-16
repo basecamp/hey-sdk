@@ -1,7 +1,7 @@
 import http from "node:http";
 import https from "node:https";
 import type { Socket } from "node:net";
-import { HeyError, responseError } from "./errors.js";
+import { HeyError, storageResponseError } from "./errors.js";
 import { networkFailure } from "./security.js";
 
 /**
@@ -135,8 +135,8 @@ export function proxyInPlay(
 }
 
 /**
- * Reads the storage service's answer to a PUT sent on fetch, under the stall bound and the
- * answer cap. Only a non-empty chunk moves the bound. Once the status has come it is the
+ * Reads the storage service's 2xx answer to a PUT sent on fetch, under the stall bound and
+ * the answer cap. Only a non-empty chunk moves the bound. Once the status has come it is the
  * answer: a stall in the body leaves it standing, as on the SDK's own transport. `signal`
  * cancels the read, whether or not the stream honours it.
  */
@@ -204,8 +204,8 @@ export async function drainStorageAnswer(
  * `fetch` the client was given: Fetch reports no progress of the request body (a stream's
  * pulls run ahead of the network), and a bound without it would be a cap on the whole
  * upload. Taken only when no proxy is in play (proxyInPlay); its agent carries none.
- * Sent once. A 2xx is success, and any other status its error, even when the answer's body
- * then stalls.
+ * Sent once. A 2xx is success, even when the answer's body then stalls. Any other status is
+ * its error as soon as it comes, the body unread: the error carries none of it.
  */
 export function putToStorage(
   url: URL,
@@ -295,8 +295,10 @@ export function putToStorage(
     req.on("response", (res) => {
       watchdog.enter("receiving");
       const status = res.statusCode ?? 0;
-      answer = () => {
-        if (status >= 200 && status < 300) return settle();
+      res.on("error", failed);
+      if (status < 200 || status >= 300) {
+        // The status is the error, and the body is no part of it, so it is not waited on: one
+        // that stalls, is cut off or runs past the cap must not take the status's place.
         let response: Response;
         try {
           const h = new Headers();
@@ -312,8 +314,9 @@ export function putToStorage(
             new HeyError("api_error", `HEY returned HTTP ${status}`, status),
           );
         }
-        settle(responseError(response, undefined, false, url.href));
-      };
+        return settle(storageResponseError(response));
+      }
+      answer = () => settle();
       let size = 0;
       res.on("data", (chunk: Buffer) => {
         watchdog.progress();
@@ -329,8 +332,7 @@ export function putToStorage(
             ),
           );
       });
-      res.on("end", () => answer!());
-      res.on("error", failed);
+      res.on("end", () => settle());
       res.on("close", () => {
         if (!res.complete)
           failed(new Error("The storage service's answer was cut off"));

@@ -34,7 +34,7 @@ data class HeyConfig(
     val maxRetryDelay: Duration = DEFAULT_MAX_RETRY_DELAY,
     /** The most added at random to each wait, so resends from many clients do not land together. */
     val maxRetryJitter: Duration = DEFAULT_MAX_RETRY_JITTER,
-    /** The most a JSON or HTML answer may deliver before the client refuses to hold it. */
+    /** The most a JSON or HTML answer may deliver before the client refuses to hold it. An error answer is read to a mebibyte at most whatever this says, and the token endpoint's answer to a mebibyte at most. */
     val maxResponseBodyBytes: Int = DEFAULT_MAX_RESPONSE_BODY_BYTES,
 ) {
     init {

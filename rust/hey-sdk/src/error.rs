@@ -680,16 +680,27 @@ fn retry_hint(retry_after: Option<u64>) -> String {
     }
 }
 
+/// Where a `Retry-After` reading saturates: a count too long to hold is still a long wait,
+/// and reading it as no value would resend at once.
+const MAX_RETRY_AFTER_SECONDS: u64 = i32::MAX as u64;
+
 /// The wait `Retry-After` asks for, in seconds. The header carries either a count of
-/// seconds or the HTTP-date the wait is over, and a date already past asks for no wait at
-/// all.
+/// seconds, digits only, or the HTTP-date the wait is over, and a date already past asks for
+/// no wait at all. Either saturates at `MAX_RETRY_AFTER_SECONDS`.
 pub(crate) fn retry_after_seconds(headers: &HeaderMap) -> Option<u64> {
     let asked = headers.get("retry-after")?.to_str().ok()?.trim();
-    if let Ok(seconds) = asked.parse::<i64>() {
-        u64::try_from(seconds).ok()
+    if !asked.is_empty() && asked.bytes().all(|byte| byte.is_ascii_digit()) {
+        Some(
+            asked
+                .parse::<u64>()
+                .map_or(MAX_RETRY_AFTER_SECONDS, |seconds| {
+                    seconds.min(MAX_RETRY_AFTER_SECONDS)
+                }),
+        )
     } else {
         let until = jiff::fmt::rfc2822::parse(asked).ok()?.timestamp();
         seconds_until(until, jiff::Timestamp::now())
+            .map(|seconds| seconds.min(MAX_RETRY_AFTER_SECONDS))
     }
 }
 
@@ -863,8 +874,32 @@ pub(crate) fn truncate(message: &str, limit: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::seconds_until;
+    use super::{MAX_RETRY_AFTER_SECONDS, retry_after_seconds, seconds_until};
+    use crate::http::{HeaderMap, HeaderValue};
     use jiff::{SignedDuration, Timestamp};
+
+    fn asked(value: &str) -> Option<u64> {
+        let mut headers = HeaderMap::new();
+        headers.insert("retry-after", HeaderValue::from_str(value).unwrap());
+        retry_after_seconds(&headers)
+    }
+
+    #[test]
+    fn a_retry_after_count_is_digits_and_saturates() {
+        assert_eq!(asked("60"), Some(60));
+        assert_eq!(asked(" 61 "), Some(61));
+        assert_eq!(asked("+5"), None);
+        assert_eq!(asked("-5"), None);
+        assert_eq!(asked("99999999999"), Some(MAX_RETRY_AFTER_SECONDS));
+        assert_eq!(
+            asked("99999999999999999999999999"),
+            Some(MAX_RETRY_AFTER_SECONDS)
+        );
+        assert_eq!(
+            asked("Thu, 31 Dec 9998 23:59:59 GMT"),
+            Some(MAX_RETRY_AFTER_SECONDS)
+        );
+    }
 
     fn at(millis: i64) -> Timestamp {
         Timestamp::from_millisecond(1_700_000_000_000 + millis).unwrap()

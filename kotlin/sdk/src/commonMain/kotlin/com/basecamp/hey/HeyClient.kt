@@ -14,6 +14,7 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.timeout
+import io.ktor.client.utils.EmptyContent
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareRequest
@@ -68,6 +69,21 @@ private val DEFAULT_BASE_DELAY: Duration = 1.seconds
 
 /** The statuses a request the model says nothing about — a path the caller wrote — is resent on. */
 private val RETRYABLE_STATUSES = listOf(429, 500, 502, 503, 504)
+
+/**
+ * The longest `Retry-After` the client waits out before resending. A longer one is not slept
+ * and nothing is resent: the answer comes back at once as the error its status maps to,
+ * carrying the server's value, so the caller decides whether to wait a day for HEY. Not a cap:
+ * waiting the ceiling and resending early would be asking again before HEY said to.
+ */
+internal const val RETRY_AFTER_CEILING_SECONDS: Long = 60
+
+/**
+ * The most one exchange with the token endpoint (CreateToken, RevokeToken) may take, whatever
+ * the client's own timeout: it carries a grant or a token, and a stalled one must not hold a
+ * sign-in or a refresh for ever. A client timeout shorter than this still wins.
+ */
+internal val TOKEN_TIMEOUT: Duration = 30.seconds
 private const val ACCOUNT_FILTER_PARAMETER = "filtered_account_id"
 private const val MAX_REDIRECTS = 10
 private val REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
@@ -132,7 +148,11 @@ class HeyClientBuilder {
     /** The least the client waits before the first resend. A route's own policy holds it up when longer. */
     var baseRetryDelay: Duration? = null
 
-    /** The most the client waits between attempts, jitter included. The wait a `Retry-After` names is honoured as given. */
+    /**
+     * The most the client waits between attempts, jitter included. The wait a `Retry-After`
+     * names is honoured as given up to a minute; a longer one is not waited out, and the
+     * answer comes back as its error, carrying the server's value.
+     */
     var maxRetryDelay: Duration = HeyConfig.DEFAULT_MAX_RETRY_DELAY
 
     /** The most added at random to each wait. */
@@ -159,6 +179,12 @@ class HeyClientBuilder {
      * test has reason to shorten it, so it need not wait that long.
      */
     internal var storageStallTimeout: Duration = STORAGE_STALL_TIMEOUT
+
+    /**
+     * The most the token endpoint's exchange may take ([TOKEN_TIMEOUT]), whatever [timeout] says.
+     * Only a test has reason to shorten it.
+     */
+    internal var tokenTimeout: Duration = TOKEN_TIMEOUT
 
     /**
      * Custom Ktor [HttpClientEngine] (e.g., for testing with MockEngine). The client built
@@ -253,6 +279,7 @@ class HeyClientBuilder {
             hooks = hooks,
             timeSource = timeSource,
             storageStall = storageStallTimeout,
+            tokenTimeout = tokenTimeout,
             io = ioDispatcher,
             background = backgroundDispatcher,
         )
@@ -262,8 +289,10 @@ class HeyClientBuilder {
     private fun HttpClientConfig<*>.configure(timeout: Duration) {
         expectSuccess = false
         followRedirects = false
-        if (timeout.isFinite()) {
-            install(HttpTimeout) {
+        // Installed with no timeout too, setting none: a request that names its own bound, the
+        // token endpoint's, is held to it only by the plugin, whatever the client's timeout.
+        install(HttpTimeout) {
+            if (timeout.isFinite()) {
                 requestTimeoutMillis = timeout.inWholeMilliseconds
                 connectTimeoutMillis = timeout.inWholeMilliseconds
                 socketTimeoutMillis = timeout.inWholeMilliseconds
@@ -292,6 +321,8 @@ internal class Shared(
     val timeSource: TimeSource,
     /** The storage hop's stall bound ([HeyClientBuilder.storageStallTimeout]). */
     val storageStall: Duration = STORAGE_STALL_TIMEOUT,
+    /** The token endpoint's bound ([HeyClientBuilder.tokenTimeout]). */
+    val tokenTimeout: Duration = TOKEN_TIMEOUT,
     /** Where the client's own file work runs ([HeyClientBuilder.ioDispatcher]). */
     val io: CoroutineDispatcher = Dispatchers.IO,
     background: CoroutineDispatcher = Dispatchers.Default,
@@ -545,8 +576,10 @@ class HeyClient internal constructor(
      *
      * The client's timeout ends the download only once the transport has given nothing for that
      * long, never because a large file on a slow connection runs long; the engines' own socket
-     * timeouts still stand where they have them. A redirect is followed as any read's is, to
-     * the storage service's own host too, and the credentials stay on HEY's. A refusal is
+     * timeouts still stand where they have them. A redirect on HEY is followed as any read's
+     * is, to the storage service's own host too, and the credentials stay on HEY's; a redirect
+     * the storage service answers with is not followed, and is an [HeyException.Api] error
+     * carrying its status, since the host HEY named is the only one the file comes from. A refusal is
      * the error its status maps to, its body read as any other refusal's and never written to
      * [to]. A file that cannot be written fails as [HeyException.Usage].
      */
@@ -834,11 +867,14 @@ class HeyClient internal constructor(
                 attempts = maxOf(attempts, attempt)
                 continue
             }
-            if (retryable && attempt < attempts) {
+            // A Retry-After on any status that earns a resend — a 503 says how long the
+            // outage is expected to last as plainly as a 429 says how long to back off. One
+            // past the ceiling is not waited out: the answer goes back as it came, for its
+            // status to map to the error carrying the server's value, and no resend is heard.
+            val retryAfter = if (retryable) retryAfterSeconds(received.headers["Retry-After"]) else null
+            val waitsTooLong = retryAfter != null && retryAfter > RETRY_AFTER_CEILING_SECONDS
+            if (retryable && attempt < attempts && !waitsTooLong) {
                 val cause = HeyException.fromResponse(status, operation.method, received.headers, ByteArray(0))
-                // A Retry-After on any status that earns a resend — a 503 says how long the
-                // outage is expected to last as plainly as a 429 says how long to back off.
-                val retryAfter = retryAfterSeconds(received.headers["Retry-After"])
                 // A Retry-After is honoured as given, zero included: HEY saying "now" is not a
                 // reason to wait the backoff instead.
                 val wait = if (retryAfter != null) retryAfter.seconds else waitFor(delay)
@@ -1074,6 +1110,13 @@ class HeyClient internal constructor(
             download.range()?.let { request.header(HttpHeaders.Range, it) }
             download.ifRange()?.let { request.header(HttpHeaders.IfRange, it) }
         }
+        // The token endpoint's exchange carries a grant or a token to revoke, and is bounded by
+        // its own deadline whatever the client's timeout, Duration.INFINITE included; a client
+        // timeout shorter than that still wins. Each attempt is bounded afresh.
+        if (operation.route?.unsigned == true && HttpTimeoutCapability in shared.http.engine.supportedCapabilities) {
+            val bound = minOf(shared.tokenTimeout, shared.config.timeout)
+            request.timeout { requestTimeoutMillis = bound.inWholeMilliseconds.coerceAtLeast(1) }
+        }
         // An unsigned request goes out as built: no strategy touches it, so nothing partitions
         // a cache for it and a 401 it earns is about the credentials it carried of its own.
         val (credentials, signedUnder) = if (operation.unsigned) Credentials(emptyMap()) to shared.generation() else sign(request)
@@ -1110,10 +1153,12 @@ class HeyClient internal constructor(
     /**
      * Sends one request and follows the redirects it is answered with, up to [MAX_REDIRECTS]
      * hops, unless the operation is one that takes the redirect for its answer. Credentials
-     * stay on the origin they were meant for: a hop to another origin goes out without the
-     * headers the auth strategy set, whatever it called them, and without the usual suspects.
-     * A hop that stays on HEY keeps the client's account scope, unless the request went out
-     * unsigned: that URL is the storage service's, wherever it lives, and its hops go as named.
+     * stay on the origin they were meant for: once the chain leaves the origin it started on,
+     * every hop goes out with only the headers [crossesOrigins] allows, whatever the auth
+     * strategy or the caller called theirs. A hop that stays on HEY keeps the client's account
+     * scope, unless the request went out unsigned: that URL is the storage service's, wherever
+     * it lives, and its hops go as named. A `Location` naming a username or a password is not
+     * followed, and neither is a download's redirect once it has left HEY for storage.
      *
      * Each response is read through Ktor's streaming form, so the body is bounded while it
      * is still arriving rather than after the transport has held all of it.
@@ -1125,6 +1170,9 @@ class HeyClient internal constructor(
         var signedUnder = prepared.signedUnder
         var hops = 0
         var authenticated = !operation.unsigned
+        // Whether a hop has left the origin the request started on: from then on, every hop
+        // carries only the allowlisted headers, even one that comes back.
+        var left = false
         while (true) {
             // The storage hop goes under a watchdog of its own, each hop of it afresh, rather
             // than the client's timeout; every other request goes as built.
@@ -1148,11 +1196,19 @@ class HeyClient internal constructor(
                     // a 307 or 308 would resend the body in the clear. The 3xx is the answer, an
                     // error carrying its status, as for a route that follows no redirect.
                     val target = if (operation.captureRedirects) null else redirectTarget(url, response)
-                    val downgrade = target != null && isDowngrade(url, target)
-                    val next = target.takeUnless { downgrade }
+                    // Nor is one to a Location naming a username or a password, on any origin:
+                    // the hop would send them as Basic credentials. The error names no Location.
+                    // And a download's hop to storage is the host HEY named, not one that host
+                    // names in turn: once off HEY's origin, a download's redirect is its answer.
+                    val refused = target != null && (
+                        isDowngrade(url, target) ||
+                            carriesUserinfo(target, response.headers[HttpHeaders.Location].orEmpty()) ||
+                            (operation.download != null && !isSameOrigin(url, shared.baseUrl))
+                        )
+                    val next = target.takeUnless { refused }
                     // A request whose body is itself a credential takes no hop, since a redirect that
                     // kept the body would hand it to wherever the Location points: the 3xx is its answer.
-                    if (next != null && operation.followsHops) Outcome.Redirect(next, response.status.value) else Outcome.Answer(receive(operation, url, response, hops > 0, authenticated, signedUnder, credentials.headers["authorization"]?.firstOrNull(), refusedHop = downgrade, hop = hop))
+                    if (next != null && operation.followsHops) Outcome.Redirect(next, response.status.value) else Outcome.Answer(receive(operation, url, response, hops > 0, authenticated, signedUnder, credentials.headers["authorization"]?.firstOrNull(), refusedHop = refused, hop = hop))
                 }
             }
             val outcome = hop?.guard(exchange) ?: exchange()
@@ -1168,7 +1224,8 @@ class HeyClient internal constructor(
                     requireSecureEndpoint(next)
                     val sameOrigin = isSameOrigin(url, next)
                     if (!sameOrigin) authenticated = false
-                    request = redirected(request, outcome.status, url, next, credentials.names)
+                    if (!isSameOrigin(start, next)) left = true
+                    request = redirected(request, outcome.status, next, credentials.names, left, download = operation.download != null)
                     // The signature was for the URL and method the hop left behind; on the
                     // origin it is made again for the ones it goes to, and off it never is. The
                     // count moves with it: a 401 on the hop is about the credentials it carried.
@@ -1216,7 +1273,15 @@ class HeyClient internal constructor(
                 Received(url, status, headers, ByteArray(0), refusal, redirected, authenticated, signedUnder, bearer)
             }
         }
-        val bound = if (isParsed(operation.accept)) shared.config.maxResponseBodyBytes else HeyConfig.MAX_RESPONSE_BODY_BYTES
+        val cap = if (isParsed(operation.accept)) shared.config.maxResponseBodyBytes else HeyConfig.MAX_RESPONSE_BODY_BYTES
+        // The token endpoint answers a few hundred bytes of JSON, whatever its status: it is
+        // read to a mebibyte at most, a success past that refused like any other.
+        val bound = if (operation.route?.unsigned == true) minOf(cap, HeyException.MAX_ERROR_BODY_BYTES) else cap
+        // A refusal is read only as far as the error keeps of it, and that much is kept: the
+        // read stops at the mebibyte without waiting on a byte past it, so a body that fills
+        // it and then stalls still answers with its status. A configured cap below that
+        // still refuses the body past it, as it refuses a success's.
+        val prefix = status >= 400 && bound >= HeyException.MAX_ERROR_BODY_BYTES
         // A body lost mid-read: what the status makes of it.
         fun lost(error: Exception): Received =
             // A route whose work is done once HEY answers a success reads a 2xx body lost
@@ -1238,7 +1303,8 @@ class HeyClient internal constructor(
                 throw error
             }
         return try {
-            Received(url, status, headers, readBody(response, bound, hop, download), refusal = null, redirected, authenticated, signedUnder, bearer)
+            val body = if (prefix) readBody(response, HeyException.MAX_ERROR_BODY_BYTES, hop, download, prefix = true) else readBody(response, bound, hop, download)
+            Received(url, status, headers, body, refusal = null, redirected, authenticated, signedUnder, bearer)
         } catch (refusal: HeyException) {
             Received(url, status, headers, ByteArray(0), refusal, redirected, authenticated, signedUnder, bearer)
         } catch (error: CancellationException) {
@@ -1262,9 +1328,10 @@ class HeyClient internal constructor(
     /**
      * The request for the hop: the outgoing one's headers less the validator, less the
      * strategy's own headers (they are put back by a fresh signing when the hop stays on the
-     * origin), and less anything credential-like when it does not.
+     * origin), and, once the chain has [left] its origin, less everything [crossesOrigins] does
+     * not allow.
      */
-    private fun redirected(outgoing: HttpRequestBuilder, status: Int, from: Url, to: Url, credentialHeaders: Set<String>): HttpRequestBuilder {
+    private fun redirected(outgoing: HttpRequestBuilder, status: Int, to: Url, credentialHeaders: Set<String>, left: Boolean, download: Boolean): HttpRequestBuilder {
         val request = HttpRequestBuilder()
         // A 303 says fetch the answer, whatever the method; a 301 or 302 is only allowed to
         // turn a POST into a GET, and leaves a PUT, PATCH or DELETE as it was, since a GET in
@@ -1277,12 +1344,12 @@ class HeyClient internal constructor(
         }
         request.method = if (keepBody) outgoing.method else HttpMethod.Get
         request.url(to)
-        val sameOrigin = isSameOrigin(from, to)
+        val withBody = keepBody && outgoing.body !is EmptyContent
         outgoing.headers.entries().forEach { (name, values) ->
             // The validator was the resource asked for's; the one pointed to has its own.
             if (name.equals(HttpHeaders.IfNoneMatch, true)) return@forEach
             if (name.lowercase() in credentialHeaders) return@forEach
-            if (!sameOrigin && isSensitiveHeader(name)) return@forEach
+            if (left && !crossesOrigins(name, withBody, download)) return@forEach
             // A hop that drops the body drops everything that described it — the type, the
             // length, the checksum storage wanted — since a GET with a Content-MD5 and nothing
             // to check it against is a request the destination may well refuse.
@@ -1370,16 +1437,34 @@ class HeyClient internal constructor(
     /**
      * Reads a body up to its bound and refuses it on the first byte past. The buffer never
      * grows past the bound plus one byte — the one that proves the bound was passed — so a
-     * body at the bound is held once and a body past it costs no more than the bound.
+     * body at the bound is held once and a body past it costs no more than the bound. A body
+     * whose `Content-Length` already says it is past the bound is refused before any of it is
+     * read. With [prefix], the body is read to the bound and no further, and what was read is
+     * the answer: the rest is let go unread, never waited on.
      */
-    private suspend fun readBody(response: HttpResponse, bound: Int, hop: StorageHop? = null, download: DownloadSink? = null): ByteArray {
+    private suspend fun readBody(response: HttpResponse, bound: Int, hop: StorageHop? = null, download: DownloadSink? = null, prefix: Boolean = false): ByteArray {
+        if (!prefix) {
+            val declared = response.headers[HttpHeaders.ContentLength]?.trim()?.toLongOrNull()
+            if (declared != null && declared > bound) {
+                val refusal = tooLarge(bound)
+                response.bodyAsChannel().cancel(refusal)
+                throw refusal
+            }
+        }
         val channel = response.bodyAsChannel()
         hop?.reading(channel)
         download?.readingAnswer(response, channel)
-        val limit = if (bound == Int.MAX_VALUE) Int.MAX_VALUE else bound + 1
+        // A prefix needs no byte past its bound: it is not refused, so nothing is to be proved.
+        val limit = if (prefix || bound == Int.MAX_VALUE) bound else bound + 1
         var out = ByteArray(minOf(16 * 1024, limit))
         var size = 0
         while (true) {
+            if (prefix && size == bound) {
+                // As much as an error keeps: the rest is never read, so a body that stalls
+                // past it holds nothing up.
+                channel.cancel(null)
+                break
+            }
             if (size == out.size) out = out.copyOf(minOf(out.size.toLong() * 2, limit.toLong()).toInt())
             val read = channel.readAvailable(out, size, out.size - size)
             if (read < 0) break
@@ -1389,7 +1474,7 @@ class HeyClient internal constructor(
             }
             size += read
             if (size > bound) {
-                val refusal = HeyException.Api("response body exceeds $bound bytes", httpStatus = null, retryable = false, responseTooLarge = true)
+                val refusal = tooLarge(bound)
                 // Let the transport go of the rest right here, rather than leaving a body it
                 // will never be read for the connection's cleanup to drain or wait on.
                 channel.cancel(refusal)
@@ -1398,6 +1483,9 @@ class HeyClient internal constructor(
         }
         return out.copyOf(size)
     }
+
+    private fun tooLarge(bound: Int): HeyException =
+        HeyException.Api("response body exceeds $bound bytes", httpStatus = null, retryable = false, responseTooLarge = true)
 
     private fun waitFor(delay: Duration): Duration {
         val jitter = shared.config.maxRetryJitter

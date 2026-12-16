@@ -464,7 +464,7 @@ func (t *hopBoundTransport) RoundTrip(req *http.Request) (*http.Response, error)
 		// set. One the caller's context set is
 		// the caller's.
 		if bound == nil && !api && req.Context().Err() == nil {
-			if stand, _ := classifyFailure(err); stand.timeout || errors.Is(err, context.DeadlineExceeded) {
+			if stand, _ := classifyFailure(err); stand.timeout || errors.Is(stand.sentinel, context.DeadlineExceeded) {
 				bound = &storageTimeoutError{phase: watchdog.current(), kind: t.kind}
 			}
 		}
@@ -579,7 +579,11 @@ func bodyDelivered(body io.ReadCloser) int64 {
 // only once the error is known to be a bound's.
 func storageTimeout(err error, origin func() string, retryable bool) *Error {
 	var bound *storageTimeoutError
-	if !errors.As(err, &bound) {
+	if !findInTree(err, func(e error) bool {
+		b, ok := e.(*storageTimeoutError) //nolint:errorlint // one node of a bounded walk
+		bound = b
+		return ok
+	}) {
 		return nil
 	}
 	what := "The download from "

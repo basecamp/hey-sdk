@@ -166,4 +166,50 @@ final class TransportTests: XCTestCase {
         XCTAssertEqual(server.requests.last?.header("Accept"), "application/json")
         XCTAssertEqual(server.requests.last?.header("User-Agent"), HeyConfig.defaultUserAgent)
     }
+
+    /// Over a real connection, the token endpoint's answer is read no further than the error
+    /// bound, and an error answer is cut to it: neither is held whole.
+    func testTheClientReadsTheTokenEndpointAndAnErrorOnlyToTheErrorBound() async throws {
+        let padding = String(repeating: "x", count: 4 << 20)
+        let server = try LoopbackServer { _, request in
+            request.path == "/oauth/tokens.json"
+                ? ServedResponse(status: 200, body: Data(#"{"access_token":"\#(padding)","token_type":"bearer"}"#.utf8))
+                : ServedResponse(status: 500, body: Data(padding.utf8))
+        }
+        defer { server.stop() }
+        let client = try HeyClient(accessToken: "t", config: HeyConfig(baseURL: server.baseURL, enableRetry: false))
+        do {
+            _ = try await client.oauth.createToken(body: CreateTokenRequestContent(grantType: "authorization_code", clientId: "c", installId: "i", code: "x"))
+            XCTFail("a token answer past the bound is refused")
+        } catch let error as HeyError {
+            XCTAssertEqual(error.responseTooLarge, true)
+            XCTAssertEqual(error.message, "response body exceeds \(HeyError.maxErrorBodyBytes) bytes")
+        }
+        do {
+            _ = try await client.boxes.list()
+            XCTFail("a 500 is an error")
+        } catch let error as HeyError {
+            XCTAssertEqual(error.httpStatus, 500)
+            XCTAssertEqual(error.body?.count, HeyError.maxErrorBodyBytes)
+        }
+    }
+
+    /// An error's body is done the moment as much of it as an error keeps is in: a server that
+    /// sends exactly that much and then stalls is not waited on.
+    func testAnErrorBodyThatStallsAtTheErrorBoundIsNotWaitedOn() async throws {
+        let server = try LoopbackServer { _, _ in
+            ServedResponse(status: 404, body: Data(repeating: 0x78, count: HeyError.maxErrorBodyBytes), stall: .seconds(6))
+        }
+        defer { server.stop() }
+        let client = try HeyClient(accessToken: "t", config: HeyConfig(baseURL: server.baseURL, enableRetry: false, timeout: .seconds(20)))
+        let started = ContinuousClock.now
+        do {
+            _ = try await client.boxes.list()
+            XCTFail("a 404 is an error")
+        } catch let error as HeyError {
+            XCTAssertEqual(error.httpStatus, 404)
+            XCTAssertEqual(error.body?.count, HeyError.maxErrorBodyBytes)
+        }
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(4), "the client waited on the stalled body")
+    }
 }

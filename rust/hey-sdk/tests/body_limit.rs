@@ -215,3 +215,61 @@ async fn serve_one_chunked_answer(body: Vec<u8>) -> String {
     });
     format!("http://{address}")
 }
+
+/// A failure's body is read to its first `MAX_ERROR_BODY_BYTES` and no further: a refusal
+/// that streams on past them and never ends is still its status's error, at once, keeping
+/// that much of the body.
+#[tokio::test]
+async fn a_failure_is_read_only_to_the_error_bound() {
+    reads_a_stalled_failure_to_the_error_bound(None, 1).await;
+}
+
+/// The same holds where the client's own cap is exactly the error bound, and where the
+/// server stalls having sent exactly that much: no byte past it is waited for.
+#[tokio::test]
+async fn a_failure_is_read_only_to_the_error_bound_at_a_cap_equal_to_it() {
+    let limit = hey_sdk::error::MAX_ERROR_BODY_BYTES;
+    reads_a_stalled_failure_to_the_error_bound(Some(limit), 0).await;
+    reads_a_stalled_failure_to_the_error_bound(Some(limit), 1).await;
+    reads_a_stalled_failure_to_the_error_bound(None, 0).await;
+}
+
+/// Asks for a 404 whose body runs `extra` chunks past the error bound and then never ends.
+async fn reads_a_stalled_failure_to_the_error_bound(cap: Option<usize>, extra: usize) {
+    let limit = hey_sdk::error::MAX_ERROR_BODY_BYTES;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let _ = stream.read(&mut [0; 1024]).await;
+        let head = b"HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n";
+        let _ = stream.write_all(head).await;
+        let chunk = vec![b'x'; 64 * 1024];
+        for _ in 0..(limit / chunk.len() + extra) {
+            let framed = [format!("{:x}\r\n", chunk.len()).as_bytes(), &chunk, b"\r\n"].concat();
+            if stream.write_all(&framed).await.is_err() {
+                return;
+            }
+        }
+        // The body never ends: a client that reads it whole waits here.
+        tokio::time::sleep(Duration::from_secs(60)).await;
+    });
+    let mut builder = Client::builder(Config::default().with_base_url(format!("http://{address}")))
+        .token_provider(StaticTokenProvider::new(TOKEN))
+        .http_client(support::http_client())
+        .max_retries(0);
+    if let Some(cap) = cap {
+        builder = builder.max_response_body_bytes(cap);
+    }
+    let client = builder.build().unwrap();
+
+    let refused = tokio::time::timeout(Duration::from_secs(10), client.get("/items"))
+        .await
+        .expect("the client waited for the rest of the failure's body")
+        .unwrap_err();
+    server.abort();
+
+    assert_eq!(refused.code(), ErrorCode::NotFound);
+    assert_eq!(refused.http_status(), Some(404));
+    assert_eq!(refused.body().map(<[u8]>::len), Some(limit));
+}

@@ -180,6 +180,99 @@ class RedirectTest {
         assertEquals(listOf("request:signer offline", "operation:signer offline"), log)
     }
 
+    // Only User-Agent and Accept go on once the chain leaves its origin: an allowlist, so a
+    // header the SDK cannot name — the caller's own, HEY's content version — stays behind too.
+    @Test
+    fun aHopToAnotherOriginCarriesOnlyTheAllowlistedHeaders() = runTest {
+        val hey = mockHey(status(302, headers = mapOf("Location" to "https://files.example.com/thing.json")), ok("{}"))
+        val client = client(hey)
+        client.execute(client.request(Method.GET, "/thing").header("X-Caller-Secret", "c4ller"))
+
+        val hop = hey.requests[1]
+        assertEquals("files.example.com", hop.url.host)
+        assertEquals(setOf("accept", "user-agent"), hop.headers.names().map { it.lowercase() }.toSet() - IGNORED, "only these: ${hop.headers.entries()}")
+        assertNull(hop.header("X-Caller-Secret"))
+        assertNull(hop.header(CONTENT_VERSION_HEADER))
+    }
+
+    // A strategy may put its credential under a name the allowlist keeps: it still stays behind.
+    @Test
+    fun anAllowlistedHeaderTheStrategySetDoesNotLeaveTheOrigin() = runTest {
+        val hey = mockHey(status(302, headers = mapOf("Location" to "https://files.example.com/thing.json")), ok("{}"))
+        val client = HeyClient {
+            auth(object : AuthStrategy {
+                override suspend fun authenticate(request: HttpRequestBuilder) { request.headers[HttpHeaders.UserAgent] = "agent/secret" }
+            })
+            engine = hey.engine
+            timeout = Duration.INFINITE
+        }
+        client.execute(client.request(Method.GET, "/thing"))
+
+        assertEquals("agent/secret", hey.requests[0].header("User-Agent"))
+        assertEquals("files.example.com", hey.requests[1].url.host)
+        assertEquals(false, hey.requests[1].headers.entries().any { (_, values) -> values.any { "secret" in it } })
+    }
+
+    @Test
+    fun aHopOnTheSameOriginKeepsTheCallersHeaders() = runTest {
+        val hey = mockHey(status(302, headers = mapOf("Location" to "/moved.json")), ok("{}"))
+        val client = client(hey)
+        client.execute(client.request(Method.GET, "/thing").header("X-Caller-Secret", "c4ller"))
+
+        assertEquals("c4ller", hey.requests[1].header("X-Caller-Secret"))
+        assertEquals(HeyConfig.CONTENT_VERSION, hey.requests[1].header(CONTENT_VERSION_HEADER))
+    }
+
+    // Once the chain has left HEY, a hop that comes back is no less a hop someone else chose:
+    // nothing the request carried at the start, nor the credentials, comes back with it.
+    @Test
+    fun theAllowlistHoldsOnAHopThatComesBack() = runTest {
+        val hey = mockHey(
+            status(302, headers = mapOf("Location" to "https://files.example.com/a.json")),
+            status(302, headers = mapOf("Location" to "https://app.hey.com/back.json")),
+            ok("{}"),
+        )
+        val client = client(hey)
+        client.execute(client.request(Method.GET, "/thing").header("X-Caller-Secret", "c4ller"))
+
+        assertEquals(listOf("app.hey.com", "files.example.com", "app.hey.com"), hey.requests.map { it.url.host })
+        val back = hey.requests[2]
+        assertEquals(setOf("accept", "user-agent"), back.headers.names().map { it.lowercase() }.toSet() - IGNORED, "only these: ${back.headers.entries()}")
+        assertNull(back.header("Authorization"))
+        assertNull(back.header("X-Api-Key"))
+    }
+
+    // A Location naming a username or a password is never followed, on any origin: the hop would
+    // send them as Basic credentials. The 3xx is the answer, an error naming nothing of the
+    // Location. An empty userinfo counts too, which a parser may drop.
+    @Test
+    fun aLocationCarryingUserinfoIsTheAnswerAndNeverSent() = runTest {
+        for (location in listOf(
+            "https://user:pw5ecret@elsewhere.example/x?sig=S1GNED",
+            "https://user@app.hey.com/boxes/7.json",
+            "https://:pw5ecret@app.hey.com/boxes/7.json",
+            "https://:@elsewhere.example/x",
+            "https://@elsewhere.example/x",
+            "//user:pw5ecret@elsewhere.example/x",
+        )) {
+            val hey = mockHey(status(302, headers = mapOf("Location" to location)), ok("{}"))
+            val error = assertFailsWith<HeyException.Api>(location) { hey.client().boxes.get(7) }
+            assertEquals(302, error.httpStatus, location)
+            assertEquals(false, error.retryable, location)
+            assertEquals(1, hey.requests.size, "$location is not followed")
+            val said = "${error.message} ${error.hint}"
+            assertFalse("pw5ecret" in said || "user" in said || "S1GNED" in said || "elsewhere" in said, said)
+        }
+    }
+
+    @Test
+    fun anAtSignInTheLocationsPathOrQueryIsNoUserinfo() = runTest {
+        val hey = mockHey(status(302, headers = mapOf("Location" to "/boxes/a@b.json?who=c@d")), ok("{}"))
+        val client = hey.client()
+        client.execute(client.request(Method.GET, "/thing"))
+        assertEquals(2, hey.requests.size)
+    }
+
     @Test
     fun aRedirectToNowhereIsTheAnswer() = runTest {
         for (location in listOf("", "   ")) {
@@ -263,4 +356,7 @@ class RedirectTest {
         assertEquals(303, error.httpStatus)
         assertEquals(listOf("POST"), hey.requests.map { it.method }, "a generated write follows none either")
     }
+
+    /** Headers an engine or Ktor adds of its own, which no hop's allowlist decides. */
+    private val IGNORED = setOf("accept-charset", "content-length")
 }

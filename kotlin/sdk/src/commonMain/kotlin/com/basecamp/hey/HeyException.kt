@@ -308,7 +308,21 @@ sealed class HeyException(
                     val retryAfter = retryAfterSeconds(headers["Retry-After"])
                     RateLimit(retryAfter, said("rate limited - try again later"), hint = message ?: retryHint(retryAfter), requestId = requestId, body = stored)
                 }
-                else -> Api(said("API error: $status"), httpStatus = status, hint = message, retryable = status in 500..599, requestId = requestId, body = stored)
+                else -> Api(said("API error: $status"), httpStatus = status, hint = serverHint(status, headers, message), retryable = status in 500..599, requestId = requestId, body = stored)
+            }
+        }
+
+        /**
+         * A server error's hint: what its body said, and the wait its `Retry-After` named, since
+         * [Api] has no field of its own for it and a wait past the client's ceiling comes back
+         * here unwaited, for the caller to honour.
+         */
+        private fun serverHint(status: Int, headers: Headers, message: String?): String? {
+            val retryAfter = if (status in 500..599) retryAfterSeconds(headers["Retry-After"]) else null
+            return when {
+                retryAfter == null -> message
+                message == null -> retryHint(retryAfter)
+                else -> "$message (retry after $retryAfter seconds)"
             }
         }
 
@@ -398,19 +412,27 @@ data class FieldError(
 /** An HTTP-date's one-digit day, "Sun, 4 Oct 2026", which RFC 1123 allows and ktor's parser does not. */
 private val ONE_DIGIT_DAY = Regex("""^(\w+,)\s*(\d)\s""")
 
+/** Where a `Retry-After` reading saturates: a count too long to hold is still a long wait. */
+internal const val MAX_RETRY_AFTER_SECONDS: Long = Int.MAX_VALUE.toLong()
+
 /**
  * The seconds a `Retry-After` header names: an integer, or an HTTP-date reduced to the time
- * left until it, rounded up, and 0 once it has passed. Null for a header that is missing,
- * unreadable or negative. The client reads every 429 and 503 through it, and a caller's own
- * transport reads a refusal's header the same way.
+ * left until it, rounded up, and 0 once it has passed, either saturating at
+ * [MAX_RETRY_AFTER_SECONDS]. Null for a header that is missing, unreadable or signed. The
+ * client reads every 429 and 503 through it, and a caller's own transport reads a refusal's
+ * header the same way.
  */
 fun retryAfterSeconds(value: String?): Long? {
     val trimmed = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    // delay-seconds is digits only: a negative number is not a wait of nothing, it is no wait HEY named.
-    trimmed.toLongOrNull()?.let { return if (it < 0) null else it }
+    // delay-seconds is digits only: a signed number is not a wait of nothing, it is no wait HEY
+    // named. A count too long for a Long is still a long wait; reading it as none would resend.
+    if (trimmed.all { it in '0'..'9' }) {
+        return trimmed.toLongOrNull()?.coerceAtMost(MAX_RETRY_AFTER_SECONDS) ?: MAX_RETRY_AFTER_SECONDS
+    }
+    if (trimmed.startsWith('-') || trimmed.startsWith('+')) return null
     val target = runCatching { trimmed.fromHttpToGmtDate() }.getOrNull()
         ?: runCatching { trimmed.replace(ONE_DIGIT_DAY, "\$1 0\$2 ").fromHttpToGmtDate() }.getOrNull()
         ?: return null
     val remaining = target.timestamp - GMTDate().timestamp
-    return if (remaining > 0) (remaining + 999) / 1000 else 0
+    return if (remaining > 0) ((remaining + 999) / 1000).coerceAtMost(MAX_RETRY_AFTER_SECONDS) else 0
 }

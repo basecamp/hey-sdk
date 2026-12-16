@@ -86,10 +86,12 @@ class Operation internal constructor(
      * answer (basecamp-sdk SPEC §13 "Redirect Handling"). HEY redirects a shared topic's trash
      * to a confirmation page, whose page would read as the write's answer though nothing was
      * written, and a 307 or 308 would send the write again wherever it points. The attachment
-     * upload's PUT to storage keeps the hop policy: it is not a write to HEY.
+     * upload's PUT to storage follows none either: the storage URL HEY signed is the one place
+     * the file may go, and a 307 or 308 would hand the body to wherever the storage service's
+     * answer points. Its 3xx is an error carrying the status, and the body is not sent again.
      */
     internal val followsHops: Boolean
-        get() = followsRedirects && (method == Method.GET || storageHop)
+        get() = followsRedirects && method == Method.GET
 
     /**
      * Whether the URL is one that authenticates itself — a storage URL HEY handed out — rather

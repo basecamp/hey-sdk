@@ -574,9 +574,9 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
 
     @Test
     fun aStorageHopOnHeysOwnOriginStaysUnscopedAndUnsigned() = runTest {
-        // Storage can live on HEY's origin, and a 307 there is still the storage service's:
-        // the URL it names authenticates itself, so neither hop gets the account scope or
-        // HEY's credentials, and the bytes go again as they went the first time.
+        // Storage can live on HEY's origin, and its URL authenticates itself: the PUT gets
+        // neither the account scope nor HEY's credentials, and a 307 there is the storage
+        // service's answer, not followed, with the bytes not sent again.
         val hey = mockHey(
             ok(IDENTITY),
             ok(directUpload("https://app.hey.com/storage/blobs/abc?signature=secret")),
@@ -584,48 +584,36 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
             ok(""),
         )
         val client = hey.client().forAccount(42)
-        client.attachments.upload("report.pdf", "application/pdf", "hello".encodeToByteArray())
-        assertEquals(4, hey.requests.size)
+        val error = assertFailsWith<HeyException.Api> { client.attachments.upload("report.pdf", "application/pdf", "hello".encodeToByteArray()) }
+        assertEquals(307, error.httpStatus)
+        assertEquals(3, hey.requests.size)
         assertEquals("42", hey.requests[1].query("filtered_account_id"), "the reservation is HEY's, and scoped")
-        for (index in 2..3) {
-            val put = hey.requests[index]
-            assertEquals("PUT", put.method, "hop $index")
-            assertEquals("hello", put.body, "hop $index keeps the bytes")
-            assertNull(put.query("filtered_account_id"), "hop $index carries no account scope")
-            assertNull(put.header("Authorization"), "hop $index carries no HEY credentials")
-        }
-        assertEquals("/storage/blobs/abc-moved", hey.requests[3].path)
-        assertEquals("secret2", hey.requests[3].query("signature"), "the hop goes exactly where storage said")
-        assertEquals("application/pdf", hey.requests[3].header("Content-Type"), "with the headers storage named")
-        assertEquals("XUFAKrxLKna5cZ2REBfFkg==", hey.requests[3].header("Content-MD5"), "the checksum included, since the bytes go again")
-        assertEquals("inline; filename=\"report.pdf\"", hey.requests[3].header("Content-Disposition"), "and the disposition HEY named")
+        val put = hey.requests[2]
+        assertEquals("PUT", put.method)
+        assertEquals("hello", put.body)
+        assertNull(put.query("filtered_account_id"), "the put carries no account scope")
+        assertNull(put.header("Authorization"), "the put carries no HEY credentials")
+        assertEquals("secret", put.query("signature"), "and goes exactly where HEY said")
+        assertEquals("application/pdf", put.header("Content-Type"), "with the headers HEY named")
     }
 
     @Test
-    fun aStorageHopThatDropsTheBytesDropsWhatDescribedThem() = runTest {
-        // A 303 says fetch the answer: the PUT becomes a bodyless GET, and the type, length
-        // and checksum that described the bytes go with them, or the destination would be
-        // asked to check a checksum against nothing. The hop is still unsigned and unscoped.
-        val hey = mockHey(
-            ok(IDENTITY),
-            ok(directUpload("https://app.hey.com/storage/blobs/abc?signature=secret")),
-            status(303, headers = mapOf("Location" to "/storage/blobs/abc/status?signature=secret3")),
-            ok(""),
-        )
-        hey.client().forAccount(42).attachments.upload("report.pdf", "application/pdf", "hello".encodeToByteArray())
-        assertEquals(4, hey.requests.size)
-        val put = hey.requests[2]
-        assertEquals("PUT", put.method)
-        assertEquals("XUFAKrxLKna5cZ2REBfFkg==", put.header("Content-MD5"))
-        val fetched = hey.requests[3]
-        assertEquals("GET", fetched.method)
-        assertEquals("", fetched.body)
-        assertEquals("/storage/blobs/abc/status", fetched.path)
-        assertEquals("secret3", fetched.query("signature"), "exactly the URL storage signed")
-        assertNull(fetched.query("filtered_account_id"))
-        assertNull(fetched.header("Authorization"))
-        for (name in listOf("Content-Type", "Content-Length", "Content-MD5", "Content-Disposition")) {
-            assertNull(fetched.header(name), "$name described bytes the hop no longer carries")
+    fun aStorageRedirectOfThePutIsItsAnswerAndNothingMoreIsSent() = runTest {
+        // The PUT to storage follows no redirect: a 303 there is an API error carrying its
+        // status, and nothing goes to the Location, bytes or no bytes.
+        for (code in listOf(301, 302, 303, 307, 308)) {
+            val hey = mockHey(
+                ok(IDENTITY),
+                ok(directUpload("https://app.hey.com/storage/blobs/abc?signature=secret")),
+                status(code, headers = mapOf("Location" to "/storage/blobs/abc/status?signature=secret3")),
+                ok(""),
+            )
+            val error = assertFailsWith<HeyException.Api>("$code") { hey.client().forAccount(42).attachments.upload("report.pdf", "application/pdf", "hello".encodeToByteArray()) }
+            assertEquals(code, error.httpStatus)
+            assertEquals(false, error.retryable)
+            assertEquals(3, hey.requests.size, "$code: nothing is sent where storage pointed")
+            assertEquals("PUT", hey.requests[2].method)
+            assertEquals("XUFAKrxLKna5cZ2REBfFkg==", hey.requests[2].header("Content-MD5"))
         }
     }
 
@@ -718,11 +706,11 @@ private fun formFields(body: String): Map<String, String> = body.split('&').asso
         assertEquals(2, refusing.requests.size, "and nothing is resent")
 
         val redirecting = mockHey(ok(directUpload("https://storage.example.com/blobs/abc")), status(307, headers = mapOf("Location" to "https://storage.example.com/blobs/abc-moved")), ok(""))
-        redirecting.client { accessToken(credentials) }.attachments.upload("a.txt", "text/plain", "x".encodeToByteArray())
-        assertEquals(3, redirecting.requests.size)
-        assertEquals("/blobs/abc-moved", redirecting.requests[2].path)
-        assertNull(redirecting.requests[2].header("Authorization"), "a hop on storage's own origin is not signed: the put never was")
-        assertEquals("x", redirecting.requests[2].body, "a 307 keeps the bytes")
+        val redirected = assertFailsWith<HeyException.Api> { redirecting.client { accessToken(credentials) }.attachments.upload("a.txt", "text/plain", "x".encodeToByteArray()) }
+        assertEquals(307, redirected.httpStatus)
+        assertEquals(2, redirecting.requests.size, "a storage redirect is not followed")
+        assertNull(redirecting.requests[1].header("Authorization"), "and the put was never signed")
+        assertEquals(0, refreshes)
     }
 
     @Test

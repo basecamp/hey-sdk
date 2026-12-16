@@ -42,6 +42,15 @@ func isDowngrade(_ from: URL, _ to: URL) -> Bool {
     from.scheme?.lowercased() == "https" && to.scheme?.lowercased() == "http"
 }
 
+/// Whether a URL carries a userinfo, an empty one (`https://@host`, `https://:@host`) included. A
+/// redirect to one is never followed: the transport would offer it as credentials, and every hook
+/// and log that renders the URL would print it.
+func carriesUserinfo(_ url: URL) -> Bool {
+    if url.user != nil || url.password != nil { return true }
+    guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return false }
+    return components.percentEncodedUser != nil || components.percentEncodedPassword != nil
+}
+
 /// Whether a host is this machine: `localhost`, a `.localhost` name, or a loopback address.
 func isLocalhostHost(_ host: String) -> Bool {
     var lowered = host.lowercased()
@@ -174,7 +183,18 @@ func isContentHeader(_ name: String) -> Bool {
     return lowered.hasPrefix("content-") || bodyHeaders.contains(lowered)
 }
 
-/// Whether a header carries credentials and must be neither logged nor sent to another origin.
+/// Whether a header goes on a hop once the redirect chain has left the origin it started on: the
+/// `User-Agent` and the `Accept`, and the `Content-Type` when the hop carries the body. Nothing
+/// else does, so a credential under any name stays behind (basecamp-sdk#1270's allowlist).
+func isHeaderKeptOffOrigin(_ name: String, carriesBody: Bool) -> Bool {
+    switch name.lowercased() {
+    case "user-agent", "accept": return true
+    case "content-type": return carriesBody
+    default: return false
+    }
+}
+
+/// Whether a header carries credentials and must never be logged or kept in the cache.
 func isSensitiveHeader(_ name: String) -> Bool {
     sensitiveHeaders.contains(name.lowercased())
 }

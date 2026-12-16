@@ -322,13 +322,19 @@ func (m *AuthManager) refreshLocked(ctx context.Context, origin string, creds *C
 
 	// The form carries the refresh token, which a 307 or 308 keeps, and a token endpoint never
 	// redirects: the refresh follows none, and a 3xx is an error. The client is copied, not
-	// changed; none given is http.DefaultClient's settings, as NewExchanger takes it.
+	// changed; none given is http.DefaultClient's settings, as NewExchanger takes it. A
+	// client with no Timeout of its own, http.DefaultClient's among them, is bounded at
+	// DefaultTimeout: the refresh runs under the manager's lock, so an unanswered one would
+	// hold every caller waiting on it.
 	base := m.httpClient
 	if base == nil {
 		base = http.DefaultClient
 	}
 	unredirected := *base
 	unredirected.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	if unredirected.Timeout <= 0 {
+		unredirected.Timeout = DefaultTimeout
+	}
 	resp, err := unredirected.Do(req)
 	if err != nil {
 		return ErrNetwork(err)

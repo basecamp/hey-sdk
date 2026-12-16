@@ -127,6 +127,30 @@ final class OAuthTests: XCTestCase {
         XCTAssertEqual(body["token"] as? String, "old-access")
     }
 
+    /// The token endpoint's answer is read to the error bound on every status: a token is a few
+    /// hundred bytes. One past it is refused while it arrives, the SDK's API error naming the
+    /// bound, not retried.
+    func testTheTokenEndpointsAnswerIsReadNoFurtherThanAnErrorKeeps() async throws {
+        let probe = BodyLimitProbe(mockHey(ok(tokenJSON), ok("{}"), status(400, #"{"error":"invalid_grant"}"#)))
+        let client = try HeyClient(
+            auth: BearerAuth(tokenProvider: try StaticTokenProvider("t")),
+            config: HeyConfig(enableRetry: false, timeout: nil), hooks: nil, transport: probe, cache: nil,
+            clock: ContinuousClock().monotonicNow, sleeper: { _ in })
+        _ = try await client.oauth.createToken(body: codeGrant)
+        try await client.oauth.revokeToken(body: revocation)
+        await assertThrows(HeyError.codeAPI, try await client.oauth.createToken(body: refreshGrant))
+        XCTAssertEqual(probe.limits, [HeyError.maxErrorBodyBytes, HeyError.maxErrorBodyBytes, HeyError.maxErrorBodyBytes - 1])
+
+        let padding = String(repeating: "x", count: HeyError.maxErrorBodyBytes)
+        let huge = mockHey(ok(#"{"access_token":"\#(padding)","token_type":"bearer","expires_in":1}"#))
+        let error = await assertThrows(HeyError.codeAPI, try await huge.client().oauth.createToken(body: codeGrant))
+        XCTAssertEqual(error?.message, "response body exceeds \(HeyError.maxErrorBodyBytes) bytes")
+        XCTAssertEqual(error?.responseTooLarge, true)
+        XCTAssertEqual(error?.isRetryable, false)
+        XCTAssertNil(error?.httpStatus)
+        XCTAssertEqual(huge.requests.count, 1)
+    }
+
     // MARK: - Unsigned
 
     func testTheTokenEndpointGoesOutWithoutTheClientsCredentialsAndWithoutAskingForThem() async throws {

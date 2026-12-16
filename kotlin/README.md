@@ -63,7 +63,8 @@ the client's own credentials — no `Authorization`, no DPoP proof, and the prov
 not asked — take a 401 as the answer rather than a reason to refresh, and take a redirect as a
 failure carrying its status rather than following it, since the code, verifier or token rides in
 the body. The model marks them so (`Route.unsigned`, `Route.noRedirect`), and any route it marks
-is sent the same way.
+is sent the same way. Each exchange is bounded by 30 seconds whatever the client's `timeout`
+(a shorter one still wins), and its answer is read to a mebibyte at most.
 
 An app that holds no token yet builds its client with `NoCredentials`, which sends those
 operations and refuses any other with `auth_required` before anything goes out. A client with
@@ -273,7 +274,9 @@ held, and downloads to a file the same way. Either can report its bytes as they 
 transport's or the I/O thread, so the callback hands the count on and returns. A download is
 written beside its target and put in its place only once whole, and a resend after a dropped
 connection asks only for the rest; it ends once nothing has arrived for `timeout`, however long
-it runs. A download's writes and an upload's scan of its file run on `ioDispatcher`,
+it runs. The upload's put to storage follows no redirect, and a download follows HEY's redirect
+to storage but none that storage answers with: either 3xx is an `Api` error carrying its status,
+and the file is not sent again. A download's writes and an upload's scan of its file run on `ioDispatcher`,
 `Dispatchers.IO` unless the app hands its own.
 
 ```kotlin
@@ -323,7 +326,10 @@ earn another, and the wait before the second. The client's own settings only mak
 gentler — `maxRetries` caps the sends, `baseRetryDelay` holds the first wait up,
 `maxRetryDelay` holds every wait down — so an operation the model calls non-idempotent is sent once whatever the
 client says, and one whose policy allows two sends gets two however high the client's ceiling.
-A `Retry-After` on a 429 is honoured as given. A 401 is answered by one credential refresh and
+A `Retry-After` on any status that earns a resend, a 429 or a 503, is honoured as given up to
+60 seconds. A longer one is not waited out and nothing is resent: the answer comes back at once
+as its error, a `RateLimit` carrying the server's `retryAfterSeconds`, or an `Api` error whose
+hint names the wait. A 401 is answered by one credential refresh and
 one resend, for any operation.
 
 ## Cache

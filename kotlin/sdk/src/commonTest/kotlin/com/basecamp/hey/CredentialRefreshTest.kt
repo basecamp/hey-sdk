@@ -798,7 +798,7 @@ class CredentialRefreshTest {
 
         val cookie = HeyClient {
             auth(object : AuthStrategy {
-                override suspend fun authenticate(request: HttpRequestBuilder) { request.header(HttpHeaders.Cookie, "session=\u0001abc") }
+                override suspend fun authenticate(request: HttpRequestBuilder) { request.header(HttpHeaders.Cookie, "session=\u0001hidden") }
             })
             engine = hey.engine
             hooks = recording
@@ -806,7 +806,8 @@ class CredentialRefreshTest {
         val refusedCookie = assertFailsWith<HeyException.Auth> { cookie.boxes.list() }
         for (error in seen + refusedToken + refusedCookie) {
             val rendered = error.toString() + (error as? HeyException)?.hint + error.stackTraceToString()
-            assertEquals(false, rendered.contains("secret") || rendered.contains("abc"), rendered)
+            // Neither marker is hex: a native stack trace is full of addresses, and "abc" turns up in one.
+            assertEquals(false, rendered.contains("secret") || rendered.contains("hidden"), rendered)
         }
     }
 }
