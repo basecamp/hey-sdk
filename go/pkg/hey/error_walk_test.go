@@ -254,6 +254,9 @@ func TestClassifyFailureWalkIsBounded(t *testing.T) {
 	urlCycle.Err = urlCycle
 	opCycle := &net.OpError{Op: "dial"}
 	opCycle.Err = &url.Error{Op: "Get", URL: "https://storage.example.com", Err: os.NewSyscallError("connect", opCycle)}
+	// *os.PathError has a Timeout and no Temporary, so it delegates from beneath another wrapper.
+	pathCycle := &url.Error{Op: "Get", URL: "https://storage.example.com"}
+	pathCycle.Err = &os.PathError{Op: "open", Path: "/cert.pem", Err: pathCycle}
 
 	cases := []struct {
 		name       string
@@ -265,12 +268,14 @@ func TestClassifyFailureWalkIsBounded(t *testing.T) {
 		{"self-unwrapping", &selfUnwrappingError{}, nil, false, false},
 		{"joined with itself", errors.Join(&selfUnwrappingError{}, &selfUnwrappingError{}), nil, false, false},
 		{"a *url.Error that is its own cause", urlCycle, nil, false, true},
-		{"a cycle through every wrapper that delegates", opCycle, nil, false, true},
+		{"a cycle through the network wrappers", opCycle, nil, false, true},
+		{"a cycle through an *os.PathError", pathCycle, nil, false, true},
 		{"a sentinel beside a cycle", errors.Join(context.Canceled, &selfUnwrappingError{}), []error{context.Canceled}, false, false},
 		{"a wrapped sentinel", fmt.Errorf("x: %w", context.DeadlineExceeded), []error{context.DeadlineExceeded}, true, true},
 		{"both sentinels", errors.Join(context.DeadlineExceeded, context.Canceled), []error{context.Canceled, context.DeadlineExceeded}, true, true},
 		{"the first net.Error decides", errors.Join(&net.OpError{Op: "read", Err: errors.New("x")}, timeoutError{}), nil, false, true},
 		{"flags through the standard wrappers", &url.Error{Op: "Get", Err: &net.OpError{Op: "read", Err: timeoutError{}}}, nil, true, true},
+		{"flags through an *os.PathError", &url.Error{Op: "Get", Err: &os.PathError{Op: "read", Err: timeoutError{}}}, nil, true, true},
 		{"nothing to classify", errors.New("x"), nil, false, false},
 	}
 	for _, tc := range cases {

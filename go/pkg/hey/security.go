@@ -448,6 +448,8 @@ func flagsTerminate(err error) bool {
 			err = e.Err
 		case *os.SyscallError:
 			err = e.Err
+		case *os.PathError:
+			err = e.Err
 		default:
 			return true
 		}
