@@ -62,14 +62,17 @@ class WorldServiceTest {
 
     @Test
     fun anEditSendsJsonAndLeavesOutWhatItWasNotGiven() = runTest {
-        val hey = mockHey(ok(POST))
+        val hey = mockHey(ok(POST), ok(POST))
         val log = OperationLog()
-        hey.client { hooks = log }.world.updatePost("a1b2c3d4", "On writing even less", "")
-        val request = hey.requests.single()
+        val world = hey.client { hooks = log }.world
+        world.updatePost("a1b2c3d4", subject = "On writing even less")
+        world.updatePost("a1b2c3d4", "", "")
+        val request = hey.requests[0]
         assertEquals("PATCH", request.method)
         assertEquals("/world/posts/a1b2c3d4.json", request.path)
-        assertEquals("""{"world_post":{"subject":"On writing even less"}}""", request.body)
-        assertEquals(listOf("World.UpdateWorldPost:world_post:true:null"), log.started)
+        assertEquals("""{"world_post":{"subject":"On writing even less"}}""", request.body, "a null content is left off the wire")
+        assertEquals("""{"world_post":{"subject":"","content":""}}""", hey.requests[1].body, "an empty subject and content are sent, which clears them")
+        assertEquals(listOf("World.UpdateWorldPost:world_post:true:null", "World.UpdateWorldPost:world_post:true:null"), log.started)
     }
 
     @Test

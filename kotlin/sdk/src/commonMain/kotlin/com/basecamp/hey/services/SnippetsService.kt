@@ -15,14 +15,15 @@ class SnippetsService(client: HeyClient) : GeneratedSnippetsService(client) {
         create(CreateSnippetRequestContent(snippet = SnippetParams(name = name, content = content)))
 
     /**
-     * Edits a snippet. An empty field is left off the wire, and so left as it was. The generated
-     * [update] takes the same request as a body.
+     * Edits a snippet. A field left null is left off the wire, and so left as it was; empty
+     * [content] clears it. An empty [name] is left off like a null one, since HEY would save a
+     * blank one as "Snippet". The generated [update] takes the same request as a body.
      */
-    suspend fun update(snippetId: Long, name: String, content: String) {
+    suspend fun update(snippetId: Long, name: String? = null, content: String? = null) {
         update(
             snippetId,
             UpdateSnippetRequestContent(
-                snippet = OptionalSnippetParams(name = name.ifEmpty { null }, content = content.ifEmpty { null }),
+                snippet = OptionalSnippetParams(name = name?.ifEmpty { null }, content = content),
             ),
         )
     }

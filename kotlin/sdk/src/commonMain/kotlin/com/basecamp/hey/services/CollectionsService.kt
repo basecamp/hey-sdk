@@ -19,13 +19,16 @@ data class CreateCollectionParams(
 )
 
 /**
- * What an edit changes about a collection. A field left unset — null or empty — is left off
- * the wire, and HEY leaves what a request does not name alone.
+ * What an edit changes about a collection. A field left null is left off the wire, and HEY
+ * leaves what a request does not name alone.
  */
 data class UpdateCollectionParams(
-    /** A new name. */
+    /**
+     * A new name. An empty name is left off the wire like a null one: HEY would keep a collection
+     * with no name, which nothing in HEY makes.
+     */
     val name: String? = null,
-    /** A new blurb under the name. */
+    /** A new blurb under the name. An empty one clears it. */
     val summary: String? = null,
 )
 
@@ -40,10 +43,13 @@ class CollectionsService(client: HeyClient) : GeneratedCollectionsService(client
             ),
         )
 
-    /** Renames a collection or changes its summary. The generated [update] takes the same request as a body. */
+    /**
+     * Renames a collection or changes or clears its summary. The generated [update] takes the same
+     * request as a body.
+     */
     suspend fun updateCollection(collectionId: Long, params: UpdateCollectionParams) {
         val body = UpdateCollectionRequestContent(
-            collection = CollectionPayload(name = present(params.name), summary = present(params.summary)),
+            collection = CollectionPayload(name = present(params.name), summary = params.summary),
         )
         update(collectionId, body)
     }
@@ -58,5 +64,9 @@ class CollectionsService(client: HeyClient) : GeneratedCollectionsService(client
     suspend fun removeTopic(topicId: Long, collectionId: Long) = deleteTopicCollecting(topicId, collectionId)
 }
 
-/** An empty string is no value, and is left off the wire like a null one — the omission is what tells HEY to leave the field as it is. */
+/**
+ * An empty string is no value, and is left off the wire like a null one — the omission is what
+ * tells HEY to leave the field as it is. Only a create's summary and an edit's name read `""` this
+ * way; an edit's summary sends it, which clears it.
+ */
 private fun present(value: String?): String? = value?.takeIf { it.isNotEmpty() }

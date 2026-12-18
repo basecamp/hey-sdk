@@ -37,7 +37,7 @@ async fn saving_a_snippet_carries_its_name_and_content_and_answers_the_snippet()
     );
 }
 
-/// An empty field is left off the wire, so HEY leaves what it names alone.
+/// A field left `None` is left off the wire, so HEY leaves it alone.
 #[tokio::test]
 async fn a_revision_that_names_only_the_name_sends_only_the_name() {
     let server = MockServer::start().await;
@@ -49,7 +49,7 @@ async fn a_revision_that_names_only_the_name_sends_only_the_name() {
 
     client(&server)
         .snippets()
-        .update_snippet(44, "Scheduling", "")
+        .update_snippet(44, Some("Scheduling"), None)
         .await
         .unwrap();
 
@@ -58,6 +58,27 @@ async fn a_revision_that_names_only_the_name_sends_only_the_name() {
         body(&requests[0].body),
         json!({"snippet": {"name": "Scheduling"}})
     );
+}
+
+/// Empty content is sent, which clears it. An empty name is left off the wire, since HEY
+/// would save a blank one as "Snippet".
+#[tokio::test]
+async fn empty_content_clears_it_and_an_empty_name_stays_off_the_wire() {
+    let server = MockServer::start().await;
+    Mock::given(method("PATCH"))
+        .and(path("/snippets/44.json"))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
+        .await;
+
+    client(&server)
+        .snippets()
+        .update_snippet(44, Some(""), Some(""))
+        .await
+        .unwrap();
+
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(body(&requests[0].body), json!({"snippet": {"content": ""}}));
 }
 
 #[tokio::test]

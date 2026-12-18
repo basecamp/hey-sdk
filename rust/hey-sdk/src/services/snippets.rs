@@ -22,24 +22,22 @@ impl Snippets<'_> {
         self.create(&body).await
     }
 
-    /// Edits a snippet. An empty field is left off the wire, and so left as it was. The
-    /// generated [`Snippets::update`] takes the same request as a body.
+    /// Edits a snippet. A field left `None` is left off the wire, and so left as it was;
+    /// `Some("")` content clears it. An empty name is left off like `None`, since HEY would
+    /// save a blank one as "Snippet". The generated [`Snippets::update`] takes the same
+    /// request as a body.
     pub async fn update_snippet(
         &self,
         snippet_id: i64,
-        name: &str,
-        content: &str,
+        name: Option<&str>,
+        content: Option<&str>,
     ) -> Result<(), Error> {
         let body = UpdateSnippetRequestContent {
             snippet: OptionalSnippetParams {
-                name: present(name),
-                content: present(content),
+                name: name.filter(|name| !name.is_empty()).map(str::to_string),
+                content: content.map(str::to_string),
             },
         };
         self.update(snippet_id, &body).await
     }
-}
-
-fn present(value: &str) -> Option<String> {
-    (!value.is_empty()).then(|| value.to_string())
 }

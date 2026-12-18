@@ -51,10 +51,11 @@ class StickiesService(client: HeyClient) : GeneratedStickiesService(client) {
     }
 
     /** Writes a new sticky. No size leaves the server default in place. */
-    suspend fun createSticky(body: String, size: StickySize? = null): Sticky = create(stickyBody(body, size))
+    suspend fun createSticky(body: String, size: StickySize? = null): Sticky = create(stickyBody(body.ifEmpty { null }, size))
 
-    /** Edits a sticky. An empty body and no size are left alone. */
-    suspend fun updateSticky(stickyId: Long, body: String, size: StickySize? = null): Sticky = update(stickyId, stickyBody(body, size))
+    /** Edits a sticky. A [body] or [size] left null is left alone; an empty body clears it. */
+    suspend fun updateSticky(stickyId: Long, body: String? = null, size: StickySize? = null): Sticky =
+        update(stickyId, stickyBody(body, size))
 
     /** Repositions a sticky on the board. Positions run from zero to [MAX_STICKY_POSITION]. */
     suspend fun moveTo(stickyId: Long, position: Long) {
@@ -64,6 +65,6 @@ class StickiesService(client: HeyClient) : GeneratedStickiesService(client) {
         moveSticky(MoveStickyRequestContent(id = stickyId, position = position.toInt()))
     }
 
-    private fun stickyBody(body: String, size: StickySize?): StickyRequestContent =
-        StickyRequestContent(StickyPayload(body = body.ifEmpty { null }, size = size?.wire))
+    private fun stickyBody(body: String?, size: StickySize?): StickyRequestContent =
+        StickyRequestContent(StickyPayload(body = body, size = size?.wire))
 }

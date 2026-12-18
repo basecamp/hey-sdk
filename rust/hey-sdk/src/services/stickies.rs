@@ -57,17 +57,19 @@ impl Stickies<'_> {
         body: &str,
         size: Option<StickySize>,
     ) -> Result<Sticky, Error> {
+        let body = (!body.is_empty()).then(|| body.to_string());
         self.create(&sticky_body(body, size)).await
     }
 
-    /// Edits a sticky. An empty body and no size are left alone.
+    /// Edits a sticky. A body or size left `None` is left alone; `Some("")` clears the body.
     pub async fn update_sticky(
         &self,
         sticky_id: i64,
-        body: &str,
+        body: Option<&str>,
         size: Option<StickySize>,
     ) -> Result<Sticky, Error> {
-        self.update(sticky_id, &sticky_body(body, size)).await
+        self.update(sticky_id, &sticky_body(body.map(str::to_string), size))
+            .await
     }
 
     /// Repositions a sticky on the board. Positions run from zero to
@@ -99,12 +101,7 @@ fn page_limit(limit: u32) -> Option<i32> {
     }
 }
 
-fn sticky_body(body: &str, size: Option<StickySize>) -> StickyRequestContent {
-    let body = if body.is_empty() {
-        None
-    } else {
-        Some(body.to_string())
-    };
+fn sticky_body(body: Option<String>, size: Option<StickySize>) -> StickyRequestContent {
     StickyRequestContent {
         sticky: StickyPayload {
             body,

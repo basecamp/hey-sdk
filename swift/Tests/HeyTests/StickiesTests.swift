@@ -19,7 +19,11 @@ final class StickiesTests: XCTestCase {
     }
 
     func testAStickyIsWrittenUnderItsKeyWithOnlyWhatIsSaid() async throws {
-        let hey = mockHey(ok(#"{"id":1,"body":"Milk","size":"large"}"#), ok(#"{"id":1,"body":"Milk","size":"small"}"#))
+        let hey = mockHey(
+            ok(#"{"id":1,"body":"Milk","size":"large"}"#),
+            ok(#"{"id":1,"body":"","size":"small"}"#),
+            ok(#"{"id":1,"body":"","size":"medium"}"#)
+        )
         let client = try hey.client()
         let created = try await client.stickies.createSticky(body: "Milk", size: .large)
         XCTAssertEqual(created.size, "large")
@@ -33,8 +37,13 @@ final class StickiesTests: XCTestCase {
         XCTAssertEqual(hey.requests[1].method, "PATCH")
         XCTAssertEqual(hey.requests[1].path, "/stickies/1.json")
         let revised = try XCTUnwrap(try jsonObject(hey.requests[1].body)["sticky"] as? [String: Any])
-        XCTAssertNil(revised["body"], "an empty body is left alone")
+        XCTAssertEqual(revised["body"] as? String, "", "an empty body clears it")
         XCTAssertEqual(revised["size"] as? String, "small")
+
+        _ = try await client.stickies.updateSticky(stickyId: 1, size: .medium)
+        let resized = try XCTUnwrap(try jsonObject(hey.requests[2].body)["sticky"] as? [String: Any])
+        XCTAssertNil(resized["body"], "a nil body is left off the wire, and so left alone")
+        XCTAssertEqual(resized["size"] as? String, "medium")
     }
 
     func testAMoveCarriesTheIdAndPositionAtTheTopLevelWithinTheBoardsRange() async throws {

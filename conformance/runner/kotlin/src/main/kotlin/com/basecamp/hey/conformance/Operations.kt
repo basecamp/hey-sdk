@@ -18,7 +18,6 @@ import com.basecamp.hey.generated.models.IcalFileUpload
 import com.basecamp.hey.generated.models.CalendarTodoPayload
 import com.basecamp.hey.generated.models.ClipParams
 import com.basecamp.hey.generated.models.CollectionParams
-import com.basecamp.hey.generated.models.CollectionPayload
 import com.basecamp.hey.generated.models.ContactAvatarPayload
 import com.basecamp.hey.generated.models.ContactAvatarRequestContent
 import com.basecamp.hey.generated.models.ContactNotePayload
@@ -63,7 +62,6 @@ import com.basecamp.hey.generated.models.MovePostingsRequestContent
 import com.basecamp.hey.generated.models.MoveStickyRequestContent
 import com.basecamp.hey.generated.models.MoveTopicRequestContent
 import com.basecamp.hey.generated.models.MoveWorkflowStagingRequestContent
-import com.basecamp.hey.generated.models.OptionalSnippetParams
 import com.basecamp.hey.generated.models.RenameTopicRequestContent
 import com.basecamp.hey.generated.models.ReplyMessagePayload
 import com.basecamp.hey.generated.models.ReplyToCalendarEventRequestContent
@@ -78,20 +76,16 @@ import com.basecamp.hey.generated.models.TopicCommentPayload
 import com.basecamp.hey.generated.models.TopicNamePayload
 import com.basecamp.hey.generated.models.TrashPostingsRequestContent
 import com.basecamp.hey.generated.models.UpdateClearanceRequestContent
-import com.basecamp.hey.generated.models.UpdateCollectionRequestContent
 import com.basecamp.hey.generated.models.UpdateContactClearanceRequestContent
 import com.basecamp.hey.generated.models.UpdateJournalEntryRequestContent
 import com.basecamp.hey.generated.models.UpdateMyClearanceRequestContent
-import com.basecamp.hey.generated.models.UpdateSnippetRequestContent
 import com.basecamp.hey.generated.models.UpdateTimeTrackPayload
 import com.basecamp.hey.generated.models.UpdateTimeTrackRequestContent
 import com.basecamp.hey.generated.models.UpdateWorkflowRequestContent
 import com.basecamp.hey.generated.models.UpdateWorkflowStageRequestContent
-import com.basecamp.hey.generated.models.UpdateWorldPostRequestContent
 import com.basecamp.hey.generated.models.WorkflowParams
 import com.basecamp.hey.generated.models.WorkflowStageParams
 import com.basecamp.hey.generated.models.WorkflowStagingPayload
-import com.basecamp.hey.generated.models.WorldPostParams
 import com.basecamp.hey.generated.services.AdvancedSearchOptions
 import com.basecamp.hey.generated.services.GetBoxPostingChangesOptions
 import com.basecamp.hey.generated.services.GetBundleUnseenPostingsOptions
@@ -119,7 +113,9 @@ import com.basecamp.hey.services.MessageContent
 import com.basecamp.hey.services.OccurrenceId
 import com.basecamp.hey.services.OccurrenceScope
 import com.basecamp.hey.services.ReplyContent
+import com.basecamp.hey.services.StickySize
 import com.basecamp.hey.services.UpdateCalendarEventParams
+import com.basecamp.hey.services.UpdateCollectionParams
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
@@ -407,7 +403,8 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             ),
         )
         "UpdateSnippet" -> {
-            client.snippets.update(path.int64("snippetId"), UpdateSnippetRequestContent(OptionalSnippetParams(name = body.string("name"), content = body.stringOrNull("content"))))
+            // Through the convenience, so update-clears.json proves its "" reaches the wire.
+            client.snippets.update(path.int64("snippetId"), name = body.stringOrNull("name"), content = body.stringOrNull("content"))
             Outcome.Unit
         }
         "ListWorldLists" -> asJson(client.world.listLists())
@@ -415,7 +412,8 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "GetWorldPost" -> asJson(client.world.getPost(path.string("postToken")))
         "GetWorldPostEdit" -> asJson(client.world.getPostEdit(path.string("postToken")))
         "UpdateWorldPost" -> {
-            client.world.updatePost(path.string("postToken"), UpdateWorldPostRequestContent(WorldPostParams(subject = body.string("subject"), content = body.stringOrNull("content"))))
+            // Through the convenience, so update-clears.json proves its "" reaches the wire.
+            client.world.updatePost(path.string("postToken"), subject = body.stringOrNull("subject"), content = body.stringOrNull("content"))
             Outcome.Unit
         }
         "DeleteWorldPost" -> {
@@ -810,16 +808,20 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "ListCollections" -> asJson(client.collections.list())
         "GetCollection" -> page(client, client.collections.get(path.int64("collectionId"), GetCollectionOptions(page = query.gatedString("page"))), follow)
         "UpdateCollection" -> {
-            client.collections.update(
+            // Through the convenience, so update-clears.json proves its "" reaches the wire.
+            client.collections.updateCollection(
                 path.int64("collectionId"),
-                UpdateCollectionRequestContent(collection = CollectionPayload(name = body.nonEmptyString("name"), summary = body.stringOrNull("summary"))),
+                UpdateCollectionParams(name = body.stringOrNull("name"), summary = body.stringOrNull("summary")),
             )
             Outcome.Unit
         }
 
         "ListStickies" -> asJson(client.stickies.list(ListStickiesOptions(limit = query.gatedInt32("limit"))))
         "CreateSticky" -> asJson(client.stickies.create(stickyBody(body)))
-        "UpdateSticky" -> asJson(client.stickies.update(path.int64("stickyId"), stickyBody(body)))
+        // Through the convenience, so update-clears.json proves its "" reaches the wire.
+        "UpdateSticky" -> asJson(
+            client.stickies.updateSticky(path.int64("stickyId"), body = body.stringOrNull("body"), size = body.nonEmptyString("size")?.let(StickySize::parse)),
+        )
         "DeleteCollection" -> {
             client.collections.delete(path.int64("collectionId"))
             Outcome.Unit

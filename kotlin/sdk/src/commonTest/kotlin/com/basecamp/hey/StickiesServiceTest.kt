@@ -32,7 +32,11 @@ class StickiesServiceTest {
 
     @Test
     fun aStickyIsWrittenUnderItsKeyWithOnlyWhatIsSaid() = runTest {
-        val hey = mockHey(ok("""{"id":1,"body":"Milk","size":"large"}"""), ok("""{"id":1,"body":"Milk","size":"small"}"""))
+        val hey = mockHey(
+            ok("""{"id":1,"body":"Milk","size":"large"}"""),
+            ok("""{"id":1,"body":"","size":"small"}"""),
+            ok("""{"id":1,"body":"","size":"medium"}"""),
+        )
         val client = hey.client()
         val created = client.stickies.createSticky("Milk", StickySize.LARGE)
         assertEquals("large", created.size)
@@ -46,8 +50,13 @@ class StickiesServiceTest {
         assertEquals("PATCH", hey.requests[1].method)
         assertEquals("/stickies/1.json", hey.requests[1].path)
         val revised = body(hey.requests[1]).getValue("sticky").jsonObject
-        assertNull(revised["body"], "an empty body is left alone")
+        assertEquals("", revised.getValue("body").jsonPrimitive.content, "an empty body clears it")
         assertEquals("small", revised.getValue("size").jsonPrimitive.content)
+
+        client.stickies.updateSticky(1, size = StickySize.MEDIUM)
+        val resized = body(hey.requests[2]).getValue("sticky").jsonObject
+        assertNull(resized["body"], "a null body is left off the wire, and so left alone")
+        assertEquals("medium", resized.getValue("size").jsonPrimitive.content)
     }
 
     @Test

@@ -72,8 +72,8 @@ async fn a_collection_with_nothing_but_a_name_sends_nothing_but_the_name() {
     );
 }
 
-/// A field left unset is left off the wire, so HEY leaves the one it does not hear about
-/// alone rather than blanking it.
+/// A field left `None` is left off the wire, so HEY leaves the one it does not hear about
+/// alone; an empty summary is sent, which clears it, and an empty name is not.
 #[tokio::test]
 async fn an_edit_sends_only_the_fields_it_names() {
     let server = MockServer::start().await;
@@ -106,6 +106,17 @@ async fn an_edit_sends_only_the_fields_it_names() {
         )
         .await
         .unwrap();
+    client
+        .collections()
+        .update_collection(
+            3,
+            &UpdateCollectionParams {
+                name: Some(String::new()),
+                ..UpdateCollectionParams::default()
+            },
+        )
+        .await
+        .unwrap();
 
     let requests = server.received_requests().await.unwrap();
     assert_eq!(
@@ -114,6 +125,10 @@ async fn an_edit_sends_only_the_fields_it_names() {
     );
     assert_eq!(
         serde_json::from_slice::<serde_json::Value>(&requests[1].body).unwrap(),
+        json!({ "collection": { "summary": "" } })
+    );
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&requests[2].body).unwrap(),
         json!({ "collection": {} })
     );
 }

@@ -44,14 +44,13 @@ extension WorldService {
         }
     }
 
-    /// Edits a published post. An empty subject or content is left off the wire, and so left as it
-    /// was. The generated ``updatePost(postToken:body:)`` takes the same request as a body.
-    public func updatePost(token: String, subject: String, content: String) async throws {
+    /// Edits a published post. A `subject` or `content` left nil is left off the wire, and so left as
+    /// it was; an empty one clears it. The generated ``updatePost(postToken:body:)`` takes the same
+    /// request as a body.
+    public func updatePost(token: String, subject: String? = nil, content: String? = nil) async throws {
         _ = try await updatePost(
             postToken: token,
-            body: UpdateWorldPostRequestContent(
-                worldPost: WorldPostParams(subject: subject.isEmpty ? nil : subject, content: content.isEmpty ? nil : content)
-            )
+            body: UpdateWorldPostRequestContent(worldPost: WorldPostParams(subject: subject, content: content))
         )
     }
 

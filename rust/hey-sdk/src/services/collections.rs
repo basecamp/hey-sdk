@@ -47,8 +47,8 @@ impl Collections<'_> {
         self.create(&body).await
     }
 
-    /// Renames a collection or changes its summary. The generated [`Collections::update`]
-    /// takes the same request as a body.
+    /// Renames a collection or changes or clears its summary. The generated
+    /// [`Collections::update`] takes the same request as a body.
     pub async fn update_collection(
         &self,
         collection_id: i64,
@@ -57,7 +57,7 @@ impl Collections<'_> {
         let body = UpdateCollectionRequestContent {
             collection: CollectionPayload {
                 name: present(params.name.as_deref()),
-                summary: present(params.summary.as_deref()),
+                summary: params.summary.clone(),
             },
         };
         self.update(collection_id, &body).await
@@ -77,7 +77,8 @@ impl Collections<'_> {
 }
 
 /// An empty string is no value, and is left off the wire like a `None` one — the omission
-/// is what tells HEY to leave the field as it is.
+/// is what tells HEY to leave the field as it is. Only a create's summary and an edit's name
+/// read `""` this way; an edit's summary sends it, which clears it.
 fn present(value: Option<&str>) -> Option<String> {
     value.filter(|value| !value.is_empty()).map(str::to_string)
 }

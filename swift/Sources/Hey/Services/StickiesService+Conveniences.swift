@@ -45,11 +45,11 @@ extension StickiesService {
 
     /// Writes a new sticky. No size leaves the server default in place.
     public func createSticky(body: String, size: StickySize? = nil) async throws -> Sticky {
-        try await create(body: stickyBody(body, size))
+        try await create(body: stickyBody(body.isEmpty ? nil : body, size))
     }
 
-    /// Edits a sticky. An empty body and no size are left alone.
-    public func updateSticky(stickyId: Int, body: String, size: StickySize? = nil) async throws -> Sticky {
+    /// Edits a sticky. A `body` or `size` left nil is left alone; an empty body clears it.
+    public func updateSticky(stickyId: Int, body: String? = nil, size: StickySize? = nil) async throws -> Sticky {
         try await update(stickyId: stickyId, body: stickyBody(body, size))
     }
 
@@ -64,7 +64,7 @@ extension StickiesService {
         try await moveSticky(body: MoveStickyRequestContent(id: stickyId, position: Int32(position)))
     }
 
-    private func stickyBody(_ body: String, _ size: StickySize?) -> StickyRequestContent {
-        StickyRequestContent(sticky: StickyPayload(body: body.isEmpty ? nil : body, size: size?.wire))
+    private func stickyBody(_ body: String?, _ size: StickySize?) -> StickyRequestContent {
+        StickyRequestContent(sticky: StickyPayload(body: body, size: size?.wire))
     }
 }

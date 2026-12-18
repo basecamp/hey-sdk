@@ -23,6 +23,15 @@ final class SnippetsServiceTests: XCTestCase {
         XCTAssertEqual(hey.requests[2].path, "/snippets/12.json")
         XCTAssertEqual(log.started, ["Snippets.CreateSnippet:snippet:true:nil", "Snippets.UpdateSnippet:snippet:true:12", "Snippets.DeleteSnippet:snippet:true:12"])
     }
+
+    func testEmptyContentClearsItAndANilFieldIsLeftOffTheWire() async throws {
+        let hey = mockHey(status(204, nil, []), status(204, nil, []))
+        let client = try hey.client()
+        try await client.snippets.update(snippetId: 12, content: "")
+        try await client.snippets.update(snippetId: 12, name: "Sign-off")
+        XCTAssertEqual(json(hey.requests[0].body), ["snippet": ["content": ""]], "empty content is sent, which clears it")
+        XCTAssertEqual(json(hey.requests[1].body), ["snippet": ["name": "Sign-off"]], "a nil field is left off the wire, and so left as it was")
+    }
 }
 
 private func json(_ body: String) -> [String: [String: String]] {
