@@ -4,6 +4,20 @@ import XCTest
 @testable import Hey
 
 final class IdentityTests: XCTestCase {
+    func testTheDefaultSenderGoesOutAsAContactOrAnExplicitNull() async throws {
+        let hey = mockHey(status(204), status(204))
+        let log = OperationLog()
+        let client = try hey.client(hooks: log)
+        try await client.identity.setDefaultSender(315)
+        try await client.identity.setDefaultSender(nil)
+        XCTAssertEqual(hey.requests.map { "\($0.method) \($0.path)" }, ["PUT /identity/default_sender.json", "PUT /identity/default_sender.json"])
+        XCTAssertEqual(
+            hey.requests.map(\.body),
+            [#"{"identity_default_sender":{"contact_id":315}}"#, #"{"identity_default_sender":{"contact_id":null}}"#],
+            "HEY reads a null contact_id as the last used address and answers 400 when the key is missing")
+        XCTAssertEqual(log.started.last, "Identity.UpdateDefaultSender:identity:true:nil")
+    }
+
     func testTheFirstWeekDayGoesOutByNameAndComesBackByNumber() async throws {
         let hey = mockHey(ok(#"{"first_week_day":1}"#), ok(#"{"first_week_day":0}"#), ok(#"{"first_week_day":9}"#))
         let log = OperationLog()

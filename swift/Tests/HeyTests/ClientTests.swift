@@ -138,6 +138,18 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(hey.requests.map(\.path), ["/identity.json", "/identity.json", "/identity/default_sender.json", "/identity.json", "/identity.json"])
     }
 
+    func testChoosingTheLastUsedAddressForgetsTheSenderRemembered() async throws {
+        let hey = mockHey(ok(identityJSON), status(204), ok(identityJSON))
+        let client = try hey.client()
+        let before = try await client.defaultSenderId()
+
+        try await client.identity.setDefaultSender(nil)
+
+        let after = try await client.defaultSenderId()
+        XCTAssertEqual([before, after], [100, 100])
+        XCTAssertEqual(hey.requests.map(\.path), ["/identity.json", "/identity/default_sender.json", "/identity.json"], "read again after the change, through the same route")
+    }
+
     func testWithoutADefaultSenderTheFirstOneOrThePrimaryContactStandsIn() async throws {
         let first = try await mockHey(ok(#"{"id":1,"primary_contact":{"id":9},"senders":[{"id":5},{"id":6}]}"#)).client().defaultSenderId()
         let primary = try await mockHey(ok(#"{"id":1,"primary_contact":{"id":9}}"#)).client().defaultSenderId()

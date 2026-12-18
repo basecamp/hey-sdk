@@ -1,10 +1,12 @@
-//! The two identity preferences HEY lets a client write.
+//! The identity preferences HEY lets a client write: the default sender, the first day of
+//! the week and the clock.
 
 use std::str::FromStr;
 
 use jiff::civil::Weekday;
 
 use crate::error::Error;
+use crate::generated::routes;
 use crate::generated::types::{
     FirstWeekDayParams, UpdateFirstWeekDayRequestContent, UpdateTimeFormatRequestContent,
 };
@@ -32,6 +34,23 @@ impl TimeFormat {
 }
 
 impl Identity<'_> {
+    /// Chooses the address new mail is sent from: `Some(contact_id)` names one of the
+    /// identity's senders (`GetIdentity`'s `senders`), and `None` sends from the address last
+    /// used, as Go's `UpdateDefaultSender` takes a nil id.
+    ///
+    /// HEY reads a `null` `contact_id` as "the last used address" and answers 400 when the
+    /// key is missing, so `None` goes out as `{"identity_default_sender":{"contact_id":null}}`
+    /// — which the generated [`update_default_sender`](Self::update_default_sender) cannot
+    /// spell, its `contact_id` being an `i64`. It sends the same route, so a default sender
+    /// the client remembered is forgotten just the same.
+    pub async fn set_default_sender(&self, contact_id: Option<i64>) -> Result<(), Error> {
+        let mut operation = self.client().operation(&routes::UPDATE_DEFAULT_SENDER, &[]);
+        operation.json(&serde_json::json!({
+            "identity_default_sender": { "contact_id": contact_id },
+        }))?;
+        self.client().send_unit(operation).await
+    }
+
     /// Sets which day the identity's calendar weeks start on, and answers the day HEY
     /// stored. The write reaches every HEY client — web, mobile and this SDK read the same
     /// identity preference.

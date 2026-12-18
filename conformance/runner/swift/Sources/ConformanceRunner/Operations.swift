@@ -731,6 +731,10 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     case "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow", "CreateSnippet",
         "CreateTopicCollecting", "CreateClip", "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip":
         return try await executeOperation(client, testCase)
+    // A null contact_id is the last used address, which only the convenience can send.
+    case "UpdateDefaultSender":
+        try await client.identity.setDefaultSender(body["contact_id"]?.int)
+        return .unit
     // The restore convenience answers the thread; Go's answers nothing, so the cases read only
     // whether it went through.
     case "RestoreEntry":

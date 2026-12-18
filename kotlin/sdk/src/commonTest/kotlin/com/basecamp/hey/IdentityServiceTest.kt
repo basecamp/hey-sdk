@@ -11,6 +11,22 @@ import kotlin.test.assertNull
 
 class IdentityServiceTest {
     @Test
+    fun theDefaultSenderGoesOutAsAContactOrAnExplicitNull() = runTest {
+        val hey = mockHey(status(204), status(204))
+        val log = OperationLog()
+        val client = hey.client { hooks = log }
+        client.identity.setDefaultSender(315)
+        client.identity.setDefaultSender(null)
+        assertEquals(listOf("PUT /identity/default_sender.json", "PUT /identity/default_sender.json"), hey.requests.map { "${it.method} ${it.path}" })
+        assertEquals(
+            listOf("""{"identity_default_sender":{"contact_id":315}}""", """{"identity_default_sender":{"contact_id":null}}"""),
+            hey.requests.map { it.body },
+            "HEY reads a null contact_id as the last used address and answers 400 when the key is missing",
+        )
+        assertEquals("Identity.UpdateDefaultSender:identity:true:null", log.started.last())
+    }
+
+    @Test
     fun theFirstWeekDayGoesOutByNameAndComesBackByNumber() = runTest {
         val hey = mockHey(ok("""{"first_week_day":1}"""), ok("""{"first_week_day":0}"""), ok("""{"first_week_day":9}"""))
         val log = OperationLog()

@@ -874,6 +874,11 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
         "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow",
         "CreateSnippet", "CreateTopicCollecting", "CreateClip",
         "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip" -> executeOperation(client, case)
+        // A null contact_id is the last used address, which only the convenience can send.
+        "UpdateDefaultSender" -> {
+            client.identity.setDefaultSender(body.int64OrNull("contact_id"))
+            Outcome.Unit
+        }
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" -> {

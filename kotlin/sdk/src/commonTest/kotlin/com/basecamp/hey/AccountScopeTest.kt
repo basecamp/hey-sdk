@@ -65,6 +65,18 @@ class AccountScopeTest {
     }
 
     @Test
+    fun choosingTheLastUsedAddressForgetsTheSenderRemembered() = runTest {
+        val hey = mockHey(ok(IDENTITY), status(204), ok(IDENTITY))
+        val client = hey.client()
+        assertEquals(100L, client.defaultSenderId())
+
+        client.identity.setDefaultSender(null)
+
+        assertEquals(100L, client.defaultSenderId(), "read again after the change, through the same route")
+        assertEquals(listOf("/identity.json", "/identity/default_sender.json", "/identity.json"), hey.requests.map { it.path })
+    }
+
+    @Test
     fun withoutADefaultSenderTheFirstOneOrThePrimaryContactStandsIn() = runTest {
         val hey = mockHey(ok("""{"id":1,"primary_contact":{"id":9},"senders":[{"id":5},{"id":6}]}"""), ok("""{"id":1,"primary_contact":{"id":9}}"""))
         assertEquals(5L, hey.client().defaultSenderId())
