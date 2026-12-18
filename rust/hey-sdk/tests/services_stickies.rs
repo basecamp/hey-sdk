@@ -101,7 +101,10 @@ async fn an_empty_body_clears_it_and_a_missing_one_is_left_alone() {
         .await
         .unwrap();
 
-    assert_eq!(sent_json(&server, 0).await, json!({ "sticky": { "body": "" } }));
+    assert_eq!(
+        sent_json(&server, 0).await,
+        json!({ "sticky": { "body": "" } })
+    );
     assert_eq!(
         sent_json(&server, 1).await,
         json!({ "sticky": { "size": "small" } })
