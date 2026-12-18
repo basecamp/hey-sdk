@@ -34,8 +34,8 @@ func clearingBody(body any, clears map[string]bool) (io.Reader, error) {
 			payload = map[string]json.RawMessage{}
 			wrapped[wrapper] = payload
 		}
-		for key, clear := range clears {
-			if clear {
+		for key, set := range clears {
+			if set {
 				payload[key] = json.RawMessage(`""`)
 			}
 		}
