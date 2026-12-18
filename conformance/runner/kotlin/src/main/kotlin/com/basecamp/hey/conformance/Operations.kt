@@ -384,7 +384,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
 
         "GetOngoingTimeTrack" -> client.timeTracks.getOngoing()?.let { asJson(it) } ?: Outcome.Unit
         "StartTimeTrack" -> asJson(client.timeTracks.start())
-        "UpdateTimeTrack" -> asJson(client.timeTracks.update(path.int64("timeTrackId"), UpdateTimeTrackRequestContent(calendarTimeTrack = UpdateTimeTrackPayload())))
+        "UpdateTimeTrack" -> asJson(client.timeTracks.update(path.int64("timeTrackId"), UpdateTimeTrackRequestContent(calendarTimeTrack = UpdateTimeTrackPayload(notes = body.stringOrNull("notes")))))
 
         "ListJournalEntries" -> page(client, client.journal.listEntries(), follow)
         "GetJournalEntry" -> client.journal.getEntry(path.string("day"))?.let { asJson(it) } ?: Outcome.Unit
@@ -405,7 +405,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             ),
         )
         "UpdateSnippet" -> {
-            client.snippets.update(path.int64("snippetId"), UpdateSnippetRequestContent(OptionalSnippetParams(name = body.string("name"))))
+            client.snippets.update(path.int64("snippetId"), UpdateSnippetRequestContent(OptionalSnippetParams(name = body.string("name"), content = body.stringOrNull("content"))))
             Outcome.Unit
         }
         "ListWorldLists" -> asJson(client.world.listLists())
@@ -413,7 +413,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "GetWorldPost" -> asJson(client.world.getPost(path.string("postToken")))
         "GetWorldPostEdit" -> asJson(client.world.getPostEdit(path.string("postToken")))
         "UpdateWorldPost" -> {
-            client.world.updatePost(path.string("postToken"), UpdateWorldPostRequestContent(WorldPostParams(subject = body.string("subject"))))
+            client.world.updatePost(path.string("postToken"), UpdateWorldPostRequestContent(WorldPostParams(subject = body.string("subject"), content = body.stringOrNull("content"))))
             Outcome.Unit
         }
         "DeleteWorldPost" -> {
@@ -810,7 +810,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "UpdateCollection" -> {
             client.collections.update(
                 path.int64("collectionId"),
-                UpdateCollectionRequestContent(collection = CollectionPayload(name = body.nonEmptyString("name"), summary = body.nonEmptyString("summary"))),
+                UpdateCollectionRequestContent(collection = CollectionPayload(name = body.nonEmptyString("name"), summary = body.stringOrNull("summary"))),
             )
             Outcome.Unit
         }
@@ -873,7 +873,10 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
         // Generated operations, sent through the client a HEY-layer case configures.
         "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow",
         "CreateSnippet", "CreateTopicCollecting", "CreateClip",
-        "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip" -> executeOperation(client, case)
+        "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip",
+        // update-clears.json: each sends a member as "", which the generated payload carries.
+        "UpdateCollection", "UpdateWorldPost", "UpdateSticky", "UpdateTimeTrack", "UpdateDevice",
+        -> executeOperation(client, case)
         // A null contact_id is the last used address, which only the convenience can send.
         "UpdateDefaultSender" -> {
             client.identity.setDefaultSender(body.int64OrNull("contact_id"))
@@ -995,7 +998,7 @@ private fun contactPayload(body: JsonObject): ContactPayload = ContactPayload(
 )
 
 private fun stickyBody(body: JsonObject): StickyRequestContent =
-    StickyRequestContent(sticky = StickyPayload(body = body.nonEmptyString("body"), size = body.nonEmptyString("size")))
+    StickyRequestContent(sticky = StickyPayload(body = body.stringOrNull("body"), size = body.nonEmptyString("size")))
 
 private fun habitBody(body: JsonObject): HabitRequestContent = HabitRequestContent(
     calendarHabit = HabitPayload(

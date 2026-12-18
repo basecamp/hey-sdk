@@ -1994,7 +1994,38 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 			Name: getStringParam(tc.RequestBody, "name"), AccountID: getInt64Param(tc.RequestBody, "account_id"),
 		})
 	case "UpdateSnippet":
-		return nil, client.Snippets().Update(ctx, getInt64Param(tc.PathParams, "snippetId"), getStringParam(tc.RequestBody, "name"), "")
+		return nil, client.Snippets().UpdateWithParams(ctx, getInt64Param(tc.PathParams, "snippetId"), hey.UpdateSnippetParams{
+			Name: getStringParam(tc.RequestBody, "name"), Content: getStringParam(tc.RequestBody, "content"),
+			ClearContent: clearsParam(tc.RequestBody, "content"),
+		})
+	// The update-clears cases: a member the case sends as "" goes through its Clear flag.
+	case "UpdateCollection":
+		return nil, client.Collections().Update(ctx, getInt64Param(tc.PathParams, "collectionId"), hey.UpdateCollectionParams{
+			Name: getStringParam(tc.RequestBody, "name"), Summary: getStringParam(tc.RequestBody, "summary"),
+			ClearSummary: clearsParam(tc.RequestBody, "summary"),
+		})
+	case "UpdateWorldPost":
+		return nil, client.World().UpdateWithParams(ctx, getStringParam(tc.PathParams, "postToken"), hey.UpdateWorldPostParams{
+			Subject: getStringParam(tc.RequestBody, "subject"), Content: getStringParam(tc.RequestBody, "content"),
+			ClearSubject: clearsParam(tc.RequestBody, "subject"), ClearContent: clearsParam(tc.RequestBody, "content"),
+		})
+	case "UpdateSticky":
+		return client.Stickies().UpdateWithParams(ctx, getInt64Param(tc.PathParams, "stickyId"), hey.UpdateStickyParams{
+			Body: getStringParam(tc.RequestBody, "body"), Size: getStringParam(tc.RequestBody, "size"),
+			ClearBody: clearsParam(tc.RequestBody, "body"),
+		})
+	case "UpdateTimeTrack":
+		return client.TimeTracks().UpdateWithParams(ctx, getInt64Param(tc.PathParams, "timeTrackId"), hey.UpdateTimeTrackParams{
+			Changes:    generated.UpdateTimeTrackPayload{Notes: getStringParam(tc.RequestBody, "notes")},
+			ClearNotes: clearsParam(tc.RequestBody, "notes"),
+		})
+	case "UpdateDevice":
+		return nil, client.Devices().UpdateWithParams(ctx, getStringParam(tc.PathParams, "deviceId"), hey.UpdateDeviceParams{
+			Changes: generated.UpdateDevicePayload{
+				Token: getStringParam(tc.RequestBody, "token"), Name: getStringParam(tc.RequestBody, "name"),
+			},
+			ClearName: clearsParam(tc.RequestBody, "name"),
+		})
 	case "DeleteSnippet":
 		return nil, client.Snippets().Delete(ctx, getInt64Param(tc.PathParams, "snippetId"))
 	case "DeleteTopicCollecting":
@@ -2357,6 +2388,13 @@ func calendarEventReply(body map[string]interface{}) generated.CalendarEventRepl
 		Status:             getStringParam(reply, "status"),
 		SenderEmailAddress: getStringParam(reply, "sender_email_address"),
 	}
+}
+
+// clearsParam reports whether a case sends key as "", which the HEY layer spells with a
+// Clear flag because its plain string fields read "" as unset.
+func clearsParam(params map[string]interface{}, key string) bool {
+	value, ok := params[key].(string)
+	return ok && value == ""
 }
 
 func getStringParam(params map[string]interface{}, key string) string {

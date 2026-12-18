@@ -89,8 +89,26 @@ func (s *StickiesService) Create(ctx context.Context, body string, size string) 
 	return result, err
 }
 
-// Update edits a sticky. Empty fields are left alone.
+// Update edits a sticky. Empty fields are left alone; to clear the body, use
+// UpdateWithParams.
 func (s *StickiesService) Update(ctx context.Context, stickyID int64, body string, size string) (result *generated.Sticky, err error) {
+	return s.UpdateWithParams(ctx, stickyID, UpdateStickyParams{Body: body, Size: size})
+}
+
+// UpdateStickyParams is what an edit changes about a sticky. An empty field is left
+// alone: "" is Go's unset marker here, so ClearBody clears.
+type UpdateStickyParams struct {
+	Body string
+	// Size is "small", "medium" or "large".
+	Size string
+	// ClearBody empties the sticky: the body goes on the wire as "", which HEY stores. It
+	// wins over Body when both are set.
+	ClearBody bool
+}
+
+// UpdateWithParams edits a sticky, setting the fields params sets and clearing the ones
+// it flags, in one request.
+func (s *StickiesService) UpdateWithParams(ctx context.Context, stickyID int64, params UpdateStickyParams) (result *generated.Sticky, err error) {
 	op := OperationInfo{
 		Service: "Stickies", Operation: "UpdateSticky",
 		ResourceType: "sticky", IsMutation: true, ResourceID: stickyID,
@@ -98,10 +116,14 @@ func (s *StickiesService) Update(ctx context.Context, stickyID int64, body strin
 
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
 		// Empty strings are omitted by the payload's omitempty tags, so unset
-		// fields are left alone server-side.
-		resp, rerr := s.client.genClient().UpdateStickyWithResponse(ctx, stickyID, generated.StickyRequestContent{
-			Sticky: generated.StickyPayload{Body: body, Size: size},
-		})
+		// fields are left alone server-side; a clear flag sends its member as "".
+		body, berr := clearingBody(generated.StickyRequestContent{
+			Sticky: generated.StickyPayload{Body: params.Body, Size: params.Size},
+		}, map[string]bool{"body": params.ClearBody})
+		if berr != nil {
+			return berr
+		}
+		resp, rerr := s.client.genClient().UpdateStickyWithBodyWithResponse(ctx, stickyID, "application/json", body)
 		if rerr != nil {
 			return rerr
 		}

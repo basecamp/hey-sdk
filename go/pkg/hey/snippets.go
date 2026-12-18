@@ -63,15 +63,41 @@ func (s *SnippetsService) Create(ctx context.Context, name, content string) (res
 	return result, err
 }
 
-// Update edits a snippet. Empty fields are left alone.
+// Update edits a snippet. Empty fields are left alone; to clear the content, use
+// UpdateWithParams.
 func (s *SnippetsService) Update(ctx context.Context, snippetID int64, name, content string) error {
+	return s.UpdateWithParams(ctx, snippetID, UpdateSnippetParams{Name: name, Content: content})
+}
+
+// UpdateSnippetParams is what an edit changes about a snippet. An empty field is left
+// alone: "" is Go's unset marker here, so ClearContent clears.
+//
+// The name has no clear: HEY names a snippet "Snippet" whenever it is saved blank.
+type UpdateSnippetParams struct {
+	Name string
+	// Content is rich-text HTML or plain text.
+	Content string
+	// ClearContent empties the snippet: the content goes on the wire as "", which HEY
+	// stores. It wins over Content when both are set.
+	ClearContent bool
+}
+
+// UpdateWithParams edits a snippet, setting the fields params sets and clearing the ones
+// it flags, in one request.
+func (s *SnippetsService) UpdateWithParams(ctx context.Context, snippetID int64, params UpdateSnippetParams) error {
 	op := OperationInfo{
 		Service: "Snippets", Operation: "UpdateSnippet",
 		ResourceType: "snippet", IsMutation: true, ResourceID: snippetID,
 	}
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		body := generated.UpdateSnippetJSONRequestBody{Snippet: generated.OptionalSnippetParams{Name: name, Content: content}}
-		resp, err := s.client.genClient().UpdateSnippetWithResponse(ctx, snippetID, body)
+		body, err := clearingBody(
+			generated.UpdateSnippetJSONRequestBody{Snippet: generated.OptionalSnippetParams{Name: params.Name, Content: params.Content}},
+			map[string]bool{"content": params.ClearContent},
+		)
+		if err != nil {
+			return err
+		}
+		resp, err := s.client.genClient().UpdateSnippetWithBodyWithResponse(ctx, snippetID, "application/json", body)
 		if err != nil {
 			return err
 		}

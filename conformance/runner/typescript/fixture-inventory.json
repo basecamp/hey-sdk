@@ -1797,6 +1797,36 @@
       "operation": "RestoreTopic"
     }
   ],
+  "update-clears.json": [
+    {
+      "name": "UpdateCollection clears the summary with an empty string",
+      "operation": "UpdateCollection"
+    },
+    {
+      "name": "UpdateCollection leaves an unset summary off the wire",
+      "operation": "UpdateCollection"
+    },
+    {
+      "name": "UpdateWorldPost clears the subject and content with empty strings",
+      "operation": "UpdateWorldPost"
+    },
+    {
+      "name": "UpdateSticky clears the body with an empty string",
+      "operation": "UpdateSticky"
+    },
+    {
+      "name": "UpdateSnippet clears the content with an empty string",
+      "operation": "UpdateSnippet"
+    },
+    {
+      "name": "UpdateTimeTrack clears the notes with an empty string",
+      "operation": "UpdateTimeTrack"
+    },
+    {
+      "name": "UpdateDevice clears the name with an empty string",
+      "operation": "UpdateDevice"
+    }
+  ],
   "world-imports.json": [
     {
       "name": "ImportWorldSubscribers answered with the import it accepted is the import",

@@ -568,7 +568,10 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
         "StartTimeTrack" => json(client.time_tracks().start().await?),
         "UpdateTimeTrack" => {
             let request = models::UpdateTimeTrackRequestContent {
-                calendar_time_track: models::UpdateTimeTrackPayload::default(),
+                calendar_time_track: models::UpdateTimeTrackPayload {
+                    notes: string_ptr_param(body, "notes"),
+                    ..Default::default()
+                },
             };
             json(
                 client
@@ -666,7 +669,7 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                     &models::UpdateSnippetRequestContent {
                         snippet: models::OptionalSnippetParams {
                             name: Some(string_param(body, "name")),
-                            content: None,
+                            content: string_ptr_param(body, "content"),
                         },
                     },
                 )
@@ -708,7 +711,7 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                     &models::UpdateWorldPostRequestContent {
                         world_post: models::WorldPostParams {
                             subject: Some(string_param(body, "subject")),
-                            content: None,
+                            content: string_ptr_param(body, "content"),
                         },
                     },
                 )
@@ -1665,7 +1668,7 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             let request = models::UpdateCollectionRequestContent {
                 collection: models::CollectionPayload {
                     name: non_empty_string_param(body, "name"),
-                    summary: non_empty_string_param(body, "summary"),
+                    summary: string_ptr_param(body, "summary"),
                 },
             };
             client
@@ -1800,6 +1803,11 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
         | "CreateCollection"
         | "CreateFolder"
         | "UpdateSnippet"
+        | "UpdateCollection"
+        | "UpdateWorldPost"
+        | "UpdateSticky"
+        | "UpdateTimeTrack"
+        | "UpdateDevice"
         | "DeleteSnippet"
         | "DeleteTopicCollecting"
         | "DeleteClip" => execute_operation(client, case).await,
@@ -2091,7 +2099,8 @@ fn contact_payload(body: &Params) -> models::ContactPayload {
 fn sticky_body(body: &Params) -> models::StickyRequestContent {
     models::StickyRequestContent {
         sticky: models::StickyPayload {
-            body: non_empty_string_param(body, "body"),
+            // A body sent as "" clears the sticky (update-clears.json).
+            body: string_ptr_param(body, "body"),
             size: non_empty_string_param(body, "size"),
         },
     }
