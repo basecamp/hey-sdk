@@ -35,9 +35,11 @@ public final class CalendarEventsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - eventId: The event ID
-    public func delete(eventId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(eventId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteCalendarEvent, [eventId])
         operation.resourceId(eventId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -50,10 +52,12 @@ public final class CalendarEventsService: BaseService, @unchecked Sendable {
     ///   - eventId: The event ID
     ///   - occurrence: The occurrence
     ///   - options: Optional query parameters
-    public func deleteOccurrence(eventId: Int, occurrence: String, options: DeleteCalendarEventOccurrenceOptions? = nil) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteOccurrence(eventId: Int, occurrence: String, options: DeleteCalendarEventOccurrenceOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteCalendarEventOccurrence, [eventId, occurrence])
         operation.resourceId(eventId)
         operation.queryOptional("apply_to_future", options?.applyToFuture)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -74,11 +78,13 @@ public final class CalendarEventsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - entryId: The entry ID
     ///   - options: Optional query parameters
-    public func listForEntry(entryId: Int, options: ListEntryIcalEventsOptions? = nil) async throws -> Page<ListEntryIcalEventsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listForEntry(entryId: Int, options: ListEntryIcalEventsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListEntryIcalEventsResponseContent> {
         var operation = try client.operation(Routes.listEntryIcalEvents, [entryId])
         operation.resourceId(entryId)
         operation.queryOptional("recently_selected_calendar_id", options?.recentlySelectedCalendarId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -105,10 +111,12 @@ public final class CalendarEventsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - eventId: The event ID
     ///   - body: Request body
-    public func reply(eventId: Int, body: ReplyToCalendarEventRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func reply(eventId: Int, body: ReplyToCalendarEventRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.replyToCalendarEvent, [eventId])
         operation.resourceId(eventId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -139,10 +147,12 @@ public final class CalendarEventsService: BaseService, @unchecked Sendable {
     ///   - entryId: The entry ID
     ///   - icalEventId: The ical event ID
     ///   - body: Request body
-    public func replyToIcalEvent(entryId: Int, icalEventId: Int, body: ReplyToEntryIcalEventRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func replyToIcalEvent(entryId: Int, icalEventId: Int, body: ReplyToEntryIcalEventRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.replyToEntryIcalEvent, [entryId, icalEventId])
         operation.resourceId(entryId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -165,10 +175,12 @@ public final class CalendarEventsService: BaseService, @unchecked Sendable {
     ///   - entryId: The entry ID
     ///   - icalEventId: The ical event ID
     ///   - options: Optional query parameters
-    public func syncIcalEvent(entryId: Int, icalEventId: Int, options: SyncEntryIcalEventOptions? = nil) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func syncIcalEvent(entryId: Int, icalEventId: Int, options: SyncEntryIcalEventOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.syncEntryIcalEvent, [entryId, icalEventId])
         operation.resourceId(entryId)
         operation.queryOptional("calendar_id", options?.calendarId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

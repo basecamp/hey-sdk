@@ -48,6 +48,7 @@ pub mod operation;
 /// Paginated reads: one page with the cursor for the next, and the walks that follow it.
 pub mod pagination;
 mod raw;
+mod request_options;
 pub mod resilience;
 /// Resolving a HEY URL to the modeled read it addresses, offline (docs/url-resolution.md).
 pub mod resolve;
@@ -80,6 +81,7 @@ pub use form::FormResponse;
 pub use http::HttpClient;
 pub use operation::Operation;
 pub use pagination::Page;
+pub use request_options::RequestOptions;
 pub use resolve::{ResolvedUrl, ResourceKind, ResourceParam, ResourceParamValue, ResourceRef};
 pub use types::{Date, DateTime, SensitiveString};
 pub use version::{API_VERSION, OPENAPI_JSON, VERSION};

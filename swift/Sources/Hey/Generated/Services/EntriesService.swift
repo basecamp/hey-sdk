@@ -30,17 +30,23 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - entryId: The entry ID
     ///   - body: Request body
-    public func createReply(entryId: Int, body: CreateReplyRequestContent) async throws -> CreateReplyResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createReply(entryId: Int, body: CreateReplyRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateReplyResponseContent {
         var operation = try client.operation(Routes.createReply, [entryId])
         operation.resourceId(entryId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
     /// Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
     /// Trashed drafts can be restored.
-    public func deleteAllDrafts() async throws {
-        let operation = try client.operation(Routes.deleteAllDrafts, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteAllDrafts(requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.deleteAllDrafts, [])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -49,9 +55,11 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - entryId: The entry ID
-    public func deleteDraft(entryId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteDraft(entryId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteDraft, [entryId])
         operation.resourceId(entryId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -59,9 +67,11 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func listDrafts(options: ListDraftsOptions? = nil) async throws -> Page<ListDraftsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listDrafts(options: ListDraftsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListDraftsResponseContent> {
         var operation = try client.operation(Routes.listDrafts, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -86,9 +96,11 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - entryId: The entry ID
-    public func markSpam(entryId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func markSpam(entryId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.markEntrySpam, [entryId])
         operation.resourceId(entryId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -97,9 +109,11 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - entryId: The entry ID
-    public func newForward(entryId: Int) async throws -> NewEntryForwardResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func newForward(entryId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> NewEntryForwardResponseContent {
         var operation = try client.operation(Routes.newEntryForward, [entryId])
         operation.resourceId(entryId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -109,9 +123,11 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - entryId: The entry ID
-    public func newReply(entryId: Int) async throws -> NewEntryReplyResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func newReply(entryId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> NewEntryReplyResponseContent {
         var operation = try client.operation(Routes.newEntryReply, [entryId])
         operation.resourceId(entryId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -152,9 +168,11 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - entryId: The entry ID
-    public func restore(entryId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func restore(entryId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.restoreEntry, [entryId])
         operation.resourceId(entryId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -168,9 +186,11 @@ public final class EntriesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - entryId: The entry ID
-    public func sendEntryAgain(entryId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func sendEntryAgain(entryId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.sendEntryAgain, [entryId])
         operation.resourceId(entryId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

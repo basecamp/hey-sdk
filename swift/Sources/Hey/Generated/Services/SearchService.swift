@@ -44,7 +44,8 @@ public final class SearchService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func advanced(options: AdvancedSearchOptions? = nil) async throws -> Page<AdvancedSearchResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func advanced(options: AdvancedSearchOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<AdvancedSearchResponseContent> {
         var operation = try client.operation(Routes.advancedSearch, [])
         operation.queryOptional("q", options?.q)
         operation.queryOptional("page", options?.page)
@@ -59,12 +60,17 @@ public final class SearchService: BaseService, @unchecked Sendable {
         operation.queryOptional("refine[in]", options?.refineIn)
         operation.queryOptional("refine[label]", options?.refineLabel)
         operation.queryOptional("refine[attachment]", options?.refineAttachment)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
     /// The advanced search refine form's options: boxes, date ranges, labels and attachment kinds.
-    public func getAdvancedFilters() async throws -> GetAdvancedSearchFiltersResponseContent {
-        let operation = try client.operation(Routes.getAdvancedSearchFilters, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getAdvancedFilters(requestOptions: RequestOptions = RequestOptions()) async throws -> GetAdvancedSearchFiltersResponseContent {
+        var operation = try client.operation(Routes.getAdvancedSearchFilters, [])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

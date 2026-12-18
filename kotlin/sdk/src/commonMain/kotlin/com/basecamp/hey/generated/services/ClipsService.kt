@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateClipRequestContent
 import com.basecamp.hey.generated.models.CreateClipResponseContent
@@ -28,30 +29,36 @@ open class ClipsService(client: HeyClient) : BaseService(client) {
      * HEY's account guards answer a write for an account that needs attention with a 303 to an
      * account page; this follows no redirect, so the 3xx is an error carrying its status.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: CreateClipRequestContent): CreateClipResponseContent {
+    suspend fun create(body: CreateClipRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateClipResponseContent {
         val operation = client.operation(Routes.CREATE_CLIP, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Delete a clip. Returns no content.
      * @param clipId The clip ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(clipId: Long): Unit {
+    suspend fun delete(clipId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_CLIP, listOf(clipId))
         operation.resourceId(clipId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * List clips, newest first
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun list(options: ListClipsOptions? = null): Page<ListClipsResponseContent> {
+    suspend fun list(options: ListClipsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListClipsResponseContent> {
         val operation = client.operation(Routes.LIST_CLIPS, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 }

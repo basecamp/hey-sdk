@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateTimeTrackResponseContent
 import com.basecamp.hey.generated.models.GetOngoingTimeTrackResponseContent
@@ -33,28 +34,34 @@ open class TimeTracksService(client: HeyClient) : BaseService(client) {
      *
      * JSON callers send the fields flat; Rails wraps them into calendar_time_track itself.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: TimeTrackRequestContent): CreateTimeTrackResponseContent {
+    suspend fun create(body: TimeTrackRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateTimeTrackResponseContent {
         val operation = client.operation(Routes.CREATE_TIME_TRACK, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Delete a time track. The id is the recording's.
      * @param timeTrackId The time track ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(timeTrackId: Long): Unit {
+    suspend fun delete(timeTrackId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_TIME_TRACK, listOf(timeTrackId))
         operation.resourceId(timeTrackId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Get the ongoing time track (404 = no active track; see ADR-004)
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getOngoing(): GetOngoingTimeTrackResponseContent? {
+    suspend fun getOngoing(requestOptions: RequestOptions = RequestOptions.Default): GetOngoingTimeTrackResponseContent? {
         val operation = client.operation(Routes.GET_ONGOING_TIME_TRACK, listOf())
+        operation.requestOptions(requestOptions)
         return client.sendOptional(operation)
     }
 
@@ -71,19 +78,23 @@ open class TimeTracksService(client: HeyClient) : BaseService(client) {
      * The calendar's categories come back alongside the tracks, so showing or applying the
      * filter does not need ListTimeTrackCategories as well.
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun list(options: ListTimeTracksOptions? = null): Page<ListTimeTracksResponseContent> {
+    suspend fun list(options: ListTimeTracksOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListTimeTracksResponseContent> {
         val operation = client.operation(Routes.LIST_TIME_TRACKS, listOf())
         operation.queryOptional("page", options?.page)
         operation.queryOptional("category_id", options?.categoryId)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * List the calendar's time track categories, alphabetically
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listCategories(): ListTimeTrackCategoriesResponseContent {
+    suspend fun listCategories(requestOptions: RequestOptions = RequestOptions.Default): ListTimeTrackCategoriesResponseContent {
         val operation = client.operation(Routes.LIST_TIME_TRACK_CATEGORIES, listOf())
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -92,9 +103,11 @@ open class TimeTracksService(client: HeyClient) : BaseService(client) {
      * Calendar::OngoingTimeTracksController#create ignores request parameters and
      * starts a track with defaults; use UpdateTimeTrack to set notes and category_title,
      * which also stops the track.
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun start(): StartTimeTrackResponseContent {
+    suspend fun start(requestOptions: RequestOptions = RequestOptions.Default): StartTimeTrackResponseContent {
         val operation = client.operation(Routes.START_TIME_TRACK, listOf())
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -108,11 +121,13 @@ open class TimeTracksService(client: HeyClient) : BaseService(client) {
      * alone. A starts_at or ends_at the server cannot parse is a 400, not a 422.
      * @param timeTrackId The time track ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun update(timeTrackId: Long, body: UpdateTimeTrackRequestContent): UpdateTimeTrackResponseContent {
+    suspend fun update(timeTrackId: Long, body: UpdateTimeTrackRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateTimeTrackResponseContent {
         val operation = client.operation(Routes.UPDATE_TIME_TRACK, listOf(timeTrackId))
         operation.resourceId(timeTrackId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

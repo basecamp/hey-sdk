@@ -37,9 +37,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func addToBoxGroup(body: AddPostingsToBoxGroupRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func addToBoxGroup(body: AddPostingsToBoxGroupRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.addPostingsToBoxGroup, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -47,9 +49,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func bubbleUpNow(body: MarkPostingsRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func bubbleUpNow(body: MarkPostingsRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.bubbleUpPostingsNow, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -57,9 +61,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - postingIds: The `posting_ids` query parameter
-    public func cancelBubbleUp(postingIds: String) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func cancelBubbleUp(postingIds: String, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.cancelPostingsBubbleUp, [])
         operation.query("posting_ids", postingIds)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -67,9 +73,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func createFolder(body: CreateFolderForPostingsRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createFolder(body: CreateFolderForPostingsRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.createFolderForPostings, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -77,9 +85,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func file(body: FilePostingsRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func file(body: FilePostingsRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.filePostings, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -97,13 +107,15 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///   - boxId: The box ID
     ///   - since: The `since` query parameter
     ///   - options: Optional query parameters
-    public func getBoxChanges(boxId: Int, since: String, options: GetBoxPostingChangesOptions? = nil) async throws -> Page<GetBoxPostingChangesResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getBoxChanges(boxId: Int, since: String, options: GetBoxPostingChangesOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetBoxPostingChangesResponseContent> {
         var operation = try client.operation(Routes.getBoxPostingChanges, [boxId])
         operation.resourceId(boxId)
         operation.query("since", since)
         operation.queryOptional("v", options?.v)
         operation.queryOptional("page", options?.page)
         operation.queryOptional("per_page", options?.perPage)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -115,10 +127,12 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - postingId: The posting ID
     ///   - options: Optional query parameters
-    public func getBundleUnseen(postingId: Int, options: GetBundleUnseenPostingsOptions? = nil) async throws -> Page<GetBundleUnseenPostingsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getBundleUnseen(postingId: Int, options: GetBundleUnseenPostingsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetBundleUnseenPostingsResponseContent> {
         var operation = try client.operation(Routes.getBundleUnseenPostings, [postingId])
         operation.resourceId(postingId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -126,9 +140,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func markSeen(body: MarkPostingsRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func markSeen(body: MarkPostingsRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.markPostingsSeen, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -139,9 +155,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func markSpam(body: MarkPostingsRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func markSpam(body: MarkPostingsRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.markPostingsSpam, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -149,9 +167,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func markUnseen(body: MarkPostingsRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func markUnseen(body: MarkPostingsRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.markPostingsUnseen, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -162,9 +182,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func movePostings(body: MovePostingsRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func movePostings(body: MovePostingsRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.movePostings, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -173,9 +195,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func mute(body: MarkPostingsRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func mute(body: MarkPostingsRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.mutePostings, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -183,9 +207,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - postingIds: The `posting_ids` query parameter
-    public func removeFromBoxGroup(postingIds: String) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func removeFromBoxGroup(postingIds: String, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.removePostingsFromBoxGroup, [])
         operation.query("posting_ids", postingIds)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -200,9 +226,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func scheduleBubbleUp(body: SchedulePostingsBubbleUpRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func scheduleBubbleUp(body: SchedulePostingsBubbleUpRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.schedulePostingsBubbleUp, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -213,9 +241,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func trash(body: TrashPostingsRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func trash(body: TrashPostingsRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.trashPostings, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -224,10 +254,12 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - postingIds: The `posting_ids` query parameter
     ///   - options: Optional query parameters
-    public func unfile(postingIds: String, options: UnfilePostingsOptions? = nil) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func unfile(postingIds: String, options: UnfilePostingsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.unfilePostings, [])
         operation.query("posting_ids", postingIds)
         operation.queryOptional("folder_id", options?.folderId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -237,9 +269,11 @@ public final class PostingsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - postingIds: The `posting_ids` query parameter
-    public func unmute(postingIds: String) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func unmute(postingIds: String, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.unmutePostings, [])
         operation.query("posting_ids", postingIds)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

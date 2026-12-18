@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.GetWorldListResponseContent
 import com.basecamp.hey.generated.models.GetWorldPostEditResponseContent
@@ -28,9 +29,11 @@ open class WorldService(client: HeyClient) : BaseService(client) {
     /**
      * Delete a post from HEY World. Returns no content.
      * @param postToken The post token
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deletePost(postToken: String): Unit {
+    suspend fun deletePost(postToken: String, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_WORLD_POST, listOf(postToken))
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -40,54 +43,66 @@ open class WorldService(client: HeyClient) : BaseService(client) {
      * comes from the Accept header, and the next page from the Link header.
      * @param listId The list ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getList(listId: String, options: GetWorldListOptions? = null): Page<GetWorldListResponseContent> {
+    suspend fun getList(listId: String, options: GetWorldListOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetWorldListResponseContent> {
         val operation = client.operation(Routes.GET_WORLD_LIST, listOf(listId))
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * A post of the person's, with its content as HEY World shows it.
      * @param postToken The post token
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getPost(postToken: String): GetWorldPostResponseContent {
+    suspend fun getPost(postToken: String, requestOptions: RequestOptions = RequestOptions.Default): GetWorldPostResponseContent {
         val operation = client.operation(Routes.GET_WORLD_POST, listOf(postToken))
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * A post's subject and content as its editor takes them, for UpdateWorldPost.
      * @param postToken The post token
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getPostEdit(postToken: String): GetWorldPostEditResponseContent {
+    suspend fun getPostEdit(postToken: String, requestOptions: RequestOptions = RequestOptions.Default): GetWorldPostEditResponseContent {
         val operation = client.operation(Routes.GET_WORLD_POST_EDIT, listOf(postToken))
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * The person's HEY World lists, each with how many posts and confirmed subscribers it has.
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listLists(): ListWorldListsResponseContent {
+    suspend fun listLists(requestOptions: RequestOptions = RequestOptions.Default): ListWorldListsResponseContent {
         val operation = client.operation(Routes.LIST_WORLD_LISTS, listOf())
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Pin a post to the top of its list on HEY World. Returns no content.
      * @param postToken The post token
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun pinPost(postToken: String): Unit {
+    suspend fun pinPost(postToken: String, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CREATE_WORLD_POST_PIN, listOf(postToken))
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Unpin a post on HEY World. Returns no content.
      * @param postToken The post token
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun unpinPost(postToken: String): Unit {
+    suspend fun unpinPost(postToken: String, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_WORLD_POST_PIN, listOf(postToken))
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -96,10 +111,12 @@ open class WorldService(client: HeyClient) : BaseService(client) {
      * minute. A refusal is a 422 with the reasons by field.
      * @param postToken The post token
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updatePost(postToken: String, body: UpdateWorldPostRequestContent): UpdateWorldPostResponseContent {
+    suspend fun updatePost(postToken: String, body: UpdateWorldPostRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateWorldPostResponseContent {
         val operation = client.operation(Routes.UPDATE_WORLD_POST, listOf(postToken))
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.AddPostingsToBoxGroupRequestContent
 import com.basecamp.hey.generated.models.CreateFolderForPostingsRequestContent
@@ -43,50 +44,60 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
     /**
      * Add a selection of postings to a Set Aside group
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun addToBoxGroup(body: AddPostingsToBoxGroupRequestContent): Unit {
+    suspend fun addToBoxGroup(body: AddPostingsToBoxGroupRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.ADD_POSTINGS_TO_BOX_GROUP, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Bubble a selection of postings up right now
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun bubbleUpNow(body: MarkPostingsRequestContent): Unit {
+    suspend fun bubbleUpNow(body: MarkPostingsRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.BUBBLE_UP_POSTINGS_NOW, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Pop a selection of postings out of Bubble Up
      * @param postingIds The `posting_ids` query parameter
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun cancelBubbleUp(postingIds: String): Unit {
+    suspend fun cancelBubbleUp(postingIds: String, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CANCEL_POSTINGS_BUBBLE_UP, listOf())
         operation.query("posting_ids", postingIds)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Create a folder (label) and file a selection of postings into it
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createFolder(body: CreateFolderForPostingsRequestContent): Unit {
+    suspend fun createFolder(body: CreateFolderForPostingsRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CREATE_FOLDER_FOR_POSTINGS, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * File a selection of postings into an existing folder (label)
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun file(body: FilePostingsRequestContent): Unit {
+    suspend fun file(body: FilePostingsRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.FILE_POSTINGS, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -103,14 +114,16 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * @param boxId The box ID
      * @param since The `since` query parameter
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getBoxChanges(boxId: Long, since: String, options: GetBoxPostingChangesOptions? = null): Page<GetBoxPostingChangesResponseContent> {
+    suspend fun getBoxChanges(boxId: Long, since: String, options: GetBoxPostingChangesOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetBoxPostingChangesResponseContent> {
         val operation = client.operation(Routes.GET_BOX_POSTING_CHANGES, listOf(boxId))
         operation.resourceId(boxId)
         operation.query("since", since)
         operation.queryOptional("v", options?.v)
         operation.queryOptional("page", options?.page)
         operation.queryOptional("per_page", options?.perPage)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -121,21 +134,25 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * postings, newest first, paged by cursor like a box. The posting must be a bundle.
      * @param postingId The posting ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getBundleUnseen(postingId: Long, options: GetBundleUnseenPostingsOptions? = null): Page<GetBundleUnseenPostingsResponseContent> {
+    suspend fun getBundleUnseen(postingId: Long, options: GetBundleUnseenPostingsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetBundleUnseenPostingsResponseContent> {
         val operation = client.operation(Routes.GET_BUNDLE_UNSEEN_POSTINGS, listOf(postingId))
         operation.resourceId(postingId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * Mark postings as seen
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun markSeen(body: MarkPostingsRequestContent): Unit {
+    suspend fun markSeen(body: MarkPostingsRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.MARK_POSTINGS_SEEN, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -145,20 +162,24 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * Over ten postings the server hands the work to a background job, so the effect is
      * eventually consistent.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun markSpam(body: MarkPostingsRequestContent): Unit {
+    suspend fun markSpam(body: MarkPostingsRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.MARK_POSTINGS_SPAM, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Mark postings as unseen
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun markUnseen(body: MarkPostingsRequestContent): Unit {
+    suspend fun markUnseen(body: MarkPostingsRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.MARK_POSTINGS_UNSEEN, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -168,10 +189,12 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * (an ID from ListBoxes; the box `kind` field identifies imbox, feedbox, asidebox,
      * laterbox, trailbox). Responds 204 No Content.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun movePostings(body: MovePostingsRequestContent): Unit {
+    suspend fun movePostings(body: MovePostingsRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.MOVE_POSTINGS, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -179,20 +202,24 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * Mute postings (bulk) — stop notifications for their threads.
      * Mirrors HEY's Postings::MutingsController#create. Responds 201 Created.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun mute(body: MarkPostingsRequestContent): Unit {
+    suspend fun mute(body: MarkPostingsRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.MUTE_POSTINGS, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Remove a selection of postings from their Set Aside group
      * @param postingIds The `posting_ids` query parameter
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun removeFromBoxGroup(postingIds: String): Unit {
+    suspend fun removeFromBoxGroup(postingIds: String, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.REMOVE_POSTINGS_FROM_BOX_GROUP, listOf())
         operation.query("posting_ids", postingIds)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -206,10 +233,12 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * without a date, is a server error rather than a validation response, so callers
      * check both first. Responds 201 Created.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun scheduleBubbleUp(body: SchedulePostingsBubbleUpRequestContent): Unit {
+    suspend fun scheduleBubbleUp(body: SchedulePostingsBubbleUpRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.SCHEDULE_POSTINGS_BUBBLE_UP, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -219,10 +248,12 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * the removal decision as made (shared topics: your access is removed).
      * Responds 204 No Content.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun trash(body: TrashPostingsRequestContent): Unit {
+    suspend fun trash(body: TrashPostingsRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.TRASH_POSTINGS, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -230,11 +261,13 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * Remove a selection of postings from a folder, or from every folder when folder_id is omitted
      * @param postingIds The `posting_ids` query parameter
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun unfile(postingIds: String, options: UnfilePostingsOptions? = null): Unit {
+    suspend fun unfile(postingIds: String, options: UnfilePostingsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UNFILE_POSTINGS, listOf())
         operation.query("posting_ids", postingIds)
         operation.queryOptional("folder_id", options?.folderId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -243,10 +276,12 @@ open class PostingsService(client: HeyClient) : BaseService(client) {
      * Mirrors HEY's Postings::MutingsController#destroy. `posting_ids` is sent as a
      * comma-separated query string because DELETE carries no body. Responds 201 Created.
      * @param postingIds The `posting_ids` query parameter
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun unmute(postingIds: String): Unit {
+    suspend fun unmute(postingIds: String, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UNMUTE_POSTINGS, listOf())
         operation.query("posting_ids", postingIds)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

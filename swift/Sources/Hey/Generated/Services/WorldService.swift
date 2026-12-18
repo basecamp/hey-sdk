@@ -15,8 +15,10 @@ public final class WorldService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - postToken: The post token
-    public func deletePost(postToken: String) async throws {
-        let operation = try client.operation(Routes.deleteWorldPost, [postToken])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deletePost(postToken: String, requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.deleteWorldPost, [postToken])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -27,9 +29,11 @@ public final class WorldService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - listId: The list ID
     ///   - options: Optional query parameters
-    public func getList(listId: String, options: GetWorldListOptions? = nil) async throws -> Page<GetWorldListResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getList(listId: String, options: GetWorldListOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetWorldListResponseContent> {
         var operation = try client.operation(Routes.getWorldList, [listId])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -37,8 +41,10 @@ public final class WorldService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - postToken: The post token
-    public func getPost(postToken: String) async throws -> GetWorldPostResponseContent {
-        let operation = try client.operation(Routes.getWorldPost, [postToken])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getPost(postToken: String, requestOptions: RequestOptions = RequestOptions()) async throws -> GetWorldPostResponseContent {
+        var operation = try client.operation(Routes.getWorldPost, [postToken])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -46,14 +52,20 @@ public final class WorldService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - postToken: The post token
-    public func getPostEdit(postToken: String) async throws -> GetWorldPostEditResponseContent {
-        let operation = try client.operation(Routes.getWorldPostEdit, [postToken])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getPostEdit(postToken: String, requestOptions: RequestOptions = RequestOptions()) async throws -> GetWorldPostEditResponseContent {
+        var operation = try client.operation(Routes.getWorldPostEdit, [postToken])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
     /// The person's HEY World lists, each with how many posts and confirmed subscribers it has.
-    public func listLists() async throws -> ListWorldListsResponseContent {
-        let operation = try client.operation(Routes.listWorldLists, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listLists(requestOptions: RequestOptions = RequestOptions()) async throws -> ListWorldListsResponseContent {
+        var operation = try client.operation(Routes.listWorldLists, [])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -61,8 +73,10 @@ public final class WorldService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - postToken: The post token
-    public func pinPost(postToken: String) async throws {
-        let operation = try client.operation(Routes.createWorldPostPin, [postToken])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func pinPost(postToken: String, requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.createWorldPostPin, [postToken])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -70,8 +84,10 @@ public final class WorldService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - postToken: The post token
-    public func unpinPost(postToken: String) async throws {
-        let operation = try client.operation(Routes.deleteWorldPostPin, [postToken])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func unpinPost(postToken: String, requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.deleteWorldPostPin, [postToken])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -81,9 +97,11 @@ public final class WorldService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - postToken: The post token
     ///   - body: Request body
-    public func updatePost(postToken: String, body: UpdateWorldPostRequestContent) async throws -> UpdateWorldPostResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updatePost(postToken: String, body: UpdateWorldPostRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateWorldPostResponseContent {
         var operation = try client.operation(Routes.updateWorldPost, [postToken])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

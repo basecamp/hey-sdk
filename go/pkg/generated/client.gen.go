@@ -4877,6 +4877,12 @@ type Client struct {
 	// (optional).
 	AttemptContext func(ctx context.Context) context.Context
 
+	// SendOnce reports whether the operation called with ctx is to be sent once on a
+	// failure the retry loop would otherwise resend: a retryable status, or no answer at
+	// all. The resend after a 401 the AuthRefresher answered is not such a retry and is
+	// still made (optional).
+	SendOnce func(ctx context.Context) bool
+
 	// RetryHook is told about each resend before it is made (optional).
 	RetryHook RetryHook
 
@@ -4978,6 +4984,15 @@ func WithAttemptContext(fn func(ctx context.Context) context.Context) ClientOpti
 	}
 }
 
+// WithSendOnce sets the function that says whether a call is sent once rather than on
+// its operation's retry policy.
+func WithSendOnce(fn func(ctx context.Context) bool) ClientOption {
+	return func(c *Client) error {
+		c.SendOnce = fn
+		return nil
+	}
+}
+
 // WithRetryHook sets the callback told about each resend before it is made.
 func WithRetryHook(fn RetryHook) ClientOption {
 	return func(c *Client) error {
@@ -5027,11 +5042,12 @@ func (c *Client) RetryPolicy(operationId string) RetryPolicy {
 // whatever retry budget the operation has left rather than starting a fresh one, and is
 // always granted at least the one attempt. An unsigned operation's 401 judges what its
 // body carries, not credentials the AuthRefresher could renew, so it is the answer and
-// the AuthRefresher is not asked.
+// the AuthRefresher is not asked. A call SendOnce names is sent as a non-idempotent
+// operation is: once, and once more only after a 401 the AuthRefresher answered.
 func (c *Client) doWithRetry(ctx context.Context, buildRequest func() (*http.Request, error), isIdempotent bool, operationId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	policy := c.RetryPolicy(operationId)
 	maxAttempts := 1
-	if isIdempotent {
+	if isIdempotent && (c.SendOnce == nil || !c.SendOnce(ctx)) {
 		maxAttempts = policy.MaxAttempts
 	}
 	resp, req, err := c.doAttempts(ctx, buildRequest, 1, maxAttempts, policy, operationId, reqEditors...)

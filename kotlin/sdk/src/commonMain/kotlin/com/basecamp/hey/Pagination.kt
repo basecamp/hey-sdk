@@ -30,8 +30,8 @@ class Page<T> internal constructor(
     val totalCount: Long?,
     internal val info: OperationInfo,
     internal val route: Route?,
-    /** Whether the read that produced this page left the cache alone, so the reads that walk on from it do too. */
-    internal val noCache: Boolean,
+    /** The options the read that produced this page was sent under, which the reads that walk on from it are sent under too. */
+    internal val options: RequestOptions,
     internal val deserializer: DeserializationStrategy<T>,
 ) {
     /** Whether HEY named a page after this one. */
@@ -46,7 +46,7 @@ class Page<T> internal constructor(
             baseUrl: Url,
             info: OperationInfo,
             route: Route?,
-            noCache: Boolean,
+            options: RequestOptions,
             deserializer: DeserializationStrategy<T>,
         ): Page<T> {
             val linked = response.header("Link")?.let(::nextLink)?.let { target -> resolveReference(response.url, target) }
@@ -62,7 +62,7 @@ class Page<T> internal constructor(
                 throw HeyException.Usage("pagination Link header points to a different origin: ${nextCursor.protocol.name}://${nextCursor.host}")
             }
             val totalCount = response.header("X-Total-Count")?.trim()?.toLongOrNull()
-            return Page(value, nextUrl, nextPage, nextCursor, totalCount, info, route, noCache, deserializer)
+            return Page(value, nextUrl, nextPage, nextCursor, totalCount, info, route, options, deserializer)
         }
     }
 }
@@ -110,7 +110,7 @@ suspend fun <T> HeyClient.nextPage(page: Page<T>): Page<T>? {
     }
     val operation = Operation.at(Method.GET, next, page.route)
     operation.info(page.info)
-    if (page.noCache) operation.noCache()
+    operation.requestOptions(page.options)
     return sendPage(operation, page.deserializer)
 }
 

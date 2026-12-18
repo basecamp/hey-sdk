@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateCollectionRequestContent
 import com.basecamp.hey.generated.models.CreateCollectionResponseContent
@@ -31,10 +32,12 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
      * HEY's account guards answer a write for an account that needs attention with a 303 to an
      * account page; this follows no redirect, so the 3xx is an error carrying its status.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: CreateCollectionRequestContent): CreateCollectionResponseContent {
+    suspend fun create(body: CreateCollectionRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateCollectionResponseContent {
         val operation = client.operation(Routes.CREATE_COLLECTION, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -45,11 +48,13 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
      * account page; this follows no redirect, so the 3xx is an error carrying its status.
      * @param topicId The topic ID
      * @param collectionId The `collection_id` query parameter
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createTopicCollecting(topicId: Long, collectionId: Long): Unit {
+    suspend fun createTopicCollecting(topicId: Long, collectionId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CREATE_TOPIC_COLLECTING, listOf(topicId))
         operation.resourceId(topicId)
         operation.query("collection_id", collectionId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -60,10 +65,12 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
      * account page before anything is deleted; that page would read as a success, so this follows
      * no redirect and the 3xx is an error carrying its status.
      * @param collectionId The collection ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(collectionId: Long): Unit {
+    suspend fun delete(collectionId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_COLLECTION, listOf(collectionId))
         operation.resourceId(collectionId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -71,11 +78,13 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
      * Take a topic back out of a collection. A shadowed topic is left alone. Returns no content.
      * @param topicId The topic ID
      * @param collectionId The `collection_id` query parameter
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteTopicCollecting(topicId: Long, collectionId: Long): Unit {
+    suspend fun deleteTopicCollecting(topicId: Long, collectionId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_TOPIC_COLLECTING, listOf(topicId))
         operation.resourceId(topicId)
         operation.query("collection_id", collectionId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -83,19 +92,23 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
      * Get a collection and one page of its active, accessible threads
      * @param collectionId The collection ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun get(collectionId: Long, options: GetCollectionOptions? = null): Page<GetCollectionResponseContent> {
+    suspend fun get(collectionId: Long, options: GetCollectionOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetCollectionResponseContent> {
         val operation = client.operation(Routes.GET_COLLECTION, listOf(collectionId))
         operation.resourceId(collectionId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * List collections
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun list(): ListCollectionsResponseContent {
+    suspend fun list(requestOptions: RequestOptions = RequestOptions.Default): ListCollectionsResponseContent {
         val operation = client.operation(Routes.LIST_COLLECTIONS, listOf())
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -103,11 +116,13 @@ open class CollectionsService(client: HeyClient) : BaseService(client) {
      * Rename a collection or change its summary
      * @param collectionId The collection ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun update(collectionId: Long, body: UpdateCollectionRequestContent): Unit {
+    suspend fun update(collectionId: Long, body: UpdateCollectionRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_COLLECTION, listOf(collectionId))
         operation.resourceId(collectionId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

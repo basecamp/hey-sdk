@@ -48,6 +48,8 @@ public struct HeyOperation: Sendable, CustomStringConvertible {
     /// HEY answers JSON to paths that end in `.json`, so a modelled route gets one put back on.
     var appendsJSONSuffix: Bool
     var skipsCache = false
+    /// Whether a failure the retry budget would resend goes back instead (``RequestOptions/noRetry``).
+    var skipsRetry = false
     var capturesRedirects = false
     /// The one answer this form write takes as success, when it declared one
     /// (``submitsForm(_:)``): any other 2xx, 302 or 303 is then an error.
@@ -154,6 +156,17 @@ public struct HeyOperation: Sendable, CustomStringConvertible {
     public mutating func noCache() {
         skipsCache = true
     }
+
+    /// Sends this request under `options`: what they take away is taken from it, and what the
+    /// operation already left out stays out, so options never add back a cache or a resend the
+    /// request was built without.
+    public mutating func requestOptions(_ options: RequestOptions) {
+        if options.noCache { skipsCache = true }
+        if options.noRetry { skipsRetry = true }
+    }
+
+    /// The options this request is sent under, for the pages walked on from its answer.
+    var sentOptions: RequestOptions { RequestOptions(noCache: skipsCache, noRetry: skipsRetry) }
 
     /// One request inside another operation rather than an operation of its own: the operation
     /// hooks are skipped while the request hooks still fire, so a read a convenience makes on

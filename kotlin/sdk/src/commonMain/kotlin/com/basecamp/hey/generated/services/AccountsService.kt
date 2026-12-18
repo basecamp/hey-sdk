@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CatchallSetting
 import com.basecamp.hey.generated.models.CreateAccountDeletionRequestContent
@@ -32,10 +33,12 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * nothing written: that renewal is canceled on the web first, at GetAccountBilling's
      * urls.renewal. Never retried.
      * @param accountId The account ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createCancellation(accountId: Long): Unit {
+    suspend fun createCancellation(accountId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CREATE_ACCOUNT_CANCELLATION, listOf(accountId))
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -49,11 +52,13 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * is deleted. Never retried.
      * @param accountId The account ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createDeletion(accountId: Long, body: CreateAccountDeletionRequestContent): Unit {
+    suspend fun createDeletion(accountId: Long, body: CreateAccountDeletionRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CREATE_ACCOUNT_DELETION, listOf(accountId))
         operation.resourceId(accountId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -65,11 +70,13 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * is a 400. Never retried.
      * @param accountId The account ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createExport(accountId: Long, body: CreateAccountExportRequestContent): CreatedAccountExport {
+    suspend fun createExport(accountId: Long, body: CreateAccountExportRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreatedAccountExport {
         val operation = client.operation(Routes.CREATE_ACCOUNT_EXPORT, listOf(accountId))
         operation.resourceId(accountId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -83,11 +90,13 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * with no invitation a 404. Any other client is redirected. Never retried.
      * @param accountId The account ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createFamilyInvitationAcceptance(accountId: Long, body: CreateAccountFamilyInvitationAcceptanceRequestContent): Unit {
+    suspend fun createFamilyInvitationAcceptance(accountId: Long, body: CreateAccountFamilyInvitationAcceptanceRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CREATE_ACCOUNT_FAMILY_INVITATION_ACCEPTANCE, listOf(accountId))
         operation.resourceId(accountId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -96,10 +105,12 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * card on file, HEY for Families, the invoices and the web pages a change of any of them is
      * made on. Account owner, in sudo; Queenbee is asked for the invoices.
      * @param accountId The account ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getBilling(accountId: Long): GetAccountBillingResponseContent {
+    suspend fun getBilling(accountId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetAccountBillingResponseContent {
         val operation = client.operation(Routes.GET_ACCOUNT_BILLING, listOf(accountId))
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -108,10 +119,12 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * account's owner can read it, and only on an account that can have one (on its own domain)
      * or that still has one on; anyone else is refused with a 403.
      * @param accountId The account ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getCatchall(accountId: Long): CatchallSetting {
+    suspend fun getCatchall(accountId: Long, requestOptions: RequestOptions = RequestOptions.Default): CatchallSetting {
         val operation = client.operation(Routes.GET_CATCHALL, listOf(accountId))
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -120,10 +133,12 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * whether it may be deleted now, and the web pages it is reopened and forwarded from. Any
      * user of a closed account; an open one is redirected.
      * @param accountId The account ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getClosed(accountId: Long): GetClosedAccountResponseContent {
+    suspend fun getClosed(accountId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetClosedAccountResponseContent {
         val operation = client.operation(Routes.GET_CLOSED_ACCOUNT, listOf(accountId))
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -136,10 +151,12 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * a download of the whole archive into a decoder that expects JSON.
      * @param accountId The account ID
      * @param exportId The export ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getExportDownload(accountId: Long, exportId: Long): GetAccountExportDownloadResponseContent {
+    suspend fun getExportDownload(accountId: Long, exportId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetAccountExportDownloadResponseContent {
         val operation = client.operation(Routes.GET_ACCOUNT_EXPORT_DOWNLOAD, listOf(accountId, exportId))
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -150,10 +167,12 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * refusal of the account (not subscribed, or a HEY for Domains account) is a 403
      * {"error": "..."} for a HEY-Native app and a redirect for anyone else.
      * @param accountId The account ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getFamily(accountId: Long): GetAccountFamilyResponseContent {
+    suspend fun getFamily(accountId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetAccountFamilyResponseContent {
         val operation = client.operation(Routes.GET_ACCOUNT_FAMILY, listOf(accountId))
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -163,10 +182,12 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * still renewing it. Any user of the account. For a HEY-Native app an account with no
      * invitation is a 404; any other client is redirected to the billing page.
      * @param accountId The account ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getFamilyInvitation(accountId: Long): GetAccountFamilyInvitationResponseContent {
+    suspend fun getFamilyInvitation(accountId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetAccountFamilyInvitationResponseContent {
         val operation = client.operation(Routes.GET_ACCOUNT_FAMILY_INVITATION, listOf(accountId))
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -175,10 +196,12 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * Account owner; no sudo.
      * @param accountId The account ID
      * @param invoiceId The invoice ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getInvoice(accountId: Long, invoiceId: Long): GetAccountInvoiceResponseContent {
+    suspend fun getInvoice(accountId: Long, invoiceId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetAccountInvoiceResponseContent {
         val operation = client.operation(Routes.GET_ACCOUNT_INVOICE, listOf(accountId, invoiceId))
         operation.resourceId(invoiceId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -187,10 +210,12 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * what HEY last heard from billing and never waiting on it. The account's owner alone (403
      * otherwise); a closed account answers too, but a deleted or suspended one is a 404. No sudo.
      * @param accountId The account ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getPaidStatus(accountId: Long): GetAccountPaidStatusResponseContent {
+    suspend fun getPaidStatus(accountId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetAccountPaidStatusResponseContent {
         val operation = client.operation(Routes.GET_ACCOUNT_PAID_STATUS, listOf(accountId))
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -199,10 +224,12 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * kinds being exported now. Any user of the account, in sudo: a 403
      * {"error": "sudo_required"} asks for it, and a token that cannot enter sudo is a plain 403.
      * @param accountId The account ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listExports(accountId: Long): ListAccountExportsResponseContent {
+    suspend fun listExports(accountId: Long, requestOptions: RequestOptions = RequestOptions.Default): ListAccountExportsResponseContent {
         val operation = client.operation(Routes.LIST_ACCOUNT_EXPORTS, listOf(accountId))
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -212,10 +239,12 @@ class AccountsService(client: HeyClient) : BaseService(client) {
      * own domain; both are refused with a 403. Turning it off hides what it caught until it is
      * turned back on; HEY deletes caught mail 90 days on.
      * @param accountId The account ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun toggleCatchall(accountId: Long): CatchallSetting {
+    suspend fun toggleCatchall(accountId: Long, requestOptions: RequestOptions = RequestOptions.Default): CatchallSetting {
         val operation = client.operation(Routes.TOGGLE_CATCHALL, listOf(accountId))
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

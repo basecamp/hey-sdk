@@ -25,6 +25,7 @@ interface Fixture extends RecordValue {
   operation: string;
   mockResponses: RecordValue[];
   assertions: (RecordValue & { type: string })[];
+  requestOptions?: { noCache?: boolean; noRetry?: boolean };
 }
 const testsDir = new URL("../../tests/", import.meta.url);
 const spec = JSON.parse(
@@ -227,8 +228,10 @@ async function run(tc: Fixture) {
       result = undefined;
       error = undefined;
       try {
-        const options =
-          tc.configOverrides?.clientLayer === "hey" ? { format: "json" } : {};
+        const options = {
+          ...(tc.configOverrides?.clientLayer === "hey" ? { format: "json" } : {}),
+          ...tc.requestOptions,
+        };
         result = (operationMetadata[operation] as { download?: string })
           .download
           ? await (client as any)[method](

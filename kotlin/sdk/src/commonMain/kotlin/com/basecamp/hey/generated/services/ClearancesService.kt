@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.BulkUpdateClearancesRequestContent
 import com.basecamp.hey.generated.models.BulkUpdateClearancesResponseContent
@@ -36,39 +37,47 @@ open class ClearancesService(client: HeyClient) : BaseService(client) {
     /**
      * Screen several senders out at once. ids is a comma-separated list.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun bulkUpdate(body: BulkUpdateClearancesRequestContent): BulkUpdateClearancesResponseContent {
+    suspend fun bulkUpdate(body: BulkUpdateClearancesRequestContent, requestOptions: RequestOptions = RequestOptions.Default): BulkUpdateClearancesResponseContent {
         val operation = client.operation(Routes.BULK_UPDATE_CLEARANCES, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Get The Screener — the pending count, and the senders waiting when asked for them
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun get(options: GetClearancesOptions? = null): Page<GetClearancesResponseContent> {
+    suspend fun get(options: GetClearancesOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetClearancesResponseContent> {
         val operation = client.operation(Routes.GET_CLEARANCES, listOf())
         operation.queryOptional("include_clearances", options?.includeClearances)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * The senders already screened in or out
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getMy(options: GetMyClearancesOptions? = null): Page<GetMyClearancesResponseContent> {
+    suspend fun getMy(options: GetMyClearancesOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetMyClearancesResponseContent> {
         val operation = client.operation(Routes.GET_MY_CLEARANCES, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * Clear The Screener — every pending sender is punted and reexamined on their next email
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun punt(): Unit {
+    suspend fun punt(requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.PUNT_CLEARANCES, listOf())
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -79,11 +88,13 @@ open class ClearancesService(client: HeyClient) : BaseService(client) {
      * spam marks what is already waiting as spam and trains the filter on it.
      * @param clearanceId The clearance ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun update(clearanceId: Long, body: UpdateClearanceRequestContent): UpdateClearanceResponseContent {
+    suspend fun update(clearanceId: Long, body: UpdateClearanceRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateClearanceResponseContent {
         val operation = client.operation(Routes.UPDATE_CLEARANCE, listOf(clearanceId))
         operation.resourceId(clearanceId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -91,11 +102,13 @@ open class ClearancesService(client: HeyClient) : BaseService(client) {
      * Rescreen a sender who was already screened in or out
      * @param clearanceId The clearance ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateMy(clearanceId: Long, body: UpdateMyClearanceRequestContent): UpdateMyClearanceResponseContent {
+    suspend fun updateMy(clearanceId: Long, body: UpdateMyClearanceRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateMyClearanceResponseContent {
         val operation = client.operation(Routes.UPDATE_MY_CLEARANCE, listOf(clearanceId))
         operation.resourceId(clearanceId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

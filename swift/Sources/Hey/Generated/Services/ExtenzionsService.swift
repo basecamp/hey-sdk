@@ -8,9 +8,11 @@ public final class ExtenzionsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - extenzionId: The extenzion ID
-    public func delete(accountId: Int, extenzionId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(accountId: Int, extenzionId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteExtenzion, [accountId, extenzionId])
         operation.resourceId(extenzionId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

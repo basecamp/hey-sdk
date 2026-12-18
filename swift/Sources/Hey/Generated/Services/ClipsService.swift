@@ -18,9 +18,11 @@ public final class ClipsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: CreateClipRequestContent) async throws -> CreateClipResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: CreateClipRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateClipResponseContent {
         var operation = try client.operation(Routes.createClip, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -28,9 +30,11 @@ public final class ClipsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - clipId: The clip ID
-    public func delete(clipId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(clipId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteClip, [clipId])
         operation.resourceId(clipId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -38,9 +42,11 @@ public final class ClipsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func list(options: ListClipsOptions? = nil) async throws -> Page<ListClipsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func list(options: ListClipsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListClipsResponseContent> {
         var operation = try client.operation(Routes.listClips, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 }

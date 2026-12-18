@@ -552,8 +552,8 @@ class HeyClient internal constructor(
         val label = operation.label()
         val info = operation.info
         val route = operation.route
-        val noCache = operation.noCache
-        return execute(operation) { response -> Page.of(decode(response, deserializer, label), response, shared.baseUrl, info, route, noCache, deserializer) }
+        val options = operation.requestOptions
+        return execute(operation) { response -> Page.of(decode(response, deserializer, label), response, shared.baseUrl, info, route, options, deserializer) }
     }
 
     /** Sends a paginated read and keeps the cursor HEY answered with. */
@@ -703,7 +703,8 @@ class HeyClient internal constructor(
      * What the retry loop may spend on one operation. A modelled route brings its own policy
      * from the model; the client's settings only make that gentler. A path the caller wrote
      * runs on the client's settings alone. Whatever the policy, an operation that is not
-     * idempotent is sent once, and so is everything when retries are off.
+     * idempotent is sent once, and so is everything when retries are off or the call asked
+     * for none ([RequestOptions.noRetry]).
      */
     private fun budget(operation: Operation): Budget {
         val config = shared.config
@@ -720,7 +721,7 @@ class HeyClient internal constructor(
             else -> Triple(ceiling, RETRYABLE_STATUSES, config.baseRetryDelay ?: DEFAULT_BASE_DELAY)
         }
         return Budget(
-            attempts = if (operation.idempotent && config.enableRetry) attempts else 1,
+            attempts = if (operation.idempotent && config.enableRetry && !operation.noRetry) attempts else 1,
             retryOn = retryOn,
             delay = minOf(delay, config.maxRetryDelay),
         )

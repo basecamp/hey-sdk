@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateFolderRequestContent
 import com.basecamp.hey.generated.models.CreateFolderResponseContent
@@ -27,10 +28,12 @@ class FoldersService(client: HeyClient) : BaseService(client) {
      * label answers that label (200) rather than making a second; a new one answers 201. Both
      * return the label.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: CreateFolderRequestContent): CreateFolderResponseContent {
+    suspend fun create(body: CreateFolderRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateFolderResponseContent {
         val operation = client.operation(Routes.CREATE_FOLDER, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -38,11 +41,13 @@ class FoldersService(client: HeyClient) : BaseService(client) {
      * Get a folder (label) and the postings filed in it
      * @param folderId The folder ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun get(folderId: Long, options: GetFolderOptions? = null): Page<GetFolderResponseContent> {
+    suspend fun get(folderId: Long, options: GetFolderOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetFolderResponseContent> {
         val operation = client.operation(Routes.GET_FOLDER, listOf(folderId))
         operation.resourceId(folderId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 }

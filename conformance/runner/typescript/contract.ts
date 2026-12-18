@@ -116,4 +116,14 @@ export function validateFixture(tc: {
   }
   if (Object.hasOwn(tc, "repeatOperation"))
     repetitionCount((tc as { repeatOperation?: unknown }).repeatOperation);
+  if (Object.hasOwn(tc, "requestOptions")) {
+    const options = (tc as { requestOptions?: unknown }).requestOptions;
+    assert.ok(record(options), "requestOptions must be an object");
+    for (const [key, value] of Object.entries(options)) {
+      assert.ok(requestOptionKeys.includes(key), `Unknown request option: ${key}`);
+      assert.ok(typeof value === "boolean", `Invalid request option: ${key}`);
+    }
+  }
 }
+/** The per-call request options a case may make its operation with, each a boolean. */
+export const requestOptionKeys = ["noCache", "noRetry"];

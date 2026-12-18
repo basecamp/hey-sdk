@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateMessageRequestContent
 import com.basecamp.hey.generated.models.CreateMessageResponseContent
@@ -46,10 +47,12 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
      * rest. A forward is a new message too: HEY's forward form posts to the same action, so a
      * forward sent here is answered as any other new message is.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: CreateMessageRequestContent): CreateMessageResponseContent {
+    suspend fun create(body: CreateMessageRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateMessageResponseContent {
         val operation = client.operation(Routes.CREATE_MESSAGE, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -76,10 +79,12 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
      * back when its thread remains active; RestoreTopic restores a trashed thread.
      * Unlike DeleteDraft, this accepts sent and received messages as well as drafts.
      * @param messageId The message ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(messageId: Long): Unit {
+    suspend fun delete(messageId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_MESSAGE, listOf(messageId))
         operation.resourceId(messageId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -102,10 +107,12 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
     /**
      * Get a message
      * @param messageId The message ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun get(messageId: Long): GetMessageResponseContent {
+    suspend fun get(messageId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetMessageResponseContent {
         val operation = client.operation(Routes.GET_MESSAGE, listOf(messageId))
         operation.resourceId(messageId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -113,10 +120,12 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
      * A draft's editable state: content, recipients and scheduled delivery as the
      * composer would load them (GET /messages/{id}/edit).
      * @param messageId The message ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getEdit(messageId: Long): GetMessageEditResponseContent {
+    suspend fun getEdit(messageId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetMessageEditResponseContent {
         val operation = client.operation(Routes.GET_MESSAGE_EDIT, listOf(messageId))
         operation.resourceId(messageId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -144,11 +153,13 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
      * message again. The client must not retry it.
      * @param messageId The message ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun update(messageId: Long, body: CreateMessageRequestContent): UpdateMessageResponseContent {
+    suspend fun update(messageId: Long, body: CreateMessageRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateMessageResponseContent {
         val operation = client.operation(Routes.UPDATE_MESSAGE, listOf(messageId))
         operation.resourceId(messageId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

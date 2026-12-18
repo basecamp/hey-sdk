@@ -373,12 +373,14 @@ private func renderMethod(_ operation: Operation) -> String {
     let hasOptions = operation.queryParams.contains { !$0.required }
     if hasOptions { arguments.append("options: \(operation.id)Options? = nil") }
     if operation.response.isDownload { arguments.append("to file: URL") }
+    let takesOptions = takesRequestOptions(operation)
+    if takesOptions { arguments.append("requestOptions: RequestOptions = RequestOptions()") }
 
     var out = docComment(methodDoc(operation), indent: "    ")
     let returns = returnType(operation)
     out += "    public func \(operation.methodName)(\(arguments.joined(separator: ", "))) async throws\(returns.map { " -> \($0)" } ?? "") {\n"
     let pathArguments = operation.pathParams.map { identifier($0.wireName) }.joined(separator: ", ")
-    let mutated = namedRecord(operation) != nil || !operation.queryParams.isEmpty || operation.body != nil
+    let mutated = namedRecord(operation) != nil || !operation.queryParams.isEmpty || operation.body != nil || takesOptions
     out += "        \(mutated ? "var" : "let") operation = try client.operation(Routes.\(routeConstant(operation.id)), [\(pathArguments)])\n"
     if let param = namedRecord(operation) {
         let ident = identifier(param.wireName)
@@ -394,6 +396,9 @@ private func renderMethod(_ operation: Operation) -> String {
     }
     if operation.body != nil {
         out += "        try operation.json(body)\n"
+    }
+    if takesOptions {
+        out += "        operation.requestOptions(requestOptions)\n"
     }
     if operation.response.isDownload {
         out += "        return try await client.download(operation, to: file)\n"
@@ -419,12 +424,19 @@ private func methodDoc(_ operation: Operation) -> String {
     if operation.body != nil { parameters.append("body: Request body") }
     if operation.queryParams.contains(where: { !$0.required }) { parameters.append("options: Optional query parameters") }
     if operation.response.isDownload { parameters.append("file: The file the download is written to") }
+    if takesRequestOptions(operation) { parameters.append("requestOptions: How this one call is sent: ``RequestOptions``") }
     if !parameters.isEmpty {
         if !lines.isEmpty { lines.append("") }
         lines.append("- Parameters:")
         lines.append(contentsOf: parameters.map { "  - \($0)" })
     }
     return lines.joined(separator: "\n")
+}
+
+/// Whether the method takes ``RequestOptions`` last. A download does not, as in Kotlin, where
+/// the progress callback is its last argument: a download already leaves the cache alone.
+private func takesRequestOptions(_ operation: Operation) -> Bool {
+    !operation.response.isDownload
 }
 
 private func humanReadable(_ name: String) -> String {

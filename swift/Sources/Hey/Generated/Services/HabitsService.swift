@@ -7,9 +7,11 @@ public final class HabitsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - day: The day
     ///   - habitId: The habit ID
-    public func complete(day: String, habitId: Int) async throws -> CompleteHabitResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func complete(day: String, habitId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> CompleteHabitResponseContent {
         var operation = try client.operation(Routes.completeHabit, [day, habitId])
         operation.resourceId(habitId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -17,9 +19,11 @@ public final class HabitsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: HabitRequestContent) async throws -> CreateHabitResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: HabitRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateHabitResponseContent {
         var operation = try client.operation(Routes.createHabit, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -27,9 +31,11 @@ public final class HabitsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - habitId: The habit ID
-    public func delete(habitId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(habitId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteHabit, [habitId])
         operation.resourceId(habitId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -37,9 +43,11 @@ public final class HabitsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - habitId: The habit ID
-    public func resume(habitId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func resume(habitId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.resumeHabit, [habitId])
         operation.resourceId(habitId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -47,9 +55,11 @@ public final class HabitsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - habitId: The habit ID
-    public func stop(habitId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func stop(habitId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.stopHabit, [habitId])
         operation.resourceId(habitId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -58,9 +68,11 @@ public final class HabitsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - day: The day
     ///   - habitId: The habit ID
-    public func uncomplete(day: String, habitId: Int) async throws -> UncompleteHabitResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func uncomplete(day: String, habitId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> UncompleteHabitResponseContent {
         var operation = try client.operation(Routes.uncompleteHabit, [day, habitId])
         operation.resourceId(habitId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -69,10 +81,12 @@ public final class HabitsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - habitId: The habit ID
     ///   - body: Request body
-    public func update(habitId: Int, body: HabitRequestContent) async throws -> UpdateHabitResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func update(habitId: Int, body: HabitRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateHabitResponseContent {
         var operation = try client.operation(Routes.updateHabit, [habitId])
         operation.resourceId(habitId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

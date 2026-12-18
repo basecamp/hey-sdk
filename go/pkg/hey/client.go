@@ -668,6 +668,7 @@ func (c *Client) initGeneratedClient() {
 			generated.WithAuthRefresher(c.resendAfter401),
 			generated.WithAttemptContext(withRedirectState),
 			generated.WithRetryHook(retryHook),
+			generated.WithSendOnce(func(ctx context.Context) bool { return requestOptionsOf(ctx).NoRetry }),
 			generated.WithRequestEditorFn(authEditor))
 		if err != nil {
 			panic(fmt.Sprintf("hey: failed to create generated client: %v", err))
@@ -1073,9 +1074,12 @@ func contextWithoutCache(ctx context.Context) context.Context {
 	return context.WithValue(ctx, contextKeyNoCache{}, true)
 }
 
+// noCacheFromContext reports whether a request made with ctx stays away from the response
+// cache: one the SDK marks itself (a download, a blob), or a call made with
+// RequestOptions.NoCache.
 func noCacheFromContext(ctx context.Context) bool {
 	v, _ := ctx.Value(contextKeyNoCache{}).(bool)
-	return v
+	return v || requestOptionsOf(ctx).NoCache
 }
 
 type contextKeyStreamDestination struct{}
@@ -1145,6 +1149,9 @@ type retryBudget struct {
 	baseDelay time.Duration
 	statuses  []int
 	declared  bool
+	// once is a call made with RequestOptions.NoRetry: nothing is resent but a 401 a
+	// credential refresh answered.
+	once bool
 }
 
 func (c *Client) clientBudget() retryBudget {
@@ -1178,6 +1185,13 @@ func (c *Client) doRequestURLWithBudget(ctx context.Context, method, url string,
 		return nil, err
 	}
 	url = requestURL
+	// A call made with RequestOptions.NoRetry spends one send, and one more only on a 401
+	// a credential refresh answered, which the loop below tells apart from a transient
+	// failure.
+	if requestOptionsOf(ctx).NoRetry {
+		budget.attempts = min(budget.attempts, 2)
+		budget.once = true
+	}
 	// The retry hook sees the URL as the request hooks do: projected on a request the
 	// transport projects (a blob download's URL can carry a query of its own).
 	hookURL := displayURL(ctx, url)
@@ -1212,7 +1226,7 @@ func (c *Client) doRequestURLWithBudget(ctx context.Context, method, url string,
 		if re, ok := err.(*retryableError); ok {
 			// A Retry-After past RetryAfterCeiling is not waited out: the 429 goes back
 			// as its error, unresent, with no OnRetry.
-			if !budget.resends(http.StatusTooManyRequests) || re.retryAfter > RetryAfterCeiling {
+			if budget.once || !budget.resends(http.StatusTooManyRequests) || re.retryAfter > RetryAfterCeiling {
 				return nil, re.err
 			}
 			lastErr = re.err
@@ -1222,7 +1236,7 @@ func (c *Client) doRequestURLWithBudget(ctx context.Context, method, url string,
 				delay = c.backoffDelay(budget.baseDelay, attempt)
 			}
 		} else if apiErr, ok := err.(*Error); ok {
-			if !apiErr.Retryable || !budget.resends(apiErr.HTTPStatus) {
+			if !apiErr.Retryable || !budget.resends(apiErr.HTTPStatus) || (budget.once && !refreshedAuth(apiErr)) {
 				return nil, err
 			}
 			lastErr = err

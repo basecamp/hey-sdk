@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.GetJournalEntryResponseContent
 import com.basecamp.hey.generated.models.ListJournalEntriesResponseContent
@@ -28,9 +29,11 @@ open class JournalService(client: HeyClient) : BaseService(client) {
      * Get journal entry for a day. A day with no entry answers 204 and no body, which every
      * SDK reads as no result (nil, None, null or undefined) rather than an error.
      * @param day The day
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getEntry(day: String): GetJournalEntryResponseContent? {
+    suspend fun getEntry(day: String, requestOptions: RequestOptions = RequestOptions.Default): GetJournalEntryResponseContent? {
         val operation = client.operation(Routes.GET_JOURNAL_ENTRY, listOf(day))
+        operation.requestOptions(requestOptions)
         return client.sendOptional(operation)
     }
 
@@ -38,11 +41,13 @@ open class JournalService(client: HeyClient) : BaseService(client) {
      * List journal entries newest first. The next page, if any, is a Link header.
      * Pass q to search journal entry content.
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listEntries(options: ListJournalEntriesOptions? = null): Page<ListJournalEntriesResponseContent> {
+    suspend fun listEntries(options: ListJournalEntriesOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListJournalEntriesResponseContent> {
         val operation = client.operation(Routes.LIST_JOURNAL_ENTRIES, listOf())
         operation.queryOptional("page", options?.page)
         operation.queryOptional("q", options?.q)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -53,10 +58,12 @@ open class JournalService(client: HeyClient) : BaseService(client) {
      * journal wrapper rather than here.
      * @param day The day
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateEntry(day: String, body: UpdateJournalEntryRequestContent): UpdateJournalEntryResponseContent {
+    suspend fun updateEntry(day: String, body: UpdateJournalEntryRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateJournalEntryResponseContent {
         val operation = client.operation(Routes.UPDATE_JOURNAL_ENTRY, listOf(day))
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

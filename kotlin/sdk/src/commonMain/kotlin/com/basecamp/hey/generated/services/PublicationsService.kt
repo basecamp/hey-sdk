@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.GetTopicPublicationResponseContent
 import com.basecamp.hey.generated.models.ListPublicationsResponseContent
@@ -25,20 +26,24 @@ open class PublicationsService(client: HeyClient) : BaseService(client) {
      * the old one is gone for good. Returns no content.
      * @param accountId The account ID
      * @param publicationId The publication ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(accountId: Long, publicationId: Long): Unit {
+    suspend fun delete(accountId: Long, publicationId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_PUBLICATION, listOf(accountId, publicationId))
         operation.resourceId(publicationId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Whether a thread is shared with a public link, and the link
      * @param topicId The topic ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun get(topicId: Long): GetTopicPublicationResponseContent {
+    suspend fun get(topicId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetTopicPublicationResponseContent {
         val operation = client.operation(Routes.GET_TOPIC_PUBLICATION, listOf(topicId))
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -46,11 +51,13 @@ open class PublicationsService(client: HeyClient) : BaseService(client) {
      * List the caller's threads shared with a public link in an account, newest first.
      * @param accountId The account ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun list(accountId: Long, options: ListPublicationsOptions? = null): Page<ListPublicationsResponseContent> {
+    suspend fun list(accountId: Long, options: ListPublicationsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListPublicationsResponseContent> {
         val operation = client.operation(Routes.LIST_PUBLICATIONS, listOf(accountId))
         operation.resourceId(accountId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 }

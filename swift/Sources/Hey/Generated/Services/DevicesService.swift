@@ -10,9 +10,11 @@ public final class DevicesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: CreateDeviceRequestContent) async throws -> Device {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: CreateDeviceRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> Device {
         var operation = try client.operation(Routes.createDevice, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -20,8 +22,10 @@ public final class DevicesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - deviceId: The device ID
-    public func destroy(deviceId: String) async throws {
-        let operation = try client.operation(Routes.destroyDevice, [deviceId])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func destroy(deviceId: String, requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.destroyDevice, [deviceId])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -32,9 +36,11 @@ public final class DevicesService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - deviceId: The device ID
     ///   - body: Request body
-    public func update(deviceId: String, body: UpdateDeviceRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func update(deviceId: String, body: UpdateDeviceRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateDevice, [deviceId])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

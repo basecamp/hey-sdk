@@ -490,7 +490,7 @@ class HttpTransport implements Transport {
       ...(options.signal ? [options.signal] : []),
     ]);
     try {
-      return await this.send(operation, meta, url, encoded, signal, destination, stall);
+      return await this.send(operation, meta, url, encoded, signal, destination, stall, options);
     } finally {
       stall?.stop();
     }
@@ -503,12 +503,16 @@ class HttpTransport implements Transport {
     signal: AbortSignal,
     destination: WritableStream<Uint8Array> | undefined,
     stall: StallTimer | undefined,
+    options: RequestOptions,
   ): Promise<ApiResponse<unknown>> {
     let refreshed = false;
-    const retries = Math.min(
-      this.options.maxRetries ?? 3,
-      Math.max(0, (meta.retry?.maxAttempts ?? 1) - 1),
-    );
+    // A call made with `noRetry` is resent only after a refreshed 401, which counts no retry.
+    const retries = options.noRetry
+      ? 0
+      : Math.min(
+          this.options.maxRetries ?? 3,
+          Math.max(0, (meta.retry?.maxAttempts ?? 1) - 1),
+        );
     for (let attempt = 0; ; attempt++) {
       signal.throwIfAborted();
       const token = meta.unsigned
@@ -536,7 +540,10 @@ class HttpTransport implements Transport {
         headers.set("Content-Type", "application/json");
       const cacheKey = `${token ? createHash("sha256").update(token.value).digest("hex") : "unsigned"} ${url.href}`;
       const cacheable =
-        this.options.cache && meta.method === "GET" && !destination;
+        this.options.cache &&
+        !options.noCache &&
+        meta.method === "GET" &&
+        !destination;
       const cached = cacheable ? this.cache.get(cacheKey) : undefined;
       if (cached) headers.set("If-None-Match", cached.headers.get("ETag")!);
       let response: Response;

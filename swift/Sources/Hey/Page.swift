@@ -22,14 +22,14 @@ public struct Page<Value: Decodable & Sendable>: Sendable {
 
     let info: OperationInfo
     let route: Route?
-    /// Whether the read that produced this page left the cache alone, so the reads that walk on
-    /// from it do too.
-    let skipsCache: Bool
+    /// The options the read that produced this page was sent under, which the reads that walk on
+    /// from it are sent under too.
+    let options: RequestOptions
 
     /// Whether HEY named a page after this one.
     public var hasNext: Bool { nextURL != nil }
 
-    static func of(_ value: Value, response: Response, baseURL: URL, info: OperationInfo, route: Route?, skipsCache: Bool) throws -> Page {
+    static func of(_ value: Value, response: Response, baseURL: URL, info: OperationInfo, route: Route?, options: RequestOptions) throws -> Page {
         let linked = response.header("Link").flatMap(nextLink).flatMap { resolveReference(response.url, $0) }
         // A Link that names a further page carries the page parameter; one that does not is where
         // to poll next — a change feed's last page says so — and no page at all. A cursor off
@@ -45,7 +45,7 @@ public struct Page<Value: Decodable & Sendable>: Sendable {
         let totalCount = response.header("X-Total-Count").flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
         return Page(
             value: value, nextURL: nextURL, nextPage: nextPage, nextCursor: nextCursor, totalCount: totalCount,
-            info: info, route: route, skipsCache: skipsCache)
+            info: info, route: route, options: options)
     }
 }
 
@@ -97,7 +97,7 @@ extension HeyClient {
         }
         var operation = HeyOperation.at(.get, next, route: page.route)
         operation.info = page.info
-        if page.skipsCache { operation.noCache() }
+        operation.requestOptions(page.options)
         return try await sendPage(operation)
     }
 

@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.ContactAvatarRequestContent
 import com.basecamp.hey.generated.models.ContactGroupRequestContent
@@ -103,20 +104,24 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
     /**
      * Bundle a contact so their mail arrives grouped
      * @param contactId The contact ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun bundle(contactId: Long): Unit {
+    suspend fun bundle(contactId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.BUNDLE_CONTACT, listOf(contactId))
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Add a contact. Answers the contact that was created.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: CreateContactRequestContent): CreateContactResponseContent {
+    suspend fun create(body: CreateContactRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateContactResponseContent {
         val operation = client.operation(Routes.CREATE_CONTACT, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -125,11 +130,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * contacts; HEY refuses more with a 422 and looks up none of them.
      * @param accountId The account ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createGroup(accountId: Long, body: ContactGroupRequestContent): CreateContactGroupResponseContent {
+    suspend fun createGroup(accountId: Long, body: ContactGroupRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateContactGroupResponseContent {
         val operation = client.operation(Routes.CREATE_CONTACT_GROUP, listOf(accountId))
         operation.resourceId(accountId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -139,20 +146,24 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * that they are editing it. It answers 204 with nothing, and 404 for a
      * contact the person cannot reach.
      * @param contactId The contact ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createNoteTyping(contactId: Long): Unit {
+    suspend fun createNoteTyping(contactId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CREATE_CONTACT_NOTE_TYPING, listOf(contactId))
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Remove a contact's uploaded avatar and return to their default avatar.
      * @param contactId The contact ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteAvatar(contactId: Long): Unit {
+    suspend fun deleteAvatar(contactId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_CONTACT_AVATAR, listOf(contactId))
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -160,29 +171,35 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * Delete a contact group. The group is gone for good; its contacts stay. Returns no content.
      * @param accountId The account ID
      * @param contactGroupId The contact group ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteGroup(accountId: Long, contactGroupId: Long): Unit {
+    suspend fun deleteGroup(accountId: Long, contactGroupId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_CONTACT_GROUP, listOf(accountId, contactGroupId))
         operation.resourceId(contactGroupId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Clear the private note on a contact
      * @param contactId The contact ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteNote(contactId: Long): Unit {
+    suspend fun deleteNote(contactId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_CONTACT_NOTE, listOf(contactId))
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Erase Screened Out: delete every thread from the senders you screened out. HEY deletes them
      * in the background, so they can take a little while to go.
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun eraseScreenedOut(): Unit {
+    suspend fun eraseScreenedOut(requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.ERASE_SCREENED_OUT, listOf())
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -190,11 +207,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * Get a contact, with a page of the threads they are on
      * @param contactId The contact ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun get(contactId: Long, options: GetContactOptions? = null): Page<GetContactResponseContent> {
+    suspend fun get(contactId: Long, options: GetContactOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetContactResponseContent> {
         val operation = client.operation(Routes.GET_CONTACT, listOf(contactId))
         operation.resourceId(contactId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -202,10 +221,12 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * Get one of the caller's contact groups.
      * @param accountId The account ID
      * @param contactGroupId The contact group ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getGroup(accountId: Long, contactGroupId: Long): GetContactGroupResponseContent {
+    suspend fun getGroup(accountId: Long, contactGroupId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetContactGroupResponseContent {
         val operation = client.operation(Routes.GET_CONTACT_GROUP, listOf(accountId, contactGroupId))
         operation.resourceId(contactGroupId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -213,61 +234,73 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * Get a contact import: how far HEY got reading its vCard file. status is "pending",
      * "processing", "processed" or "failed"; processed_cards_count of cards_count are read.
      * @param importId The import ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getImport(importId: Long): ContactImport {
+    suspend fun getImport(importId: Long, requestOptions: RequestOptions = RequestOptions.Default): ContactImport {
         val operation = client.operation(Routes.GET_CONTACT_IMPORT, listOf(importId))
         operation.resourceId(importId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Read the private note kept on a contact
      * @param contactId The contact ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getNote(contactId: Long): GetContactNoteResponseContent {
+    suspend fun getNote(contactId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetContactNoteResponseContent {
         val operation = client.operation(Routes.GET_CONTACT_NOTE, listOf(contactId))
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Get Screened Out: the threads of the senders you screened out, newest first.
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getScreenedOutTopics(options: GetScreenedOutTopicsOptions? = null): Page<GetScreenedOutTopicsResponseContent> {
+    suspend fun getScreenedOutTopics(options: GetScreenedOutTopicsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetScreenedOutTopicsResponseContent> {
         val operation = client.operation(Routes.GET_SCREENED_OUT_TOPICS, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * Get the name and name tag of a user in the caller's account, by the user's contact.
      * @param contactId The contact ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getUser(contactId: Long): GetContactUserResponseContent {
+    suspend fun getUser(contactId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetContactUserResponseContent {
         val operation = client.operation(Routes.GET_CONTACT_USER, listOf(contactId))
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Hide a contact. Nothing is deleted — RevealContact brings them back.
      * @param contactId The contact ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun hide(contactId: Long): Unit {
+    suspend fun hide(contactId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.HIDE_CONTACT, listOf(contactId))
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * List contacts
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun list(options: ListContactsOptions? = null): Page<ListContactsResponseContent> {
+    suspend fun list(options: ListContactsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListContactsResponseContent> {
         val operation = client.operation(Routes.LIST_CONTACTS, listOf())
         operation.queryOptional("page", options?.page)
         operation.queryOptional("q", options?.q)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -285,10 +318,12 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * An account with nobody but the identity on it (unless `include_self` is
      * true) and a group with no members still get a row, with an empty `value`.
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listAddressable(options: ListAddressableContactsOptions? = null): ListAddressableContactsResponseContent {
+    suspend fun listAddressable(options: ListAddressableContactsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): ListAddressableContactsResponseContent {
         val operation = client.operation(Routes.LIST_ADDRESSABLE_CONTACTS, listOf())
         operation.queryOptional("include_self", options?.includeSelf)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -299,11 +334,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * is left out. 404 for a contact the person cannot reach.
      * @param contactId The contact ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listAttachments(contactId: Long, options: ListContactAttachmentsOptions? = null): Page<ListContactAttachmentsResponseContent> {
+    suspend fun listAttachments(contactId: Long, options: ListContactAttachmentsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListContactAttachmentsResponseContent> {
         val operation = client.operation(Routes.LIST_CONTACT_ATTACHMENTS, listOf(contactId))
         operation.resourceId(contactId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -313,10 +350,12 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * row is a bare array of two strings, `[email_address, name]`; `name` is the address itself
      * when the contact has no name.
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listAttendable(options: ListAttendableContactsOptions? = null): ListAttendableContactsResponseContent {
+    suspend fun listAttendable(options: ListAttendableContactsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): ListAttendableContactsResponseContent {
         val operation = client.operation(Routes.LIST_ATTENDABLE_CONTACTS, listOf())
         operation.queryOptional("include_self", options?.includeSelf)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -327,11 +366,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * out. 404 for a domain the person cannot reach.
      * @param domainId The domain ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listDomainAttachments(domainId: Long, options: ListDomainAttachmentsOptions? = null): Page<ListDomainAttachmentsResponseContent> {
+    suspend fun listDomainAttachments(domainId: Long, options: ListDomainAttachmentsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListDomainAttachmentsResponseContent> {
         val operation = client.operation(Routes.LIST_DOMAIN_ATTACHMENTS, listOf(domainId))
         operation.resourceId(domainId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -341,11 +382,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * addresses. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
      * @param contactId The contact ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listEmailsFrom(contactId: Long, options: ListContactEmailsFromOptions? = null): Page<ListContactEmailsFromResponseContent> {
+    suspend fun listEmailsFrom(contactId: Long, options: ListContactEmailsFromOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListContactEmailsFromResponseContent> {
         val operation = client.operation(Routes.LIST_CONTACT_EMAILS_FROM, listOf(contactId))
         operation.resourceId(contactId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -355,11 +398,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * them. Paged by the Link header's `page`. 404 for a contact the person cannot reach.
      * @param contactId The contact ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listEmailsTo(contactId: Long, options: ListContactEmailsToOptions? = null): Page<ListContactEmailsToResponseContent> {
+    suspend fun listEmailsTo(contactId: Long, options: ListContactEmailsToOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListContactEmailsToResponseContent> {
         val operation = client.operation(Routes.LIST_CONTACT_EMAILS_TO, listOf(contactId))
         operation.resourceId(contactId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -368,11 +413,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * @param accountId The account ID
      * @param contactGroupId The contact group ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listGroup(accountId: Long, contactGroupId: Long, options: ListContactGroupContactsOptions? = null): Page<ListContactGroupContactsResponseContent> {
+    suspend fun listGroup(accountId: Long, contactGroupId: Long, options: ListContactGroupContactsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListContactGroupContactsResponseContent> {
         val operation = client.operation(Routes.LIST_CONTACT_GROUP_CONTACTS, listOf(accountId, contactGroupId))
         operation.resourceId(accountId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -381,11 +428,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * its contacts; ListContactGroupContacts lists them.
      * @param accountId The account ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listGroups(accountId: Long, options: ListContactGroupsOptions? = null): Page<ListContactGroupsResponseContent> {
+    suspend fun listGroups(accountId: Long, options: ListContactGroupsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListContactGroupsResponseContent> {
         val operation = client.operation(Routes.LIST_CONTACT_GROUPS, listOf(accountId))
         operation.resourceId(accountId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -395,31 +444,37 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * A 422 merges nobody: none of the contacts can be merged into this one. HEY has no unmerge.
      * @param contactId The contact ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun merge(contactId: Long, body: MergeContactsRequestContent): MergeContactsResponseContent {
+    suspend fun merge(contactId: Long, body: MergeContactsRequestContent, requestOptions: RequestOptions = RequestOptions.Default): MergeContactsResponseContent {
         val operation = client.operation(Routes.MERGE_CONTACTS, listOf(contactId))
         operation.resourceId(contactId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Put a hidden contact back in the contact list
      * @param contactId The contact ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun reveal(contactId: Long): RevealContactResponseContent {
+    suspend fun reveal(contactId: Long, requestOptions: RequestOptions = RequestOptions.Default): RevealContactResponseContent {
         val operation = client.operation(Routes.REVEAL_CONTACT, listOf(contactId))
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Stop bundling a contact's mail
      * @param contactId The contact ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun unbundle(contactId: Long): Unit {
+    suspend fun unbundle(contactId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UNBUNDLE_CONTACT, listOf(contactId))
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -429,11 +484,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * the one addressed — promoting an alias makes the alias primary.
      * @param contactId The contact ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun update(contactId: Long, body: ContactRequestContent): UpdateContactResponseContent {
+    suspend fun update(contactId: Long, body: ContactRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateContactResponseContent {
         val operation = client.operation(Routes.UPDATE_CONTACT, listOf(contactId))
         operation.resourceId(contactId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -442,11 +499,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * CreateDirectUpload returns the signed blob ID this operation accepts.
      * @param contactId The contact ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateAvatar(contactId: Long, body: ContactAvatarRequestContent): UpdateContactAvatarResponseContent {
+    suspend fun updateAvatar(contactId: Long, body: ContactAvatarRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateContactAvatarResponseContent {
         val operation = client.operation(Routes.UPDATE_CONTACT_AVATAR, listOf(contactId))
         operation.resourceId(contactId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -454,11 +513,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * Screen a contact in or out. Status is "approved" or "denied".
      * @param contactId The contact ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateClearance(contactId: Long, body: UpdateContactClearanceRequestContent): Unit {
+    suspend fun updateClearance(contactId: Long, body: UpdateContactClearanceRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_CONTACT_CLEARANCE, listOf(contactId))
         operation.resourceId(contactId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -468,11 +529,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * @param accountId The account ID
      * @param contactGroupId The contact group ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateGroup(accountId: Long, contactGroupId: Long, body: ContactGroupRequestContent): Unit {
+    suspend fun updateGroup(accountId: Long, contactGroupId: Long, body: ContactGroupRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_CONTACT_GROUP, listOf(accountId, contactGroupId))
         operation.resourceId(contactGroupId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -480,11 +543,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * Write the private note on a contact, replacing whatever was there
      * @param contactId The contact ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateNote(contactId: Long, body: ContactNoteRequestContent): UpdateContactNoteResponseContent {
+    suspend fun updateNote(contactId: Long, body: ContactNoteRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateContactNoteResponseContent {
         val operation = client.operation(Routes.UPDATE_CONTACT_NOTE, listOf(contactId))
         operation.resourceId(contactId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -493,11 +558,13 @@ open class ContactsService(client: HeyClient) : BaseService(client) {
      * HEY answers 422 when it blocks the name change, and then changes nothing.
      * @param contactId The contact ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateUser(contactId: Long, body: UpdateContactUserRequestContent): Unit {
+    suspend fun updateUser(contactId: Long, body: UpdateContactUserRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_CONTACT_USER, listOf(contactId))
         operation.resourceId(contactId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

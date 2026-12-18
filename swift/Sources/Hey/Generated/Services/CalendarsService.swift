@@ -27,9 +27,11 @@ public final class CalendarsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func createIcalFileUpload(body: CreateIcalFileUploadRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createIcalFileUpload(body: CreateIcalFileUploadRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.createIcalFileUpload, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -40,18 +42,24 @@ public final class CalendarsService: BaseService, @unchecked Sendable {
     ///   - startsOn: The `starts_on` query parameter
     ///   - endsOn: The `ends_on` query parameter
     ///   - options: Optional query parameters
-    public func getRecordings(calendarId: Int, startsOn: String, endsOn: String, options: GetCalendarRecordingsOptions? = nil) async throws -> Page<GetCalendarRecordingsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getRecordings(calendarId: Int, startsOn: String, endsOn: String, options: GetCalendarRecordingsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetCalendarRecordingsResponseContent> {
         var operation = try client.operation(Routes.getCalendarRecordings, [calendarId])
         operation.resourceId(calendarId)
         operation.query("starts_on", startsOn)
         operation.query("ends_on", endsOn)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
     /// List calendars
-    public func list() async throws -> ListCalendarsResponseContent {
-        let operation = try client.operation(Routes.listCalendars, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func list(requestOptions: RequestOptions = RequestOptions()) async throws -> ListCalendarsResponseContent {
+        var operation = try client.operation(Routes.listCalendars, [])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -61,9 +69,11 @@ public final class CalendarsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - calendarId: The calendar ID
-    public func toggle(calendarId: Int) async throws -> ToggleCalendarResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func toggle(calendarId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> ToggleCalendarResponseContent {
         var operation = try client.operation(Routes.toggleCalendar, [calendarId])
         operation.resourceId(calendarId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

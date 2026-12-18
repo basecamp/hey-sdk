@@ -19,9 +19,11 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: CreateCollectionRequestContent) async throws -> CreateCollectionResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: CreateCollectionRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateCollectionResponseContent {
         var operation = try client.operation(Routes.createCollection, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -33,10 +35,12 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - collectionId: The `collection_id` query parameter
-    public func createTopicCollecting(topicId: Int, collectionId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createTopicCollecting(topicId: Int, collectionId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.createTopicCollecting, [topicId])
         operation.resourceId(topicId)
         operation.query("collection_id", collectionId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -48,9 +52,11 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - collectionId: The collection ID
-    public func delete(collectionId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(collectionId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteCollection, [collectionId])
         operation.resourceId(collectionId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -59,10 +65,12 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - collectionId: The `collection_id` query parameter
-    public func deleteTopicCollecting(topicId: Int, collectionId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteTopicCollecting(topicId: Int, collectionId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteTopicCollecting, [topicId])
         operation.resourceId(topicId)
         operation.query("collection_id", collectionId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -71,16 +79,22 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - collectionId: The collection ID
     ///   - options: Optional query parameters
-    public func get(collectionId: Int, options: GetCollectionOptions? = nil) async throws -> Page<GetCollectionResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func get(collectionId: Int, options: GetCollectionOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetCollectionResponseContent> {
         var operation = try client.operation(Routes.getCollection, [collectionId])
         operation.resourceId(collectionId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
     /// List collections
-    public func list() async throws -> ListCollectionsResponseContent {
-        let operation = try client.operation(Routes.listCollections, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func list(requestOptions: RequestOptions = RequestOptions()) async throws -> ListCollectionsResponseContent {
+        var operation = try client.operation(Routes.listCollections, [])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -89,10 +103,12 @@ public final class CollectionsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - collectionId: The collection ID
     ///   - body: Request body
-    public func update(collectionId: Int, body: UpdateCollectionRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func update(collectionId: Int, body: UpdateCollectionRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateCollection, [collectionId])
         operation.resourceId(collectionId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

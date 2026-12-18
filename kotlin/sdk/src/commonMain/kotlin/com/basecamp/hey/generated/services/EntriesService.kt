@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateReplyRequestContent
 import com.basecamp.hey.generated.models.CreateReplyResponseContent
@@ -42,20 +43,24 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
      * so this follows no redirect: a 3xx is an error carrying its status.
      * @param entryId The entry ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createReply(entryId: Long, body: CreateReplyRequestContent): CreateReplyResponseContent {
+    suspend fun createReply(entryId: Long, body: CreateReplyRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateReplyResponseContent {
         val operation = client.operation(Routes.CREATE_REPLY, listOf(entryId))
         operation.resourceId(entryId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Trash all unsent drafts (Entries::DraftsController#destroy with id="all").
      * Trashed drafts can be restored.
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteAllDrafts(): Unit {
+    suspend fun deleteAllDrafts(requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_ALL_DRAFTS, listOf())
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -63,20 +68,24 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
      * Trash a draft (Entries::DraftsController#destroy). The id is the draft's entry id,
      * as ListDrafts reports it.
      * @param entryId The entry ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteDraft(entryId: Long): Unit {
+    suspend fun deleteDraft(entryId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_DRAFT, listOf(entryId))
         operation.resourceId(entryId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * List draft messages
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listDrafts(options: ListDraftsOptions? = null): Page<ListDraftsResponseContent> {
+    suspend fun listDrafts(options: ListDraftsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListDraftsResponseContent> {
         val operation = client.operation(Routes.LIST_DRAFTS, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -100,10 +109,12 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
      * organizer has to reactivate it is answered with a redirect too. Neither is a mark, so this
      * follows no redirect: a 3xx is an error carrying its status.
      * @param entryId The entry ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun markSpam(entryId: Long): Unit {
+    suspend fun markSpam(entryId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.MARK_ENTRY_SPAM, listOf(entryId))
         operation.resourceId(entryId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -111,10 +122,12 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
      * Get a prefilled forward of an entry: subject, quoted body and blank recipients.
      * Send it with CreateMessage once the recipients are filled in.
      * @param entryId The entry ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun newForward(entryId: Long): NewEntryForwardResponseContent {
+    suspend fun newForward(entryId: Long, requestOptions: RequestOptions = RequestOptions.Default): NewEntryForwardResponseContent {
         val operation = client.operation(Routes.NEW_ENTRY_FORWARD, listOf(entryId))
         operation.resourceId(entryId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -123,10 +136,12 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
      * participating contacts a reply goes to as HEY computes them — the sender moved onto
      * the To line and the acting user's own addresses, aliases and catch-alls excluded.
      * @param entryId The entry ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun newReply(entryId: Long): NewEntryReplyResponseContent {
+    suspend fun newReply(entryId: Long, requestOptions: RequestOptions = RequestOptions.Default): NewEntryReplyResponseContent {
         val operation = client.operation(Routes.NEW_ENTRY_REPLY, listOf(entryId))
         operation.resourceId(entryId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -166,10 +181,12 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
      * a restore or an error that says which; TypeScript's error carries the Location for a
      * redirect on the API's origin.
      * @param entryId The entry ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun restore(entryId: Long): Unit {
+    suspend fun restore(entryId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.RESTORE_ENTRY, listOf(entryId))
         operation.resourceId(entryId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -182,10 +199,12 @@ open class EntriesService(client: HeyClient) : BaseService(client) {
      * the account may not send); 404 when the note answers no message HEY mails. HEY answers
      * JSON alone here; the web has no such button.
      * @param entryId The entry ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun sendEntryAgain(entryId: Long): Unit {
+    suspend fun sendEntryAgain(entryId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.SEND_ENTRY_AGAIN, listOf(entryId))
         operation.resourceId(entryId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateWorkflowRequestContent
 import com.basecamp.hey.generated.models.CreateWorkflowResponseContent
@@ -32,10 +33,12 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      * Returns no content.
      * @param workflowId The workflow ID
      * @param stageId The stage ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun clearStage(workflowId: Long, stageId: Long): Unit {
+    suspend fun clearStage(workflowId: Long, stageId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CLEAR_WORKFLOW_STAGE, listOf(workflowId, stageId))
         operation.resourceId(workflowId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -45,10 +48,12 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      * HEY's account guards answer a write for an account that needs attention with a 303 to an
      * account page; this follows no redirect, so the 3xx is an error carrying its status.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: CreateWorkflowRequestContent): CreateWorkflowResponseContent {
+    suspend fun create(body: CreateWorkflowRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateWorkflowResponseContent {
         val operation = client.operation(Routes.CREATE_WORKFLOW, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -56,11 +61,13 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      * Add a stage at the end of a workflow. Without a name, HEY names it Untitled.
      * @param workflowId The workflow ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createStage(workflowId: Long, body: CreateWorkflowStageRequestContent): CreateWorkflowStageResponseContent {
+    suspend fun createStage(workflowId: Long, body: CreateWorkflowStageRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateWorkflowStageResponseContent {
         val operation = client.operation(Routes.CREATE_WORKFLOW_STAGE, listOf(workflowId))
         operation.resourceId(workflowId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -70,21 +77,25 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      * @param topicId The topic ID
      * @param workflowId The workflow ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createStaging(topicId: Long, workflowId: Long, body: CreateWorkflowStagingRequestContent): Unit {
+    suspend fun createStaging(topicId: Long, workflowId: Long, body: CreateWorkflowStagingRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CREATE_WORKFLOW_STAGING, listOf(topicId, workflowId))
         operation.resourceId(topicId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Delete a workflow and its stages. The threads on it are left alone. Returns no content.
      * @param workflowId The workflow ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(workflowId: Long): Unit {
+    suspend fun delete(workflowId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_WORKFLOW, listOf(workflowId))
         operation.resourceId(workflowId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -92,10 +103,12 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      * Delete a workflow stage. The threads on it leave the workflow. Returns no content.
      * @param workflowId The workflow ID
      * @param stageId The stage ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteStage(workflowId: Long, stageId: Long): Unit {
+    suspend fun deleteStage(workflowId: Long, stageId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_WORKFLOW_STAGE, listOf(workflowId, stageId))
         operation.resourceId(stageId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -103,20 +116,24 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      * Take a topic off a workflow. Returns no content.
      * @param topicId The topic ID
      * @param workflowId The workflow ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteStaging(topicId: Long, workflowId: Long): Unit {
+    suspend fun deleteStaging(topicId: Long, workflowId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_WORKFLOW_STAGING, listOf(topicId, workflowId))
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * A workflow with its stages
      * @param workflowId The workflow ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun get(workflowId: Long): GetWorkflowResponseContent {
+    suspend fun get(workflowId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetWorkflowResponseContent {
         val operation = client.operation(Routes.GET_WORKFLOW, listOf(workflowId))
         operation.resourceId(workflowId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -124,28 +141,34 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      * A workflow stage and the threads on it, in the order the stage shows them.
      * @param workflowId The workflow ID
      * @param stageId The stage ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getStage(workflowId: Long, stageId: Long): GetWorkflowStageResponseContent {
+    suspend fun getStage(workflowId: Long, stageId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetWorkflowStageResponseContent {
         val operation = client.operation(Routes.GET_WORKFLOW_STAGE, listOf(workflowId, stageId))
         operation.resourceId(stageId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * The workflows on every account you can reach, alphabetically. Each carries its account_id.
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun list(): ListWorkflowsResponseContent {
+    suspend fun list(requestOptions: RequestOptions = RequestOptions.Default): ListWorkflowsResponseContent {
         val operation = client.operation(Routes.LIST_WORKFLOWS, listOf())
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * The workflows a topic is on, most recently added first, each with the stage the topic is on.
      * @param topicId The topic ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listTopic(topicId: Long): ListTopicWorkflowsResponseContent {
+    suspend fun listTopic(topicId: Long, requestOptions: RequestOptions = RequestOptions.Default): ListTopicWorkflowsResponseContent {
         val operation = client.operation(Routes.LIST_TOPIC_WORKFLOWS, listOf(topicId))
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -153,11 +176,13 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      * Move a stage to a position among the workflow's stages, counting from 0. Returns no content.
      * @param workflowId The workflow ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun moveStage(workflowId: Long, body: MoveWorkflowStageRequestContent): Unit {
+    suspend fun moveStage(workflowId: Long, body: MoveWorkflowStageRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.MOVE_WORKFLOW_STAGE, listOf(workflowId))
         operation.resourceId(workflowId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -166,11 +191,13 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      * @param topicId The topic ID
      * @param workflowId The workflow ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun moveStaging(topicId: Long, workflowId: Long, body: MoveWorkflowStagingRequestContent): Unit {
+    suspend fun moveStaging(topicId: Long, workflowId: Long, body: MoveWorkflowStagingRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.MOVE_WORKFLOW_STAGING, listOf(topicId, workflowId))
         operation.resourceId(topicId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -180,11 +207,13 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      * @param workflowId The workflow ID
      * @param stageId The stage ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun repositionStaging(workflowId: Long, stageId: Long, body: RepositionWorkflowStagingRequestContent): Unit {
+    suspend fun repositionStaging(workflowId: Long, stageId: Long, body: RepositionWorkflowStagingRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.REPOSITION_WORKFLOW_STAGING, listOf(workflowId, stageId))
         operation.resourceId(workflowId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -192,11 +221,13 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      * Rename a workflow. Returns no content.
      * @param workflowId The workflow ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun update(workflowId: Long, body: UpdateWorkflowRequestContent): Unit {
+    suspend fun update(workflowId: Long, body: UpdateWorkflowRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_WORKFLOW, listOf(workflowId))
         operation.resourceId(workflowId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -205,11 +236,13 @@ open class WorkflowsService(client: HeyClient) : BaseService(client) {
      * @param workflowId The workflow ID
      * @param stageId The stage ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateStage(workflowId: Long, stageId: Long, body: UpdateWorkflowStageRequestContent): Unit {
+    suspend fun updateStage(workflowId: Long, stageId: Long, body: UpdateWorkflowStageRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_WORKFLOW_STAGE, listOf(workflowId, stageId))
         operation.resourceId(stageId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

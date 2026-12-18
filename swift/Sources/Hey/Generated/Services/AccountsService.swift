@@ -9,9 +9,11 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - accountId: The account ID
-    public func createCancellation(accountId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createCancellation(accountId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.createAccountCancellation, [accountId])
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -26,10 +28,12 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - body: Request body
-    public func createDeletion(accountId: Int, body: CreateAccountDeletionRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createDeletion(accountId: Int, body: CreateAccountDeletionRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.createAccountDeletion, [accountId])
         operation.resourceId(accountId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -42,10 +46,12 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - body: Request body
-    public func createExport(accountId: Int, body: CreateAccountExportRequestContent) async throws -> CreatedAccountExport {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createExport(accountId: Int, body: CreateAccountExportRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreatedAccountExport {
         var operation = try client.operation(Routes.createAccountExport, [accountId])
         operation.resourceId(accountId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -60,10 +66,12 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - body: Request body
-    public func createFamilyInvitationAcceptance(accountId: Int, body: CreateAccountFamilyInvitationAcceptanceRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createFamilyInvitationAcceptance(accountId: Int, body: CreateAccountFamilyInvitationAcceptanceRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.createAccountFamilyInvitationAcceptance, [accountId])
         operation.resourceId(accountId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -73,9 +81,11 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - accountId: The account ID
-    public func getBilling(accountId: Int) async throws -> GetAccountBillingResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getBilling(accountId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetAccountBillingResponseContent {
         var operation = try client.operation(Routes.getAccountBilling, [accountId])
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -85,9 +95,11 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - accountId: The account ID
-    public func getCatchall(accountId: Int) async throws -> CatchallSetting {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getCatchall(accountId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> CatchallSetting {
         var operation = try client.operation(Routes.getCatchall, [accountId])
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -97,9 +109,11 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - accountId: The account ID
-    public func getClosed(accountId: Int) async throws -> GetClosedAccountResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getClosed(accountId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetClosedAccountResponseContent {
         var operation = try client.operation(Routes.getClosedAccount, [accountId])
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -113,9 +127,11 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - exportId: The export ID
-    public func getExportDownload(accountId: Int, exportId: Int) async throws -> GetAccountExportDownloadResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getExportDownload(accountId: Int, exportId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetAccountExportDownloadResponseContent {
         var operation = try client.operation(Routes.getAccountExportDownload, [accountId, exportId])
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -127,9 +143,11 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - accountId: The account ID
-    public func getFamily(accountId: Int) async throws -> GetAccountFamilyResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getFamily(accountId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetAccountFamilyResponseContent {
         var operation = try client.operation(Routes.getAccountFamily, [accountId])
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -140,9 +158,11 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - accountId: The account ID
-    public func getFamilyInvitation(accountId: Int) async throws -> GetAccountFamilyInvitationResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getFamilyInvitation(accountId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetAccountFamilyInvitationResponseContent {
         var operation = try client.operation(Routes.getAccountFamilyInvitation, [accountId])
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -152,9 +172,11 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - invoiceId: The invoice ID
-    public func getInvoice(accountId: Int, invoiceId: Int) async throws -> GetAccountInvoiceResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getInvoice(accountId: Int, invoiceId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetAccountInvoiceResponseContent {
         var operation = try client.operation(Routes.getAccountInvoice, [accountId, invoiceId])
         operation.resourceId(invoiceId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -164,9 +186,11 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - accountId: The account ID
-    public func getPaidStatus(accountId: Int) async throws -> GetAccountPaidStatusResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getPaidStatus(accountId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetAccountPaidStatusResponseContent {
         var operation = try client.operation(Routes.getAccountPaidStatus, [accountId])
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -176,9 +200,11 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - accountId: The account ID
-    public func listExports(accountId: Int) async throws -> ListAccountExportsResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listExports(accountId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> ListAccountExportsResponseContent {
         var operation = try client.operation(Routes.listAccountExports, [accountId])
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -189,9 +215,11 @@ public final class AccountsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - accountId: The account ID
-    public func toggleCatchall(accountId: Int) async throws -> CatchallSetting {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func toggleCatchall(accountId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> CatchallSetting {
         var operation = try client.operation(Routes.toggleCatchall, [accountId])
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

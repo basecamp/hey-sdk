@@ -269,6 +269,7 @@ var notWireData = map[string]string{
 	// Client configuration.
 	"HTTPOptions": "client option", "ResilienceConfig": "client option", "BulkheadConfig": "client option",
 	"RateLimitConfig": "client option", "CircuitBreakerConfig": "client option",
+	"RequestOptions": "per-call option, carried on the context",
 	// Inputs a caller builds; the SDK writes the wire body from them itself.
 	"CreateCollectionParams": "input", "UpdateCollectionParams": "input", "SearchParams": "input",
 	"EventContentParams": "input", "CountdownParams": "input", "RepeatParams": "input",

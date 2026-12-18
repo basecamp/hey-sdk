@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CompleteCalendarTodoResponseContent
 import com.basecamp.hey.generated.models.CreateCalendarTodoRequestContent
@@ -22,40 +23,48 @@ open class CalendarTodosService(client: HeyClient) : BaseService(client) {
     /**
      * Complete a calendar to-do
      * @param todoId The todo ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun complete(todoId: Long): CompleteCalendarTodoResponseContent {
+    suspend fun complete(todoId: Long, requestOptions: RequestOptions = RequestOptions.Default): CompleteCalendarTodoResponseContent {
         val operation = client.operation(Routes.COMPLETE_CALENDAR_TODO, listOf(todoId))
         operation.resourceId(todoId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Create a calendar to-do
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: CreateCalendarTodoRequestContent): CreateCalendarTodoResponseContent {
+    suspend fun create(body: CreateCalendarTodoRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateCalendarTodoResponseContent {
         val operation = client.operation(Routes.CREATE_CALENDAR_TODO, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Delete a calendar to-do
      * @param todoId The todo ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(todoId: Long): Unit {
+    suspend fun delete(todoId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_CALENDAR_TODO, listOf(todoId))
         operation.resourceId(todoId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Uncomplete a calendar to-do
      * @param todoId The todo ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun uncomplete(todoId: Long): UncompleteCalendarTodoResponseContent {
+    suspend fun uncomplete(todoId: Long, requestOptions: RequestOptions = RequestOptions.Default): UncompleteCalendarTodoResponseContent {
         val operation = client.operation(Routes.UNCOMPLETE_CALENDAR_TODO, listOf(todoId))
         operation.resourceId(todoId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -65,11 +74,13 @@ open class CalendarTodosService(client: HeyClient) : BaseService(client) {
      * changes only what is sent.
      * @param todoId The todo ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun update(todoId: Long, body: UpdateCalendarTodoRequestContent): UpdateCalendarTodoResponseContent {
+    suspend fun update(todoId: Long, body: UpdateCalendarTodoRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateCalendarTodoResponseContent {
         val operation = client.operation(Routes.UPDATE_CALENDAR_TODO, listOf(todoId))
         operation.resourceId(todoId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }
