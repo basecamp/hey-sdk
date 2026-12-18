@@ -3,6 +3,19 @@
 Breaking changes to the SDKs' public surface, by release, with what to change. Wire behavior
 is not versioned here; the conformance fixtures under `conformance/tests/` hold that.
 
+## Swift and Kotlin: 0.43.0
+
+Every existing call compiles unchanged; an unapplied method reference may not. `cargo
+semver-checks` against v0.42.0 finds nothing in Rust, and Go and TypeScript only gain.
+
+### Swift
+
+- **Every generated method except a download takes a trailing `requestOptions: RequestOptions = RequestOptions()`** (#413): an unapplied reference, such as `client.boxes.list` passed as a closure, now has that extra parameter; wrap it in a closure that calls the method, `{ try await client.boxes.list() }`. A library built against 0.42.0 is rebuilt against 0.43.0, since the symbols changed.
+
+### Kotlin
+
+- **Every generated method except a download takes a trailing `requestOptions: RequestOptions = RequestOptions.Default`** (#413): a call compiles unchanged, but a callable reference stored without an expected type, such as `val listBoxes = client.boxes::list`, now takes that parameter, so a later `listBoxes()` stops compiling; use a lambda that calls the method, `val listBoxes: suspend () -> Page<ListBoxesResponseContent> = { client.boxes.list() }`. The JVM signatures changed too, so a library compiled against 0.42.0 is recompiled against 0.43.0.
+
 ## Every SDK: 0.42.0
 
 Each line names a break and what to change. Every call these signatures now refuse already

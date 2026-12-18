@@ -8,7 +8,7 @@ on Apple silicon and Intel, Linux on x64 and arm64, and Windows on x64. See [Pla
 
 ```kotlin
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.42.0")
+    implementation("com.basecamp:hey-sdk:0.43.0")
 }
 ```
 
@@ -415,7 +415,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.42.0")
+    implementation("com.basecamp:hey-sdk:0.43.0")
 }
 ```
 
@@ -438,7 +438,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.basecamp:hey-sdk:0.42.0")
+    implementation("com.basecamp:hey-sdk:0.43.0")
 }
 ```
 
