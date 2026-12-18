@@ -1977,6 +1977,14 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return client.Accounts().GetClosed(ctx, getInt64Param(tc.PathParams, "accountId"))
 	case "RenameTopic":
 		return nil, client.Topics().Rename(ctx, getInt64Param(tc.PathParams, "topicId"), getStringParam(tc.RequestBody, "name"))
+	case "UpdateDefaultSender":
+		// A null contact_id is the last used address, sent as an explicit null.
+		var contactID *int64
+		if tc.RequestBody["contact_id"] != nil {
+			id := getInt64Param(tc.RequestBody, "contact_id")
+			contactID = &id
+		}
+		return nil, client.Identity().UpdateDefaultSender(ctx, contactID)
 	case "DeleteCollection":
 		return nil, client.Collections().Delete(ctx, getInt64Param(tc.PathParams, "collectionId"))
 	case "CreateFolder":

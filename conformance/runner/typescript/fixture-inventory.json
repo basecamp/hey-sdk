@@ -397,6 +397,16 @@
       "operation": "CreateCalendarTodo"
     }
   ],
+  "default-sender.json": [
+    {
+      "name": "Choosing a sender sends its contact id",
+      "operation": "UpdateDefaultSender"
+    },
+    {
+      "name": "Choosing the last used address sends an explicit null contact id",
+      "operation": "UpdateDefaultSender"
+    }
+  ],
   "draft-lifecycle.json": [
     {
       "name": "CreateDraft saves as the chosen acting sender",

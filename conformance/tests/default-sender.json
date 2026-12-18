@@ -1,0 +1,36 @@
+[
+  {
+    "name": "Choosing a sender sends its contact id",
+    "operation": "UpdateDefaultSender",
+    "method": "PUT",
+    "path": "/identity/default_sender",
+    "requestBody": { "contact_id": 315 },
+    "mockResponses": [{ "status": 204 }],
+    "assertions": [
+      { "type": "requestMethod", "expected": "PUT" },
+      { "type": "requestPath", "expected": "/identity/default_sender.json" },
+      { "type": "requestBody", "expected": { "identity_default_sender": { "contact_id": 315 } } },
+      { "type": "requestCount", "expected": 1 },
+      { "type": "noError" }
+    ],
+    "configOverrides": { "clientLayer": "hey" },
+    "tags": ["identity", "mutation"]
+  },
+  {
+    "name": "Choosing the last used address sends an explicit null contact id",
+    "operation": "UpdateDefaultSender",
+    "method": "PUT",
+    "path": "/identity/default_sender",
+    "requestBody": { "contact_id": null },
+    "mockResponses": [{ "status": 204 }],
+    "assertions": [
+      { "type": "requestMethod", "expected": "PUT" },
+      { "type": "requestPath", "expected": "/identity/default_sender.json" },
+      { "type": "requestBody", "expected": { "identity_default_sender": { "contact_id": null } } },
+      { "type": "requestCount", "expected": 1 },
+      { "type": "noError" }
+    ],
+    "configOverrides": { "clientLayer": "hey" },
+    "tags": ["identity", "mutation"]
+  }
+]

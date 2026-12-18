@@ -10,6 +10,70 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use support::client;
 
+// HEY reads a null contact_id as "the last used address" and answers 400 when the key is
+// missing, so None has to go out as an explicit null rather than be left out. The raw bytes
+// are compared, since a decoded map can read a missing key and a null alike.
+#[tokio::test]
+async fn the_default_sender_goes_out_as_a_contact_or_an_explicit_null() {
+    let server = MockServer::start().await;
+    Mock::given(method("PUT"))
+        .and(path("/identity/default_sender.json"))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
+        .await;
+    let client = client(&server);
+
+    client.identity().set_default_sender(Some(315)).await.unwrap();
+    client.identity().set_default_sender(None).await.unwrap();
+
+    let requests = server.received_requests().await.unwrap();
+    let bodies: Vec<&str> = requests
+        .iter()
+        .map(|r| std::str::from_utf8(&r.body).unwrap())
+        .collect();
+    assert_eq!(
+        bodies,
+        vec![
+            r#"{"identity_default_sender":{"contact_id":315}}"#,
+            r#"{"identity_default_sender":{"contact_id":null}}"#,
+        ]
+    );
+}
+
+// The convenience sends the generated route, so the client forgets the default sender it
+// remembered just as the generated method makes it.
+#[tokio::test]
+async fn choosing_the_last_used_address_forgets_the_remembered_sender() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/identity.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": 1,
+            "senders": [{ "id": 314, "default": true }]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("PUT"))
+        .and(path("/identity/default_sender.json"))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
+        .await;
+    let client = client(&server);
+
+    assert_eq!(client.default_sender_id().await.unwrap(), 314);
+    client.identity().set_default_sender(None).await.unwrap();
+    assert_eq!(client.default_sender_id().await.unwrap(), 314);
+
+    let identity_reads = server
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter(|r| r.url.path() == "/identity.json")
+        .count();
+    assert_eq!(identity_reads, 2);
+}
+
 // HEY takes the day by name and answers it as the index the identity carries, where 0 is
 // Sunday.
 #[tokio::test]

@@ -1803,6 +1803,14 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
         | "DeleteSnippet"
         | "DeleteTopicCollecting"
         | "DeleteClip" => execute_operation(client, case).await,
+        // A null contact_id is the last used address, which only the convenience can send.
+        "UpdateDefaultSender" => {
+            client
+                .identity()
+                .set_default_sender(body.get("contact_id").and_then(Value::as_i64))
+                .await?;
+            Ok(Outcome::Unit)
+        }
         // The restore convenience answers the thread; Go's answers nothing, so the cases read
         // only whether it went through.
         "RestoreEntry" => {

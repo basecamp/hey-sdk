@@ -9,6 +9,10 @@ import com.basecamp.hey.generated.models.UpdateFirstWeekDayResponseContent
 import com.basecamp.hey.generated.models.UpdateTimeFormatRequestContent
 import com.basecamp.hey.generated.models.UpdateTimeFormatResponseContent
 import com.basecamp.hey.json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.putJsonObject
 import com.basecamp.hey.generated.services.IdentityService as GeneratedIdentityService
 
 /**
@@ -57,8 +61,30 @@ enum class TimeFormat(
     }
 }
 
-/** The two identity preferences HEY lets a client write, on top of the generated surface (`get`, `getNavigation`, `updateFirstWeekDay`, `updateTimeFormat`). */
+/** The identity preferences HEY lets a client write, on top of the generated surface (`get`, `getNavigation`, `updateDefaultSender`, `updateFirstWeekDay`, `updateTimeFormat`). */
 class IdentityService(client: HeyClient) : GeneratedIdentityService(client) {
+    /**
+     * Chooses the address new mail is sent from: [contactId] names one of the identity's
+     * senders (`get`'s `senders`), and null sends from the address last used, as Go's
+     * `UpdateDefaultSender` takes a nil id.
+     *
+     * HEY reads a null `contact_id` as "the last used address" and answers 400 when the key is
+     * missing, so null goes out as `{"identity_default_sender":{"contact_id":null}}`, which the
+     * generated `updateDefaultSender` cannot spell: its `contactId` is a `Long`. It sends the same
+     * route, so a default sender the client remembered is forgotten just the same.
+     */
+    suspend fun setDefaultSender(contactId: Long?) {
+        val operation = client.operation(Routes.UPDATE_DEFAULT_SENDER, emptyList())
+        operation.json(
+            buildJsonObject {
+                putJsonObject("identity_default_sender") {
+                    put("contact_id", contactId?.let(::JsonPrimitive) ?: JsonNull)
+                }
+            },
+        )
+        client.sendUnit(operation)
+    }
+
     /**
      * Sets which day the identity's calendar weeks start on, and answers the day HEY stored.
      * The write reaches every HEY client — web, mobile and this SDK read the same identity

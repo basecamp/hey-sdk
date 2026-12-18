@@ -15,7 +15,9 @@
 //! the caller can branch on; [`calendars::Calendars::toggle_selection`] answers the
 //! selection rather than the payload holding it; [`messages::Messages::send`] takes a
 //! message rather than a request body; [`identity::Identity::set_first_week_day`] and
-//! [`identity::Identity::set_time_format`] take and answer the setting itself.
+//! [`identity::Identity::set_time_format`] take and answer the setting itself, and
+//! [`identity::Identity::set_default_sender`] takes the sender, `None` being the last used
+//! address, which the generated request type has no way to send.
 //!
 //! The parts of HEY with no JSON surface go out as browser forms, built with
 //! [`crate::Client::form`]. The model describes none of those paths, so such a call says what

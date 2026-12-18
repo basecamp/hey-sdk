@@ -57,9 +57,23 @@ extension TimeFormat {
     }
 }
 
-/// The two identity preferences HEY lets a client write, on top of the generated surface (`get`,
-/// `getNavigation`, `updateFirstWeekDay`, `updateTimeFormat`).
+/// The identity preferences HEY lets a client write, on top of the generated surface (`get`,
+/// `getNavigation`, `updateDefaultSender`, `updateFirstWeekDay`, `updateTimeFormat`).
 extension IdentityService {
+    /// Chooses the address new mail is sent from: `contactId` names one of the identity's senders
+    /// (`get`'s `senders`), and nil sends from the address last used, as Go's `UpdateDefaultSender`
+    /// takes a nil id.
+    ///
+    /// HEY reads a null `contact_id` as "the last used address" and answers 400 when the key is
+    /// missing, so nil goes out as `{"identity_default_sender":{"contact_id":null}}`, which the
+    /// generated `updateDefaultSender(body:)` cannot spell: its `contactId` is an `Int`. It sends
+    /// the same route, so a default sender the client remembered is forgotten just the same.
+    public func setDefaultSender(_ contactId: Int?) async throws {
+        var operation = try client.operation(Routes.updateDefaultSender, [])
+        try operation.json(DefaultSenderChoice(contactId: contactId))
+        try await client.sendVoid(operation)
+    }
+
     /// Sets which day the identity's calendar weeks start on, and answers the day HEY stored. The
     /// write reaches every HEY client — web, mobile and this SDK read the same identity
     /// preference. A stored day that is not one is read inside the operation, so the hooks hear
@@ -99,5 +113,26 @@ extension IdentityService {
         var operation = try client.operation(Routes.updateTimeFormat, [])
         try operation.json(UpdateTimeFormatRequestContent(twentyFourHourTimeFormat: format == .twentyFourHour))
         return try await client.send(operation, as: UpdateTimeFormatResponseContent.self).timeFormat
+    }
+}
+
+/// `UpdateDefaultSender`'s body with the `contact_id` always written, `null` included: a
+/// synthesized `Encodable` leaves a nil optional out, and HEY answers a missing key with a 400.
+private struct DefaultSenderChoice: Encodable {
+    let contactId: Int?
+
+    private enum CodingKeys: String, CodingKey {
+        case identityDefaultSender = "identity_default_sender"
+        case contactId = "contact_id"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        var sender = container.nestedContainer(keyedBy: CodingKeys.self, forKey: .identityDefaultSender)
+        if let contactId {
+            try sender.encode(contactId, forKey: .contactId)
+        } else {
+            try sender.encodeNil(forKey: .contactId)
+        }
     }
 }
