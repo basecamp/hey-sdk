@@ -35,7 +35,7 @@ impl TimeFormat {
 
 impl Identity<'_> {
     /// Chooses the address new mail is sent from: `Some(contact_id)` names one of the
-    /// identity's senders (GetIdentity's `senders`), and `None` sends from the address last
+    /// identity's senders (`GetIdentity`'s `senders`), and `None` sends from the address last
     /// used, as Go's `UpdateDefaultSender` takes a nil id.
     ///
     /// HEY reads a `null` `contact_id` as "the last used address" and answers 400 when the
@@ -44,9 +44,7 @@ impl Identity<'_> {
     /// spell, its `contact_id` being an `i64`. It sends the same route, so a default sender
     /// the client remembered is forgotten just the same.
     pub async fn set_default_sender(&self, contact_id: Option<i64>) -> Result<(), Error> {
-        let mut operation = self
-            .client()
-            .operation(&routes::UPDATE_DEFAULT_SENDER, &[]);
+        let mut operation = self.client().operation(&routes::UPDATE_DEFAULT_SENDER, &[]);
         operation.json(&serde_json::json!({
             "identity_default_sender": { "contact_id": contact_id },
         }))?;

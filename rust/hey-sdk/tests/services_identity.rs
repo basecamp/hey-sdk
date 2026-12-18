@@ -23,7 +23,11 @@ async fn the_default_sender_goes_out_as_a_contact_or_an_explicit_null() {
         .await;
     let client = client(&server);
 
-    client.identity().set_default_sender(Some(315)).await.unwrap();
+    client
+        .identity()
+        .set_default_sender(Some(315))
+        .await
+        .unwrap();
     client.identity().set_default_sender(None).await.unwrap();
 
     let requests = server.received_requests().await.unwrap();
