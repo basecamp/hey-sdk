@@ -166,14 +166,41 @@ func (s *TimeTracksService) Start(ctx context.Context) (result *generated.Record
 //
 // Every update completes the track, whether or not the body sets ends_at, so there is
 // no adjusting a running track: updating one stops it. Set CategoryTitle to file the
-// track under a category; the Category field is ignored by the server.
+// track under a category; the Category field is ignored by the server. An empty Notes is
+// left alone; to clear the notes, use UpdateWithParams.
 func (s *TimeTracksService) Update(ctx context.Context, timeTrackID int64, body generated.UpdateTimeTrackJSONRequestBody) (result *generated.Recording, err error) {
 	op := OperationInfo{
 		Service: "TimeTracks", Operation: "UpdateTimeTrack",
 		ResourceType: "time_track", IsMutation: true, ResourceID: timeTrackID,
 	}
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		result, err = s.update(ctx, timeTrackID, body)
+		result, err = s.update(ctx, timeTrackID, body, false)
+		return err
+	})
+	return result, err
+}
+
+// UpdateTimeTrackParams is what an edit changes about a time track: Changes as Update takes
+// them, and a flag for the clear that Changes can't spell. An empty Notes is left alone,
+// since "" is Go's unset marker there, so ClearNotes clears.
+type UpdateTimeTrackParams struct {
+	Changes generated.UpdateTimeTrackPayload
+	// ClearNotes clears the notes: they go on the wire as "", which HEY stores. It wins over
+	// Changes.Notes when both are set.
+	ClearNotes bool
+}
+
+// UpdateWithParams updates an existing time track, as Update does, and also clears the
+// notes when params flags them, in the same request. Like every update, it completes the
+// track: clearing the notes of a running track stops it.
+func (s *TimeTracksService) UpdateWithParams(ctx context.Context, timeTrackID int64, params UpdateTimeTrackParams) (result *generated.Recording, err error) {
+	op := OperationInfo{
+		Service: "TimeTracks", Operation: "UpdateTimeTrack",
+		ResourceType: "time_track", IsMutation: true, ResourceID: timeTrackID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		body := generated.UpdateTimeTrackJSONRequestBody{CalendarTimeTrack: params.Changes}
+		result, err = s.update(ctx, timeTrackID, body, params.ClearNotes)
 		return err
 	})
 	return result, err
@@ -205,15 +232,19 @@ func (s *TimeTracksService) StopAndFile(ctx context.Context, timeTrackID int64, 
 				EndsAt:        &now,
 				CategoryTitle: categoryTitle,
 			},
-		})
+		}, false)
 		return err
 	})
 }
 
 // update is the shared PUT for Update and Stop: same request, same response
-// handling; only the announced operation differs.
-func (s *TimeTracksService) update(ctx context.Context, timeTrackID int64, body generated.UpdateTimeTrackJSONRequestBody) (*generated.Recording, error) {
-	resp, err := s.client.genClient().UpdateTimeTrackWithResponse(ctx, timeTrackID, body)
+// handling; only the announced operation differs. clearNotes sends notes as "".
+func (s *TimeTracksService) update(ctx context.Context, timeTrackID int64, body generated.UpdateTimeTrackJSONRequestBody, clearNotes bool) (*generated.Recording, error) {
+	reader, err := clearingBody(body, map[string]bool{"notes": clearNotes})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.client.genClient().UpdateTimeTrackWithBodyWithResponse(ctx, timeTrackID, "application/json", reader)
 	if err != nil {
 		return nil, err
 	}

@@ -49,14 +49,35 @@ func (s *DevicesService) Create(ctx context.Context, device generated.CreateDevi
 
 // Update revises the device deviceID names (its push token, or its id) with the fields set
 // in changes, leaving the rest as they are. A token another of the person's devices has, or
-// an app or platform HEY has no name for, is CodeValidation.
+// an app or platform HEY has no name for, is CodeValidation. An empty Name is left alone; to
+// clear the name, use UpdateWithParams.
 func (s *DevicesService) Update(ctx context.Context, deviceID string, changes generated.UpdateDevicePayload) error {
+	return s.UpdateWithParams(ctx, deviceID, UpdateDeviceParams{Changes: changes})
+}
+
+// UpdateDeviceParams is what an edit changes about a device: Changes as Update takes them,
+// and a flag for the clear that Changes can't spell. An empty Name is left alone, since ""
+// is Go's unset marker there, so ClearName clears.
+type UpdateDeviceParams struct {
+	Changes generated.UpdateDevicePayload
+	// ClearName clears the device's name: it goes on the wire as "", which HEY stores. It
+	// wins over Changes.Name when both are set.
+	ClearName bool
+}
+
+// UpdateWithParams revises a device as Update does, and also clears its name when params
+// flags it, in the same request.
+func (s *DevicesService) UpdateWithParams(ctx context.Context, deviceID string, params UpdateDeviceParams) error {
 	op := OperationInfo{
 		Service: "Devices", Operation: "UpdateDevice",
 		ResourceType: "device", IsMutation: true,
 	}
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		resp, err := s.client.genClient().UpdateDeviceWithResponse(ctx, deviceID, generated.UpdateDeviceJSONRequestBody{Device: changes})
+		body, err := clearingBody(generated.UpdateDeviceJSONRequestBody{Device: params.Changes}, map[string]bool{"name": params.ClearName})
+		if err != nil {
+			return err
+		}
+		resp, err := s.client.genClient().UpdateDeviceWithBodyWithResponse(ctx, deviceID, "application/json", body)
 		if err != nil {
 			return err
 		}

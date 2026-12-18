@@ -1,0 +1,353 @@
+[
+  {
+    "name": "UpdateCollection clears the summary with an empty string",
+    "description": "CollectionsController#update stores what it is sent and keeps what it is not: a summary sent as \"\" is cleared. Go's UpdateCollectionParams spells it ClearSummary.",
+    "operation": "UpdateCollection",
+    "method": "PATCH",
+    "path": "/collections/{collectionId}",
+    "pathParams": {
+      "collectionId": 33
+    },
+    "requestBody": {
+      "name": "Kitchen remodel",
+      "summary": ""
+    },
+    "mockResponses": [
+      {
+        "status": 204
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "collection.name": "Kitchen remodel",
+          "collection.summary": ""
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "collections",
+      "clears",
+      "mutation"
+    ]
+  },
+  {
+    "name": "UpdateCollection leaves an unset summary off the wire",
+    "description": "A summary the update does not name is left out, so HEY keeps it.",
+    "operation": "UpdateCollection",
+    "method": "PATCH",
+    "path": "/collections/{collectionId}",
+    "pathParams": {
+      "collectionId": 33
+    },
+    "requestBody": {
+      "name": "Kitchen remodel"
+    },
+    "mockResponses": [
+      {
+        "status": 204
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "collection.name": "Kitchen remodel",
+          "collection.summary": null
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "collections",
+      "clears",
+      "mutation"
+    ]
+  },
+  {
+    "name": "UpdateWorldPost clears the subject and content with empty strings",
+    "description": "World::PostsController#update stores the subject and content it is sent. Go's UpdateWorldPostParams spells the clears ClearSubject and ClearContent.",
+    "operation": "UpdateWorldPost",
+    "method": "PATCH",
+    "path": "/world/posts/{postToken}",
+    "pathParams": {
+      "postToken": "a1b2c3d4"
+    },
+    "requestBody": {
+      "subject": "",
+      "content": ""
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "post": {
+            "id": 42,
+            "token": "a1b2c3d4",
+            "summary": "",
+            "content": "",
+            "list_email_address": "david@example.com",
+            "pinned_at": null,
+            "subject": "",
+            "delivered": false,
+            "deliverable": true,
+            "url": "https://world.hey.com/david/post-a1b2c3d4",
+            "created_at": "2026-12-01T10:00:00Z",
+            "updated_at": "2026-12-11T10:00:00Z"
+          }
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "world_post.subject": "",
+          "world_post.content": ""
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "world",
+      "clears",
+      "mutation"
+    ]
+  },
+  {
+    "name": "UpdateSticky clears the body with an empty string",
+    "description": "StickiesController#update stores the body it is sent. Go's UpdateStickyParams spells it ClearBody.",
+    "operation": "UpdateSticky",
+    "method": "PATCH",
+    "path": "/stickies/{stickyId}",
+    "pathParams": {
+      "stickyId": 1
+    },
+    "requestBody": {
+      "body": "",
+      "size": "large"
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "id": 1,
+          "body": "",
+          "size": "large"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "sticky.body": "",
+          "sticky.size": "large"
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "stickies",
+      "clears",
+      "mutation"
+    ]
+  },
+  {
+    "name": "UpdateSnippet clears the content with an empty string",
+    "description": "SnippetsController#update stores the content it is sent. Go's UpdateSnippetParams spells it ClearContent.",
+    "operation": "UpdateSnippet",
+    "method": "PATCH",
+    "path": "/snippets/{snippetId}",
+    "pathParams": {
+      "snippetId": 44
+    },
+    "requestBody": {
+      "name": "Scheduling",
+      "content": ""
+    },
+    "mockResponses": [
+      {
+        "status": 204
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "snippet.name": "Scheduling",
+          "snippet.content": ""
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "snippets",
+      "clears",
+      "mutation"
+    ]
+  },
+  {
+    "name": "UpdateTimeTrack clears the notes with an empty string",
+    "description": "Calendar::TimeTracksController#update assigns the notes it is sent. Go's UpdateTimeTrackParams spells it ClearNotes.",
+    "operation": "UpdateTimeTrack",
+    "method": "PUT",
+    "path": "/calendar/time_tracks/{timeTrackId}",
+    "pathParams": {
+      "timeTrackId": 789
+    },
+    "requestBody": {
+      "notes": ""
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "id": 789,
+          "type": "Calendar::TimeTrack",
+          "stopped": true
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "PUT"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "calendar_time_track.notes": ""
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "calendar-time-tracks",
+      "clears",
+      "mutation"
+    ]
+  },
+  {
+    "name": "UpdateDevice clears the name with an empty string",
+    "description": "DevicesController#update stores the name it is sent. Go's UpdateDeviceParams spells it ClearName.",
+    "operation": "UpdateDevice",
+    "method": "PATCH",
+    "path": "/devices/{deviceId}",
+    "pathParams": {
+      "deviceId": "abc123"
+    },
+    "requestBody": {
+      "name": ""
+    },
+    "mockResponses": [
+      {
+        "status": 204
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestMethod",
+        "expected": "PATCH"
+      },
+      {
+        "type": "requestBody",
+        "expected": {
+          "device.name": "",
+          "device.token": null
+        }
+      },
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "tags": [
+      "devices",
+      "clears",
+      "mutation"
+    ]
+  }
+]

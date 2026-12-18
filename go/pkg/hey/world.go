@@ -63,17 +63,45 @@ func (s *WorldService) Publish(ctx context.Context, subject, content string) (to
 	return token, err
 }
 
-// Update edits a published post. An empty subject or content is left as it was. HEY World
-// shows the change to anyone, so the edit is never sent twice.
+// Update edits a published post. An empty subject or content is left as it was; to clear
+// one, use UpdateWithParams. HEY World shows the change to anyone, so the edit is never
+// sent twice.
 func (s *WorldService) Update(ctx context.Context, token, subject, content string) error {
+	return s.UpdateWithParams(ctx, token, UpdateWorldPostParams{Subject: subject, Content: content})
+}
+
+// UpdateWorldPostParams is what an edit changes about a published post. An empty field is
+// left as it was: "" is Go's unset marker here, so the Clear flags clear.
+type UpdateWorldPostParams struct {
+	Subject string
+	// Content is the post's body as editor HTML.
+	Content string
+	// ClearSubject clears the subject: it goes on the wire as "", which HEY stores. It wins
+	// over Subject when both are set.
+	ClearSubject bool
+	// ClearContent clears the body: it goes on the wire as "", which HEY stores. It wins
+	// over Content when both are set.
+	ClearContent bool
+}
+
+// UpdateWithParams edits a published post, setting the fields params sets and clearing
+// the ones it flags, in one request. HEY World shows the change to anyone, so the edit is
+// never sent twice.
+func (s *WorldService) UpdateWithParams(ctx context.Context, token string, params UpdateWorldPostParams) error {
 	op := OperationInfo{
 		Service: "World", Operation: "UpdateWorldPost",
 		ResourceType: "world_post", IsMutation: true,
 	}
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
-		body := generated.UpdateWorldPostJSONRequestBody{WorldPost: generated.WorldPostParams{Subject: subject, Content: content}}
-		resp, err := s.client.genClient().UpdateWorldPostWithResponse(ctx, token, body)
+		body, err := clearingBody(
+			generated.UpdateWorldPostJSONRequestBody{WorldPost: generated.WorldPostParams{Subject: params.Subject, Content: params.Content}},
+			map[string]bool{"subject": params.ClearSubject, "content": params.ClearContent},
+		)
+		if err != nil {
+			return err
+		}
+		resp, err := s.client.genClient().UpdateWorldPostWithBodyWithResponse(ctx, token, "application/json", body)
 		if err != nil {
 			return err
 		}

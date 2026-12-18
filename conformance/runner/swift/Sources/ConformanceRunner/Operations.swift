@@ -241,7 +241,7 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "UpdateTimeTrack":
         return try asJSON(
             try await client.timeTracks.update(
-                timeTrackId: path.int("timeTrackId"), body: UpdateTimeTrackRequestContent(calendarTimeTrack: UpdateTimeTrackPayload())))
+                timeTrackId: path.int("timeTrackId"), body: UpdateTimeTrackRequestContent(calendarTimeTrack: UpdateTimeTrackPayload(notes: body.stringOrNil("notes")))))
 
     case "ListJournalEntries": return try await page(client, try await client.journal.listEntries(), follow)
     case "GetJournalEntry":
@@ -274,7 +274,7 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
                 body: CreateCollectionRequestContent(collection: CollectionParams(name: body.string("name")), accountId: accountId == 0 ? nil : accountId)))
     case "UpdateSnippet":
         try await client.snippets.update(
-            snippetId: path.int("snippetId"), body: UpdateSnippetRequestContent(snippet: OptionalSnippetParams(name: body.string("name"))))
+            snippetId: path.int("snippetId"), body: UpdateSnippetRequestContent(snippet: OptionalSnippetParams(name: body.string("name"), content: body.stringOrNil("content"))))
         return .unit
     case "ListWorldLists": return try asJSON(try await client.world.listLists())
     case "GetWorldList":
@@ -284,7 +284,7 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "GetWorldPostEdit": return try asJSON(try await client.world.getPostEdit(postToken: path.string("postToken")))
     case "UpdateWorldPost":
         _ = try await client.world.updatePost(
-            postToken: path.string("postToken"), body: UpdateWorldPostRequestContent(worldPost: WorldPostParams(subject: body.string("subject"))))
+            postToken: path.string("postToken"), body: UpdateWorldPostRequestContent(worldPost: WorldPostParams(subject: body.string("subject"), content: body.stringOrNil("content"))))
         return .unit
     case "DeleteWorldPost":
         try await client.world.deletePost(postToken: path.string("postToken"))
@@ -661,7 +661,7 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
         try await client.collections.update(
             collectionId: path.int("collectionId"),
             body: UpdateCollectionRequestContent(
-                collection: CollectionPayload(name: body.nonEmptyString("name"), summary: body.nonEmptyString("summary"))))
+                collection: CollectionPayload(name: body.nonEmptyString("name"), summary: body.stringOrNil("summary"))))
         return .unit
 
     case "ListStickies":
@@ -729,7 +729,9 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     switch testCase.operation {
     // Generated operations, sent through the client a HEY-layer case configures.
     case "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow", "CreateSnippet",
-        "CreateTopicCollecting", "CreateClip", "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip":
+        "CreateTopicCollecting", "CreateClip", "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip",
+        // update-clears.json: each sends a member as "", which the generated payload carries.
+        "UpdateCollection", "UpdateWorldPost", "UpdateSticky", "UpdateTimeTrack", "UpdateDevice":
         return try await executeOperation(client, testCase)
     // A null contact_id is the last used address, which only the convenience can send.
     case "UpdateDefaultSender":
@@ -845,7 +847,7 @@ private func contactPayload(_ body: FixtureJSON) -> ContactPayload {
 }
 
 private func stickyBody(_ body: FixtureJSON) -> StickyRequestContent {
-    StickyRequestContent(sticky: StickyPayload(body: body.nonEmptyString("body"), size: body.nonEmptyString("size")))
+    StickyRequestContent(sticky: StickyPayload(body: body.stringOrNil("body"), size: body.nonEmptyString("size")))
 }
 
 private func habitBody(_ body: FixtureJSON) -> HabitRequestContent {

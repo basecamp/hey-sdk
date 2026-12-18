@@ -29,10 +29,13 @@ type CreateCollectionParams struct {
 }
 
 // UpdateCollectionParams contains the parameters for editing a collection.
-// Empty fields are left alone.
+// Empty fields are left alone: "" is Go's unset marker here, so ClearSummary clears.
 type UpdateCollectionParams struct {
 	Name    string
 	Summary string
+	// ClearSummary clears the summary: it goes on the wire as "", which HEY stores. It wins
+	// over Summary when both are set.
+	ClearSummary bool
 }
 
 // CollectionPage contains one page of a collection and its pagination state.
@@ -97,7 +100,7 @@ func (s *CollectionsService) GetPage(ctx context.Context, collectionID int64, pa
 	return result, err
 }
 
-// Update renames a collection or changes its summary.
+// Update renames a collection or changes its summary. ClearSummary clears the summary.
 func (s *CollectionsService) Update(ctx context.Context, collectionID int64, params UpdateCollectionParams) error {
 	op := OperationInfo{
 		Service: "Collections", Operation: "UpdateCollection",
@@ -106,10 +109,14 @@ func (s *CollectionsService) Update(ctx context.Context, collectionID int64, par
 
 	return s.client.instrument(ctx, op, func(ctx context.Context) error {
 		// Empty strings are omitted by the payload's omitempty tags, so unset
-		// fields are left alone server-side.
-		resp, err := s.client.genClient().UpdateCollectionWithResponse(ctx, collectionID, generated.UpdateCollectionRequestContent{
+		// fields are left alone server-side; a clear flag sends its member as "".
+		body, err := clearingBody(generated.UpdateCollectionRequestContent{
 			Collection: generated.CollectionPayload{Name: params.Name, Summary: params.Summary},
-		})
+		}, map[string]bool{"summary": params.ClearSummary})
+		if err != nil {
+			return err
+		}
+		resp, err := s.client.genClient().UpdateCollectionWithBodyWithResponse(ctx, collectionID, "application/json", body)
 		if err != nil {
 			return err
 		}
