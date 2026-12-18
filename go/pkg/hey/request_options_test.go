@@ -163,4 +163,3 @@ func TestRequestOptionsFromContext(t *testing.T) {
 		t.Fatalf("got %+v, %v; the inner options add to the outer", opts, ok)
 	}
 }
-
