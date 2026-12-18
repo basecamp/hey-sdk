@@ -7,10 +7,12 @@ public final class DesignationsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - boxId: The box ID
     ///   - body: Request body
-    public func create(boxId: Int, body: CreateBoxDesignationRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(boxId: Int, body: CreateBoxDesignationRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.createBoxDesignation, [boxId])
         operation.resourceId(boxId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -19,9 +21,11 @@ public final class DesignationsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - boxId: The box ID
     ///   - designationId: The designation ID
-    public func delete(boxId: Int, designationId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(boxId: Int, designationId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteBoxDesignation, [boxId, designationId])
         operation.resourceId(designationId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

@@ -77,10 +77,12 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - body: Request body
-    public func createComment(topicId: Int, body: CreateTopicCommentRequestContent) async throws -> CreateTopicCommentResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createComment(topicId: Int, body: CreateTopicCommentRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateTopicCommentResponseContent {
         var operation = try client.operation(Routes.createTopicComment, [topicId])
         operation.resourceId(topicId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -90,9 +92,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
-    public func deleteSpam(topicId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteSpam(topicId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteSpamTopic, [topicId])
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -101,21 +105,31 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
-    public func disableNotificationBell(topicId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func disableNotificationBell(topicId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.disableTopicNotificationBell, [topicId])
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
     /// Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
-    public func emptySpam() async throws {
-        let operation = try client.operation(Routes.emptySpam, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func emptySpam(requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.emptySpam, [])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
     /// Empty the trash. Runs synchronously, so it can take a while on a large mailbox.
-    public func emptyTrash() async throws {
-        let operation = try client.operation(Routes.emptyTrash, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func emptyTrash(requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.emptyTrash, [])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -124,9 +138,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
-    public func enableNotificationBell(topicId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func enableNotificationBell(topicId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.enableTopicNotificationBell, [topicId])
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -134,9 +150,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
-    public func get(topicId: Int) async throws -> GetTopicResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func get(topicId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetTopicResponseContent {
         var operation = try client.operation(Routes.getTopic, [topicId])
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -145,9 +163,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
-    public func getCommentAudience(topicId: Int) async throws -> GetTopicCommentAudienceResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getCommentAudience(topicId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetTopicCommentAudienceResponseContent {
         var operation = try client.operation(Routes.getTopicCommentAudience, [topicId])
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -156,10 +176,12 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - options: Optional query parameters
-    public func getEntries(topicId: Int, options: GetTopicEntriesOptions? = nil) async throws -> Page<GetTopicEntriesResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getEntries(topicId: Int, options: GetTopicEntriesOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetTopicEntriesResponseContent> {
         var operation = try client.operation(Routes.getTopicEntries, [topicId])
         operation.resourceId(topicId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -167,9 +189,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getEverything(options: GetEverythingTopicsOptions? = nil) async throws -> Page<GetEverythingTopicsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getEverything(options: GetEverythingTopicsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetEverythingTopicsResponseContent> {
         var operation = try client.operation(Routes.getEverythingTopics, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -180,9 +204,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getNettings(options: GetTopicNettingsOptions? = nil) async throws -> GetTopicNettingsResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getNettings(options: GetTopicNettingsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> GetTopicNettingsResponseContent {
         var operation = try client.operation(Routes.getTopicNettings, [])
         operation.queryOptional("after", options?.after)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -191,9 +217,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
-    public func getNotificationBell(topicId: Int) async throws -> GetTopicNotificationBellResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getNotificationBell(topicId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetTopicNotificationBellResponseContent {
         var operation = try client.operation(Routes.getTopicNotificationBell, [topicId])
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -201,9 +229,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getSent(options: GetSentTopicsOptions? = nil) async throws -> Page<GetSentTopicsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getSent(options: GetSentTopicsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetSentTopicsResponseContent> {
         var operation = try client.operation(Routes.getSentTopics, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -211,9 +241,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getSpam(options: GetSpamTopicsOptions? = nil) async throws -> Page<GetSpamTopicsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getSpam(options: GetSpamTopicsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetSpamTopicsResponseContent> {
         var operation = try client.operation(Routes.getSpamTopics, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -221,9 +253,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getTrash(options: GetTrashTopicsOptions? = nil) async throws -> Page<GetTrashTopicsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getTrash(options: GetTrashTopicsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetTrashTopicsResponseContent> {
         var operation = try client.operation(Routes.getTrashTopics, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -241,9 +275,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
-    public func markHam(topicId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func markHam(topicId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.markTopicHam, [topicId])
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -254,10 +290,12 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - body: Request body
-    public func moveTopic(topicId: Int, body: MoveTopicRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func moveTopic(topicId: Int, body: MoveTopicRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.moveTopic, [topicId])
         operation.resourceId(topicId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -271,10 +309,12 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - body: Request body
-    public func rename(topicId: Int, body: RenameTopicRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func rename(topicId: Int, body: RenameTopicRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.renameTopic, [topicId])
         operation.resourceId(topicId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -289,9 +329,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
-    public func restore(topicId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func restore(topicId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.restoreTopic, [topicId])
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -306,10 +348,12 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - options: Optional query parameters
-    public func trash(topicId: Int, options: TrashTopicOptions? = nil) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func trash(topicId: Int, options: TrashTopicOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.trashTopic, [topicId])
         operation.resourceId(topicId)
         operation.queryOptional("confirm_destroy", options?.confirmDestroy)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -335,9 +379,11 @@ public final class TopicsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
-    public func undoSend(topicId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func undoSend(topicId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.undoTopicSend, [topicId])
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

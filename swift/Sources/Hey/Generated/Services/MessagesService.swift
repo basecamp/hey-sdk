@@ -32,9 +32,11 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: CreateMessageRequestContent) async throws -> CreateMessageResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: CreateMessageRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateMessageResponseContent {
         var operation = try client.operation(Routes.createMessage, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -62,9 +64,11 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - messageId: The message ID
-    public func delete(messageId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(messageId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteMessage, [messageId])
         operation.resourceId(messageId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -86,9 +90,11 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - messageId: The message ID
-    public func get(messageId: Int) async throws -> GetMessageResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func get(messageId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetMessageResponseContent {
         var operation = try client.operation(Routes.getMessage, [messageId])
         operation.resourceId(messageId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -97,9 +103,11 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - messageId: The message ID
-    public func getEdit(messageId: Int) async throws -> GetMessageEditResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getEdit(messageId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetMessageEditResponseContent {
         var operation = try client.operation(Routes.getMessageEdit, [messageId])
         operation.resourceId(messageId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -128,10 +136,12 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - messageId: The message ID
     ///   - body: Request body
-    public func update(messageId: Int, body: CreateMessageRequestContent) async throws -> UpdateMessageResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func update(messageId: Int, body: CreateMessageRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateMessageResponseContent {
         var operation = try client.operation(Routes.updateMessage, [messageId])
         operation.resourceId(messageId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

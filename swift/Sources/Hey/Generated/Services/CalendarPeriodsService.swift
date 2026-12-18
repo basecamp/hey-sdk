@@ -26,8 +26,10 @@ public final class CalendarPeriodsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - day: The day
-    public func getDay(day: String) async throws -> GetCalendarDayResponseContent {
-        let operation = try client.operation(Routes.getCalendarDay, [day])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getDay(day: String, requestOptions: RequestOptions = RequestOptions()) async throws -> GetCalendarDayResponseContent {
+        var operation = try client.operation(Routes.getCalendarDay, [day])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -35,8 +37,10 @@ public final class CalendarPeriodsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - week: The week
-    public func getWeek(week: String) async throws -> GetCalendarWeekResponseContent {
-        let operation = try client.operation(Routes.getCalendarWeek, [week])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getWeek(week: String, requestOptions: RequestOptions = RequestOptions()) async throws -> GetCalendarWeekResponseContent {
+        var operation = try client.operation(Routes.getCalendarWeek, [week])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -44,8 +48,10 @@ public final class CalendarPeriodsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - year: The year
-    public func getYear(year: String) async throws -> GetCalendarYearResponseContent {
-        let operation = try client.operation(Routes.getCalendarYear, [year])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getYear(year: String, requestOptions: RequestOptions = RequestOptions()) async throws -> GetCalendarYearResponseContent {
+        var operation = try client.operation(Routes.getCalendarYear, [year])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -54,9 +60,11 @@ public final class CalendarPeriodsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func listDays(options: ListCalendarDaysOptions? = nil) async throws -> ListCalendarDaysResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listDays(options: ListCalendarDaysOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> ListCalendarDaysResponseContent {
         var operation = try client.operation(Routes.listCalendarDays, [])
         operation.queryOptional("starts_at", options?.startsAt)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -64,10 +72,12 @@ public final class CalendarPeriodsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func listWeeks(options: ListCalendarWeeksOptions? = nil) async throws -> ListCalendarWeeksResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listWeeks(options: ListCalendarWeeksOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> ListCalendarWeeksResponseContent {
         var operation = try client.operation(Routes.listCalendarWeeks, [])
         operation.queryOptional("starts_at", options?.startsAt)
         operation.queryOptional("centered_at", options?.centeredAt)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

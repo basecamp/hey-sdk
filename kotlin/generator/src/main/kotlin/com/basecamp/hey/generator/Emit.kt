@@ -342,6 +342,7 @@ fun renderService(service: Service, model: Model): String = buildString {
         imports += "com.basecamp.hey.Page"
     }
     if (service.operations.any { it.body != null }) imports += "com.basecamp.hey.json"
+    if (service.operations.any { takesRequestOptions(it) }) imports += "com.basecamp.hey.RequestOptions"
     if (service.operations.any { it.response is Response.Download }) imports += "kotlinx.io.files.Path"
     for (operation in service.operations) {
         operation.body?.let { imports += "com.basecamp.hey.generated.models.$it" }
@@ -399,6 +400,9 @@ private fun renderMethod(out: StringBuilder, operation: Operation) {
         arguments += "to: Path"
         arguments += "progress: (received: Long) -> Unit = {}"
     }
+    if (takesRequestOptions(operation)) {
+        arguments += "requestOptions: RequestOptions = RequestOptions.Default"
+    }
 
     out.append(kdoc(methodDoc(operation), "    "))
     out.appendLine("    suspend fun ${operation.methodName}(${arguments.joinToString(", ")}): ${returnType(operation)} {")
@@ -417,6 +421,9 @@ private fun renderMethod(out: StringBuilder, operation: Operation) {
     }
     if (operation.body != null) {
         out.appendLine("        operation.json(body)")
+    }
+    if (takesRequestOptions(operation)) {
+        out.appendLine("        operation.requestOptions(requestOptions)")
     }
     if (downloads) {
         out.appendLine("        return client.download(operation, to, progress)")
@@ -450,7 +457,18 @@ private fun methodDoc(operation: Operation): String = buildString {
         append("@param progress Hears the bytes written as they go in\n")
         append("@return The bytes written")
     }
+    if (takesRequestOptions(operation)) {
+        if (isNotEmpty()) append("\n")
+        append("@param requestOptions How this one call is sent: [RequestOptions]")
+    }
 }
+
+/**
+ * Whether the method takes [com.basecamp.hey.RequestOptions] last. A download does not: its
+ * last argument is the progress callback, which a caller passes as a trailing lambda, and a
+ * download already leaves the cache alone.
+ */
+private fun takesRequestOptions(operation: Operation): Boolean = operation.response !is Response.Download
 
 private fun String.toHumanReadable(): String =
     if (endsWith("Id")) removeSuffix("Id").toSnakeCase().replace('_', ' ') + " ID" else toSnakeCase().replace('_', ' ')

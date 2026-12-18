@@ -17,9 +17,11 @@ public final class FoldersService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: CreateFolderRequestContent) async throws -> CreateFolderResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: CreateFolderRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateFolderResponseContent {
         var operation = try client.operation(Routes.createFolder, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -28,10 +30,12 @@ public final class FoldersService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - folderId: The folder ID
     ///   - options: Optional query parameters
-    public func get(folderId: Int, options: GetFolderOptions? = nil) async throws -> Page<GetFolderResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func get(folderId: Int, options: GetFolderOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetFolderResponseContent> {
         var operation = try client.operation(Routes.getFolder, [folderId])
         operation.resourceId(folderId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 }

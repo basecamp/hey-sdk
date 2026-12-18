@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateDeviceRequestContent
 import com.basecamp.hey.generated.models.Device
@@ -23,19 +24,23 @@ class DevicesService(client: HeyClient) : BaseService(client) {
      * nothing and is a 409; a missing token or platform, or an app or platform HEY has no name
      * for, is a 422, and a body without `device` a 400.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: CreateDeviceRequestContent): Device {
+    suspend fun create(body: CreateDeviceRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Device {
         val operation = client.operation(Routes.CREATE_DEVICE, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Remove a device, so HEY pushes to it no more; it answers 204.
      * @param deviceId The device ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun destroy(deviceId: String): Unit {
+    suspend fun destroy(deviceId: String, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DESTROY_DEVICE, listOf(deviceId))
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -45,10 +50,12 @@ class DevicesService(client: HeyClient) : BaseService(client) {
      * 422; a body without `device` a 400.
      * @param deviceId The device ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun update(deviceId: String, body: UpdateDeviceRequestContent): Unit {
+    suspend fun update(deviceId: String, body: UpdateDeviceRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_DEVICE, listOf(deviceId))
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

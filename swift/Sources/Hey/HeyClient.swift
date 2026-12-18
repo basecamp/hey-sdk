@@ -220,10 +220,10 @@ public final class HeyClient: Sendable {
         let label = operation.label
         let info = operation.info
         let route = operation.route
-        let skipsCache = operation.skipsCache
+        let options = operation.sentOptions
         let base = shared.baseURL
         return try await execute(operation) { response in
-            try Page.of(decode(response, type, label), response: response, baseURL: base, info: info, route: route, skipsCache: skipsCache)
+            try Page.of(decode(response, type, label), response: response, baseURL: base, info: info, route: route, options: options)
         }
     }
 
@@ -365,7 +365,8 @@ public final class HeyClient: Sendable {
     /// What the retry loop may spend on one operation. A modelled route brings its own policy from
     /// the model; the client's settings only make that gentler. A path the caller wrote runs on the
     /// client's settings alone. Whatever the policy, an operation that is not idempotent is sent
-    /// once, and so is everything when retries are off.
+    /// once, and so is everything when retries are off or the call asked for none
+    /// (``RequestOptions/noRetry``).
     private func budget(_ operation: HeyOperation) -> Budget {
         let config = shared.config
         // One send plus the retries, without wrapping when the retries are as many as an Int holds.
@@ -387,7 +388,7 @@ public final class HeyClient: Sendable {
             delay = config.baseRetryDelay ?? defaultBaseDelay
         }
         return Budget(
-            attempts: operation.idempotent && config.enableRetry ? attempts : 1,
+            attempts: operation.idempotent && config.enableRetry && !operation.skipsRetry ? attempts : 1,
             retryOn: retryOn,
             delay: min(delay, config.maxRetryDelay))
     }

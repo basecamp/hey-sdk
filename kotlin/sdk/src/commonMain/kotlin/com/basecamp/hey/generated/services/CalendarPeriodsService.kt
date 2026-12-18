@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.GetCalendarDayResponseContent
 import com.basecamp.hey.generated.models.GetCalendarWeekResponseContent
@@ -31,27 +32,33 @@ open class CalendarPeriodsService(client: HeyClient) : BaseService(client) {
     /**
      * Get one day
      * @param day The day
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getDay(day: String): GetCalendarDayResponseContent {
+    suspend fun getDay(day: String, requestOptions: RequestOptions = RequestOptions.Default): GetCalendarDayResponseContent {
         val operation = client.operation(Routes.GET_CALENDAR_DAY, listOf(day))
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Get one week
      * @param week The week
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getWeek(week: String): GetCalendarWeekResponseContent {
+    suspend fun getWeek(week: String, requestOptions: RequestOptions = RequestOptions.Default): GetCalendarWeekResponseContent {
         val operation = client.operation(Routes.GET_CALENDAR_WEEK, listOf(week))
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Get one year as the grid it is drawn as
      * @param year The year
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getYear(year: String): GetCalendarYearResponseContent {
+    suspend fun getYear(year: String, requestOptions: RequestOptions = RequestOptions.Default): GetCalendarYearResponseContent {
         val operation = client.operation(Routes.GET_CALENDAR_YEAR, listOf(year))
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -59,21 +66,25 @@ open class CalendarPeriodsService(client: HeyClient) : BaseService(client) {
      * List the days from a date onwards. The server picks how many, so this is a window
      * rather than a page: read the next one by asking from the last day's date.
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listDays(options: ListCalendarDaysOptions? = null): ListCalendarDaysResponseContent {
+    suspend fun listDays(options: ListCalendarDaysOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): ListCalendarDaysResponseContent {
         val operation = client.operation(Routes.LIST_CALENDAR_DAYS, listOf())
         operation.queryOptional("starts_at", options?.startsAt)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * List the weeks around a date — nine of them, centered on it.
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listWeeks(options: ListCalendarWeeksOptions? = null): ListCalendarWeeksResponseContent {
+    suspend fun listWeeks(options: ListCalendarWeeksOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): ListCalendarWeeksResponseContent {
         val operation = client.operation(Routes.LIST_CALENDAR_WEEKS, listOf())
         operation.queryOptional("starts_at", options?.startsAt)
         operation.queryOptional("centered_at", options?.centeredAt)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

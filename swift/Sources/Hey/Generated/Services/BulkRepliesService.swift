@@ -7,9 +7,11 @@ public final class BulkRepliesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: BulkReplyRequestContent) async throws -> CreateBulkReplyResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: BulkReplyRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateBulkReplyResponseContent {
         var operation = try client.operation(Routes.createBulkReply, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -19,9 +21,11 @@ public final class BulkRepliesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - postingIds: The `posting_ids` query parameter
-    public func newBulkReply(postingIds: String) async throws -> NewBulkReplyResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func newBulkReply(postingIds: String, requestOptions: RequestOptions = RequestOptions()) async throws -> NewBulkReplyResponseContent {
         var operation = try client.operation(Routes.newBulkReply, [])
         operation.query("posting_ids", postingIds)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

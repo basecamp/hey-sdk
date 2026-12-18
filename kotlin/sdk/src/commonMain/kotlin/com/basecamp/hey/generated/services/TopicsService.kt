@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateTopicCommentRequestContent
 import com.basecamp.hey.generated.models.CreateTopicCommentResponseContent
@@ -73,11 +74,13 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * sending it. Blank content answers 422.
      * @param topicId The topic ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createComment(topicId: Long, body: CreateTopicCommentRequestContent): CreateTopicCommentResponseContent {
+    suspend fun createComment(topicId: Long, body: CreateTopicCommentRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateTopicCommentResponseContent {
         val operation = client.operation(Routes.CREATE_TOPIC_COMMENT, listOf(topicId))
         operation.resourceId(topicId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -86,10 +89,12 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * left Spam since (marked not spam, say) is left alone, and the call still succeeds, so a
      * client can delete exactly the threads the person saw in Spam and nothing that arrived later.
      * @param topicId The topic ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteSpam(topicId: Long): Unit {
+    suspend fun deleteSpam(topicId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_SPAM_TOPIC, listOf(topicId))
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -97,26 +102,32 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * Stop push notifications for a thread. Turning off a bell that is already off changes
      * nothing. Returns no content.
      * @param topicId The topic ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun disableNotificationBell(topicId: Long): Unit {
+    suspend fun disableNotificationBell(topicId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DISABLE_TOPIC_NOTIFICATION_BELL, listOf(topicId))
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Empty the spam box. Runs synchronously, so it can take a while on a large mailbox.
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun emptySpam(): Unit {
+    suspend fun emptySpam(requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.EMPTY_SPAM, listOf())
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Empty the trash. Runs synchronously, so it can take a while on a large mailbox.
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun emptyTrash(): Unit {
+    suspend fun emptyTrash(requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.EMPTY_TRASH, listOf())
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -124,20 +135,24 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * Get a push notification for each new message on a thread. Turning on a bell that is
      * already on changes nothing. Returns no content.
      * @param topicId The topic ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun enableNotificationBell(topicId: Long): Unit {
+    suspend fun enableNotificationBell(topicId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.ENABLE_TOPIC_NOTIFICATION_BELL, listOf(topicId))
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Get a topic
      * @param topicId The topic ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun get(topicId: Long): GetTopicResponseContent {
+    suspend fun get(topicId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetTopicResponseContent {
         val operation = client.operation(Routes.GET_TOPIC, listOf(topicId))
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -145,10 +160,12 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * Who a note on a topic would reach, as HEY's composer shows it before posting:
      * nothing is written. The same answer CreateTopicComment gives with the note.
      * @param topicId The topic ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getCommentAudience(topicId: Long): GetTopicCommentAudienceResponseContent {
+    suspend fun getCommentAudience(topicId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetTopicCommentAudienceResponseContent {
         val operation = client.operation(Routes.GET_TOPIC_COMMENT_AUDIENCE, listOf(topicId))
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -156,21 +173,25 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * Get entries for a topic
      * @param topicId The topic ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getEntries(topicId: Long, options: GetTopicEntriesOptions? = null): Page<GetTopicEntriesResponseContent> {
+    suspend fun getEntries(topicId: Long, options: GetTopicEntriesOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetTopicEntriesResponseContent> {
         val operation = client.operation(Routes.GET_TOPIC_ENTRIES, listOf(topicId))
         operation.resourceId(topicId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * Get all topics (everything view)
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getEverything(options: GetEverythingTopicsOptions? = null): Page<GetEverythingTopicsResponseContent> {
+    suspend fun getEverything(options: GetEverythingTopicsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetEverythingTopicsResponseContent> {
         val operation = client.operation(Routes.GET_EVERYTHING_TOPICS, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -180,10 +201,12 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * read it; anyone else is refused with a 403. Pages run newest first by the cursor in `next`,
      * passed back as `after`.
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getNettings(options: GetTopicNettingsOptions? = null): GetTopicNettingsResponseContent {
+    suspend fun getNettings(options: GetTopicNettingsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): GetTopicNettingsResponseContent {
         val operation = client.operation(Routes.GET_TOPIC_NETTINGS, listOf())
         operation.queryOptional("after", options?.after)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -191,40 +214,48 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * Whether the caller's bell is on for a thread. A thread the caller isn't on, such as one in
      * an account's catch-all net, is not found.
      * @param topicId The topic ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getNotificationBell(topicId: Long): GetTopicNotificationBellResponseContent {
+    suspend fun getNotificationBell(topicId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetTopicNotificationBellResponseContent {
         val operation = client.operation(Routes.GET_TOPIC_NOTIFICATION_BELL, listOf(topicId))
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Get sent topics
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getSent(options: GetSentTopicsOptions? = null): Page<GetSentTopicsResponseContent> {
+    suspend fun getSent(options: GetSentTopicsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetSentTopicsResponseContent> {
         val operation = client.operation(Routes.GET_SENT_TOPICS, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * Get spam topics
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getSpam(options: GetSpamTopicsOptions? = null): Page<GetSpamTopicsResponseContent> {
+    suspend fun getSpam(options: GetSpamTopicsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetSpamTopicsResponseContent> {
         val operation = client.operation(Routes.GET_SPAM_TOPICS, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * Get trash topics
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getTrash(options: GetTrashTopicsOptions? = null): Page<GetTrashTopicsResponseContent> {
+    suspend fun getTrash(options: GetTrashTopicsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetTrashTopicsResponseContent> {
         val operation = client.operation(Routes.GET_TRASH_TOPICS, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -241,10 +272,12 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * thread spam again (MarkEntrySpam) puts it back, and screening the sender out reverses the
      * approval.
      * @param topicId The topic ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun markHam(topicId: Long): Unit {
+    suspend fun markHam(topicId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.MARK_TOPIC_HAM, listOf(topicId))
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -254,11 +287,13 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * Answers 204 without moving anything when the acting user has no posting for the topic.
      * @param topicId The topic ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun moveTopic(topicId: Long, body: MoveTopicRequestContent): Unit {
+    suspend fun moveTopic(topicId: Long, body: MoveTopicRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.MOVE_TOPIC, listOf(topicId))
         operation.resourceId(topicId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -271,11 +306,13 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * is an error carrying its status.
      * @param topicId The topic ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun rename(topicId: Long, body: RenameTopicRequestContent): Unit {
+    suspend fun rename(topicId: Long, body: RenameTopicRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.RENAME_TOPIC, listOf(topicId))
         operation.resourceId(topicId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -289,10 +326,12 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * Undo Send holds: a held message DeleteMessage trashed comes back a draft with its send still
      * pending, and HEY sends it when the hold ends. Restore such a message with RestoreEntry first.
      * @param topicId The topic ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun restore(topicId: Long): Unit {
+    suspend fun restore(topicId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.RESTORE_TOPIC, listOf(topicId))
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -306,11 +345,13 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      * Swift conveniences as a usage error asking for confirm_destroy.
      * @param topicId The topic ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun trash(topicId: Long, options: TrashTopicOptions? = null): Unit {
+    suspend fun trash(topicId: Long, options: TrashTopicOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.TRASH_TOPIC, listOf(topicId))
         operation.resourceId(topicId)
         operation.queryOptional("confirm_destroy", options?.confirmDestroy)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -335,10 +376,12 @@ open class TopicsService(client: HeyClient) : BaseService(client) {
      *
      * Never sent again after a failure: a second undo calls back the next delayed entry.
      * @param topicId The topic ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun undoSend(topicId: Long): Unit {
+    suspend fun undoSend(topicId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UNDO_TOPIC_SEND, listOf(topicId))
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

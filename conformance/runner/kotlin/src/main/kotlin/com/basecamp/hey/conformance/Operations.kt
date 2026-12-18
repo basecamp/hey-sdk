@@ -216,6 +216,8 @@ private class ConformanceCredentials(private val refreshable: Boolean, private v
 }
 
 private suspend fun execute(client: HeyClient, case: TestCase): Outcome = when {
+    case.requestOptions != CaseRequestOptions() && case.operation !in REQUEST_OPTION_OPERATIONS ->
+        throw HeyException.Usage("requestOptions are not passed on for ${case.operation}; add its arm to REQUEST_OPTION_OPERATIONS")
     case.isHeyLayer -> executeHeyOperation(client, case)
     case.configOverrides.accountId != null -> executeAccountScopedOperation(client, case)
     else -> executeOperation(client, case)
@@ -240,7 +242,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "GetIdentity" -> asJson(client.identity.get())
         "GetNavigation" -> asJson(client.identity.getNavigation())
 
-        "ListBoxes" -> page(client, client.boxes.list(), follow)
+        "ListBoxes" -> page(client, client.boxes.list(requestOptions = case.requestOptions.options), follow)
         "GetBox" -> page(client, client.boxes.get(path.int64("boxId")), follow)
         "GetBoxPostingChanges" -> page(
             client,
@@ -906,7 +908,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
             Outcome.Unit
         }
         "UndoSend" -> asJson(mapOf("entry_id" to client.topics.undoTopicSend(path.int64("topicId"))))
-        "ListBoxes" -> page(client, client.boxes.list(), case.followsNextPage)
+        "ListBoxes" -> page(client, client.boxes.list(requestOptions = case.requestOptions.options), case.followsNextPage)
         "GetWorkflowStage" -> asJson(client.workflows.stage(path.int64("workflowId"), path.int64("stageId")))
         "UpdateCalendarEvent" -> {
             client.calendarEvents.update(path.int64("eventId"), calendarEventUpdate(body))
@@ -980,7 +982,7 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
 private suspend fun executeAccountScopedOperation(client: HeyClient, case: TestCase): Outcome =
     when (case.operation) {
         "DeleteMessage" -> executeOperation(client, case)
-        "ListBoxes" -> page(client, client.boxes.list(), case.followsNextPage)
+        "ListBoxes" -> page(client, client.boxes.list(requestOptions = case.requestOptions.options), case.followsNextPage)
         else -> unknown(case.operation)
     }
 

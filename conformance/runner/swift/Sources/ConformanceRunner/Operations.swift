@@ -79,6 +79,9 @@ private final class ConformanceCredentials: TokenProvider, @unchecked Sendable {
 }
 
 private func execute(_ client: HeyClient, _ testCase: TestCase) async throws -> Outcome {
+    if testCase.requestOptions != RequestOptions(), !TestCase.requestOptionOperations.contains(testCase.operation) {
+        throw HeyError.usage(message: "requestOptions are not passed on for \(testCase.operation); add its arm to requestOptionOperations")
+    }
     if testCase.isHeyLayer { return try await executeHeyOperation(client, testCase) }
     if testCase.configOverrides.accountId != nil { return try await executeAccountScopedOperation(client, testCase) }
     return try await executeOperation(client, testCase)
@@ -118,7 +121,7 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "GetIdentity": return try asJSON(try await client.identity.get())
     case "GetNavigation": return try asJSON(try await client.identity.getNavigation())
 
-    case "ListBoxes": return try await page(client, try await client.boxes.list(), follow)
+    case "ListBoxes": return try await page(client, try await client.boxes.list(requestOptions: testCase.requestOptions), follow)
     case "GetBox": return try await page(client, try await client.boxes.get(boxId: path.int("boxId")), follow)
     case "GetBoxPostingChanges":
         return try await page(
@@ -761,7 +764,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
         return .unit
     case "UndoSend":
         return try asJSON(["entry_id": try await client.topics.undoTopicSend(topicId: path.int("topicId"))])
-    case "ListBoxes": return try await page(client, try await client.boxes.list(), testCase.followsNextPage)
+    case "ListBoxes": return try await page(client, try await client.boxes.list(requestOptions: testCase.requestOptions), testCase.followsNextPage)
     case "GetWorkflowStage":
         return try asJSON(try await client.workflows.stage(workflowId: path.int("workflowId"), stageId: path.int("stageId")))
     case "UpdateCalendarEvent":
@@ -825,7 +828,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
 private func executeAccountScopedOperation(_ client: HeyClient, _ testCase: TestCase) async throws -> Outcome {
     switch testCase.operation {
     case "DeleteMessage": return try await executeOperation(client, testCase)
-    case "ListBoxes": return try await page(client, try await client.boxes.list(), testCase.followsNextPage)
+    case "ListBoxes": return try await page(client, try await client.boxes.list(requestOptions: testCase.requestOptions), testCase.followsNextPage)
     default: throw unknown(testCase.operation)
     }
 }

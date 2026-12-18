@@ -8,9 +8,11 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - workflowId: The workflow ID
     ///   - stageId: The stage ID
-    public func clearStage(workflowId: Int, stageId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func clearStage(workflowId: Int, stageId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.clearWorkflowStage, [workflowId, stageId])
         operation.resourceId(workflowId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -21,9 +23,11 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: CreateWorkflowRequestContent) async throws -> CreateWorkflowResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: CreateWorkflowRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateWorkflowResponseContent {
         var operation = try client.operation(Routes.createWorkflow, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -32,10 +36,12 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - workflowId: The workflow ID
     ///   - body: Request body
-    public func createStage(workflowId: Int, body: CreateWorkflowStageRequestContent) async throws -> CreateWorkflowStageResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createStage(workflowId: Int, body: CreateWorkflowStageRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateWorkflowStageResponseContent {
         var operation = try client.operation(Routes.createWorkflowStage, [workflowId])
         operation.resourceId(workflowId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -46,10 +52,12 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     ///   - topicId: The topic ID
     ///   - workflowId: The workflow ID
     ///   - body: Request body
-    public func createStaging(topicId: Int, workflowId: Int, body: CreateWorkflowStagingRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createStaging(topicId: Int, workflowId: Int, body: CreateWorkflowStagingRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.createWorkflowStaging, [topicId, workflowId])
         operation.resourceId(topicId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -57,9 +65,11 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - workflowId: The workflow ID
-    public func delete(workflowId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(workflowId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteWorkflow, [workflowId])
         operation.resourceId(workflowId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -68,9 +78,11 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - workflowId: The workflow ID
     ///   - stageId: The stage ID
-    public func deleteStage(workflowId: Int, stageId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteStage(workflowId: Int, stageId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteWorkflowStage, [workflowId, stageId])
         operation.resourceId(stageId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -79,9 +91,11 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - topicId: The topic ID
     ///   - workflowId: The workflow ID
-    public func deleteStaging(topicId: Int, workflowId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteStaging(topicId: Int, workflowId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteWorkflowStaging, [topicId, workflowId])
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -89,9 +103,11 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - workflowId: The workflow ID
-    public func get(workflowId: Int) async throws -> GetWorkflowResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func get(workflowId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetWorkflowResponseContent {
         var operation = try client.operation(Routes.getWorkflow, [workflowId])
         operation.resourceId(workflowId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -100,15 +116,21 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - workflowId: The workflow ID
     ///   - stageId: The stage ID
-    public func getStage(workflowId: Int, stageId: Int) async throws -> GetWorkflowStageResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getStage(workflowId: Int, stageId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetWorkflowStageResponseContent {
         var operation = try client.operation(Routes.getWorkflowStage, [workflowId, stageId])
         operation.resourceId(stageId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
     /// The workflows on every account you can reach, alphabetically. Each carries its account_id.
-    public func list() async throws -> ListWorkflowsResponseContent {
-        let operation = try client.operation(Routes.listWorkflows, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func list(requestOptions: RequestOptions = RequestOptions()) async throws -> ListWorkflowsResponseContent {
+        var operation = try client.operation(Routes.listWorkflows, [])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -116,9 +138,11 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
-    public func listTopic(topicId: Int) async throws -> ListTopicWorkflowsResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listTopic(topicId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> ListTopicWorkflowsResponseContent {
         var operation = try client.operation(Routes.listTopicWorkflows, [topicId])
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -127,10 +151,12 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - workflowId: The workflow ID
     ///   - body: Request body
-    public func moveStage(workflowId: Int, body: MoveWorkflowStageRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func moveStage(workflowId: Int, body: MoveWorkflowStageRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.moveWorkflowStage, [workflowId])
         operation.resourceId(workflowId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -140,10 +166,12 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     ///   - topicId: The topic ID
     ///   - workflowId: The workflow ID
     ///   - body: Request body
-    public func moveStaging(topicId: Int, workflowId: Int, body: MoveWorkflowStagingRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func moveStaging(topicId: Int, workflowId: Int, body: MoveWorkflowStagingRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.moveWorkflowStaging, [topicId, workflowId])
         operation.resourceId(topicId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -154,10 +182,12 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     ///   - workflowId: The workflow ID
     ///   - stageId: The stage ID
     ///   - body: Request body
-    public func repositionStaging(workflowId: Int, stageId: Int, body: RepositionWorkflowStagingRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func repositionStaging(workflowId: Int, stageId: Int, body: RepositionWorkflowStagingRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.repositionWorkflowStaging, [workflowId, stageId])
         operation.resourceId(workflowId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -166,10 +196,12 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - workflowId: The workflow ID
     ///   - body: Request body
-    public func update(workflowId: Int, body: UpdateWorkflowRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func update(workflowId: Int, body: UpdateWorkflowRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateWorkflow, [workflowId])
         operation.resourceId(workflowId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -179,10 +211,12 @@ public final class WorkflowsService: BaseService, @unchecked Sendable {
     ///   - workflowId: The workflow ID
     ///   - stageId: The stage ID
     ///   - body: Request body
-    public func updateStage(workflowId: Int, stageId: Int, body: UpdateWorkflowStageRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateStage(workflowId: Int, stageId: Int, body: UpdateWorkflowStageRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateWorkflowStage, [workflowId, stageId])
         operation.resourceId(stageId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

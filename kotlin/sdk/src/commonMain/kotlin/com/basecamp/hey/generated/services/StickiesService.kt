@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateStickyResponseContent
 import com.basecamp.hey.generated.models.ListStickiesResponseContent
@@ -26,40 +27,48 @@ open class StickiesService(client: HeyClient) : BaseService(client) {
     /**
      * Write a new sticky
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: StickyRequestContent): CreateStickyResponseContent {
+    suspend fun create(body: StickyRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateStickyResponseContent {
         val operation = client.operation(Routes.CREATE_STICKY, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Throw a sticky away
      * @param stickyId The sticky ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(stickyId: Long): Unit {
+    suspend fun delete(stickyId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_STICKY, listOf(stickyId))
         operation.resourceId(stickyId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * List stickies, newest position first
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun list(options: ListStickiesOptions? = null): ListStickiesResponseContent {
+    suspend fun list(options: ListStickiesOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): ListStickiesResponseContent {
         val operation = client.operation(Routes.LIST_STICKIES, listOf())
         operation.queryOptional("limit", options?.limit)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Reposition a sticky on the board
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun moveSticky(body: MoveStickyRequestContent): Unit {
+    suspend fun moveSticky(body: MoveStickyRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.MOVE_STICKY, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -67,11 +76,13 @@ open class StickiesService(client: HeyClient) : BaseService(client) {
      * Edit a sticky
      * @param stickyId The sticky ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun update(stickyId: Long, body: StickyRequestContent): UpdateStickyResponseContent {
+    suspend fun update(stickyId: Long, body: StickyRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateStickyResponseContent {
         val operation = client.operation(Routes.UPDATE_STICKY, listOf(stickyId))
         operation.resourceId(stickyId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

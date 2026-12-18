@@ -23,6 +23,7 @@ impl Client {
             shared: self.shared.clone(),
             account_id: None,
             scope: Arc::default(),
+            options: self.options,
         };
         let sender_changes = self.shared.default_sender_changes.load(Ordering::SeqCst);
         let identity = root.identity().get().await?;
@@ -47,6 +48,7 @@ impl Client {
             shared: self.shared.clone(),
             account_id: Some(account_id),
             scope: Arc::new(scope),
+            options: self.options,
         })
     }
 

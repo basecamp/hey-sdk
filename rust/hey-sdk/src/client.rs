@@ -25,6 +25,7 @@ use crate::observability::{
 };
 use crate::operation::Operation;
 use crate::pagination::Page;
+use crate::request_options::RequestOptions;
 use crate::route::Route;
 use crate::security::{is_same_origin, require_secure_endpoint_or};
 use crate::services::boxes::BoxKinds;
@@ -92,6 +93,8 @@ pub struct Client {
     pub(crate) shared: Arc<Shared>,
     pub(crate) account_id: Option<i64>,
     pub(crate) scope: Arc<ScopeState>,
+    /// How every call made through this client is sent ([`Client::with_request_options`]).
+    pub(crate) options: RequestOptions,
 }
 
 pub(crate) struct Shared {
@@ -540,6 +543,7 @@ impl ClientBuilder {
             shared: Arc::new(shared),
             account_id: None,
             scope: Arc::default(),
+            options: RequestOptions::default(),
         })
     }
 }
@@ -576,6 +580,32 @@ impl Client {
         } else {
             None
         }
+    }
+
+    /// A client like this one — the same identity, account, connection pool, credentials and
+    /// cache — that sends every call made through it under `options`, added to any this one
+    /// carries: an option already set stays set. This client is left as it was, and so are
+    /// pages read on from an answer: they go out under the options of the client that reads
+    /// them.
+    ///
+    /// ```no_run
+    /// # async fn run(client: hey_sdk::Client) -> Result<(), hey_sdk::Error> {
+    /// let once = client.with_request_options(hey_sdk::RequestOptions::new().no_retry());
+    /// # let _ = once;
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn with_request_options(&self, options: RequestOptions) -> Client {
+        Client {
+            options: self.options.and(options),
+            ..self.clone()
+        }
+    }
+
+    /// The options every call made through this client is sent under.
+    pub fn request_options(&self) -> RequestOptions {
+        self.options
     }
 
     /// The linked account this client presents, or `None` for All Accounts.
@@ -970,7 +1000,8 @@ impl Client {
     /// the wait up and [`ClientBuilder::max_delay`] holds it down. A route the model gives
     /// no policy is sent once. A path the caller wrote has no policy to bring, so it runs
     /// on the client's settings alone. Whatever the policy, an operation that is not
-    /// idempotent is sent once.
+    /// idempotent is sent once, and so is every operation of a client made with
+    /// [`RequestOptions::no_retry`].
     fn budget(&self, operation: &Operation) -> Budget {
         let shared = &self.shared;
         let ceiling = shared.max_retries.saturating_add(1);
@@ -989,7 +1020,11 @@ impl Client {
             ),
         };
         Budget {
-            attempts: if operation.idempotent { attempts } else { 1 },
+            attempts: if operation.idempotent && !self.options.no_retry {
+                attempts
+            } else {
+                1
+            },
             retry_on,
             delay: delay.min(shared.max_delay),
         }
@@ -1435,6 +1470,7 @@ impl Client {
     /// would be nothing to tell one caller's copy from another's.
     fn cacheable(&self, operation: &Operation) -> Option<&Arc<dyn ResponseCache>> {
         if !operation.no_cache
+            && !self.options.no_cache
             && operation.method == Method::GET
             && operation.accept == "application/json"
         {
@@ -2793,6 +2829,102 @@ mod tests {
             parse_base_url(&config.with_plain_http_allowed(true))
                 .unwrap()
                 .as_str()
+        );
+    }
+
+    fn retrying_client_over(http: Arc<Canned>, provider: impl TokenProvider + 'static) -> Client {
+        Client::builder(Config::default().with_base_url("https://hey.test"))
+            .token_provider(provider)
+            .http_client(http)
+            .max_retries(3)
+            .max_delay(Duration::ZERO)
+            .build()
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn no_retry_sends_once_what_the_client_would_resend() {
+        let http = Canned::new(|_| answer(503, ""));
+        let client = retrying_client_over(http.clone(), StaticTokenProvider::new("secret"));
+        let once = client.with_request_options(RequestOptions::new().no_retry());
+
+        let error = once
+            .execute(once.request(Method::GET, "/boxes"))
+            .await
+            .unwrap_err();
+        assert_eq!(error.http_status(), Some(503));
+        assert_eq!(http.sent().len(), 1, "no_retry: sent once");
+        assert!(once.request_options().skips_retry());
+
+        client
+            .execute(client.request(Method::GET, "/boxes"))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            http.sent().len(),
+            5,
+            "the client it came from still resends: four more sends"
+        );
+    }
+
+    #[test]
+    fn scoping_again_adds_to_the_options_already_set() {
+        let http = Canned::new(|_| answer(200, "[]"));
+        let client = client_over(http)
+            .with_request_options(RequestOptions::new().no_cache())
+            .with_request_options(RequestOptions::new().no_retry());
+        assert!(client.request_options().skips_cache());
+        assert!(client.request_options().skips_retry());
+    }
+
+    #[tokio::test]
+    async fn no_retry_still_resends_a_401_a_refresh_answered() {
+        let http = Canned::new(|request| {
+            if request.headers()["authorization"] == "Bearer fresh" {
+                answer(200, "[]")
+            } else {
+                answer(401, "")
+            }
+        });
+        let provider = Renewing::new();
+        let client = retrying_client_over(http.clone(), provider.clone())
+            .with_request_options(RequestOptions::new().no_retry());
+
+        client
+            .execute(client.request(Method::GET, "/boxes"))
+            .await
+            .unwrap();
+        assert_eq!(provider.refreshes(), 1);
+        assert_eq!(http.sent().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn no_cache_neither_consults_nor_fills_the_cache() {
+        let http = Canned::new(|request| {
+            if request.headers().contains_key("if-none-match") {
+                not_modified("\"v1\"")
+            } else {
+                tagged("[]", "\"v1\"")
+            }
+        });
+        let client = caching_client_over(http.clone());
+        let uncached = client.with_request_options(RequestOptions::new().no_cache());
+
+        for reader in [&uncached, &client, &uncached, &client] {
+            reader
+                .execute(reader.request(Method::GET, "/boxes"))
+                .await
+                .unwrap();
+        }
+        let validators: Vec<bool> = http
+            .sent()
+            .iter()
+            .map(|(_, _, headers, _)| headers.contains_key("if-none-match"))
+            .collect();
+        assert_eq!(
+            validators,
+            [false, false, false, true],
+            "the uncached reads store nothing and send no validator; the default ones still revalidate"
         );
     }
 }

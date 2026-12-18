@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateTokenRequestContent
 import com.basecamp.hey.generated.models.OAuthToken
@@ -25,10 +26,12 @@ class OAuthService(client: HeyClient) : BaseService(client) {
      * one sent is spent. Keep whichever comes back: presenting a spent one again, past a short
      * grace, revokes the authorization it came from. Not sent again after a failure: a code is redeemed once.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createToken(body: CreateTokenRequestContent): OAuthToken {
+    suspend fun createToken(body: CreateTokenRequestContent, requestOptions: RequestOptions = RequestOptions.Default): OAuthToken {
         val operation = client.operation(Routes.CREATE_TOKEN, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -41,10 +44,12 @@ class OAuthService(client: HeyClient) : BaseService(client) {
      * The token goes in the body, never the query, where logs would keep it, so this DELETE has
      * a payload: HEY reads its params from either, and every SDK's client sends one.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun revokeToken(body: RevokeTokenRequestContent): Unit {
+    suspend fun revokeToken(body: RevokeTokenRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.REVOKE_TOKEN, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

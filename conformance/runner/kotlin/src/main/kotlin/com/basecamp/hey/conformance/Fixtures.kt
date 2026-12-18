@@ -28,6 +28,8 @@ data class TestCase(
     val configOverrides: ConfigOverrides = ConfigOverrides(),
     /** Invokes the operation this many times against one client. Zero means once. */
     val repeatOperation: Int = 0,
+    /** The per-call options the operation is made with. Only the operations [REQUEST_OPTION_OPERATIONS] names pass them on. */
+    val requestOptions: CaseRequestOptions = CaseRequestOptions(),
 ) {
     val isHeyLayer: Boolean get() = configOverrides.clientLayer == "hey"
 
@@ -108,3 +110,16 @@ fun JsonObject.int32ListOrNull(key: String): List<Int>? = this[key]?.jsonArray?.
 fun JsonObject.stringList(key: String): List<String> = (this[key]?.let { it as? kotlinx.serialization.json.JsonArray })?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
 
 fun JsonObject.stringListOrNull(key: String): List<String>? = this[key]?.jsonArray?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+
+/** A case's `requestOptions`, each one an option the operation is made with when true. */
+@Serializable
+data class CaseRequestOptions(val noCache: Boolean = false, val noRetry: Boolean = false) {
+    val options: com.basecamp.hey.RequestOptions get() = com.basecamp.hey.RequestOptions(noCache = noCache, noRetry = noRetry)
+}
+
+/**
+ * The operations whose dispatch arms pass a case's request options on. The options are a trailing
+ * parameter of every generated method, so each arm passes them itself; a case that sets them on any
+ * other operation fails rather than run without them.
+ */
+val REQUEST_OPTION_OPERATIONS = setOf("ListBoxes")

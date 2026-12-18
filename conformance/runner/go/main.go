@@ -44,6 +44,9 @@ type TestCase struct {
 	// behavior that only shows across calls — a cached read revalidating, say. Zero
 	// means once.
 	RepeatOperation int `json:"repeatOperation"`
+	// RequestOptions are the per-call options every run of the operation is made with,
+	// carried on its context as hey.WithRequestOptions carries them.
+	RequestOptions hey.RequestOptions `json:"requestOptions"`
 }
 
 // MockResponse defines a single mock HTTP response.
@@ -239,6 +242,11 @@ func runTest(tc TestCase) TestResult {
 	credentials := newConformanceCredentials(tc)
 	client, err := generated.NewClient(server.URL,
 		generated.WithAuthRefresher(credentials.refresh),
+		// As hey.Client wires it: a call made with NoRetry is sent once.
+		generated.WithSendOnce(func(ctx context.Context) bool {
+			opts, _ := hey.RequestOptionsFromContext(ctx)
+			return opts.NoRetry
+		}),
 		generated.WithRequestEditorFn(func(ctx context.Context, req *http.Request) error {
 			token, _ := credentials.AccessToken(ctx)
 			req.Header.Set("Authorization", "Bearer "+token)
@@ -256,7 +264,7 @@ func runTest(tc TestCase) TestResult {
 
 	// Execute the operation. Cases for SDK-layer behavior exercise the hand-written client;
 	// the remaining cases exercise generated Smithy operations.
-	ctx := context.Background()
+	ctx := hey.WithRequestOptions(context.Background(), tc.RequestOptions)
 	var sdkResp *http.Response
 	var sdkErr error
 	var heyResult interface{}

@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateSnippetRequestContent
 import com.basecamp.hey.generated.models.CreateSnippetResponseContent
@@ -23,28 +24,34 @@ open class SnippetsService(client: HeyClient) : BaseService(client) {
      * HEY's account guards answer a write for an account that needs attention with a 303 to an
      * account page; this follows no redirect, so the 3xx is an error carrying its status.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: CreateSnippetRequestContent): CreateSnippetResponseContent {
+    suspend fun create(body: CreateSnippetRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateSnippetResponseContent {
         val operation = client.operation(Routes.CREATE_SNIPPET, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Delete a snippet. Returns no content.
      * @param snippetId The snippet ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(snippetId: Long): Unit {
+    suspend fun delete(snippetId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_SNIPPET, listOf(snippetId))
         operation.resourceId(snippetId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * List snippets, alphabetically
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun list(): ListSnippetsResponseContent {
+    suspend fun list(requestOptions: RequestOptions = RequestOptions.Default): ListSnippetsResponseContent {
         val operation = client.operation(Routes.LIST_SNIPPETS, listOf())
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -52,11 +59,13 @@ open class SnippetsService(client: HeyClient) : BaseService(client) {
      * Rename a snippet or change its content. Fields left out are left alone. Returns no content.
      * @param snippetId The snippet ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun update(snippetId: Long, body: UpdateSnippetRequestContent): Unit {
+    suspend fun update(snippetId: Long, body: UpdateSnippetRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_SNIPPET, listOf(snippetId))
         operation.resourceId(snippetId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

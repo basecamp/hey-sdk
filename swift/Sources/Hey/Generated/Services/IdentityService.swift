@@ -46,9 +46,11 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func createSudoSession(body: CreateSudoSessionRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createSudoSession(body: CreateSudoSessionRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.createSudoSession, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -56,9 +58,11 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - inboundRedeliveryId: The inbound redelivery ID
-    public func deleteInboundRedelivery(inboundRedeliveryId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteInboundRedelivery(inboundRedeliveryId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteInboundRedelivery, [inboundRedeliveryId])
         operation.resourceId(inboundRedeliveryId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -67,9 +71,11 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - recyclableSgid: The recyclable sgid
-    public func deleteRecycler(accountId: Int, recyclableSgid: String) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteRecycler(accountId: Int, recyclableSgid: String, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteRecycler, [accountId, recyclableSgid])
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -77,8 +83,10 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - notifiableSgid: The notifiable sgid
-    public func disableNotificationBell(notifiableSgid: String) async throws {
-        let operation = try client.operation(Routes.disableNotificationBell, [notifiableSgid])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func disableNotificationBell(notifiableSgid: String, requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.disableNotificationBell, [notifiableSgid])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -86,14 +94,20 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - notifiableSgid: The notifiable sgid
-    public func enableNotificationBell(notifiableSgid: String) async throws {
-        let operation = try client.operation(Routes.enableNotificationBell, [notifiableSgid])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func enableNotificationBell(notifiableSgid: String, requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.enableNotificationBell, [notifiableSgid])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
     /// Get the current identity (authenticated user profile)
-    public func get() async throws -> GetIdentityResponseContent {
-        let operation = try client.operation(Routes.getIdentity, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func get(requestOptions: RequestOptions = RequestOptions()) async throws -> GetIdentityResponseContent {
+        var operation = try client.operation(Routes.getIdentity, [])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -101,15 +115,21 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - userId: The user ID
-    public func getAutoResponder(userId: Int) async throws -> GetAutoResponderResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getAutoResponder(userId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetAutoResponderResponseContent {
         var operation = try client.operation(Routes.getAutoResponder, [userId])
         operation.resourceId(userId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
     /// Get navigation items
-    public func getNavigation() async throws -> GetNavigationResponseContent {
-        let operation = try client.operation(Routes.getNavigation, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getNavigation(requestOptions: RequestOptions = RequestOptions()) async throws -> GetNavigationResponseContent {
+        var operation = try client.operation(Routes.getNavigation, [])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -121,22 +141,32 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - userId: The user ID
-    public func getStorefrontLocation(userId: Int) async throws -> GetStorefrontLocationResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getStorefrontLocation(userId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetStorefrontLocationResponseContent {
         var operation = try client.operation(Routes.getStorefrontLocation, [userId])
         operation.resourceId(userId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
     /// Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
     /// serves membership as `spam_spotter`.
-    public func joinSpamCorps() async throws {
-        let operation = try client.operation(Routes.joinSpamCorps, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func joinSpamCorps(requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.joinSpamCorps, [])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
     /// Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
-    public func leaveSpamCorps() async throws {
-        let operation = try client.operation(Routes.leaveSpamCorps, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func leaveSpamCorps(requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.leaveSpamCorps, [])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -144,9 +174,11 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func listAutoResponders(options: ListAutoRespondersOptions? = nil) async throws -> Page<ListAutoRespondersResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listAutoResponders(options: ListAutoRespondersOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListAutoRespondersResponseContent> {
         var operation = try client.operation(Routes.listAutoResponders, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -154,9 +186,11 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func listInboundRedeliveries(options: ListInboundRedeliveriesOptions? = nil) async throws -> Page<ListInboundRedeliveriesResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listInboundRedeliveries(options: ListInboundRedeliveriesOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListInboundRedeliveriesResponseContent> {
         var operation = try client.operation(Routes.listInboundRedeliveries, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -165,9 +199,11 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func listNotificationBells(options: ListNotificationBellsOptions? = nil) async throws -> Page<ListNotificationBellsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listNotificationBells(options: ListNotificationBellsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListNotificationBellsResponseContent> {
         var operation = try client.operation(Routes.listNotificationBells, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -177,10 +213,12 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - options: Optional query parameters
-    public func listRecyclables(accountId: Int, options: ListRecyclablesOptions? = nil) async throws -> Page<ListRecyclablesResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listRecyclables(accountId: Int, options: ListRecyclablesOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListRecyclablesResponseContent> {
         var operation = try client.operation(Routes.listRecyclables, [accountId])
         operation.resourceId(accountId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -188,8 +226,10 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - notifiableSgid: The notifiable sgid
-    public func toggleNotificationBell(notifiableSgid: String) async throws {
-        let operation = try client.operation(Routes.toggleNotificationBell, [notifiableSgid])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func toggleNotificationBell(notifiableSgid: String, requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.toggleNotificationBell, [notifiableSgid])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -200,10 +240,12 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - userId: The user ID
     ///   - body: Request body
-    public func updateAutoResponder(userId: Int, body: UpdateAutoResponderRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateAutoResponder(userId: Int, body: UpdateAutoResponderRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateAutoResponder, [userId])
         operation.resourceId(userId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -213,9 +255,11 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func updateAutoTimeZone(body: UpdateAutoTimeZoneRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateAutoTimeZone(body: UpdateAutoTimeZoneRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateAutoTimeZone, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -226,9 +270,11 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func updateDefaultSender(body: UpdateDefaultSenderRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateDefaultSender(body: UpdateDefaultSenderRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateDefaultSender, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -238,9 +284,11 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func updateFirstWeekDay(body: UpdateFirstWeekDayRequestContent) async throws -> UpdateFirstWeekDayResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateFirstWeekDay(body: UpdateFirstWeekDayRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateFirstWeekDayResponseContent {
         var operation = try client.operation(Routes.updateFirstWeekDay, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -250,10 +298,12 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///   - accountId: The account ID
     ///   - recyclableSgid: The recyclable sgid
     ///   - body: Request body
-    public func updateRecycler(accountId: Int, recyclableSgid: String, body: UpdateRecyclerRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateRecycler(accountId: Int, recyclableSgid: String, body: UpdateRecyclerRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateRecycler, [accountId, recyclableSgid])
         operation.resourceId(accountId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -263,9 +313,11 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func updateTimeFormat(body: UpdateTimeFormatRequestContent) async throws -> UpdateTimeFormatResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateTimeFormat(body: UpdateTimeFormatRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateTimeFormatResponseContent {
         var operation = try client.operation(Routes.updateTimeFormat, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -275,9 +327,11 @@ public final class IdentityService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func updateUndoSend(body: UpdateUndoSendRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateUndoSend(body: UpdateUndoSendRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateUndoSend, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

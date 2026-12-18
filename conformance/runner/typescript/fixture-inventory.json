@@ -1439,6 +1439,20 @@
       "operation": "CreateReplyDraft"
     }
   ],
+  "request-options.json": [
+    {
+      "name": "noRetry sends a read once on a status its policy would resend",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "noRetry still resends a 401 a credential refresh answered",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "noCache reads past a cache-enabled client's cache and stores nothing",
+      "operation": "ListBoxes"
+    }
+  ],
   "retry-policy.json": [
     {
       "name": "Generated operation uses its retry status list and attempt limit",

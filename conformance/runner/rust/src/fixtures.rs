@@ -27,6 +27,16 @@ pub struct TestCase {
     /// Invokes the operation this many times against one client, for behavior that only
     /// shows across calls — a cached read revalidating, say. Zero means once.
     pub repeat_operation: u32,
+    /// The per-call options every run of the operation is made with.
+    pub request_options: CaseRequestOptions,
+}
+
+/// A case's `requestOptions`, each one an option the operation is made with when true.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct CaseRequestOptions {
+    pub no_cache: bool,
+    pub no_retry: bool,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -97,9 +107,9 @@ impl TestCase {
     /// whatever the mock answers: an error case for such an operation mocks JSON and still
     /// goes there.
     pub fn asks_as_written(&self) -> bool {
-        ROUTES.iter().any(|route| {
-            route.id == self.operation && (route.html || route.download.is_some())
-        })
+        ROUTES
+            .iter()
+            .any(|route| route.id == self.operation && (route.html || route.download.is_some()))
     }
 
     /// Whether the case's operation is a hand-written form convenience, which posts to HEY's

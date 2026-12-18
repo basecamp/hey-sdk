@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CompleteHabitResponseContent
 import com.basecamp.hey.generated.models.CreateHabitResponseContent
@@ -22,50 +23,60 @@ open class HabitsService(client: HeyClient) : BaseService(client) {
      * Complete a habit for a day
      * @param day The day
      * @param habitId The habit ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun complete(day: String, habitId: Long): CompleteHabitResponseContent {
+    suspend fun complete(day: String, habitId: Long, requestOptions: RequestOptions = RequestOptions.Default): CompleteHabitResponseContent {
         val operation = client.operation(Routes.COMPLETE_HABIT, listOf(day, habitId))
         operation.resourceId(habitId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Start a new habit. Answers the created habit as a recording.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: HabitRequestContent): CreateHabitResponseContent {
+    suspend fun create(body: HabitRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateHabitResponseContent {
         val operation = client.operation(Routes.CREATE_HABIT, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Delete a habit. habitId is the recording's id.
      * @param habitId The habit ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(habitId: Long): Unit {
+    suspend fun delete(habitId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_HABIT, listOf(habitId))
         operation.resourceId(habitId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Resume a paused habit
      * @param habitId The habit ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun resume(habitId: Long): Unit {
+    suspend fun resume(habitId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.RESUME_HABIT, listOf(habitId))
         operation.resourceId(habitId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Pause a habit, so it stops appearing on the calendar
      * @param habitId The habit ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun stop(habitId: Long): Unit {
+    suspend fun stop(habitId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.STOP_HABIT, listOf(habitId))
         operation.resourceId(habitId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -73,10 +84,12 @@ open class HabitsService(client: HeyClient) : BaseService(client) {
      * Uncomplete a habit for a day
      * @param day The day
      * @param habitId The habit ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun uncomplete(day: String, habitId: Long): UncompleteHabitResponseContent {
+    suspend fun uncomplete(day: String, habitId: Long, requestOptions: RequestOptions = RequestOptions.Default): UncompleteHabitResponseContent {
         val operation = client.operation(Routes.UNCOMPLETE_HABIT, listOf(day, habitId))
         operation.resourceId(habitId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -84,11 +97,13 @@ open class HabitsService(client: HeyClient) : BaseService(client) {
      * Edit a habit. habitId is the recording's id.
      * @param habitId The habit ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun update(habitId: Long, body: HabitRequestContent): UpdateHabitResponseContent {
+    suspend fun update(habitId: Long, body: HabitRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateHabitResponseContent {
         val operation = client.operation(Routes.UPDATE_HABIT, listOf(habitId))
         operation.resourceId(habitId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

@@ -90,10 +90,12 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - boxId: The box ID
     ///   - body: Request body
-    public func createGroup(boxId: Int, body: CreateBoxGroupRequestContent) async throws -> CreateBoxGroupResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createGroup(boxId: Int, body: CreateBoxGroupRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateBoxGroupResponseContent {
         var operation = try client.operation(Routes.createBoxGroup, [boxId])
         operation.resourceId(boxId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -102,9 +104,11 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - boxId: The box ID
     ///   - groupId: The group ID
-    public func deleteGroup(boxId: Int, groupId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteGroup(boxId: Int, groupId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteBoxGroup, [boxId, groupId])
         operation.resourceId(groupId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -113,10 +117,12 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - boxId: The box ID
     ///   - options: Optional query parameters
-    public func get(boxId: Int, options: GetBoxOptions? = nil) async throws -> Page<GetBoxResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func get(boxId: Int, options: GetBoxOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetBoxResponseContent> {
         var operation = try client.operation(Routes.getBox, [boxId])
         operation.resourceId(boxId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -124,9 +130,11 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getAsidebox(options: GetAsideboxOptions? = nil) async throws -> GetAsideboxResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getAsidebox(options: GetAsideboxOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> GetAsideboxResponseContent {
         var operation = try client.operation(Routes.getAsidebox, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -134,9 +142,11 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getBubblebox(options: GetBubbleboxOptions? = nil) async throws -> GetBubbleboxResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getBubblebox(options: GetBubbleboxOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> GetBubbleboxResponseContent {
         var operation = try client.operation(Routes.getBubblebox, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -144,9 +154,11 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getFeedbox(options: GetFeedboxOptions? = nil) async throws -> GetFeedboxResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getFeedbox(options: GetFeedboxOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> GetFeedboxResponseContent {
         var operation = try client.operation(Routes.getFeedbox, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -156,9 +168,11 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - boxId: The box ID
-    public func getGlance(boxId: Int) async throws -> GetBoxGlanceResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getGlance(boxId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetBoxGlanceResponseContent {
         var operation = try client.operation(Routes.getBoxGlance, [boxId])
         operation.resourceId(boxId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -171,10 +185,12 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///   - boxId: The box ID
     ///   - groupId: The group ID
     ///   - options: Optional query parameters
-    public func getGroup(boxId: Int, groupId: Int, options: GetBoxGroupOptions? = nil) async throws -> Page<GetBoxGroupResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getGroup(boxId: Int, groupId: Int, options: GetBoxGroupOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetBoxGroupResponseContent> {
         var operation = try client.operation(Routes.getBoxGroup, [boxId, groupId])
         operation.resourceId(groupId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -182,9 +198,11 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getImbox(options: GetImboxOptions? = nil) async throws -> GetImboxResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getImbox(options: GetImboxOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> GetImboxResponseContent {
         var operation = try client.operation(Routes.getImbox, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -192,9 +210,11 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getImboxSeen(options: GetImboxSeenOptions? = nil) async throws -> GetImboxSeenResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getImboxSeen(options: GetImboxSeenOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> GetImboxSeenResponseContent {
         var operation = try client.operation(Routes.getImboxSeen, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -202,9 +222,11 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getLaterbox(options: GetLaterboxOptions? = nil) async throws -> GetLaterboxResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getLaterbox(options: GetLaterboxOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> GetLaterboxResponseContent {
         var operation = try client.operation(Routes.getLaterbox, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -212,15 +234,21 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getTrailbox(options: GetTrailboxOptions? = nil) async throws -> GetTrailboxResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getTrailbox(options: GetTrailboxOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> GetTrailboxResponseContent {
         var operation = try client.operation(Routes.getTrailbox, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
     /// List all boxes
-    public func list() async throws -> Page<ListBoxesResponseContent> {
-        let operation = try client.operation(Routes.listBoxes, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func list(requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListBoxesResponseContent> {
+        var operation = try client.operation(Routes.listBoxes, [])
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -228,9 +256,11 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - boxId: The box ID
-    public func listGroups(boxId: Int) async throws -> ListBoxGroupsResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listGroups(boxId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> ListBoxGroupsResponseContent {
         var operation = try client.operation(Routes.listBoxGroups, [boxId])
         operation.resourceId(boxId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -238,9 +268,11 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - boxId: The box ID
-    public func markSeen(boxId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func markSeen(boxId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.markBoxSeen, [boxId])
         operation.resourceId(boxId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -251,9 +283,11 @@ public final class BoxesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - boxId: The box ID
-    public func recordGlance(boxId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func recordGlance(boxId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.recordBoxGlance, [boxId])
         operation.resourceId(boxId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

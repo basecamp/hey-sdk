@@ -15,9 +15,11 @@ public final class StickiesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: StickyRequestContent) async throws -> CreateStickyResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: StickyRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateStickyResponseContent {
         var operation = try client.operation(Routes.createSticky, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -25,9 +27,11 @@ public final class StickiesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - stickyId: The sticky ID
-    public func delete(stickyId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(stickyId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteSticky, [stickyId])
         operation.resourceId(stickyId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -35,9 +39,11 @@ public final class StickiesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func list(options: ListStickiesOptions? = nil) async throws -> ListStickiesResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func list(options: ListStickiesOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> ListStickiesResponseContent {
         var operation = try client.operation(Routes.listStickies, [])
         operation.queryOptional("limit", options?.limit)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -45,9 +51,11 @@ public final class StickiesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func moveSticky(body: MoveStickyRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func moveSticky(body: MoveStickyRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.moveSticky, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -56,10 +64,12 @@ public final class StickiesService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - stickyId: The sticky ID
     ///   - body: Request body
-    public func update(stickyId: Int, body: StickyRequestContent) async throws -> UpdateStickyResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func update(stickyId: Int, body: StickyRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateStickyResponseContent {
         var operation = try client.operation(Routes.updateSticky, [stickyId])
         operation.resourceId(stickyId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

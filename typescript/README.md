@@ -119,6 +119,19 @@ null. Use a bigint-aware serializer for application persistence (`JSON.stringify
 cannot serialize bigint). Generated discriminator guards narrow flat Posting/Recording
 objects without making optional variant fields required.
 
+## Per-call request options
+
+Every operation takes its `RequestOptions` last, `signal` among them. Two more change how
+that one call is sent: `noCache` keeps a read away from the client's response cache (nothing
+looked up, no `If-None-Match`, nothing stored), and `noRetry` sends each request once where
+the client would resend it, though a 401 a credential refresh answered is still sent again,
+since HEY did not act on it. Both reach every request the call makes, `pages` included, and
+only ever take something away.
+
+```ts
+await hey.getAccountPaidStatus({ path: { accountId } }, { noCache: true });
+```
+
 ## Auth, errors and limits
 
 `token` can be a string or `{ getToken(), refresh?() }`; a client given neither is refused

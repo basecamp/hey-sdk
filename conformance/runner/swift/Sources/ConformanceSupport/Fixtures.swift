@@ -14,11 +14,15 @@ public struct TestCase: Sendable {
     public var configOverrides: ConfigOverrides
     /// Invokes the operation this many times against one client. Zero means once.
     public var repeatOperation: Int
+    /// The per-call options the operation is made with. Only the operations
+    /// `requestOptionOperations` names pass them on.
+    public var requestOptions: RequestOptions
 
     public init(
         name: String, operation: String, pathParams: FixtureJSON = .object([]), queryParams: FixtureJSON = .object([]),
         requestBody: FixtureJSON = .object([]), mockResponses: [MockResponse] = [], assertions: [Assertion] = [],
-        configOverrides: ConfigOverrides = ConfigOverrides(), repeatOperation: Int = 0
+        configOverrides: ConfigOverrides = ConfigOverrides(), repeatOperation: Int = 0,
+        requestOptions: RequestOptions = RequestOptions()
     ) {
         self.name = name
         self.operation = operation
@@ -29,7 +33,13 @@ public struct TestCase: Sendable {
         self.assertions = assertions
         self.configOverrides = configOverrides
         self.repeatOperation = repeatOperation
+        self.requestOptions = requestOptions
     }
+
+    /// The operations whose dispatch arms pass a case's request options on. The options are a
+    /// trailing parameter of every generated method, so each arm passes them itself; a case that
+    /// sets them on any other operation fails rather than run without them.
+    public static let requestOptionOperations: Set<String> = ["ListBoxes"]
 
     public var isHeyLayer: Bool { configOverrides.clientLayer == "hey" }
 
@@ -66,7 +76,14 @@ public struct TestCase: Sendable {
             mockResponses: try (fixture["mockResponses"]?.array ?? []).map(MockResponse.init(fixture:)),
             assertions: try (fixture["assertions"]?.array ?? []).map(Assertion.init(fixture:)),
             configOverrides: try fixture["configOverrides"].map(ConfigOverrides.init(fixture:)) ?? ConfigOverrides(),
-            repeatOperation: fixture["repeatOperation"]?.int ?? 0)
+            repeatOperation: fixture["repeatOperation"]?.int ?? 0,
+            requestOptions: try Self.requestOptions(fixture, name))
+    }
+
+    private static func requestOptions(_ fixture: FixtureJSON, _ name: String) throws -> RequestOptions {
+        guard let value = fixture["requestOptions"], value != .null else { return RequestOptions() }
+        guard value.object != nil else { throw FixtureError("case \"\(name)\": requestOptions is not an object") }
+        return RequestOptions(noCache: value["noCache"]?.bool ?? false, noRetry: value["noRetry"]?.bool ?? false)
     }
 
     private static func object(_ fixture: FixtureJSON, _ key: String, _ name: String) throws -> FixtureJSON {

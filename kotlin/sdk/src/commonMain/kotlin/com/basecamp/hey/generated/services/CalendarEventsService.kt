@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.ListEntryIcalEventsResponseContent
 import com.basecamp.hey.generated.models.ReplyToCalendarEventRequestContent
@@ -36,10 +37,12 @@ open class CalendarEventsService(client: HeyClient) : BaseService(client) {
     /**
      * Delete a calendar event, cancelling it for every attendee. Answers 204.
      * @param eventId The event ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(eventId: Long): Unit {
+    suspend fun delete(eventId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_CALENDAR_EVENT, listOf(eventId))
         operation.resourceId(eventId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -51,11 +54,13 @@ open class CalendarEventsService(client: HeyClient) : BaseService(client) {
      * @param eventId The event ID
      * @param occurrence The occurrence
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteOccurrence(eventId: Long, occurrence: String, options: DeleteCalendarEventOccurrenceOptions? = null): Unit {
+    suspend fun deleteOccurrence(eventId: Long, occurrence: String, options: DeleteCalendarEventOccurrenceOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_CALENDAR_EVENT_OCCURRENCE, listOf(eventId, occurrence))
         operation.resourceId(eventId)
         operation.queryOptional("apply_to_future", options?.applyToFuture)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -75,12 +80,14 @@ open class CalendarEventsService(client: HeyClient) : BaseService(client) {
      * message is not the person's.
      * @param entryId The entry ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listForEntry(entryId: Long, options: ListEntryIcalEventsOptions? = null): Page<ListEntryIcalEventsResponseContent> {
+    suspend fun listForEntry(entryId: Long, options: ListEntryIcalEventsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListEntryIcalEventsResponseContent> {
         val operation = client.operation(Routes.LIST_ENTRY_ICAL_EVENTS, listOf(entryId))
         operation.resourceId(entryId)
         operation.queryOptional("recently_selected_calendar_id", options?.recentlySelectedCalendarId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -106,11 +113,13 @@ open class CalendarEventsService(client: HeyClient) : BaseService(client) {
      * Open-world: it mails the organizer. Not resent after a failure, as no open-world write is.
      * @param eventId The event ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun reply(eventId: Long, body: ReplyToCalendarEventRequestContent): Unit {
+    suspend fun reply(eventId: Long, body: ReplyToCalendarEventRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.REPLY_TO_CALENDAR_EVENT, listOf(eventId))
         operation.resourceId(eventId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -140,11 +149,13 @@ open class CalendarEventsService(client: HeyClient) : BaseService(client) {
      * @param entryId The entry ID
      * @param icalEventId The ical event ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun replyToIcalEvent(entryId: Long, icalEventId: Long, body: ReplyToEntryIcalEventRequestContent): Unit {
+    suspend fun replyToIcalEvent(entryId: Long, icalEventId: Long, body: ReplyToEntryIcalEventRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.REPLY_TO_ENTRY_ICAL_EVENT, listOf(entryId, icalEventId))
         operation.resourceId(entryId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -166,11 +177,13 @@ open class CalendarEventsService(client: HeyClient) : BaseService(client) {
      * @param entryId The entry ID
      * @param icalEventId The ical event ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun syncIcalEvent(entryId: Long, icalEventId: Long, options: SyncEntryIcalEventOptions? = null): Unit {
+    suspend fun syncIcalEvent(entryId: Long, icalEventId: Long, options: SyncEntryIcalEventOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.SYNC_ENTRY_ICAL_EVENT, listOf(entryId, icalEventId))
         operation.resourceId(entryId)
         operation.queryOptional("calendar_id", options?.calendarId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

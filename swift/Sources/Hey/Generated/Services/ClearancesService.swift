@@ -26,9 +26,11 @@ public final class ClearancesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func bulkUpdate(body: BulkUpdateClearancesRequestContent) async throws -> BulkUpdateClearancesResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func bulkUpdate(body: BulkUpdateClearancesRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> BulkUpdateClearancesResponseContent {
         var operation = try client.operation(Routes.bulkUpdateClearances, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -36,10 +38,12 @@ public final class ClearancesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func get(options: GetClearancesOptions? = nil) async throws -> Page<GetClearancesResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func get(options: GetClearancesOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetClearancesResponseContent> {
         var operation = try client.operation(Routes.getClearances, [])
         operation.queryOptional("include_clearances", options?.includeClearances)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -47,15 +51,21 @@ public final class ClearancesService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getMy(options: GetMyClearancesOptions? = nil) async throws -> Page<GetMyClearancesResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getMy(options: GetMyClearancesOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetMyClearancesResponseContent> {
         var operation = try client.operation(Routes.getMyClearances, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
     /// Clear The Screener — every pending sender is punted and reexamined on their next email
-    public func punt() async throws {
-        let operation = try client.operation(Routes.puntClearances, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func punt(requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.puntClearances, [])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -67,10 +77,12 @@ public final class ClearancesService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - clearanceId: The clearance ID
     ///   - body: Request body
-    public func update(clearanceId: Int, body: UpdateClearanceRequestContent) async throws -> UpdateClearanceResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func update(clearanceId: Int, body: UpdateClearanceRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateClearanceResponseContent {
         var operation = try client.operation(Routes.updateClearance, [clearanceId])
         operation.resourceId(clearanceId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -79,10 +91,12 @@ public final class ClearancesService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - clearanceId: The clearance ID
     ///   - body: Request body
-    public func updateMy(clearanceId: Int, body: UpdateMyClearanceRequestContent) async throws -> UpdateMyClearanceResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateMy(clearanceId: Int, body: UpdateMyClearanceRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateMyClearanceResponseContent {
         var operation = try client.operation(Routes.updateMyClearance, [clearanceId])
         operation.resourceId(clearanceId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

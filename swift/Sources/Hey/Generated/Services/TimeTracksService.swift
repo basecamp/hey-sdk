@@ -19,9 +19,11 @@ public final class TimeTracksService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: TimeTrackRequestContent) async throws -> CreateTimeTrackResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: TimeTrackRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateTimeTrackResponseContent {
         var operation = try client.operation(Routes.createTimeTrack, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -29,15 +31,21 @@ public final class TimeTracksService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - timeTrackId: The time track ID
-    public func delete(timeTrackId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(timeTrackId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteTimeTrack, [timeTrackId])
         operation.resourceId(timeTrackId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
     /// Get the ongoing time track (404 = no active track; see ADR-004)
-    public func getOngoing() async throws -> GetOngoingTimeTrackResponseContent? {
-        let operation = try client.operation(Routes.getOngoingTimeTrack, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getOngoing(requestOptions: RequestOptions = RequestOptions()) async throws -> GetOngoingTimeTrackResponseContent? {
+        var operation = try client.operation(Routes.getOngoingTimeTrack, [])
+        operation.requestOptions(requestOptions)
         return try await client.sendOptional(operation)
     }
 
@@ -55,16 +63,22 @@ public final class TimeTracksService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func list(options: ListTimeTracksOptions? = nil) async throws -> Page<ListTimeTracksResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func list(options: ListTimeTracksOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListTimeTracksResponseContent> {
         var operation = try client.operation(Routes.listTimeTracks, [])
         operation.queryOptional("page", options?.page)
         operation.queryOptional("category_id", options?.categoryId)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
     /// List the calendar's time track categories, alphabetically
-    public func listCategories() async throws -> ListTimeTrackCategoriesResponseContent {
-        let operation = try client.operation(Routes.listTimeTrackCategories, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listCategories(requestOptions: RequestOptions = RequestOptions()) async throws -> ListTimeTrackCategoriesResponseContent {
+        var operation = try client.operation(Routes.listTimeTrackCategories, [])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -72,8 +86,12 @@ public final class TimeTracksService: BaseService, @unchecked Sendable {
     /// Calendar::OngoingTimeTracksController#create ignores request parameters and
     /// starts a track with defaults; use UpdateTimeTrack to set notes and category_title,
     /// which also stops the track.
-    public func start() async throws -> StartTimeTrackResponseContent {
-        let operation = try client.operation(Routes.startTimeTrack, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func start(requestOptions: RequestOptions = RequestOptions()) async throws -> StartTimeTrackResponseContent {
+        var operation = try client.operation(Routes.startTimeTrack, [])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -88,10 +106,12 @@ public final class TimeTracksService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - timeTrackId: The time track ID
     ///   - body: Request body
-    public func update(timeTrackId: Int, body: UpdateTimeTrackRequestContent) async throws -> UpdateTimeTrackResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func update(timeTrackId: Int, body: UpdateTimeTrackRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateTimeTrackResponseContent {
         var operation = try client.operation(Routes.updateTimeTrack, [timeTrackId])
         operation.resourceId(timeTrackId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

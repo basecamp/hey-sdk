@@ -17,9 +17,11 @@ public final class PublicationsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - publicationId: The publication ID
-    public func delete(accountId: Int, publicationId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(accountId: Int, publicationId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deletePublication, [accountId, publicationId])
         operation.resourceId(publicationId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -27,9 +29,11 @@ public final class PublicationsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - topicId: The topic ID
-    public func get(topicId: Int) async throws -> GetTopicPublicationResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func get(topicId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetTopicPublicationResponseContent {
         var operation = try client.operation(Routes.getTopicPublication, [topicId])
         operation.resourceId(topicId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -38,10 +42,12 @@ public final class PublicationsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - options: Optional query parameters
-    public func list(accountId: Int, options: ListPublicationsOptions? = nil) async throws -> Page<ListPublicationsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func list(accountId: Int, options: ListPublicationsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListPublicationsResponseContent> {
         var operation = try client.operation(Routes.listPublications, [accountId])
         operation.resourceId(accountId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 }

@@ -196,6 +196,21 @@ included.
 
 Paged reads follow HEY's `Link` headers automatically, up to `WithMaxPages`.
 
+### Per-call request options
+
+`hey.WithRequestOptions(ctx, hey.RequestOptions{...})` changes how the calls made with that
+context are sent, without a client of their own. `NoCache` keeps a read away from the response
+cache (nothing looked up, no `If-None-Match`, nothing stored); `NoRetry` sends each request
+once where the client would resend it, though a 401 a credential refresh answered is still sent
+again, since HEY did not act on it. Both reach every request the call makes, the pages of a walk
+included, and only ever take something away: neither makes the client resend or cache what it
+otherwise would not.
+
+```go
+uncached := hey.WithRequestOptions(ctx, hey.RequestOptions{NoCache: true})
+status, err := client.Accounts().GetPaidStatus(uncached, accountID)
+```
+
 ### Resolving a HEY URL
 
 `ResolveURL` says which read a HEY link addresses, offline and without guessing:
@@ -315,6 +330,12 @@ Paged reads answer a `Page<T>`, which derefs to the response and carries the nex
 `Link` that points off the HEY origin is refused.
 [`examples/pagination.rs`](rust/hey-sdk/examples/pagination.rs) shows both walks.
 
+### Per-call request options
+
+`client.with_request_options(RequestOptions::new().no_cache())` (or `.no_retry()`) answers a
+client that shares everything with the one it came from, and sends every call made on it as Go's
+`hey.RequestOptions` says.
+
 ### Beyond the Go module
 
 Everything the crate sends goes through one `HttpClient` trait, so a binary that already has
@@ -413,6 +434,13 @@ is `client.boxes.list()`). The hand-written conveniences are subclasses in
 identity, and adds `filtered_account_id` to every request on the HEY origin, the next pages of
 a walk included. `defaultSenderId()` and `accountUserId()` answer what that account acts as.
 
+### Per-call request options
+
+Every generated method but a download takes `requestOptions` last:
+`client.accounts.getPaidStatus(accountId, requestOptions = RequestOptions(noCache = true))`,
+or `RequestOptions(noRetry = true)`. They mean what Go's `hey.RequestOptions` does, and the
+pages read on from the answer carry them.
+
 ### Beyond the Go module
 
 Every failure is a `HeyException`, a sealed class over the shared error vocabulary, with the
@@ -490,6 +518,13 @@ hand-written conveniences are extensions of the same services. Every route is da
 against the identity, and adds `filtered_account_id` to every request on the HEY origin, the
 next pages of a walk included. `defaultSenderId()` and `accountUserId()` answer what that
 account acts as.
+
+### Per-call request options
+
+Every generated method but a download takes `requestOptions:` last:
+`try await client.accounts.getPaidStatus(accountId: id, requestOptions: RequestOptions(noCache: true))`,
+or `RequestOptions(noRetry: true)`. They mean what Go's `hey.RequestOptions` does, and the
+pages read on from the answer carry them.
 
 ### Beyond the Go module
 

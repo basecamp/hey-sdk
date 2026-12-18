@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.AdvancedSearchResponseContent
 import com.basecamp.hey.generated.models.GetAdvancedSearchFiltersResponseContent
@@ -40,8 +41,9 @@ open class SearchService(client: HeyClient) : BaseService(client) {
      * message with GetMessage). Refinements are the same query parameters the page uses.
      * The next page, if any, is a Link header.
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun advanced(options: AdvancedSearchOptions? = null): Page<AdvancedSearchResponseContent> {
+    suspend fun advanced(options: AdvancedSearchOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<AdvancedSearchResponseContent> {
         val operation = client.operation(Routes.ADVANCED_SEARCH, listOf())
         operation.queryOptional("q", options?.q)
         operation.queryOptional("page", options?.page)
@@ -56,14 +58,17 @@ open class SearchService(client: HeyClient) : BaseService(client) {
         operation.queryOptional("refine[in]", options?.refineIn)
         operation.queryOptional("refine[label]", options?.refineLabel)
         operation.queryOptional("refine[attachment]", options?.refineAttachment)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * The advanced search refine form's options: boxes, date ranges, labels and attachment kinds.
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getAdvancedFilters(): GetAdvancedSearchFiltersResponseContent {
+    suspend fun getAdvancedFilters(requestOptions: RequestOptions = RequestOptions.Default): GetAdvancedSearchFiltersResponseContent {
         val operation = client.operation(Routes.GET_ADVANCED_SEARCH_FILTERS, listOf())
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

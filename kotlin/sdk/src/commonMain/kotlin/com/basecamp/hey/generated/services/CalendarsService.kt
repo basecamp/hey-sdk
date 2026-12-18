@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateIcalFileUploadRequestContent
 import com.basecamp.hey.generated.models.GetCalendarRecordingsResponseContent
@@ -38,10 +39,12 @@ open class CalendarsService(client: HeyClient) : BaseService(client) {
      * that says it was not made; TypeScript's error carries the Location for a redirect on the
      * API's origin, which icalFileImported reads.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createIcalFileUpload(body: CreateIcalFileUploadRequestContent): Unit {
+    suspend fun createIcalFileUpload(body: CreateIcalFileUploadRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CREATE_ICAL_FILE_UPLOAD, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -51,21 +54,25 @@ open class CalendarsService(client: HeyClient) : BaseService(client) {
      * @param startsOn The `starts_on` query parameter
      * @param endsOn The `ends_on` query parameter
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getRecordings(calendarId: Long, startsOn: String, endsOn: String, options: GetCalendarRecordingsOptions? = null): Page<GetCalendarRecordingsResponseContent> {
+    suspend fun getRecordings(calendarId: Long, startsOn: String, endsOn: String, options: GetCalendarRecordingsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetCalendarRecordingsResponseContent> {
         val operation = client.operation(Routes.GET_CALENDAR_RECORDINGS, listOf(calendarId))
         operation.resourceId(calendarId)
         operation.query("starts_on", startsOn)
         operation.query("ends_on", endsOn)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * List calendars
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun list(): ListCalendarsResponseContent {
+    suspend fun list(requestOptions: RequestOptions = RequestOptions.Default): ListCalendarsResponseContent {
         val operation = client.operation(Routes.LIST_CALENDARS, listOf())
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -74,10 +81,12 @@ open class CalendarsService(client: HeyClient) : BaseService(client) {
      * left behind. The selection is what every period read is scoped to, so a toggle is how
      * a client changes which calendars a day, week or year is drawn from.
      * @param calendarId The calendar ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun toggle(calendarId: Long): ToggleCalendarResponseContent {
+    suspend fun toggle(calendarId: Long, requestOptions: RequestOptions = RequestOptions.Default): ToggleCalendarResponseContent {
         val operation = client.operation(Routes.TOGGLE_CALENDAR, listOf(calendarId))
         operation.resourceId(calendarId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

@@ -107,9 +107,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
-    public func bundle(contactId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func bundle(contactId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.bundleContact, [contactId])
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -117,9 +119,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: CreateContactRequestContent) async throws -> CreateContactResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: CreateContactRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateContactResponseContent {
         var operation = try client.operation(Routes.createContact, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -129,10 +133,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - body: Request body
-    public func createGroup(accountId: Int, body: ContactGroupRequestContent) async throws -> CreateContactGroupResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createGroup(accountId: Int, body: ContactGroupRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateContactGroupResponseContent {
         var operation = try client.operation(Routes.createContactGroup, [accountId])
         operation.resourceId(accountId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -143,9 +149,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
-    public func createNoteTyping(contactId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createNoteTyping(contactId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.createContactNoteTyping, [contactId])
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -153,9 +161,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
-    public func deleteAvatar(contactId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteAvatar(contactId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteContactAvatar, [contactId])
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -164,9 +174,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - contactGroupId: The contact group ID
-    public func deleteGroup(accountId: Int, contactGroupId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteGroup(accountId: Int, contactGroupId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteContactGroup, [accountId, contactGroupId])
         operation.resourceId(contactGroupId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -174,16 +186,22 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
-    public func deleteNote(contactId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func deleteNote(contactId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteContactNote, [contactId])
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
     /// Erase Screened Out: delete every thread from the senders you screened out. HEY deletes them
     /// in the background, so they can take a little while to go.
-    public func eraseScreenedOut() async throws {
-        let operation = try client.operation(Routes.eraseScreenedOut, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func eraseScreenedOut(requestOptions: RequestOptions = RequestOptions()) async throws {
+        var operation = try client.operation(Routes.eraseScreenedOut, [])
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -192,10 +210,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - contactId: The contact ID
     ///   - options: Optional query parameters
-    public func get(contactId: Int, options: GetContactOptions? = nil) async throws -> Page<GetContactResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func get(contactId: Int, options: GetContactOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetContactResponseContent> {
         var operation = try client.operation(Routes.getContact, [contactId])
         operation.resourceId(contactId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -204,9 +224,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - contactGroupId: The contact group ID
-    public func getGroup(accountId: Int, contactGroupId: Int) async throws -> GetContactGroupResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getGroup(accountId: Int, contactGroupId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetContactGroupResponseContent {
         var operation = try client.operation(Routes.getContactGroup, [accountId, contactGroupId])
         operation.resourceId(contactGroupId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -215,9 +237,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - importId: The import ID
-    public func getImport(importId: Int) async throws -> ContactImport {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getImport(importId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> ContactImport {
         var operation = try client.operation(Routes.getContactImport, [importId])
         operation.resourceId(importId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -225,9 +249,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
-    public func getNote(contactId: Int) async throws -> GetContactNoteResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getNote(contactId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetContactNoteResponseContent {
         var operation = try client.operation(Routes.getContactNote, [contactId])
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -235,9 +261,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func getScreenedOutTopics(options: GetScreenedOutTopicsOptions? = nil) async throws -> Page<GetScreenedOutTopicsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getScreenedOutTopics(options: GetScreenedOutTopicsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<GetScreenedOutTopicsResponseContent> {
         var operation = try client.operation(Routes.getScreenedOutTopics, [])
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -245,9 +273,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
-    public func getUser(contactId: Int) async throws -> GetContactUserResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getUser(contactId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetContactUserResponseContent {
         var operation = try client.operation(Routes.getContactUser, [contactId])
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -255,9 +285,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
-    public func hide(contactId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func hide(contactId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.hideContact, [contactId])
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -265,10 +297,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func list(options: ListContactsOptions? = nil) async throws -> Page<ListContactsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func list(options: ListContactsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListContactsResponseContent> {
         var operation = try client.operation(Routes.listContacts, [])
         operation.queryOptional("page", options?.page)
         operation.queryOptional("q", options?.q)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -287,9 +321,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func listAddressable(options: ListAddressableContactsOptions? = nil) async throws -> ListAddressableContactsResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listAddressable(options: ListAddressableContactsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> ListAddressableContactsResponseContent {
         var operation = try client.operation(Routes.listAddressableContacts, [])
         operation.queryOptional("include_self", options?.includeSelf)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -301,10 +337,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - contactId: The contact ID
     ///   - options: Optional query parameters
-    public func listAttachments(contactId: Int, options: ListContactAttachmentsOptions? = nil) async throws -> Page<ListContactAttachmentsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listAttachments(contactId: Int, options: ListContactAttachmentsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListContactAttachmentsResponseContent> {
         var operation = try client.operation(Routes.listContactAttachments, [contactId])
         operation.resourceId(contactId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -315,9 +353,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func listAttendable(options: ListAttendableContactsOptions? = nil) async throws -> ListAttendableContactsResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listAttendable(options: ListAttendableContactsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> ListAttendableContactsResponseContent {
         var operation = try client.operation(Routes.listAttendableContacts, [])
         operation.queryOptional("include_self", options?.includeSelf)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -329,10 +369,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - domainId: The domain ID
     ///   - options: Optional query parameters
-    public func listDomainAttachments(domainId: Int, options: ListDomainAttachmentsOptions? = nil) async throws -> Page<ListDomainAttachmentsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listDomainAttachments(domainId: Int, options: ListDomainAttachmentsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListDomainAttachmentsResponseContent> {
         var operation = try client.operation(Routes.listDomainAttachments, [domainId])
         operation.resourceId(domainId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -343,10 +385,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - contactId: The contact ID
     ///   - options: Optional query parameters
-    public func listEmailsFrom(contactId: Int, options: ListContactEmailsFromOptions? = nil) async throws -> Page<ListContactEmailsFromResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listEmailsFrom(contactId: Int, options: ListContactEmailsFromOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListContactEmailsFromResponseContent> {
         var operation = try client.operation(Routes.listContactEmailsFrom, [contactId])
         operation.resourceId(contactId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -357,10 +401,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - contactId: The contact ID
     ///   - options: Optional query parameters
-    public func listEmailsTo(contactId: Int, options: ListContactEmailsToOptions? = nil) async throws -> Page<ListContactEmailsToResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listEmailsTo(contactId: Int, options: ListContactEmailsToOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListContactEmailsToResponseContent> {
         var operation = try client.operation(Routes.listContactEmailsTo, [contactId])
         operation.resourceId(contactId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -370,10 +416,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///   - accountId: The account ID
     ///   - contactGroupId: The contact group ID
     ///   - options: Optional query parameters
-    public func listGroup(accountId: Int, contactGroupId: Int, options: ListContactGroupContactsOptions? = nil) async throws -> Page<ListContactGroupContactsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listGroup(accountId: Int, contactGroupId: Int, options: ListContactGroupContactsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListContactGroupContactsResponseContent> {
         var operation = try client.operation(Routes.listContactGroupContacts, [accountId, contactGroupId])
         operation.resourceId(accountId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -383,10 +431,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - accountId: The account ID
     ///   - options: Optional query parameters
-    public func listGroups(accountId: Int, options: ListContactGroupsOptions? = nil) async throws -> Page<ListContactGroupsResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listGroups(accountId: Int, options: ListContactGroupsOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListContactGroupsResponseContent> {
         var operation = try client.operation(Routes.listContactGroups, [accountId])
         operation.resourceId(accountId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -397,10 +447,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - contactId: The contact ID
     ///   - body: Request body
-    public func merge(contactId: Int, body: MergeContactsRequestContent) async throws -> MergeContactsResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func merge(contactId: Int, body: MergeContactsRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> MergeContactsResponseContent {
         var operation = try client.operation(Routes.mergeContacts, [contactId])
         operation.resourceId(contactId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -408,9 +460,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
-    public func reveal(contactId: Int) async throws -> RevealContactResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func reveal(contactId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> RevealContactResponseContent {
         var operation = try client.operation(Routes.revealContact, [contactId])
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -418,9 +472,11 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - contactId: The contact ID
-    public func unbundle(contactId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func unbundle(contactId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.unbundleContact, [contactId])
         operation.resourceId(contactId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -431,10 +487,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - contactId: The contact ID
     ///   - body: Request body
-    public func update(contactId: Int, body: ContactRequestContent) async throws -> UpdateContactResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func update(contactId: Int, body: ContactRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateContactResponseContent {
         var operation = try client.operation(Routes.updateContact, [contactId])
         operation.resourceId(contactId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -444,10 +502,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - contactId: The contact ID
     ///   - body: Request body
-    public func updateAvatar(contactId: Int, body: ContactAvatarRequestContent) async throws -> UpdateContactAvatarResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateAvatar(contactId: Int, body: ContactAvatarRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateContactAvatarResponseContent {
         var operation = try client.operation(Routes.updateContactAvatar, [contactId])
         operation.resourceId(contactId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -456,10 +516,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - contactId: The contact ID
     ///   - body: Request body
-    public func updateClearance(contactId: Int, body: UpdateContactClearanceRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateClearance(contactId: Int, body: UpdateContactClearanceRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateContactClearance, [contactId])
         operation.resourceId(contactId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -470,10 +532,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     ///   - accountId: The account ID
     ///   - contactGroupId: The contact group ID
     ///   - body: Request body
-    public func updateGroup(accountId: Int, contactGroupId: Int, body: ContactGroupRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateGroup(accountId: Int, contactGroupId: Int, body: ContactGroupRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateContactGroup, [accountId, contactGroupId])
         operation.resourceId(contactGroupId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -482,10 +546,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - contactId: The contact ID
     ///   - body: Request body
-    public func updateNote(contactId: Int, body: ContactNoteRequestContent) async throws -> UpdateContactNoteResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateNote(contactId: Int, body: ContactNoteRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateContactNoteResponseContent {
         var operation = try client.operation(Routes.updateContactNote, [contactId])
         operation.resourceId(contactId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -495,10 +561,12 @@ public final class ContactsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - contactId: The contact ID
     ///   - body: Request body
-    public func updateUser(contactId: Int, body: UpdateContactUserRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateUser(contactId: Int, body: UpdateContactUserRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateContactUser, [contactId])
         operation.resourceId(contactId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateSudoSessionRequestContent
 import com.basecamp.hey.generated.models.GetAutoResponderResponseContent
@@ -59,20 +60,24 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * {"error": "password_change_required"} with no sudo, and too many tries a 429
      * {"error": "rate_limited"}. Never retried: each try counts against the limit.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createSudoSession(body: CreateSudoSessionRequestContent): Unit {
+    suspend fun createSudoSession(body: CreateSudoSessionRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CREATE_SUDO_SESSION, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Stop redelivering a sender's mail. Returns no content.
      * @param inboundRedeliveryId The inbound redelivery ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteInboundRedelivery(inboundRedeliveryId: Long): Unit {
+    suspend fun deleteInboundRedelivery(inboundRedeliveryId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_INBOUND_REDELIVERY, listOf(inboundRedeliveryId))
         operation.resourceId(inboundRedeliveryId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -80,54 +85,66 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * Stop recycling a contact's or box's mail. Returns no content.
      * @param accountId The account ID
      * @param recyclableSgid The recyclable sgid
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteRecycler(accountId: Long, recyclableSgid: String): Unit {
+    suspend fun deleteRecycler(accountId: Long, recyclableSgid: String, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_RECYCLER, listOf(accountId, recyclableSgid))
         operation.resourceId(accountId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Stop push notifications for a thread, contact or box. Returns no content.
      * @param notifiableSgid The notifiable sgid
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun disableNotificationBell(notifiableSgid: String): Unit {
+    suspend fun disableNotificationBell(notifiableSgid: String, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DISABLE_NOTIFICATION_BELL, listOf(notifiableSgid))
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Get push notifications for a thread, contact or box. Returns no content.
      * @param notifiableSgid The notifiable sgid
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun enableNotificationBell(notifiableSgid: String): Unit {
+    suspend fun enableNotificationBell(notifiableSgid: String, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.ENABLE_NOTIFICATION_BELL, listOf(notifiableSgid))
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Get the current identity (authenticated user profile)
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun get(): GetIdentityResponseContent {
+    suspend fun get(requestOptions: RequestOptions = RequestOptions.Default): GetIdentityResponseContent {
         val operation = client.operation(Routes.GET_IDENTITY, listOf())
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Get one user's auto responder.
      * @param userId The user ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getAutoResponder(userId: Long): GetAutoResponderResponseContent {
+    suspend fun getAutoResponder(userId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetAutoResponderResponseContent {
         val operation = client.operation(Routes.GET_AUTO_RESPONDER, listOf(userId))
         operation.resourceId(userId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Get navigation items
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getNavigation(): GetNavigationResponseContent {
+    suspend fun getNavigation(requestOptions: RequestOptions = RequestOptions.Default): GetNavigationResponseContent {
         val operation = client.operation(Routes.GET_NAVIGATION, listOf())
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -138,47 +155,57 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * that stands in for the person's browser (the iPhone app's token does; a token from the
      * macOS app or the CLI is a 403), and it is the same answer whatever the User-Agent.
      * @param userId The user ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getStorefrontLocation(userId: Long): GetStorefrontLocationResponseContent {
+    suspend fun getStorefrontLocation(userId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetStorefrontLocationResponseContent {
         val operation = client.operation(Routes.GET_STOREFRONT_LOCATION, listOf(userId))
         operation.resourceId(userId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Join the HEY Spam Corps (My::SpamSpottersController#create). Returns no content; GetIdentity
      * serves membership as `spam_spotter`.
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun joinSpamCorps(): Unit {
+    suspend fun joinSpamCorps(requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.JOIN_SPAM_CORPS, listOf())
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * Leave the HEY Spam Corps (My::SpamSpottersController#destroy). Returns no content.
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun leaveSpamCorps(): Unit {
+    suspend fun leaveSpamCorps(requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.LEAVE_SPAM_CORPS, listOf())
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
     /**
      * List the auto responder of every account the identity can reach, newest account first.
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listAutoResponders(options: ListAutoRespondersOptions? = null): Page<ListAutoRespondersResponseContent> {
+    suspend fun listAutoResponders(options: ListAutoRespondersOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListAutoRespondersResponseContent> {
         val operation = client.operation(Routes.LIST_AUTO_RESPONDERS, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * List the senders whose mail HEY redelivers, newest first.
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listInboundRedeliveries(options: ListInboundRedeliveriesOptions? = null): Page<ListInboundRedeliveriesResponseContent> {
+    suspend fun listInboundRedeliveries(options: ListInboundRedeliveriesOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListInboundRedeliveriesResponseContent> {
         val operation = client.operation(Routes.LIST_INBOUND_REDELIVERIES, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -186,10 +213,12 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * List the threads, contacts, domains and collections that notify the identity, by kind and
      * then newest first, and whether the Imbox does. Every page carries the Imbox.
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listNotificationBells(options: ListNotificationBellsOptions? = null): Page<ListNotificationBellsResponseContent> {
+    suspend fun listNotificationBells(options: ListNotificationBellsOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListNotificationBellsResponseContent> {
         val operation = client.operation(Routes.LIST_NOTIFICATION_BELLS, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
@@ -198,20 +227,24 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * recycler, newest first; and, on the first page only, heavy senders HEY suggests recycling.
      * @param accountId The account ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listRecyclables(accountId: Long, options: ListRecyclablesOptions? = null): Page<ListRecyclablesResponseContent> {
+    suspend fun listRecyclables(accountId: Long, options: ListRecyclablesOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<ListRecyclablesResponseContent> {
         val operation = client.operation(Routes.LIST_RECYCLABLES, listOf(accountId))
         operation.resourceId(accountId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * Flip push notifications for a thread, contact or box. Returns no content.
      * @param notifiableSgid The notifiable sgid
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun toggleNotificationBell(notifiableSgid: String): Unit {
+    suspend fun toggleNotificationBell(notifiableSgid: String, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.TOGGLE_NOTIFICATION_BELL, listOf(notifiableSgid))
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -221,11 +254,13 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * mailbox, so the write is not sent again.
      * @param userId The user ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateAutoResponder(userId: Long, body: UpdateAutoResponderRequestContent): Unit {
+    suspend fun updateAutoResponder(userId: Long, body: UpdateAutoResponderRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_AUTO_RESPONDER, listOf(userId))
         operation.resourceId(userId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -234,10 +269,12 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * too; without one it keeps the current zone. Returns no content; GetIdentity
      * serves the stored settings as `auto_time_zone` and `time_zone`.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateAutoTimeZone(body: UpdateAutoTimeZoneRequestContent): Unit {
+    suspend fun updateAutoTimeZone(body: UpdateAutoTimeZoneRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_AUTO_TIME_ZONE, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -247,10 +284,12 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * last used. Returns no content; GetIdentity marks the stored choice as the
      * sender with `default: true`.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateDefaultSender(body: UpdateDefaultSenderRequestContent): Unit {
+    suspend fun updateDefaultSender(body: UpdateDefaultSenderRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_DEFAULT_SENDER, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -259,10 +298,12 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * preference. The write reaches every HEY client — web, mobile and this SDK
      * read the same identity preference.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateFirstWeekDay(body: UpdateFirstWeekDayRequestContent): UpdateFirstWeekDayResponseContent {
+    suspend fun updateFirstWeekDay(body: UpdateFirstWeekDayRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateFirstWeekDayResponseContent {
         val operation = client.operation(Routes.UPDATE_FIRST_WEEK_DAY, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -271,11 +312,13 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * @param accountId The account ID
      * @param recyclableSgid The recyclable sgid
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateRecycler(accountId: Long, recyclableSgid: String, body: UpdateRecyclerRequestContent): Unit {
+    suspend fun updateRecycler(accountId: Long, recyclableSgid: String, body: UpdateRecyclerRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_RECYCLER, listOf(accountId, recyclableSgid))
         operation.resourceId(accountId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -284,10 +327,12 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * stored preference. The parameter is the web toggle's, said honestly: true
      * for the 24-hour clock, false for the 12-hour one.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateTimeFormat(body: UpdateTimeFormatRequestContent): UpdateTimeFormatResponseContent {
+    suspend fun updateTimeFormat(body: UpdateTimeFormatRequestContent, requestOptions: RequestOptions = RequestOptions.Default): UpdateTimeFormatResponseContent {
         val operation = client.operation(Routes.UPDATE_TIME_FORMAT, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -296,10 +341,12 @@ open class IdentityService(client: HeyClient) : BaseService(client) {
      * can be taken back. Returns no content; GetIdentity serves the stored setting
      * as `undo_send`.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun updateUndoSend(body: UpdateUndoSendRequestContent): Unit {
+    suspend fun updateUndoSend(body: UpdateUndoSendRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.UPDATE_UNDO_SEND, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

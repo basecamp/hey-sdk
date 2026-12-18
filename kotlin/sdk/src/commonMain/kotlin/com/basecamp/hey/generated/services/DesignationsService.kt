@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateBoxDesignationRequestContent
 import com.basecamp.hey.json
@@ -18,11 +19,13 @@ open class DesignationsService(client: HeyClient) : BaseService(client) {
      * Designate a contact to a box, so everything they send lands there
      * @param boxId The box ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(boxId: Long, body: CreateBoxDesignationRequestContent): Unit {
+    suspend fun create(boxId: Long, body: CreateBoxDesignationRequestContent, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.CREATE_BOX_DESIGNATION, listOf(boxId))
         operation.resourceId(boxId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -30,10 +33,12 @@ open class DesignationsService(client: HeyClient) : BaseService(client) {
      * Remove a designation from a box. The id is the designation's, not the contact's.
      * @param boxId The box ID
      * @param designationId The designation ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(boxId: Long, designationId: Long): Unit {
+    suspend fun delete(boxId: Long, designationId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_BOX_DESIGNATION, listOf(boxId, designationId))
         operation.resourceId(designationId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

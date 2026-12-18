@@ -18,8 +18,10 @@ public final class JournalService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - day: The day
-    public func getEntry(day: String) async throws -> GetJournalEntryResponseContent? {
-        let operation = try client.operation(Routes.getJournalEntry, [day])
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getEntry(day: String, requestOptions: RequestOptions = RequestOptions()) async throws -> GetJournalEntryResponseContent? {
+        var operation = try client.operation(Routes.getJournalEntry, [day])
+        operation.requestOptions(requestOptions)
         return try await client.sendOptional(operation)
     }
 
@@ -28,10 +30,12 @@ public final class JournalService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - options: Optional query parameters
-    public func listEntries(options: ListJournalEntriesOptions? = nil) async throws -> Page<ListJournalEntriesResponseContent> {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listEntries(options: ListJournalEntriesOptions? = nil, requestOptions: RequestOptions = RequestOptions()) async throws -> Page<ListJournalEntriesResponseContent> {
         var operation = try client.operation(Routes.listJournalEntries, [])
         operation.queryOptional("page", options?.page)
         operation.queryOptional("q", options?.q)
+        operation.requestOptions(requestOptions)
         return try await client.sendPage(operation)
     }
 
@@ -43,9 +47,11 @@ public final class JournalService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - day: The day
     ///   - body: Request body
-    public func updateEntry(day: String, body: UpdateJournalEntryRequestContent) async throws -> UpdateJournalEntryResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func updateEntry(day: String, body: UpdateJournalEntryRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateJournalEntryResponseContent {
         var operation = try client.operation(Routes.updateJournalEntry, [day])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

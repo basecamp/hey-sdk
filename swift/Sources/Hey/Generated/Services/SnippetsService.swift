@@ -9,9 +9,11 @@ public final class SnippetsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: CreateSnippetRequestContent) async throws -> CreateSnippetResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: CreateSnippetRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateSnippetResponseContent {
         var operation = try client.operation(Routes.createSnippet, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -19,15 +21,21 @@ public final class SnippetsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - snippetId: The snippet ID
-    public func delete(snippetId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(snippetId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteSnippet, [snippetId])
         operation.resourceId(snippetId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
     /// List snippets, alphabetically
-    public func list() async throws -> ListSnippetsResponseContent {
-        let operation = try client.operation(Routes.listSnippets, [])
+    ///
+    /// - Parameters:
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func list(requestOptions: RequestOptions = RequestOptions()) async throws -> ListSnippetsResponseContent {
+        var operation = try client.operation(Routes.listSnippets, [])
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -36,10 +44,12 @@ public final class SnippetsService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - snippetId: The snippet ID
     ///   - body: Request body
-    public func update(snippetId: Int, body: UpdateSnippetRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func update(snippetId: Int, body: UpdateSnippetRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.updateSnippet, [snippetId])
         operation.resourceId(snippetId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

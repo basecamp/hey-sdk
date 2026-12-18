@@ -12,7 +12,9 @@ use hey_sdk::services::{
     boxes, calendar_events, calendars, clearances, collections, contacts, entries, folders,
     journal, postings, search, stickies, time_tracks, topics, world,
 };
-use hey_sdk::{Client, Config, Date, Error, Page, SensitiveString, TokenProvider, models};
+use hey_sdk::{
+    Client, Config, Date, Error, Page, RequestOptions, SensitiveString, TokenProvider, models,
+};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -67,7 +69,7 @@ async fn execute_runs(
     base_url: &str,
     refreshes: &Arc<AtomicUsize>,
 ) -> Result<Outcome, Error> {
-    let client = client_for(case, base_url, refreshes).await?;
+    let client = with_request_options(client_for(case, base_url, refreshes).await?, case);
     let mut outcome = Ok(Outcome::Unit);
     for _ in 0..case.runs() {
         outcome = execute(&client, case).await;
@@ -80,6 +82,19 @@ async fn execute_runs(
         }
     }
     outcome
+}
+
+/// The client scoped to the case's request options, so every operation it runs, and every
+/// request each one makes, carries them.
+fn with_request_options(client: Client, case: &TestCase) -> Client {
+    let mut options = RequestOptions::new();
+    if case.request_options.no_cache {
+        options = options.no_cache();
+    }
+    if case.request_options.no_retry {
+        options = options.no_retry();
+    }
+    client.with_request_options(options)
 }
 
 /// The client layer the case exercises. An account-scoped client checks the account
@@ -2154,7 +2169,10 @@ fn draft_content(body: &Params) -> DraftContent {
         cc: string_list_param(body, "cc"),
         bcc: string_list_param(body, "bcc"),
         schedule: None,
-        mark_done: body.get("mark_done").and_then(Value::as_bool).unwrap_or(false),
+        mark_done: body
+            .get("mark_done")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
         pop: body.get("pop").and_then(Value::as_bool).unwrap_or(false),
         bubble_up_on: string_ptr_param(body, "bubble_up_on"),
     }

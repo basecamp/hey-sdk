@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateDirectUploadRequestContent
 import com.basecamp.hey.generated.models.DirectUpload
@@ -19,10 +20,12 @@ open class AttachmentsService(client: HeyClient) : BaseService(client) {
      * Create an Active Storage direct upload for an outgoing attachment.
      * The returned URL is self-authenticating and accepts the raw file bytes via PUT.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createDirectUpload(body: CreateDirectUploadRequestContent): DirectUpload {
+    suspend fun createDirectUpload(body: CreateDirectUploadRequestContent, requestOptions: RequestOptions = RequestOptions.Default): DirectUpload {
         val operation = client.operation(Routes.CREATE_DIRECT_UPLOAD, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

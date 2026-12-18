@@ -6,9 +6,11 @@ public final class CalendarTodosService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - todoId: The todo ID
-    public func complete(todoId: Int) async throws -> CompleteCalendarTodoResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func complete(todoId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> CompleteCalendarTodoResponseContent {
         var operation = try client.operation(Routes.completeCalendarTodo, [todoId])
         operation.resourceId(todoId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -16,9 +18,11 @@ public final class CalendarTodosService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func create(body: CreateCalendarTodoRequestContent) async throws -> CreateCalendarTodoResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func create(body: CreateCalendarTodoRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> CreateCalendarTodoResponseContent {
         var operation = try client.operation(Routes.createCalendarTodo, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -26,9 +30,11 @@ public final class CalendarTodosService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - todoId: The todo ID
-    public func delete(todoId: Int) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func delete(todoId: Int, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.deleteCalendarTodo, [todoId])
         operation.resourceId(todoId)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 
@@ -36,9 +42,11 @@ public final class CalendarTodosService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - todoId: The todo ID
-    public func uncomplete(todoId: Int) async throws -> UncompleteCalendarTodoResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func uncomplete(todoId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> UncompleteCalendarTodoResponseContent {
         var operation = try client.operation(Routes.uncompleteCalendarTodo, [todoId])
         operation.resourceId(todoId)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -49,10 +57,12 @@ public final class CalendarTodosService: BaseService, @unchecked Sendable {
     /// - Parameters:
     ///   - todoId: The todo ID
     ///   - body: Request body
-    public func update(todoId: Int, body: UpdateCalendarTodoRequestContent) async throws -> UpdateCalendarTodoResponseContent {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func update(todoId: Int, body: UpdateCalendarTodoRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> UpdateCalendarTodoResponseContent {
         var operation = try client.operation(Routes.updateCalendarTodo, [todoId])
         operation.resourceId(todoId)
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

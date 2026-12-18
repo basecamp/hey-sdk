@@ -55,6 +55,9 @@ class Operation internal constructor(
     internal var jsonSuffix: Boolean = route?.html != true && route?.download == null
     internal var noCache: Boolean = false
 
+    /** Whether a failure the retry budget would resend goes back instead ([RequestOptions.noRetry]). */
+    internal var noRetry: Boolean = false
+
     /**
      * A write to a path the caller wrote: no modelled route, and not a read. Its 2xx is the
      * success it was even when the body after it cannot be read ([Response.bodyError]).
@@ -203,6 +206,20 @@ class Operation internal constructor(
         noCache = true
         return this
     }
+
+    /**
+     * Sends this request under [options]: what they take away is taken from it, and what
+     * the operation already left out stays out, so options never add back a cache or a
+     * resend the request was built without.
+     */
+    fun requestOptions(options: RequestOptions): Operation {
+        if (options.noCache) noCache = true
+        if (options.noRetry) noRetry = true
+        return this
+    }
+
+    /** The options this request is sent under, for the pages walked on from its answer. */
+    internal val requestOptions: RequestOptions get() = RequestOptions(noCache = noCache, noRetry = noRetry)
 
     /**
      * One request inside another operation rather than an operation of its own: the

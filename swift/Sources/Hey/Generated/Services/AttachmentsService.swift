@@ -7,9 +7,11 @@ public final class AttachmentsService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func createDirectUpload(body: CreateDirectUploadRequestContent) async throws -> DirectUpload {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createDirectUpload(body: CreateDirectUploadRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> DirectUpload {
         var operation = try client.operation(Routes.createDirectUpload, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 }

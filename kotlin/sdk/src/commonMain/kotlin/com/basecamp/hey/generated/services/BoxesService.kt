@@ -4,6 +4,7 @@ package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
 import com.basecamp.hey.Page
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateBoxGroupRequestContent
 import com.basecamp.hey.generated.models.CreateBoxGroupResponseContent
@@ -79,11 +80,13 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
      * This endpoint does not split a comma-joined posting_ids string — send an array.
      * @param boxId The box ID
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun createGroup(boxId: Long, body: CreateBoxGroupRequestContent): CreateBoxGroupResponseContent {
+    suspend fun createGroup(boxId: Long, body: CreateBoxGroupRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateBoxGroupResponseContent {
         val operation = client.operation(Routes.CREATE_BOX_GROUP, listOf(boxId))
         operation.resourceId(boxId)
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -91,10 +94,12 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
      * Break up a Set Aside group, moving its postings back to Previously Seen
      * @param boxId The box ID
      * @param groupId The group ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun deleteGroup(boxId: Long, groupId: Long): Unit {
+    suspend fun deleteGroup(boxId: Long, groupId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_BOX_GROUP, listOf(boxId, groupId))
         operation.resourceId(groupId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -102,41 +107,49 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
      * Get a specific box
      * @param boxId The box ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun get(boxId: Long, options: GetBoxOptions? = null): Page<GetBoxResponseContent> {
+    suspend fun get(boxId: Long, options: GetBoxOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetBoxResponseContent> {
         val operation = client.operation(Routes.GET_BOX, listOf(boxId))
         operation.resourceId(boxId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * Get the Set Aside box
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getAsidebox(options: GetAsideboxOptions? = null): GetAsideboxResponseContent {
+    suspend fun getAsidebox(options: GetAsideboxOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): GetAsideboxResponseContent {
         val operation = client.operation(Routes.GET_ASIDEBOX, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Get the Bubble Up box
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getBubblebox(options: GetBubbleboxOptions? = null): GetBubbleboxResponseContent {
+    suspend fun getBubblebox(options: GetBubbleboxOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): GetBubbleboxResponseContent {
         val operation = client.operation(Routes.GET_BUBBLEBOX, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Get The Feed
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getFeedbox(options: GetFeedboxOptions? = null): GetFeedboxResponseContent {
+    suspend fun getFeedbox(options: GetFeedboxOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): GetFeedboxResponseContent {
         val operation = client.operation(Routes.GET_FEEDBOX, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -145,10 +158,12 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
      * to: the moment its "New since you last visited" line stands at, null if never. `description`
      * is that line's words. Any other box, or a demo account's, answers 404.
      * @param boxId The box ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getGlance(boxId: Long): GetBoxGlanceResponseContent {
+    suspend fun getGlance(boxId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetBoxGlanceResponseContent {
         val operation = client.operation(Routes.GET_BOX_GLANCE, listOf(boxId))
         operation.resourceId(boxId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -160,79 +175,95 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
      * @param boxId The box ID
      * @param groupId The group ID
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getGroup(boxId: Long, groupId: Long, options: GetBoxGroupOptions? = null): Page<GetBoxGroupResponseContent> {
+    suspend fun getGroup(boxId: Long, groupId: Long, options: GetBoxGroupOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): Page<GetBoxGroupResponseContent> {
         val operation = client.operation(Routes.GET_BOX_GROUP, listOf(boxId, groupId))
         operation.resourceId(groupId)
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * Get the Imbox
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getImbox(options: GetImboxOptions? = null): GetImboxResponseContent {
+    suspend fun getImbox(options: GetImboxOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): GetImboxResponseContent {
         val operation = client.operation(Routes.GET_IMBOX, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Get the Imbox's Previously Seen postings
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getImboxSeen(options: GetImboxSeenOptions? = null): GetImboxSeenResponseContent {
+    suspend fun getImboxSeen(options: GetImboxSeenOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): GetImboxSeenResponseContent {
         val operation = client.operation(Routes.GET_IMBOX_SEEN, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Get the Reply Later box
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getLaterbox(options: GetLaterboxOptions? = null): GetLaterboxResponseContent {
+    suspend fun getLaterbox(options: GetLaterboxOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): GetLaterboxResponseContent {
         val operation = client.operation(Routes.GET_LATERBOX, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Get the Paper Trail
      * @param options Optional query parameters
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun getTrailbox(options: GetTrailboxOptions? = null): GetTrailboxResponseContent {
+    suspend fun getTrailbox(options: GetTrailboxOptions? = null, requestOptions: RequestOptions = RequestOptions.Default): GetTrailboxResponseContent {
         val operation = client.operation(Routes.GET_TRAILBOX, listOf())
         operation.queryOptional("page", options?.page)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * List all boxes
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun list(): Page<ListBoxesResponseContent> {
+    suspend fun list(requestOptions: RequestOptions = RequestOptions.Default): Page<ListBoxesResponseContent> {
         val operation = client.operation(Routes.LIST_BOXES, listOf())
+        operation.requestOptions(requestOptions)
         return client.sendPage(operation)
     }
 
     /**
      * List the Set Aside groups in a box
      * @param boxId The box ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun listGroups(boxId: Long): ListBoxGroupsResponseContent {
+    suspend fun listGroups(boxId: Long, requestOptions: RequestOptions = RequestOptions.Default): ListBoxGroupsResponseContent {
         val operation = client.operation(Routes.LIST_BOX_GROUPS, listOf(boxId))
         operation.resourceId(boxId)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
     /**
      * Mark everything in a box as seen. The work is queued, so the effect is eventually consistent.
      * @param boxId The box ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun markSeen(boxId: Long): Unit {
+    suspend fun markSeen(boxId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.MARK_BOX_SEEN, listOf(boxId))
         operation.resourceId(boxId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 
@@ -242,10 +273,12 @@ open class BoxesService(client: HeyClient) : BaseService(client) {
      * past the start of this second), and a box with no postings is left as it is. 204 with no
      * body; any other box, or a demo account's, answers 404.
      * @param boxId The box ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun recordGlance(boxId: Long): Unit {
+    suspend fun recordGlance(boxId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.RECORD_BOX_GLANCE, listOf(boxId))
         operation.resourceId(boxId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

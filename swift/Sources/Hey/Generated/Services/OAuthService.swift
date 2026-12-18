@@ -12,9 +12,11 @@ public final class OAuthService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func createToken(body: CreateTokenRequestContent) async throws -> OAuthToken {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func createToken(body: CreateTokenRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws -> OAuthToken {
         var operation = try client.operation(Routes.createToken, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
@@ -28,9 +30,11 @@ public final class OAuthService: BaseService, @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - body: Request body
-    public func revokeToken(body: RevokeTokenRequestContent) async throws {
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func revokeToken(body: RevokeTokenRequestContent, requestOptions: RequestOptions = RequestOptions()) async throws {
         var operation = try client.operation(Routes.revokeToken, [])
         try operation.json(body)
+        operation.requestOptions(requestOptions)
         return try await client.sendVoid(operation)
     }
 }

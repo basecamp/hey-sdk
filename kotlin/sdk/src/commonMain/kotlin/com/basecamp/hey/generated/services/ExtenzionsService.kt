@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.services.BaseService
 
@@ -17,10 +18,12 @@ open class ExtenzionsService(client: HeyClient) : BaseService(client) {
      * carries. Answers 204; forbidden when the caller cannot edit the extenzion.
      * @param accountId The account ID
      * @param extenzionId The extenzion ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun delete(accountId: Long, extenzionId: Long): Unit {
+    suspend fun delete(accountId: Long, extenzionId: Long, requestOptions: RequestOptions = RequestOptions.Default): Unit {
         val operation = client.operation(Routes.DELETE_EXTENZION, listOf(accountId, extenzionId))
         operation.resourceId(extenzionId)
+        operation.requestOptions(requestOptions)
         return client.sendUnit(operation)
     }
 }

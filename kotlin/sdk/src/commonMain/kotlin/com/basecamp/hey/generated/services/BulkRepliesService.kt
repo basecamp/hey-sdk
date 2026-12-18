@@ -3,6 +3,7 @@
 package com.basecamp.hey.generated.services
 
 import com.basecamp.hey.HeyClient
+import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.BulkReplyRequestContent
 import com.basecamp.hey.generated.models.CreateBulkReplyResponseContent
@@ -20,10 +21,12 @@ open class BulkRepliesService(client: HeyClient) : BaseService(client) {
      * Send one reply to every entry. Answers what was sent, not the replies themselves:
      * delivery is queued, and delayed while undo is still possible.
      * @param body Request body
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun create(body: BulkReplyRequestContent): CreateBulkReplyResponseContent {
+    suspend fun create(body: BulkReplyRequestContent, requestOptions: RequestOptions = RequestOptions.Default): CreateBulkReplyResponseContent {
         val operation = client.operation(Routes.CREATE_BULK_REPLY, listOf())
         operation.json(body)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 
@@ -32,10 +35,12 @@ open class BulkRepliesService(client: HeyClient) : BaseService(client) {
      * entry of each thread, skipping threads with no reply address, so the postings you hold
      * are not the entries you send to — this resolves them.
      * @param postingIds The `posting_ids` query parameter
+     * @param requestOptions How this one call is sent: [RequestOptions]
      */
-    suspend fun newBulkReply(postingIds: String): NewBulkReplyResponseContent {
+    suspend fun newBulkReply(postingIds: String, requestOptions: RequestOptions = RequestOptions.Default): NewBulkReplyResponseContent {
         val operation = client.operation(Routes.NEW_BULK_REPLY, listOf())
         operation.query("posting_ids", postingIds)
+        operation.requestOptions(requestOptions)
         return client.send(operation)
     }
 }

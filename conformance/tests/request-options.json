@@ -1,0 +1,148 @@
+[
+  {
+    "name": "noRetry sends a read once on a status its policy would resend",
+    "description": "A read made with the noRetry request option goes out once and answers the 503, where the same read without it is resent (retry.json)",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "requestOptions": {
+      "noRetry": true
+    },
+    "mockResponses": [
+      {
+        "status": 503
+      },
+      {
+        "status": 200,
+        "body": []
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 503
+      }
+    ],
+    "tags": [
+      "request-options",
+      "retry"
+    ]
+  },
+  {
+    "name": "noRetry still resends a 401 a credential refresh answered",
+    "description": "HEY did not act on a request it answered 401, so the resend after a refresh is not a retry: noRetry leaves it in place",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "requestOptions": {
+      "noRetry": true
+    },
+    "configOverrides": {
+      "refreshableCredentials": true
+    },
+    "mockResponses": [
+      {
+        "status": 401,
+        "body": {
+          "error": "Unauthorized"
+        }
+      },
+      {
+        "status": 200,
+        "body": []
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "refreshCount",
+        "expected": 1
+      },
+      {
+        "type": "statusCode",
+        "expected": 200
+      },
+      {
+        "type": "lastRequestHeader",
+        "path": "Authorization",
+        "expected": "Bearer conformance-refreshed-token"
+      }
+    ],
+    "tags": [
+      "request-options",
+      "auth"
+    ]
+  },
+  {
+    "name": "noCache reads past a cache-enabled client's cache and stores nothing",
+    "description": "Reads made with the noCache request option send no If-None-Match and answer each fresh 200's own body, where a cache-enabled client's second read would revalidate against the first's ETag (cache-revalidation.json)",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "requestOptions": {
+      "noCache": true
+    },
+    "configOverrides": {
+      "clientLayer": "hey",
+      "cacheEnabled": true
+    },
+    "repeatOperation": 2,
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "ETag": "\"v1\""
+        },
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "headers": {
+          "ETag": "\"v1\""
+        },
+        "body": [
+          {
+            "id": 8,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "headerAbsent",
+        "path": "If-None-Match"
+      },
+      {
+        "type": "responseBody",
+        "path": "0.id",
+        "expected": 8
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "request-options",
+      "cache"
+    ]
+  }
+]
