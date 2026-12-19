@@ -156,6 +156,13 @@ sealed class Outcome {
  */
 suspend fun executeCase(case: TestCase, baseUrl: String, refreshes: AtomicInteger): Result<Outcome> {
     val client = runCatching { clientFor(case, baseUrl, refreshes) }.getOrElse { return Result.failure(it) }
+    // The calls before the case's own, on the same client; one that fails fails the case
+    // rather than standing in for the outcome its assertions read.
+    for (call in case.priorCalls) {
+        runCatching { execute(client, case.prior(call)) }.exceptionOrNull()?.let { error ->
+            throw AssertionFailure("prior call ${call.operation} failed: ${error::class.simpleName}: ${error.message}")
+        }
+    }
     var outcome: Result<Outcome> = Result.success(Outcome.Unit)
     repeat(case.runs) {
         outcome = runCatching { execute(client, case) }
@@ -850,7 +857,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
             Outcome.Unit
         }
 
-        "CreateHabit" -> asJson(client.habits.create(habitBody(body)))
+        "CreateHabit" -> asJson(client.habits.create(habitBody(body), requestOptions = case.requestOptions.options))
         "UpdateHabit" -> asJson(client.habits.update(path.int64("habitId"), habitBody(body)))
         "DeleteHabit" -> {
             client.habits.delete(path.int64("habitId"))
@@ -878,6 +885,8 @@ private suspend fun executeHeyOperation(client: HeyClient, case: TestCase): Outc
         "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow",
         "CreateSnippet", "CreateTopicCollecting", "CreateClip",
         "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip",
+        // read-your-writes.json's cache cases write before they read.
+        "CreateHabit",
         // update-clears.json: each sends a member as "", which the generated payload carries.
         "UpdateCollection", "UpdateWorldPost", "UpdateSticky", "UpdateTimeTrack", "UpdateDevice",
         -> executeOperation(client, case)

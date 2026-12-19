@@ -34,3 +34,13 @@ actual val onWindows: Boolean = false
 actual val onDarwin: Boolean = false
 
 actual fun engineFactory(): HttpClientEngineFactory<*>? = null
+
+/**
+ * A connection never made: a lookup that failed (CIO's `UnresolvedAddressException`, Java's
+ * `UnknownHostException`), or a connection refused or with no route to it.
+ */
+internal actual fun isPlatformConnectFailure(error: Throwable): Boolean =
+    error is java.net.ConnectException ||
+        error is java.net.NoRouteToHostException ||
+        error is java.net.UnknownHostException ||
+        error is java.nio.channels.UnresolvedAddressException

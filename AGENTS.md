@@ -279,7 +279,9 @@ that reads `openapi.json`, `behavior-model.json` and `kotlin/generator/names.tom
 writes `models/<Schema>.kt` (one `@Serializable` data class or typealias per schema),
 `Routes.kt` (one `Route` per operation, with idempotency, empty-on statuses, lenient success,
 `unsigned` and `noRedirect`, pagination style and the retry policy), `services/<Service>Service.kt` (one class per service, one suspend
-method per operation) and `ServiceAccessors.kt`. The hand-written core in
+method per operation), `ServiceAccessors.kt`, and `OpenWorld.kt` (the internal set of
+open-world operation ids, which the client reads to never resend or probe for a keyed create
+among them; not a field of the public `Route`). The hand-written core in
 `kotlin/sdk/src/commonMain/kotlin/com/basecamp/hey` (client, retries, cache, auth,
 pagination, account scope) knows nothing about individual operations; everything
 operation-specific comes from the model, and the retry loop reads each route's policy as the

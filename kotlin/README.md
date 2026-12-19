@@ -330,7 +330,8 @@ A `Retry-After` on any status that earns a resend, a 429 or a 503, is honoured a
 60 seconds. A longer one is not waited out and nothing is resent: the answer comes back at once
 as its error, a `RateLimit` carrying the server's `retryAfterSeconds`, or an `Api` error whose
 hint names the wait. A 401 is answered by one credential refresh and
-one resend, for any operation.
+one resend, for any operation. The one exception to "sent once" is a create carrying an
+`Idempotency-Key` to an origin that says it honours keys (below).
 
 ## Cache
 
@@ -340,6 +341,41 @@ read with, so a revalidated page keeps its `Link` and `X-Total-Count`. An answer
 `Cache-Control: no-store` is not held. Entries are held in memory, keyed by the URL and the
 credential together, so one identity's reading is never answered to another; `cache` on the
 builder swaps in a `ResponseCache` of your own.
+
+## Write consistency
+
+The client reads its own writes and keys its creates, as
+[docs/write-consistency.md](../docs/write-consistency.md) describes.
+
+**Read-your-writes.** A response from HEY may carry a `Fresh-After` token naming the state it
+left; the client keeps up to four for 15 seconds and sends them on its next reads of HEY's
+API, so a replica behind your write does not answer them. `RequestOptions(freshness = ...)`
+picks how a read treats them: `FreshnessMode.Automatic` (the default), `FreshnessMode.Require`,
+which fails a read HEY did not answer `Freshness: fresh` with a `NotConfirmedException`
+(`freshness` is `stale`, `invalid` or `unknown`; never retryable; every page of a walk must
+pass), and `FreshnessMode.Omit`, which sends none, for a background poller. An answer HEY
+calls stale is returned but never stored in the cache. `client.freshAfter` is the jar, shared
+with every `forAccount` client: `tokens()` to hand a token to traffic the SDK does not send,
+`absorb(token)` to bring one in, `clear()` on sign-out.
+
+**Idempotency keys.** Every create (a POST the model calls neither idempotent nor unsigned;
+not a form send) carries an `Idempotency-Key`: a quoted UUIDv7 the client mints once per call,
+or your own, sent as given, through `RequestOptions(idempotencyKey = k)`. A create is resent
+under its key only once HEY has said it honours keys (`Idempotency-Key-Honored: ?1`), never
+for an open-world operation such as `messages.create`, and never under `noRetry`. A create
+HEY refuses because an earlier attempt's outcome is unknown fails with an
+`OutcomeUnknownException` naming the key: check whether it happened, or send it again under
+that key. Every other failure of a keyed create keeps its type and carries the key as
+`HeyException.idempotencyKey`, and its network failure is not retryable. HEY honours no key
+today, so the key rides along and nothing is resent.
+
+`NotConfirmedException` and `OutcomeUnknownException` sit outside the sealed `HeyException`,
+so an exhaustive `when` over that still compiles; catch them by name. Both have exit code 7.
+
+```kotlin
+val habit = client.habits.create(request)
+val boxes = client.boxes.list(requestOptions = RequestOptions(freshness = FreshnessMode.Require))
+```
 
 ## Content and rendering versions
 

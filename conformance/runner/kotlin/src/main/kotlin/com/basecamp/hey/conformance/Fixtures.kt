@@ -30,8 +30,27 @@ data class TestCase(
     val repeatOperation: Int = 0,
     /** The per-call options the operation is made with. Only the operations [REQUEST_OPTION_OPERATIONS] names pass them on. */
     val requestOptions: CaseRequestOptions = CaseRequestOptions(),
+    /**
+     * Calls made, in order, on the same client before the case's own operation, each taking
+     * its answers from the front of [mockResponses]. Request indexes count the whole run.
+     */
+    val priorCalls: List<PriorCall> = emptyList(),
 ) {
     val isHeyLayer: Boolean get() = configOverrides.clientLayer == "hey"
+
+    /** [call], made as a case of its own on this case's client. */
+    fun prior(call: PriorCall): TestCase = copy(
+        operation = call.operation,
+        method = call.method,
+        path = call.path,
+        pathParams = call.pathParams,
+        queryParams = call.queryParams,
+        requestBody = call.requestBody,
+        requestOptions = call.requestOptions,
+        assertions = emptyList(),
+        repeatOperation = 0,
+        priorCalls = emptyList(),
+    )
 
     val runs: Int get() = maxOf(repeatOperation, 1)
 
@@ -66,6 +85,8 @@ data class MockResponse(
     val headers: Map<String, String> = emptyMap(),
     val body: JsonElement? = null,
     val delay: Long = 0,
+    /** The server reads the request and closes the connection without answering it. */
+    val networkError: Boolean = false,
 ) {
     val contentType: String? get() = headers.entries.firstOrNull { it.key.equals("content-type", ignoreCase = true) }?.value
 
@@ -79,6 +100,22 @@ data class Assertion(
     val min: Double = 0.0,
     val max: Double = 0.0,
     val path: String = "",
+    /** Which request the assertion reads, 0-based and negative from the end; null keeps each assertion's own default. */
+    val index: Int? = null,
+    /** The second request `requestHeaderSame` compares. */
+    val otherIndex: Int? = null,
+)
+
+/** A call made before the case's own, on the same client (docs/write-consistency.md, "Conformance"). */
+@Serializable
+data class PriorCall(
+    val operation: String,
+    val method: String = "",
+    val path: String = "",
+    val pathParams: JsonObject = JsonObject(emptyMap()),
+    val queryParams: JsonObject = JsonObject(emptyMap()),
+    val requestBody: JsonObject = JsonObject(emptyMap()),
+    val requestOptions: CaseRequestOptions = CaseRequestOptions(),
 )
 
 fun JsonObject.int64(key: String): Long = (this[key] as? JsonPrimitive)?.longOrNull ?: 0L
@@ -111,10 +148,28 @@ fun JsonObject.stringList(key: String): List<String> = (this[key]?.let { it as? 
 
 fun JsonObject.stringListOrNull(key: String): List<String>? = this[key]?.jsonArray?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
 
-/** A case's `requestOptions`, each one an option the operation is made with when true. */
+/** A case's `requestOptions`: the options the operation is made with. */
 @Serializable
-data class CaseRequestOptions(val noCache: Boolean = false, val noRetry: Boolean = false) {
-    val options: com.basecamp.hey.RequestOptions get() = com.basecamp.hey.RequestOptions(noCache = noCache, noRetry = noRetry)
+data class CaseRequestOptions(
+    val noCache: Boolean = false,
+    val noRetry: Boolean = false,
+    /** `automatic`, `require` or `omit`. */
+    val freshness: String? = null,
+    val idempotencyKey: String? = null,
+) {
+    val isDefault: Boolean get() = this == CaseRequestOptions()
+
+    val options: com.basecamp.hey.RequestOptions get() = com.basecamp.hey.RequestOptions(
+        noCache = noCache,
+        noRetry = noRetry,
+        freshness = when (freshness) {
+            null, "automatic" -> com.basecamp.hey.FreshnessMode.Automatic
+            "require" -> com.basecamp.hey.FreshnessMode.Require
+            "omit" -> com.basecamp.hey.FreshnessMode.Omit
+            else -> error("unknown freshness mode $freshness")
+        },
+        idempotencyKey = idempotencyKey,
+    )
 }
 
 /**
@@ -122,4 +177,4 @@ data class CaseRequestOptions(val noCache: Boolean = false, val noRetry: Boolean
  * parameter of every generated method, so each arm passes them itself; a case that sets them on any
  * other operation fails rather than run without them.
  */
-val REQUEST_OPTION_OPERATIONS = setOf("ListBoxes")
+val REQUEST_OPTION_OPERATIONS = setOf("ListBoxes", "CreateHabit")
