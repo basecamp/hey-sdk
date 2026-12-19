@@ -35,15 +35,19 @@ public struct ServedResponse: Sendable {
     public var delay: Duration
     /// How long to stall once ``body`` is sent, having promised more than it, before closing.
     public var stall: Duration
+    /// Close the connection once the request is read, answering nothing.
+    public var drop: Bool
 
     public init(
-        status: Int, headers: [(String, String)] = [], body: Data = Data(), delay: Duration = .zero, stall: Duration = .zero
+        status: Int, headers: [(String, String)] = [], body: Data = Data(), delay: Duration = .zero, stall: Duration = .zero,
+        drop: Bool = false
     ) {
         self.status = status
         self.headers = headers
         self.body = body
         self.delay = delay
         self.stall = stall
+        self.drop = drop
     }
 }
 
@@ -203,6 +207,7 @@ public final class LoopbackServer: @unchecked Sendable {
         lock.unlock()
         var response = respond(index, request)
         sleep(response.delay)
+        if response.drop { return }
         if !response.headers.contains(where: { $0.0.caseInsensitiveCompare("Content-Type") == .orderedSame }) {
             response.headers.append(("Content-Type", "application/json"))
         }

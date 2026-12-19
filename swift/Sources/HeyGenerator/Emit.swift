@@ -306,6 +306,16 @@ func renderRoutes(_ model: Model) -> String {
         out += "        \(routeConstant(operation.id)),\n"
     }
     out += "    ]\n}\n"
+    // Internal, and apart from Route's shape: which operations the client never resends a create
+    // of, under an idempotency key or otherwise (docs/write-consistency.md).
+    out += "\nextension Routes {\n"
+    out += "    /// The operations `behavior-model.json` marks `open_world`: a call can reach people outside the\n"
+    out += "    /// mailbox, so a keyed create among them is never resent and never probed for.\n"
+    out += "    static let openWorld: Set<String> = [\n"
+    for operation in operations where operation.openWorld {
+        out += "        \(literal(operation.id)),\n"
+    }
+    out += "    ]\n}\n"
     return out
 }
 

@@ -60,6 +60,13 @@ public struct HeyOperation: Sendable, CustomStringConvertible {
     var storageHop = false
     /// Where a download's body goes as it arrives (``HeyClient/download(_:to:)``).
     var bodySink: BodySink?
+    /// How the operation's reads use the client's read-your-writes tokens (``RequestOptions/freshness``).
+    var freshness: FreshnessMode = .automatic
+    /// The caller's `Idempotency-Key` (``RequestOptions/idempotencyKey``).
+    var callerKey: String?
+    /// The idempotency probe: its answer counts for nothing but what it says about key support, so
+    /// no token it carries is captured.
+    var isProbe = false
     /// Set by ``unsigned()``; a route the model marks unsigned goes unsigned without it.
     private var unsignedRequested = false
 
@@ -163,10 +170,22 @@ public struct HeyOperation: Sendable, CustomStringConvertible {
     public mutating func requestOptions(_ options: RequestOptions) {
         if options.noCache { skipsCache = true }
         if options.noRetry { skipsRetry = true }
+        freshness = options.freshness
+        if let key = options.idempotencyKey { callerKey = key }
     }
 
-    /// The options this request is sent under, for the pages walked on from its answer.
-    var sentOptions: RequestOptions { RequestOptions(noCache: skipsCache, noRetry: skipsRetry) }
+    /// The options this request is sent under, for the pages walked on from its answer: its
+    /// freshness mode with them, so every page of a `require` walk must be fresh. A key is a
+    /// create's, and no page is one.
+    var sentOptions: RequestOptions { RequestOptions(noCache: skipsCache, noRetry: skipsRetry, freshness: freshness) }
+
+    /// Whether the operation is a create that carries an `Idempotency-Key`: the POST of a modelled
+    /// route the model says is not idempotent and not unsigned. Not a form send, which HEY's
+    /// browser forms answer, nor a path the caller wrote.
+    var isKeyedCreate: Bool {
+        guard let route, method == .post, route.method == .post else { return false }
+        return !route.idempotent && !route.unsigned && !capturesRedirects && !isProbe
+    }
 
     /// One request inside another operation rather than an operation of its own: the operation
     /// hooks are skipped while the request hooks still fire, so a read a convenience makes on

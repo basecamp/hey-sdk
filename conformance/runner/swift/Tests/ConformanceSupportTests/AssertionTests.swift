@@ -97,6 +97,74 @@ final class AssertionTests: XCTestCase {
         XCTAssertNoThrow(try checkAll(run(recorded, minimum)))
     }
 
+    /// The write-consistency assertions name a request by index, negative from the end.
+    private func threeRequests() -> Recorded {
+        var recorded = Recorded()
+        recorded.paths = ["/calendar/habits.json", "/identity.json", "/calendar/habits.json"]
+        recorded.headers = [
+            [("Idempotency-Key", "k1")], [("Fresh-After", "v1.a")], [("Idempotency-Key", "k1"), ("Idempotency-Key", "k2")],
+        ]
+        return recorded
+    }
+
+    func testHeaderAssertionsReadTheIndexedRequest() {
+        let recorded = threeRequests()
+        XCTAssertNoThrow(try checkAll(run(recorded, Assertion(type: "headerPresent", path: "Fresh-After", index: 1))))
+        XCTAssertNoThrow(try checkAll(run(recorded, Assertion(type: "headerPresent", path: "Fresh-After", index: -2))))
+        XCTAssertTrue(failure(run(recorded, Assertion(type: "headerPresent", path: "Fresh-After", index: 0))).contains("request 0"))
+        XCTAssertNoThrow(try checkAll(run(recorded, Assertion(type: "headerAbsent", path: "Idempotency-Key", index: 1))))
+        XCTAssertTrue(failure(run(recorded, Assertion(type: "headerAbsent", path: "Idempotency-Key", index: -1))).contains("request 2"))
+        XCTAssertTrue(failure(run(recorded, Assertion(type: "headerAbsent", path: "Idempotency-Key", index: 3))).contains("no request 3"))
+        XCTAssertNoThrow(try checkAll(run(recorded, Assertion(type: "requestPath", expected: .string("/identity"), index: 1))))
+        XCTAssertTrue(failure(run(recorded, Assertion(type: "requestPath", expected: .string("/identity"), index: -1))).contains("request -1 path"))
+    }
+
+    func testARequestHeaderValueIsThereExactlyOnce() {
+        let recorded = threeRequests()
+        XCTAssertNoThrow(try checkAll(run(recorded, Assertion(type: "requestHeaderValue", expected: .string("k1"), path: "Idempotency-Key"))))
+        XCTAssertTrue(
+            failure(run(recorded, Assertion(type: "requestHeaderValue", expected: .string("k2"), path: "Idempotency-Key"))).contains("got \"k1\""))
+        XCTAssertTrue(
+            failure(run(recorded, Assertion(type: "requestHeaderValue", expected: .string("k1"), path: "Idempotency-Key", index: 2)))
+                .contains("2 times"))
+        XCTAssertTrue(
+            failure(run(recorded, Assertion(type: "requestHeaderValue", expected: .string("k1"), path: "Idempotency-Key", index: 1)))
+                .contains("0 times"))
+    }
+
+    func testRequestHeaderSameComparesTwoRequests() {
+        var recorded = threeRequests()
+        recorded.headers[2] = [("Idempotency-Key", "k1")]
+        let same = Assertion(type: "requestHeaderSame", expected: .bool(true), path: "Idempotency-Key", index: 0, otherIndex: -1)
+        let differ = Assertion(type: "requestHeaderSame", expected: .bool(false), path: "Idempotency-Key", index: 0, otherIndex: 2)
+        XCTAssertNoThrow(try checkAll(run(recorded, same)))
+        XCTAssertTrue(failure(run(recorded, differ)).contains("different"))
+        recorded.headers[2] = [("Idempotency-Key", "k2")]
+        XCTAssertNoThrow(try checkAll(run(recorded, differ)))
+        XCTAssertTrue(failure(run(recorded, same)).contains("equal"))
+        let missing = Assertion(type: "requestHeaderSame", expected: .bool(false), path: "Idempotency-Key", index: 0, otherIndex: 1)
+        XCTAssertTrue(failure(run(recorded, missing)).contains("once each"), "a request without the header is neither")
+    }
+
+    func testTheWriteConsistencyErrorsHaveTheirOwnCodes() {
+        let stale = run(
+            Recorded(), Assertion(type: "errorCode", expected: .string("not_confirmed")),
+            Assertion(type: "errorField", expected: .string("stale"), path: "freshness"),
+            Assertion(type: "errorField", expected: .bool(false), path: "retryable"),
+            outcome: .failure(NotConfirmedError(freshness: .stale, httpStatus: 200)))
+        XCTAssertNoThrow(try checkAll(stale))
+        let unknown = run(
+            Recorded(), Assertion(type: "errorCode", expected: .string("outcome_unknown")),
+            Assertion(type: "errorField", expected: .string("k1"), path: "idempotencyKey"),
+            Assertion(type: "errorField", expected: .number("410"), path: "httpStatus"),
+            outcome: .failure(OutcomeUnknownError(idempotencyKey: "k1", httpStatus: 410, message: "gone", requestId: nil)))
+        XCTAssertNoThrow(try checkAll(unknown))
+        let wrong = run(
+            Recorded(), Assertion(type: "errorCode", expected: .string("not_confirmed")),
+            outcome: .failure(OutcomeUnknownError(idempotencyKey: "k1", httpStatus: 410, message: "gone", requestId: nil)))
+        XCTAssertTrue(failure(wrong).contains("outcome_unknown"))
+    }
+
     func testAScalarQueryParameterHasToBeThereExactlyOnce() throws {
         var recorded = Recorded()
         recorded.paths = ["/boxes.json"]
