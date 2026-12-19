@@ -62,15 +62,19 @@ final class WorldTests: XCTestCase {
     }
 
     func testAnEditSendsJsonAndLeavesOutWhatItWasNotGiven() async throws {
-        let hey = mockHey(ok(worldPost))
+        let hey = mockHey(ok(worldPost), ok(worldPost))
         let log = OperationLog()
-        try await hey.client(hooks: log).world.updatePost(token: "a1b2c3d4", subject: "On writing even less", content: "")
-        XCTAssertEqual(hey.requests.count, 1)
+        let world = try hey.client(hooks: log).world
+        try await world.updatePost(token: "a1b2c3d4", subject: "On writing even less")
+        try await world.updatePost(token: "a1b2c3d4", subject: "", content: "")
+        XCTAssertEqual(hey.requests.count, 2)
         let request = hey.requests[0]
         XCTAssertEqual(request.method, "PATCH")
         XCTAssertEqual(request.path, "/world/posts/a1b2c3d4.json")
-        XCTAssertEqual(request.body, #"{"world_post":{"subject":"On writing even less"}}"#)
-        XCTAssertEqual(log.started, ["World.UpdateWorldPost:world_post:true:nil"])
+        XCTAssertEqual(request.body, #"{"world_post":{"subject":"On writing even less"}}"#, "a nil content is left off the wire")
+        let cleared = try JSONSerialization.jsonObject(with: Data(hey.requests[1].body.utf8)) as? [String: [String: String]]
+        XCTAssertEqual(cleared, ["world_post": ["subject": "", "content": ""]], "an empty subject and content are sent, which clears them")
+        XCTAssertEqual(log.started, ["World.UpdateWorldPost:world_post:true:nil", "World.UpdateWorldPost:world_post:true:nil"])
     }
 
     func testDeletingAndPinningAPostNameItByItsToken() async throws {

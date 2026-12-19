@@ -62,7 +62,7 @@ async fn a_new_sticky_carries_its_size_and_an_edit_leaves_out_what_it_was_not_gi
         .unwrap();
     let edited = client
         .stickies()
-        .update_sticky(1, "Call the electrician", None)
+        .update_sticky(1, Some("Call the electrician"), None)
         .await
         .unwrap();
 
@@ -75,6 +75,39 @@ async fn a_new_sticky_carries_its_size_and_an_edit_leaves_out_what_it_was_not_gi
     assert_eq!(
         sent_json(&server, 1).await,
         json!({ "sticky": { "body": "Call the electrician" } })
+    );
+}
+
+/// An empty body is sent, which clears it; a body left `None` is left off the wire, so a
+/// resize leaves the text alone.
+#[tokio::test]
+async fn an_empty_body_clears_it_and_a_missing_one_is_left_alone() {
+    let server = MockServer::start().await;
+    Mock::given(method("PATCH"))
+        .and(path("/stickies/1.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": 1, "body": "" })))
+        .mount(&server)
+        .await;
+    let client = client(&server);
+
+    client
+        .stickies()
+        .update_sticky(1, Some(""), None)
+        .await
+        .unwrap();
+    client
+        .stickies()
+        .update_sticky(1, None, Some(StickySize::Small))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        sent_json(&server, 0).await,
+        json!({ "sticky": { "body": "" } })
+    );
+    assert_eq!(
+        sent_json(&server, 1).await,
+        json!({ "sticky": { "size": "small" } })
     );
 }
 

@@ -25,14 +25,18 @@ final class CollectionsServiceTests: XCTestCase {
     }
 
     func testARevisionSendsOnlyWhatItNamesAsTheGeneratedUpdateDoes() async throws {
-        let hey = mockHey(ok(""))
-        try await hey.client().collections.updateCollection(collectionId: 5, params: UpdateCollectionParams(name: "Renamed", summary: ""))
-        XCTAssertEqual(hey.requests.count, 1)
+        let hey = mockHey(ok(""), ok(""))
+        let client = try hey.client()
+        try await client.collections.updateCollection(collectionId: 5, params: UpdateCollectionParams(name: "Renamed", summary: ""))
+        try await client.collections.updateCollection(collectionId: 5, params: UpdateCollectionParams(name: ""))
+        XCTAssertEqual(hey.requests.count, 2)
         let request = hey.requests[0]
         XCTAssertEqual(request.path, "/collections/5.json")
         let collection = try XCTUnwrap(try jsonObject(request.body)["collection"] as? [String: Any])
         XCTAssertEqual(collection["name"] as? String, "Renamed")
-        XCTAssertTrue(collection["summary"] == nil || collection["summary"] is NSNull, "an empty summary is no summary, and is left as it was")
+        XCTAssertEqual(collection["summary"] as? String, "", "an empty summary is sent, which clears it")
+        let unnamed = try XCTUnwrap(try jsonObject(hey.requests[1].body)["collection"] as? [String: Any])
+        XCTAssertTrue(unnamed.isEmpty, "an empty name and a nil summary are left off the wire, and so left as they were")
     }
 
     func testACollectionIsDeletedByItsPath() async throws {

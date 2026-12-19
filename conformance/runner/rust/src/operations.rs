@@ -677,16 +677,13 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
                 .await?,
         ),
         "UpdateSnippet" => {
+            // Through the convenience, so update-clears.json proves its "" reaches the wire.
             client
                 .snippets()
-                .update(
+                .update_snippet(
                     int64_param(path, "snippetId"),
-                    &models::UpdateSnippetRequestContent {
-                        snippet: models::OptionalSnippetParams {
-                            name: Some(string_param(body, "name")),
-                            content: string_ptr_param(body, "content"),
-                        },
-                    },
+                    string_ptr_param(body, "name").as_deref(),
+                    string_ptr_param(body, "content").as_deref(),
                 )
                 .await?;
             Ok(Outcome::Unit)
@@ -1680,15 +1677,14 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             .await
         }
         "UpdateCollection" => {
-            let request = models::UpdateCollectionRequestContent {
-                collection: models::CollectionPayload {
-                    name: non_empty_string_param(body, "name"),
-                    summary: string_ptr_param(body, "summary"),
-                },
+            // Through the convenience, so update-clears.json proves its "" reaches the wire.
+            let params = collections::UpdateCollectionParams {
+                name: string_ptr_param(body, "name"),
+                summary: string_ptr_param(body, "summary"),
             };
             client
                 .collections()
-                .update(int64_param(path, "collectionId"), &request)
+                .update_collection(int64_param(path, "collectionId"), &params)
                 .await?;
             Ok(Outcome::Unit)
         }
@@ -1700,12 +1696,22 @@ async fn execute_operation(client: &Client, case: &TestCase) -> Result<Outcome, 
             json(client.stickies().list(&params).await?)
         }
         "CreateSticky" => json(client.stickies().create(&sticky_body(body)).await?),
-        "UpdateSticky" => json(
-            client
-                .stickies()
-                .update(int64_param(path, "stickyId"), &sticky_body(body))
-                .await?,
-        ),
+        "UpdateSticky" => {
+            // Through the convenience, so update-clears.json proves its "" reaches the wire.
+            let size = non_empty_string_param(body, "size")
+                .map(|size| size.parse::<stickies::StickySize>())
+                .transpose()?;
+            json(
+                client
+                    .stickies()
+                    .update_sticky(
+                        int64_param(path, "stickyId"),
+                        string_ptr_param(body, "body").as_deref(),
+                        size,
+                    )
+                    .await?,
+            )
+        }
         "DeleteCollection" => {
             client
                 .collections()
@@ -2114,7 +2120,6 @@ fn contact_payload(body: &Params) -> models::ContactPayload {
 fn sticky_body(body: &Params) -> models::StickyRequestContent {
     models::StickyRequestContent {
         sticky: models::StickyPayload {
-            // A body sent as "" clears the sticky (update-clears.json).
             body: string_ptr_param(body, "body"),
             size: non_empty_string_param(body, "size"),
         },

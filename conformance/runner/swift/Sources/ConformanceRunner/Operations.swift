@@ -276,8 +276,8 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
             try await client.collections.create(
                 body: CreateCollectionRequestContent(collection: CollectionParams(name: body.string("name")), accountId: accountId == 0 ? nil : accountId)))
     case "UpdateSnippet":
-        try await client.snippets.update(
-            snippetId: path.int("snippetId"), body: UpdateSnippetRequestContent(snippet: OptionalSnippetParams(name: body.string("name"), content: body.stringOrNil("content"))))
+        // Through the convenience, so update-clears.json proves its "" reaches the wire.
+        try await client.snippets.update(snippetId: path.int("snippetId"), name: body.stringOrNil("name"), content: body.stringOrNil("content"))
         return .unit
     case "ListWorldLists": return try asJSON(try await client.world.listLists())
     case "GetWorldList":
@@ -286,8 +286,8 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "GetWorldPost": return try asJSON(try await client.world.getPost(postToken: path.string("postToken")))
     case "GetWorldPostEdit": return try asJSON(try await client.world.getPostEdit(postToken: path.string("postToken")))
     case "UpdateWorldPost":
-        _ = try await client.world.updatePost(
-            postToken: path.string("postToken"), body: UpdateWorldPostRequestContent(worldPost: WorldPostParams(subject: body.string("subject"), content: body.stringOrNil("content"))))
+        // Through the convenience, so update-clears.json proves its "" reaches the wire.
+        try await client.world.updatePost(token: path.string("postToken"), subject: body.stringOrNil("subject"), content: body.stringOrNil("content"))
         return .unit
     case "DeleteWorldPost":
         try await client.world.deletePost(postToken: path.string("postToken"))
@@ -661,16 +661,20 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
                 collectionId: path.int("collectionId"), options: GetCollectionOptions(page: query.gatedString("page"))),
             follow)
     case "UpdateCollection":
-        try await client.collections.update(
+        // Through the convenience, so update-clears.json proves its "" reaches the wire.
+        try await client.collections.updateCollection(
             collectionId: path.int("collectionId"),
-            body: UpdateCollectionRequestContent(
-                collection: CollectionPayload(name: body.nonEmptyString("name"), summary: body.stringOrNil("summary"))))
+            params: UpdateCollectionParams(name: body.stringOrNil("name"), summary: body.stringOrNil("summary")))
         return .unit
 
     case "ListStickies":
         return try asJSON(try await client.stickies.list(options: ListStickiesOptions(limit: query.gatedInt("limit").map { Int32($0) })))
     case "CreateSticky": return try asJSON(try await client.stickies.create(body: stickyBody(body)))
-    case "UpdateSticky": return try asJSON(try await client.stickies.update(stickyId: path.int("stickyId"), body: stickyBody(body)))
+    case "UpdateSticky":
+        // Through the convenience, so update-clears.json proves its "" reaches the wire.
+        return try asJSON(
+            try await client.stickies.updateSticky(
+                stickyId: path.int("stickyId"), body: body.stringOrNil("body"), size: try body.nonEmptyString("size").map(StickySize.parse)))
     case "DeleteCollection":
         try await client.collections.delete(collectionId: path.int("collectionId"))
         return .unit

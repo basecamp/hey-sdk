@@ -1825,11 +1825,23 @@
       "operation": "UpdateWorldPost"
     },
     {
+      "name": "UpdateWorldPost leaves an unset content off the wire",
+      "operation": "UpdateWorldPost"
+    },
+    {
       "name": "UpdateSticky clears the body with an empty string",
       "operation": "UpdateSticky"
     },
     {
+      "name": "UpdateSticky leaves an unset body off the wire",
+      "operation": "UpdateSticky"
+    },
+    {
       "name": "UpdateSnippet clears the content with an empty string",
+      "operation": "UpdateSnippet"
+    },
+    {
+      "name": "UpdateSnippet leaves unset content off the wire",
       "operation": "UpdateSnippet"
     },
     {

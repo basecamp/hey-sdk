@@ -65,15 +65,13 @@ class WorldService(client: HeyClient) : GeneratedWorldService(client) {
     }
 
     /**
-     * Edits a published post. An empty subject or content is left off the wire, and so left as
-     * it was. The generated [updatePost] takes the same request as a body.
+     * Edits a published post. A [subject] or [content] left null is left off the wire, and so left
+     * as it was; an empty one clears it. The generated [updatePost] takes the same request as a body.
      */
-    suspend fun updatePost(token: String, subject: String, content: String) {
+    suspend fun updatePost(token: String, subject: String? = null, content: String? = null) {
         updatePost(
             token,
-            UpdateWorldPostRequestContent(
-                worldPost = WorldPostParams(subject = subject.ifEmpty { null }, content = content.ifEmpty { null }),
-            ),
+            UpdateWorldPostRequestContent(worldPost = WorldPostParams(subject = subject, content = content)),
         )
     }
 

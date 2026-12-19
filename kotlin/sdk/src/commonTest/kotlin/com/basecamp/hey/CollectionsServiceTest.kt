@@ -5,7 +5,6 @@ import com.basecamp.hey.services.CreateCollectionParams
 import com.basecamp.hey.services.UpdateCollectionParams
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -36,13 +35,16 @@ class CollectionsServiceTest {
 
     @Test
     fun aRevisionSendsOnlyWhatItNamesAsTheGeneratedUpdateDoes() = runTest {
-        val hey = mockHey(ok(""))
-        hey.client().collections.updateCollection(5, UpdateCollectionParams(name = "Renamed", summary = ""))
-        val request = hey.requests.single()
-        assertEquals("/collections/5.json", request.path)
-        val collection = Json.parseToJsonElement(request.body).jsonObject.getValue("collection").jsonObject
+        val hey = mockHey(ok(""), ok(""))
+        val client = hey.client()
+        client.collections.updateCollection(5, UpdateCollectionParams(name = "Renamed", summary = ""))
+        client.collections.updateCollection(5, UpdateCollectionParams(name = ""))
+        assertEquals("/collections/5.json", hey.requests[0].path)
+        val collection = Json.parseToJsonElement(hey.requests[0].body).jsonObject.getValue("collection").jsonObject
         assertEquals("Renamed", collection.getValue("name").jsonPrimitive.content)
-        assertTrue(collection["summary"] == null || collection["summary"] is JsonNull, "an empty summary is no summary, and is left as it was")
+        assertEquals("", collection.getValue("summary").jsonPrimitive.content, "an empty summary is sent, which clears it")
+        val unnamed = Json.parseToJsonElement(hey.requests[1].body).jsonObject.getValue("collection").jsonObject
+        assertTrue(unnamed.isEmpty(), "an empty name and a null summary are left off the wire, and so left as they were")
     }
 
     @Test

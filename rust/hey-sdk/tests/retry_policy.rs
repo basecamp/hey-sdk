@@ -529,7 +529,7 @@ async fn a_patch_the_model_calls_idempotent_is_resent_under_its_policy() {
 
     let edited = client(&server)
         .stickies()
-        .update_sticky(1, "Call the electrician", None)
+        .update_sticky(1, Some("Call the electrician"), None)
         .await
         .unwrap();
 
