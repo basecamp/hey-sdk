@@ -85,9 +85,8 @@ func (e *NotConfirmedError) ExitCode() int { return ExitAPI }
 // Client.FreshAfter returns it, for traffic the SDK does not send: an app's own
 // networking, a WebView handed a token, a CLI that carries one across processes.
 type FreshAfterJar struct {
-	mu       sync.Mutex
-	entries  []freshAfterEntry // ascending index
-	received uint64            // tokens ever received: the next index
+	mu      sync.Mutex
+	entries []freshAfterEntry // in the order received
 	// now reads the clock; time.Now's reading is monotonic. Tests inject one.
 	now func() time.Time
 }
@@ -95,7 +94,6 @@ type FreshAfterJar struct {
 type freshAfterEntry struct {
 	token      string
 	receivedAt time.Time
-	index      uint64
 }
 
 func newFreshAfterJar() *FreshAfterJar {
@@ -121,16 +119,15 @@ func (j *FreshAfterJar) Tokens() []string {
 	return tokens
 }
 
-// Absorb adds a token received elsewhere, as if it arrived now. It supersedes nothing,
-// since nothing says what it covers. A value outside the token grammar (1 to 512
-// characters of A-Z, a-z, 0-9, '.', '_' and '-') is refused with a usage *Error.
+// Absorb adds a token received elsewhere, as if it arrived now. A value outside the token
+// grammar (1 to 512 characters of A-Z, a-z, 0-9, '.', '_' and '-') is refused with a usage *Error.
 func (j *FreshAfterJar) Absorb(token string) error {
 	if !validFreshAfterToken(token) {
 		return ErrUsage("a Fresh-After token is 1 to 512 characters of A-Z, a-z, 0-9, '.', '_' and '-'")
 	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	j.addLocked(token, 0)
+	j.addLocked(token)
 	return nil
 }
 
@@ -141,26 +138,25 @@ func (j *FreshAfterJar) Clear() {
 	j.entries = nil
 }
 
-// capture adds token, answering a request sent when the jar had received n tokens: every
-// entry received before that request was sent, and any holding the same token, is
-// superseded.
-func (j *FreshAfterJar) capture(token string, n uint64) {
+// capture adds token from a response on the API origin. A newer token never replaces an
+// older one: a token names only the writes its minting primary had made, so after a
+// failover it need not cover a write an older token names.
+func (j *FreshAfterJar) capture(token string) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	j.addLocked(token, n)
+	j.addLocked(token)
 }
 
-// addLocked drops every entry below index n and any holding token, adds token at the next
-// index, and keeps the newest four.
-func (j *FreshAfterJar) addLocked(token string, n uint64) {
+// addLocked drops any entry holding token, adds token as the newest, and keeps the newest
+// four.
+func (j *FreshAfterJar) addLocked(token string) {
 	kept := j.entries[:0]
 	for _, e := range j.entries {
-		if e.index >= n && e.token != token {
+		if e.token != token {
 			kept = append(kept, e)
 		}
 	}
-	kept = append(kept, freshAfterEntry{token: token, receivedAt: j.clock(), index: j.received})
-	j.received++
+	kept = append(kept, freshAfterEntry{token: token, receivedAt: j.clock()})
 	if over := len(kept) - freshAfterMaxTokens; over > 0 {
 		kept = kept[over:]
 	}
@@ -181,9 +177,8 @@ func (j *FreshAfterJar) expireLocked() {
 
 // sending is what a read sent now carries: the request Fresh-After for the live tokens,
 // oldest first, the oldest left off until it fits freshAfterMaxHeaderBytes (empty with no
-// live token), and how many tokens the jar has received, which a token answering the
-// read supersedes by.
-func (j *FreshAfterJar) sending() (header string, n uint64) {
+// live token).
+func (j *FreshAfterJar) sending() string {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.expireLocked()
@@ -193,18 +188,11 @@ func (j *FreshAfterJar) sending() (header string, n uint64) {
 	}
 	for len(tokens) > 0 {
 		if v := strings.Join(tokens, ", "); len(v) <= freshAfterMaxHeaderBytes {
-			return v, j.received
+			return v
 		}
 		tokens = tokens[1:]
 	}
-	return "", j.received
-}
-
-// count is how many tokens the jar has ever received.
-func (j *FreshAfterJar) count() uint64 {
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	return j.received
+	return ""
 }
 
 // drop removes every entry holding one of tokens.
@@ -351,12 +339,9 @@ func (t *consistencyTransport) RoundTrip(req *http.Request) (*http.Response, err
 	// The request handed in is the caller's to keep as it was.
 	out := req.Clone(ctx)
 	removeFreshAfterCookie(out)
-	n := s.jar.count()
 	if onOrigin && isReadMethod(out.Method) && !isProbe(ctx) && freshnessModeOf(ctx) != FreshnessOmit &&
 		out.Header.Get("Fresh-After") == "" {
-		var header string
-		header, n = s.jar.sending()
-		if header != "" {
+		if header := s.jar.sending(); header != "" {
 			out.Header.Set("Fresh-After", header)
 			if out.Header.Get("Cache-Control") == "" {
 				out.Header.Set("Cache-Control", "no-cache")
@@ -377,7 +362,7 @@ func (t *consistencyTransport) RoundTrip(req *http.Request) (*http.Response, err
 				s.jar.drop(sentFreshAfterTokens(out.Header))
 			}
 			if values := resp.Header.Values("Fresh-After"); len(values) == 1 && validFreshAfterToken(values[0]) {
-				s.jar.capture(values[0], n)
+				s.jar.capture(values[0])
 			}
 		}
 	}

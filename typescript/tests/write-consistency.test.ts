@@ -67,15 +67,14 @@ describe("the jar, under an injected clock", () => {
     expect(jar.outgoing()).toBeUndefined();
   });
 
-  it("a response supersedes only what was received before its request, and an equal token", () => {
+  it("a newer token replaces no older one, and an equal token moves to newest", () => {
     const jar = new TokenJar(() => 0);
     jar.absorb("a");
-    const started = jar.received;
     jar.absorb("b");
-    jar.capture("c", started);
-    expect(jar.tokens()).toEqual(["b", "c"]);
-    jar.capture("b", 0);
-    expect(jar.tokens()).toEqual(["c", "b"]);
+    jar.capture("c");
+    expect(jar.tokens()).toEqual(["a", "b", "c"]);
+    jar.capture("b");
+    expect(jar.tokens()).toEqual(["a", "c", "b"]);
   });
 });
 

@@ -109,7 +109,7 @@ final class WriteConsistencyTests: XCTestCase {
         XCTAssertEqual(jar.tokens().count, 4, "leaving one off the header drops nothing")
     }
 
-    func testAbsorbRefusesAValueOutsideTheGrammarAndSupersedesNothing() throws {
+    func testAbsorbRefusesAValueOutsideTheGrammarAndANewerTokenReplacesNoOlderOne() throws {
         let jar = FreshAfterJar(clock: ContinuousClock().monotonicNow)
         for bad in ["", "v1 a", "v1.a,v1.b", "café", String(repeating: "a", count: 513)] {
             XCTAssertThrowsError(try jar.absorb(bad)) { error in
@@ -118,15 +118,14 @@ final class WriteConsistencyTests: XCTestCase {
         }
         try jar.absorb("v1.a")
         try jar.absorb("v1.b")
-        XCTAssertEqual(jar.tokens(), ["v1.a", "v1.b"], "an absorbed token supersedes nothing")
-        let builtAt = jar.receivedCount
+        XCTAssertEqual(jar.tokens(), ["v1.a", "v1.b"], "an absorbed token replaces nothing")
         try jar.absorb("v1.c")
-        jar.capture("v1.d", builtAt: builtAt)
-        XCTAssertEqual(jar.tokens(), ["v1.c", "v1.d"], "a captured token supersedes only what arrived before its request")
-        jar.capture("v1.d", builtAt: jar.receivedCount)
-        XCTAssertEqual(jar.tokens(), ["v1.d"], "a captured token supersedes everything received before its request")
-        try jar.absorb("v1.d")
-        XCTAssertEqual(jar.tokens(), ["v1.d"], "an equal token replaces the one held")
+        jar.capture("v1.d")
+        XCTAssertEqual(jar.tokens(), ["v1.a", "v1.b", "v1.c", "v1.d"], "a captured token replaces no older one")
+        jar.capture("v1.b")
+        XCTAssertEqual(jar.tokens(), ["v1.a", "v1.c", "v1.d", "v1.b"], "an equal token moves to the newest")
+        jar.capture("v1.e")
+        XCTAssertEqual(jar.tokens(), ["v1.c", "v1.d", "v1.b", "v1.e"], "the earliest received goes past four")
     }
 
     func testATokenExpires15SecondsAfterItArrived() throws {

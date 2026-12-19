@@ -1161,8 +1161,6 @@ class HeyClient internal constructor(
         val credentials: Credentials,
         /** The credentials the request was signed under, so a 401 knows whether they are already stale, or already known not to renew. */
         val signedUnder: Generation,
-        /** How many tokens the jar had received when the request was built: what a token its answer brings supersedes. */
-        val startedAt: Long = 0,
         /** The `Fresh-After` tokens the request carried, which an answer of `Freshness: invalid` drops. */
         val carried: List<String> = emptyList(),
     )
@@ -1277,10 +1275,7 @@ class HeyClient internal constructor(
         cached?.second?.etag?.takeIf { it.isNotEmpty() }?.let { request.header(HttpHeaders.IfNoneMatch, it) }
         idempotencyKey?.let { request.header(IdempotencyKeys.HEADER, it) }
         // A read of HEY's API carries the jar's live tokens, oldest first, and asks every cache
-        // between it and HEY to revalidate; the response cache still sends its validator. The
-        // count is read first, so a token that lands while the request is out is not one its
-        // answer supersedes.
-        val startedAt = shared.freshAfter.received()
+        // between it and HEY to revalidate; the response cache still sends its validator.
         val carried = if (operation.method == Method.GET && !operation.probe && operation.freshness != FreshnessMode.Omit && fromApiOrigin(operation, url)) {
             shared.freshAfter.sendable()
         } else {
@@ -1290,7 +1285,7 @@ class HeyClient internal constructor(
             request.header(FreshAfterJar.FRESH_AFTER, carried.joinToString(FreshAfterJar.SEPARATOR))
             request.header(HttpHeaders.CacheControl, "no-cache")
         }
-        return Prepared(request, cached, credentials, signedUnder, startedAt, carried)
+        return Prepared(request, cached, credentials, signedUnder, carried)
     }
 
     private fun lookUp(cache: ResponseCache, key: String): Pair<String, CachedResponse> {
@@ -1420,7 +1415,7 @@ class HeyClient internal constructor(
     private fun observe(operation: Operation, prepared: Prepared, status: Int, headers: Headers) {
         shared.idempotency.observe(status, headers)
         if (operation.probe) return
-        FreshAfterJar.tokenOf(headers)?.let { shared.freshAfter.capture(it, prepared.startedAt) }
+        FreshAfterJar.tokenOf(headers)?.let { shared.freshAfter.capture(it) }
         if (prepared.carried.isNotEmpty() && FreshAfterJar.freshnessOf(headers) == "invalid") {
             shared.freshAfter.drop(prepared.carried)
         }

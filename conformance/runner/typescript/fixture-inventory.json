@@ -1509,7 +1509,11 @@
       "operation": "ListBoxes"
     },
     {
-      "name": "Serial writes keep only the newest token",
+      "name": "Serial writes keep each token",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "Five serial writes send the newest four tokens",
       "operation": "ListBoxes"
     },
     {

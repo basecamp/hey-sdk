@@ -106,22 +106,19 @@ class FreshAfterJar internal constructor(timeSource: TimeSource = TimeSource.Mon
     /** Milliseconds on the client's monotonic clock. */
     private fun now(): Long = origin.elapsedNow().inWholeMilliseconds
 
-    private class Entry(val token: String, val receivedAt: Long, val index: Long)
+    private class Entry(val token: String, val receivedAt: Long)
 
-    /** [received] counts the tokens the jar has ever received: the next entry's index. */
-    private class State(val entries: List<Entry>, val received: Long)
-
-    private val state = AtomicReference(State(emptyList(), 0))
+    /** The held entries, in the order they were received. */
+    private val state = AtomicReference(emptyList<Entry>())
 
     /** The live tokens, oldest first. */
     fun tokens(): List<String> {
         val at = now()
-        return state.load().entries.filter { live(it, at) }.map { it.token }
+        return state.load().filter { live(it, at) }.map { it.token }
     }
 
     /**
-     * Adds [token], received elsewhere, as if it arrived now. It supersedes nothing, since
-     * nothing says what it covers.
+     * Adds [token], received elsewhere, as if it arrived now.
      *
      * @throws HeyException.Usage when [token] is not 1 to 512 characters of letters, digits,
      *   `.`, `_` and `-`.
@@ -130,18 +127,15 @@ class FreshAfterJar internal constructor(timeSource: TimeSource = TimeSource.Mon
         if (!isToken(token)) {
             throw HeyException.Usage("a Fresh-After token is 1 to $MAX_TOKEN_LENGTH characters of letters, digits, '.', '_' and '-'")
         }
-        add(token, supersedeBelow = null)
+        capture(token)
     }
 
     /** Drops every entry. */
     fun clear() {
-        update { State(emptyList(), it.received) }
+        update { emptyList() }
     }
 
     override fun toString(): String = "FreshAfterJar(${tokens().size} live)"
-
-    /** How many tokens the jar has received: read as a request is built, handed back to [capture]. */
-    internal fun received(): Long = state.load().received
 
     /**
      * The tokens a read carries in its `Fresh-After`: the live ones, oldest first, less the
@@ -157,30 +151,25 @@ class FreshAfterJar internal constructor(timeSource: TimeSource = TimeSource.Mon
     }
 
     /**
-     * Captures [token], answering a request built when the jar had received [startedAt]
-     * tokens: every entry that request's server state already covers (index below [startedAt])
-     * and any equal token go, then the token joins, and the oldest go while more than
-     * [MAX_TOKENS] remain.
+     * Captures [token] from a response on the API origin: any equal token goes, then the token
+     * joins as the newest, and the oldest go while more than [MAX_TOKENS] remain. A newer token
+     * never replaces an older one: a token names only the writes its minting primary had made,
+     * so after a failover it need not cover a write an older token names.
      */
-    internal fun capture(token: String, startedAt: Long) = add(token, supersedeBelow = startedAt)
+    internal fun capture(token: String) {
+        val at = now()
+        update { entries ->
+            (entries.filter { live(it, at) && it.token != token } + Entry(token, at)).takeLast(MAX_TOKENS)
+        }
+    }
 
     /** Drops every entry holding one of [tokens]: a read answered `Freshness: invalid` carried them. */
     internal fun drop(tokens: Collection<String>) {
         if (tokens.isEmpty()) return
-        update { s -> State(s.entries.filter { it.token !in tokens }, s.received) }
+        update { entries -> entries.filter { it.token !in tokens } }
     }
 
-    private fun add(token: String, supersedeBelow: Long?) {
-        val at = now()
-        update { s ->
-            val kept = s.entries.filter {
-                live(it, at) && it.token != token && (supersedeBelow == null || it.index >= supersedeBelow)
-            }
-            State((kept + Entry(token, at, s.received)).takeLast(MAX_TOKENS), s.received + 1)
-        }
-    }
-
-    private inline fun update(transform: (State) -> State) {
+    private inline fun update(transform: (List<Entry>) -> List<Entry>) {
         while (true) {
             val current = state.load()
             if (state.compareAndSet(current, transform(current))) return

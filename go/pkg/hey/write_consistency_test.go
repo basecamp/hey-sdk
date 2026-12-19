@@ -58,23 +58,31 @@ func consistencyClient(s *consistencyServer, opts ...ClientOption) *Client {
 
 var habit = HabitParams{Name: "Morning run", Icon: "run", Color: "green", Days: []int32{1, 3, 5}}
 
-// Two writes sent before either was answered, answered in reverse order: neither token
-// supersedes the other, since neither answer covers the other write.
+// Two writes answered in reverse order keep both tokens, beside an older one: a newer token
+// never replaces an older one.
 func TestFreshAfterOverlappingWritesAnsweredInReverseOrder(t *testing.T) {
 	jar := newFreshAfterJar()
 	jar.Absorb("older")
-	nA := jar.count()
-	nB := jar.count()
-	jar.capture("tokenB", nB) // B answered first
-	jar.capture("tokenA", nA)
-	if got := fmt.Sprint(jar.Tokens()); got != "[tokenB tokenA]" {
-		t.Fatalf("tokens = %s, want both overlapping writes' tokens and none older", got)
+	jar.capture("tokenB") // B answered first
+	jar.capture("tokenA")
+	if got := fmt.Sprint(jar.Tokens()); got != "[older tokenB tokenA]" {
+		t.Fatalf("tokens = %s, want every token, in arrival order", got)
 	}
 
-	// A write sent after both answers supersedes them.
-	jar.capture("tokenC", jar.count())
-	if got := fmt.Sprint(jar.Tokens()); got != "[tokenC]" {
-		t.Fatalf("tokens = %s, want only the serial write's", got)
+	// A write sent after both answers replaces neither: a token names only the writes its
+	// minting primary had made, so it need not cover theirs. The cap of four drops the
+	// earliest received, and a repeated token moves to newest.
+	jar.capture("tokenC")
+	if got := fmt.Sprint(jar.Tokens()); got != "[older tokenB tokenA tokenC]" {
+		t.Fatalf("tokens = %s, want all four, oldest first", got)
+	}
+	jar.capture("tokenD")
+	if got := fmt.Sprint(jar.Tokens()); got != "[tokenB tokenA tokenC tokenD]" {
+		t.Fatalf("tokens = %s, want the newest four", got)
+	}
+	jar.capture("tokenB")
+	if got := fmt.Sprint(jar.Tokens()); got != "[tokenA tokenC tokenD tokenB]" {
+		t.Fatalf("tokens = %s, want the repeat moved to newest", got)
 	}
 }
 
@@ -200,7 +208,7 @@ func TestFreshAfterJarCapAndHeaderCap(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	header, _ := jar.sending()
+	header := jar.sending()
 	if want := strings.Join([]string{long("b"), long("c"), long("d")}, ", "); header != want {
 		t.Fatalf("header is %d bytes, want the oldest left off to fit 2048 (%d bytes)", len(header), len(want))
 	}
@@ -244,7 +252,7 @@ func TestFreshAfterAbsorbAndClear(t *testing.T) {
 func TestFreshAfterExpiry(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	jar := &FreshAfterJar{now: func() time.Time { return now }}
-	jar.capture("t", 0)
+	jar.capture("t")
 	now = now.Add(freshAfterTTL - time.Millisecond)
 	if len(jar.Tokens()) != 1 {
 		t.Fatal("token expired early")

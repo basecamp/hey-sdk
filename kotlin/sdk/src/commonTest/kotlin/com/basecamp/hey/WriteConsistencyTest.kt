@@ -32,15 +32,13 @@ class WriteConsistencyTest {
     @Test
     fun overlappingWritesAnsweredInReverseOrderKeepBothTokens() {
         val jar = FreshAfterJar()
-        // Both writes are built before either answers, so neither answer covers the other.
-        val first = jar.received()
-        val second = jar.received()
-        jar.capture("tok-second", second)
-        jar.capture("tok-first", first)
+        jar.capture("tok-second")
+        jar.capture("tok-first")
         assertEquals(listOf("tok-second", "tok-first"), jar.tokens())
-        // A write built after both answered covers them, and its token supersedes both.
-        jar.capture("tok-third", jar.received())
-        assertEquals(listOf("tok-third"), jar.tokens())
+        // A write built after both answered replaces neither: a token names only the writes its
+        // minting primary had made, so it need not cover theirs.
+        jar.capture("tok-third")
+        assertEquals(listOf("tok-second", "tok-first", "tok-third"), jar.tokens())
     }
 
     @Test

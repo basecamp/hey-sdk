@@ -97,8 +97,7 @@ export interface FreshAfterJar {
   /** The live tokens, oldest first. */
   tokens(): string[];
   /**
-   * Adds a token received elsewhere, as if it arrived now, superseding nothing. A value outside
-   * the token grammar (1 to 512 characters of `[A-Za-z0-9._-]`) is refused with `usage`.
+   * Adds a token received elsewhere, as if it arrived now. A value outside the token grammar (1 to 512 characters of `[A-Za-z0-9._-]`) is refused with `usage`.
    */
   absorb(token: string): void;
   /** Drops every token. */
@@ -109,13 +108,12 @@ interface Entry {
   token: string;
   /** The monotonic clock's reading when the token arrived. */
   receivedAt: number;
-  /** How many tokens the jar had received before this one. */
+  /** The token's place in arrival order: what a request's ticket names it by. */
   index: number;
 }
 
-/** What one request carried, and how many tokens the jar had received when it was built. */
+/** The tokens one request carried: what its answer is judged against. */
 export interface Ticket {
-  readonly started: number;
   readonly carried: ReadonlySet<number>;
 }
 
@@ -128,10 +126,6 @@ export class TokenJar implements FreshAfterJar {
   /** `now` is a monotonic clock in milliseconds (`performance.now` unless a test injects one). */
   constructor(now: () => number = () => performance.now()) {
     this.#now = now;
-  }
-
-  get received(): number {
-    return this.#received;
   }
 
   #live(): Entry[] {
@@ -154,8 +148,7 @@ export class TokenJar implements FreshAfterJar {
         "",
         "Absorb the whole value of a response's Fresh-After header, unchanged",
       );
-    // Nothing says what an absorbed token covers, so it supersedes nothing.
-    this.#add(token, 0);
+    this.capture(token);
   }
 
   clear(): void {
@@ -163,16 +156,12 @@ export class TokenJar implements FreshAfterJar {
   }
 
   /**
-   * A response's token, answering a request built when the jar had received `started` tokens:
-   * drops every entry received before that request and any equal one, adds the token, and keeps
-   * the newest four.
+   * Adds a response's token: drops any equal entry, adds it as the newest, and keeps the newest
+   * four. A newer token never replaces an older one: a token names only the writes its minting
+   * primary had made, so after a failover it need not cover a write an older token names.
    */
-  capture(token: string, started: number): void {
-    this.#add(token, started);
-  }
-
-  #add(token: string, started: number): void {
-    this.#entries = this.#live().filter((e) => e.index >= started && e.token !== token);
+  capture(token: string): void {
+    this.#entries = this.#live().filter((e) => e.token !== token);
     this.#entries.push({ token, receivedAt: this.#now(), index: this.#received++ });
     while (this.#entries.length > FRESH_AFTER_MAX_TOKENS) this.#entries.shift();
   }
@@ -212,12 +201,11 @@ export class Consistency {
    * holds a live token and the mode is not omit. Returns what the answer is judged against.
    */
   begin(headers: Headers, method: string, mode: FreshnessMode): Ticket {
-    const started = this.jar.received;
     const outgoing = (method === "GET" || method === "HEAD") && mode !== "omit" ? this.jar.outgoing() : undefined;
-    if (!outgoing) return { started, carried: new Set() };
+    if (!outgoing) return { carried: new Set() };
     headers.set("Fresh-After", outgoing.value);
     headers.set("Cache-Control", "no-cache");
-    return { started, carried: outgoing.carried };
+    return { carried: outgoing.carried };
   }
 
   /** Reads one response's `Idempotency-Key-Honored`: `?1` at any status honours; a 2xx without it does not. */
@@ -234,7 +222,7 @@ export class Consistency {
     this.observe(response);
     if (ticket.carried.size > 0 && response.headers.get("Freshness") === "invalid") this.jar.drop(ticket.carried);
     const token = response.headers.get("Fresh-After");
-    if (token !== null && TOKEN.test(token)) this.jar.capture(token, ticket.started);
+    if (token !== null && TOKEN.test(token)) this.jar.capture(token);
   }
 }
 

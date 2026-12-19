@@ -160,8 +160,8 @@
     ]
   },
   {
-    "name": "Serial writes keep only the newest token",
-    "description": "docs/write-consistency.md, Capture. Each token covers every write committed before its own request began, so the second write's token supersedes the first's.",
+    "name": "Serial writes keep each token",
+    "description": "docs/write-consistency.md, Capture. Two writes in sequence, each answered with its own token. A newer token does not replace an older one: a token names only the writes the primary that minted it had made, so after a failover it need not cover the first write. The read carries both, oldest first, joined by \", \".",
     "operation": "ListBoxes",
     "method": "GET",
     "path": "/boxes.json",
@@ -239,8 +239,177 @@
       {
         "type": "requestHeaderValue",
         "path": "Fresh-After",
-        "expected": "v1.tok-b",
+        "expected": "v1.tok-a, v1.tok-b",
         "index": 2
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes"
+    ]
+  },
+  {
+    "name": "Five serial writes send the newest four tokens",
+    "description": "docs/write-consistency.md, Capture. Five writes in sequence, each answered with its own token. Nothing supersedes, so the jar holds the cap of 4 and drops the earliest received: the read carries the second through fifth, oldest first.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-b"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-c"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-d"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-e"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 6
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-b, v1.tok-c, v1.tok-d, v1.tok-e",
+        "index": 5
       },
       {
         "type": "noError"

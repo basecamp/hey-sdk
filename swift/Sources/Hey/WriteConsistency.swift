@@ -87,12 +87,11 @@ public final class FreshAfterJar: Sendable {
     private struct Entry {
         let token: String
         let receivedAt: Duration
-        let index: Int
     }
 
     private struct State {
+        /// The held entries, in the order they were received.
         var entries: [Entry] = []
-        var received = 0
     }
 
     private let state = Locked(State())
@@ -111,8 +110,7 @@ public final class FreshAfterJar: Sendable {
         }
     }
 
-    /// Adds a token received outside the SDK, as if it arrived now. It supersedes nothing, since
-    /// nothing says what it covers.
+    /// Adds a token received outside the SDK, as if it arrived now.
     ///
     /// - Throws: ``HeyError/usage(message:hint:)`` for a value outside the token grammar: 1 to 512
     ///   characters of `A-Z a-z 0-9 . _ -`.
@@ -121,7 +119,7 @@ public final class FreshAfterJar: Sendable {
             throw HeyError.usage(
                 message: "not a Fresh-After token: 1 to \(Self.maxTokenLength) characters of A-Z, a-z, 0-9, '.', '_' or '-'")
         }
-        add(token, supersedingBelow: nil)
+        add(token)
     }
 
     /// Drops every token.
@@ -130,10 +128,6 @@ public final class FreshAfterJar: Sendable {
     }
 
     // MARK: SDK internals
-
-    /// How many tokens the jar has ever received: a request stamps this when it is built, and the
-    /// token answering it supersedes everything received before.
-    var receivedCount: Int { state.withLock { $0.received } }
 
     /// The request `Fresh-After`: the live tokens, oldest first, joined by `", "`, the oldest left off
     /// until it fits in 2,048 bytes. Nil with no live token.
@@ -147,11 +141,10 @@ public final class FreshAfterJar: Sendable {
         return nil
     }
 
-    /// Captures a response's `Fresh-After` when its whole value is one token, from a request built
-    /// when the jar had received `builtAt`.
-    func capture(_ value: String?, builtAt: Int) {
+    /// Captures a response's `Fresh-After` when its whole value is one token.
+    func capture(_ value: String?) {
         guard let value, Self.isToken(value) else { return }
-        add(value, supersedingBelow: builtAt)
+        add(value)
     }
 
     /// Drops the entries a read carried that HEY answered `Freshness: invalid`.
@@ -161,15 +154,14 @@ public final class FreshAfterJar: Sendable {
         state.withLock { $0.entries.removeAll { dropped.contains($0.token) } }
     }
 
-    /// The capture rule: drop what the new token's request covered (every entry received before it
-    /// was built) and any equal token, add it, and keep the newest four.
-    private func add(_ token: String, supersedingBelow builtAt: Int?) {
+    /// The capture rule: drop any equal token, add it as the newest, and keep the newest four. A
+    /// newer token never replaces an older one: a token names only the writes its minting primary
+    /// had made, so after a failover it need not cover a write an older token names.
+    private func add(_ token: String) {
         let now = clock()
         state.withLock { state in
-            if let builtAt { state.entries.removeAll { $0.index < builtAt } }
             state.entries.removeAll { $0.token == token }
-            state.entries.append(Entry(token: token, receivedAt: now, index: state.received))
-            state.received += 1
+            state.entries.append(Entry(token: token, receivedAt: now))
             while state.entries.count > Self.maxTokens { state.entries.removeFirst() }
         }
     }

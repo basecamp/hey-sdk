@@ -721,9 +721,6 @@ public final class HeyClient: Sendable {
         /// The credentials the request was signed under, so a 401 knows whether they are already
         /// stale, or already known not to renew.
         let signedUnder: Generation
-        /// How many tokens the jar had received when the request was built: the token answering it
-        /// supersedes every one before.
-        let builtAt: Int
     }
 
     /// The headers an auth strategy added or changed on a request, by lowercased name, with their
@@ -829,7 +826,6 @@ public final class HeyClient: Sendable {
         }
         // The read-your-writes tokens ride on a read to HEY's origin, after the signing so they
         // never partition the cache: the cache still revalidates and stores a tokened read.
-        let builtAt = shared.freshAfter.receivedCount
         if operation.method == .get, operation.freshness != .omit, !operation.carriesItsSignature,
            isSameOrigin(url, shared.baseURL), let tokens = shared.freshAfter.requestHeader()
         {
@@ -837,7 +833,7 @@ public final class HeyClient: Sendable {
             request.headers.set("Cache-Control", "no-cache")
         }
         if let key { request.headers.set(IdempotencyKey.header, key) }
-        return Prepared(request: request, cached: cached, credentials: credentials, signedUnder: signedUnder, builtAt: builtAt)
+        return Prepared(request: request, cached: cached, credentials: credentials, signedUnder: signedUnder)
     }
 
     private func lookUp(_ cache: any ResponseCache, _ key: String) -> (key: String, entry: CachedResponse) {
@@ -919,7 +915,7 @@ public final class HeyClient: Sendable {
                 }
                 return limitFor(status)
             }
-            settle(operation, request, response, from: from, builtAt: prepared.builtAt)
+            settle(operation, request, response, from: from)
             // A hop from https down to plain http is never taken, on any hop of the chain: a 307 or
             // 308 would resend the body in the clear. Nor is one to a URL carrying a userinfo, on
             // any origin: it would go out as credentials, and be rendered wherever the URL is. The
@@ -1160,11 +1156,11 @@ public final class HeyClient: Sendable {
     /// its read-your-writes token, drops the tokens a read answered `Freshness: invalid` carried, and
     /// notes what it says about `Idempotency-Key` support. Only an answer from HEY's own origin
     /// counts; the probe's counts for support alone.
-    private func settle(_ operation: HeyOperation, _ request: HTTPRequest, _ response: HTTPResponse, from url: URL, builtAt: Int) {
+    private func settle(_ operation: HeyOperation, _ request: HTTPRequest, _ response: HTTPResponse, from url: URL) {
         guard isSameOrigin(url, shared.baseURL), !operation.carriesItsSignature else { return }
         shared.idempotency.observe(status: response.status, honored: response.headers[IdempotencyKey.honoredHeader])
         guard !operation.isProbe else { return }
-        shared.freshAfter.capture(response.headers[freshAfterHeader], builtAt: builtAt)
+        shared.freshAfter.capture(response.headers[freshAfterHeader])
         if request.method == "GET" || request.method == "HEAD", response.headers[freshnessHeader] == "invalid",
            let sent = request.headers[freshAfterHeader]
         {

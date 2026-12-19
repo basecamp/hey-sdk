@@ -36,22 +36,25 @@ exceed 2,048 bytes as a request header, the oldest are left off until they fit.
 
 Each client holds one jar: the tokens its writes earned, for one identity on one origin. A
 client derived from it (Rust's `with_request_options`, an account-scoped client, Kotlin's and
-Swift's per-call options) shares it. At most 4 entries of `(token, receivedAt, index)`:
-`receivedAt` from a monotonic clock, `index` counting the tokens the jar has ever received. In
-memory only, safe across concurrent calls.
+Swift's per-call options) shares it. At most 4 entries of `(token, receivedAt)` in the order
+they were received, `receivedAt` from a monotonic clock. In memory only, safe across concurrent
+calls.
 
 **Capture.** From every response to a request on the API origin (the client's base URL's
 origin), whatever its method and status, before anything is decoded: a 204 and an error
 capture alike, and so does a form send (`Client::form` and its twins). Never from another
 origin (storage hop 2, a redirect elsewhere), and never from a cache's own answer. A token T
-answering a request that started when the jar had received N tokens:
+answering a request on the API origin:
 
-1. drops every held entry whose `index` is below N, and any entry whose token equals T;
-2. adds T with the next `index` and `receivedAt` now;
-3. drops the lowest `index` while more than 4 are held.
+1. drops any held entry whose token equals T;
+2. adds T with `receivedAt` now;
+3. drops the earliest received while more than 4 are held.
 
-So serial writes hold one token, and overlapping writes keep each token no later request has
-covered.
+A newer token does not replace an older one. A token names only the writes the primary that
+minted it had made, so after a failover, or a switch back to a former primary, it need not
+cover a write an older token names. The server joins every token a read sends. Serial writes
+therefore hold up to 4 tokens for 15 s each, and so do overlapping writes answered in either
+order.
 
 **Expiry.** An entry is live for 15 s after `receivedAt`; an expired entry is never sent and
 is dropped. A read on the API origin answered `Freshness: invalid` drops each entry it
@@ -90,7 +93,7 @@ The not-confirmed error is never retryable, carries `freshness` (`stale`, `inval
 
 For traffic the SDK does not send (a WebView, an app's own networking, a CLI carrying a token
 across processes): `tokens()` (the live tokens, oldest first), `absorb(token)` (adds one as if
-it arrived now, superseding nothing; a value outside the grammar is refused with `usage`) and
+it arrived now; a value outside the grammar is refused with `usage`) and
 `clear()`.
 
 ## Idempotency keys
