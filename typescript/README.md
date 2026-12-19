@@ -163,7 +163,7 @@ resent. A server's refusal it cannot report on is `OutcomeUnknownError` (`idempo
 `httpStatus`; code `api_error`): check whether the create happened before making it again.
 Every other error a create fails with once its key went out keeps its code and carries
 `HeyError.idempotencyKey`, and a lost answer (a network error, the client's timeout) is not
-retryable. [docs/write-consistency.md](../docs/write-consistency.md) has the whole contract.
+retryable. [docs/write-consistency.md](https://github.com/basecamp/hey-sdk/blob/main/docs/write-consistency.md) has the whole contract.
 
 ## Auth, errors and limits
 
