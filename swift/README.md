@@ -229,7 +229,9 @@ An origin that is not a bare `https://` origin (or `http://` for localhost) thro
 
 ## Errors
 
-Every failure is a `HeyError`, an enum, so a `switch` over it is exhaustive: `usage`,
+Every failure is a `HeyError` but for the two errors of [write consistency](#write-consistency),
+`NotConfirmedError` and `OutcomeUnknownError`, and the caller's own cancellation (below).
+`HeyError` is an enum, so a `switch` over it is exhaustive: `usage`,
 `notFound`, `auth`, `forbidden`, `rateLimit`, `network`, `api`, `validation`, `conflict`,
 `ambiguous`. Each carries the category as `code` (the string every HEY SDK uses, `not_found`,
 `rate_limit`), an `exitCode` for a command-line tool, the HTTP status when HEY answered,
