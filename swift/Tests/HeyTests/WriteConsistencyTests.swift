@@ -45,14 +45,14 @@ final class WriteConsistencyTests: XCTestCase {
         XCTAssertEqual(hey.requests[2].header("Fresh-After"), "v1.b, v1.a")
     }
 
-    func testSerialWritesKeepOnlyTheNewest() async throws {
+    func testSerialWritesKeepEachToken() async throws {
         let hey = mockHey(
             Answer(status: 201, body: habitJSON, headers: [token("v1.a")]), Answer(status: 201, body: habitJSON, headers: [token("v1.b")]), ok("[]"))
         let client = try hey.client()
         _ = try await client.habits.create(body: habit)
         _ = try await client.habits.create(body: habit)
         _ = try await client.boxes.list()
-        XCTAssertEqual(hey.requests[2].header("Fresh-After"), "v1.b")
+        XCTAssertEqual(hey.requests[2].header("Fresh-After"), "v1.a, v1.b")
         XCTAssertEqual(hey.requests[2].header("Cache-Control"), "no-cache")
         XCTAssertNil(hey.requests[1].header("Fresh-After"), "a write never carries a token")
     }
