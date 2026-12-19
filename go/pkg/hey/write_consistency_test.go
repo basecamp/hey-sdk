@@ -497,3 +497,163 @@ func TestKeyedCreateConflictThroughServiceMapping(t *testing.T) {
 		}
 	}
 }
+
+// FreshnessRequire on a 304 the cache resolved judges the 304's own Freshness, never the
+// stored 200's, on both the generated and the hand-written path.
+func TestFreshnessRequireOnRevalidated304(t *testing.T) {
+	for _, path := range []string{"generated", "raw"} {
+		for _, tc := range []struct {
+			freshness string
+			want      string // "" for success
+		}{{"fresh", ""}, {"", "unknown"}, {"stale", "stale"}} {
+			s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+				w.Header().Set("ETag", `"v1"`)
+				if n == 0 {
+					w.Header().Set("Content-Type", "application/json")
+					w.Header().Set("Freshness", "fresh")
+					_, _ = io.WriteString(w, `[{"id":1,"kind":"imbox","name":"Imbox"}]`)
+					return
+				}
+				if r.Header.Get("If-None-Match") != `"v1"` {
+					t.Errorf("%s: second read not conditional", path)
+				}
+				if tc.freshness != "" {
+					w.Header().Set("Freshness", tc.freshness)
+				}
+				w.WriteHeader(http.StatusNotModified)
+			})
+			client := consistencyClient(s, WithMaxRetries(0), WithCache(NewCache(t.TempDir())))
+			read := func(ctx context.Context) error {
+				if path == "generated" {
+					_, err := client.Boxes().List(ctx)
+					return err
+				}
+				_, err := client.Get(ctx, "/boxes.json")
+				return err
+			}
+			if err := read(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			err := read(WithRequestOptions(context.Background(), RequestOptions{Freshness: FreshnessRequire}))
+			var nc *NotConfirmedError
+			switch {
+			case tc.want == "" && err != nil:
+				t.Errorf("%s, 304 Freshness %q: err = %v, want success", path, tc.freshness, err)
+			case tc.want != "" && (!errors.As(err, &nc) || nc.Freshness != tc.want):
+				t.Errorf("%s, 304 Freshness %q: err = %v, want not confirmed %s", path, tc.freshness, err, tc.want)
+			}
+			if n := len(s.recorded()); n != 2 {
+				t.Errorf("%s: requests = %d, want 2", path, n)
+			}
+		}
+	}
+}
+
+// dialFailure fails every POST before anything is sent, and passes the rest on.
+type dialFailure struct{ inner http.RoundTripper }
+
+func (d dialFailure) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Method == http.MethodPost {
+		return nil, &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
+	}
+	return d.inner.RoundTrip(req)
+}
+
+// The probe is skipped, through the whole pipeline, for a failure that sent nothing, and
+// for a call the client would not resend: NoRetry, or no retries at all.
+func TestIdempotencyProbeSkippedThroughPipeline(t *testing.T) {
+	dropAll := func(w http.ResponseWriter, r *http.Request, n int) {
+		if r.Method == http.MethodGet {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"id":1}`)
+			return
+		}
+		dropConnection(w)
+	}
+	t.Run("dial failure", func(t *testing.T) {
+		s := newConsistencyServer(t, dropAll)
+		client := consistencyClient(s, WithHTTPClient(&http.Client{Transport: dialFailure{inner: http.DefaultTransport}}))
+		_, err := client.Habits().Create(context.Background(), habit)
+		if e := AsError(err); e.Code != CodeNetwork || e.IdempotencyKey == "" {
+			t.Fatalf("err = %#v", err)
+		}
+		if n := len(s.recorded()); n != 0 {
+			t.Fatalf("requests = %d, want no probe after a dial failure", n)
+		}
+	})
+	t.Run("NoRetry", func(t *testing.T) {
+		s := newConsistencyServer(t, dropAll)
+		client := consistencyClient(s)
+		_, _ = client.Habits().Create(WithRequestOptions(context.Background(), RequestOptions{NoRetry: true}), habit)
+		if n := len(s.recorded()); n != 1 {
+			t.Fatalf("requests = %d, want the create alone", n)
+		}
+	})
+	t.Run("no retries", func(t *testing.T) {
+		s := newConsistencyServer(t, dropAll)
+		client := consistencyClient(s, WithMaxRetries(0))
+		_, _ = client.Habits().Create(context.Background(), habit)
+		if n := len(s.recorded()); n != 1 {
+			t.Fatalf("requests = %d, want the create alone", n)
+		}
+	})
+	t.Run("honoured, no retries", func(t *testing.T) {
+		s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+			w.Header().Set("Idempotency-Key-Honored", "?1")
+			w.WriteHeader(http.StatusServiceUnavailable)
+		})
+		client := consistencyClient(s, WithMaxRetries(0))
+		client.idempotency.state.Store(supportHonoured)
+		_, _ = client.Habits().Create(context.Background(), habit)
+		if n := len(s.recorded()); n != 1 {
+			t.Fatalf("requests = %d, want 1", n)
+		}
+	})
+}
+
+// recordingTransport keeps every request it is handed and answers 201.
+type recordingTransport struct {
+	mu       sync.Mutex
+	requests []*http.Request
+}
+
+func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.mu.Lock()
+	r.requests = append(r.requests, req)
+	r.mu.Unlock()
+	if req.Body != nil {
+		_, _ = io.Copy(io.Discard, req.Body)
+		_ = req.Body.Close()
+	}
+	return &http.Response{
+		StatusCode: http.StatusCreated, Header: http.Header{"Content-Type": {"application/json"}},
+		Body: io.NopCloser(strings.NewReader(`{"id":1}`)), Request: req,
+	}, nil
+}
+
+// net/http cannot replay a keyed create on its own: a bodied one has no GetBody, and a
+// bodiless one the client would never resend has a body net/http cannot rewind.
+func TestGuardTransportReplay(t *testing.T) {
+	base := &recordingTransport{}
+	client := NewClient(&Config{BaseURL: "https://app.hey.com"}, &StaticTokenProvider{Token: "test-token"},
+		WithMaxRetries(0), WithHTTPClient(&http.Client{Transport: base}))
+	ctx := context.Background()
+	if _, err := client.Habits().Create(ctx, habit); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = client.TimeTracks().Start(WithRequestOptions(ctx, RequestOptions{NoRetry: true}))
+	_, _ = client.TimeTracks().Start(ctx)
+	if len(base.requests) != 3 {
+		t.Fatalf("requests = %d, want 3", len(base.requests))
+	}
+	bodied, once, resendable := base.requests[0], base.requests[1], base.requests[2]
+	if bodied.Header.Get("Idempotency-Key") == "" || bodied.GetBody != nil || bodied.Body == nil {
+		t.Errorf("keyed bodied create: key %q, GetBody set %v", bodied.Header.Get("Idempotency-Key"), bodied.GetBody != nil)
+	}
+	if once.Header.Get("Idempotency-Key") == "" || once.Body == nil || once.Body == http.NoBody || once.GetBody != nil {
+		t.Errorf("NoRetry bodiless create: body %T, GetBody set %v, want an empty body net/http cannot replay", once.Body, once.GetBody != nil)
+	}
+	if resendable.Header.Get("Idempotency-Key") == "" || (resendable.Body != nil && resendable.Body != http.NoBody) {
+		t.Errorf("resendable bodiless create: body %T, want its framing kept", resendable.Body)
+	}
+}

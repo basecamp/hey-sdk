@@ -302,7 +302,7 @@ func (g idempotencyGate) Probe(ctx context.Context, _ *http.Request, err error) 
 		return
 	}
 	probeCtx := withoutKeyedCall(WithRequestOptions(ctx, RequestOptions{NoRetry: true, Freshness: FreshnessOmit}))
-	probeCtx = context.WithValue(probeCtx, probeKey{}, true)
+	probeCtx = context.WithValue(contextWithoutCache(probeCtx), probeKey{}, true)
 	if resp, probeErr := g.c.gen.GetIdentity(probeCtx); probeErr == nil && resp != nil && resp.Body != nil {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, MaxErrorBodyBytes))
 		_ = resp.Body.Close()
