@@ -420,6 +420,16 @@ Swift has no registry and no publication switch: a `vX.Y.Z` tag is the release, 
 `release-swift.yml` runs the same gate on the tag before `release-github.yml` creates the
 GitHub release.
 
+## Write consistency
+
+Every SDK carries HEY's read-your-writes tokens (`Fresh-After` and `Freshness`, haystack's
+`Hey::FreshAfter`) and `Idempotency-Key` on creates, in the hand-written core above the
+transport, with nothing operation-specific: the contract, the per-SDK surface and the
+conformance harness features they need are in
+[docs/write-consistency.md](docs/write-consistency.md). Both are inert against a server that
+sends neither header, and HEY honours no idempotency key yet, so no create is resent today.
+An open-world operation carries a key but is never resent under it, by the rule below.
+
 ## Effect and provenance traits
 
 Every operation declares what it does beyond its own record, in `spec/hey-traits.smithy`'s

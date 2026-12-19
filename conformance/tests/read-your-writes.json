@@ -1,0 +1,1629 @@
+[
+  {
+    "name": "A write's Fresh-After token rides on the next read",
+    "description": "docs/write-consistency.md, Capture and Attach. A create answered with a token; the next read carries it in Fresh-After, with Cache-Control: no-cache.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-a",
+        "index": 1
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Cache-Control",
+        "expected": "no-cache",
+        "index": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes"
+    ]
+  },
+  {
+    "name": "A 204 write's token is captured, and a write never carries a token",
+    "description": "docs/write-consistency.md, Capture and Attach. A create's token, then a delete answered 204 with its own: the delete carries no Fresh-After, and since it started after the first token arrived, the next read carries only the second.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "DeleteSnippet",
+        "method": "DELETE",
+        "path": "/snippets/{snippetId}",
+        "pathParams": {
+          "snippetId": 44
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 204,
+        "headers": {
+          "Fresh-After": "v1.tok-b"
+        }
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Fresh-After",
+        "index": 1
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Cache-Control",
+        "index": 1
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-b",
+        "index": 2
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes"
+    ]
+  },
+  {
+    "name": "Serial writes keep only the newest token",
+    "description": "docs/write-consistency.md, Capture. Each token covers every write committed before its own request began, so the second write's token supersedes the first's.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-b"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-b",
+        "index": 2
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes"
+    ]
+  },
+  {
+    "name": "A read that wrote is captured too",
+    "description": "docs/write-consistency.md, Capture. HEY mints a token on any request that wrote, a GET among them; the next read carries it.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "ListBoxes",
+        "method": "GET",
+        "path": "/boxes.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Fresh-After",
+        "index": 0
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-a",
+        "index": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes"
+    ]
+  },
+  {
+    "name": "A value outside the token grammar is not captured",
+    "description": "docs/write-consistency.md, The wire. A Fresh-After holding a space is not a token: nothing is captured, and the next read is sent as it was.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Fresh-After",
+        "index": 1
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Cache-Control",
+        "index": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes"
+    ]
+  },
+  {
+    "name": "A list of tokens on a response is not captured",
+    "description": "docs/write-consistency.md, The wire. A response carries one token; a comma-separated list is not one, and is ignored.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a, v1.tok-b"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Fresh-After",
+        "index": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes"
+    ]
+  },
+  {
+    "name": "With no token from the server, the read is unchanged",
+    "description": "docs/write-consistency.md. Against a server that sends no Fresh-After, a read after a write carries neither Fresh-After nor Cache-Control.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Fresh-After",
+        "index": 1
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Cache-Control",
+        "index": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes"
+    ]
+  },
+  {
+    "name": "The omit mode sends no token, and capture still runs",
+    "description": "docs/write-consistency.md, Freshness mode. A read made with freshness omit carries no token, though one is live; its own answer's token is captured and rides on the next read.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "ListBoxes",
+        "method": "GET",
+        "path": "/boxes.json",
+        "requestOptions": {
+          "freshness": "omit"
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "headers": {
+          "Fresh-After": "v1.tok-b"
+        },
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Fresh-After",
+        "index": 1
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Cache-Control",
+        "index": 1
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-b",
+        "index": 2
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes"
+    ]
+  },
+  {
+    "name": "A tokened read answered Freshness: invalid drops the tokens it carried",
+    "description": "docs/write-consistency.md, Expiry. invalid says the server could use none of the read's tokens, so each is dropped and the next read carries nothing. HEY does not send it today; the shared contract does.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "ListBoxes",
+        "method": "GET",
+        "path": "/boxes.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "headers": {
+          "Freshness": "invalid"
+        },
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-a",
+        "index": 1
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Fresh-After",
+        "index": 2
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Cache-Control",
+        "index": 2
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes"
+    ]
+  },
+  {
+    "name": "A tokened read answered without Freshness keeps the token",
+    "description": "docs/write-consistency.md, Expiry. No Freshness may mean an error while HEY checked; it says nothing about the token, which the next read still carries.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "ListBoxes",
+        "method": "GET",
+        "path": "/boxes.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-a",
+        "index": 2
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes"
+    ]
+  },
+  {
+    "name": "A tokened read answered stale keeps the token",
+    "description": "docs/write-consistency.md, Expiry. A stale answer drops nothing: the token can still confirm the write on a later read.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "ListBoxes",
+        "method": "GET",
+        "path": "/boxes.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "headers": {
+          "Freshness": "stale"
+        },
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-a",
+        "index": 2
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes"
+    ]
+  },
+  {
+    "name": "A token expires 15 s after it arrived",
+    "description": "docs/write-consistency.md, Expiry. A write's token, then two reads the mock holds 8 s each: the second read is sent about 8 s after the token arrived and still carries it; the third about 16 s after, and carries neither it nor the Cache-Control a live token adds.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "ListBoxes",
+        "method": "GET",
+        "path": "/boxes.json"
+      },
+      {
+        "operation": "ListBoxes",
+        "method": "GET",
+        "path": "/boxes.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "headers": {
+          "Freshness": "fresh"
+        },
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ],
+        "delay": 8000
+      },
+      {
+        "status": 200,
+        "headers": {
+          "Freshness": "fresh"
+        },
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ],
+        "delay": 8000
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 4
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-a",
+        "index": 1
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-a",
+        "index": 2
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Fresh-After",
+        "index": 3
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Cache-Control",
+        "index": 3
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes",
+      "slow"
+    ]
+  },
+  {
+    "name": "A stale read is returned but never stored",
+    "description": "docs/write-consistency.md, The cache. A tokened read answered stale with an ETag is returned, but the cache keeps nothing from it, so the next read sends no If-None-Match.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "ListBoxes",
+        "method": "GET",
+        "path": "/boxes.json"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey",
+      "cacheEnabled": true
+    },
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "headers": {
+          "ETag": "\"v1\"",
+          "Freshness": "stale"
+        },
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-a",
+        "index": 1
+      },
+      {
+        "type": "headerAbsent",
+        "path": "If-None-Match",
+        "index": 2
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes",
+      "cache"
+    ]
+  },
+  {
+    "name": "A fresh tokened read is stored and revalidated",
+    "description": "docs/write-consistency.md, The cache. The SDK's own Fresh-After and Cache-Control do not make the cache step aside: a fresh tokened answer is stored, and the next read revalidates it with If-None-Match alongside the token.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "operation": "ListBoxes",
+        "method": "GET",
+        "path": "/boxes.json"
+      }
+    ],
+    "configOverrides": {
+      "clientLayer": "hey",
+      "cacheEnabled": true
+    },
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "headers": {
+          "ETag": "\"v1\"",
+          "Freshness": "fresh"
+        },
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      },
+      {
+        "status": 304,
+        "headers": {
+          "ETag": "\"v1\"",
+          "Freshness": "fresh"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "If-None-Match",
+        "expected": "\"v1\"",
+        "index": 2
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-a",
+        "index": 2
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes",
+      "cache"
+    ]
+  },
+  {
+    "name": "require: a fresh read succeeds",
+    "description": "docs/write-consistency.md, Freshness mode. A read made with freshness require, answered Freshness: fresh, succeeds.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "requestOptions": {
+      "freshness": "require"
+    },
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "headers": {
+          "Freshness": "fresh"
+        },
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Fresh-After",
+        "expected": "v1.tok-a",
+        "index": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes",
+      "require"
+    ]
+  },
+  {
+    "name": "require: a stale read fails not confirmed",
+    "description": "docs/write-consistency.md, Freshness mode. A 200 that does not say fresh fails with the not-confirmed error, its freshness stale, once: it is never resent.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "requestOptions": {
+      "freshness": "require"
+    },
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "headers": {
+          "Freshness": "stale"
+        },
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "errorCode",
+        "expected": "not_confirmed"
+      },
+      {
+        "type": "errorField",
+        "path": "freshness",
+        "expected": "stale"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 200
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "read-your-writes",
+      "require"
+    ]
+  },
+  {
+    "name": "require: an invalid answer fails not confirmed",
+    "description": "docs/write-consistency.md, Freshness mode. A 200 that does not say fresh fails with the not-confirmed error, its freshness invalid, once: it is never resent.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "requestOptions": {
+      "freshness": "require"
+    },
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "headers": {
+          "Freshness": "invalid"
+        },
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "errorCode",
+        "expected": "not_confirmed"
+      },
+      {
+        "type": "errorField",
+        "path": "freshness",
+        "expected": "invalid"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 200
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "read-your-writes",
+      "require"
+    ]
+  },
+  {
+    "name": "require: a read with no Freshness answer fails not confirmed",
+    "description": "docs/write-consistency.md, Freshness mode. A 200 that does not say fresh fails with the not-confirmed error, its freshness unknown, once: it is never resent.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "requestOptions": {
+      "freshness": "require"
+    },
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 200,
+        "body": [
+          {
+            "id": 7,
+            "kind": "imbox",
+            "name": "Imbox"
+          }
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "errorCode",
+        "expected": "not_confirmed"
+      },
+      {
+        "type": "errorField",
+        "path": "freshness",
+        "expected": "unknown"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 200
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "read-your-writes",
+      "require"
+    ]
+  },
+  {
+    "name": "require: an error status surfaces as itself",
+    "description": "docs/write-consistency.md, Freshness mode. A response that maps to an error is that error, whatever its Freshness.",
+    "operation": "ListBoxes",
+    "method": "GET",
+    "path": "/boxes.json",
+    "requestOptions": {
+      "freshness": "require"
+    },
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 404,
+        "headers": {
+          "Freshness": "stale"
+        },
+        "body": {
+          "error": "Not found"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "errorCode",
+        "expected": "not_found"
+      }
+    ],
+    "tags": [
+      "read-your-writes",
+      "require"
+    ]
+  },
+  {
+    "name": "require is ignored on a write",
+    "description": "docs/write-consistency.md, Freshness mode. A write made with freshness require is not judged: it carries no token and succeeds without Freshness.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "requestOptions": {
+      "freshness": "require"
+    },
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-a"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 201,
+        "headers": {
+          "Fresh-After": "v1.tok-b"
+        },
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Fresh-After",
+        "index": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes",
+      "require"
+    ]
+  }
+]

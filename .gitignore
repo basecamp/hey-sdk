@@ -25,6 +25,7 @@ coverage/
 docs/*
 !docs/decisions/
 !docs/url-resolution.md
+!docs/write-consistency.md
 
 # Conformance test runner artifacts
 conformance/runner/go/conformance-runner
