@@ -33,6 +33,7 @@ pub mod cache;
 pub mod client;
 /// What a client needs to know before it can talk to HEY, and where that is read from.
 pub mod config;
+mod consistency;
 /// The error every call can answer with, its categories, and the exit status each maps to.
 pub mod error;
 pub mod form;
@@ -76,6 +77,10 @@ pub mod version;
 pub use auth::{AuthStrategy, BearerAuth, NoCredentials, StaticTokenProvider, TokenProvider};
 pub use client::{Client, ClientBuilder, Response};
 pub use config::Config;
+pub use consistency::{
+    FRESH_AFTER_MAX_HEADER_BYTES, FRESH_AFTER_MAX_TOKEN_LENGTH, FRESH_AFTER_MAX_TOKENS,
+    FRESH_AFTER_TTL, FreshAfterJar, Freshness, FreshnessMode,
+};
 pub use error::{Error, ErrorCode, FieldError};
 pub use form::FormResponse;
 pub use http::HttpClient;

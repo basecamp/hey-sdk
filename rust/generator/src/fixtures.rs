@@ -414,6 +414,26 @@ fn idempotency_is_read_from_the_model_before_the_verb() {
     assert!(route(routes, "REPLACE_BOX").contains("    idempotent: false,\n"));
 }
 
+/// `open_world` in the model lands in the internal `OPEN_WORLD` set by operation id, and
+/// nowhere on the public `Route`: an operation the model leaves unmarked stays out of it.
+#[test]
+fn open_world_operations_are_listed_by_id_and_kept_off_the_route() {
+    let mut sent = write_semantics(None);
+    sent["open_world"] = json!(true);
+    let files = generate_under(
+        json!({
+            "/boxes/{id}/send": write("post", "SendBox", "Boxes", Value::Null),
+            "/boxes/{id}/name": write("post", "RenameBox", "Boxes", Value::Null),
+        }),
+        box_schema(),
+        &json!({ "operations": { "SendBox": sent, "RenameBox": write_semantics(None) } }),
+    );
+
+    let routes = file(&files, "routes.rs");
+    assert!(routes.contains("pub(crate) static OPEN_WORLD: &[&str] = &[\n    \"SendBox\",\n];\n"));
+    assert!(!route(routes, "SEND_BOX").contains("open_world"));
+}
+
 /// `x-hey-lenient-success` marks a write whose work is done once HEY answers a success; the
 /// route carries it so the client reads an unreadable 2xx as no body, and a route without it
 /// says so too.
