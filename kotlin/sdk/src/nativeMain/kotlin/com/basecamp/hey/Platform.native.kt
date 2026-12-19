@@ -85,3 +85,10 @@ internal class LockedMap<V> : MutableMap<String, V> {
     /** The factory runs under the lock, so two callers asking at once get the one value. */
     fun getOrPut(key: String, factory: () -> V): V = synchronized(lock) { map.getOrPut(key, factory) }
 }
+
+/**
+ * The native engines report a connection never made in their own terms (an `NSError`, a curl
+ * code) that the SDK does not read, so only Ktor's own connect timeout counts there: a missed
+ * one costs at most one probe, never a resend the origin did not allow.
+ */
+internal actual fun isPlatformConnectFailure(error: Throwable): Boolean = false

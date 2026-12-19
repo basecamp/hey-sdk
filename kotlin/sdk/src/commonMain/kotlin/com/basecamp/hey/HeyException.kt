@@ -58,6 +58,15 @@ sealed class HeyException(
     var responseTooLarge: Boolean = false
         internal set
 
+    /**
+     * The `Idempotency-Key` the failed request carried, when it was a create that carries one:
+     * the failure keeps its own type and code, and a caller who sends the create again under
+     * this key (as [RequestOptions.idempotencyKey]) while HEY remembers it gets the first
+     * outcome back rather than a second create. Null for any other request.
+     */
+    var idempotencyKey: String? = null
+        internal set
+
     /** The failure body as text, when there is one. */
     fun bodyText(): String? = body?.decodeToString()
 

@@ -2,6 +2,7 @@
 
 package com.basecamp.hey
 
+import com.basecamp.hey.generated.OPEN_WORLD_OPERATIONS
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.Account
 import com.basecamp.hey.generated.models.AccountPurpose
@@ -187,6 +188,12 @@ class HeyClientBuilder {
     internal var tokenTimeout: Duration = TOKEN_TIMEOUT
 
     /**
+     * The wall clock, in Unix milliseconds, that the `Idempotency-Key` the client mints
+     * carries as its time. Only a test has reason to hand over another.
+     */
+    internal var wallClock: () -> Long = ::epochMillis
+
+    /**
      * Custom Ktor [HttpClientEngine] (e.g., for testing with MockEngine). The client built
      * on it is the SDK's own: there is no way to hand over a configured
      * [HttpClient], since a plugin on one — a retry, a default request, redirect following,
@@ -278,6 +285,7 @@ class HeyClientBuilder {
             cache = if (enableCache) cache ?: InMemoryCache() else null,
             hooks = hooks,
             timeSource = timeSource,
+            wallClock = wallClock,
             storageStall = storageStallTimeout,
             tokenTimeout = tokenTimeout,
             io = ioDispatcher,
@@ -319,6 +327,8 @@ internal class Shared(
     val cache: ResponseCache?,
     val hooks: HeyHooks,
     val timeSource: TimeSource,
+    /** The wall clock the minted `Idempotency-Key` carries ([HeyClientBuilder.wallClock]). */
+    val wallClock: () -> Long = ::epochMillis,
     /** The storage hop's stall bound ([HeyClientBuilder.storageStallTimeout]). */
     val storageStall: Duration = STORAGE_STALL_TIMEOUT,
     /** The token endpoint's bound ([HeyClientBuilder.tokenTimeout]). */
@@ -327,6 +337,12 @@ internal class Shared(
     val io: CoroutineDispatcher = Dispatchers.IO,
     background: CoroutineDispatcher = Dispatchers.Default,
 ) {
+    /** The read-your-writes jar ([HeyClient.freshAfter]), one for the client and every client derived from it. */
+    val freshAfter = FreshAfterJar(timeSource)
+
+    /** What the client knows of its API origin's handling of `Idempotency-Key`, shared the same way. */
+    val idempotency = IdempotencySupport()
+
     /** How many times the credentials have been refreshed, so a 401 answered after someone else refreshed is resent rather than refreshed again. */
     @Volatile
     var refreshes: Long = 0
@@ -431,6 +447,15 @@ class HeyClient internal constructor(
 
     /** The hooks this client reports to. */
     val hooks: HeyHooks get() = shared.hooks
+
+    /**
+     * The client's read-your-writes jar (docs/write-consistency.md): the `Fresh-After` tokens
+     * its writes earned, which its next reads carry. Shared with every client [forAccount]
+     * derives from it. The client fills and reads it on its own; this handle is for traffic it
+     * does not send, to take a token out ([FreshAfterJar.tokens]) or bring one in
+     * ([FreshAfterJar.absorb]), and for a sign-out to empty it ([FreshAfterJar.clear]).
+     */
+    val freshAfter: FreshAfterJar get() = shared.freshAfter
 
     /**
      * The last [RENDERING_VERSION_HEADER] this client has seen on any response from HEY's own
@@ -684,9 +709,14 @@ class HeyClient internal constructor(
     private fun elapsedSince(started: TimeMark): Duration = started.elapsedNow()
 
     private suspend fun dispatch(operation: Operation): Response {
+        val callerKey = operation.idempotencyKey?.takeIf { operation.keyed }
+        if (callerKey != null && !IdempotencyKeys.isSendable(callerKey)) {
+            throw HeyException.Usage("an Idempotency-Key is 1 to ${IdempotencyKeys.MAX_KEY_LENGTH} characters, each a printable ASCII character (0x20 to 0x7E)")
+        }
         val url = urlFor(operation)
         val answered = attempt(operation, url)
-        val outcome = runCatching { finish(operation, answered) }
+        val outcome = runCatching { confirmed(operation, answered, finish(operation, answered)) }
+            .onFailure { error -> if (error is HeyException && answered.key != null) error.idempotencyKey = answered.key }
         shared.hooks.safeRequestEnd(
             answered.info,
             RequestResult(
@@ -698,6 +728,29 @@ class HeyClient internal constructor(
         )
         return outcome.getOrThrow()
     }
+
+    /**
+     * The response, once a read made under [FreshnessMode.Require] is confirmed fresh: a GET's
+     * success, a 304 the cache answered included, must carry `Freshness: fresh` from HEY's own
+     * origin, read off the live response and never off the cache's stored headers. Anything
+     * else is a [NotConfirmedException], never resent. A failure status never gets here: it
+     * fails as itself.
+     */
+    private fun confirmed(operation: Operation, answered: Answered, response: Response): Response {
+        if (operation.method != Method.GET || operation.freshness != FreshnessMode.Require) return response
+        val received = answered.received
+        val freshness = if (fromApiOrigin(operation, received.url)) FreshAfterJar.freshnessOf(received.headers) else null
+        if (freshness == "fresh") return response
+        throw NotConfirmedException(freshness ?: "unknown", received.status)
+    }
+
+    /**
+     * Whether a request to [url] is one of HEY's API on its own origin: what takes part in
+     * read-your-writes and in learning whether the origin honours `Idempotency-Key`. A URL that
+     * authenticates itself is the storage service's, even on HEY's origin, and takes no part.
+     */
+    private fun fromApiOrigin(operation: Operation, url: Url): Boolean =
+        !operation.selfAuthenticating && !operation.storageHop && isSameOrigin(url, shared.baseUrl)
 
     /**
      * What the retry loop may spend on one operation. A modelled route brings its own policy
@@ -720,8 +773,10 @@ class HeyClient internal constructor(
             policy != null -> Triple(1, emptyList(), DEFAULT_BASE_DELAY)
             else -> Triple(ceiling, RETRYABLE_STATUSES, config.baseRetryDelay ?: DEFAULT_BASE_DELAY)
         }
+        // A keyed create is budgeted as an idempotent call would be; the loop spends past its
+        // first attempt only once the origin honours keys (attempt's resendable).
         return Budget(
-            attempts = if (operation.idempotent && config.enableRetry && !operation.noRetry) attempts else 1,
+            attempts = if ((operation.idempotent || operation.keyed) && config.enableRetry && !operation.noRetry) attempts else 1,
             retryOn = retryOn,
             delay = minOf(delay, config.maxRetryDelay),
         )
@@ -736,6 +791,8 @@ class HeyClient internal constructor(
         val duration: Duration,
         /** The headers the auth strategy set on the request, lowercased: what an answer that echoes them must not leave in the cache. */
         val credentialNames: Set<String>,
+        /** The `Idempotency-Key` the answered request carried, when it carried one. */
+        val key: String? = null,
     ) {
         val status: Int get() = received.status
     }
@@ -778,12 +835,30 @@ class HeyClient internal constructor(
         var attempts = budget.attempts
         var attempt = 1
         var delay = budget.delay
+        // Whether the last transport failure came after the request may have been sent.
+        var lost = false
         var refreshed = false
         var reproved = false
         var cached: Pair<String, CachedResponse>? = null
+        // A create's key, made once per call before its first attempt and outside the retry
+        // and refresh loops, so every attempt carries the same one.
+        val keyed = if (operation.keyed) {
+            operation.idempotencyKey?.let { KeyedCall(it, minted = false, openWorld = operation.route!!.id in OPEN_WORLD_OPERATIONS) }
+                ?: KeyedCall(IdempotencyKeys.mint(shared.wallClock()), minted = true, openWorld = operation.route!!.id in OPEN_WORLD_OPERATIONS)
+        } else {
+            null
+        }
+        // A keyed create is resent only to an origin that has said it honours keys, and an
+        // open-world one never: until then it has the attempts a refresh or a fresh proof
+        // add to its first, and no more. A resend without the key is its last attempt.
+        var unkeyedAttempts = 1
+        var lastAttempt: Int? = null
+        fun resendable(): Boolean = keyed == null ||
+            (!keyed.openWorld && !keyed.resent && shared.idempotency.current == IdempotencySupport.State.Honoured)
+        fun limit(): Int = lastAttempt ?: if (resendable()) attempts else unkeyedAttempts
 
         while (true) {
-            val prepared = prepare(operation, url, cached)
+            val prepared = prepare(operation, url, cached, keyed?.sentKey)
             cached = prepared.cached
             // A URL that authenticates itself carries its signature in the open, so the hooks hear its origin and nothing more.
             val info = RequestInfo(operation.method.name, if (operation.selfAuthenticating) redactUrls(url.toString()) else url.toString(), attempt)
@@ -806,15 +881,31 @@ class HeyClient internal constructor(
             } catch (error: HeyException) {
                 Result.failure(error)
             } catch (error: Exception) {
+                // Whether the request may have reached HEY: a connection never made did not.
+                lost = !isConnectFailure(error)
                 Result.failure(networkFailure(error))
             }
             val duration = elapsedSince(started)
 
             val failure = sent.exceptionOrNull()
             if (failure != null) {
-                val error = failure as HeyException
+                val heard = failure as HeyException
+                // A keyed create's network failure is not retryable to its caller: a blind
+                // resend duplicates on a server that does not honour keys. The key it sent goes
+                // with it, for a resend under that key instead.
+                val error = if (keyed != null && heard is HeyException.Network && heard.retryable) {
+                    HeyException.Network(heard.message ?: "Network error", hint = heard.hint, cause = heard.cause, retryable = false)
+                } else {
+                    heard
+                }
+                keyed?.sentKey?.let { error.idempotencyKey = it }
                 hooks.safeRequestEnd(info, RequestResult(0, duration, error = error))
-                if (error.retryable && attempt < attempts) {
+                val lostResponse = lost
+                lost = false
+                // A keyed create's answer lost while nobody knows whether the origin honours
+                // keys: one probe, whose answer may let the create be resent under its key.
+                if (keyed != null && lostResponse && heard.retryable && attempt < attempts) probe(keyed)
+                if (heard.retryable && attempt < limit()) {
                     val wait = waitFor(delay)
                     hooks.safeRetry(info, attempt + 1, error, wait.inWholeMilliseconds)
                     delay(wait)
@@ -827,7 +918,22 @@ class HeyClient internal constructor(
 
             val received = sent.getOrThrow()
             val status = received.status
-            val retryable = status in budget.retryOn
+            // A keyed create's refusals are read from the error body's code: one still in
+            // progress under the key joins the statuses that earn a resend.
+            val refusalCode = if (keyed?.sentKey != null && status in 400..499) IdempotencyKeys.errorCode(received.body) else null
+            val retryable = status in budget.retryOn || (status == 409 && refusalCode == IdempotencyKeys.IN_PROGRESS)
+            // A server that does not take the key the SDK minted is sent the create once more
+            // without it: a new request, never retried. A caller's key fails as any 400, and an
+            // open-world create is never sent again.
+            if (status == 400 && refusalCode == IdempotencyKeys.UNSUPPORTED && keyed != null && keyed.minted && !keyed.openWorld) {
+                val cause = HeyException.fromResponse(status, operation.method, received.headers, ByteArray(0))
+                hooks.safeRequestEnd(info, RequestResult(status, duration, error = cause))
+                hooks.safeRetry(info, attempt + 1, cause, 0)
+                keyed.resent = true
+                attempt += 1
+                lastAttempt = attempt
+                continue
+            }
             // A 401 that refuses the request's DPoP proof and not its token: its time or its jti
             // (RFC 9449, 7.1), or a nonce it did not name (9). Sent once more with a fresh proof,
             // naming the nonce just heard, and never a refresh, which would spend a good token. A
@@ -847,6 +953,8 @@ class HeyClient internal constructor(
                 reproved = true
                 attempt += 1
                 attempts = maxOf(attempts, attempt)
+                unkeyedAttempts = maxOf(unkeyedAttempts, attempt)
+                lastAttempt = lastAttempt?.let { maxOf(it, attempt) }
                 continue
             }
             // A 401 from a hop that carried no credentials rejected none of HEY's: there is
@@ -866,6 +974,8 @@ class HeyClient internal constructor(
                 refreshed = true
                 attempt += 1
                 attempts = maxOf(attempts, attempt)
+                unkeyedAttempts = maxOf(unkeyedAttempts, attempt)
+                lastAttempt = lastAttempt?.let { maxOf(it, attempt) }
                 continue
             }
             // A Retry-After on any status that earns a resend — a 503 says how long the
@@ -874,7 +984,7 @@ class HeyClient internal constructor(
             // status to map to the error carrying the server's value, and no resend is heard.
             val retryAfter = if (retryable) retryAfterSeconds(received.headers["Retry-After"]) else null
             val waitsTooLong = retryAfter != null && retryAfter > RETRY_AFTER_CEILING_SECONDS
-            if (retryable && attempt < attempts && !waitsTooLong) {
+            if (retryable && attempt < limit() && !waitsTooLong) {
                 val cause = HeyException.fromResponse(status, operation.method, received.headers, ByteArray(0))
                 // A Retry-After is honoured as given, zero included: HEY saying "now" is not a
                 // reason to wait the backoff instead.
@@ -888,7 +998,36 @@ class HeyClient internal constructor(
             }
             // An answer reached through a redirect is another resource's: the entry looked up
             // for the URL asked for neither satisfies its 304 nor takes its body.
-            return Answered(received, cached.takeUnless { received.redirected }, info, duration, prepared.credentials.names)
+            return Answered(received, cached.takeUnless { received.redirected }, info, duration, prepared.credentials.names, keyed?.sentKey)
+        }
+    }
+
+    /**
+     * The probe a keyed create's lost answer earns while the origin's handling of keys is
+     * unknown: one `GetIdentity` through this client, carrying no key and no `Fresh-After`,
+     * sent once and read for nothing but `Idempotency-Key-Honored`. At most one per call,
+     * never once the origin is known, never for an open-world create, never with retries off
+     * or refused for the call (the caller checked its policy has a second attempt), and never
+     * once the caller has cancelled. Whatever the probe meets, the create's own failure is
+     * what the caller hears unless the probe left the origin honoured.
+     */
+    private suspend fun probe(keyed: KeyedCall) {
+        if (keyed.probed || keyed.resent || keyed.openWorld) return
+        if (shared.idempotency.current != IdempotencySupport.State.Unknown) return
+        if (!currentCoroutineContext().isActive) return
+        keyed.probed = true
+        val probe = operation(Routes.GET_IDENTITY, emptyList()).apply {
+            quiet()
+            this.probe = true
+            noRetry = true
+            noCache = true
+        }
+        try {
+            dispatch(probe)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Its answer counted when it arrived, whatever it was; a failure says nothing more.
         }
     }
 
@@ -1022,6 +1161,10 @@ class HeyClient internal constructor(
         val credentials: Credentials,
         /** The credentials the request was signed under, so a 401 knows whether they are already stale, or already known not to renew. */
         val signedUnder: Generation,
+        /** How many tokens the jar had received when the request was built: what a token its answer brings supersedes. */
+        val startedAt: Long = 0,
+        /** The `Fresh-After` tokens the request carried, which an answer of `Freshness: invalid` drops. */
+        val carried: List<String> = emptyList(),
     )
 
     /** The headers an auth strategy added or changed on a request, by lowercased name, with their values. */
@@ -1079,7 +1222,7 @@ class HeyClient internal constructor(
     }
 
     /** Builds the request for one attempt, and looks the response cache up the first time it is asked for a key. */
-    private suspend fun prepare(operation: Operation, url: Url, previous: Pair<String, CachedResponse>?): Prepared {
+    private suspend fun prepare(operation: Operation, url: Url, previous: Pair<String, CachedResponse>?, idempotencyKey: String? = null): Prepared {
         val request = HttpRequestBuilder()
         request.method = operation.method.ktor()
         request.url(url)
@@ -1132,7 +1275,22 @@ class HeyClient internal constructor(
             cached = null
         }
         cached?.second?.etag?.takeIf { it.isNotEmpty() }?.let { request.header(HttpHeaders.IfNoneMatch, it) }
-        return Prepared(request, cached, credentials, signedUnder)
+        idempotencyKey?.let { request.header(IdempotencyKeys.HEADER, it) }
+        // A read of HEY's API carries the jar's live tokens, oldest first, and asks every cache
+        // between it and HEY to revalidate; the response cache still sends its validator. The
+        // count is read first, so a token that lands while the request is out is not one its
+        // answer supersedes.
+        val startedAt = shared.freshAfter.received()
+        val carried = if (operation.method == Method.GET && !operation.probe && operation.freshness != FreshnessMode.Omit && fromApiOrigin(operation, url)) {
+            shared.freshAfter.sendable()
+        } else {
+            emptyList()
+        }
+        if (carried.isNotEmpty()) {
+            request.header(FreshAfterJar.FRESH_AFTER, carried.joinToString(FreshAfterJar.SEPARATOR))
+            request.header(HttpHeaders.CacheControl, "no-cache")
+        }
+        return Prepared(request, cached, credentials, signedUnder, startedAt, carried)
     }
 
     private fun lookUp(cache: ResponseCache, key: String): Pair<String, CachedResponse> {
@@ -1193,6 +1351,10 @@ class HeyClient internal constructor(
                     if (isSameOrigin(url, shared.baseUrl)) {
                         response.headers[RENDERING_VERSION_HEADER]?.let { shared.renderingVersion = it }
                     }
+                    // Every answer from HEY's API, whatever its method or status and before
+                    // anything decodes it, may bring a read-your-writes token and says whether
+                    // the origin honours Idempotency-Key. The probe's counts for the second alone.
+                    if (fromApiOrigin(operation, url)) observe(operation, prepared, response.status.value, response.headers)
                     // A hop from https down to plain http is never taken, on any hop of the chain:
                     // a 307 or 308 would resend the body in the clear. The 3xx is the answer, an
                     // error carrying its status, as for a route that follows no redirect.
@@ -1247,6 +1409,20 @@ class HeyClient internal constructor(
                     hops += 1
                 }
             }
+        }
+    }
+
+    /**
+     * What one answer from HEY's API tells the client: a `Fresh-After` token to capture, a
+     * `Freshness: invalid` that drops the tokens the read carried, and whether the origin
+     * honours `Idempotency-Key`.
+     */
+    private fun observe(operation: Operation, prepared: Prepared, status: Int, headers: Headers) {
+        shared.idempotency.observe(status, headers)
+        if (operation.probe) return
+        FreshAfterJar.tokenOf(headers)?.let { shared.freshAfter.capture(it, prepared.startedAt) }
+        if (prepared.carried.isNotEmpty() && FreshAfterJar.freshnessOf(headers) == "invalid") {
+            shared.freshAfter.drop(prepared.carried)
         }
     }
 
@@ -1368,6 +1544,19 @@ class HeyClient internal constructor(
         val received = answered.received
         val status = received.status
         val headers = received.headers
+        // A keyed create HEY refused because it cannot tell whether an earlier attempt under
+        // the key happened: the create may or may not have, which no other error says.
+        val sentKey = answered.key
+        if (sentKey != null && (status == 409 || status == 410)) {
+            if (IdempotencyKeys.isOutcomeUnknown(status, IdempotencyKeys.errorCode(received.body))) {
+                throw OutcomeUnknownException(
+                    sentKey,
+                    status,
+                    IdempotencyKeys.errorMessage(received.body) ?: OutcomeUnknownException.DEFAULT_MESSAGE,
+                    headers["X-Request-Id"],
+                )
+            }
+        }
         if (status == 304) {
             val (key, entry) = answered.cached ?: (null to null)
             if (entry == null || entry.etag.isEmpty()) {
@@ -1405,6 +1594,10 @@ class HeyClient internal constructor(
             if (key != null && cache != null) {
                 val etag = headers[HttpHeaders.ETag]
                 when {
+                    // A read HEY answered from a replica behind the writes its tokens name is
+                    // handed back but never kept, and the entry it would have replaced stays:
+                    // the next read revalidates against what was held before.
+                    FreshAfterJar.freshnessOf(headers) == "stale" -> Unit
                     // An answer HEY says not to keep is not kept, and neither is what it replaced.
                     forbidsStoring(headers) -> cache.invalidate(key)
                     etag != null && body.isNotEmpty() -> cache.set(key, CachedResponse(etag, body.copyOf(), storableHeaders(headers, answered.credentialNames)))
