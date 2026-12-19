@@ -632,7 +632,8 @@ func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 }
 
 // net/http cannot replay a keyed create on its own: a bodied one has no GetBody, and a
-// bodiless one the client would never resend has a body net/http cannot rewind.
+// bodiless one carries its key under the non-canonical map key net/http's replay check
+// does not read, unless its origin honours keys and the client would resend it anyway.
 func TestGuardTransportReplay(t *testing.T) {
 	base := &recordingTransport{}
 	client := NewClient(&Config{BaseURL: "https://app.hey.com"}, &StaticTokenProvider{Token: "test-token"},
@@ -641,20 +642,64 @@ func TestGuardTransportReplay(t *testing.T) {
 	if _, err := client.Habits().Create(ctx, habit); err != nil {
 		t.Fatal(err)
 	}
+	_, _ = client.TimeTracks().Start(ctx) // support unknown
+	client.idempotency.state.Store(supportHonoured)
 	_, _ = client.TimeTracks().Start(WithRequestOptions(ctx, RequestOptions{NoRetry: true}))
+	client.idempotency.state.Store(supportHonoured) // the 2xx without the header withdrew it
 	_, _ = client.TimeTracks().Start(ctx)
-	if len(base.requests) != 3 {
-		t.Fatalf("requests = %d, want 3", len(base.requests))
+	if len(base.requests) != 4 {
+		t.Fatalf("requests = %d, want 4", len(base.requests))
 	}
-	bodied, once, resendable := base.requests[0], base.requests[1], base.requests[2]
-	if bodied.Header.Get("Idempotency-Key") == "" || bodied.GetBody != nil || bodied.Body == nil {
-		t.Errorf("keyed bodied create: key %q, GetBody set %v", bodied.Header.Get("Idempotency-Key"), bodied.GetBody != nil)
+	canonical := func(r *http.Request) bool { _, ok := r.Header["Idempotency-Key"]; return ok }
+	hidden := func(r *http.Request) bool {
+		return len(r.Header[nonCanonicalIdempotencyKey]) == 1 && !canonical(r) //nolint:staticcheck // SA1008: the non-canonical key is what is checked
 	}
-	if once.Header.Get("Idempotency-Key") == "" || once.Body == nil || once.Body == http.NoBody || once.GetBody != nil {
-		t.Errorf("NoRetry bodiless create: body %T, GetBody set %v, want an empty body net/http cannot replay", once.Body, once.GetBody != nil)
+	bodied, unknown, once, resendable := base.requests[0], base.requests[1], base.requests[2], base.requests[3]
+	if !canonical(bodied) || bodied.GetBody != nil || bodied.Body == nil {
+		t.Errorf("keyed bodied create: canonical key %v, GetBody set %v", canonical(bodied), bodied.GetBody != nil)
 	}
-	if resendable.Header.Get("Idempotency-Key") == "" || (resendable.Body != nil && resendable.Body != http.NoBody) {
-		t.Errorf("resendable bodiless create: body %T, want its framing kept", resendable.Body)
+	if !hidden(unknown) || (unknown.Body != nil && unknown.Body != http.NoBody) {
+		t.Errorf("bodiless create, support unknown: header %v, body %T", unknown.Header, unknown.Body)
+	}
+	if !hidden(once) {
+		t.Errorf("NoRetry bodiless create on an honoured origin: header %v", once.Header)
+	}
+	if !canonical(resendable) {
+		t.Errorf("resendable bodiless create on an honoured origin: header %v, want the canonical key", resendable.Header)
+	}
+}
+
+// A server that reads a bodiless keyed create on a reused keep-alive connection and closes
+// it unanswered gets the create once: net/http does not replay it, and the call fails with
+// a network error carrying the key.
+func TestBodilessKeyedCreateNotReplayedOnDeadKeepAlive(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		if r.Method == http.MethodPost {
+			dropConnection(w)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `[]`)
+	})
+	client := consistencyClient(s, WithMaxRetries(0))
+	ctx := context.Background()
+	// A read leaves a keep-alive connection for the create to reuse.
+	if _, err := client.Get(ctx, "/boxes.json"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := client.TimeTracks().Start(ctx)
+	var posts []*http.Request
+	for _, r := range s.recorded() {
+		if r.Method == http.MethodPost {
+			posts = append(posts, r)
+		}
+	}
+	if len(posts) != 1 {
+		t.Fatalf("the create reached the server %d times, want once", len(posts))
+	}
+	e := AsError(err)
+	if e.Code != CodeNetwork || e.IdempotencyKey == "" || e.IdempotencyKey != posts[0].Header.Get("Idempotency-Key") {
+		t.Fatalf("err = %#v, want a network error carrying the key sent (%q)", err, posts[0].Header.Get("Idempotency-Key"))
 	}
 }
 

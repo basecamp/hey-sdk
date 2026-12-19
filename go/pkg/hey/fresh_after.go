@@ -2,7 +2,6 @@ package hey
 
 import (
 	"context"
-	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -364,7 +363,7 @@ func (t *consistencyTransport) RoundTrip(req *http.Request) (*http.Response, err
 			}
 		}
 	}
-	guardTransportReplay(out)
+	guardTransportReplay(out, &s.idempotency)
 
 	resp, err := t.inner.RoundTrip(out)
 	if resp == nil {
@@ -422,10 +421,3 @@ func removeFreshAfterSetCookie(h http.Header) {
 		h.Add("Set-Cookie", line)
 	}
 }
-
-// emptyBody is a request body with nothing in it that net/http cannot replay: neither nil
-// nor http.NoBody, and with no GetBody.
-type emptyBody struct{}
-
-func (emptyBody) Read([]byte) (int, error) { return 0, io.EOF }
-func (emptyBody) Close() error             { return nil }

@@ -134,7 +134,7 @@ func sentIdempotencyKey(req *http.Request) string {
 	if req == nil || req.Method != http.MethodPost || keyedCallOf(req.Context()) == nil {
 		return ""
 	}
-	return req.Header.Get("Idempotency-Key")
+	return idempotencyKeyOf(req.Header)
 }
 
 // errorBodyCode is the top-level "code" string of an error body, or "" when there is none.
@@ -232,27 +232,50 @@ func ambiguousFailure(err error) bool {
 }
 
 // guardTransportReplay keeps net/http from resending a keyed create on its own. net/http
-// treats a request carrying Idempotency-Key as replayable and resends it after a reused
-// connection fails, which for a create on an origin not known to honour keys is the
-// duplicate the key exists to prevent. Without GetBody a request with a body is not
-// replayable; the SDK's own loops build every attempt afresh, and never follow a write's
-// redirect, GetBody's other reader. A keyed create with no body is replayable to net/http
-// whatever GetBody is, so one the client would never resend itself (an open-world
-// operation, or a call made with NoRetry) goes out with an empty body net/http cannot
-// replay instead, which HTTP/1.1 frames as an empty chunked body. Any other bodiless create
-// keeps its framing: while its origin honours keys a replay is the resend the SDK would
-// make, and until then the residual is net/http's resend of a request a reused
-// connection lost, which for HEY's bodiless creates lands the state the first one did.
-func guardTransportReplay(req *http.Request) {
+// treats a request as replayable when its body can be sent again (none, or GetBody set) and
+// its header map holds the canonical key "Idempotency-Key", and resends such a request,
+// silently, after a reused keep-alive connection fails before an answer: for a create on
+// an origin not known to honour keys, the duplicate the key exists to prevent.
+//
+// A bodied create loses GetBody, so it is never replayable; the SDK's own loops build every
+// attempt afresh, and never follow a write's redirect, GetBody's other reader. A bodiless
+// create has nothing to drop, so while its origin is not known to honour keys, or when the
+// client would never resend the call itself (an open-world operation, or NoRetry), its key
+// moves to the non-canonical map key "idempotency-key". net/http's check reads only the
+// canonical key, and writes header names as given, so the bytes on the wire are the same
+// (header names are case-insensitive, and HTTP/2 lowercases them anyway). On an honoured
+// origin a resendable create keeps the canonical key: a replay there is the resend under
+// the same key the SDK would make itself.
+//
+// Anything reading the key back off a request goes through idempotencyKeyOf, which knows
+// both spellings.
+func guardTransportReplay(req *http.Request, support *idempotencySupport) {
 	call := keyedCallOf(req.Context())
-	if call == nil || req.Method != http.MethodPost || req.Header.Get("Idempotency-Key") == "" {
+	key := idempotencyKeyOf(req.Header)
+	if call == nil || req.Method != http.MethodPost || key == "" {
 		return
 	}
 	req.GetBody = nil
-	if (req.Body == nil || req.Body == http.NoBody) && !call.resendable {
-		req.Body = emptyBody{}
-		req.ContentLength = 0
+	bodiless := req.Body == nil || req.Body == http.NoBody
+	if bodiless && (!support.honoured() || !call.resendable) {
+		req.Header.Del("Idempotency-Key")
+		req.Header[nonCanonicalIdempotencyKey] = []string{key}
 	}
+}
+
+// nonCanonicalIdempotencyKey is the header map key a bodiless create's key goes under while
+// net/http must not replay it (guardTransportReplay).
+const nonCanonicalIdempotencyKey = "idempotency-key"
+
+// idempotencyKeyOf is the Idempotency-Key h carries, under either spelling of its map key.
+func idempotencyKeyOf(h http.Header) string {
+	if key := h.Get("Idempotency-Key"); key != "" {
+		return key
+	}
+	if values := h[nonCanonicalIdempotencyKey]; len(values) > 0 { //nolint:staticcheck // SA1008: the non-canonical key is the point (guardTransportReplay)
+		return values[0]
+	}
+	return ""
 }
 
 // idempotencyGate is the client's generated.RetryGate.
@@ -307,7 +330,7 @@ func (g idempotencyGate) Probe(ctx context.Context, _ *http.Request, err error) 
 func (g idempotencyGate) Resend(ctx context.Context, req *http.Request, resp *http.Response) (context.Context, bool) {
 	call := keyedCallOf(ctx)
 	if call == nil || !call.minted || resp.StatusCode != http.StatusBadRequest ||
-		req.Header.Get("Idempotency-Key") != call.key || errorBodyCode(peekErrorBody(resp)) != refusalUnsupported {
+		idempotencyKeyOf(req.Header) != call.key || errorBodyCode(peekErrorBody(resp)) != refusalUnsupported {
 		return ctx, false
 	}
 	return withoutKeyedCall(ctx), true
