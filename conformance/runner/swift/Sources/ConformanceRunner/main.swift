@@ -66,6 +66,7 @@ func runCase(_ testCase: TestCase) async throws {
         let refreshes = RefreshCounter()
         let outcome = await executeCase(testCase, server.baseURL, refreshes)
         let recorded = server.shutdown()
+        if case let .failure(prior as PriorCallFailed) = outcome { throw AssertionFailure("\(prior)") }
         try checkAll(
             Run(testCase: testCase, outcome: outcome, recorded: recorded, refreshes: refreshes.value, baseURL: server.baseURL))
     }

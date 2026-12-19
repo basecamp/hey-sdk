@@ -54,7 +54,8 @@ public struct FieldError: Sendable, Equatable, CustomStringConvertible {
     }
 }
 
-/// Every failure the SDK reports, for exhaustive `switch` matching.
+/// Every failure the SDK reports, for exhaustive `switch` matching, but for write consistency's
+/// ``NotConfirmedError`` and ``OutcomeUnknownError``.
 ///
 /// ```swift
 /// do {

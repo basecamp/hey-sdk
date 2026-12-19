@@ -15,6 +15,12 @@ func executeCase(_ testCase: TestCase, _ baseURL: String, _ refreshes: RefreshCo
     case let .success(built): client = built
     case let .failure(error): return .failure(error)
     }
+    // The case's prior calls run first, in order, on the same client; one that fails fails the case.
+    for prior in testCase.priorCalls {
+        if case let .failure(error) = await capture({ try await execute(client, prior) }) {
+            return .failure(PriorCallFailed(name: prior.name, error: error))
+        }
+    }
     var outcome: Result<Outcome, any Error> = .success(.unit)
     for _ in 0..<testCase.runs {
         outcome = await capture { try await execute(client, testCase) }
@@ -42,6 +48,14 @@ func clientFor(_ testCase: TestCase, _ baseURL: String, _ refreshes: RefreshCoun
     return try HeyClient(
         tokenProvider: credentials,
         config: HeyConfig(baseURL: baseURL, maxRetries: 3, baseRetryDelay: .seconds(1), maxRetryDelay: .seconds(30)))
+}
+
+/// A prior call that failed, which fails the case whatever its assertions say.
+struct PriorCallFailed: Error, CustomStringConvertible {
+    let name: String
+    let error: any Error
+
+    var description: String { "\(name) failed: \(error)" }
 }
 
 /// How many times a client asked its credentials to refresh, whether or not the refresh succeeded.
@@ -696,7 +710,8 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
         try await client.timeTracks.delete(timeTrackId: path.int("timeTrackId"))
         return .unit
 
-    case "CreateHabit": return try asJSON(try await client.habits.create(body: habitBody(body)))
+    case "CreateHabit":
+        return try asJSON(try await client.habits.create(body: habitBody(body), requestOptions: testCase.requestOptions))
     case "UpdateHabit": return try asJSON(try await client.habits.update(habitId: path.int("habitId"), body: habitBody(body)))
     case "DeleteHabit":
         try await client.habits.delete(habitId: path.int("habitId"))
@@ -735,7 +750,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     let body = testCase.requestBody
     switch testCase.operation {
     // Generated operations, sent through the client a HEY-layer case configures.
-    case "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow", "CreateSnippet",
+    case "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow", "CreateSnippet", "CreateHabit",
         "CreateTopicCollecting", "CreateClip", "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip",
         // update-clears.json: each sends a member as "", which the generated payload carries.
         "UpdateCollection", "UpdateWorldPost", "UpdateSticky", "UpdateTimeTrack", "UpdateDevice":

@@ -83,6 +83,8 @@ private func check(_ run: Run, _ assertion: Assertion) throws {
     case "headerPresent": try checkHeaderPresent(run, assertion)
     case "headerAbsent": try checkHeaderAbsent(run, assertion)
     case "lastRequestHeader": try checkLastRequestHeader(run, assertion)
+    case "requestHeaderValue": try checkRequestHeaderValue(run, assertion)
+    case "requestHeaderSame": try checkRequestHeaderSame(run, assertion)
     case "responseMeta": try checkResponseMeta(run, assertion)
     case "urlOrigin": try checkURLOrigin(run, assertion)
     case "responseBody": try checkResponseBody(run, assertion)
@@ -125,10 +127,22 @@ private func checkNoError(_ run: Run) throws {
 private func checkErrorCode(_ run: Run, _ assertion: Assertion) throws {
     let expected = try expectedString(assertion, "errorCode")
     guard let error = run.error else { throw fail("Expected error code \"\(expected)\", but got no error") }
-    guard let heyError = error as? HeyError else {
+    guard let code = conformanceCode(error) else {
         throw fail("Expected error code \"\(expected)\", got a non-SDK failure: \(error)")
     }
-    if heyError.code != expected { throw fail("Expected error code \"\(expected)\", got \"\(heyError.code)\"") }
+    if code != expected { throw fail("Expected error code \"\(expected)\", got \"\(code)\"") }
+}
+
+/// The code a fixture names an error by. The not-confirmed and outcome-unknown errors are types of
+/// their own outside the closed ``HeyError``, both `api_error` to a caller; the fixtures name them
+/// `not_confirmed` and `outcome_unknown`.
+func conformanceCode(_ error: any Error) -> String? {
+    switch error {
+    case let error as HeyError: return error.code
+    case is NotConfirmedError: return "not_confirmed"
+    case is OutcomeUnknownError: return "outcome_unknown"
+    default: return nil
+    }
 }
 
 /// The operation failed, and its message — not its hint, which is the detail beside it — says
@@ -141,10 +155,28 @@ private func checkErrorMessageContains(_ run: Run, _ assertion: Assertion) throw
 }
 
 private func checkErrorField(_ run: Run, _ assertion: Assertion) throws {
+    if let error = run.error as? NotConfirmedError {
+        return try checkFields(
+            assertion, httpStatus: error.httpStatus, retryable: error.isRetryable, strings: ["freshness": error.freshness.rawValue])
+    }
+    if let error = run.error as? OutcomeUnknownError {
+        return try checkFields(
+            assertion, httpStatus: error.httpStatus, retryable: error.isRetryable,
+            strings: ["idempotencyKey": error.idempotencyKey, "requestId": error.requestId ?? ""])
+    }
     guard let error = run.error as? HeyError else {
-        throw fail("Expected error field \"\(assertion.path)\", but got no error")
+        throw fail("Expected error field \"\(assertion.path)\", but got \(run.error.map { "\($0)" } ?? "no error")")
     }
     switch assertion.path {
+    case "idempotencyKey":
+        // Swift's closed HeyError carries no key (docs/write-consistency.md, "Per SDK"): a caller
+        // that needs it passes its own. So the key is the case's own, and only when the case's last
+        // request went out under exactly that key.
+        let expected = try expectedString(assertion, "errorField.idempotencyKey")
+        let callerKey = run.testCase.requestOptions.idempotencyKey
+        let sent = run.recorded.count > 0 ? run.recorded.header(lastKeyedIndex(run), "Idempotency-Key") : nil
+        let actual = callerKey != nil && sent == callerKey ? callerKey : nil
+        if actual != expected { throw fail("Expected error idempotencyKey \"\(expected)\", got \(actual.map { "\"\($0)\"" } ?? "none sent")") }
     case "httpStatus":
         let expected = try expectedInt(assertion, "errorField.httpStatus")
         let actual = error.httpStatus ?? 0
@@ -166,6 +198,27 @@ private func checkErrorField(_ run: Run, _ assertion: Assertion) throws {
         if error.fieldErrors != expected { throw fail("Expected error fieldErrors \(expected), got \(error.fieldErrors)") }
     default:
         throw fail("Unknown error field: \(assertion.path)")
+    }
+}
+
+/// The last request that carried an `Idempotency-Key`: the case's own create, past any probe.
+private func lastKeyedIndex(_ run: Run) -> Int {
+    run.recorded.headers.indices.last { run.recorded.header($0, "Idempotency-Key") != nil } ?? run.recorded.count - 1
+}
+
+/// An error field of the not-confirmed or outcome-unknown error.
+private func checkFields(_ assertion: Assertion, httpStatus: Int, retryable: Bool, strings: [String: String]) throws {
+    switch assertion.path {
+    case "httpStatus":
+        let expected = try expectedInt(assertion, "errorField.httpStatus")
+        if httpStatus != expected { throw fail("Expected error httpStatus \(expected), got \(httpStatus)") }
+    case "retryable":
+        let expected = try expectedBool(assertion, "errorField.retryable")
+        if retryable != expected { throw fail("Expected error retryable=\(expected), got \(retryable)") }
+    default:
+        guard let actual = strings[assertion.path] else { throw fail("Unknown error field for this error: \(assertion.path)") }
+        let expected = try expectedString(assertion, "errorField.\(assertion.path)")
+        if actual != expected { throw fail("Expected error \(assertion.path) \"\(expected)\", got \"\(actual)\"") }
     }
 }
 
@@ -197,8 +250,58 @@ private func checkStatusCode(_ run: Run, _ assertion: Assertion) throws {
 private func checkRequestPath(_ run: Run, _ assertion: Assertion, _ which: Which) throws {
     let raw = try expectedString(assertion, "requestPath")
     let expected = run.testCase.asksAsWritten || !run.testCase.isGeneratedRoute ? raw : withJSONExtension(raw)
+    if let index = assertion.index {
+        let at = try requestIndex(run, index, assertion.type)
+        let actual = run.recorded.paths[at]
+        if actual != expected { throw fail("Expected request \(index) path \"\(expected)\", got \"\(actual)\"") }
+        return
+    }
     guard let actual = which.pick(run.recorded.paths) else { throw fail(noRequests) }
     if actual != expected { throw fail("Expected \(which.label) request path \"\(expected)\", got \"\(actual)\"") }
+}
+
+/// A request index as a fixture writes it, 0-based and negative from the end, as an index into what
+/// the server recorded: the whole run's requests, prior calls' first.
+func requestIndex(_ run: Run, _ index: Int, _ label: String) throws -> Int {
+    let resolved = index < 0 ? run.recorded.count + index : index
+    guard run.recorded.headers.indices.contains(resolved) else {
+        throw fail("\(label): no request \(index) among the \(run.recorded.count) recorded")
+    }
+    return resolved
+}
+
+/// Every value request `index` carried under `name`.
+private func headerValues(_ run: Run, _ index: Int, _ name: String) -> [String] {
+    run.recorded.headers[index].filter { $0.0.caseInsensitiveCompare(name) == .orderedSame }.map(\.1)
+}
+
+/// The request carried the header exactly once, with exactly the value expected.
+private func checkRequestHeaderValue(_ run: Run, _ assertion: Assertion) throws {
+    let name = assertion.path
+    let expected = try expectedString(assertion, "requestHeaderValue")
+    let index = assertion.index ?? 0
+    let values = headerValues(run, try requestIndex(run, index, "requestHeaderValue \(name)"), name)
+    guard values.count == 1 else {
+        throw fail("Expected request \(index) to carry header \"\(name)\" once, got it \(values.count) times")
+    }
+    if values[0] != expected { throw fail("Expected request \(index) header \"\(name)\" = \"\(expected)\", got \"\(values[0])\"") }
+}
+
+/// Both requests carried the header exactly once, and the two values are equal or not, as expected.
+private func checkRequestHeaderSame(_ run: Run, _ assertion: Assertion) throws {
+    let name = assertion.path
+    let expected = try expectedBool(assertion, "requestHeaderSame")
+    guard let index = assertion.index, let other = assertion.otherIndex else {
+        throw fail("requestHeaderSame \(name) needs index and otherIndex")
+    }
+    let first = headerValues(run, try requestIndex(run, index, "requestHeaderSame \(name)"), name)
+    let second = headerValues(run, try requestIndex(run, other, "requestHeaderSame \(name)"), name)
+    guard first.count == 1, second.count == 1 else {
+        throw fail("Expected requests \(index) and \(other) to carry header \"\(name)\" once each, got \(first.count) and \(second.count)")
+    }
+    if (first[0] == second[0]) != expected {
+        throw fail("Expected header \"\(name)\" of requests \(index) and \(other) to be \(expected ? "equal" : "different"), got \"\(first[0])\" and \"\(second[0])\"")
+    }
 }
 
 /// HEY answers JSON to paths ending in `.json`, and this SDK puts the extension back on a path
@@ -288,7 +391,10 @@ private func checkRequestForm(_ run: Run, _ assertion: Assertion, _ which: Which
 private func checkHeaderPresent(_ run: Run, _ assertion: Assertion) throws {
     let name = assertion.path
     if run.recorded.headers.isEmpty { throw fail("Expected request with header \"\(name)\", but no requests were recorded") }
-    if (run.recorded.header(0, name) ?? "").isEmpty { throw fail("Expected header \"\(name)\" to be present, but it was not") }
+    let index = try assertion.index.map { try requestIndex(run, $0, "headerPresent \(name)") } ?? 0
+    if (run.recorded.header(index, name) ?? "").isEmpty {
+        throw fail("Expected header \"\(name)\" to be present on request \(index), but it was not")
+    }
 }
 
 /// No request the server saw carried the header, by any case of its name and whatever its value,
@@ -296,6 +402,11 @@ private func checkHeaderPresent(_ run: Run, _ assertion: Assertion) throws {
 private func checkHeaderAbsent(_ run: Run, _ assertion: Assertion) throws {
     let name = assertion.path
     if name.isEmpty { throw fail("headerAbsent names no header in path") }
+    if let wanted = assertion.index {
+        let index = try requestIndex(run, wanted, "headerAbsent \(name)")
+        if run.recorded.header(index, name) != nil { throw fail("Expected request \(index) not to carry header \"\(name)\", but it did") }
+        return
+    }
     if let index = run.recorded.headers.indices.first(where: { run.recorded.header($0, name) != nil }) {
         throw fail("Expected no request to carry header \"\(name)\", but request \(index + 1) did")
     }

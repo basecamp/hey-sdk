@@ -26,8 +26,23 @@ public struct RequestOptions: Sendable, Equatable {
     /// must not go out twice even where its operation's policy would resend it.
     public var noRetry: Bool
 
-    public init(noCache: Bool = false, noRetry: Bool = false) {
+    /// How the call's reads use the client's read-your-writes tokens (``FreshnessMode``):
+    /// ``FreshnessMode/automatic`` unless set. ``FreshnessMode/require`` turns a read HEY did not
+    /// confirm fresh into ``NotConfirmedError``; it never resends one. Only a GET reads it.
+    public var freshness: FreshnessMode
+
+    /// The `Idempotency-Key` the call's create goes out with, exactly as given on every attempt,
+    /// neither quoted nor unquoted, in place of the one the SDK would mint. Only the POST of a
+    /// modelled create carries a key. An app that queues a write mints its own key at the first
+    /// send (a quoted lowercase UUIDv7) and persists it with the pending record. Refused with
+    /// ``HeyError/usage(message:hint:)`` before anything is sent when it is empty, over 257
+    /// characters, or holds a character outside 0x20–0x7E.
+    public var idempotencyKey: String?
+
+    public init(noCache: Bool = false, noRetry: Bool = false, freshness: FreshnessMode = .automatic, idempotencyKey: String? = nil) {
         self.noCache = noCache
         self.noRetry = noRetry
+        self.freshness = freshness
+        self.idempotencyKey = idempotencyKey
     }
 }
