@@ -140,7 +140,7 @@ sends the live ones, at most four and for 15 seconds each, on every GET and HEAD
 Clients `forAccount` derives share the jar. The `freshness` option picks the mode per call:
 `"automatic"` (the default), `"omit"` (send no tokens; for a background poller), or
 `"require"`, which fails a read HEY did not answer `Freshness: fresh` with
-`NotConfirmedError` (`freshness` is `stale`, `invalid` or `unknown`; `httpStatus`; code
+`NotConfirmedError` (`freshness` is `stale` or `unknown`; `httpStatus`; code
 `api_error`, never retryable). That is how a writer confirms its write; keep the pending
 state on the error. A stale answer is never stored in the response cache.
 

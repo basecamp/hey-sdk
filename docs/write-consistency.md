@@ -21,15 +21,14 @@ stored and sent back, never parsed, compared or edited.
 | `Fresh-After` | request | The client's live tokens, oldest first, joined by `", "`: at most 4, at most 2,048 bytes. HEY reads it on GET and HEAD only, and ignores all of it when there are more than 4 or more bytes. |
 | `Freshness` | response | On a read that carried tokens: `fresh` when what HEY read reflects every write they name, `stale` when it does not (and then also `Cache-Control: private, no-store`). Absent means unknown: no token HEY could read, an error while it checked, or a read it could not vouch for. |
 
-HEY never sends `Freshness: invalid`; basecamp's servers do, for a read carrying no token
-they could read. The SDKs handle `invalid` as the shared contract says (it drops the tokens
-the read carried), so a later HEY that sends it needs no SDK change. HEY also sets a
-`_fresh_after` cookie for browsers; no SDK keeps or sends cookies, so the header is the only
+No server sends any other `Freshness` value, and the SDK gives none a meaning: a value other
+than `fresh` or `stale` is unknown and drops nothing, and a token the server could not use
+simply expires. HEY also sets a `_fresh_after` cookie for browsers; no SDK keeps or sends cookies, so the header is the only
 path.
 
 The SDK reads a response's `Fresh-After` only when the whole value matches
 `[A-Za-z0-9._-]{1,512}`; anything else is ignored. `Freshness` is compared case-sensitively
-with `fresh`, `stale` and `invalid`; any other value is unknown. When the live tokens would
+with `fresh` and `stale`; any other value is unknown. When the live tokens would
 exceed 2,048 bytes as a request header, the oldest are left off until they fit.
 
 ### The jar
@@ -57,8 +56,8 @@ therefore hold up to 4 tokens for 15 s each, and so do overlapping writes answer
 order.
 
 **Expiry.** An entry is live for 15 s after `receivedAt`; an expired entry is never sent and
-is dropped. A read on the API origin answered `Freshness: invalid` drops each entry it
-carried. Nothing else drops one early: a missing `Freshness` says nothing about the token.
+is dropped. Nothing drops one early: a missing or unknown `Freshness` says nothing about the
+token.
 
 **Attach.** On every GET and HEAD to the API origin, when the jar holds a live entry, the SDK
 sets `Fresh-After` to the live tokens and `Cache-Control: no-cache`. That covers every page of
@@ -78,7 +77,7 @@ A per-call request option:
 | Mode | Meaning |
 |------|---------|
 | `automatic` | The default. Tokens are attached; `Freshness` changes nothing about the call. |
-| `require` | Tokens are attached, and a GET or HEAD whose response maps to success (a 2xx, or a 304 the cache resolved) fails unless that response carries `Freshness: fresh`: `stale`, `invalid` and unknown fail alike, with the not-confirmed error. Never resent. For a walk, every page must be fresh. A response that maps to an error surfaces that error. Ignored on any other method. |
+| `require` | Tokens are attached, and a GET or HEAD whose response maps to success (a 2xx, or a 304 the cache resolved) fails unless that response carries `Freshness: fresh`: `stale` and unknown fail alike, with the not-confirmed error. Never resent. For a walk, every page must be fresh. A response that maps to an error surfaces that error. Ignored on any other method. |
 | `omit` | No tokens are attached; capture still runs. For a background poller. |
 
 `require` is how a writer confirms a write: read with it, and on the error keep the pending
@@ -86,8 +85,7 @@ state. Against a server that sends no tokens it always fails, which is why it is
 the other request options it never makes the SDK resend a request or consult a cache it would
 not have: it only turns an answer it cannot vouch for into an error.
 
-The not-confirmed error is never retryable, carries `freshness` (`stale`, `invalid` or
-`unknown`) and the HTTP status, and has exit code 7, `api_error`'s.
+The not-confirmed error is never retryable, carries `freshness` (`stale` or `unknown`) and the HTTP status, and has exit code 7, `api_error`'s.
 
 ### The jar's handle
 

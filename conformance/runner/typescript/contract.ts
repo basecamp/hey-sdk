@@ -59,7 +59,7 @@ const shapes: Record<string, { required: Record<string, Check>; optional?: Recor
 };
 const errorFields: Record<string, Check> = {
   httpStatus: integer, retryable: value => typeof value === "boolean", requestId: text, keptDraftId: entryId,
-  idempotencyKey: nonempty, freshness: value => value === "stale" || value === "invalid" || value === "unknown",
+  idempotencyKey: nonempty, freshness: value => value === "stale" || value === "unknown",
   fieldErrors: value => Array.isArray(value) && value.every(entry =>
     record(entry) && text(entry.message) && (entry.field === undefined || text(entry.field))),
 };

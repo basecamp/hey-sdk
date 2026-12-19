@@ -39,7 +39,7 @@ enum class FreshnessMode {
  * `Require` read can still confirm the write; once none is, nothing can.
  */
 class NotConfirmedException(
-    /** `stale`, `invalid`, or `unknown` when the response carried no `Freshness` HEY's contract names. */
+    /** `stale`, or `unknown` when the response carried no `Freshness` HEY's contract names. */
     val freshness: String,
     /** The status of the response that was not confirmed. */
     val httpStatus: Int,
@@ -163,12 +163,6 @@ class FreshAfterJar internal constructor(timeSource: TimeSource = TimeSource.Mon
         }
     }
 
-    /** Drops every entry holding one of [tokens]: a read answered `Freshness: invalid` carried them. */
-    internal fun drop(tokens: Collection<String>) {
-        if (tokens.isEmpty()) return
-        update { entries -> entries.filter { it.token !in tokens } }
-    }
-
     private inline fun update(transform: (List<Entry>) -> List<Entry>) {
         while (true) {
             val current = state.load()
@@ -195,9 +189,9 @@ class FreshAfterJar internal constructor(timeSource: TimeSource = TimeSource.Mon
         /** A response's `Fresh-After`, when it is exactly one value in the token grammar. */
         fun tokenOf(headers: Headers): String? = headers.getAll(FRESH_AFTER)?.singleOrNull()?.takeIf(::isToken)
 
-        /** A response's `Freshness`, compared case-sensitively: `fresh`, `stale`, `invalid`, or null for unknown. */
+        /** A response's `Freshness`, compared case-sensitively: `fresh`, `stale`, or null for unknown. */
         fun freshnessOf(headers: Headers): String? =
-            headers.getAll(FRESHNESS)?.singleOrNull()?.takeIf { it == "fresh" || it == "stale" || it == "invalid" }
+            headers.getAll(FRESHNESS)?.singleOrNull()?.takeIf { it == "fresh" || it == "stale" }
     }
 }
 

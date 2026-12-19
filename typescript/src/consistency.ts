@@ -31,22 +31,22 @@ const SEPARATOR = ", ";
 export type FreshnessMode = "automatic" | "require" | "omit";
 
 /** What a response's `Freshness` says, compared case-sensitively; anything else is unknown. */
-export type Freshness = "fresh" | "stale" | "invalid" | "unknown";
+export type Freshness = "fresh" | "stale" | "unknown";
 
 export function freshnessOf(headers: Headers): Freshness {
   const value = headers.get("Freshness");
-  return value === "fresh" || value === "stale" || value === "invalid" ? value : "unknown";
+  return value === "fresh" || value === "stale" ? value : "unknown";
 }
 
 /**
  * A read made with `freshness: "require"` that HEY did not confirm fresh: its response said
- * `stale` or `invalid`, or said nothing usable (`unknown`: a server without read-your-writes
+ * `stale`, or said nothing usable (`unknown`: a server without read-your-writes
  * tokens, no live token to judge, an error while it checked). Keep the pending state and read
  * again later. A `HeyError` with code `api_error`, never retryable.
  */
 export class NotConfirmedError extends HeyError {
   constructor(
-    /** What the response said: `stale`, `invalid`, or `unknown` when it said nothing usable. */
+    /** What the response said: `stale`, or `unknown` when it said nothing usable. */
     readonly freshness: Exclude<Freshness, "fresh">,
     httpStatus: number,
     requestId = "",
@@ -54,7 +54,7 @@ export class NotConfirmedError extends HeyError {
     super(
       "api_error",
       freshness === "unknown"
-        ? `The read was not confirmed fresh: the response carried no Freshness (HTTP ${httpStatus})`
+        ? `The read was not confirmed fresh: the response carried no Freshness it could read (HTTP ${httpStatus})`
         : `The read was not confirmed fresh: HEY answered Freshness: ${freshness} (HTTP ${httpStatus})`,
       httpStatus,
       false,
@@ -97,7 +97,8 @@ export interface FreshAfterJar {
   /** The live tokens, oldest first. */
   tokens(): string[];
   /**
-   * Adds a token received elsewhere, as if it arrived now. A value outside the token grammar (1 to 512 characters of `[A-Za-z0-9._-]`) is refused with `usage`.
+   * Adds a token received elsewhere, as if it arrived now. A value outside the token grammar
+   * (1 to 512 characters of `[A-Za-z0-9._-]`) is refused with `usage`.
    */
   absorb(token: string): void;
   /** Drops every token. */
@@ -108,19 +109,11 @@ interface Entry {
   token: string;
   /** The monotonic clock's reading when the token arrived. */
   receivedAt: number;
-  /** The token's place in arrival order: what a request's ticket names it by. */
-  index: number;
-}
-
-/** The tokens one request carried: what its answer is judged against. */
-export interface Ticket {
-  readonly carried: ReadonlySet<number>;
 }
 
 /** The jar. JavaScript runs one step of a call at a time, so it needs no lock. */
 export class TokenJar implements FreshAfterJar {
   #entries: Entry[] = [];
-  #received = 0;
   readonly #now: () => number;
 
   /** `now` is a monotonic clock in milliseconds (`performance.now` unless a test injects one). */
@@ -162,26 +155,17 @@ export class TokenJar implements FreshAfterJar {
    */
   capture(token: string): void {
     this.#entries = this.#live().filter((e) => e.token !== token);
-    this.#entries.push({ token, receivedAt: this.#now(), index: this.#received++ });
+    this.#entries.push({ token, receivedAt: this.#now() });
     while (this.#entries.length > FRESH_AFTER_MAX_TOKENS) this.#entries.shift();
   }
 
   /** The live tokens a read carries, oldest first, the oldest left off until they fit 2,048 bytes. */
-  outgoing(): { value: string; carried: Set<number> } | undefined {
+  outgoing(): string | undefined {
     let selected = this.#live();
     // Tokens are ASCII, so a character is a byte.
     while (selected.length > 0 && selected.map((e) => e.token).join(SEPARATOR).length > FRESH_AFTER_MAX_HEADER_BYTES)
       selected = selected.slice(1);
-    if (selected.length === 0) return undefined;
-    return {
-      value: selected.map((e) => e.token).join(SEPARATOR),
-      carried: new Set(selected.map((e) => e.index)),
-    };
-  }
-
-  /** Drops the entries a read carried that HEY could use none of (`Freshness: invalid`). */
-  drop(carried: ReadonlySet<number>): void {
-    this.#entries = this.#entries.filter((e) => !carried.has(e.index));
+    return selected.length === 0 ? undefined : selected.map((e) => e.token).join(SEPARATOR);
   }
 }
 
@@ -198,14 +182,13 @@ export class Consistency {
 
   /**
    * Sets `Fresh-After` and `Cache-Control: no-cache` on a GET or HEAD to the API when the jar
-   * holds a live token and the mode is not omit. Returns what the answer is judged against.
+   * holds a live token and the mode is not omit.
    */
-  begin(headers: Headers, method: string, mode: FreshnessMode): Ticket {
+  begin(headers: Headers, method: string, mode: FreshnessMode): void {
     const outgoing = (method === "GET" || method === "HEAD") && mode !== "omit" ? this.jar.outgoing() : undefined;
-    if (!outgoing) return { carried: new Set() };
-    headers.set("Fresh-After", outgoing.value);
+    if (!outgoing) return;
+    headers.set("Fresh-After", outgoing);
     headers.set("Cache-Control", "no-cache");
-    return { carried: outgoing.carried };
   }
 
   /** Reads one response's `Idempotency-Key-Honored`: `?1` at any status honours; a 2xx without it does not. */
@@ -216,11 +199,10 @@ export class Consistency {
 
   /**
    * Reads one response from the API origin, whatever its method and status, before anything
-   * decodes it: key support, an `invalid` verdict on the tokens it carried, and its token.
+   * decodes it: key support and its token.
    */
-  end(ticket: Ticket, response: Response): void {
+  end(response: Response): void {
     this.observe(response);
-    if (ticket.carried.size > 0 && response.headers.get("Freshness") === "invalid") this.jar.drop(ticket.carried);
     const token = response.headers.get("Fresh-After");
     if (token !== null && TOKEN.test(token)) this.jar.capture(token);
   }

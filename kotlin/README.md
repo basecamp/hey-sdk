@@ -352,7 +352,7 @@ left; the client keeps up to four for 15 seconds and sends them on its next read
 API, so a replica behind your write does not answer them. `RequestOptions(freshness = ...)`
 picks how a read treats them: `FreshnessMode.Automatic` (the default), `FreshnessMode.Require`,
 which fails a read HEY did not answer `Freshness: fresh` with a `NotConfirmedException`
-(`freshness` is `stale`, `invalid` or `unknown`; never retryable; every page of a walk must
+(`freshness` is `stale` or `unknown`; never retryable; every page of a walk must
 pass), and `FreshnessMode.Omit`, which sends none, for a background poller. An answer HEY
 calls stale is returned but never stored in the cache. `client.freshAfter` is the jar, shared
 with every `forAccount` client: `tokens()` to hand a token to traffic the SDK does not send,

@@ -1161,8 +1161,6 @@ class HeyClient internal constructor(
         val credentials: Credentials,
         /** The credentials the request was signed under, so a 401 knows whether they are already stale, or already known not to renew. */
         val signedUnder: Generation,
-        /** The `Fresh-After` tokens the request carried, which an answer of `Freshness: invalid` drops. */
-        val carried: List<String> = emptyList(),
     )
 
     /** The headers an auth strategy added or changed on a request, by lowercased name, with their values. */
@@ -1285,7 +1283,7 @@ class HeyClient internal constructor(
             request.header(FreshAfterJar.FRESH_AFTER, carried.joinToString(FreshAfterJar.SEPARATOR))
             request.header(HttpHeaders.CacheControl, "no-cache")
         }
-        return Prepared(request, cached, credentials, signedUnder, carried)
+        return Prepared(request, cached, credentials, signedUnder)
     }
 
     private fun lookUp(cache: ResponseCache, key: String): Pair<String, CachedResponse> {
@@ -1349,7 +1347,7 @@ class HeyClient internal constructor(
                     // Every answer from HEY's API, whatever its method or status and before
                     // anything decodes it, may bring a read-your-writes token and says whether
                     // the origin honours Idempotency-Key. The probe's counts for the second alone.
-                    if (fromApiOrigin(operation, url)) observe(operation, prepared, response.status.value, response.headers)
+                    if (fromApiOrigin(operation, url)) observe(operation, response.status.value, response.headers)
                     // A hop from https down to plain http is never taken, on any hop of the chain:
                     // a 307 or 308 would resend the body in the clear. The 3xx is the answer, an
                     // error carrying its status, as for a route that follows no redirect.
@@ -1408,17 +1406,13 @@ class HeyClient internal constructor(
     }
 
     /**
-     * What one answer from HEY's API tells the client: a `Fresh-After` token to capture, a
-     * `Freshness: invalid` that drops the tokens the read carried, and whether the origin
-     * honours `Idempotency-Key`.
+     * What one answer from HEY's API tells the client: a `Fresh-After` token to capture, and
+     * whether the origin honours `Idempotency-Key`.
      */
-    private fun observe(operation: Operation, prepared: Prepared, status: Int, headers: Headers) {
+    private fun observe(operation: Operation, status: Int, headers: Headers) {
         shared.idempotency.observe(status, headers)
         if (operation.probe) return
         FreshAfterJar.tokenOf(headers)?.let { shared.freshAfter.capture(it) }
-        if (prepared.carried.isNotEmpty() && FreshAfterJar.freshnessOf(headers) == "invalid") {
-            shared.freshAfter.drop(prepared.carried)
-        }
     }
 
     /** Reads what the SDK keeps of a response while the connection is live: a 304 has no body to read, and a body past its bound is refused there and then. */

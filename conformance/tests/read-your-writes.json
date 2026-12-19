@@ -72,7 +72,7 @@
   },
   {
     "name": "A 204 write's token is captured, and a write never carries a token",
-    "description": "docs/write-consistency.md, Capture and Attach. A create's token, then a delete answered 204 with its own: the delete carries no Fresh-After, and since it started after the first token arrived, the next read carries only the second.",
+    "description": "docs/write-consistency.md, Capture and Attach. A create's token, then a delete answered 204 with its own: the delete carries no Fresh-After, and the next read carries both tokens, oldest first.",
     "operation": "ListBoxes",
     "method": "GET",
     "path": "/boxes.json",
@@ -148,7 +148,7 @@
       {
         "type": "requestHeaderValue",
         "path": "Fresh-After",
-        "expected": "v1.tok-b",
+        "expected": "v1.tok-a, v1.tok-b",
         "index": 2
       },
       {
@@ -682,7 +682,7 @@
   },
   {
     "name": "The omit mode sends no token, and capture still runs",
-    "description": "docs/write-consistency.md, Freshness mode. A read made with freshness omit carries no token, though one is live; its own answer's token is captured and rides on the next read.",
+    "description": "docs/write-consistency.md, Freshness mode. A read made with freshness omit carries no token, though one is live; its own answer's token is captured, and the next read carries both.",
     "operation": "ListBoxes",
     "method": "GET",
     "path": "/boxes.json",
@@ -765,7 +765,7 @@
       {
         "type": "requestHeaderValue",
         "path": "Fresh-After",
-        "expected": "v1.tok-b",
+        "expected": "v1.tok-a, v1.tok-b",
         "index": 2
       },
       {
@@ -777,8 +777,8 @@
     ]
   },
   {
-    "name": "A tokened read answered Freshness: invalid drops the tokens it carried",
-    "description": "docs/write-consistency.md, Expiry. invalid says the server could use none of the read's tokens, so each is dropped and the next read carries nothing. HEY does not send it today; the shared contract does.",
+    "name": "A tokened read answered an unrecognised Freshness drops nothing",
+    "description": "docs/write-consistency.md, Expiry. A Freshness value other than fresh or stale is unknown: it drops no token, and the next read carries the same one.",
     "operation": "ListBoxes",
     "method": "GET",
     "path": "/boxes.json",
@@ -852,13 +852,9 @@
         "index": 1
       },
       {
-        "type": "headerAbsent",
+        "type": "requestHeaderValue",
         "path": "Fresh-After",
-        "index": 2
-      },
-      {
-        "type": "headerAbsent",
-        "path": "Cache-Control",
+        "expected": "v1.tok-a",
         "index": 2
       },
       {
@@ -1493,8 +1489,8 @@
     ]
   },
   {
-    "name": "require: an invalid answer fails not confirmed",
-    "description": "docs/write-consistency.md, Freshness mode. A 200 that does not say fresh fails with the not-confirmed error, its freshness invalid, once: it is never resent.",
+    "name": "require: an unrecognised Freshness fails not confirmed",
+    "description": "docs/write-consistency.md, Freshness mode. A 200 whose Freshness is neither fresh nor stale fails with the not-confirmed error, its freshness unknown, once: it is never resent.",
     "operation": "ListBoxes",
     "method": "GET",
     "path": "/boxes.json",
@@ -1556,7 +1552,7 @@
       {
         "type": "errorField",
         "path": "freshness",
-        "expected": "invalid"
+        "expected": "unknown"
       },
       {
         "type": "errorField",

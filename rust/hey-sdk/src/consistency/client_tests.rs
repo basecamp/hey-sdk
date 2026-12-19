@@ -397,7 +397,7 @@ async fn absorb_and_clear_go_through_the_handle_every_derived_client_shares() {
     read(&scoped).await.unwrap();
     // A write through the scoped client lands in the jar every client of this one reads.
     create(&scoped).await.unwrap();
-    assert_eq!(client.fresh_after().tokens(), ["v1.scoped"]);
+    assert_eq!(client.fresh_after().tokens(), ["v1.absorbed", "v1.scoped"]);
     derived.fresh_after().clear();
     assert!(scoped.fresh_after().tokens().is_empty());
     read(&client).await.unwrap();
@@ -419,8 +419,8 @@ async fn the_omit_mode_sends_nothing_and_still_captures() {
     read(&omit).await.unwrap();
     assert_eq!(script.sent()[0].header("fresh-after"), None);
     assert_eq!(script.sent()[0].header("cache-control"), None);
-    // Captured, and since the read started after v1.a arrived, its token covers it.
-    assert_eq!(client.fresh_after().tokens(), ["v1.b"]);
+    // Captured beside v1.a, which a newer token never replaces.
+    assert_eq!(client.fresh_after().tokens(), ["v1.a", "v1.b"]);
 }
 
 #[tokio::test]
@@ -453,9 +453,9 @@ async fn an_off_origin_answer_is_not_captured_and_gets_no_token() {
     // Another origin's answer cannot vouch for HEY's reads.
     assert_eq!(error.code(), ErrorCode::NotConfirmed);
     assert_eq!(error.freshness(), Some(Freshness::Unknown));
-    // The hop on HEY's origin was captured, covering v1.a, which it started after; the
-    // foreign answer was not, nor did its header say anything about keys.
-    assert_eq!(client.fresh_after().tokens(), ["v1.hop"]);
+    // The hop on HEY's origin was captured beside v1.a; the foreign answer was not, nor
+    // did its header say anything about keys.
+    assert_eq!(client.fresh_after().tokens(), ["v1.a", "v1.hop"]);
     assert!(client.shared.idempotency.unknown());
     let sent = script.sent();
     assert_eq!(sent[1].url, "https://elsewhere.test/boxes");

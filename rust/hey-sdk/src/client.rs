@@ -1167,12 +1167,9 @@ impl Client {
                 let _no_refresh = self.shared.refreshing.read().await;
                 self.prepare(operation, url, &mut cached).await?
             };
-            // The entries this request carries, for a `Freshness: invalid` to drop.
-            let carried = if self.attaches_tokens(operation, url) {
-                self.shared.fresh_after.attach_to(request.headers_mut())
-            } else {
-                Vec::new()
-            };
+            if self.attaches_tokens(operation, url) {
+                self.shared.fresh_after.attach_to(request.headers_mut());
+            }
             if let Some(key) = &call.key {
                 request.headers_mut().insert(IDEMPOTENCY_KEY, key.clone());
             }
@@ -1189,7 +1186,7 @@ impl Client {
             let sent = {
                 let span = AttemptSpan::new(attempt);
                 let sent = span
-                    .wrap(self.transmit(operation, url.clone(), request, bound, carried))
+                    .wrap(self.transmit(operation, url.clone(), request, bound))
                     .await;
                 if let Ok(received) = &sent {
                     span.answered(received.response.status());
@@ -1668,7 +1665,6 @@ impl Client {
         mut url: Url,
         mut request: Request<Bytes>,
         bound: Option<usize>,
-        mut carried: Vec<u64>,
     ) -> Result<Received, Error> {
         let mut hops = 0;
         let mut authenticated = !unsigned(operation);
@@ -1697,7 +1693,7 @@ impl Client {
             // Every answer from the API origin is read for what it leaves the next call,
             // before anything else looks at it: a hop off the origin leaves nothing.
             if is_same_origin(&url, &self.shared.base_url) {
-                self.observe(operation, &carried, &response);
+                self.observe(operation, &response);
             }
             // A hop from https down to plain http is never taken, on any hop of the chain: a
             // 307 or 308 would resend the body in the clear. The 3xx is the answer, an error
@@ -1758,7 +1754,6 @@ impl Client {
                     if !is_same_origin(&next, &url) {
                         authenticated = false;
                         to_hey = false;
-                        carried.clear();
                     }
                     request = redirected(outgoing, &url, &next)?;
                     url = next;
@@ -2040,13 +2035,13 @@ impl Client {
 
     /// Reads an answer from the API origin, before anything else does: the origin's support
     /// for keys from any answer, and, from any answer but the probe's, the `Fresh-After` it
-    /// earned and a `Freshness: invalid` for the tokens the request carried.
-    fn observe(&self, operation: &Operation, carried: &[u64], response: &HttpResponse<Body>) {
+    /// earned.
+    fn observe(&self, operation: &Operation, response: &HttpResponse<Body>) {
         self.shared
             .idempotency
             .observe(response.status(), response.headers());
         if !operation.probe {
-            self.shared.fresh_after.record(carried, response.headers());
+            self.shared.fresh_after.record(response.headers());
         }
     }
 

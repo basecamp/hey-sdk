@@ -27,21 +27,19 @@ public enum FreshnessMode: String, Sendable, Equatable {
 ///
 /// A type of its own rather than a ``HeyError`` case, so an exhaustive `switch` over `HeyError`
 /// still compiles. Never retryable: keep the write's pending state, and read again with `require`
-/// while a token is live; once none is (15 s after the write, or HEY's `Freshness: invalid`),
-/// nothing can confirm it.
+/// while a token is live; once none is (15 s after the write), nothing can confirm it.
 public struct NotConfirmedError: Error, Sendable, Equatable, LocalizedError, CustomStringConvertible {
     /// What HEY said about the read.
     public enum Freshness: String, Sendable, Equatable {
         /// What HEY read does not yet reflect every write the tokens name.
         case stale
-        /// HEY could read none of the tokens.
-        case invalid
         /// No answer: a server from before tokens, an error while it checked, no live token to
-        /// send, or an answer from somewhere other than HEY's origin.
+        /// send, a `Freshness` other than `fresh` or `stale`, or an answer from somewhere other
+        /// than HEY's origin.
         case unknown
     }
 
-    /// What HEY said: `stale`, `invalid` or `unknown`.
+    /// What HEY said: `stale` or `unknown`.
     public let freshness: Freshness
     /// The response's HTTP status: a 2xx, or 200 for a 304 the cache answered.
     public let httpStatus: Int
@@ -145,13 +143,6 @@ public final class FreshAfterJar: Sendable {
     func capture(_ value: String?) {
         guard let value, Self.isToken(value) else { return }
         add(value)
-    }
-
-    /// Drops the entries a read carried that HEY answered `Freshness: invalid`.
-    func drop(_ sent: String) {
-        let dropped = Set(sent.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
-        guard !dropped.isEmpty else { return }
-        state.withLock { $0.entries.removeAll { dropped.contains($0.token) } }
     }
 
     /// The capture rule: drop any equal token, add it as the newest, and keep the newest four. A

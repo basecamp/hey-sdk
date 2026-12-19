@@ -1537,7 +1537,7 @@
       "operation": "ListBoxes"
     },
     {
-      "name": "A tokened read answered Freshness: invalid drops the tokens it carried",
+      "name": "A tokened read answered an unrecognised Freshness drops nothing",
       "operation": "ListBoxes"
     },
     {
@@ -1569,7 +1569,7 @@
       "operation": "ListBoxes"
     },
     {
-      "name": "require: an invalid answer fails not confirmed",
+      "name": "require: an unrecognised Freshness fails not confirmed",
       "operation": "ListBoxes"
     },
     {

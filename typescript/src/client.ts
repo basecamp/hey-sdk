@@ -680,9 +680,7 @@ class HttpTransport implements Transport {
       const sentKey = key !== undefined && !keyless ? key : undefined;
       if (sentKey !== undefined) headers.set("Idempotency-Key", sentKey);
       // The probe carries no token, and its answer counts for nothing but key support.
-      const ticket = probe
-        ? undefined
-        : this.consistency.begin(headers, meta.method, mode);
+      if (!probe) this.consistency.begin(headers, meta.method, mode);
       const cacheKey = `${token ? createHash("sha256").update(token.value).digest("hex") : "unsigned"} ${url.href}`;
       const cacheable =
         this.options.cache &&
@@ -728,10 +726,10 @@ class HttpTransport implements Transport {
         // Mutations are not replayed after an ambiguous network failure.
         networkFailure(cause, signal);
       }
-      // Every answer from the API origin, before anything reads it: its key support, its
-      // token, and an invalid verdict on the tokens the request carried.
+      // Every answer from the API origin, before anything reads it: its key support and its
+      // token.
       if (this.onOrigin(response)) {
-        if (ticket) this.consistency.end(ticket, response);
+        if (!probe) this.consistency.end(response);
         else this.consistency.observe(response);
       }
       if (

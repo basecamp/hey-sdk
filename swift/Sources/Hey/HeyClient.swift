@@ -14,7 +14,7 @@ private let maxRedirects = 10
 private let redirectStatuses: Set<Int> = [301, 302, 303, 307, 308]
 /// The read-your-writes token, on a response and, as the live tokens joined, on a read.
 let freshAfterHeader = "Fresh-After"
-/// What HEY says of a tokened read: `fresh`, `stale` or `invalid`.
+/// What HEY says of a tokened read: `fresh` or `stale`.
 let freshnessHeader = "Freshness"
 
 /// The longest `Retry-After` the client waits out, in seconds (basecamp-sdk SPEC §6
@@ -915,7 +915,7 @@ public final class HeyClient: Sendable {
                 }
                 return limitFor(status)
             }
-            settle(operation, request, response, from: from)
+            settle(operation, response, from: from)
             // A hop from https down to plain http is never taken, on any hop of the chain: a 307 or
             // 308 would resend the body in the clear. Nor is one to a URL carrying a userinfo, on
             // any origin: it would go out as credentials, and be rendered wherever the URL is. The
@@ -1153,19 +1153,13 @@ public final class HeyClient: Sendable {
     // MARK: - Write consistency
 
     /// Reads one hop's answer, whatever its status, before anything decodes or maps it: captures
-    /// its read-your-writes token, drops the tokens a read answered `Freshness: invalid` carried, and
-    /// notes what it says about `Idempotency-Key` support. Only an answer from HEY's own origin
-    /// counts; the probe's counts for support alone.
-    private func settle(_ operation: HeyOperation, _ request: HTTPRequest, _ response: HTTPResponse, from url: URL) {
+    /// its read-your-writes token and notes what it says about `Idempotency-Key` support. Only an
+    /// answer from HEY's own origin counts; the probe's counts for support alone.
+    private func settle(_ operation: HeyOperation, _ response: HTTPResponse, from url: URL) {
         guard isSameOrigin(url, shared.baseURL), !operation.carriesItsSignature else { return }
         shared.idempotency.observe(status: response.status, honored: response.headers[IdempotencyKey.honoredHeader])
         guard !operation.isProbe else { return }
         shared.freshAfter.capture(response.headers[freshAfterHeader])
-        if request.method == "GET" || request.method == "HEAD", response.headers[freshnessHeader] == "invalid",
-           let sent = request.headers[freshAfterHeader]
-        {
-            shared.freshAfter.drop(sent)
-        }
     }
 
     /// Fails a ``FreshnessMode/require`` read whose success HEY did not mark `Freshness: fresh`. An
@@ -1176,7 +1170,6 @@ public final class HeyClient: Sendable {
         switch said {
         case "fresh": return
         case "stale": throw NotConfirmedError(freshness: .stale, httpStatus: status)
-        case "invalid": throw NotConfirmedError(freshness: .invalid, httpStatus: status)
         default: throw NotConfirmedError(freshness: .unknown, httpStatus: status)
         }
     }
