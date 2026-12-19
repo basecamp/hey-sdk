@@ -22,6 +22,10 @@ class Recorded {
 
     fun header(index: Int, name: String): String? =
         headers.getOrNull(index)?.entries?.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value?.firstOrNull()
+
+    /** Every value request [index] carried for [name], over however many fields it came in. */
+    fun headerValues(index: Int, name: String): List<String> =
+        headers.getOrNull(index)?.entries?.filter { it.key.equals(name, ignoreCase = true) }?.flatMap { it.value }.orEmpty()
 }
 
 private const val NO_MORE_RESPONSES = """{"error": "No more mock responses"}"""
@@ -67,6 +71,8 @@ class MockServer private constructor(private val server: HttpServer, private val
                 return
             }
             if (mock.delay > 0) Thread.sleep(mock.delay)
+            // Closing the exchange before any headers are sent closes the connection unanswered.
+            if (mock.networkError) return
             synchronized(recorded) {
                 recorded.statuses += mock.status
                 recorded.links += mock.headers.entries.firstOrNull { it.key.equals("link", ignoreCase = true) }?.value

@@ -132,6 +132,39 @@ only ever take something away.
 await hey.getAccountPaidStatus({ path: { accountId } }, { noCache: true });
 ```
 
+## Write consistency
+
+The client keeps the read-your-writes tokens HEY's writes answer with (`Fresh-After`) and
+sends the live ones, at most four and for 15 seconds each, on every GET and HEAD to HEY, with
+`Cache-Control: no-cache`, so a read right after a write is answered from data that has it.
+Clients `forAccount` derives share the jar. The `freshness` option picks the mode per call:
+`"automatic"` (the default), `"omit"` (send no tokens; for a background poller), or
+`"require"`, which fails a read HEY did not answer `Freshness: fresh` with
+`NotConfirmedError` (`freshness` is `stale` or `unknown`; `httpStatus`; code
+`api_error`, never retryable). That is how a writer confirms its write; keep the pending
+state on the error. A stale answer is never stored in the response cache.
+
+```ts
+await hey.createHabit({ body });
+const { data } = await hey.listBoxes({}, { freshness: "require" });
+```
+
+`hey.freshAfter` is the jar, for traffic the SDK does not send: `tokens()` (the live tokens,
+oldest first), `absorb(token)` (refuses anything outside the token grammar with `usage`) and
+`clear()`.
+
+Every create (the POST of an operation that is not idempotent) carries an `Idempotency-Key`:
+a UUIDv7 minted once per call, or yours, sent as given, through `{ idempotencyKey }` (1 to 257
+printable ASCII characters, or `usage` before anything is sent). HEY honours no key today, so
+a create is still never resent. Once a server answers `Idempotency-Key-Honored: ?1`, a create
+is retried under its operation's retry policy with the same key, except an operation that can
+reach people outside the mailbox (sending a message, a reply, an invitation), which is never
+resent. A server's refusal it cannot report on is `OutcomeUnknownError` (`idempotencyKey`,
+`httpStatus`; code `api_error`): check whether the create happened before making it again.
+Every other error a create fails with once its key went out keeps its code and carries
+`HeyError.idempotencyKey`, and a lost answer (a network error, the client's timeout) is not
+retryable. [docs/write-consistency.md](https://github.com/basecamp/hey-sdk/blob/main/docs/write-consistency.md) has the whole contract.
+
 ## Auth, errors and limits
 
 `token` can be a string or `{ getToken(), refresh?() }`; a client given neither is refused

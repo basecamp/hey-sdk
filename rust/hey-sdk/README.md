@@ -409,7 +409,8 @@ on — a 503 saying how long the outage will last as much as a 429 saying how lo
 is honoured as given, as a count of seconds or as an HTTP-date, above `max_delay` if need
 be. A route the model gives no policy is sent once, and so is any operation that is not
 idempotent, whatever its
-policy says. A path the caller wrote has no policy to bring, so an idempotent one runs on the
+policy says, unless it is a keyed create on an origin that honours keys (Write consistency,
+below). A path the caller wrote has no policy to bring, so an idempotent one runs on the
 client's settings alone and is resent on 429, 500, 502, 503 and 504; `get_all` and
 `follow_pagination` read every page that way. Any operation HEY signs is resent once after a
 401 that the token provider's `refresh` could answer, even with its sends spent — but for a
@@ -444,6 +445,53 @@ back and the hooks hear it end. The one exception is `download_blob` once a byte
 your destination: sent again it would write the file twice, so that error is not retryable. Decoding the answer into your type comes after, on your own
 thread, and is not part of the wait. Neither bounds the other: without `operation_timeout` a
 call may take as long as its attempts and waits add up to.
+
+### Write consistency
+
+The client carries HEY's read-your-writes tokens and idempotency keys for you, as
+[docs/write-consistency.md](../../docs/write-consistency.md) describes; against a server that
+sends neither header both are inert.
+
+**Read your writes.** Every answer from HEY's origin that carries `Fresh-After` leaves its token
+in a jar the client and every client derived from it (`with_request_options`, `for_account`,
+`with_idempotency_key`) share. For 15 seconds each GET and HEAD to HEY's origin carries the
+live tokens, at most four and 2,048 bytes of them, with `Cache-Control: no-cache`; an answer
+saying `Freshness: stale` is not stored in the cache. The jar is yours to hand around:
+
+```rust
+use hey_sdk::{FreshnessMode, RequestOptions};
+
+let tokens = client.fresh_after().tokens();      // to give a WebView or another process
+other_client.fresh_after().absorb(&tokens[0])?;  // a token received elsewhere
+client.fresh_after().clear();                    // signing out
+
+// Fail a read HEY did not confirm fresh, rather than show what it had before the write.
+let strict = client.with_request_options(RequestOptions::new().freshness(FreshnessMode::Require));
+// Or send no tokens at all; answers still fill the jar.
+let quiet = client.with_request_options(RequestOptions::new().freshness(FreshnessMode::Omit));
+```
+
+Under `FreshnessMode::Require`, a successful read whose answer did not say `Freshness: fresh`
+fails with `ErrorCode::NotConfirmed`, and `error.freshness()` says what it said instead.
+
+**Idempotency keys.** Every create the model marks not idempotent goes out with an
+`Idempotency-Key`, minted once per call (a quoted UUIDv7) and kept across its retries and its
+401 replay. Give your own, kept across your own retries, on a derived client:
+
+```rust
+let keyed = client.with_idempotency_key(format!("\"{draft_id}\""))?;
+keyed.messages().create(&message).await?;
+```
+
+Once HEY's origin answers `Idempotency-Key-Honored: ?1`, a create is resent under its key on
+its route's retry policy, as a read is, and a lost answer is no longer final; until it has
+said, a lost answer makes one quiet `GetIdentity` to find out. A 409 `idempotency_in_progress`
+is retried; a 409 `idempotency_outcome_unknown` or `idempotency_unreplayable`, or a 410
+`idempotency_key_expired`, fails with `ErrorCode::OutcomeUnknown`: the create may or may not
+have happened, so read before trying again. Any other error from a keyed create carries the
+key, `error.idempotency_key()`, to resend with. An operation that reaches the open world —
+sending a message, a reply — carries a key but is never resent by the SDK. HEY honours no key
+yet, so today no create is resent.
 
 ### Bring your own HTTP client
 

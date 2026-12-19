@@ -151,6 +151,21 @@ func errors(client: HeyClient, id: Int) async {
     }
 }
 
+func writeConsistency(client: HeyClient, key: String) async throws {
+    let created = try await client.habits.create(
+        body: HabitRequestContent(calendarHabit: HabitPayload(name: "Run")),
+        requestOptions: RequestOptions(idempotencyKey: key)
+    )
+    do {
+        let boxes = try await client.boxes.list(requestOptions: RequestOptions(freshness: .require))
+        print(boxes.value.count, created)
+    } catch let error as NotConfirmedError {
+        print("HEY could not confirm a fresh read: \(error.freshness)")
+    }
+    let tokens = client.freshAfter.tokens()
+    print(tokens)
+}
+
 func configured() throws -> HeyClient {
     try HeyClient(
         accessToken: "token",
@@ -169,7 +184,8 @@ func names(
     _ y: StaticTokenProvider, _ z: any ResponseCache, _ aa: CachedResponse, _ ab: InMemoryCache, _ ac: FormResponse,
     _ ad: SensitiveString, _ ae: JSONValue, _ af: Router, _ ag: RouteMatch, _ ah: URLSessionTransport, _ ai: NoopHooks,
     _ aj: ChainHooks, _ ak: ConsoleHooks, _ al: HeyCalendar, _ am: HeyCollection, _ an: Body, _ ao: ParamRole,
-    _ ap: ParamKind, _ aq: WorldService, _ ar: BaseService, _ at: NoCredentials
+    _ ap: ParamKind, _ aq: WorldService, _ ar: BaseService, _ at: NoCredentials, _ au: FreshnessMode,
+    _ av: FreshAfterJar, _ aw: NotConfirmedError, _ ax: OutcomeUnknownError
 ) {}
 
 print(HeyConfig.version, HeyConfig.apiVersion)

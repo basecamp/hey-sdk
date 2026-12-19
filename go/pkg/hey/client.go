@@ -49,6 +49,11 @@ type clientShared struct {
 	// storageConnect, when positive, replaces storageConnectBudget for the storage hops;
 	// unexported, a test seam, so tests needn't wait forty seconds.
 	storageConnect time.Duration
+	// jar holds the read-your-writes tokens the clients' writes earned, and idempotency
+	// what the API origin has said about Idempotency-Key: one identity on one origin,
+	// shared by every client derived from the root (docs/write-consistency.md).
+	jar         *FreshAfterJar
+	idempotency idempotencySupport
 }
 
 // Client is an HTTP client for the HEY API. A root client represents the
@@ -269,6 +274,7 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 		logger:        slog.New(discardHandler{}),
 		hooks:         NoopHooks{},
 		httpOpts:      DefaultHTTPOptions(),
+		jar:           newFreshAfterJar(),
 	}}
 
 	for _, opt := range opts {
@@ -309,7 +315,7 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 		// goes on the storage transport; any other on the default one.
 		strip.offOrigin = newDefaultTransport()
 		strip.storage = newStorageTransport()
-		supplied.Transport = strip
+		supplied.Transport = &consistencyTransport{inner: strip, shared: c.clientShared}
 		c.httpClient = &supplied
 	} else {
 		callerTransport := c.httpOpts.Transport != nil
@@ -338,7 +344,7 @@ func NewClient(cfg *Config, tokenProvider TokenProvider, opts ...ClientOption) *
 
 		c.httpClient = &http.Client{
 			Timeout:       c.httpOpts.Timeout,
-			Transport:     strip,
+			Transport:     &consistencyTransport{inner: strip, shared: c.clientShared},
 			CheckRedirect: redirectPolicy(nil, callerTransport),
 		}
 	}
@@ -627,7 +633,8 @@ func (c *Client) initGeneratedClient() {
 				req.Header.Set("Content-Type", "application/json")
 			}
 			req.Header.Set("Accept", "application/json")
-			return nil
+			// A keyed create's attempts carry the one key the call began with.
+			return setIdempotencyKey(req)
 		}
 		// The generated client runs its own retry loop on each operation's policy, and
 		// what WithMaxRetries and WithBaseDelay configured is its ceiling: the count can
@@ -661,6 +668,7 @@ func (c *Client) initGeneratedClient() {
 			doer = &cachingDoer{client: c}
 		}
 		doer = &projectingDoer{inner: doer, client: c}
+		doer = &keyedDoer{inner: doer, client: c}
 
 		gen, err := generated.NewClientWithResponses(serverURL,
 			generated.WithHTTPClient(doer),
@@ -668,6 +676,7 @@ func (c *Client) initGeneratedClient() {
 			generated.WithAuthRefresher(c.resendAfter401),
 			generated.WithAttemptContext(withRedirectState),
 			generated.WithRetryHook(retryHook),
+			generated.WithRetryGate(idempotencyGate{c: c}),
 			generated.WithSendOnce(func(ctx context.Context) bool { return requestOptionsOf(ctx).NoRetry }),
 			generated.WithRequestEditorFn(authEditor))
 		if err != nil {
@@ -692,6 +701,10 @@ func operationMetadataOf(req *http.Request) generated.OperationMetadata {
 // error singleRequest hands doRequestURL, since the resend is the SDK's own doing.
 func retryCause(retry generated.Retry, apiOrigin string) error {
 	if retry.Response == nil {
+		// A keyed create's lost answer is already the SDK's network error, key and all.
+		if sdkErr, ok := retry.Err.(*Error); ok {
+			return sdkErr
+		}
 		return networkError(retry.Err, apiOrigin)
 	}
 	cause := CheckResponse(retry.Response)
@@ -1312,7 +1325,7 @@ const errorWalkBudget = 256
 func isErrorCode(code string) bool {
 	switch code {
 	case CodeUsage, CodeNotFound, CodeAuth, CodeForbidden, CodeRateLimit, CodeNetwork,
-		CodeAPI, CodeValidation, CodeAmbiguous, CodeConflict, CodeSudoRequired:
+		CodeAPI, CodeValidation, CodeAmbiguous, CodeConflict, CodeSudoRequired, CodeOutcomeUnknown:
 		return true
 	}
 	return false
@@ -1397,6 +1410,10 @@ func (c *Client) singleRequest(ctx context.Context, method, url string, body any
 	case http.StatusNotModified:
 		if cacheKey != "" && cachedHeader != nil {
 			c.logger.Debug("cache hit", "status", 304)
+			// The 304 is what HEY vouched for, or did not.
+			if err := notConfirmed(resp); err != nil {
+				return nil, err
+			}
 			// Written by a client with a higher cap, or an older SDK with none: the
 			// transport never saw it, so it is held to the bound here.
 			if bound := c.bufferBound(req); int64(len(cachedBody)) > bound {
@@ -1417,6 +1434,10 @@ func (c *Client) singleRequest(ctx context.Context, method, url string, body any
 		return nil, ErrAPI(304, "304 received but no cached response available")
 
 	case http.StatusOK, http.StatusCreated, http.StatusNoContent:
+		// A read HEY did not confirm fresh fails before anything of it is read or kept.
+		if err := notConfirmed(resp); err != nil {
+			return nil, err
+		}
 		if destination := streamDestinationFromContext(ctx); destination != nil {
 			destination.written, err = io.Copy(watchedSink(resp.Body, destination.writer), resp.Body)
 			if err != nil {
@@ -1457,7 +1478,9 @@ func (c *Client) singleRequest(ctx context.Context, method, url string, body any
 			respBody = json.RawMessage("null")
 		}
 
-		if method == http.MethodGet && cacheKey != "" {
+		// An answer HEY marked stale is returned but never stored, and the entry already
+		// held stays.
+		if method == http.MethodGet && cacheKey != "" && storesAnswer(resp.Header) {
 			if etag := resp.Header.Get("ETag"); etag != "" {
 				_ = c.cache.SetResponse(cacheKey, respBody, etag, resp.Header)
 				c.logger.Debug("cache stored", "etag", etag)

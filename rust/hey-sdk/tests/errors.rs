@@ -47,6 +47,8 @@ fn every_code_carries_the_exit_status_the_cli_leaves_with() {
         (ErrorCode::Conflict, EXIT_VALIDATION),
         (ErrorCode::CircuitOpen, EXIT_API),
         (ErrorCode::BulkheadFull, EXIT_API),
+        (ErrorCode::NotConfirmed, EXIT_API),
+        (ErrorCode::OutcomeUnknown, EXIT_API),
     ];
 
     for (code, exit_code) in expected {
@@ -71,6 +73,8 @@ fn the_codes_are_the_strings_the_other_sdks_use() {
         (ErrorCode::Conflict, "conflict"),
         (ErrorCode::CircuitOpen, "circuit_open"),
         (ErrorCode::BulkheadFull, "bulkhead_full"),
+        (ErrorCode::NotConfirmed, "not_confirmed"),
+        (ErrorCode::OutcomeUnknown, "outcome_unknown"),
     ];
 
     for (code, name) in expected {

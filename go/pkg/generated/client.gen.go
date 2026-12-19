@@ -4886,6 +4886,11 @@ type Client struct {
 	// RetryHook is told about each resend before it is made (optional).
 	RetryHook RetryHook
 
+	// RetryGate, when set, decides at run time whether a call of a POST operation that is
+	// neither idempotent nor unsigned is resent: such a call carries an Idempotency-Key,
+	// and may be resent only while its origin honours keys (optional).
+	RetryGate RetryGate
+
 	// Logger for debug output (optional)
 	Logger *slog.Logger
 }
@@ -4907,6 +4912,33 @@ type Retry struct {
 	Response *http.Response
 	// Err is the transport's error when the last attempt never got a response.
 	Err error
+}
+
+// RetryGate decides the resends of a keyed create: a call of a POST operation that is
+// neither idempotent nor unsigned, which carries an Idempotency-Key (docs/write-consistency.md
+// "Idempotency keys"). The generated client knows neither the key nor whether the origin
+// honours it; the client that owns it does. Without a gate such a call is sent once.
+type RetryGate interface {
+	// BeginCall runs once per call, immediately before its first attempt and outside the
+	// retry and 401-refresh loops, and returns the context every attempt is built under.
+	// resendable is false when nothing could make the client resend the call: an
+	// open-world operation, or one SendOnce names.
+	BeginCall(ctx context.Context, operationId string, resendable bool) context.Context
+	// Eligible reports whether the call may be resent now. It is read at every decision,
+	// never once per call: what the origin says can change it mid-call.
+	Eligible(ctx context.Context) bool
+	// RetryResponse reports whether resp, answering an eligible attempt, is resent though
+	// its status is outside the operation's retry policy: a 409 the server answers while
+	// the key's first attempt is still running.
+	RetryResponse(req *http.Request, resp *http.Response) bool
+	// Probe is told an attempt the call was not eligible to resend failed in the
+	// transport, with err, while a resend is still within the policy. It may learn the
+	// origin's support on the side; the loop reads Eligible again afterwards.
+	Probe(ctx context.Context, req *http.Request, err error)
+	// Resend reports whether resp refuses the call's key in a way that sends the request
+	// once more without it, and the context that one request is built under. That
+	// request is never resent itself.
+	Resend(ctx context.Context, req *http.Request, resp *http.Response) (context.Context, bool)
 }
 
 // ClientOption allows setting custom parameters during construction
@@ -5001,6 +5033,14 @@ func WithRetryHook(fn RetryHook) ClientOption {
 	}
 }
 
+// WithRetryGate sets the gate that decides a keyed create's resends.
+func WithRetryGate(g RetryGate) ClientOption {
+	return func(c *Client) error {
+		c.RetryGate = g
+		return nil
+	}
+}
+
 // WithLogger allows setting a custom logger for debug output.
 func WithLogger(logger *slog.Logger) ClientOption {
 	return func(c *Client) error {
@@ -5065,6 +5105,130 @@ func (c *Client) doWithRetry(ctx context.Context, buildRequest func() (*http.Req
 	}
 	resp, _, err = c.doAttempts(ctx, buildRequest, failed+1, failed+max(maxAttempts-failed, 1), policy, operationId, reqEditors...)
 	return resp, err
+}
+
+// doGatedPost sends a call of a POST operation that is neither idempotent nor unsigned.
+// Without a RetryGate it is sent as any other operation that is not idempotent: once, and
+// once more only after a 401 the AuthRefresher answered. With one, every attempt carries
+// the context the gate began the call with, and the call is resent under the operation's
+// retry policy while the gate finds it eligible at each decision. An open-world operation
+// (openWorldOperations) and a call SendOnce names are never eligible, and never probe.
+func (c *Client) doGatedPost(ctx context.Context, buildRequest func() (*http.Request, error), operationId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	if c.RetryGate == nil || operationMetadata[operationId].Unsigned {
+		return c.doWithRetry(ctx, buildRequest, false, operationId, reqEditors...)
+	}
+	gate := c.RetryGate
+	resendable := !openWorldOperations[operationId] && (c.SendOnce == nil || !c.SendOnce(ctx))
+	ctx = gate.BeginCall(ctx, operationId, resendable)
+	policy := c.RetryPolicy(operationId)
+	last := policy.MaxAttempts
+	delay := policy.BaseDelay
+	// keyless marks the one request sent without the key after the server refused it: it
+	// is never resent.
+	keyless := false
+	refreshed := false
+	eligible := func() bool { return resendable && !keyless && gate.Eligible(ctx) }
+
+	for attempt := 1; ; attempt++ {
+		req, err := buildRequest()
+		if err != nil {
+			return nil, err
+		}
+		attemptCtx := ContextWithOperation(ContextWithAttempt(ctx, attempt), operationId)
+		if c.AttemptContext != nil {
+			attemptCtx = c.AttemptContext(attemptCtx)
+		}
+		req = req.WithContext(attemptCtx)
+		if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+			return nil, err
+		}
+
+		resp, err := c.doer(operationId).Do(req)
+		if err != nil {
+			if c.Logger != nil {
+				c.Logger.Debug("request failed",
+					"operation", operationId,
+					"attempt", attempt,
+					"url", logOrigin(req.URL),
+					"error_type", logErrorType(err),
+					"error_kind", logErrorKind(err),
+				)
+			}
+			// A lost answer while the call is not eligible may be the one moment to learn
+			// whether it could be: only while a resend is still within the policy.
+			if resendable && !keyless && attempt < last && !gate.Eligible(ctx) {
+				gate.Probe(ctx, req, err)
+			}
+			if attempt < last && eligible() {
+				if err := c.resend(ctx, Retry{Request: req, Attempt: attempt + 1, Err: err}, delay); err != nil {
+					return nil, err
+				}
+				delay = c.nextDelay(delay)
+				continue
+			}
+			return nil, err
+		}
+
+		// A 401 the AuthRefresher answered is sent once more, as doWithRetry sends it,
+		// drawing on whatever the policy has left and granted at least the one attempt.
+		if resp.StatusCode == http.StatusUnauthorized && !refreshed && c.AuthRefresher != nil &&
+			c.AuthRefresher(req.Context()) {
+			refreshed = true
+			_ = resp.Body.Close()
+			if c.Logger != nil {
+				c.Logger.Debug("credentials refreshed, retrying", "operation", operationId)
+			}
+			if err := c.announce(ctx, Retry{Request: req, Attempt: attempt + 1, Response: resp}); err != nil {
+				return nil, err
+			}
+			last = max(last, attempt+1)
+			continue
+		}
+
+		if !keyless {
+			if resendCtx, ok := gate.Resend(ctx, req, resp); ok {
+				_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+				_ = resp.Body.Close()
+				if err := c.announce(ctx, Retry{Request: req, Attempt: attempt + 1, Response: resp}); err != nil {
+					return nil, err
+				}
+				ctx = resendCtx
+				keyless = true
+				last = attempt + 1
+				continue
+			}
+		}
+
+		retryStatus := policy.RetriesStatus(resp.StatusCode) ||
+			eligible() && gate.RetryResponse(req, resp)
+		if !retryStatus || attempt >= last || !eligible() {
+			return resp, nil
+		}
+		if c.Logger != nil {
+			c.Logger.Debug("retryable status received",
+				"operation", operationId,
+				"attempt", attempt,
+				"status", resp.StatusCode,
+			)
+		}
+		// A Retry-After on a 429, a 503 or the 409 of a key still in progress waits that
+		// long, up to retryAfterCeiling; a longer one is not waited out.
+		retryDelay := delay
+		switch resp.StatusCode {
+		case http.StatusTooManyRequests, http.StatusServiceUnavailable, http.StatusConflict:
+			if seconds := parseRetryAfter(resp.Header.Get("Retry-After")); seconds > 0 {
+				if time.Duration(seconds)*time.Second > retryAfterCeiling {
+					return resp, nil
+				}
+				retryDelay = time.Duration(seconds) * time.Second
+			}
+		}
+		_ = resp.Body.Close()
+		if err := c.resend(ctx, Retry{Request: req, Attempt: attempt + 1, Response: resp}, retryDelay); err != nil {
+			return nil, err
+		}
+		delay = c.nextDelay(delay)
+	}
 }
 
 // ContextWithAttempt marks the context a request is sent with as the given attempt of its
@@ -6322,9 +6486,9 @@ func (c *Client) GetAccountBilling(ctx context.Context, accountId int64, reqEdit
 // CreateAccountCancellation executes the CreateAccountCancellation operation.
 
 func (c *Client) CreateAccountCancellation(ctx context.Context, accountId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateAccountCancellationRequest(c.Server, accountId)
-	}, false, "CreateAccountCancellation", reqEditors...)
+	}, "CreateAccountCancellation", reqEditors...)
 }
 
 // GetCatchall is marked as idempotent and will be retried on transient failures.
@@ -6356,18 +6520,18 @@ func (c *Client) GetClosedAccount(ctx context.Context, accountId int64, reqEdito
 func (c *Client) CreateAccountDeletionWithBody(ctx context.Context, accountId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateAccountDeletionRequestWithBody(c.Server, accountId, contentType, body)
-	}, false, "CreateAccountDeletion", reqEditors...)
+	}, "CreateAccountDeletion", reqEditors...)
 }
 
 func (c *Client) CreateAccountDeletion(ctx context.Context, accountId int64, body CreateAccountDeletionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateAccountDeletionRequest(c.Server, accountId, body)
-	}, false, "CreateAccountDeletion", reqEditors...)
+	}, "CreateAccountDeletion", reqEditors...)
 }
 
 // DeleteExtenzion is marked as idempotent and will be retried on transient failures.
@@ -6391,18 +6555,18 @@ func (c *Client) ListAccountExports(ctx context.Context, accountId int64, reqEdi
 func (c *Client) CreateAccountExportWithBody(ctx context.Context, accountId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateAccountExportRequestWithBody(c.Server, accountId, contentType, body)
-	}, false, "CreateAccountExport", reqEditors...)
+	}, "CreateAccountExport", reqEditors...)
 }
 
 func (c *Client) CreateAccountExport(ctx context.Context, accountId int64, body CreateAccountExportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateAccountExportRequest(c.Server, accountId, body)
-	}, false, "CreateAccountExport", reqEditors...)
+	}, "CreateAccountExport", reqEditors...)
 }
 
 // GetAccountExportDownload is marked as idempotent and will be retried on transient failures.
@@ -6426,18 +6590,18 @@ func (c *Client) GetAccountFamily(ctx context.Context, accountId int64, reqEdito
 func (c *Client) CreateAccountFamilyInvitationAcceptanceWithBody(ctx context.Context, accountId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateAccountFamilyInvitationAcceptanceRequestWithBody(c.Server, accountId, contentType, body)
-	}, false, "CreateAccountFamilyInvitationAcceptance", reqEditors...)
+	}, "CreateAccountFamilyInvitationAcceptance", reqEditors...)
 }
 
 func (c *Client) CreateAccountFamilyInvitationAcceptance(ctx context.Context, accountId int64, body CreateAccountFamilyInvitationAcceptanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateAccountFamilyInvitationAcceptanceRequest(c.Server, accountId, body)
-	}, false, "CreateAccountFamilyInvitationAcceptance", reqEditors...)
+	}, "CreateAccountFamilyInvitationAcceptance", reqEditors...)
 }
 
 // GetAccountFamilyInvitation is marked as idempotent and will be retried on transient failures.
@@ -6509,18 +6673,18 @@ func (c *Client) GetBox(ctx context.Context, boxId int64, params *GetBoxParams, 
 func (c *Client) CreateBoxDesignationWithBody(ctx context.Context, boxId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateBoxDesignationRequestWithBody(c.Server, boxId, contentType, body)
-	}, false, "CreateBoxDesignation", reqEditors...)
+	}, "CreateBoxDesignation", reqEditors...)
 }
 
 func (c *Client) CreateBoxDesignation(ctx context.Context, boxId int64, body CreateBoxDesignationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateBoxDesignationRequest(c.Server, boxId, body)
-	}, false, "CreateBoxDesignation", reqEditors...)
+	}, "CreateBoxDesignation", reqEditors...)
 }
 
 // DeleteBoxDesignation is marked as idempotent and will be retried on transient failures.
@@ -6542,9 +6706,9 @@ func (c *Client) GetBoxGlance(ctx context.Context, boxId int64, reqEditors ...Re
 // RecordBoxGlance executes the RecordBoxGlance operation.
 
 func (c *Client) RecordBoxGlance(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewRecordBoxGlanceRequest(c.Server, boxId)
-	}, false, "RecordBoxGlance", reqEditors...)
+	}, "RecordBoxGlance", reqEditors...)
 }
 
 // ListBoxGroups is marked as idempotent and will be retried on transient failures.
@@ -6560,18 +6724,18 @@ func (c *Client) ListBoxGroups(ctx context.Context, boxId int64, reqEditors ...R
 func (c *Client) CreateBoxGroupWithBody(ctx context.Context, boxId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateBoxGroupRequestWithBody(c.Server, boxId, contentType, body)
-	}, false, "CreateBoxGroup", reqEditors...)
+	}, "CreateBoxGroup", reqEditors...)
 }
 
 func (c *Client) CreateBoxGroup(ctx context.Context, boxId int64, body CreateBoxGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateBoxGroupRequest(c.Server, boxId, body)
-	}, false, "CreateBoxGroup", reqEditors...)
+	}, "CreateBoxGroup", reqEditors...)
 }
 
 // DeleteBoxGroup is marked as idempotent and will be retried on transient failures.
@@ -6593,9 +6757,9 @@ func (c *Client) GetBoxGroup(ctx context.Context, boxId int64, groupId int64, pa
 // MarkBoxSeen executes the MarkBoxSeen operation.
 
 func (c *Client) MarkBoxSeen(ctx context.Context, boxId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewMarkBoxSeenRequest(c.Server, boxId)
-	}, false, "MarkBoxSeen", reqEditors...)
+	}, "MarkBoxSeen", reqEditors...)
 }
 
 // GetBoxPostingChanges is marked as idempotent and will be retried on transient failures.
@@ -6619,18 +6783,18 @@ func (c *Client) GetBubblebox(ctx context.Context, params *GetBubbleboxParams, r
 func (c *Client) CreateBulkReplyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateBulkReplyRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateBulkReply", reqEditors...)
+	}, "CreateBulkReply", reqEditors...)
 }
 
 func (c *Client) CreateBulkReply(ctx context.Context, body CreateBulkReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateBulkReplyRequest(c.Server, body)
-	}, false, "CreateBulkReply", reqEditors...)
+	}, "CreateBulkReply", reqEditors...)
 }
 
 // NewBulkReply is marked as idempotent and will be retried on transient failures.
@@ -6729,18 +6893,18 @@ func (c *Client) DeleteCalendarEventOccurrence(ctx context.Context, eventId int6
 func (c *Client) ReplyToCalendarEventWithBody(ctx context.Context, eventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewReplyToCalendarEventRequestWithBody(c.Server, eventId, contentType, body)
-	}, false, "ReplyToCalendarEvent", reqEditors...)
+	}, "ReplyToCalendarEvent", reqEditors...)
 }
 
 func (c *Client) ReplyToCalendarEvent(ctx context.Context, eventId int64, body ReplyToCalendarEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewReplyToCalendarEventRequest(c.Server, eventId, body)
-	}, false, "ReplyToCalendarEvent", reqEditors...)
+	}, "ReplyToCalendarEvent", reqEditors...)
 }
 
 // CreateHabitWithBody executes the CreateHabit operation.
@@ -6748,18 +6912,18 @@ func (c *Client) ReplyToCalendarEvent(ctx context.Context, eventId int64, body R
 func (c *Client) CreateHabitWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateHabitRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateHabit", reqEditors...)
+	}, "CreateHabit", reqEditors...)
 }
 
 func (c *Client) CreateHabit(ctx context.Context, body CreateHabitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateHabitRequest(c.Server, body)
-	}, false, "CreateHabit", reqEditors...)
+	}, "CreateHabit", reqEditors...)
 }
 
 // DeleteHabit is marked as idempotent and will be retried on transient failures.
@@ -6800,9 +6964,9 @@ func (c *Client) ResumeHabit(ctx context.Context, habitId int64, reqEditors ...R
 // StopHabit executes the StopHabit operation.
 
 func (c *Client) StopHabit(ctx context.Context, habitId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewStopHabitRequest(c.Server, habitId)
-	}, false, "StopHabit", reqEditors...)
+	}, "StopHabit", reqEditors...)
 }
 
 // CreateIcalFileUploadWithBody executes the CreateIcalFileUpload operation.
@@ -6810,18 +6974,18 @@ func (c *Client) StopHabit(ctx context.Context, habitId int64, reqEditors ...Req
 func (c *Client) CreateIcalFileUploadWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateIcalFileUploadRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateIcalFileUpload", reqEditors...)
+	}, "CreateIcalFileUpload", reqEditors...)
 }
 
 func (c *Client) CreateIcalFileUpload(ctx context.Context, body CreateIcalFileUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateIcalFileUploadRequest(c.Server, body)
-	}, false, "CreateIcalFileUpload", reqEditors...)
+	}, "CreateIcalFileUpload", reqEditors...)
 }
 
 // UpdateFirstWeekDayWithBody is marked as idempotent and will be retried on transient failures.
@@ -6862,9 +7026,9 @@ func (c *Client) GetOngoingTimeTrack(ctx context.Context, reqEditors ...RequestE
 // StartTimeTrack executes the StartTimeTrack operation.
 
 func (c *Client) StartTimeTrack(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewStartTimeTrackRequest(c.Server)
-	}, false, "StartTimeTrack", reqEditors...)
+	}, "StartTimeTrack", reqEditors...)
 }
 
 // ListTimeTracks is marked as idempotent and will be retried on transient failures.
@@ -6880,18 +7044,18 @@ func (c *Client) ListTimeTracks(ctx context.Context, params *ListTimeTracksParam
 func (c *Client) CreateTimeTrackWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateTimeTrackRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateTimeTrack", reqEditors...)
+	}, "CreateTimeTrack", reqEditors...)
 }
 
 func (c *Client) CreateTimeTrack(ctx context.Context, body CreateTimeTrackJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateTimeTrackRequest(c.Server, body)
-	}, false, "CreateTimeTrack", reqEditors...)
+	}, "CreateTimeTrack", reqEditors...)
 }
 
 // ListTimeTrackCategories is marked as idempotent and will be retried on transient failures.
@@ -6934,18 +7098,18 @@ func (c *Client) UpdateTimeTrack(ctx context.Context, timeTrackId int64, body Up
 func (c *Client) CreateCalendarTodoWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateCalendarTodoRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateCalendarTodo", reqEditors...)
+	}, "CreateCalendarTodo", reqEditors...)
 }
 
 func (c *Client) CreateCalendarTodo(ctx context.Context, body CreateCalendarTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateCalendarTodoRequest(c.Server, body)
-	}, false, "CreateCalendarTodo", reqEditors...)
+	}, "CreateCalendarTodo", reqEditors...)
 }
 
 // DeleteCalendarTodo is marked as idempotent and will be retried on transient failures.
@@ -7034,9 +7198,9 @@ func (c *Client) GetCalendarRecordings(ctx context.Context, calendarId int64, pa
 // ToggleCalendar executes the ToggleCalendar operation.
 
 func (c *Client) ToggleCalendar(ctx context.Context, calendarId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewToggleCalendarRequest(c.Server, calendarId)
-	}, false, "ToggleCalendar", reqEditors...)
+	}, "ToggleCalendar", reqEditors...)
 }
 
 // GetClearances is marked as idempotent and will be retried on transient failures.
@@ -7069,9 +7233,9 @@ func (c *Client) BulkUpdateClearances(ctx context.Context, body BulkUpdateCleara
 // PuntClearances executes the PuntClearances operation.
 
 func (c *Client) PuntClearances(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewPuntClearancesRequest(c.Server)
-	}, false, "PuntClearances", reqEditors...)
+	}, "PuntClearances", reqEditors...)
 }
 
 // UpdateClearanceWithBody is marked as idempotent and will be retried on transient failures.
@@ -7098,18 +7262,18 @@ func (c *Client) UpdateClearance(ctx context.Context, clearanceId int64, body Up
 func (c *Client) CreateClipWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateClipRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateClip", reqEditors...)
+	}, "CreateClip", reqEditors...)
 }
 
 func (c *Client) CreateClip(ctx context.Context, body CreateClipJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateClipRequest(c.Server, body)
-	}, false, "CreateClip", reqEditors...)
+	}, "CreateClip", reqEditors...)
 }
 
 // ListClips is marked as idempotent and will be retried on transient failures.
@@ -7133,18 +7297,18 @@ func (c *Client) DeleteClip(ctx context.Context, clipId int64, reqEditors ...Req
 func (c *Client) CreateCollectionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateCollectionRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateCollection", reqEditors...)
+	}, "CreateCollection", reqEditors...)
 }
 
 func (c *Client) CreateCollection(ctx context.Context, body CreateCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateCollectionRequest(c.Server, body)
-	}, false, "CreateCollection", reqEditors...)
+	}, "CreateCollection", reqEditors...)
 }
 
 // ListCollections is marked as idempotent and will be retried on transient failures.
@@ -7203,18 +7367,18 @@ func (c *Client) ListContacts(ctx context.Context, params *ListContactsParams, r
 func (c *Client) CreateContactWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateContactRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateContact", reqEditors...)
+	}, "CreateContact", reqEditors...)
 }
 
 func (c *Client) CreateContact(ctx context.Context, body CreateContactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateContactRequest(c.Server, body)
-	}, false, "CreateContact", reqEditors...)
+	}, "CreateContact", reqEditors...)
 }
 
 // EraseScreenedOut is marked as idempotent and will be retried on transient failures.
@@ -7295,9 +7459,9 @@ func (c *Client) UnbundleContact(ctx context.Context, contactId int64, reqEditor
 // BundleContact executes the BundleContact operation.
 
 func (c *Client) BundleContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewBundleContactRequest(c.Server, contactId)
-	}, false, "BundleContact", reqEditors...)
+	}, "BundleContact", reqEditors...)
 }
 
 // UpdateContactClearanceWithBody is marked as idempotent and will be retried on transient failures.
@@ -7340,18 +7504,18 @@ func (c *Client) ListContactEmailsTo(ctx context.Context, contactId int64, param
 func (c *Client) MergeContactsWithBody(ctx context.Context, contactId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewMergeContactsRequestWithBody(c.Server, contactId, contentType, body)
-	}, false, "MergeContacts", reqEditors...)
+	}, "MergeContacts", reqEditors...)
 }
 
 func (c *Client) MergeContacts(ctx context.Context, contactId int64, body MergeContactsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewMergeContactsRequest(c.Server, contactId, body)
-	}, false, "MergeContacts", reqEditors...)
+	}, "MergeContacts", reqEditors...)
 }
 
 // DeleteContactNote is marked as idempotent and will be retried on transient failures.
@@ -7392,17 +7556,17 @@ func (c *Client) UpdateContactNote(ctx context.Context, contactId int64, body Up
 // CreateContactNoteTyping executes the CreateContactNoteTyping operation.
 
 func (c *Client) CreateContactNoteTyping(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateContactNoteTypingRequest(c.Server, contactId)
-	}, false, "CreateContactNoteTyping", reqEditors...)
+	}, "CreateContactNoteTyping", reqEditors...)
 }
 
 // RevealContact executes the RevealContact operation.
 
 func (c *Client) RevealContact(ctx context.Context, contactId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewRevealContactRequest(c.Server, contactId)
-	}, false, "RevealContact", reqEditors...)
+	}, "RevealContact", reqEditors...)
 }
 
 // DeleteContactAvatar is marked as idempotent and will be retried on transient failures.
@@ -7464,18 +7628,18 @@ func (c *Client) GetContactUser(ctx context.Context, contactId int64, reqEditors
 func (c *Client) CreateDeviceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateDeviceRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateDevice", reqEditors...)
+	}, "CreateDevice", reqEditors...)
 }
 
 func (c *Client) CreateDevice(ctx context.Context, body CreateDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateDeviceRequest(c.Server, body)
-	}, false, "CreateDevice", reqEditors...)
+	}, "CreateDevice", reqEditors...)
 }
 
 // DestroyDevice is marked as idempotent and will be retried on transient failures.
@@ -7558,34 +7722,34 @@ func (c *Client) ListEntryIcalEvents(ctx context.Context, entryId int64, params 
 func (c *Client) ReplyToEntryIcalEventWithBody(ctx context.Context, entryId int64, icalEventId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewReplyToEntryIcalEventRequestWithBody(c.Server, entryId, icalEventId, contentType, body)
-	}, false, "ReplyToEntryIcalEvent", reqEditors...)
+	}, "ReplyToEntryIcalEvent", reqEditors...)
 }
 
 func (c *Client) ReplyToEntryIcalEvent(ctx context.Context, entryId int64, icalEventId int64, body ReplyToEntryIcalEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewReplyToEntryIcalEventRequest(c.Server, entryId, icalEventId, body)
-	}, false, "ReplyToEntryIcalEvent", reqEditors...)
+	}, "ReplyToEntryIcalEvent", reqEditors...)
 }
 
 // SyncEntryIcalEvent executes the SyncEntryIcalEvent operation.
 
 func (c *Client) SyncEntryIcalEvent(ctx context.Context, entryId int64, icalEventId int64, params *SyncEntryIcalEventParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewSyncEntryIcalEventRequest(c.Server, entryId, icalEventId, params)
-	}, false, "SyncEntryIcalEvent", reqEditors...)
+	}, "SyncEntryIcalEvent", reqEditors...)
 }
 
 // SendEntryAgain executes the SendEntryAgain operation.
 
 func (c *Client) SendEntryAgain(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewSendEntryAgainRequest(c.Server, entryId)
-	}, false, "SendEntryAgain", reqEditors...)
+	}, "SendEntryAgain", reqEditors...)
 }
 
 // CreateReplyWithBody executes the CreateReply operation.
@@ -7593,18 +7757,18 @@ func (c *Client) SendEntryAgain(ctx context.Context, entryId int64, reqEditors .
 func (c *Client) CreateReplyWithBody(ctx context.Context, entryId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateReplyRequestWithBody(c.Server, entryId, contentType, body)
-	}, false, "CreateReply", reqEditors...)
+	}, "CreateReply", reqEditors...)
 }
 
 func (c *Client) CreateReply(ctx context.Context, entryId int64, body CreateReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateReplyRequest(c.Server, entryId, body)
-	}, false, "CreateReply", reqEditors...)
+	}, "CreateReply", reqEditors...)
 }
 
 // NewEntryReply is marked as idempotent and will be retried on transient failures.
@@ -7644,18 +7808,18 @@ func (c *Client) GetFeedbox(ctx context.Context, params *GetFeedboxParams, reqEd
 func (c *Client) CreateFolderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateFolderRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateFolder", reqEditors...)
+	}, "CreateFolder", reqEditors...)
 }
 
 func (c *Client) CreateFolder(ctx context.Context, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateFolderRequest(c.Server, body)
-	}, false, "CreateFolder", reqEditors...)
+	}, "CreateFolder", reqEditors...)
 }
 
 // GetFolder is marked as idempotent and will be retried on transient failures.
@@ -7771,18 +7935,18 @@ func (c *Client) GetImboxSeen(ctx context.Context, params *GetImboxSeenParams, r
 func (c *Client) CreateMessageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateMessageRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateMessage", reqEditors...)
+	}, "CreateMessage", reqEditors...)
 }
 
 func (c *Client) CreateMessage(ctx context.Context, body CreateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateMessageRequest(c.Server, body)
-	}, false, "CreateMessage", reqEditors...)
+	}, "CreateMessage", reqEditors...)
 }
 
 // DeleteMessage is marked as idempotent and will be retried on transient failures.
@@ -7849,18 +8013,18 @@ func (c *Client) ListContactGroups(ctx context.Context, accountId int64, params 
 func (c *Client) CreateContactGroupWithBody(ctx context.Context, accountId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateContactGroupRequestWithBody(c.Server, accountId, contentType, body)
-	}, false, "CreateContactGroup", reqEditors...)
+	}, "CreateContactGroup", reqEditors...)
 }
 
 func (c *Client) CreateContactGroup(ctx context.Context, accountId int64, body CreateContactGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateContactGroupRequest(c.Server, accountId, body)
-	}, false, "CreateContactGroup", reqEditors...)
+	}, "CreateContactGroup", reqEditors...)
 }
 
 // DeleteContactGroup is marked as idempotent and will be retried on transient failures.
@@ -8043,9 +8207,9 @@ func (c *Client) EnableNotificationBell(ctx context.Context, notifiableSgid stri
 // ToggleNotificationBell executes the ToggleNotificationBell operation.
 
 func (c *Client) ToggleNotificationBell(ctx context.Context, notifiableSgid string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewToggleNotificationBellRequest(c.Server, notifiableSgid)
-	}, false, "ToggleNotificationBell", reqEditors...)
+	}, "ToggleNotificationBell", reqEditors...)
 }
 
 // LeaveSpamCorps is marked as idempotent and will be retried on transient failures.
@@ -8115,18 +8279,18 @@ func (c *Client) RevokeToken(ctx context.Context, body RevokeTokenJSONRequestBod
 func (c *Client) CreateTokenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateTokenRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateToken", reqEditors...)
+	}, "CreateToken", reqEditors...)
 }
 
 func (c *Client) CreateToken(ctx context.Context, body CreateTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateTokenRequest(c.Server, body)
-	}, false, "CreateToken", reqEditors...)
+	}, "CreateToken", reqEditors...)
 }
 
 // GetTrailbox is marked as idempotent and will be retried on transient failures.
@@ -8150,18 +8314,18 @@ func (c *Client) RemovePostingsFromBoxGroup(ctx context.Context, params *RemoveP
 func (c *Client) AddPostingsToBoxGroupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewAddPostingsToBoxGroupRequestWithBody(c.Server, contentType, body)
-	}, false, "AddPostingsToBoxGroup", reqEditors...)
+	}, "AddPostingsToBoxGroup", reqEditors...)
 }
 
 func (c *Client) AddPostingsToBoxGroup(ctx context.Context, body AddPostingsToBoxGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewAddPostingsToBoxGroupRequest(c.Server, body)
-	}, false, "AddPostingsToBoxGroup", reqEditors...)
+	}, "AddPostingsToBoxGroup", reqEditors...)
 }
 
 // CancelPostingsBubbleUp is marked as idempotent and will be retried on transient failures.
@@ -8177,18 +8341,18 @@ func (c *Client) CancelPostingsBubbleUp(ctx context.Context, params *CancelPosti
 func (c *Client) SchedulePostingsBubbleUpWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewSchedulePostingsBubbleUpRequestWithBody(c.Server, contentType, body)
-	}, false, "SchedulePostingsBubbleUp", reqEditors...)
+	}, "SchedulePostingsBubbleUp", reqEditors...)
 }
 
 func (c *Client) SchedulePostingsBubbleUp(ctx context.Context, body SchedulePostingsBubbleUpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewSchedulePostingsBubbleUpRequest(c.Server, body)
-	}, false, "SchedulePostingsBubbleUp", reqEditors...)
+	}, "SchedulePostingsBubbleUp", reqEditors...)
 }
 
 // BubbleUpPostingsNowWithBody executes the BubbleUpPostingsNow operation.
@@ -8196,18 +8360,18 @@ func (c *Client) SchedulePostingsBubbleUp(ctx context.Context, body SchedulePost
 func (c *Client) BubbleUpPostingsNowWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewBubbleUpPostingsNowRequestWithBody(c.Server, contentType, body)
-	}, false, "BubbleUpPostingsNow", reqEditors...)
+	}, "BubbleUpPostingsNow", reqEditors...)
 }
 
 func (c *Client) BubbleUpPostingsNow(ctx context.Context, body BubbleUpPostingsNowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewBubbleUpPostingsNowRequest(c.Server, body)
-	}, false, "BubbleUpPostingsNow", reqEditors...)
+	}, "BubbleUpPostingsNow", reqEditors...)
 }
 
 // UnfilePostings is marked as idempotent and will be retried on transient failures.
@@ -8223,18 +8387,18 @@ func (c *Client) UnfilePostings(ctx context.Context, params *UnfilePostingsParam
 func (c *Client) FilePostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewFilePostingsRequestWithBody(c.Server, contentType, body)
-	}, false, "FilePostings", reqEditors...)
+	}, "FilePostings", reqEditors...)
 }
 
 func (c *Client) FilePostings(ctx context.Context, body FilePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewFilePostingsRequest(c.Server, body)
-	}, false, "FilePostings", reqEditors...)
+	}, "FilePostings", reqEditors...)
 }
 
 // CreateFolderForPostingsWithBody executes the CreateFolderForPostings operation.
@@ -8242,18 +8406,18 @@ func (c *Client) FilePostings(ctx context.Context, body FilePostingsJSONRequestB
 func (c *Client) CreateFolderForPostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateFolderForPostingsRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateFolderForPostings", reqEditors...)
+	}, "CreateFolderForPostings", reqEditors...)
 }
 
 func (c *Client) CreateFolderForPostings(ctx context.Context, body CreateFolderForPostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateFolderForPostingsRequest(c.Server, body)
-	}, false, "CreateFolderForPostings", reqEditors...)
+	}, "CreateFolderForPostings", reqEditors...)
 }
 
 // MovePostingsWithBody executes the MovePostings operation.
@@ -8261,18 +8425,18 @@ func (c *Client) CreateFolderForPostings(ctx context.Context, body CreateFolderF
 func (c *Client) MovePostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewMovePostingsRequestWithBody(c.Server, contentType, body)
-	}, false, "MovePostings", reqEditors...)
+	}, "MovePostings", reqEditors...)
 }
 
 func (c *Client) MovePostings(ctx context.Context, body MovePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewMovePostingsRequest(c.Server, body)
-	}, false, "MovePostings", reqEditors...)
+	}, "MovePostings", reqEditors...)
 }
 
 // UnmutePostings is marked as idempotent and will be retried on transient failures.
@@ -8288,18 +8452,18 @@ func (c *Client) UnmutePostings(ctx context.Context, params *UnmutePostingsParam
 func (c *Client) MutePostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewMutePostingsRequestWithBody(c.Server, contentType, body)
-	}, false, "MutePostings", reqEditors...)
+	}, "MutePostings", reqEditors...)
 }
 
 func (c *Client) MutePostings(ctx context.Context, body MutePostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewMutePostingsRequest(c.Server, body)
-	}, false, "MutePostings", reqEditors...)
+	}, "MutePostings", reqEditors...)
 }
 
 // MarkPostingsSeenWithBody executes the MarkPostingsSeen operation.
@@ -8307,18 +8471,18 @@ func (c *Client) MutePostings(ctx context.Context, body MutePostingsJSONRequestB
 func (c *Client) MarkPostingsSeenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewMarkPostingsSeenRequestWithBody(c.Server, contentType, body)
-	}, false, "MarkPostingsSeen", reqEditors...)
+	}, "MarkPostingsSeen", reqEditors...)
 }
 
 func (c *Client) MarkPostingsSeen(ctx context.Context, body MarkPostingsSeenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewMarkPostingsSeenRequest(c.Server, body)
-	}, false, "MarkPostingsSeen", reqEditors...)
+	}, "MarkPostingsSeen", reqEditors...)
 }
 
 // MarkPostingsSpamWithBody executes the MarkPostingsSpam operation.
@@ -8326,18 +8490,18 @@ func (c *Client) MarkPostingsSeen(ctx context.Context, body MarkPostingsSeenJSON
 func (c *Client) MarkPostingsSpamWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewMarkPostingsSpamRequestWithBody(c.Server, contentType, body)
-	}, false, "MarkPostingsSpam", reqEditors...)
+	}, "MarkPostingsSpam", reqEditors...)
 }
 
 func (c *Client) MarkPostingsSpam(ctx context.Context, body MarkPostingsSpamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewMarkPostingsSpamRequest(c.Server, body)
-	}, false, "MarkPostingsSpam", reqEditors...)
+	}, "MarkPostingsSpam", reqEditors...)
 }
 
 // TrashPostingsWithBody executes the TrashPostings operation.
@@ -8345,18 +8509,18 @@ func (c *Client) MarkPostingsSpam(ctx context.Context, body MarkPostingsSpamJSON
 func (c *Client) TrashPostingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewTrashPostingsRequestWithBody(c.Server, contentType, body)
-	}, false, "TrashPostings", reqEditors...)
+	}, "TrashPostings", reqEditors...)
 }
 
 func (c *Client) TrashPostings(ctx context.Context, body TrashPostingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewTrashPostingsRequest(c.Server, body)
-	}, false, "TrashPostings", reqEditors...)
+	}, "TrashPostings", reqEditors...)
 }
 
 // MarkPostingsUnseenWithBody executes the MarkPostingsUnseen operation.
@@ -8364,18 +8528,18 @@ func (c *Client) TrashPostings(ctx context.Context, body TrashPostingsJSONReques
 func (c *Client) MarkPostingsUnseenWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewMarkPostingsUnseenRequestWithBody(c.Server, contentType, body)
-	}, false, "MarkPostingsUnseen", reqEditors...)
+	}, "MarkPostingsUnseen", reqEditors...)
 }
 
 func (c *Client) MarkPostingsUnseen(ctx context.Context, body MarkPostingsUnseenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewMarkPostingsUnseenRequest(c.Server, body)
-	}, false, "MarkPostingsUnseen", reqEditors...)
+	}, "MarkPostingsUnseen", reqEditors...)
 }
 
 // GetBundleUnseenPostings is marked as idempotent and will be retried on transient failures.
@@ -8391,18 +8555,18 @@ func (c *Client) GetBundleUnseenPostings(ctx context.Context, postingId int64, p
 func (c *Client) CreateDirectUploadWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateDirectUploadRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateDirectUpload", reqEditors...)
+	}, "CreateDirectUpload", reqEditors...)
 }
 
 func (c *Client) CreateDirectUpload(ctx context.Context, body CreateDirectUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateDirectUploadRequest(c.Server, body)
-	}, false, "CreateDirectUpload", reqEditors...)
+	}, "CreateDirectUpload", reqEditors...)
 }
 
 // GetLaterbox is marked as idempotent and will be retried on transient failures.
@@ -8418,18 +8582,18 @@ func (c *Client) GetLaterbox(ctx context.Context, params *GetLaterboxParams, req
 func (c *Client) CreateSudoSessionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateSudoSessionRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateSudoSession", reqEditors...)
+	}, "CreateSudoSession", reqEditors...)
 }
 
 func (c *Client) CreateSudoSession(ctx context.Context, body CreateSudoSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateSudoSessionRequest(c.Server, body)
-	}, false, "CreateSudoSession", reqEditors...)
+	}, "CreateSudoSession", reqEditors...)
 }
 
 // GetAsidebox is marked as idempotent and will be retried on transient failures.
@@ -8445,18 +8609,18 @@ func (c *Client) GetAsidebox(ctx context.Context, params *GetAsideboxParams, req
 func (c *Client) CreateSnippetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateSnippetRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateSnippet", reqEditors...)
+	}, "CreateSnippet", reqEditors...)
 }
 
 func (c *Client) CreateSnippet(ctx context.Context, body CreateSnippetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateSnippetRequest(c.Server, body)
-	}, false, "CreateSnippet", reqEditors...)
+	}, "CreateSnippet", reqEditors...)
 }
 
 // ListSnippets is marked as idempotent and will be retried on transient failures.
@@ -8507,18 +8671,18 @@ func (c *Client) ListStickies(ctx context.Context, params *ListStickiesParams, r
 func (c *Client) CreateStickyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateStickyRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateSticky", reqEditors...)
+	}, "CreateSticky", reqEditors...)
 }
 
 func (c *Client) CreateSticky(ctx context.Context, body CreateStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateStickyRequest(c.Server, body)
-	}, false, "CreateSticky", reqEditors...)
+	}, "CreateSticky", reqEditors...)
 }
 
 // MoveStickyWithBody executes the MoveSticky operation.
@@ -8526,18 +8690,18 @@ func (c *Client) CreateSticky(ctx context.Context, body CreateStickyJSONRequestB
 func (c *Client) MoveStickyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewMoveStickyRequestWithBody(c.Server, contentType, body)
-	}, false, "MoveSticky", reqEditors...)
+	}, "MoveSticky", reqEditors...)
 }
 
 func (c *Client) MoveSticky(ctx context.Context, body MoveStickyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewMoveStickyRequest(c.Server, body)
-	}, false, "MoveSticky", reqEditors...)
+	}, "MoveSticky", reqEditors...)
 }
 
 // DeleteSticky is marked as idempotent and will be retried on transient failures.
@@ -8679,18 +8843,18 @@ func (c *Client) CreateTopicCollecting(ctx context.Context, topicId int64, param
 func (c *Client) CreateTopicCommentWithBody(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateTopicCommentRequestWithBody(c.Server, topicId, contentType, body)
-	}, false, "CreateTopicComment", reqEditors...)
+	}, "CreateTopicComment", reqEditors...)
 }
 
 func (c *Client) CreateTopicComment(ctx context.Context, topicId int64, body CreateTopicCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateTopicCommentRequest(c.Server, topicId, body)
-	}, false, "CreateTopicComment", reqEditors...)
+	}, "CreateTopicComment", reqEditors...)
 }
 
 // GetTopicCommentAudience is marked as idempotent and will be retried on transient failures.
@@ -8714,18 +8878,18 @@ func (c *Client) GetTopicEntries(ctx context.Context, topicId int64, params *Get
 func (c *Client) MoveTopicWithBody(ctx context.Context, topicId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewMoveTopicRequestWithBody(c.Server, topicId, contentType, body)
-	}, false, "MoveTopic", reqEditors...)
+	}, "MoveTopic", reqEditors...)
 }
 
 func (c *Client) MoveTopic(ctx context.Context, topicId int64, body MoveTopicJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewMoveTopicRequest(c.Server, topicId, body)
-	}, false, "MoveTopic", reqEditors...)
+	}, "MoveTopic", reqEditors...)
 }
 
 // DisableTopicNotificationBell is marked as idempotent and will be retried on transient failures.
@@ -8795,9 +8959,9 @@ func (c *Client) TrashTopic(ctx context.Context, topicId int64, params *TrashTop
 // UndoTopicSend executes the UndoTopicSend operation.
 
 func (c *Client) UndoTopicSend(ctx context.Context, topicId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewUndoTopicSendRequest(c.Server, topicId)
-	}, false, "UndoTopicSend", reqEditors...)
+	}, "UndoTopicSend", reqEditors...)
 }
 
 // ListTopicWorkflows is marked as idempotent and will be retried on transient failures.
@@ -8840,18 +9004,18 @@ func (c *Client) MoveWorkflowStaging(ctx context.Context, topicId int64, workflo
 func (c *Client) CreateWorkflowStagingWithBody(ctx context.Context, topicId int64, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateWorkflowStagingRequestWithBody(c.Server, topicId, workflowId, contentType, body)
-	}, false, "CreateWorkflowStaging", reqEditors...)
+	}, "CreateWorkflowStaging", reqEditors...)
 }
 
 func (c *Client) CreateWorkflowStaging(ctx context.Context, topicId int64, workflowId int64, body CreateWorkflowStagingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateWorkflowStagingRequest(c.Server, topicId, workflowId, body)
-	}, false, "CreateWorkflowStaging", reqEditors...)
+	}, "CreateWorkflowStaging", reqEditors...)
 }
 
 // ListWorkflows is marked as idempotent and will be retried on transient failures.
@@ -8867,18 +9031,18 @@ func (c *Client) ListWorkflows(ctx context.Context, reqEditors ...RequestEditorF
 func (c *Client) CreateWorkflowWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateWorkflowRequestWithBody(c.Server, contentType, body)
-	}, false, "CreateWorkflow", reqEditors...)
+	}, "CreateWorkflow", reqEditors...)
 }
 
 func (c *Client) CreateWorkflow(ctx context.Context, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateWorkflowRequest(c.Server, body)
-	}, false, "CreateWorkflow", reqEditors...)
+	}, "CreateWorkflow", reqEditors...)
 }
 
 // DeleteWorkflow is marked as idempotent and will be retried on transient failures.
@@ -8940,18 +9104,18 @@ func (c *Client) MoveWorkflowStage(ctx context.Context, workflowId int64, body M
 func (c *Client) CreateWorkflowStageWithBody(ctx context.Context, workflowId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	body, rewind, finish := resendableBody(body)
 	defer finish()
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		if err := rewind(); err != nil {
 			return nil, err
 		}
 		return NewCreateWorkflowStageRequestWithBody(c.Server, workflowId, contentType, body)
-	}, false, "CreateWorkflowStage", reqEditors...)
+	}, "CreateWorkflowStage", reqEditors...)
 }
 
 func (c *Client) CreateWorkflowStage(ctx context.Context, workflowId int64, body CreateWorkflowStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateWorkflowStageRequest(c.Server, workflowId, body)
-	}, false, "CreateWorkflowStage", reqEditors...)
+	}, "CreateWorkflowStage", reqEditors...)
 }
 
 // DeleteWorkflowStage is marked as idempotent and will be retried on transient failures.
@@ -9086,9 +9250,9 @@ func (c *Client) DeleteWorldPostPin(ctx context.Context, postToken string, reqEd
 // CreateWorldPostPin executes the CreateWorldPostPin operation.
 
 func (c *Client) CreateWorldPostPin(ctx context.Context, postToken string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	return c.doWithRetry(ctx, func() (*http.Request, error) {
+	return c.doGatedPost(ctx, func() (*http.Request, error) {
 		return NewCreateWorldPostPinRequest(c.Server, postToken)
-	}, false, "CreateWorldPostPin", reqEditors...)
+	}, "CreateWorldPostPin", reqEditors...)
 }
 
 // NewGetAccountBillingRequest generates requests for GetAccountBilling
@@ -19803,6 +19967,31 @@ var operationMetadata = map[string]OperationMetadata{
 	"GetWorldPostEdit":                        {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DeleteWorldPostPin":                      {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"CreateWorldPostPin":                      {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+}
+
+// openWorldOperations are the operations behavior-model.json marks open_world: they can
+// reach people outside the mailbox, and HEY's rule is that one other than a DELETE is never
+// resent. doGatedPost resends none of them under an Idempotency-Key, and probes for none.
+var openWorldOperations = map[string]bool{
+	"CreateAccountFamilyInvitationAcceptance": true,
+	"CreateBulkReply":                         true,
+	"DeleteCalendarEvent":                     true,
+	"DeleteCalendarEventOccurrence":           true,
+	"ReplyToCalendarEvent":                    true,
+	"ReplyToEntryIcalEvent":                   true,
+	"SendEntryAgain":                          true,
+	"CreateReply":                             true,
+	"RestoreEntry":                            true,
+	"MarkEntrySpam":                           true,
+	"CreateMessage":                           true,
+	"UpdateMessage":                           true,
+	"UpdateAutoResponder":                     true,
+	"RestoreTopic":                            true,
+	"MarkTopicHam":                            true,
+	"DeleteWorldPost":                         true,
+	"UpdateWorldPost":                         true,
+	"DeleteWorldPostPin":                      true,
+	"CreateWorldPostPin":                      true,
 }
 
 // GetOperationMetadata returns metadata for the given operation ID.

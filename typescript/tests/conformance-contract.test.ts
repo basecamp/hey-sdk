@@ -31,6 +31,10 @@ const legitimate: Record<string, unknown>[] = [
   })),
   { type: "requestBody", expected: { absent: null, nested: { list: [true, 9007199254740993n] } } },
   { type: "headerPresent", path: "Authorization" },
+  { type: "requestHeaderValue", path: "Fresh-After", expected: "v1.a, v1.b", index: -1 },
+  { type: "requestHeaderSame", path: "Idempotency-Key", index: 0, otherIndex: 2, expected: false },
+  { type: "errorField", path: "idempotencyKey", expected: "key-1" },
+  { type: "errorField", path: "freshness", expected: "unknown" },
   { type: "headerAbsent", path: "DPoP" },
   { type: "lastRequestHeader", path: "If-None-Match", expected: "" },
   { type: "responseMeta", path: "totalCount", expected: 42 },
@@ -78,6 +82,13 @@ it.each([
     [null, [], "fields", { field: undefined }].map(expected => ({ type, expected }))),
   { type: "requestQuery", expected: { field: {} } },
   { type: "headerPresent", path: 1 },
+  { type: "headerPresent", path: "Idempotency-Key", index: 1.5 },
+  { type: "headerAbsent", path: "Fresh-After", index: "1" },
+  { type: "requestPath", expected: "/identity.json", index: null },
+  { type: "requestHeaderValue", path: "Fresh-After", expected: 1, index: 0 },
+  { type: "requestHeaderSame", path: "Idempotency-Key", index: 0, otherIndex: 1, expected: "true" },
+  { type: "errorField", path: "freshness", expected: "fresh" },
+  { type: "errorField", path: "idempotencyKey", expected: "" },
   { type: "headerPresent", path: "" },
   { type: "headerAbsent", path: 1 },
   { type: "headerAbsent", path: "" },
@@ -194,4 +205,38 @@ it("compares timestamps as instants: an equal moment passes, a dropped offset or
   expect(() => assertResponseValue("2024-02-29T00:00:00Z", "2024-02-29", "p")).toThrow();
   expect(() => assertResponseValue("suspended", "suspended", "p")).not.toThrow();
   expect(() => assertResponseValue("active", "suspended", "p")).toThrow();
+});
+
+it("takes an optional request index, negative from the end, on headerPresent, headerAbsent and requestPath", () => {
+  for (const assertion of [
+    { type: "headerPresent", path: "Idempotency-Key", index: 0 },
+    { type: "headerAbsent", path: "Fresh-After", index: -1 },
+    { type: "requestPath", expected: "/identity.json", index: 1 },
+  ])
+    expect(() => validate(assertion)).not.toThrow();
+});
+
+it("validates request options, prior calls and mock responses", () => {
+  const ok = (extra: Record<string, unknown>) =>
+    expect(() => validateFixture({ name: "t", assertions: [{ type: "noError" }], ...extra })).not.toThrow();
+  const bad = (extra: Record<string, unknown>) =>
+    expect(() => validateFixture({ name: "t", assertions: [{ type: "noError" }], ...extra }), JSON.stringify(extra, (_, v) => typeof v === "bigint" ? String(v) : v)).toThrow();
+  ok({ requestOptions: { noCache: true, noRetry: false, freshness: "require", idempotencyKey: "café" } });
+  for (const requestOptions of [{ freshness: "fresh" }, { idempotencyKey: 1 }, { noRetry: "true" }, { other: true }, []])
+    bad({ requestOptions });
+  const call = { operation: "CreateHabit", method: "POST", path: "/calendar/habits.json" };
+  ok({ priorCalls: [call, { ...call, pathParams: { id: 1 }, queryParams: { q: "x" }, requestBody: { days: [1] }, requestOptions: { freshness: "omit" } }] });
+  for (const priorCalls of [[], {}, [{ ...call, operation: "" }], [{ method: "GET", path: "/" }], [{ ...call, extra: 1 }], [{ ...call, requestOptions: { freshness: 1 } }]])
+    bad({ priorCalls });
+  ok({ mockResponses: [{ status: 201, headers: { "Fresh-After": "v1.a" }, body: { id: 1 }, delay: 10 }, { networkError: true, delay: 0 }, { status: 204 }] });
+  for (const mockResponses of [
+    [{}],
+    [{ networkError: false }],
+    [{ networkError: true, status: 200 }],
+    [{ status: 200, delay: -1 }],
+    [{ status: 200, headers: { "X-Count": 1 } }],
+    [{ status: 200, other: 1 }],
+    [{ status: 42 }],
+  ])
+    bad({ mockResponses });
 });

@@ -36,7 +36,10 @@ export interface Spec {
   components: { schemas: Record<string, Schema> };
 }
 export interface Behavior {
-  operations: Record<string, { readonly: boolean; idempotent: boolean }>;
+  operations: Record<
+    string,
+    { readonly: boolean; idempotent: boolean; open_world?: boolean }
+  >;
 }
 const banner =
   "// Generated from openapi.json and behavior-model.json. Do not edit.\n";
@@ -156,6 +159,8 @@ export function generateOperations(spec: Spec, behavior: Behavior) {
     JSON.stringify(Object.keys(behavior.operations).sort())
   )
     throw new Error("Operation coverage differs from behavior model");
+  // Never resent, whatever their retry block says (docs/write-consistency.md).
+  const openWorld = ids.filter((id) => behavior.operations[id]!.open_world === true);
   const guards: string[] = [];
   for (const [name, s] of Object.entries(spec.components.schemas)) {
     const poly = s["x-hey-polymorphic"] as
@@ -196,7 +201,7 @@ export function generateOperations(spec: Spec, behavior: Behavior) {
     }
   }
   return {
-    "operations.ts": `${banner}import type { DownloadResponse, OperationInput, OperationResponse, RequestOptions, Transport } from '../protocol.js';\n\nexport const operationMetadata = ${JSON.stringify(metadata, null, 2)} as const;\nexport type OperationName = keyof typeof operationMetadata;\n\nexport class GeneratedOperations {\n  constructor(protected transport: Transport) {}\n${methods.join("\n\n")}\n}\n`,
+    "operations.ts": `${banner}import type { DownloadResponse, OperationInput, OperationResponse, RequestOptions, Transport } from '../protocol.js';\n\nexport const operationMetadata = ${JSON.stringify(metadata, null, 2)} as const;\nexport type OperationName = keyof typeof operationMetadata;\n\n/** The operations that can reach people outside the mailbox (behavior-model.json's open_world): never resent, never probed for. Internal: not part of an operation's metadata. */\nexport const openWorldOperations: ReadonlySet<OperationName> = new Set<OperationName>(${JSON.stringify(openWorld, null, 2)});\n\nexport class GeneratedOperations {\n  constructor(protected transport: Transport) {}\n${methods.join("\n\n")}\n}\n`,
     "guards.ts": `${banner}import type { components } from './schema.js';\n${guards.join("\n\n")}\n`,
     "coverage.json":
       JSON.stringify({ generated: true, operations: ids }, null, 2) + "\n",

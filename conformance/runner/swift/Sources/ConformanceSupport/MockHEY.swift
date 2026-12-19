@@ -42,7 +42,8 @@ public final class MockHEY: @unchecked Sendable {
                 self.answered[index] = (mock.status, link)
                 self.lock.unlock()
             }
-            return ServedResponse(status: mock.status, headers: mock.headers, body: mock.bodyData, delay: .milliseconds(mock.delay))
+            return ServedResponse(
+                status: mock.status, headers: mock.headers, body: mock.bodyData, delay: .milliseconds(mock.delay), drop: mock.networkError)
         }
     }
 

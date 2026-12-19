@@ -124,7 +124,9 @@ final class RetryTests: XCTestCase {
         let error = await assertThrows(HeyError.codeNetwork, try await mutation.client().messages.create(body: message))
         XCTAssertEqual(mutation.requests.count, 1)
         XCTAssertEqual(error?.hint, "connection reset")
-        XCTAssertEqual(error?.isRetryable, true)
+        // A create carries an Idempotency-Key: its lost answer is not the caller's to resend blind
+        // (docs/write-consistency.md).
+        XCTAssertEqual(error?.isRetryable, false)
     }
 
     func testATransportFailureNamesNoMoreOfAURLThanItsOrigin() async throws {

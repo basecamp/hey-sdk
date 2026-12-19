@@ -597,6 +597,100 @@
       "operation": "UpdateCalendarEventOccurrence"
     }
   ],
+  "idempotency-key.json": [
+    {
+      "name": "A create carries a key, and a 503 is final while support is unknown",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A lost response with support unknown sends one probe, and a server that doesn't advertise ends it",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A 500 sends no probe",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A probe that advertises resends the create under the same key",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "An honoured origin retries a 503 with one key",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "An honoured origin retries a lost response with one key, without a probe",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "An honoured origin retries a 409 in progress",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A plain 409 is final on an honoured origin",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A 2xx without the header withdraws support",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "An outcome-unknown 409 surfaces the key",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "An unreplayable 409 surfaces the key",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "An expired key's 410 is outcome unknown",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A refused minted key is resent once without one",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A refused caller key is not resent",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A caller's key is sent as given on every attempt",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A caller's bare key is sent as given",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "A caller's key no header can carry is refused",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "Each call mints its own key",
+      "operation": "CreateHabit"
+    },
+    {
+      "name": "An idempotent POST carries no minted key",
+      "operation": "CompleteHabit"
+    },
+    {
+      "name": "A PUT carries no minted key",
+      "operation": "UpdateDefaultSender"
+    },
+    {
+      "name": "An open-world create carries a key but is never resent on an honoured origin",
+      "operation": "CreateMessage"
+    },
+    {
+      "name": "An open-world create's lost response sends no probe",
+      "operation": "CreateMessage"
+    },
+    {
+      "name": "noRetry sends a keyed create once on an honoured origin",
+      "operation": "CreateHabit"
+    }
+  ],
   "idempotency.json": [
     {
       "name": "POST operation does NOT retry (not idempotent)",
@@ -1403,6 +1497,92 @@
     {
       "name": "EraseScreenedOut uses /contacts/denied.json path",
       "operation": "EraseScreenedOut"
+    }
+  ],
+  "read-your-writes.json": [
+    {
+      "name": "A write's Fresh-After token rides on the next read",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "A 204 write's token is captured, and a write never carries a token",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "Serial writes keep each token",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "Five serial writes send the newest four tokens",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "A read that wrote is captured too",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "A value outside the token grammar is not captured",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "A list of tokens on a response is not captured",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "With no token from the server, the read is unchanged",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "The omit mode sends no token, and capture still runs",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "A tokened read answered an unrecognised Freshness drops nothing",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "A tokened read answered without Freshness keeps the token",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "A tokened read answered stale keeps the token",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "A token expires 15 s after it arrived",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "A stale read is returned but never stored",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "A fresh tokened read is stored and revalidated",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "require: a fresh read succeeds",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "require: a stale read fails not confirmed",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "require: an unrecognised Freshness fails not confirmed",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "require: a read with no Freshness answer fails not confirmed",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "require: an error status surfaces as itself",
+      "operation": "ListBoxes"
+    },
+    {
+      "name": "require is ignored on a write",
+      "operation": "CreateHabit"
     }
   ],
   "replies.json": [

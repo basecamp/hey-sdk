@@ -15,6 +15,11 @@
 #      @idempotent, which is how a PATCH earns a resend.
 #   3. The verb stands in when the model says neither: GET, HEAD, PUT and DELETE.
 #
+# It also writes the model's open_world onto every operation as x-go-open-world, which
+# the template turns into the generated package's unexported set of operations it never
+# resends under an Idempotency-Key (docs/write-consistency.md, "Open-world operations are
+# never resent").
+#
 # The account filter expand-account-scope declares (x-hey-account-scope) is left out, as
 # every generator leaves it out: the Go transport already sends it.
 #
@@ -78,6 +83,7 @@ jq --slurpfile model "$MODEL_FILE" '
                   or ($method | IN("get", "head", "put", "delete"))
                 end
               )
+            | .value["x-go-open-world"] = ($semantics.open_world == true)
             | if .value.parameters then
                 .value.parameters |= map(select(has("x-hey-account-scope") | not))
                 | if .value.parameters == [] then del(.value.parameters) else . end

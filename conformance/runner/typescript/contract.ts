@@ -9,6 +9,8 @@ const nonnegative: Check = value => typeof value === "number" && Number.isFinite
 const integer: Check = value => nonnegative(value) && Number.isSafeInteger(value);
 // An entry id is an int64, so one past 2^53 arrives from the lossless fixture parse as bigint.
 const entryId: Check = value => integer(value) || (typeof value === "bigint" && value >= 0n);
+// A request index: 0-based, negative from the end.
+const requestIndex: Check = value => typeof value === "number" && Number.isSafeInteger(value);
 const positiveAccountId: Check = value =>
   (typeof value === "bigint" && value > 0n) ||
   (typeof value === "number" && Number.isSafeInteger(value) && value > 0);
@@ -36,7 +38,7 @@ const shapes: Record<string, { required: Record<string, Check>; optional?: Recor
   errorMessageContains: { required: { expected: nonempty } },
   errorField: { required: { path: nonempty, expected: json } },
   statusCode: { required: { expected: integer } },
-  requestPath: { required: { expected: nonempty } },
+  requestPath: { required: { expected: nonempty }, optional: { index: requestIndex } },
   lastRequestPath: { required: { expected: nonempty } },
   requestMethod: { required: { expected: nonempty } },
   requestQuery: { required: { expected: fields(scalar) } },
@@ -44,8 +46,12 @@ const shapes: Record<string, { required: Record<string, Check>; optional?: Recor
   requestBody: { required: { expected: fields(json) } },
   requestForm: { required: { expected: fields(scalar) } },
   lastRequestForm: { required: { expected: fields(scalar) } },
-  headerPresent: { required: { path: nonempty } },
-  headerAbsent: { required: { path: nonempty } },
+  headerPresent: { required: { path: nonempty }, optional: { index: requestIndex } },
+  headerAbsent: { required: { path: nonempty }, optional: { index: requestIndex } },
+  requestHeaderValue: { required: { path: nonempty, expected: text, index: requestIndex } },
+  requestHeaderSame: {
+    required: { path: nonempty, index: requestIndex, otherIndex: requestIndex, expected: value => typeof value === "boolean" },
+  },
   lastRequestHeader: { required: { path: nonempty, expected: text } },
   responseMeta: { required: { path: nonempty, expected: scalar } },
   urlOrigin: { required: { expected: value => value === "rejected" } },
@@ -53,6 +59,7 @@ const shapes: Record<string, { required: Record<string, Check>; optional?: Recor
 };
 const errorFields: Record<string, Check> = {
   httpStatus: integer, retryable: value => typeof value === "boolean", requestId: text, keptDraftId: entryId,
+  idempotencyKey: nonempty, freshness: value => value === "stale" || value === "unknown",
   fieldErrors: value => Array.isArray(value) && value.every(entry =>
     record(entry) && text(entry.message) && (entry.field === undefined || text(entry.field))),
 };
@@ -71,11 +78,68 @@ export function repetitionCount(value: unknown): number {
   assert.ok(integer(value), "repeatOperation must be a nonnegative safe integer");
   return value === 0 ? 1 : (value as number);
 }
+/** The per-call request options a case or a prior call may make its operation with. */
+const requestOptions: Record<string, Check> = {
+  noCache: value => typeof value === "boolean",
+  noRetry: value => typeof value === "boolean",
+  freshness: value => value === "automatic" || value === "require" || value === "omit",
+  // Any string: a key no header can carry is a case too, refused by the SDK.
+  idempotencyKey: text,
+};
+function validateRequestOptions(options: unknown) {
+  assert.ok(record(options), "requestOptions must be an object");
+  for (const [key, value] of Object.entries(options)) {
+    assert.ok(Object.hasOwn(requestOptions, key), `Unknown request option: ${key}`);
+    assert.ok(requestOptions[key]!(value), `Invalid request option: ${key}`);
+  }
+}
+/** A call made, in order, on the case's client before its own operation. */
+const priorCall: Record<string, Check> = {
+  operation: nonempty, method: nonempty, path: nonempty,
+  pathParams: fields(scalar), queryParams: fields(scalar), requestBody: fields(json),
+};
+function validatePriorCalls(calls: unknown) {
+  assert.ok(Array.isArray(calls) && calls.length, "priorCalls must be a nonempty list");
+  for (const call of calls) {
+    assert.ok(record(call), "A prior call must be an object");
+    for (const key of ["operation", "method", "path"])
+      assert.ok(Object.hasOwn(call, key), `Missing prior call field: ${key}`);
+    for (const [key, value] of Object.entries(call)) {
+      if (key === "requestOptions") {
+        validateRequestOptions(value);
+        continue;
+      }
+      assert.ok(Object.hasOwn(priorCall, key), `Unknown prior call field: ${key}`);
+      assert.ok(priorCall[key]!(value), `Invalid prior call field: ${key}`);
+    }
+  }
+}
+/** One mock answer: a status with headers and a body, or a connection closed unanswered; either after `delay` ms. */
+const mockResponse: Record<string, Check> = {
+  status: value => integer(value) && (value as number) >= 100 && (value as number) <= 599,
+  headers: fields(text), body: json, delay: integer, networkError: value => value === true,
+};
+function validateMockResponses(mocks: unknown) {
+  assert.ok(Array.isArray(mocks), "mockResponses must be a list");
+  for (const mock of mocks) {
+    assert.ok(record(mock), "A mock response must be an object");
+    for (const [key, value] of Object.entries(mock)) {
+      assert.ok(Object.hasOwn(mockResponse, key), `Unknown mock response field: ${key}`);
+      assert.ok(mockResponse[key]!(value), `Invalid mock response field: ${key}`);
+    }
+    if (Object.hasOwn(mock, "networkError"))
+      for (const key of ["status", "headers", "body"])
+        assert.ok(!Object.hasOwn(mock, key), `A networkError mock has no ${key}`);
+    else assert.ok(Object.hasOwn(mock, "status"), "A mock response needs a status or networkError");
+  }
+}
 export function validateFixture(tc: {
   name: string;
   assertions: unknown[];
   configOverrides?: Record<string, unknown>;
   repeatOperation?: unknown;
+  priorCalls?: unknown;
+  mockResponses?: unknown;
 }) {
   assert.ok(
     tc.name && Array.isArray(tc.assertions) && tc.assertions.length,
@@ -116,14 +180,10 @@ export function validateFixture(tc: {
   }
   if (Object.hasOwn(tc, "repeatOperation"))
     repetitionCount((tc as { repeatOperation?: unknown }).repeatOperation);
-  if (Object.hasOwn(tc, "requestOptions")) {
-    const options = (tc as { requestOptions?: unknown }).requestOptions;
-    assert.ok(record(options), "requestOptions must be an object");
-    for (const [key, value] of Object.entries(options)) {
-      assert.ok(requestOptionKeys.includes(key), `Unknown request option: ${key}`);
-      assert.ok(typeof value === "boolean", `Invalid request option: ${key}`);
-    }
-  }
+  if (Object.hasOwn(tc, "requestOptions"))
+    validateRequestOptions((tc as { requestOptions?: unknown }).requestOptions);
+  if (Object.hasOwn(tc, "priorCalls")) validatePriorCalls(tc.priorCalls);
+  if (Object.hasOwn(tc, "mockResponses")) validateMockResponses(tc.mockResponses);
 }
-/** The per-call request options a case may make its operation with, each a boolean. */
-export const requestOptionKeys = ["noCache", "noRetry"];
+/** The per-call request options a case may make its operation with. */
+export const requestOptionKeys = Object.keys(requestOptions);

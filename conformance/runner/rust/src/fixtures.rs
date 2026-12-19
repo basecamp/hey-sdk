@@ -29,17 +29,36 @@ pub struct TestCase {
     pub repeat_operation: u32,
     /// The per-call options every run of the operation is made with.
     pub request_options: CaseRequestOptions,
+    /// Calls made, in order, on the same client before the case's own operation, each
+    /// taking its answers from the front of `mockResponses`. One that fails fails the case.
+    pub prior_calls: Vec<PriorCall>,
 }
 
-/// A case's `requestOptions`, each one an option the operation is made with when true.
+/// One of a case's `priorCalls`: an operation with its own parameters and options.
 #[derive(Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PriorCall {
+    pub operation: String,
+    pub method: String,
+    pub path: String,
+    pub path_params: Params,
+    pub query_params: Params,
+    pub request_body: Params,
+    pub request_options: CaseRequestOptions,
+}
+
+/// A case's `requestOptions`: `noCache` and `noRetry` when true, the `freshness` mode
+/// (`automatic`, `require`, `omit`) and a caller's `idempotencyKey`.
+#[derive(Debug, Default, Clone, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct CaseRequestOptions {
     pub no_cache: bool,
     pub no_retry: bool,
+    pub freshness: Option<String>,
+    pub idempotency_key: Option<String>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Clone, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ConfigOverrides {
     pub base_url: Option<String>,
@@ -52,12 +71,14 @@ pub struct ConfigOverrides {
 }
 
 #[derive(Debug, Default, Clone, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct MockResponse {
     pub status: u16,
     pub headers: BTreeMap<String, String>,
     pub body: Option<Value>,
     pub delay: u64,
+    /// The server reads the request and closes the connection unanswered.
+    pub network_error: bool,
 }
 
 impl MockResponse {
@@ -83,6 +104,11 @@ pub struct Assertion {
     pub min: f64,
     pub max: f64,
     pub path: String,
+    /// The request an assertion reads, 0-based and negative from the end.
+    pub index: Option<i64>,
+    /// The second request `requestHeaderSame` reads.
+    #[serde(rename = "otherIndex")]
+    pub other_index: Option<i64>,
 }
 
 /// The hand-written form conveniences the HEY layer runs (`execute_hey_operation`). Each
@@ -100,6 +126,23 @@ impl TestCase {
 
     pub fn runs(&self) -> u32 {
         self.repeat_operation.max(1)
+    }
+
+    /// A prior call as a case of its own on this case's client layer, for the dispatch to
+    /// run: its operation, parameters and options, and this case's configuration.
+    pub fn prior(&self, call: &PriorCall) -> TestCase {
+        TestCase {
+            name: format!("{} (prior call {})", self.name, call.operation),
+            operation: call.operation.clone(),
+            method: call.method.clone(),
+            path: call.path.clone(),
+            path_params: call.path_params.clone(),
+            query_params: call.query_params.clone(),
+            request_body: call.request_body.clone(),
+            config_overrides: self.config_overrides.clone(),
+            request_options: call.request_options.clone(),
+            ..TestCase::default()
+        }
     }
 
     /// Whether the case's operation reads a page HEY serves as HTML, or a file it downloads,

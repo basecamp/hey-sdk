@@ -655,6 +655,7 @@ func (s *TopicsService) UndoSend(ctx context.Context, topicID int64) (entryID in
 		if parsed.StatusCode() == http.StatusBadRequest {
 			nothing := ErrAPI(http.StatusBadRequest, "nothing to undo: the message was already sent, or none was held")
 			nothing.RequestID = parsed.HTTPResponse.Header.Get("X-Request-Id")
+			nothing.IdempotencyKey = sentIdempotencyKey(parsed.HTTPResponse.Request)
 			return nothing
 		}
 		return CheckResponse(parsed.HTTPResponse)

@@ -13,7 +13,8 @@ use hey_sdk::services::{
     journal, postings, search, stickies, time_tracks, topics, world,
 };
 use hey_sdk::{
-    Client, Config, Date, Error, Page, RequestOptions, SensitiveString, TokenProvider, models,
+    Client, Config, Date, Error, FreshnessMode, Page, RequestOptions, SensitiveString,
+    TokenProvider, models,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -58,21 +59,49 @@ impl Outcome {
 /// generated client counts such a run as answered rather than failed and goes on the same
 /// way; any other failure ends the case, as every failure does at the HEY layer there.
 /// Beside the outcome it answers how many times the client asked for a refresh.
-pub async fn execute_case(case: &TestCase, base_url: &str) -> (Result<Outcome, Error>, usize) {
+///
+/// The case's `priorCalls` run first, in order, on the same client, each under its own
+/// options; one that fails fails the case, which is the `Err` here.
+pub async fn execute_case(
+    case: &TestCase,
+    base_url: &str,
+) -> Result<(Result<Outcome, Error>, usize), String> {
     let refreshes = Arc::new(AtomicUsize::new(0));
-    let outcome = execute_runs(case, base_url, &refreshes).await;
-    (outcome, refreshes.load(Ordering::SeqCst))
+    let outcome = execute_runs(case, base_url, &refreshes).await?;
+    Ok((outcome, refreshes.load(Ordering::SeqCst)))
 }
 
 async fn execute_runs(
     case: &TestCase,
     base_url: &str,
     refreshes: &Arc<AtomicUsize>,
-) -> Result<Outcome, Error> {
-    let client = with_request_options(client_for(case, base_url, refreshes).await?, case);
+) -> Result<Result<Outcome, Error>, String> {
+    let base = match client_for(case, base_url, refreshes).await {
+        Ok(client) => client,
+        Err(error) => return Ok(Err(error)),
+    };
+    for call in &case.prior_calls {
+        let prior = case.prior(call);
+        let outcome = match with_request_options(&base, &prior) {
+            Ok(client) => execute(&client, &prior).await,
+            Err(error) => Err(error),
+        };
+        if let Err(error) = outcome {
+            return Err(format!("prior call {} failed: {error}", call.operation));
+        }
+    }
+    // A caller's key the SDK refuses is the case's answer, before anything is sent.
+    let client = match with_request_options(&base, case) {
+        Ok(client) => client,
+        Err(error) => return Ok(Err(error)),
+    };
+    Ok(execute_repeated(&client, case).await)
+}
+
+async fn execute_repeated(client: &Client, case: &TestCase) -> Result<Outcome, Error> {
     let mut outcome = Ok(Outcome::Unit);
     for _ in 0..case.runs() {
-        outcome = execute(&client, case).await;
+        outcome = execute(client, case).await;
         let answered = !case.is_hey_layer()
             && outcome
                 .as_ref()
@@ -85,16 +114,30 @@ async fn execute_runs(
 }
 
 /// The client scoped to the case's request options, so every operation it runs, and every
-/// request each one makes, carries them.
-fn with_request_options(client: Client, case: &TestCase) -> Client {
+/// request each one makes, carries them. A caller's `idempotencyKey` goes on a client of
+/// its own, which refuses a key no header can carry.
+fn with_request_options(client: &Client, case: &TestCase) -> Result<Client, Error> {
+    let requested = &case.request_options;
     let mut options = RequestOptions::new();
-    if case.request_options.no_cache {
+    if requested.no_cache {
         options = options.no_cache();
     }
-    if case.request_options.no_retry {
+    if requested.no_retry {
         options = options.no_retry();
     }
-    client.with_request_options(options)
+    match requested.freshness.as_deref() {
+        None | Some("automatic") => {}
+        Some("require") => options = options.freshness(FreshnessMode::Require),
+        Some("omit") => options = options.freshness(FreshnessMode::Omit),
+        Some(other) => {
+            return Err(Error::usage(format!("unknown freshness mode {other:?}")));
+        }
+    }
+    let client = client.with_request_options(options);
+    match &requested.idempotency_key {
+        Some(key) => client.with_idempotency_key(key),
+        None => Ok(client),
+    }
 }
 
 /// The client layer the case exercises. An account-scoped client checks the account
@@ -1831,7 +1874,9 @@ async fn execute_hey_operation(client: &Client, case: &TestCase) -> Result<Outco
         | "UpdateDevice"
         | "DeleteSnippet"
         | "DeleteTopicCollecting"
-        | "DeleteClip" => execute_operation(client, case).await,
+        | "DeleteClip"
+        // A write before a cached read (read-your-writes.json).
+        | "CreateHabit" => execute_operation(client, case).await,
         // A null contact_id is the last used address, which only the convenience can send.
         "UpdateDefaultSender" => {
             client

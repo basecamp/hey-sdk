@@ -5250,3 +5250,29 @@ public enum Routes {
         updateWorldPost,
     ]
 }
+
+extension Routes {
+    /// The operations `behavior-model.json` marks `open_world`: a call can reach people outside the
+    /// mailbox, so a keyed create among them is never resent and never probed for.
+    static let openWorld: Set<String> = [
+        "CreateAccountFamilyInvitationAcceptance",
+        "CreateBulkReply",
+        "CreateMessage",
+        "CreateReply",
+        "CreateWorldPostPin",
+        "DeleteCalendarEvent",
+        "DeleteCalendarEventOccurrence",
+        "DeleteWorldPost",
+        "DeleteWorldPostPin",
+        "MarkEntrySpam",
+        "MarkTopicHam",
+        "ReplyToCalendarEvent",
+        "ReplyToEntryIcalEvent",
+        "RestoreEntry",
+        "RestoreTopic",
+        "SendEntryAgain",
+        "UpdateAutoResponder",
+        "UpdateMessage",
+        "UpdateWorldPost",
+    ]
+}

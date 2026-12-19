@@ -991,7 +991,7 @@ func TestOnlyStorageTransfersGoOnTheStorageTransport(t *testing.T) {
 
 			client := NewClient(&Config{BaseURL: hey.URL}, &StaticTokenProvider{Token: "test-token"},
 				append([]ClientOption{WithMaxRetries(0)}, opts...)...)
-			strip, ok := client.httpClient.Transport.(*credentialStrippingTransport)
+			strip, ok := client.httpClient.Transport.(*consistencyTransport).inner.(*credentialStrippingTransport)
 			if !ok || strip.storage == nil {
 				t.Fatalf("client transport is %T, with no storage transport", client.httpClient.Transport)
 			}

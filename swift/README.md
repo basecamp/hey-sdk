@@ -229,7 +229,9 @@ An origin that is not a bare `https://` origin (or `http://` for localhost) thro
 
 ## Errors
 
-Every failure is a `HeyError`, an enum, so a `switch` over it is exhaustive: `usage`,
+Every failure is a `HeyError` but for the two errors of [write consistency](#write-consistency),
+`NotConfirmedError` and `OutcomeUnknownError`, and the caller's own cancellation (below).
+`HeyError` is an enum, so a `switch` over it is exhaustive: `usage`,
 `notFound`, `auth`, `forbidden`, `rateLimit`, `network`, `api`, `validation`, `conflict`,
 `ambiguous`. Each carries the category as `code` (the string every HEY SDK uses, `not_found`,
 `rate_limit`), an `exitCode` for a command-line tool, the HTTP status when HEY answered,
@@ -280,6 +282,43 @@ with, so a revalidated page keeps its `Link` and `X-Total-Count`. An answer mark
 `Cache-Control: no-store` is not held. Entries are held in memory, keyed by the URL and the
 credential together, so one identity's reading is never answered to another; `cache:` on the
 client swaps in a `ResponseCache` of your own.
+
+## Write consistency
+
+After a write, HEY answers with a `Fresh-After` token, and the client sends the tokens it holds
+on its next reads of HEY (with `Cache-Control: no-cache`) so they reflect the write, even from a
+replica. The client keeps up to four, for 15 seconds each, shared with every `forAccount` client
+made from it. `freshness:` on a read's `RequestOptions` sets how it is used: `.automatic` (the
+default) sends the tokens and returns whatever HEY answers; `.require` throws a
+`NotConfirmedError` unless HEY confirms the answer is fresh, on every page of a walk; `.omit`
+sends none. An answer HEY marks stale is returned but never cached.
+
+`client.freshAfter` is the jar itself: `tokens()` to hand another process the writes it should
+see, `absorb(_:)` to take one in, `clear()` to forget them all.
+
+Each create goes out with an `Idempotency-Key`, a UUIDv7 minted at the first send, or the one
+you give as `RequestOptions(idempotencyKey:)` (up to 257 printable ASCII characters). Once HEY
+has answered with `Idempotency-Key-Honored: ?1`, a create that failed without an answer or met a
+retryable status is resent under the same key, within its route's retry policy, so HEY makes it
+once; before HEY has said, a create that failed in flight asks `identity.get` first. A create
+that may reach people outside the account (sending or replying to mail, posting to the world) is
+never resent. If HEY can no longer tell whether a keyed create was made (the key expired, or was
+reused with another body), the call throws an `OutcomeUnknownError` naming the key: look before
+you create again. A `HeyError` carries no key, so pass your own when you need to retry by hand.
+
+```swift
+let created = try await client.habits.create(
+    body: HabitRequestContent(calendarHabit: HabitPayload(name: "Run")),
+    requestOptions: RequestOptions(idempotencyKey: key)
+)
+do {
+    let boxes = try await client.boxes.list(requestOptions: RequestOptions(freshness: .require))
+    print(boxes.value.count, created)
+} catch let error as NotConfirmedError {
+    print("HEY could not confirm a fresh read: \(error.freshness)")
+}
+let tokens = client.freshAfter.tokens()
+```
 
 ## Hooks
 

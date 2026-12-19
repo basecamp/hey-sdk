@@ -31,6 +31,22 @@ func (d *projectingDoer) Do(req *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
+// keyedDoer hands the generated client a keyed create's transport failure as the SDK's
+// network error carrying the key it sent, not retryable (keyedTransportError). Every other
+// failure passes through as projectingDoer left it.
+type keyedDoer struct {
+	inner  generated.HttpRequestDoer
+	client *Client
+}
+
+func (d *keyedDoer) Do(req *http.Request) (*http.Response, error) {
+	resp, err := d.inner.Do(req)
+	if err != nil {
+		return resp, keyedTransportError(req, err, hopOrigin(d.client.trustedOrigin(req.Context()), req, err))
+	}
+	return resp, nil
+}
+
 // cachingDoer sends the generated client's requests through the response cache the way
 // singleRequest does for hand-written ones: a GET whose URL and credentials have a cached
 // body goes out conditional on its ETag, a 304 is answered from the cache under the headers
@@ -90,7 +106,9 @@ func (d *cachingDoer) Do(req *http.Request) (*http.Response, error) {
 		header := revalidatedHeaders(cachedHeader, resp.Header)
 		_ = c.cache.revalidate(key, etag, revalidatedETag(etag, resp.Header), header)
 		return cachedResponse(req, resp, header, cached), nil
-	case resp.StatusCode == http.StatusOK:
+	case resp.StatusCode == http.StatusOK && storesAnswer(resp.Header):
+		// An answer HEY marked stale is returned but never stored, and the entry already
+		// held stays.
 		if etag := resp.Header.Get("ETag"); etag != "" {
 			d.store(key, etag, resp, c.bufferBound(req))
 		}

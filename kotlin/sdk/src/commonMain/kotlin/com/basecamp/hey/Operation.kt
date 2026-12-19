@@ -58,6 +58,26 @@ class Operation internal constructor(
     /** Whether a failure the retry budget would resend goes back instead ([RequestOptions.noRetry]). */
     internal var noRetry: Boolean = false
 
+    /** How a read treats the client's read-your-writes tokens ([RequestOptions.freshness]); read on a GET only. */
+    internal var freshness: FreshnessMode = FreshnessMode.Automatic
+
+    /** The caller's `Idempotency-Key` for a create ([RequestOptions.idempotencyKey]), sent as given. */
+    internal var idempotencyKey: String? = null
+
+    /**
+     * The read the client sends to learn whether its origin honours `Idempotency-Key`, after a
+     * create's answer was lost: one attempt, no tokens, and its answer read for that alone.
+     */
+    internal var probe: Boolean = false
+
+    /**
+     * Whether the request carries an `Idempotency-Key`: a POST of a modelled route the model
+     * calls neither idempotent nor unsigned (docs/write-consistency.md, "Which requests carry
+     * a key"). A form send names no route; a storage hop is unsigned.
+     */
+    internal val keyed: Boolean
+        get() = method == Method.POST && route?.let { !it.idempotent && !it.unsigned } == true && !unsigned && !storageHop
+
     /**
      * A write to a path the caller wrote: no modelled route, and not a read. Its 2xx is the
      * success it was even when the body after it cannot be read ([Response.bodyError]).
@@ -215,11 +235,14 @@ class Operation internal constructor(
     fun requestOptions(options: RequestOptions): Operation {
         if (options.noCache) noCache = true
         if (options.noRetry) noRetry = true
+        if (options.freshness != FreshnessMode.Automatic) freshness = options.freshness
+        if (options.idempotencyKey != null) idempotencyKey = options.idempotencyKey
         return this
     }
 
     /** The options this request is sent under, for the pages walked on from its answer. */
-    internal val requestOptions: RequestOptions get() = RequestOptions(noCache = noCache, noRetry = noRetry)
+    internal val requestOptions: RequestOptions
+        get() = RequestOptions(noCache = noCache, noRetry = noRetry, freshness = freshness, idempotencyKey = idempotencyKey)
 
     /**
      * One request inside another operation rather than an operation of its own: the
