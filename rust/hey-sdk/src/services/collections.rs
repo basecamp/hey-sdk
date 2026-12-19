@@ -20,13 +20,14 @@ pub struct CreateCollectionParams {
     pub account_id: Option<i64>,
 }
 
-/// What an edit changes about a collection. A field left unset — `None` or empty — is left
-/// off the wire, and HEY leaves what a request does not name alone.
+/// What an edit changes about a collection. A field left `None` is left off the wire, and HEY
+/// leaves what a request does not name alone.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpdateCollectionParams {
-    /// A new name.
+    /// A new name. An empty name is left off the wire like `None`: HEY would keep a collection
+    /// with no name, which nothing in HEY makes.
     pub name: Option<String>,
-    /// A new blurb under the name.
+    /// A new blurb under the name. `Some("")` clears it.
     pub summary: Option<String>,
 }
 
