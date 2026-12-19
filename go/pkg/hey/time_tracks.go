@@ -149,9 +149,11 @@ func (s *TimeTracksService) Start(ctx context.Context) (result *generated.Record
 	if err != nil {
 		return nil, err
 	}
-	if resp.JSON409 != nil {
+	if resp.JSON409 != nil && sentIdempotencyKey(resp.HTTPResponse.Request) == "" {
 		// A track is already running; hand back the server's message so the
 		// caller can branch on CodeConflict rather than parse a generic error.
+		// A keyed start's 409 is CheckResponse's, which reads it the same way, or
+		// as a refusal of the key.
 		return nil, ErrConflict(resp.JSON409.Error)
 	}
 	if err = CheckResponse(resp.HTTPResponse); err != nil {

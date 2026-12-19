@@ -47,6 +47,12 @@ const (
 	// CodeSudoRequired is a 403 {"error": "sudo_required"}: the page is behind sudo and the
 	// session is out of it. IdentityService.CreateSudoSession opens it.
 	CodeSudoRequired = "sudo_required"
+	// CodeOutcomeUnknown is a create that may or may not have happened: a server that
+	// honours Idempotency-Key refused to replay the key's outcome (a 409
+	// idempotency_outcome_unknown or idempotency_unreplayable, or a 410
+	// idempotency_key_expired). Error.IdempotencyKey names the key. Never retryable; its
+	// exit code is ExitAPI.
+	CodeOutcomeUnknown = "outcome_unknown"
 )
 
 // Exit codes for CLI tools.
@@ -89,6 +95,11 @@ type Error struct {
 	// included. A reply's draft on a collection's comment thread is at
 	// /collections/{id}?expanded_draft={id} instead.
 	KeptDraftID int64
+	// IdempotencyKey is the Idempotency-Key a create sent, on any error it failed with: the
+	// caller's (RequestOptions.IdempotencyKey) as given, or the one the SDK minted, a
+	// quoted UUIDv7. Resend the create under it, to a server that honours keys, to have it
+	// happen at most once. It is empty for an error of any other request.
+	IdempotencyKey string
 
 	// fieldErrors is what FieldErrors answers. A pointer keeps Error comparable, as it
 	// was before the reasons were kept.

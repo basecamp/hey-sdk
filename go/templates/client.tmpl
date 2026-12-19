@@ -100,6 +100,11 @@ type {{ $clientTypeName }} struct {
 	// RetryHook is told about each resend before it is made (optional).
 	RetryHook RetryHook
 
+	// RetryGate, when set, decides at run time whether a call of a POST operation that is
+	// neither idempotent nor unsigned is resent: such a call carries an Idempotency-Key,
+	// and may be resent only while its origin honours keys (optional).
+	RetryGate RetryGate
+
 	// Logger for debug output (optional)
 	Logger *slog.Logger
 }
@@ -121,6 +126,33 @@ type Retry struct {
 	Response *http.Response
 	// Err is the transport's error when the last attempt never got a response.
 	Err error
+}
+
+// RetryGate decides the resends of a keyed create: a call of a POST operation that is
+// neither idempotent nor unsigned, which carries an Idempotency-Key (docs/write-consistency.md
+// "Idempotency keys"). The generated client knows neither the key nor whether the origin
+// honours it; the client that owns it does. Without a gate such a call is sent once.
+type RetryGate interface {
+	// BeginCall runs once per call, immediately before its first attempt and outside the
+	// retry and 401-refresh loops, and returns the context every attempt is built under.
+	// resendable is false when nothing could make the client resend the call: an
+	// open-world operation, or one SendOnce names.
+	BeginCall(ctx context.Context, operationId string, resendable bool) context.Context
+	// Eligible reports whether the call may be resent now. It is read at every decision,
+	// never once per call: what the origin says can change it mid-call.
+	Eligible(ctx context.Context) bool
+	// RetryResponse reports whether resp, answering an eligible attempt, is resent though
+	// its status is outside the operation's retry policy: a 409 the server answers while
+	// the key's first attempt is still running.
+	RetryResponse(req *http.Request, resp *http.Response) bool
+	// Probe is told an attempt the call was not eligible to resend failed in the
+	// transport, with err, while a resend is still within the policy. It may learn the
+	// origin's support on the side; the loop reads Eligible again afterwards.
+	Probe(ctx context.Context, req *http.Request, err error)
+	// Resend reports whether resp refuses the call's key in a way that sends the request
+	// once more without it, and the context that one request is built under. That
+	// request is never resent itself.
+	Resend(ctx context.Context, req *http.Request, resp *http.Response) (context.Context, bool)
 }
 
 // ClientOption allows setting custom parameters during construction
@@ -215,6 +247,14 @@ func WithRetryHook(fn RetryHook) ClientOption {
 	}
 }
 
+// WithRetryGate sets the gate that decides a keyed create's resends.
+func WithRetryGate(g RetryGate) ClientOption {
+	return func(c *{{ $clientTypeName }}) error {
+		c.RetryGate = g
+		return nil
+	}
+}
+
 // WithLogger allows setting a custom logger for debug output.
 func WithLogger(logger *slog.Logger) ClientOption {
 	return func(c *{{ $clientTypeName }}) error {
@@ -279,6 +319,130 @@ func (c *{{ $clientTypeName }}) doWithRetry(ctx context.Context, buildRequest fu
 	}
 	resp, _, err = c.doAttempts(ctx, buildRequest, failed+1, failed+max(maxAttempts-failed, 1), policy, operationId, reqEditors...)
 	return resp, err
+}
+
+// doGatedPost sends a call of a POST operation that is neither idempotent nor unsigned.
+// Without a RetryGate it is sent as any other operation that is not idempotent: once, and
+// once more only after a 401 the AuthRefresher answered. With one, every attempt carries
+// the context the gate began the call with, and the call is resent under the operation's
+// retry policy while the gate finds it eligible at each decision. An open-world operation
+// (openWorldOperations) and a call SendOnce names are never eligible, and never probe.
+func (c *{{ $clientTypeName }}) doGatedPost(ctx context.Context, buildRequest func() (*http.Request, error), operationId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	if c.RetryGate == nil || operationMetadata[operationId].Unsigned {
+		return c.doWithRetry(ctx, buildRequest, false, operationId, reqEditors...)
+	}
+	gate := c.RetryGate
+	resendable := !openWorldOperations[operationId] && (c.SendOnce == nil || !c.SendOnce(ctx))
+	ctx = gate.BeginCall(ctx, operationId, resendable)
+	policy := c.RetryPolicy(operationId)
+	last := policy.MaxAttempts
+	delay := policy.BaseDelay
+	// keyless marks the one request sent without the key after the server refused it: it
+	// is never resent.
+	keyless := false
+	refreshed := false
+	eligible := func() bool { return resendable && !keyless && gate.Eligible(ctx) }
+
+	for attempt := 1; ; attempt++ {
+		req, err := buildRequest()
+		if err != nil {
+			return nil, err
+		}
+		attemptCtx := ContextWithOperation(ContextWithAttempt(ctx, attempt), operationId)
+		if c.AttemptContext != nil {
+			attemptCtx = c.AttemptContext(attemptCtx)
+		}
+		req = req.WithContext(attemptCtx)
+		if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+			return nil, err
+		}
+
+		resp, err := c.doer(operationId).Do(req)
+		if err != nil {
+			if c.Logger != nil {
+				c.Logger.Debug("request failed",
+					"operation", operationId,
+					"attempt", attempt,
+					"url", logOrigin(req.URL),
+					"error_type", logErrorType(err),
+					"error_kind", logErrorKind(err),
+				)
+			}
+			// A lost answer while the call is not eligible may be the one moment to learn
+			// whether it could be: only while a resend is still within the policy.
+			if resendable && !keyless && attempt < last && !gate.Eligible(ctx) {
+				gate.Probe(ctx, req, err)
+			}
+			if attempt < last && eligible() {
+				if err := c.resend(ctx, Retry{Request: req, Attempt: attempt + 1, Err: err}, delay); err != nil {
+					return nil, err
+				}
+				delay = c.nextDelay(delay)
+				continue
+			}
+			return nil, err
+		}
+
+		// A 401 the AuthRefresher answered is sent once more, as doWithRetry sends it,
+		// drawing on whatever the policy has left and granted at least the one attempt.
+		if resp.StatusCode == http.StatusUnauthorized && !refreshed && c.AuthRefresher != nil &&
+			c.AuthRefresher(req.Context()) {
+			refreshed = true
+			_ = resp.Body.Close()
+			if c.Logger != nil {
+				c.Logger.Debug("credentials refreshed, retrying", "operation", operationId)
+			}
+			if err := c.announce(ctx, Retry{Request: req, Attempt: attempt + 1, Response: resp}); err != nil {
+				return nil, err
+			}
+			last = max(last, attempt+1)
+			continue
+		}
+
+		if !keyless {
+			if resendCtx, ok := gate.Resend(ctx, req, resp); ok {
+				_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+				_ = resp.Body.Close()
+				if err := c.announce(ctx, Retry{Request: req, Attempt: attempt + 1, Response: resp}); err != nil {
+					return nil, err
+				}
+				ctx = resendCtx
+				keyless = true
+				last = attempt + 1
+				continue
+			}
+		}
+
+		retryStatus := policy.RetriesStatus(resp.StatusCode) ||
+			eligible() && gate.RetryResponse(req, resp)
+		if !retryStatus || attempt >= last || !eligible() {
+			return resp, nil
+		}
+		if c.Logger != nil {
+			c.Logger.Debug("retryable status received",
+				"operation", operationId,
+				"attempt", attempt,
+				"status", resp.StatusCode,
+			)
+		}
+		// A Retry-After on a 429, a 503 or the 409 of a key still in progress waits that
+		// long, up to retryAfterCeiling; a longer one is not waited out.
+		retryDelay := delay
+		switch resp.StatusCode {
+		case http.StatusTooManyRequests, http.StatusServiceUnavailable, http.StatusConflict:
+			if seconds := parseRetryAfter(resp.Header.Get("Retry-After")); seconds > 0 {
+				if time.Duration(seconds)*time.Second > retryAfterCeiling {
+					return resp, nil
+				}
+				retryDelay = time.Duration(seconds) * time.Second
+			}
+		}
+		_ = resp.Body.Close()
+		if err := c.resend(ctx, Retry{Request: req, Attempt: attempt + 1, Response: resp}, retryDelay); err != nil {
+			return nil, err
+		}
+		delay = c.nextDelay(delay)
+	}
 }
 
 // ContextWithAttempt marks the context a request is sent with as the given attempt of its
@@ -667,6 +831,7 @@ type ClientInterface interface {
 {{$pathParams := .PathParams -}}
 {{$opid := .OperationId -}}
 {{$isIdempotent := index .Spec.Extensions "x-go-idempotent" -}}
+{{$keyed := and (eq .Method "POST") (not $isIdempotent) -}}
 
 {{if $isIdempotent}}
 // {{$opid}}{{if .HasBody}}WithBody{{end}} is marked as idempotent and will be retried on transient failures.
@@ -676,20 +841,20 @@ type ClientInterface interface {
 func (c *{{ $clientTypeName }}) {{$opid}}{{if .HasBody}}WithBody{{end}}(ctx context.Context{{genParamArgs $pathParams}}{{if $hasParams}}, params *{{$opid}}Params{{end}}{{if .HasBody}}, contentType string, body io.Reader{{end}}, reqEditors... RequestEditorFn) (*http.Response, error) {
 {{if .HasBody}}    body, rewind, finish := resendableBody(body)
     defer finish()
-{{end}}    return c.doWithRetry(ctx, func() (*http.Request, error) {
+{{end}}    return c.{{if $keyed}}doGatedPost{{else}}doWithRetry{{end}}(ctx, func() (*http.Request, error) {
 {{if .HasBody}}        if err := rewind(); err != nil {
             return nil, err
         }
 {{end}}        return New{{$opid}}Request{{if .HasBody}}WithBody{{end}}(c.Server{{genParamNames .PathParams}}{{if $hasParams}}, params{{end}}{{if .HasBody}}, contentType, body{{end}})
-    }, {{$isIdempotent}}, "{{$opid}}", reqEditors...)
+    }, {{if not $keyed}}{{$isIdempotent}}, {{end}}"{{$opid}}", reqEditors...)
 }
 
 {{range .Bodies}}
 {{if .IsSupportedByClient -}}
 func (c *{{ $clientTypeName }}) {{$opid}}{{.Suffix}}(ctx context.Context{{genParamArgs $pathParams}}{{if $hasParams}}, params *{{$opid}}Params{{end}}, body {{$opid}}{{.NameTag}}RequestBody, reqEditors... RequestEditorFn) (*http.Response, error) {
-    return c.doWithRetry(ctx, func() (*http.Request, error) {
+    return c.{{if $keyed}}doGatedPost{{else}}doWithRetry{{end}}(ctx, func() (*http.Request, error) {
         return New{{$opid}}Request{{.Suffix}}(c.Server{{genParamNames $pathParams}}{{if $hasParams}}, params{{end}}, body)
-    }, {{$isIdempotent}}, "{{$opid}}", reqEditors...)
+    }, {{if not $keyed}}{{$isIdempotent}}, {{end}}"{{$opid}}", reqEditors...)
 }
 {{end -}}{{/* if .IsSupported */}}
 {{end}}{{/* range .Bodies */}}
@@ -926,6 +1091,17 @@ for the key instead. */ -}}
 {{$noRedirect := ne (printf "%v" (index .Spec.Extensions "x-hey-no-redirect")) "<nil>" -}}
 	"{{$opid}}": {Idempotent: {{$isIdempotent}}, HasSensitiveParams: {{$hasSensitive}}, Unsigned: {{$unsigned}}, NoRedirect: {{$noRedirect}}},
 {{end}}
+}
+
+// openWorldOperations are the operations behavior-model.json marks open_world: they can
+// reach people outside the mailbox, and HEY's rule is that one other than a DELETE is never
+// resent. doGatedPost resends none of them under an Idempotency-Key, and probes for none.
+var openWorldOperations = map[string]bool{
+{{range . -}}
+{{if index .Spec.Extensions "x-go-open-world" -}}
+	"{{.OperationId}}": true,
+{{end -}}
+{{end -}}
 }
 
 // GetOperationMetadata returns metadata for the given operation ID.

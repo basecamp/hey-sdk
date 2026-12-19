@@ -361,9 +361,15 @@ func (s *AccountsService) Delete(ctx context.Context, accountID int64, confirmat
 // checkConflict is CheckResponse with HEY's 409 as CodeConflict, carrying the {"error": ...}
 // HEY answered it with: a write HEY refused for the state it found, not a failure to retry.
 func checkConflict(resp *http.Response) error {
-	if resp == nil || resp.StatusCode != http.StatusConflict || !answeredByHEY(resp) {
+	// A keyed create's 409 is CheckResponse's to read: it may be a refusal of the key.
+	if resp == nil || resp.StatusCode != http.StatusConflict || !answeredByHEY(resp) || sentIdempotencyKey(resp.Request) != "" {
 		return CheckResponse(resp)
 	}
+	return conflictError(resp)
+}
+
+// conflictError is HEY's 409 as CodeConflict, carrying the {"error": ...} it came with.
+func conflictError(resp *http.Response) *Error {
 	var body struct {
 		Error string `json:"error"`
 	}

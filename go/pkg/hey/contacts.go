@@ -562,11 +562,22 @@ func conflictMessage(conflict *generated.ConflictErrorResponseContent) string {
 // ContactConflictError, and maps anything else by status: a contact the model itself
 // rejected answers with HEY's reasons (CheckResponse).
 func contactWriteError(conflict *generated.ConflictErrorResponseContent, resp *http.Response) error {
+	var key string
+	if resp != nil {
+		key = sentIdempotencyKey(resp.Request)
+	}
+	if key != "" {
+		if unknown := outcomeUnknown(resp, key); unknown != nil {
+			return unknown
+		}
+	}
 	if conflict != nil {
+		e := ErrConflict(conflictMessage(conflict))
+		e.IdempotencyKey = key
 		return &ContactConflictError{
 			ContactID:             conflict.ContactId,
 			ConflictingContactIDs: conflict.ConflictingContactIds,
-			err:                   ErrConflict(conflictMessage(conflict)),
+			err:                   e,
 		}
 	}
 	return CheckResponse(resp)

@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -45,8 +46,32 @@ type TestCase struct {
 	// means once.
 	RepeatOperation int `json:"repeatOperation"`
 	// RequestOptions are the per-call options every run of the operation is made with,
-	// carried on its context as hey.WithRequestOptions carries them.
+	// carried on its context as hey.WithRequestOptions carries them. freshness and
+	// idempotencyKey decode straight into hey.RequestOptions' Freshness and IdempotencyKey.
 	RequestOptions hey.RequestOptions `json:"requestOptions"`
+	// PriorCalls are made, in order, on the same client before the case's own operation,
+	// each taking its answers from the front of mockResponses. A prior call that fails
+	// fails the case.
+	PriorCalls []PriorCall `json:"priorCalls"`
+}
+
+// PriorCall is one call a case makes before its own operation.
+type PriorCall struct {
+	Operation      string                 `json:"operation"`
+	Method         string                 `json:"method"`
+	Path           string                 `json:"path"`
+	PathParams     map[string]interface{} `json:"pathParams"`
+	QueryParams    map[string]interface{} `json:"queryParams"`
+	RequestBody    map[string]interface{} `json:"requestBody"`
+	RequestOptions hey.RequestOptions     `json:"requestOptions"`
+}
+
+// writeConsistency reports a case of docs/write-consistency.md's: one that makes prior
+// calls, or is tagged for read-your-writes tokens or idempotency keys. It runs on one
+// hey.Client, which carries the jar and the key handling, with the client's own retry
+// settings unless the case says where they sit.
+func (tc TestCase) writeConsistency() bool {
+	return len(tc.PriorCalls) > 0 || slices.Contains(tc.Tags, "read-your-writes") || slices.Contains(tc.Tags, "idempotency-key")
 }
 
 // MockResponse defines a single mock HTTP response.
@@ -55,6 +80,8 @@ type MockResponse struct {
 	Headers map[string]string `json:"headers"`
 	Body    interface{}       `json:"body"`
 	Delay   int               `json:"delay"`
+	// NetworkError has the server read the request and close the connection unanswered.
+	NetworkError bool `json:"networkError"`
 }
 
 // Assertion defines what to verify after the test.
@@ -64,6 +91,11 @@ type Assertion struct {
 	Min      float64     `json:"min"`
 	Max      float64     `json:"max"`
 	Path     string      `json:"path"`
+	// Index picks one request, 0-based across the whole run, negative from the end. Without
+	// it each assertion keeps its old meaning.
+	Index *int `json:"index"`
+	// OtherIndex is requestHeaderSame's second request.
+	OtherIndex *int `json:"otherIndex"`
 }
 
 // TestResult captures the outcome of a test case.
@@ -205,6 +237,14 @@ func runTest(tc TestCase) TestResult {
 			time.Sleep(time.Duration(resp.Delay) * time.Millisecond)
 		}
 
+		// The request has been read; the connection closes with no answer.
+		if resp.NetworkError {
+			if conn, _, err := w.(http.Hijacker).Hijack(); err == nil {
+				_ = conn.Close()
+			}
+			return
+		}
+
 		// Set headers
 		for k, v := range resp.Headers {
 			w.Header().Set(k, v)
@@ -277,11 +317,15 @@ func runTest(tc TestCase) TestResult {
 	layer, _ := tc.ConfigOverrides["clientLayer"].(string)
 	// A typed-values case asserts what the SDK decoded, re-encoded; the generated client
 	// hands back the raw body, so those cases read through the HEY client's typed result.
-	if meta, _ := generated.GetOperationMetadata(tc.Operation); layer == "hey" || meta.Unsigned || slices.Contains(tc.Tags, "typed-values") {
+	if meta, _ := generated.GetOperationMetadata(tc.Operation); layer == "hey" || meta.Unsigned || slices.Contains(tc.Tags, "typed-values") || tc.writeConsistency() {
 		// The HEY client's own retry settings are a ceiling over each operation's policy,
 		// and a case that exercises the ceiling says where it sits (configOverrides
-		// maxRetries, baseDelayMs); any other case runs with no resends.
-		options := []hey.ClientOption{hey.WithMaxRetries(int(getInt64Param(tc.ConfigOverrides, "maxRetries")))}
+		// maxRetries, baseDelayMs); any other case runs with no resends, but a write
+		// consistency case, whose keyed retries and probe run on the client's defaults.
+		var options []hey.ClientOption
+		if _, set := tc.ConfigOverrides["maxRetries"]; set || !tc.writeConsistency() {
+			options = append(options, hey.WithMaxRetries(int(getInt64Param(tc.ConfigOverrides, "maxRetries"))))
+		}
 		if _, set := tc.ConfigOverrides["baseDelayMs"]; set {
 			options = append(options, hey.WithBaseDelay(time.Duration(getInt64Param(tc.ConfigOverrides, "baseDelayMs"))*time.Millisecond))
 		}
@@ -302,6 +346,14 @@ func runTest(tc TestCase) TestResult {
 			credentials,
 			options...,
 		)
+		for i, prior := range tc.PriorCalls {
+			priorCtx := hey.WithRequestOptions(context.Background(), prior.RequestOptions)
+			if _, priorErr := executeHEYOperation(rootClient, priorCtx, prior.testCase()); priorErr != nil {
+				result := fail(tc.Name, "prior call %d (%s) failed: %v", i, prior.Operation, priorErr)
+				fmt.Printf("  FAIL: %s\n        %s\n", tc.Name, result.Message)
+				return result
+			}
+		}
 		for range max(tc.RepeatOperation, 1) {
 			heyResult, sdkErr = executeHEYOperation(rootClient, ctx, tc)
 			if sdkErr != nil {
@@ -354,9 +406,15 @@ func runTest(tc TestCase) TestResult {
 		sdkResp.Body = io.NopCloser(bytes.NewReader(responseBodyBytes))
 	}
 
-	// Convert HTTP response to SDK error for error assertions
+	// Convert HTTP response to SDK error for error assertions. A read HEY did not confirm
+	// fresh is its own type in Go; its code is not_confirmed here.
 	var sdkError *hey.Error
-	if sdkErr != nil {
+	var freshness string
+	var notConfirmed *hey.NotConfirmedError
+	if errors.As(sdkErr, &notConfirmed) {
+		sdkError = &hey.Error{Code: "not_confirmed", HTTPStatus: notConfirmed.HTTPStatus, Cause: sdkErr}
+		freshness = notConfirmed.Freshness
+	} else if sdkErr != nil {
 		sdkError = hey.AsError(sdkErr)
 	} else if sdkResp != nil && sdkResp.StatusCode >= 400 {
 		checkErr := hey.CheckResponse(sdkResp)
@@ -401,6 +459,7 @@ func runTest(tc TestCase) TestResult {
 			lastStatus:        lastStatus,
 			sdkErr:            sdkErr,
 			sdkError:          sdkError,
+			freshness:         freshness,
 			sdkResp:           sdkResp,
 			heyPage:           heyPage,
 			responseBodyBytes: responseBodyBytes,
@@ -540,6 +599,7 @@ type checkState struct {
 	lastStatus        int
 	sdkErr            error
 	sdkError          *hey.Error
+	freshness         string
 	sdkResp           *http.Response
 	heyPage           *pageMeta
 	responseBodyBytes []byte
@@ -670,6 +730,22 @@ func checkAssertion(testName string, a Assertion, s checkState) TestResult {
 			if s.sdkError.KeptDraftID != int64(expected) {
 				return fail(testName, "Expected error keptDraftId %d, got %d", expected, s.sdkError.KeptDraftID)
 			}
+		case "idempotencyKey":
+			expected, ok := a.Expected.(string)
+			if !ok {
+				return fail(testName, "errorField.idempotencyKey: expected a string value, got %T", a.Expected)
+			}
+			if s.sdkError.IdempotencyKey != expected {
+				return fail(testName, "Expected error idempotencyKey %q, got %q", expected, s.sdkError.IdempotencyKey)
+			}
+		case "freshness":
+			expected, ok := a.Expected.(string)
+			if !ok {
+				return fail(testName, "errorField.freshness: expected a string value, got %T", a.Expected)
+			}
+			if s.freshness != expected {
+				return fail(testName, "Expected error freshness %q, got %q", expected, s.freshness)
+			}
 		case "fieldErrors":
 			expected, err := expectedFieldErrors(a.Expected)
 			if err != nil {
@@ -696,11 +772,12 @@ func checkAssertion(testName string, a Assertion, s checkState) TestResult {
 		if !ok {
 			return fail(testName, "requestPath: expected a string value, got %T", a.Expected)
 		}
-		if len(s.requestPaths) == 0 {
-			return fail(testName, "Expected a request, but none were recorded")
+		i, err := requestIndex(a.Index, len(s.requestPaths))
+		if err != nil {
+			return fail(testName, "requestPath: %v", err)
 		}
-		if s.requestPaths[0] != expected {
-			return fail(testName, "Expected request path %q, got %q", expected, s.requestPaths[0])
+		if s.requestPaths[i] != expected {
+			return fail(testName, "Expected request %d's path %q, got %q", i, expected, s.requestPaths[i])
 		}
 
 	case "lastRequestPath":
@@ -823,20 +900,66 @@ func checkAssertion(testName string, a Assertion, s checkState) TestResult {
 
 	case "headerPresent":
 		headerName := a.Path
-		if len(s.requestHeaders) == 0 {
-			return fail(testName, "Expected request with header %q, but no requests were recorded", headerName)
+		i, err := requestIndex(a.Index, len(s.requestHeaders))
+		if err != nil {
+			return fail(testName, "headerPresent: %v", err)
 		}
-		if s.requestHeaders[0].Get(headerName) == "" {
-			return fail(testName, "Expected header %q to be present, but it was not", headerName)
+		if s.requestHeaders[i].Get(headerName) == "" {
+			return fail(testName, "Expected header %q to be present on request %d, but it was not", headerName, i)
 		}
 
 	case "headerAbsent":
 		// No request may carry the header, under any spelling of its name: net/http
-		// canonicalizes the names it records, and Values reads them the same way.
+		// canonicalizes the names it records, and Values reads them the same way. With an
+		// index, only that request.
+		if a.Index != nil {
+			i, err := requestIndex(a.Index, len(s.requestHeaders))
+			if err != nil {
+				return fail(testName, "headerAbsent: %v", err)
+			}
+			if values := s.requestHeaders[i].Values(a.Path); len(values) > 0 {
+				return fail(testName, "Expected header %q to be absent, but request %d carried %q", a.Path, i, values)
+			}
+			break
+		}
 		for i, header := range s.requestHeaders {
 			if values := header.Values(a.Path); len(values) > 0 {
 				return fail(testName, "Expected header %q to be absent, but request %d carried %q", a.Path, i+1, values)
 			}
+		}
+
+	case "requestHeaderValue":
+		expected, ok := a.Expected.(string)
+		if !ok {
+			return fail(testName, "requestHeaderValue: expected a string value, got %T", a.Expected)
+		}
+		i, err := requestIndex(a.Index, len(s.requestHeaders))
+		if err != nil {
+			return fail(testName, "requestHeaderValue: %v", err)
+		}
+		if values := s.requestHeaders[i].Values(a.Path); len(values) != 1 || values[0] != expected {
+			return fail(testName, "Expected request %d to carry %s: %q once, got %q", i, a.Path, expected, values)
+		}
+
+	case "requestHeaderSame":
+		expected, ok := a.Expected.(bool)
+		if !ok {
+			return fail(testName, "requestHeaderSame: expected a bool value, got %T", a.Expected)
+		}
+		i, err := requestIndex(a.Index, len(s.requestHeaders))
+		if err != nil {
+			return fail(testName, "requestHeaderSame: %v", err)
+		}
+		j, err := requestIndex(a.OtherIndex, len(s.requestHeaders))
+		if err != nil {
+			return fail(testName, "requestHeaderSame: %v", err)
+		}
+		first, other := s.requestHeaders[i].Values(a.Path), s.requestHeaders[j].Values(a.Path)
+		if len(first) != 1 || len(other) != 1 {
+			return fail(testName, "Expected requests %d and %d to carry %s once each, got %q and %q", i, j, a.Path, first, other)
+		}
+		if (first[0] == other[0]) != expected {
+			return fail(testName, "Expected requests %d and %d's %s to be the same: %v, got %q and %q", i, j, a.Path, expected, first[0], other[0])
 		}
 
 	case "lastRequestHeader":
@@ -1076,6 +1199,34 @@ func matchFormFields(body []byte, expected map[string]interface{}) error {
 		}
 	}
 	return nil
+}
+
+// requestIndex resolves an assertion's request index against the n requests recorded:
+// 0-based, negative from the end, the first when there is none.
+func requestIndex(index *int, n int) (int, error) {
+	i := 0
+	if index != nil {
+		i = *index
+	}
+	if i < 0 {
+		i += n
+	}
+	if i < 0 || i >= n {
+		return 0, fmt.Errorf("no request %v of the %d recorded", index, n)
+	}
+	return i, nil
+}
+
+// testCase is a prior call as the case executeHEYOperation dispatches.
+func (p PriorCall) testCase() TestCase {
+	return TestCase{
+		Operation:   p.Operation,
+		Method:      p.Method,
+		Path:        p.Path,
+		PathParams:  p.PathParams,
+		QueryParams: p.QueryParams,
+		RequestBody: p.RequestBody,
+	}
 }
 
 func fail(testName, format string, args ...interface{}) TestResult {
@@ -2063,6 +2214,24 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 		return nil, client.Entries().Restore(ctx, getInt64Param(tc.PathParams, "entryId"))
 	case "GetIdentity":
 		return client.Identity().GetIdentity(ctx)
+	case "CreateHabit":
+		return client.Habits().Create(ctx, hey.HabitParams{
+			Name:  getStringParam(tc.RequestBody, "name"),
+			Icon:  getStringParam(tc.RequestBody, "icon"),
+			Color: getStringParam(tc.RequestBody, "color"),
+			Days:  getInt32SliceParam(tc.RequestBody, "days"),
+		})
+	case "CompleteHabit":
+		return client.Habits().Complete(ctx, getStringParam(tc.PathParams, "day"), getInt64Param(tc.PathParams, "habitId"))
+	case "CreateMessage":
+		return client.Messages().Send(ctx, hey.MessageContent{
+			ActingSenderID: getInt64Param(tc.RequestBody, "acting_sender_id"),
+			Subject:        getStringParam(tc.RequestBody, "subject"),
+			Content:        getStringParam(tc.RequestBody, "content"),
+			To:             getStringSliceParam(tc.RequestBody, "to"),
+			CC:             getStringSliceParam(tc.RequestBody, "cc"),
+			BCC:            getStringSliceParam(tc.RequestBody, "bcc"),
+		})
 	case "GetCalendarDay":
 		return client.CalendarPeriods().Day(ctx, getStringParam(tc.PathParams, "day"))
 	case "GetCalendarWeek":

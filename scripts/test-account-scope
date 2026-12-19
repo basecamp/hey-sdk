@@ -119,7 +119,7 @@ if ! $expanded; then
 elif ! "$MERGE" "$WORK/go-in.json" "$WORK/behavior.json" "$WORK/go-out.json" 2> "$WORK/merge.err"; then
     fail "merge-behavior-model refused the expanded document: $(cat "$WORK/merge.err")"
 else
-    [[ $(jq -S 'del(.paths[][]["x-go-idempotent"])' "$WORK/go-out.json") == "$(jq -S "$strip" "$WORK/go-in.json")" ]] \
+    [[ $(jq -S 'del(.paths[][]["x-go-idempotent", "x-go-open-world"])' "$WORK/go-out.json") == "$(jq -S "$strip" "$WORK/go-in.json")" ]] \
         && ok "only the marked parameters are gone, and the lists they leave empty" \
         || fail "the Go input differs from the document without its marked parameters"
     jq -e '.paths["/legacy.json"].get.parameters | map(.name) == ["filtered_account_id"]' "$WORK/go-out.json" > /dev/null \

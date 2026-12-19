@@ -251,8 +251,17 @@ func storableHeaders(header http.Header) http.Header {
 	for _, name := range unstoredHeaders {
 		stored.Del(name)
 	}
+	for _, name := range perAnswerHeaders {
+		stored.Del(name)
+	}
 	return stored
 }
+
+// perAnswerHeaders are the fields that speak for the one answer they came on, never for
+// the representation an entry keeps: a read-your-writes token, HEY's verdict on a tokened
+// read, and whether the origin honours Idempotency-Key. An entry neither keeps them nor
+// answers a 304 with them, so a 304 that carries no Freshness is not taken for fresh.
+var perAnswerHeaders = []string{"Fresh-After", "Freshness", "Idempotency-Key-Honored"}
 
 // revalidatedHeaders is what a 304 answers with: the headers stored with the body, each
 // field the 304 carried replacing the stored one of that name, as RFC 9111 §4.3.4 has a
@@ -264,6 +273,9 @@ func revalidatedHeaders(stored, notModified http.Header) http.Header {
 	merged := stored.Clone()
 	if merged == nil {
 		merged = http.Header{}
+	}
+	for _, name := range perAnswerHeaders {
+		merged.Del(name)
 	}
 	for name, values := range notModified {
 		if http.CanonicalHeaderKey(name) == "Content-Length" {

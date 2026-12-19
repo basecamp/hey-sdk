@@ -26,11 +26,32 @@ import (
 // for the caller to read again. A response from anywhere but HEY — a redirect's hop, the
 // attachment upload's storage request — is converted by its status alone.
 //
+// Two answers depend on the call the response belongs to, read off its request's context
+// (docs/write-consistency.md). A keyed create's error carries the Idempotency-Key it sent
+// (Error.IdempotencyKey), and its 409 or 410 refusal saying the outcome is unknown is
+// CodeOutcomeUnknown. A GET or HEAD made with FreshnessRequire whose response is a success
+// is a *NotConfirmedError unless HEY answered Freshness: fresh.
+//
 // Converting the response is all this does. Of what the model says about an operation, the
 // generated client honours that a 401 on an unsigned one is its answer, and that a
 // no-redirect one follows no redirect when its Doer is an *http.Client; leaving an unsigned
 // operation's credentials off is a request editor's to do, and only the Client's own does.
 func CheckResponse(resp *http.Response) error {
+	err := checkResponse(resp)
+	if resp == nil {
+		return err
+	}
+	if key := sentIdempotencyKey(resp.Request); key != "" {
+		return keyedResponseError(resp, err, key)
+	}
+	if err == nil {
+		return notConfirmed(resp)
+	}
+	return err
+}
+
+// checkResponse is CheckResponse's conversion of a response by its status and body alone.
+func checkResponse(resp *http.Response) error {
 	if resp != nil && !answeredByHEY(resp) {
 		// A storage service's refusal is a document of its own, and one that echoes the
 		// signature it refused would carry it into the message: its status says it all.

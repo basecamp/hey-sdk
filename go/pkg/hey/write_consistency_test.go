@@ -1,0 +1,499 @@
+package hey
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// consistencyServer records every request it serves and answers each with respond.
+type consistencyServer struct {
+	mu       sync.Mutex
+	requests []*http.Request
+	server   *httptest.Server
+}
+
+func newConsistencyServer(t *testing.T, respond func(w http.ResponseWriter, r *http.Request, n int)) *consistencyServer {
+	t.Helper()
+	s := &consistencyServer{}
+	s.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		s.requests = append(s.requests, r.Clone(r.Context()))
+		n := len(s.requests) - 1
+		s.mu.Unlock()
+		respond(w, r, n)
+	}))
+	t.Cleanup(s.server.Close)
+	return s
+}
+
+func (s *consistencyServer) recorded() []*http.Request {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]*http.Request(nil), s.requests...)
+}
+
+// dropConnection reads the request and closes the connection with no answer.
+func dropConnection(w http.ResponseWriter) {
+	if conn, _, err := w.(http.Hijacker).Hijack(); err == nil {
+		_ = conn.Close()
+	}
+}
+
+func consistencyClient(s *consistencyServer, opts ...ClientOption) *Client {
+	return NewClient(&Config{BaseURL: s.server.URL}, &StaticTokenProvider{Token: "test-token"},
+		append([]ClientOption{WithBaseDelay(time.Millisecond)}, opts...)...)
+}
+
+var habit = HabitParams{Name: "Morning run", Icon: "run", Color: "green", Days: []int32{1, 3, 5}}
+
+// Two writes sent before either was answered, answered in reverse order: neither token
+// supersedes the other, since neither answer covers the other write.
+func TestFreshAfterOverlappingWritesAnsweredInReverseOrder(t *testing.T) {
+	jar := newFreshAfterJar()
+	jar.Absorb("older")
+	nA := jar.count()
+	nB := jar.count()
+	jar.capture("tokenB", nB) // B answered first
+	jar.capture("tokenA", nA)
+	if got := fmt.Sprint(jar.Tokens()); got != "[tokenB tokenA]" {
+		t.Fatalf("tokens = %s, want both overlapping writes' tokens and none older", got)
+	}
+
+	// A write sent after both answers supersedes them.
+	jar.capture("tokenC", jar.count())
+	if got := fmt.Sprint(jar.Tokens()); got != "[tokenC]" {
+		t.Fatalf("tokens = %s, want only the serial write's", got)
+	}
+}
+
+// The same overlap through a client: the read after both carries both tokens.
+func TestFreshAfterOverlappingWritesThroughClient(t *testing.T) {
+	release := make(chan struct{})
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && r.URL.Query().Get("w") == "a":
+			<-release // A is answered after B
+			w.Header().Set("Fresh-After", "tokenA")
+		case r.Method == http.MethodPost:
+			w.Header().Set("Fresh-After", "tokenB")
+		}
+		_, _ = io.WriteString(w, `{}`)
+	})
+	client := consistencyClient(s, WithMaxRetries(0))
+	ctx := context.Background()
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if _, err := client.Post(ctx, "/writes.json?w=a", map[string]any{}); err != nil {
+			t.Error(err)
+		}
+	}()
+	// Wait for A to be in flight.
+	for deadline := time.Now().Add(5 * time.Second); len(s.recorded()) == 0 && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
+	if _, err := client.Post(ctx, "/writes.json?w=b", map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	wg.Wait()
+	if _, err := client.Get(ctx, "/boxes.json"); err != nil {
+		t.Fatal(err)
+	}
+	reqs := s.recorded()
+	if got := reqs[len(reqs)-1].Header.Get("Fresh-After"); got != "tokenB, tokenA" {
+		t.Fatalf("read carried Fresh-After %q, want both tokens oldest first", got)
+	}
+}
+
+// Every page of a walk carries the token, with Cache-Control: no-cache.
+func TestFreshAfterEveryPageOfAWalk(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			w.Header().Set("Fresh-After", "t1")
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":1}`)
+			return
+		}
+		if r.URL.Query().Get("page") == "" {
+			w.Header().Set("Link", fmt.Sprintf(`<%s/items.json?page=2>; rel="next"`, serverURLFromRequest(r)))
+			_, _ = io.WriteString(w, `[{"id":1}]`)
+			return
+		}
+		_, _ = io.WriteString(w, `[{"id":2}]`)
+	})
+	client := consistencyClient(s, WithMaxRetries(0))
+	ctx := context.Background()
+	if _, err := client.Habits().Create(ctx, habit); err != nil {
+		t.Fatal(err)
+	}
+	items, err := client.GetAll(ctx, "/items.json")
+	if err != nil || len(items) != 2 {
+		t.Fatalf("walk: %d items, %v", len(items), err)
+	}
+	reqs := s.recorded()
+	if len(reqs) != 3 {
+		t.Fatalf("requests = %d, want the write and two pages", len(reqs))
+	}
+	if reqs[0].Header.Get("Fresh-After") != "" {
+		t.Error("the write carried a token")
+	}
+	for i, r := range reqs[1:] {
+		if r.Header.Get("Fresh-After") != "t1" || r.Header.Get("Cache-Control") != "no-cache" {
+			t.Errorf("page %d: Fresh-After %q, Cache-Control %q", i+1, r.Header.Get("Fresh-After"), r.Header.Get("Cache-Control"))
+		}
+	}
+}
+
+// FreshnessRequire holds every page of a walk to Freshness: fresh.
+func TestFreshnessRequireEveryPage(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("page") == "" {
+			w.Header().Set("Freshness", "fresh")
+			w.Header().Set("Link", fmt.Sprintf(`<%s/items.json?page=2>; rel="next"`, serverURLFromRequest(r)))
+			_, _ = io.WriteString(w, `[{"id":1}]`)
+			return
+		}
+		w.Header().Set("Freshness", "stale")
+		_, _ = io.WriteString(w, `[{"id":2}]`)
+	})
+	client := consistencyClient(s, WithMaxRetries(0))
+	ctx := WithRequestOptions(context.Background(), RequestOptions{Freshness: FreshnessRequire})
+	_, err := client.GetAll(ctx, "/items.json")
+	var nc *NotConfirmedError
+	if !errors.As(err, &nc) || nc.Freshness != "stale" {
+		t.Fatalf("err = %v, want not confirmed for the stale second page", err)
+	}
+}
+
+func TestFreshAfterJarCapAndHeaderCap(t *testing.T) {
+	jar := newFreshAfterJar()
+	for i := range 5 {
+		if err := jar.Absorb(fmt.Sprintf("t%d", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := fmt.Sprint(jar.Tokens()); got != "[t1 t2 t3 t4]" {
+		t.Fatalf("tokens = %s, want the newest four", got)
+	}
+
+	jar.Clear()
+	long := func(c string) string { return strings.Repeat(c, freshAfterMaxTokenLength) }
+	for _, c := range []string{"a", "b", "c", "d"} {
+		if err := jar.Absorb(long(c)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	header, _ := jar.sending()
+	if want := strings.Join([]string{long("b"), long("c"), long("d")}, ", "); header != want {
+		t.Fatalf("header is %d bytes, want the oldest left off to fit 2048 (%d bytes)", len(header), len(want))
+	}
+	if len(jar.Tokens()) != 4 {
+		t.Fatal("the header cap dropped a token from the jar")
+	}
+}
+
+func TestFreshAfterAbsorbAndClear(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `[]`)
+	})
+	client := consistencyClient(s, WithMaxRetries(0))
+	jar := client.FreshAfter()
+	for _, bad := range []string{"", "has space", "a,b", strings.Repeat("x", 513)} {
+		if err := jar.Absorb(bad); AsError(err).Code != CodeUsage {
+			t.Errorf("Absorb(%q) = %v, want a usage error", bad, err)
+		}
+	}
+	if err := jar.Absorb("from-elsewhere"); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := client.Get(ctx, "/boxes.json"); err != nil {
+		t.Fatal(err)
+	}
+	jar.Clear()
+	if _, err := client.Get(ctx, "/boxes.json"); err != nil {
+		t.Fatal(err)
+	}
+	reqs := s.recorded()
+	if reqs[0].Header.Get("Fresh-After") != "from-elsewhere" {
+		t.Errorf("absorbed token not sent: %q", reqs[0].Header.Get("Fresh-After"))
+	}
+	if reqs[1].Header.Get("Fresh-After") != "" || reqs[1].Header.Get("Cache-Control") != "" {
+		t.Errorf("cleared jar still sent %q / %q", reqs[1].Header.Get("Fresh-After"), reqs[1].Header.Get("Cache-Control"))
+	}
+}
+
+func TestFreshAfterExpiry(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	jar := &FreshAfterJar{now: func() time.Time { return now }}
+	jar.capture("t", 0)
+	now = now.Add(freshAfterTTL - time.Millisecond)
+	if len(jar.Tokens()) != 1 {
+		t.Fatal("token expired early")
+	}
+	now = now.Add(time.Millisecond)
+	if len(jar.Tokens()) != 0 {
+		t.Fatal("token live 15 s after it arrived")
+	}
+}
+
+func TestMintIdempotencyKeyIsUUIDv7(t *testing.T) {
+	at := time.UnixMilli(0x0123456789ab)
+	if got := mintIdempotencyKey(at, bytes.NewReader(bytes.Repeat([]byte{0xff}, 10))); got != `"01234567-89ab-7fff-bfff-ffffffffffff"` {
+		t.Fatalf("key = %s", got)
+	}
+	if got := mintIdempotencyKey(at, bytes.NewReader(make([]byte, 10))); got != `"01234567-89ab-7000-8000-000000000000"` {
+		t.Fatalf("key = %s", got)
+	}
+}
+
+// A response from anywhere but the API origin is not captured, nor does it teach support.
+func TestFreshAfterOffOriginNotCaptured(t *testing.T) {
+	off := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Fresh-After", "off-origin")
+		w.Header().Set("Idempotency-Key-Honored", "?1")
+		if r.Header.Get("Fresh-After") != "" {
+			t.Errorf("a token went off the origin: %q", r.Header.Get("Fresh-After"))
+		}
+	}))
+	t.Cleanup(off.Close)
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {})
+	client := consistencyClient(s)
+	_ = client.FreshAfter().Absorb("mine")
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, off.URL+"/blob", nil)
+	resp, err := client.httpClient.Transport.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if got := fmt.Sprint(client.FreshAfter().Tokens()); got != "[mine]" {
+		t.Fatalf("tokens = %s, want the off-origin token not captured", got)
+	}
+	if !client.idempotency.unknown() {
+		t.Fatal("an off-origin response taught the client its origin's support")
+	}
+}
+
+// An account-scoped client shares the root's jar and support.
+func TestFreshAfterSharedByAccountScopedClient(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			w.Header().Set("Fresh-After", "scoped-write")
+			w.Header().Set("Idempotency-Key-Honored", "?1")
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":1}`)
+			return
+		}
+		_, _ = io.WriteString(w, `[]`)
+	})
+	root := consistencyClient(s, WithMaxRetries(0))
+	scoped := scopedTestClient(root, 42)
+	if scoped.FreshAfter() != root.FreshAfter() {
+		t.Fatal("the account-scoped client has its own jar")
+	}
+	ctx := context.Background()
+	if _, err := scoped.Habits().Create(ctx, habit); err != nil {
+		t.Fatal(err)
+	}
+	if !root.idempotency.honoured() {
+		t.Error("support learned through the scoped client is not the root's")
+	}
+	if _, err := root.Get(ctx, "/boxes.json"); err != nil {
+		t.Fatal(err)
+	}
+	reqs := s.recorded()
+	if got := reqs[len(reqs)-1].Header.Get("Fresh-After"); got != "scoped-write" {
+		t.Fatalf("root read carried %q, want the scoped write's token", got)
+	}
+}
+
+// A keyed create made with NoRetry is sent once, even on an honoured origin.
+func TestKeyedCreateUnderNoRetry(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Idempotency-Key-Honored", "?1")
+		w.WriteHeader(http.StatusServiceUnavailable)
+	})
+	client := consistencyClient(s)
+	client.idempotency.state.Store(supportHonoured)
+	ctx := WithRequestOptions(context.Background(), RequestOptions{NoRetry: true})
+	_, err := client.Habits().Create(ctx, habit)
+	if e := AsError(err); e.HTTPStatus != 503 || e.IdempotencyKey == "" {
+		t.Fatalf("err = %#v, want the 503 carrying the key", err)
+	}
+	if n := len(s.recorded()); n != 1 {
+		t.Fatalf("requests = %d, want 1", n)
+	}
+}
+
+// On an honoured origin a keyed create retries under its route's policy with one key.
+func TestKeyedCreateRetriesWithOneKey(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Idempotency-Key-Honored", "?1")
+		if n == 0 {
+			dropConnection(w)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":1}`)
+	})
+	client := consistencyClient(s)
+	client.idempotency.state.Store(supportHonoured)
+	if _, err := client.Habits().Create(context.Background(), habit); err != nil {
+		t.Fatal(err)
+	}
+	reqs := s.recorded()
+	if len(reqs) != 2 {
+		t.Fatalf("requests = %d, want the create twice", len(reqs))
+	}
+	if k := reqs[0].Header.Get("Idempotency-Key"); k == "" || k != reqs[1].Header.Get("Idempotency-Key") {
+		t.Fatalf("keys %q and %q, want one key", k, reqs[1].Header.Get("Idempotency-Key"))
+	}
+}
+
+// The probe is skipped once support is known, when the failure sent nothing, and when
+// the caller's own context is done.
+func TestIdempotencyProbeSkipped(t *testing.T) {
+	t.Run("support known not honoured", func(t *testing.T) {
+		s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) { dropConnection(w) })
+		client := consistencyClient(s)
+		client.idempotency.state.Store(supportNotHonoured)
+		_, err := client.Habits().Create(context.Background(), habit)
+		if e := AsError(err); e.Code != CodeNetwork || e.IdempotencyKey == "" || e.Retryable {
+			t.Fatalf("err = %#v, want a non-retryable network error carrying the key", err)
+		}
+		if n := len(s.recorded()); n != 1 {
+			t.Fatalf("requests = %d, want the create alone", n)
+		}
+	})
+	t.Run("caller cancelled", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+			cancel()
+			dropConnection(w)
+		})
+		client := consistencyClient(s)
+		_, _ = client.Habits().Create(ctx, habit)
+		if n := len(s.recorded()); n != 1 {
+			t.Fatalf("requests = %d, want no probe after the caller cancelled", n)
+		}
+	})
+	t.Run("nothing sent", func(t *testing.T) {
+		if ambiguousFailure(&net.OpError{Op: "dial", Err: errors.New("refused")}) {
+			t.Error("a dial failure counted as a lost answer")
+		}
+		if ambiguousFailure(&url.Error{Op: "Post", Err: context.Canceled}) {
+			t.Error("the caller's cancellation counted as a lost answer")
+		}
+		if !ambiguousFailure(&url.Error{Op: "Post", Err: io.ErrUnexpectedEOF}) {
+			t.Error("a dropped connection did not count as a lost answer")
+		}
+	})
+	t.Run("support unknown probes once", func(t *testing.T) {
+		s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+			if r.Method == http.MethodGet {
+				if r.Header.Get("Idempotency-Key") != "" || r.Header.Get("Fresh-After") != "" {
+					t.Error("the probe carried a key or a token")
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, `{"id":1}`)
+				return
+			}
+			dropConnection(w)
+		})
+		client := consistencyClient(s)
+		_ = client.FreshAfter().Absorb("live")
+		_, _ = client.Habits().Create(context.Background(), habit)
+		reqs := s.recorded()
+		if len(reqs) != 2 || reqs[1].Method != http.MethodGet || reqs[1].URL.Path != "/identity.json" {
+			t.Fatalf("requests = %d, want the create then one GetIdentity", len(reqs))
+		}
+		if client.idempotency.honoured() || client.idempotency.unknown() {
+			t.Fatal("the probe's 2xx without the header did not settle support")
+		}
+	})
+}
+
+// An open-world create is never resent, even on an honoured origin.
+func TestOpenWorldCreateNeverResent(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Idempotency-Key-Honored", "?1")
+		dropConnection(w)
+	})
+	client := consistencyClient(s)
+	client.idempotency.state.Store(supportHonoured)
+	_, err := client.Messages().Send(context.Background(), MessageContent{
+		ActingSenderID: 314, Subject: "Lunch", Content: "<div>Noon?</div>", To: []string{"maria@example.com"},
+	})
+	if e := AsError(err); e.Code != CodeNetwork || e.IdempotencyKey == "" {
+		t.Fatalf("err = %#v, want a network error carrying the key", err)
+	}
+	reqs := s.recorded()
+	if len(reqs) != 1 || reqs[0].Header.Get("Idempotency-Key") == "" {
+		t.Fatalf("requests = %d, want one keyed send", len(reqs))
+	}
+}
+
+// The transport neither sends nor keeps haystack's _fresh_after cookie, whatever jar the
+// caller's http.Client holds.
+func TestFreshAfterCookieNeitherKeptNorSent(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		http.SetCookie(w, &http.Cookie{Name: freshAfterCookie, Value: "cookie-token", Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "other", Value: "kept", Path: "/"})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `[]`)
+	})
+	cookies, _ := cookiejar.New(nil)
+	client := consistencyClient(s, WithMaxRetries(0), WithHTTPClient(&http.Client{Jar: cookies}))
+	ctx := context.Background()
+	for range 2 {
+		if _, err := client.Get(ctx, "/boxes.json"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reqs := s.recorded()
+	if c := reqs[1].Header.Get("Cookie"); strings.Contains(c, freshAfterCookie) || !strings.Contains(c, "other=kept") {
+		t.Fatalf("second request's Cookie = %q, want other=kept without %s", c, freshAfterCookie)
+	}
+}
+
+// A service that reads its own 409 still hands a keyed create's refusal back as outcome
+// unknown, and its plain conflict carries the key.
+func TestKeyedCreateConflictThroughServiceMapping(t *testing.T) {
+	for _, tc := range []struct {
+		body, code string
+	}{
+		{`{"code":"idempotency_outcome_unknown","error":"unknown"}`, CodeOutcomeUnknown},
+		{`{"error":"Ongoing time track already in progress"}`, CodeConflict},
+	} {
+		s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			_, _ = io.WriteString(w, tc.body)
+		})
+		client := consistencyClient(s, WithMaxRetries(0))
+		_, err := client.TimeTracks().Start(context.Background())
+		if e := AsError(err); e.Code != tc.code || e.IdempotencyKey == "" || e.IdempotencyKey != s.recorded()[0].Header.Get("Idempotency-Key") {
+			t.Errorf("%s: err = %#v, want %s carrying the key sent", tc.body, err, tc.code)
+		}
+	}
+}
