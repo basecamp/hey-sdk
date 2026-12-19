@@ -93,6 +93,13 @@ async fn answer(State(mocks): State<Arc<Mocks>>, request: Request) -> Response<B
             if mock.delay > 0 {
                 tokio::time::sleep(Duration::from_millis(mock.delay)).await;
             }
+            if mock.network_error {
+                // The request was read whole and recorded; the connection now ends with no
+                // answer. Unwinding the connection's task drops its socket, and resuming an
+                // unwind rather than panicking keeps the panic hook from printing it. No lock
+                // is held here.
+                std::panic::resume_unwind(Box::new("networkError"));
+            }
             record_response(&mocks.recorded, mock);
             serve(mock)
         }

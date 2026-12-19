@@ -44,6 +44,9 @@ pub struct Operation {
     /// A blob read: its hops are storage hops, bounded by phase rather than by the client's
     /// timeout. Only [`crate::Client::get_blob`] and [`crate::Client::download_blob`] set it.
     pub(crate) storage: bool,
+    /// The idempotency probe (docs/write-consistency.md "Probe on ambiguity"): it carries no
+    /// key and no `Fresh-After`, and its answer counts for nothing but the origin's support.
+    pub(crate) probe: bool,
 }
 
 #[derive(Clone)]
@@ -118,6 +121,7 @@ impl Operation {
             takes_refused_redirect: false,
             quiet: false,
             storage: route.download.is_some(),
+            probe: false,
         }
     }
 
@@ -152,6 +156,7 @@ impl Operation {
             takes_refused_redirect: false,
             quiet: false,
             storage: false,
+            probe: false,
         }
     }
 

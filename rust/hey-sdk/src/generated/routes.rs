@@ -7124,3 +7124,28 @@ pub static ROUTES: &[&Route] = &[
     &UPDATE_WORKFLOW_STAGE,
     &UPDATE_WORLD_POST,
 ];
+
+/// The operations whose effect reaches beyond HEY (`open_world` in behavior-model.json).
+/// A keyed retry never resends one, and no probe goes out for one: an internal set,
+/// read by route id, not part of the public `Route`.
+pub(crate) static OPEN_WORLD: &[&str] = &[
+    "CreateAccountFamilyInvitationAcceptance",
+    "CreateBulkReply",
+    "CreateMessage",
+    "CreateReply",
+    "CreateWorldPostPin",
+    "DeleteCalendarEvent",
+    "DeleteCalendarEventOccurrence",
+    "DeleteWorldPost",
+    "DeleteWorldPostPin",
+    "MarkEntrySpam",
+    "MarkTopicHam",
+    "ReplyToCalendarEvent",
+    "ReplyToEntryIcalEvent",
+    "RestoreEntry",
+    "RestoreTopic",
+    "SendEntryAgain",
+    "UpdateAutoResponder",
+    "UpdateMessage",
+    "UpdateWorldPost",
+];
