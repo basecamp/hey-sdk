@@ -8,6 +8,7 @@ import {
 } from "../scripts/generate.js";
 import {
   GeneratedOperations,
+  openWorldOperations,
   operationMetadata,
 } from "../src/generated/operations.js";
 import {
@@ -361,4 +362,15 @@ it("marks the operations whose refusals are RFC 6749's", () => {
     expect((m as { oauthErrors?: true }).oauthErrors, id).toBe(
       ["CreateToken", "RevokeToken"].includes(id) ? true : undefined,
     );
+});
+
+it("emits the open-world operations from the behavior model as their own set, outside the metadata", () => {
+  const model = behavior as unknown as { operations: Record<string, { open_world: boolean }> };
+  const expected = Object.keys(model.operations).filter((id) => model.operations[id]!.open_world).sort();
+  expect(expected).toContain("CreateMessage");
+  expect([...openWorldOperations].sort()).toEqual(expected);
+  for (const meta of Object.values(operationMetadata)) expect(Object.keys(meta)).not.toContain("openWorld");
+  const flipped = structuredClone(model);
+  flipped.operations.CreateHabit!.open_world = true;
+  expect(generateOperations(spec, flipped as unknown as Behavior)["operations.ts"]).toMatch(/new Set<OperationName>\(\[[^\]]*"CreateHabit"/);
 });

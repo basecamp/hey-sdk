@@ -61,6 +61,12 @@ export class HeyError extends Error {
      * error's message then names the origin it points at, and none of the rest.
      */
     readonly location?: string,
+    /**
+     * The `Idempotency-Key` a create sent, on every error it failed with once the key went out
+     * (a status, retries spent, a lost answer): resend under it only to a server that honours
+     * keys. Absent for any other request's error.
+     */
+    readonly idempotencyKey?: string,
   ) {
     super(message, options);
   }

@@ -1,3 +1,4 @@
+import type { FreshnessMode } from "./consistency.js";
 import type { operations } from "./generated/schema.js";
 export type OperationName = keyof operations;
 type Parameters<T> = T extends { parameters: infer P }
@@ -42,7 +43,8 @@ export type OperationResponse<K extends OperationName> = ApiResponse<
  * refreshed 401, and each page `pages` reads) and nothing past it. Each option can only take
  * something away from how the client would send the call, never add to it: none makes the
  * client resend a request it would not have resent, or answer from a cache it would not have
- * consulted. `{}` changes nothing.
+ * consulted. `{}` changes nothing. (`freshness: "require"` can turn an answer into an error; it
+ * still sends nothing the client would not have.)
  */
 export interface RequestOptions {
   signal?: AbortSignal;
@@ -62,6 +64,23 @@ export interface RequestOptions {
    * must not go out twice even where its operation's policy would resend it.
    */
   noRetry?: boolean;
+  /**
+   * Whether the call's reads carry the client's read-your-writes tokens, and whether they must
+   * come back confirmed (docs/write-consistency.md). `"automatic"`, the default, sends the live
+   * tokens on every GET and HEAD. `"require"` also fails a GET or HEAD whose answer maps to
+   * success unless HEY said `Freshness: fresh`, with `NotConfirmedError`: that is how a writer
+   * confirms its write, and it is the one option that turns an answer into an error. It is
+   * ignored on any other method, and never resends anything. `"omit"` sends no token (a
+   * background poller); what the call's responses carry is still captured.
+   */
+  freshness?: FreshnessMode;
+  /**
+   * The `Idempotency-Key` a create sends, exactly as given on every attempt: for an app that
+   * queues a write and persists the key with it. 1 to 257 characters, each 0x20 to 0x7E, or the
+   * call fails `usage` before anything is sent. Without it the SDK mints a UUIDv7 per call.
+   * Only a POST of an operation that is not idempotent sends a key.
+   */
+  idempotencyKey?: string;
 }
 export interface ApiResponse<T> {
   /** Empty-on status and empty successful responses have no data. */
