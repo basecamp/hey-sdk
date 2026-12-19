@@ -194,13 +194,6 @@ func keyedResponseError(resp *http.Response, err error, key string) error {
 	if unknown := outcomeUnknown(resp, key); unknown != nil {
 		return unknown
 	}
-	// Any other 409 HEY answers a create with is a write it refused for the state it found,
-	// final like every conflict.
-	if resp.StatusCode == http.StatusConflict && answeredByHEY(resp) {
-		conflict := conflictError(resp)
-		conflict.IdempotencyKey = key
-		return conflict
-	}
 	var sdkErr *Error
 	if errors.As(err, &sdkErr) && sdkErr.IdempotencyKey == "" {
 		sdkErr.IdempotencyKey = key

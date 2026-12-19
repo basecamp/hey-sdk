@@ -476,8 +476,8 @@ func TestFreshAfterCookieNeitherKeptNorSent(t *testing.T) {
 	}
 }
 
-// A service that reads its own 409 still hands a keyed create's refusal back as outcome
-// unknown, and its plain conflict carries the key.
+// A service that reads its own 409 as a conflict still hands a keyed create's refusal back
+// as outcome unknown, and its conflict carries the key.
 func TestKeyedCreateConflictThroughServiceMapping(t *testing.T) {
 	for _, tc := range []struct {
 		body, code string
@@ -655,5 +655,25 @@ func TestGuardTransportReplay(t *testing.T) {
 	}
 	if resendable.Header.Get("Idempotency-Key") == "" || (resendable.Body != nil && resendable.Body != http.NoBody) {
 		t.Errorf("resendable bodiless create: body %T, want its framing kept", resendable.Body)
+	}
+}
+
+// A keyed create's plain 409, read by CheckResponse, maps as any 409 does, carrying the key.
+func TestKeyedCreatePlain409MapsAsBefore(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Idempotency-Key-Honored", "?1")
+		w.WriteHeader(http.StatusConflict)
+		_, _ = io.WriteString(w, `{"error":"Conflict"}`)
+	})
+	client := consistencyClient(s)
+	client.idempotency.state.Store(supportHonoured)
+	_, err := client.Habits().Create(context.Background(), habit)
+	e := AsError(err)
+	if e.Code != CodeAPI || e.HTTPStatus != 409 || e.Retryable || e.ExitCode() != ExitAPI || e.IdempotencyKey == "" {
+		t.Fatalf("err = %#v, want api_error 409, exit 7, carrying the key", err)
+	}
+	if n := len(s.recorded()); n != 1 {
+		t.Fatalf("requests = %d, want 1", n)
 	}
 }
