@@ -629,6 +629,32 @@
       "operation": "GetBox"
     }
   ],
+  "message-attachments.json": [
+    {
+      "name": "Describing an attachment reads it by its signed id under its message",
+      "operation": "GetMessageAttachment"
+    },
+    {
+      "name": "A text attachment carries its text and no page count",
+      "operation": "GetMessageAttachment"
+    },
+    {
+      "name": "Rendering an attachment's page reads it by its number and answers a base64 JPEG",
+      "operation": "GetMessageAttachmentPage"
+    },
+    {
+      "name": "A page HEY can't render is a validation error, not retried",
+      "operation": "GetMessageAttachmentPage"
+    },
+    {
+      "name": "An attachment of a message in Spam is forbidden",
+      "operation": "GetMessageAttachment"
+    },
+    {
+      "name": "A busy renderer is waited out: 503 is retried",
+      "operation": "GetMessageAttachmentPage"
+    }
+  ],
   "message-delete.json": [
     {
       "name": "DeleteMessage trashes one entry without a thread mutation or read-back",

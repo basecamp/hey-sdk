@@ -1289,6 +1289,10 @@ func executeOperation(client *generated.Client, ctx context.Context, tc TestCase
 	case "GetMessage":
 		messageId := getInt64Param(tc.PathParams, "messageId")
 		return client.GetMessage(ctx, messageId)
+	case "GetMessageAttachment":
+		return client.GetMessageAttachment(ctx, getInt64Param(tc.PathParams, "messageId"), getStringParam(tc.PathParams, "attachmentId"))
+	case "GetMessageAttachmentPage":
+		return client.GetMessageAttachmentPage(ctx, getInt64Param(tc.PathParams, "messageId"), getStringParam(tc.PathParams, "attachmentId"), getInt32Param(tc.PathParams, "page"))
 	case "CreateMessage":
 		body := generated.CreateMessageJSONRequestBody{
 			Message: generated.MessagePayload{
