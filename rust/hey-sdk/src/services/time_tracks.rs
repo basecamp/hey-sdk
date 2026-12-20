@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use bytes::Bytes;
 use jiff::Timestamp;
 
-use crate::error::Error;
+use crate::error::{Error, ErrorCode};
 use crate::form_success::FormSuccess;
 use crate::generated::routes;
 use crate::generated::types::{Recording, UpdateTimeTrackPayload, UpdateTimeTrackRequestContent};
@@ -42,8 +42,11 @@ impl TimeTracks<'_> {
                 Box::pin(async {
                     match self.client().send(operation).await {
                         Ok(track) => Ok(track),
-                        Err(error) if error.http_status() == Some(409) => {
-                            Err(already_running(&error))
+                        Err(error)
+                            if error.http_status() == Some(409)
+                                && error.code() != ErrorCode::OutcomeUnknown =>
+                        {
+                            Err(already_running(&error).keeping_key_of(&error))
                         }
                         Err(error) => Err(error),
                     }

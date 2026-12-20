@@ -7,7 +7,7 @@ use bytes::{Bytes, BytesMut};
 use serde::de::DeserializeOwned;
 
 use crate::client::Response;
-use crate::error::Error;
+use crate::error::{Error, ErrorCode};
 use crate::form_success::{FormSuccess, redirect_segments};
 use crate::generated::routes;
 use crate::generated::types::{
@@ -243,7 +243,12 @@ impl Contacts<'_> {
                 Box::pin(async {
                     match self.client().execute(operation).await {
                         Ok(response) => response.json(),
-                        Err(error) if error.http_status() == Some(409) => Err(clash(&error)),
+                        Err(error)
+                            if error.http_status() == Some(409)
+                                && error.code() != ErrorCode::OutcomeUnknown =>
+                        {
+                            Err(clash(&error).keeping_key_of(&error))
+                        }
                         Err(error) if error.http_status() == Some(422) => Err(rejection(error)),
                         Err(error) => Err(error),
                     }

@@ -710,6 +710,16 @@ impl Error {
         self
     }
 
+    /// A convenience's own wording of `from`, a keyed create's refusal, still naming the key
+    /// the create was sent with.
+    #[must_use]
+    pub(crate) fn keeping_key_of(self, from: &Error) -> Error {
+        match from.idempotency_key() {
+            Some(key) => self.with_idempotency_key(key),
+            None => self,
+        }
+    }
+
     fn extras_mut(&mut self) -> &mut Extras {
         self.extras.get_or_insert_with(Box::default)
     }
