@@ -3303,7 +3303,24 @@ blob MessageOriginal
 operation ListMessageAttachments {
     input: ListMessageAttachmentsInput
     output: ListMessageAttachmentsOutput
-    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+    errors: [UnauthorizedError, MessageAttachmentForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+/// HEY won't serve a message's files: 403 {"error": "not_screened_in"} when the caller hasn't
+/// screened its sender in, {"error": "spam"} when it's in Spam. Any other 403 has no error.
+@error("client")
+@httpError(403)
+structure MessageAttachmentForbiddenError {
+    error: String
+}
+
+/// A file HEY can't read or render: 422 {"error": "password_protected"}, "unreadable",
+/// "too_large", or, for a page, "unsupported".
+@error("client")
+@httpError(422)
+structure MessageAttachmentUnreadableError {
+    @required
+    error: String
 }
 
 structure ListMessageAttachmentsInput {
@@ -3354,7 +3371,7 @@ structure MessageAttachment {
 operation GetMessageAttachment {
     input: GetMessageAttachmentInput
     output: GetMessageAttachmentOutput
-    errors: [UnauthorizedError, ForbiddenError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+    errors: [UnauthorizedError, MessageAttachmentForbiddenError, NotFoundError, MessageAttachmentUnreadableError, InternalServerError, ServiceUnavailableError]
 }
 
 structure GetMessageAttachmentInput {
@@ -3408,7 +3425,7 @@ structure GetMessageAttachmentOutput {
 operation GetMessageAttachmentPage {
     input: GetMessageAttachmentPageInput
     output: GetMessageAttachmentPageOutput
-    errors: [UnauthorizedError, ForbiddenError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+    errors: [UnauthorizedError, MessageAttachmentForbiddenError, NotFoundError, MessageAttachmentUnreadableError, InternalServerError, ServiceUnavailableError]
 }
 
 structure GetMessageAttachmentPageInput {

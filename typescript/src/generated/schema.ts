@@ -5849,6 +5849,20 @@ export interface components {
             /** Format: int64 */
             byte_size: number | bigint;
         };
+        /**
+         * @description HEY won't serve a message's files: 403 {"error": "not_screened_in"} when the caller hasn't
+         *     screened its sender in, {"error": "spam"} when it's in Spam. Any other 403 has no error.
+         */
+        MessageAttachmentForbiddenErrorResponseContent: {
+            error?: string;
+        };
+        /**
+         * @description A file HEY can't read or render: 422 {"error": "password_protected"}, "unreadable",
+         *     "too_large", or, for a page, "unsupported".
+         */
+        MessageAttachmentUnreadableErrorResponseContent: {
+            error: string;
+        };
         /** @description MessageDraft — a prefilled compose payload (forward, reply). Unsent, so it has no id. */
         MessageDraft: {
             url?: string;
@@ -15404,13 +15418,13 @@ export interface operations {
                     "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
                 };
             };
-            /** @description ForbiddenError 403 response */
+            /** @description MessageAttachmentForbiddenError 403 response */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                    "application/json": components["schemas"]["MessageAttachmentForbiddenErrorResponseContent"];
                 };
             };
             /** @description NotFoundError 404 response */
@@ -15473,13 +15487,13 @@ export interface operations {
                     "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
                 };
             };
-            /** @description ForbiddenError 403 response */
+            /** @description MessageAttachmentForbiddenError 403 response */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                    "application/json": components["schemas"]["MessageAttachmentForbiddenErrorResponseContent"];
                 };
             };
             /** @description NotFoundError 404 response */
@@ -15491,13 +15505,13 @@ export interface operations {
                     "application/json": components["schemas"]["NotFoundErrorResponseContent"];
                 };
             };
-            /** @description UnprocessableEntityError 422 response */
+            /** @description MessageAttachmentUnreadableError 422 response */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                    "application/json": components["schemas"]["MessageAttachmentUnreadableErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */
@@ -15553,13 +15567,13 @@ export interface operations {
                     "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
                 };
             };
-            /** @description ForbiddenError 403 response */
+            /** @description MessageAttachmentForbiddenError 403 response */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                    "application/json": components["schemas"]["MessageAttachmentForbiddenErrorResponseContent"];
                 };
             };
             /** @description NotFoundError 404 response */
@@ -15571,13 +15585,13 @@ export interface operations {
                     "application/json": components["schemas"]["NotFoundErrorResponseContent"];
                 };
             };
-            /** @description UnprocessableEntityError 422 response */
+            /** @description MessageAttachmentUnreadableError 422 response */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UnprocessableEntityErrorResponseContent"];
+                    "application/json": components["schemas"]["MessageAttachmentUnreadableErrorResponseContent"];
                 };
             };
             /** @description InternalServerError 500 response */

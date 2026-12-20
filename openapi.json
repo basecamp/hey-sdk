@@ -13391,11 +13391,11 @@
             }
           },
           "403": {
-            "description": "ForbiddenError 403 response",
+            "description": "MessageAttachmentForbiddenError 403 response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                  "$ref": "#/components/schemas/MessageAttachmentForbiddenErrorResponseContent"
                 }
               }
             }
@@ -13505,11 +13505,11 @@
             }
           },
           "403": {
-            "description": "ForbiddenError 403 response",
+            "description": "MessageAttachmentForbiddenError 403 response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                  "$ref": "#/components/schemas/MessageAttachmentForbiddenErrorResponseContent"
                 }
               }
             }
@@ -13525,11 +13525,11 @@
             }
           },
           "422": {
-            "description": "UnprocessableEntityError 422 response",
+            "description": "MessageAttachmentUnreadableError 422 response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UnprocessableEntityErrorResponseContent"
+                  "$ref": "#/components/schemas/MessageAttachmentUnreadableErrorResponseContent"
                 }
               }
             }
@@ -13640,11 +13640,11 @@
             }
           },
           "403": {
-            "description": "ForbiddenError 403 response",
+            "description": "MessageAttachmentForbiddenError 403 response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                  "$ref": "#/components/schemas/MessageAttachmentForbiddenErrorResponseContent"
                 }
               }
             }
@@ -13660,11 +13660,11 @@
             }
           },
           "422": {
-            "description": "UnprocessableEntityError 422 response",
+            "description": "MessageAttachmentUnreadableError 422 response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UnprocessableEntityErrorResponseContent"
+                  "$ref": "#/components/schemas/MessageAttachmentUnreadableErrorResponseContent"
                 }
               }
             }
@@ -28797,6 +28797,27 @@
           "byte_size",
           "content_type",
           "filename"
+        ]
+      },
+      "MessageAttachmentForbiddenErrorResponseContent": {
+        "type": "object",
+        "description": "HEY won't serve a message's files: 403 {\"error\": \"not_screened_in\"} when the caller hasn't\nscreened its sender in, {\"error\": \"spam\"} when it's in Spam. Any other 403 has no error.",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "MessageAttachmentUnreadableErrorResponseContent": {
+        "type": "object",
+        "description": "A file HEY can't read or render: 422 {\"error\": \"password_protected\"}, \"unreadable\",\n\"too_large\", or, for a page, \"unsupported\".",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
         ]
       },
       "MessageDraft": {

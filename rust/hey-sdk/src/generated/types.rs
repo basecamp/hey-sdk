@@ -4420,6 +4420,27 @@ pub struct MessageAttachment {
     pub byte_size: i64,
 }
 
+/// HEY won't serve a message's files: 403 {"error": "not_screened_in"} when the caller hasn't
+/// screened its sender in, {"error": "spam"} when it's in Spam. Any other 403 has no error.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct MessageAttachmentForbiddenErrorResponseContent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// A file HEY can't read or render: 422 {"error": "password_protected"}, "unreadable",
+/// "too_large", or, for a page, "unsupported".
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct MessageAttachmentUnreadableErrorResponseContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub error: String,
+}
+
 /// MessageDraft — a prefilled compose payload (forward, reply). Unsent, so it has no id.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]

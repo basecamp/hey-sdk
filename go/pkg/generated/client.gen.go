@@ -2588,6 +2588,18 @@ type MessageAttachment struct {
 	Filename string `json:"filename"`
 }
 
+// MessageAttachmentForbiddenErrorResponseContent HEY won't serve a message's files: 403 {"error": "not_screened_in"} when the caller hasn't
+// screened its sender in, {"error": "spam"} when it's in Spam. Any other 403 has no error.
+type MessageAttachmentForbiddenErrorResponseContent struct {
+	Error string `json:"error,omitempty"`
+}
+
+// MessageAttachmentUnreadableErrorResponseContent A file HEY can't read or render: 422 {"error": "password_protected"}, "unreadable",
+// "too_large", or, for a page, "unsupported".
+type MessageAttachmentUnreadableErrorResponseContent struct {
+	Error string `json:"error"`
+}
+
 // MessageDraft MessageDraft — a prefilled compose payload (forward, reply). Unsent, so it has no id.
 type MessageDraft struct {
 	// Addressed Addressed recipients
@@ -32906,7 +32918,7 @@ type ListMessageAttachmentsResponse struct {
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedErrorResponseContent
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ForbiddenErrorResponseContent
+	JSON403 *MessageAttachmentForbiddenErrorResponseContent
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundErrorResponseContent
 	// JSON500 the response for an HTTP 500 `application/json` response
@@ -32926,7 +32938,7 @@ func (r ListMessageAttachmentsResponse) GetJSON401() *UnauthorizedErrorResponseC
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ListMessageAttachmentsResponse) GetJSON403() *ForbiddenErrorResponseContent {
+func (r ListMessageAttachmentsResponse) GetJSON403() *MessageAttachmentForbiddenErrorResponseContent {
 	return r.JSON403
 }
 
@@ -32982,11 +32994,11 @@ type GetMessageAttachmentResponse struct {
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedErrorResponseContent
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ForbiddenErrorResponseContent
+	JSON403 *MessageAttachmentForbiddenErrorResponseContent
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundErrorResponseContent
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *UnprocessableEntityErrorResponseContent
+	JSON422 *MessageAttachmentUnreadableErrorResponseContent
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerErrorResponseContent
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -33004,7 +33016,7 @@ func (r GetMessageAttachmentResponse) GetJSON401() *UnauthorizedErrorResponseCon
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GetMessageAttachmentResponse) GetJSON403() *ForbiddenErrorResponseContent {
+func (r GetMessageAttachmentResponse) GetJSON403() *MessageAttachmentForbiddenErrorResponseContent {
 	return r.JSON403
 }
 
@@ -33014,7 +33026,7 @@ func (r GetMessageAttachmentResponse) GetJSON404() *NotFoundErrorResponseContent
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r GetMessageAttachmentResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+func (r GetMessageAttachmentResponse) GetJSON422() *MessageAttachmentUnreadableErrorResponseContent {
 	return r.JSON422
 }
 
@@ -33065,11 +33077,11 @@ type GetMessageAttachmentPageResponse struct {
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *UnauthorizedErrorResponseContent
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ForbiddenErrorResponseContent
+	JSON403 *MessageAttachmentForbiddenErrorResponseContent
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFoundErrorResponseContent
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *UnprocessableEntityErrorResponseContent
+	JSON422 *MessageAttachmentUnreadableErrorResponseContent
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerErrorResponseContent
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -33087,7 +33099,7 @@ func (r GetMessageAttachmentPageResponse) GetJSON401() *UnauthorizedErrorRespons
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GetMessageAttachmentPageResponse) GetJSON403() *ForbiddenErrorResponseContent {
+func (r GetMessageAttachmentPageResponse) GetJSON403() *MessageAttachmentForbiddenErrorResponseContent {
 	return r.JSON403
 }
 
@@ -33097,7 +33109,7 @@ func (r GetMessageAttachmentPageResponse) GetJSON404() *NotFoundErrorResponseCon
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r GetMessageAttachmentPageResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+func (r GetMessageAttachmentPageResponse) GetJSON422() *MessageAttachmentUnreadableErrorResponseContent {
 	return r.JSON422
 }
 
@@ -54202,7 +54214,7 @@ func ParseListMessageAttachmentsResponse(rsp *http.Response) (*ListMessageAttach
 			response.JSON401 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-			var dest ForbiddenErrorResponseContent
+			var dest MessageAttachmentForbiddenErrorResponseContent
 			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 				return nil, err
 			}
@@ -54274,7 +54286,7 @@ func ParseGetMessageAttachmentResponse(rsp *http.Response) (*GetMessageAttachmen
 			response.JSON401 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-			var dest ForbiddenErrorResponseContent
+			var dest MessageAttachmentForbiddenErrorResponseContent
 			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 				return nil, err
 			}
@@ -54288,7 +54300,7 @@ func ParseGetMessageAttachmentResponse(rsp *http.Response) (*GetMessageAttachmen
 			response.JSON404 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-			var dest UnprocessableEntityErrorResponseContent
+			var dest MessageAttachmentUnreadableErrorResponseContent
 			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 				return nil, err
 			}
@@ -54353,7 +54365,7 @@ func ParseGetMessageAttachmentPageResponse(rsp *http.Response) (*GetMessageAttac
 			response.JSON401 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-			var dest ForbiddenErrorResponseContent
+			var dest MessageAttachmentForbiddenErrorResponseContent
 			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 				return nil, err
 			}
@@ -54367,7 +54379,7 @@ func ParseGetMessageAttachmentPageResponse(rsp *http.Response) (*GetMessageAttac
 			response.JSON404 = &dest
 
 		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-			var dest UnprocessableEntityErrorResponseContent
+			var dest MessageAttachmentUnreadableErrorResponseContent
 			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 				return nil, err
 			}
