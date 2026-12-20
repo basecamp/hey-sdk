@@ -510,7 +510,11 @@ func (s *EntriesService) NewReply(ctx context.Context, entryID int64) (result *g
 }
 
 // NewForward returns a prefilled forward of an entry: the "Fwd:" subject, the quoted body and
-// blank recipients. Fill in the recipients and send it with MessagesService.Create.
+// blank recipients. Fill in the recipients and send it with MessagesService.Send, with
+// ActingSenderID ReplySentAs(prefill).Id: a forward is a new thread, sent from the address the
+// original came to (Create sends from the default sender). Its content names each of the
+// original's files as a Trix attachment, which Send delivers with it; remove one's <figure> to
+// leave that file out.
 func (s *EntriesService) NewForward(ctx context.Context, entryID int64) (result *generated.MessageDraft, err error) {
 	op := OperationInfo{
 		Service: "Entries", Operation: "NewEntryForward",
