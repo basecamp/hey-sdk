@@ -1,0 +1,13 @@
+# gitleaks' default rules, with two known non-secrets allowed. Each entry names what it lets
+# through and why; anything else gitleaks finds fails the `secrets` job in security.yml.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known non-secrets"
+# The OAuth client ID compiled into the Go SDK: a public identifier HEY gives every
+# installation, not a credential (go/pkg/hey/config.go, DefaultConfig).
+regexTarget = "line"
+regexes = ['''^\s*OAuthClientID:\s*"[^"]*",$''']
+# Per-operation shape hashes; the generic-api-key rule takes "CreateToken": "<sha>" for a key.
+paths = ['''^spec/shape-fingerprint\.json$''']
