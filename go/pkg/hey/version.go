@@ -4,4 +4,4 @@ package hey
 const Version = "0.43.0"
 
 // APIVersion is the HEY API version this SDK targets.
-const APIVersion = "2026-12-14"
+const APIVersion = "2026-12-19"

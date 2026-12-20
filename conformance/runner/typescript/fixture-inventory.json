@@ -631,7 +631,7 @@
   ],
   "message-attachments.json": [
     {
-      "name": "Listing a message's attachments numbers them by position",
+      "name": "Listing a message's attachments keeps each one's number, gaps included",
       "operation": "ListMessageAttachments"
     },
     {

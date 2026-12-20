@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "HEY",
-    "version": "2026-12-14",
+    "version": "2026-12-19",
     "description": "HEY API",
     "contact": {
       "name": "Basecamp",
@@ -13345,7 +13345,7 @@
     },
     "/messages/{messageId}/attachments": {
       "get": {
-        "description": "The files attached to a message, in the order they appear in its content, each with its\nposition: the number GetMessageAttachment and GetMessageAttachmentPage take. Positions\ncount from 1 among the message's files. A received or sent message's content is settled,\nso a position always names the same file; on a draft it names whatever file is at that\nposition now. A message whose sender the caller hasn't screened in, or one in Spam, is\nforbidden ({\"error\": \"not_screened_in\"} or {\"error\": \"spam\"}).",
+        "description": "The files attached to a message, in the order they appear in its content, each with its\nnumber: the attachment GetMessageAttachment and GetMessageAttachmentPage take. Numbers\ncount from 1, and a file that appears twice takes two. They can have gaps: a file since\npurged, or one the message doesn't hold, keeps its number and is left out of the list, so\nread each item's attachment, never its index. A received or sent message's numbers don't\nchange; a draft's do as it's edited, each naming the file in that place now. A message whose sender the caller hasn't screened in, or one in Spam, is\nforbidden ({\"error\": \"not_screened_in\"} or {\"error\": \"spam\"}).",
         "operationId": "ListMessageAttachments",
         "parameters": [
           {
@@ -13448,7 +13448,7 @@
     },
     "/messages/{messageId}/attachments/{attachment}": {
       "get": {
-        "description": "A file attached to a message: what it is, how many pages it has, and, for plain text and\nCSV, its text. attachment is the file's position among the message's files, counting from\n1, as ListMessageAttachments numbers them; a position past the last file is not found. A\nmessage whose sender the caller hasn't screened in, or one in Spam, is forbidden\n({\"error\": \"not_screened_in\"} or {\"error\": \"spam\"}). Counting a PDF's pages can fail as\nGetMessageAttachmentPage's rendering does: 422 for a file HEY can't read, 503 with\nRetry-After while the renderer is busy.",
+        "description": "A file attached to a message: what it is, how many pages it has, and, for plain text and\nCSV, its text. attachment is the file's number, as ListMessageAttachments gives it; a\nnumber it doesn't list is not found. A message whose sender the caller hasn't screened in, or one in Spam, is forbidden\n({\"error\": \"not_screened_in\"} or {\"error\": \"spam\"}). Reading a PDF counts\nits pages, so a PDF HEY can't read answers 422 with {\"error\": ...}: \"password_protected\",\n\"unreadable\" or \"too_large\", and one read while the renderer is busy answers 503 with\nRetry-After, which is retried.",
         "operationId": "GetMessageAttachment",
         "parameters": [
           {
@@ -13463,10 +13463,10 @@
           {
             "name": "attachment",
             "in": "path",
-            "description": "The file's position among the message's files, counting from 1.",
+            "description": "The file's number in the message, as ListMessageAttachments gives it.",
             "schema": {
               "type": "integer",
-              "description": "The file's position among the message's files, counting from 1.",
+              "description": "The file's number in the message, as ListMessageAttachments gives it.",
               "format": "int32"
             },
             "required": true
@@ -13572,7 +13572,7 @@
     },
     "/messages/{messageId}/attachments/{attachment}/pages/{page}": {
       "get": {
-        "description": "One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its\nlong edge: a PDF's page, or an image (page 1 only). attachment is the file's position, as\nGetMessageAttachment takes it. page counts from 1 and must be no more than the\nattachment's page count; one past it is not found. A file HEY can't render answers 422\nwith {\"error\": ...}: \"password_protected\", \"unreadable\", \"unsupported\" (not a PDF or an\nimage) or \"too_large\". Rendering is limited per caller (429) and answers 503 with\nRetry-After while the renderer is busy; both are retried. Screening and Spam refuse it as\nGetMessageAttachment does.",
+        "description": "One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its\nlong edge: a PDF's page, or an image (page 1 only). attachment is the file's number, as\nGetMessageAttachment takes it. page counts from 1 and must be no more than the\nattachment's page count; one past it is not found. A file HEY can't render answers 422\nwith {\"error\": ...}: \"password_protected\", \"unreadable\", \"unsupported\" (not a PDF or an\nimage) or \"too_large\". Rendering is limited per caller (429) and answers 503 with\nRetry-After while the renderer is busy; both are retried. Screening and Spam refuse it as\nGetMessageAttachment does.",
         "operationId": "GetMessageAttachmentPage",
         "parameters": [
           {
@@ -13587,10 +13587,10 @@
           {
             "name": "attachment",
             "in": "path",
-            "description": "The file's position among the message's files, counting from 1.",
+            "description": "The file's number in the message, as ListMessageAttachments gives it.",
             "schema": {
               "type": "integer",
-              "description": "The file's position among the message's files, counting from 1.",
+              "description": "The file's number in the message, as ListMessageAttachments gives it.",
               "format": "int32"
             },
             "required": true
@@ -28777,7 +28777,7 @@
         "properties": {
           "attachment": {
             "type": "integer",
-            "description": "The file's position among the message's files, counting from 1.",
+            "description": "The file's number in the message, counting from 1. Not its index in the list, which\nleaves out files that can't be served.",
             "format": "int32"
           },
           "filename": {

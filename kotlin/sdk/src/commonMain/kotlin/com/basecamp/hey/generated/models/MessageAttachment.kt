@@ -11,7 +11,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MessageAttachment(
     /**
-     * The file's position among the message's files, counting from 1.
+     * The file's number in the message, counting from 1. Not its index in the list, which
+     * leaves out files that can't be served.
      */
     val attachment: Int,
     /**

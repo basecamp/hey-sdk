@@ -1,6 +1,6 @@
 [
   {
-    "name": "Listing a message's attachments numbers them by position",
+    "name": "Listing a message's attachments keeps each one's number, gaps included",
     "operation": "ListMessageAttachments",
     "method": "GET",
     "path": "/messages/{messageId}/attachments",
@@ -10,7 +10,7 @@
         "status": 200,
         "body": [
           { "attachment": 1, "filename": "invoice.pdf", "content_type": "application/pdf", "byte_size": 52000 },
-          { "attachment": 2, "filename": "notes.txt", "content_type": "text/plain", "byte_size": 300 }
+          { "attachment": 3, "filename": "notes.txt", "content_type": "text/plain", "byte_size": 300 }
         ]
       }
     ],
@@ -18,7 +18,7 @@
       { "type": "requestMethod", "expected": "GET" },
       { "type": "requestPath", "expected": "/messages/42/attachments" },
       { "type": "noError" },
-      { "type": "responseBody", "path": "1.attachment", "expected": 2 },
+      { "type": "responseBody", "path": "1.attachment", "expected": 3 },
       { "type": "responseBody", "path": "1.filename", "expected": "notes.txt" }
     ],
     "tags": ["messages", "attachments"]

@@ -2,7 +2,8 @@
 
 /// One file attached to a message, as ListMessageAttachments lists it.
 public struct MessageAttachment: Codable, Sendable, Equatable {
-    /// The file's position among the message's files, counting from 1.
+    /// The file's number in the message, counting from 1. Not its index in the list, which
+    /// leaves out files that can't be served.
     public var attachment: Int32
     /// The file's name, as its sender gave it.
     public var filename: String

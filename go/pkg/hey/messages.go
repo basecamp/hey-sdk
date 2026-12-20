@@ -85,10 +85,10 @@ func (s *MessagesService) DownloadOriginal(ctx context.Context, messageID int64,
 }
 
 // ListAttachments lists the files attached to a message, in the order they appear in its
-// content, each with its position: the number GetAttachment and GetAttachmentPage take.
-// Positions count from 1. A received or sent message's content is settled, so a position
-// always names the same file; on a draft it names whatever file is at that position now. A
-// message from a sender the caller hasn't screened in, or one in Spam, is forbidden.
+// content, each with its number: the attachment GetAttachment and GetAttachmentPage take.
+// Numbers count from 1 and can have gaps, since a file that can't be served keeps its number
+// and is left out, so read each item's Attachment, never its index. A received or sent
+// message's numbers don't change; a draft's do as it's edited. A message from a sender the caller hasn't screened in, or one in Spam, is forbidden.
 func (s *MessagesService) ListAttachments(ctx context.Context, messageID int64) (result []generated.MessageAttachment, err error) {
 	op := OperationInfo{
 		Service: "Messages", Operation: "ListMessageAttachments",
@@ -113,9 +113,9 @@ func (s *MessagesService) ListAttachments(ctx context.Context, messageID int64) 
 
 // GetAttachment describes a file attached to a message: its name, media type, size, page
 // count (nil for a file that is neither a PDF nor an image) and, for text/plain and text/csv,
-// its first 256 KB of text. attachment is the file's position among the message's files,
-// counting from 1, as ListAttachments numbers them; one past the last file is a not-found
-// error. A message from a sender the caller hasn't screened in, or one in Spam, is forbidden.
+// its first 256 KB of text. attachment is the file's number, as ListAttachments gives
+// it; one it doesn't list is a not-found error. A PDF HEY can't read is a validation error
+// (password_protected, unreadable or too_large). A message from a sender the caller hasn't screened in, or one in Spam, is forbidden.
 func (s *MessagesService) GetAttachment(ctx context.Context, messageID int64, attachment int32) (result *generated.GetMessageAttachmentResponseContent, err error) {
 	op := OperationInfo{
 		Service: "Messages", Operation: "GetMessageAttachment",
@@ -143,7 +143,7 @@ func (s *MessagesService) GetAttachment(ctx context.Context, messageID int64, at
 
 // GetAttachmentPage renders one page of a message's attachment as a JPEG no larger than
 // 1568 pixels on its long edge, base64-encoded in the result's Image. attachment is the
-// file's position, as GetAttachment takes it; page counts from 1 and must be no more than
+// file's number, as GetAttachment takes it; page counts from 1 and must be no more than
 // the page count GetAttachment reports, and an image has one page. A file HEY can't render
 // is a validation error whose reason is the one HEY gives (password_protected, unreadable,
 // unsupported or too_large).

@@ -139,7 +139,7 @@ enum TimeFormat {
 @httpBearerAuth
 @heyAccountScope(query: "filtered_account_id")
 service HEY {
-    version: "2026-12-14"
+    version: "2026-12-19"
     operations: [
         // Identity (4 MVP)
         GetIdentity
@@ -3289,10 +3289,11 @@ structure DownloadMessageOriginalOutput {
 blob MessageOriginal
 
 /// The files attached to a message, in the order they appear in its content, each with its
-/// position: the number GetMessageAttachment and GetMessageAttachmentPage take. Positions
-/// count from 1 among the message's files. A received or sent message's content is settled,
-/// so a position always names the same file; on a draft it names whatever file is at that
-/// position now. A message whose sender the caller hasn't screened in, or one in Spam, is
+/// number: the attachment GetMessageAttachment and GetMessageAttachmentPage take. Numbers
+/// count from 1, and a file that appears twice takes two. They can have gaps: a file since
+/// purged, or one the message doesn't hold, keeps its number and is left out of the list, so
+/// read each item's attachment, never its index. A received or sent message's numbers don't
+/// change; a draft's do as it's edited, each naming the file in that place now. A message whose sender the caller hasn't screened in, or one in Spam, is
 /// forbidden ({"error": "not_screened_in"} or {"error": "spam"}).
 @readonly
 @http(method: "GET", uri: "/messages/{messageId}/attachments")
@@ -3322,7 +3323,8 @@ list MessageAttachmentList {
 
 /// One file attached to a message, as ListMessageAttachments lists it.
 structure MessageAttachment {
-    /// The file's position among the message's files, counting from 1.
+    /// The file's number in the message, counting from 1. Not its index in the list, which
+    /// leaves out files that can't be served.
     @required
     attachment: Integer
 
@@ -3338,12 +3340,12 @@ structure MessageAttachment {
 }
 
 /// A file attached to a message: what it is, how many pages it has, and, for plain text and
-/// CSV, its text. attachment is the file's position among the message's files, counting from
-/// 1, as ListMessageAttachments numbers them; a position past the last file is not found. A
-/// message whose sender the caller hasn't screened in, or one in Spam, is forbidden
-/// ({"error": "not_screened_in"} or {"error": "spam"}). Counting a PDF's pages can fail as
-/// GetMessageAttachmentPage's rendering does: 422 for a file HEY can't read, 503 with
-/// Retry-After while the renderer is busy.
+/// CSV, its text. attachment is the file's number, as ListMessageAttachments gives it; a
+/// number it doesn't list is not found. A message whose sender the caller hasn't screened in, or one in Spam, is forbidden
+/// ({"error": "not_screened_in"} or {"error": "spam"}). Reading a PDF counts
+/// its pages, so a PDF HEY can't read answers 422 with {"error": ...}: "password_protected",
+/// "unreadable" or "too_large", and one read while the renderer is busy answers 503 with
+/// Retry-After, which is retried.
 @readonly
 @http(method: "GET", uri: "/messages/{messageId}/attachments/{attachment}")
 @tags(["Messages"])
@@ -3360,7 +3362,7 @@ structure GetMessageAttachmentInput {
     @required
     messageId: Long
 
-    /// The file's position among the message's files, counting from 1.
+    /// The file's number in the message, as ListMessageAttachments gives it.
     @httpLabel
     @required
     attachment: Integer
@@ -3391,7 +3393,7 @@ structure GetMessageAttachmentOutput {
 }
 
 /// One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
-/// long edge: a PDF's page, or an image (page 1 only). attachment is the file's position, as
+/// long edge: a PDF's page, or an image (page 1 only). attachment is the file's number, as
 /// GetMessageAttachment takes it. page counts from 1 and must be no more than the
 /// attachment's page count; one past it is not found. A file HEY can't render answers 422
 /// with {"error": ...}: "password_protected", "unreadable", "unsupported" (not a PDF or an
@@ -3414,7 +3416,7 @@ structure GetMessageAttachmentPageInput {
     @required
     messageId: Long
 
-    /// The file's position among the message's files, counting from 1.
+    /// The file's number in the message, as ListMessageAttachments gives it.
     @httpLabel
     @required
     attachment: Integer

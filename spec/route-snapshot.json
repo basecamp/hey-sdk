@@ -4049,6 +4049,18 @@
   },
   {
     "method": "GET",
+    "path": "/messages/{message_id}/attachments"
+  },
+  {
+    "method": "GET",
+    "path": "/messages/{message_id}/attachments/{attachment_id}/pages/{id}"
+  },
+  {
+    "method": "GET",
+    "path": "/messages/{message_id}/attachments/{id}"
+  },
+  {
+    "method": "GET",
     "path": "/messages/{message_id}/original"
   },
   {
