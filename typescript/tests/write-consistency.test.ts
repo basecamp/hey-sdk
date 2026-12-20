@@ -337,6 +337,14 @@ describe("keys", () => {
     await create(new HeyClient({ token: "t", fetch: ok.fetch }), { idempotencyKey: "x".repeat(257) });
     expect(ok.requests[0]!.headers.get("Idempotency-Key")).toBe("x".repeat(257));
   });
+
+  it("a caller's key is checked only where it would be sent: a read ignores it", async () => {
+    const m = mock([json([])]);
+    const client = new HeyClient({ token: "t", fetch: m.fetch });
+    await client.listBoxes({} as never, { idempotencyKey: "" });
+    expect(m.requests).toHaveLength(1);
+    expect(m.requests[0]!.headers.get("Idempotency-Key")).toBeNull();
+  });
 });
 
 describe("keyed retry and the probe", () => {

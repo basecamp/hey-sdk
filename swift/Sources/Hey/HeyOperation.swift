@@ -180,11 +180,12 @@ public struct HeyOperation: Sendable, CustomStringConvertible {
     var sentOptions: RequestOptions { RequestOptions(noCache: skipsCache, noRetry: skipsRetry, freshness: freshness) }
 
     /// Whether the operation is a create that carries an `Idempotency-Key`: the POST of a modelled
-    /// route the model says is not idempotent and not unsigned. Not a form send, which HEY's
-    /// browser forms answer, nor a path the caller wrote.
+    /// route the model says is not idempotent and not unsigned, a convenience's JSON send that
+    /// takes its redirect for the answer included. Not a raw form send (``HeyClient/form(_:_:)``)
+    /// or any other path the caller wrote, which has no route.
     var isKeyedCreate: Bool {
         guard let route, method == .post, route.method == .post else { return false }
-        return !route.idempotent && !route.unsigned && !capturesRedirects && !isProbe
+        return !route.idempotent && !route.unsigned && !isProbe
     }
 
     /// One request inside another operation rather than an operation of its own: the operation

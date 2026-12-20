@@ -1822,6 +1822,12 @@ impl Client {
                     request = redirected(outgoing, &url, &next)?;
                     url = next;
                     hops += 1;
+                    // A hop that stays on the API origin carries the jar's tokens as they
+                    // are now, not as the request before it did: the answer it left may
+                    // have brought one, and a read carries every live token.
+                    if to_hey && self.attaches_tokens(operation, &url) {
+                        self.shared.fresh_after.reattach_to(request.headers_mut());
+                    }
                 }
             }
         }

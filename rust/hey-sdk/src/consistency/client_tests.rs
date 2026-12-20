@@ -464,6 +464,29 @@ async fn an_off_origin_answer_is_not_captured_and_gets_no_token() {
 }
 
 #[tokio::test]
+async fn a_hop_on_the_origin_carries_the_token_the_redirect_brought() {
+    let script = Script::new(vec![
+        (
+            302,
+            vec![("Location", "/boxes/elsewhere"), ("Fresh-After", "v1.b")],
+            "",
+        ),
+        (200, vec![], "[]"),
+    ]);
+    let clock = ManualClock::new();
+    let client = client(script.clone(), &clock);
+    client.fresh_after().absorb("v1.a").unwrap();
+    read(&client).await.unwrap();
+    let sent = script.sent();
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[0].header("fresh-after").as_deref(), Some("v1.a"));
+    assert_eq!(sent[1].path(), "/boxes/elsewhere");
+    // The hop carries what the jar holds now, the redirect's own token included.
+    assert_eq!(sent[1].header("fresh-after").as_deref(), Some("v1.a, v1.b"));
+    assert_eq!(sent[1].header("cache-control").as_deref(), Some("no-cache"));
+}
+
+#[tokio::test]
 async fn a_stale_answer_is_not_stored_and_the_old_entry_stays() {
     let script = Script::new(vec![
         (

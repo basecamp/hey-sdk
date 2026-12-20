@@ -361,9 +361,10 @@ public final class HeyClient: Sendable {
         let url = urlFor(operation)
         // A create's key is chosen once per call, immediately before its first attempt and
         // outside the retry and refresh loops, so every attempt carries the same one.
-        if let callerKey = operation.callerKey { try IdempotencyKey.validate(callerKey) }
+        // A caller's key is checked only where it would be sent: every other call ignores it.
         var key: CallKey?
         if operation.isKeyedCreate {
+            if let callerKey = operation.callerKey { try IdempotencyKey.validate(callerKey) }
             key = operation.callerKey.map { CallKey(value: $0, minted: false) } ?? CallKey(value: IdempotencyKey.mint(), minted: true)
         }
         var answered = try await attempt(operation, url, key: key)
@@ -833,14 +834,28 @@ public final class HeyClient: Sendable {
         }
         // The read-your-writes tokens ride on a read to HEY's origin, after the signing so they
         // never partition the cache: the cache still revalidates and stores a tokened read.
-        if operation.method == .get, operation.freshness != .omit, !operation.carriesItsSignature,
-           isSameOrigin(url, shared.baseURL), let tokens = shared.freshAfter.requestHeader()
-        {
-            request.headers.set(freshAfterHeader, tokens)
-            request.headers.set("Cache-Control", "no-cache")
-        }
+        if carriesTokens(operation, url) { attachTokens(&request, hop: false) }
         if let key { request.headers.set(IdempotencyKey.header, key) }
         return Prepared(request: request, cached: cached, credentials: credentials, signedUnder: signedUnder)
+    }
+
+    /// Whether a request to `url` carries the jar's tokens: a read of HEY's own origin, unless it
+    /// omits them or carries its own signature.
+    private func carriesTokens(_ operation: HeyOperation, _ url: URL) -> Bool {
+        operation.method == .get && operation.freshness != .omit && !operation.carriesItsSignature
+            && isSameOrigin(url, shared.baseURL)
+    }
+
+    /// Sets the jar's live tokens on the request, with the `no-cache` that rides with them, as the
+    /// jar holds them now. With none live, a hop takes off those it copied from the request before it.
+    private func attachTokens(_ request: inout HTTPRequest, hop: Bool) {
+        if let tokens = shared.freshAfter.requestHeader() {
+            request.headers.set(freshAfterHeader, tokens)
+            request.headers.set("Cache-Control", "no-cache")
+        } else if hop, request.headers[freshAfterHeader] != nil {
+            request.headers.remove(freshAfterHeader)
+            request.headers.remove("Cache-Control")
+        }
     }
 
     private func lookUp(_ cache: any ResponseCache, _ key: String) -> (key: String, entry: CachedResponse) {
@@ -959,6 +974,9 @@ public final class HeyClient: Sendable {
                         throw Unsigned(failure: error)
                     }
                 }
+                // A hop that stays on HEY's origin carries the jar's tokens as they are now, not as
+                // the request before it did: the answer it left may have brought one.
+                if !leftOrigin, carriesTokens(operation, next) { attachTokens(&request, hop: true) }
                 url = next
                 hops += 1
                 continue

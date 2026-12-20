@@ -1297,16 +1297,28 @@ class HeyClient internal constructor(
         idempotencyKey?.let { request.header(IdempotencyKeys.HEADER, it) }
         // A read of HEY's API carries the jar's live tokens, oldest first, and asks every cache
         // between it and HEY to revalidate; the response cache still sends its validator.
-        val carried = if (operation.method == Method.GET && !operation.probe && operation.freshness != FreshnessMode.Omit && fromApiOrigin(operation, url)) {
-            shared.freshAfter.sendable()
-        } else {
-            emptyList()
-        }
-        if (carried.isNotEmpty()) {
-            request.header(FreshAfterJar.FRESH_AFTER, carried.joinToString(FreshAfterJar.SEPARATOR))
-            request.header(HttpHeaders.CacheControl, "no-cache")
-        }
+        if (carriesTokens(operation, url)) attachTokens(request, hop = false)
         return Prepared(request, cached, credentials, signedUnder)
+    }
+
+    /** Whether a request to [url] carries the jar's tokens: a read of HEY's API, unless it is the probe or omits them. */
+    private fun carriesTokens(operation: Operation, url: Url): Boolean =
+        operation.method == Method.GET && !operation.probe && operation.freshness != FreshnessMode.Omit && fromApiOrigin(operation, url)
+
+    /**
+     * Sets the jar's live tokens on [request], with the `no-cache` that rides with them, as the
+     * jar holds them now. With none live, a [hop] takes off those it copied from the request
+     * before it.
+     */
+    private fun attachTokens(request: HttpRequestBuilder, hop: Boolean) {
+        val carried = shared.freshAfter.sendable()
+        if (carried.isNotEmpty()) {
+            request.headers[FreshAfterJar.FRESH_AFTER] = carried.joinToString(FreshAfterJar.SEPARATOR)
+            request.headers[HttpHeaders.CacheControl] = "no-cache"
+        } else if (hop && request.headers.contains(FreshAfterJar.FRESH_AFTER)) {
+            request.headers.remove(FreshAfterJar.FRESH_AFTER)
+            request.headers.remove(HttpHeaders.CacheControl)
+        }
     }
 
     private fun lookUp(cache: ResponseCache, key: String): Pair<String, CachedResponse> {
@@ -1405,6 +1417,9 @@ class HeyClient internal constructor(
                     if (!sameOrigin) authenticated = false
                     if (!isSameOrigin(start, next)) left = true
                     request = redirected(request, outcome.status, next, credentials.names, left, download = operation.download != null)
+                    // A hop that stays on HEY's API carries the jar's tokens as they are now, not
+                    // as the request before it did: the answer it left may have brought one.
+                    if (!left && carriesTokens(operation, next)) attachTokens(request, hop = true)
                     // The signature was for the URL and method the hop left behind; on the
                     // origin it is made again for the ones it goes to, and off it never is. The
                     // count moves with it: a 401 on the hop is about the credentials it carried.

@@ -501,8 +501,12 @@ class HttpTransport implements Transport {
       url.searchParams.set("filtered_account_id", String(this.accountId));
     if (meta.bodyRequired && input.body === undefined)
       throw new HeyError("usage", `Missing body for ${operation}`);
+    // A caller's key is checked only where it would be sent: every other call ignores it.
     if (
       options.idempotencyKey !== undefined &&
+      meta.method === "POST" &&
+      !meta.safe &&
+      !meta.unsigned &&
       !isCarriableIdempotencyKey(options.idempotencyKey)
     )
       throw new HeyError(

@@ -210,8 +210,16 @@ func keyedTransportError(req *http.Request, err error, apiOrigin string) error {
 	if key == "" || err == nil || req.Context().Err() != nil {
 		return err
 	}
+	// An SDK error a transport below returned keeps its code and wrapping, but names the key,
+	// and as a network error is not retryable either.
 	var sdkErr *Error
 	if errors.As(err, &sdkErr) {
+		if sdkErr.IdempotencyKey == "" {
+			sdkErr.IdempotencyKey = key
+		}
+		if sdkErr.Code == CodeNetwork {
+			sdkErr.Retryable = false
+		}
 		return err
 	}
 	mapped := networkError(err, apiOrigin)

@@ -166,6 +166,22 @@ class WriteConsistencyTest {
     }
 
     @Test
+    fun aHopOnHeysOriginCarriesTheTokenItsRedirectBrought() = runTest {
+        val hey = mockHey(
+            status(302, headers = mapOf("Location" to "/boxes/elsewhere.json", "Fresh-After" to "v1.b")),
+            ok("[]"),
+        )
+        val client = hey.client()
+        client.freshAfter.absorb("v1.a")
+        client.boxes.list()
+        assertEquals(2, hey.requests.size)
+        assertEquals("v1.a", hey.requests[0].header("Fresh-After"))
+        assertEquals("/boxes/elsewhere.json", hey.requests[1].path)
+        assertEquals("v1.a, v1.b", hey.requests[1].header("Fresh-After"), "the hop carries what the jar holds now")
+        assertEquals("no-cache", hey.requests[1].header("Cache-Control"))
+    }
+
+    @Test
     fun anErrorAnswerIsCapturedToo() = runTest {
         val hey = mockHey(status(422, """{"error":"nope"}""", mapOf("Fresh-After" to "v1.tok-e")), ok("[]"))
         val client = hey.client()

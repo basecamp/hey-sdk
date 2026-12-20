@@ -241,6 +241,25 @@ impl FreshAfterJar {
                 .or_insert(HeaderValue::from_static("no-cache"));
         }
     }
+
+    /// The same for a hop of a read on the API origin: the jar as it is now, since the
+    /// answer the hop left may have brought a token of its own. With nothing live, a
+    /// `Fresh-After` the hop copied from the request before it goes, and so does the
+    /// `no-cache` that rode with it.
+    pub(crate) fn reattach_to(&self, headers: &mut HeaderMap) {
+        let carried = headers.remove(FRESH_AFTER).is_some();
+        if let Some(header) = self.attach() {
+            headers.insert(FRESH_AFTER, header);
+            headers
+                .entry(crate::http::header::CACHE_CONTROL)
+                .or_insert(HeaderValue::from_static("no-cache"));
+        } else if carried
+            && headers.get(crate::http::header::CACHE_CONTROL)
+                == Some(&HeaderValue::from_static("no-cache"))
+        {
+            headers.remove(crate::http::header::CACHE_CONTROL);
+        }
+    }
 }
 
 impl JarState {

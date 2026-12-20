@@ -189,6 +189,18 @@ final class WriteConsistencyTests: XCTestCase {
         XCTAssertEqual(client.freshAfter.tokens(), ["v1.a"], "another origin's answer neither adds nor drops a token")
     }
 
+    func testAHopOnTheOriginCarriesTheTokenItsRedirectBrought() async throws {
+        let hey = mockHey(status(302, nil, [("Location", "/elsewhere"), token("v1.b")]), ok("{}"))
+        let client = try hey.client()
+        try client.freshAfter.absorb("v1.a")
+        try await client.execute(client.request(.get, "/somewhere"))
+        XCTAssertEqual(hey.requests.count, 2)
+        XCTAssertEqual(hey.requests[0].header("Fresh-After"), "v1.a")
+        XCTAssertEqual(hey.requests[1].url.path, "/elsewhere")
+        XCTAssertEqual(hey.requests[1].header("Fresh-After"), "v1.a, v1.b", "the hop carries what the jar holds now")
+        XCTAssertEqual(hey.requests[1].header("Cache-Control"), "no-cache")
+    }
+
     func testARequireReadAnsweredOffOriginIsNotConfirmed() async throws {
         let hey = mockHey(
             status(302, nil, [("Location", "https://storage.example.com/blob")]),
@@ -288,6 +300,20 @@ final class WriteConsistencyTests: XCTestCase {
         XCTAssertNotNil(hey.requests[0].header("Idempotency-Key"))
         XCTAssertNil(hey.requests[1].header("Idempotency-Key"))
         XCTAssertNil(hey.requests[2].header("Idempotency-Key"), "a form send carries no key")
+    }
+
+    func testAConvenienceThatTakesItsRedirectStillKeysItsCreate() async throws {
+        let hey = mockHey(ok(""))
+        try await hey.client().messages.send(
+            MessageContent(subject: "Subject", content: "Body", to: ["someone@example.com"], actingSenderId: 314))
+        XCTAssertNotNil(hey.requests[0].header("Idempotency-Key"), "a JSON create carries a key though it takes its redirect")
+    }
+
+    func testACallerKeyIsCheckedOnlyWhereItWouldBeSent() async throws {
+        let hey = mockHey(ok("[]"))
+        _ = try await hey.client().boxes.list(requestOptions: RequestOptions(idempotencyKey: ""))
+        XCTAssertEqual(hey.requests.count, 1)
+        XCTAssertNil(hey.requests[0].header("Idempotency-Key"))
     }
 
     func testACallerKeyIsRefusedBeforeAnythingIsSent() async throws {

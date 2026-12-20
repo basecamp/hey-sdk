@@ -922,3 +922,22 @@ func TestEmptyAnswerRequiresFresh(t *testing.T) {
 		})
 	}
 }
+
+// A transport below the client that fails a keyed create with an SDK error of its own keeps
+// that error's code and wrapping, but the error names the key and, as a network error, is not
+// retryable.
+func TestKeyedCreateTransportSDKErrorCarriesKey(t *testing.T) {
+	failing := cycleRoundTripper(func(*http.Request) (*http.Response, error) {
+		return nil, fmt.Errorf("wrapped: %w", &Error{Code: CodeNetwork, Message: "lost", Retryable: true})
+	})
+	client := NewClient(&Config{BaseURL: "https://api.example.com"}, &StaticTokenProvider{Token: "t"},
+		WithTransport(failing), WithMaxRetries(0))
+	_, err := client.Habits().Create(context.Background(), habit)
+	var sdkErr *Error
+	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeNetwork {
+		t.Fatalf("err = %#v, want the network *Error", err)
+	}
+	if sdkErr.IdempotencyKey == "" || sdkErr.Retryable {
+		t.Fatalf("key = %q retryable = %v, want the key and not retryable", sdkErr.IdempotencyKey, sdkErr.Retryable)
+	}
+}
