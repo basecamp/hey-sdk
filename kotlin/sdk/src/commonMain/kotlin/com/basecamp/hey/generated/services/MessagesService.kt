@@ -7,6 +7,8 @@ import com.basecamp.hey.RequestOptions
 import com.basecamp.hey.generated.Routes
 import com.basecamp.hey.generated.models.CreateMessageRequestContent
 import com.basecamp.hey.generated.models.CreateMessageResponseContent
+import com.basecamp.hey.generated.models.GetMessageAttachmentPageResponseContent
+import com.basecamp.hey.generated.models.GetMessageAttachmentResponseContent
 import com.basecamp.hey.generated.models.GetMessageEditResponseContent
 import com.basecamp.hey.generated.models.GetMessageResponseContent
 import com.basecamp.hey.generated.models.UpdateMessageResponseContent
@@ -112,6 +114,46 @@ open class MessagesService(client: HeyClient) : BaseService(client) {
     suspend fun get(messageId: Long, requestOptions: RequestOptions = RequestOptions.Default): GetMessageResponseContent {
         val operation = client.operation(Routes.GET_MESSAGE, listOf(messageId))
         operation.resourceId(messageId)
+        operation.requestOptions(requestOptions)
+        return client.send(operation)
+    }
+
+    /**
+     * A file attached to a message: what it is, how many pages it has, and, for plain text and
+     * CSV, its text. attachmentId is the blob's signed id, the path segment after
+     * /rails/active_storage/blobs/redirect/ in the url of the file's figure in GetMessage's
+     * content. It is opaque: pass it as it is, and treat it as you would that url. A file that is
+     * not on this message is not found. A message whose sender the caller hasn't screened in, or
+     * one in Spam, is forbidden ({"error": "not_screened_in"} or {"error": "spam"}). Counting a
+     * PDF's pages can fail as GetMessageAttachmentPage's rendering does: 422 for a file HEY
+     * can't read, 503 with Retry-After while the renderer is busy.
+     * @param messageId The message ID
+     * @param attachmentId The attachment ID
+     * @param requestOptions How this one call is sent: [RequestOptions]
+     */
+    suspend fun getAttachment(messageId: Long, attachmentId: String, requestOptions: RequestOptions = RequestOptions.Default): GetMessageAttachmentResponseContent {
+        val operation = client.operation(Routes.GET_MESSAGE_ATTACHMENT, listOf(messageId, attachmentId))
+        operation.resourceId(messageId)
+        operation.requestOptions(requestOptions)
+        return client.send(operation)
+    }
+
+    /**
+     * One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
+     * long edge: a PDF's page, or an image (page 1 only). page counts from 1 and must be no more
+     * than the attachment's page count; one past it is not found. A file HEY can't render
+     * answers 422 with {"error": ...}: "password_protected", "unreadable", "unsupported" (not
+     * a PDF or an image) or "too_large". Rendering is limited per caller (429) and answers 503
+     * with Retry-After while the renderer is busy; both are retried. Screening and Spam refuse
+     * it as GetMessageAttachment does.
+     * @param messageId The message ID
+     * @param attachmentId The attachment ID
+     * @param page The page
+     * @param requestOptions How this one call is sent: [RequestOptions]
+     */
+    suspend fun getAttachmentPage(messageId: Long, attachmentId: String, page: Int, requestOptions: RequestOptions = RequestOptions.Default): GetMessageAttachmentPageResponseContent {
+        val operation = client.operation(Routes.GET_MESSAGE_ATTACHMENT_PAGE, listOf(messageId, attachmentId, page))
+        operation.resourceId(page.toLong())
         operation.requestOptions(requestOptions)
         return client.send(operation)
     }

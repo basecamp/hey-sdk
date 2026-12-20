@@ -2410,6 +2410,51 @@ public enum Routes {
         retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
     )
 
+    /// `GET /messages/{messageId}/attachments/{attachmentId}`
+    public static let getMessageAttachment = Route(
+        id: "GetMessageAttachment",
+        service: "Messages",
+        method: .get,
+        path: "/messages/{messageId}/attachments/{attachmentId}",
+        pattern: "/messages/{messageId}/attachments/{attachmentId}",
+        resource: "Messages",
+        resourceType: "message",
+        params: [
+            RouteParam(name: "messageId", role: .parent, kind: .int64),
+            RouteParam(name: "attachmentId", role: .recording, kind: .string),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
+    /// `GET /messages/{messageId}/attachments/{attachmentId}/pages/{page}`
+    public static let getMessageAttachmentPage = Route(
+        id: "GetMessageAttachmentPage",
+        service: "Messages",
+        method: .get,
+        path: "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
+        pattern: "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
+        resource: "Messages",
+        resourceType: "attachment_page",
+        params: [
+            RouteParam(name: "messageId", role: .parent, kind: .int64),
+            RouteParam(name: "attachmentId", role: .parent, kind: .string),
+            RouteParam(name: "page", role: .recording, kind: .int32),
+        ],
+        idempotent: true,
+        readonly: true,
+        html: false,
+        emptyOn: [],
+        pagination: .unpaged,
+        pageParameter: nil,
+        retry: RetryPolicy(max: 3, baseDelayMs: 1000, retryOn: [429, 503])
+    )
+
     /// `GET /messages/{messageId}/edit.json`
     public static let getMessageEdit = Route(
         id: "GetMessageEdit",
@@ -5121,6 +5166,8 @@ public enum Routes {
         getJournalEntry,
         getLaterbox,
         getMessage,
+        getMessageAttachment,
+        getMessageAttachmentPage,
         getMessageEdit,
         getMyClearances,
         getNavigation,

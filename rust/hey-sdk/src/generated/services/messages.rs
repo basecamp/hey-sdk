@@ -109,6 +109,48 @@ impl<'a> Messages<'a> {
         self.client.send(operation).await
     }
 
+    /// A file attached to a message: what it is, how many pages it has, and, for plain text and
+    /// CSV, its text. attachmentId is the blob's signed id, the path segment after
+    /// /rails/active_storage/blobs/redirect/ in the url of the file's figure in GetMessage's
+    /// content. It is opaque: pass it as it is, and treat it as you would that url. A file that is
+    /// not on this message is not found. A message whose sender the caller hasn't screened in, or
+    /// one in Spam, is forbidden ({"error": "not_screened_in"} or {"error": "spam"}). Counting a
+    /// PDF's pages can fail as GetMessageAttachmentPage's rendering does: 422 for a file HEY
+    /// can't read, 503 with Retry-After while the renderer is busy.
+    pub async fn get_attachment(
+        &self,
+        message_id: i64,
+        attachment_id: &str,
+    ) -> Result<GetMessageAttachmentResponseContent, Error> {
+        let mut operation = self.client.operation(
+            &routes::GET_MESSAGE_ATTACHMENT,
+            &[&message_id, &attachment_id],
+        );
+        operation.resource_id(message_id);
+        self.client.send(operation).await
+    }
+
+    /// One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
+    /// long edge: a PDF's page, or an image (page 1 only). page counts from 1 and must be no more
+    /// than the attachment's page count; one past it is not found. A file HEY can't render
+    /// answers 422 with {"error": ...}: "password_protected", "unreadable", "unsupported" (not
+    /// a PDF or an image) or "too_large". Rendering is limited per caller (429) and answers 503
+    /// with Retry-After while the renderer is busy; both are retried. Screening and Spam refuse
+    /// it as GetMessageAttachment does.
+    pub async fn get_attachment_page(
+        &self,
+        message_id: i64,
+        attachment_id: &str,
+        page: i32,
+    ) -> Result<GetMessageAttachmentPageResponseContent, Error> {
+        let mut operation = self.client.operation(
+            &routes::GET_MESSAGE_ATTACHMENT_PAGE,
+            &[&message_id, &attachment_id, &page],
+        );
+        operation.resource_id(i64::from(page));
+        self.client.send(operation).await
+    }
+
     /// A draft's editable state: content, recipients and scheduled delivery as the
     /// composer would load them (GET /messages/{id}/edit).
     pub async fn get_edit(&self, message_id: i64) -> Result<GetMessageEditResponseContent, Error> {

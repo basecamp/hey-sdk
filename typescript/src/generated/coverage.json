@@ -117,6 +117,8 @@
     "GetJournalEntry",
     "GetLaterbox",
     "GetMessage",
+    "GetMessageAttachment",
+    "GetMessageAttachmentPage",
     "GetMessageEdit",
     "GetMyClearances",
     "GetNavigation",

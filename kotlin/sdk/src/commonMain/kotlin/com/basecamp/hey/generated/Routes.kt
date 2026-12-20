@@ -2422,6 +2422,51 @@ object Routes {
         retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
     )
 
+    /** `GET /messages/{messageId}/attachments/{attachmentId}` */
+    val GET_MESSAGE_ATTACHMENT: Route = Route(
+        id = "GetMessageAttachment",
+        service = "Messages",
+        method = Method.GET,
+        path = "/messages/{messageId}/attachments/{attachmentId}",
+        pattern = "/messages/{messageId}/attachments/{attachmentId}",
+        resource = "Messages",
+        resourceType = "message",
+        params = listOf(
+            RouteParam("messageId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("attachmentId", ParamRole.RECORDING, ParamKind.STRING),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
+    /** `GET /messages/{messageId}/attachments/{attachmentId}/pages/{page}` */
+    val GET_MESSAGE_ATTACHMENT_PAGE: Route = Route(
+        id = "GetMessageAttachmentPage",
+        service = "Messages",
+        method = Method.GET,
+        path = "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
+        pattern = "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
+        resource = "Messages",
+        resourceType = "attachment_page",
+        params = listOf(
+            RouteParam("messageId", ParamRole.PARENT, ParamKind.INT64),
+            RouteParam("attachmentId", ParamRole.PARENT, ParamKind.STRING),
+            RouteParam("page", ParamRole.RECORDING, ParamKind.INT32),
+        ),
+        idempotent = true,
+        readonly = true,
+        html = false,
+        emptyOn = emptyList(),
+        pagination = Pagination.NONE,
+        pageParameter = null,
+        retry = RetryPolicy(max = 3, baseDelayMs = 1000L, retryOn = listOf(429, 503)),
+    )
+
     /** `GET /messages/{messageId}/edit.json` */
     val GET_MESSAGE_EDIT: Route = Route(
         id = "GetMessageEdit",
@@ -5133,6 +5178,8 @@ object Routes {
         GET_JOURNAL_ENTRY,
         GET_LATERBOX,
         GET_MESSAGE,
+        GET_MESSAGE_ATTACHMENT,
+        GET_MESSAGE_ATTACHMENT_PAGE,
         GET_MESSAGE_EDIT,
         GET_MY_CLEARANCES,
         GET_NAVIGATION,

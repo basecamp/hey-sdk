@@ -3444,6 +3444,74 @@ export const operationMetadata = {
     "actingSender": true,
     "actingUser": false
   },
+  "GetMessageAttachment": {
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments/{attachmentId}",
+    "parameters": [
+      {
+        "name": "messageId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "attachmentId",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
+  "GetMessageAttachmentPage": {
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
+    "parameters": [
+      {
+        "name": "messageId",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "attachmentId",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "name": "page",
+        "in": "path",
+        "required": true,
+        "type": "integer"
+      }
+    ],
+    "bodyRequired": false,
+    "safe": true,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "backoff": "exponential",
+      "retryOn": [
+        429,
+        503
+      ]
+    },
+    "actingSender": false,
+    "actingUser": false
+  },
   "GetMessageEdit": {
     "method": "GET",
     "path": "/messages/{messageId}/edit.json",
@@ -7138,6 +7206,29 @@ export class GeneratedOperations {
    * message again. The client must not retry it. */
   updateMessage(input: OperationInput<"UpdateMessage">, options?: RequestOptions): Promise<OperationResponse<"UpdateMessage">> {
     return this.transport.execute("UpdateMessage", input, options);
+  }
+
+  /** A file attached to a message: what it is, how many pages it has, and, for plain text and
+   * CSV, its text. attachmentId is the blob's signed id, the path segment after
+   * /rails/active_storage/blobs/redirect/ in the url of the file's figure in GetMessage's
+   * content. It is opaque: pass it as it is, and treat it as you would that url. A file that is
+   * not on this message is not found. A message whose sender the caller hasn't screened in, or
+   * one in Spam, is forbidden ({"error": "not_screened_in"} or {"error": "spam"}). Counting a
+   * PDF's pages can fail as GetMessageAttachmentPage's rendering does: 422 for a file HEY
+   * can't read, 503 with Retry-After while the renderer is busy. */
+  getMessageAttachment(input: OperationInput<"GetMessageAttachment">, options?: RequestOptions): Promise<OperationResponse<"GetMessageAttachment">> {
+    return this.transport.execute("GetMessageAttachment", input, options);
+  }
+
+  /** One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
+   * long edge: a PDF's page, or an image (page 1 only). page counts from 1 and must be no more
+   * than the attachment's page count; one past it is not found. A file HEY can't render
+   * answers 422 with {"error": ...}: "password_protected", "unreadable", "unsupported" (not
+   * a PDF or an image) or "too_large". Rendering is limited per caller (429) and answers 503
+   * with Retry-After while the renderer is busy; both are retried. Screening and Spam refuse
+   * it as GetMessageAttachment does. */
+  getMessageAttachmentPage(input: OperationInput<"GetMessageAttachmentPage">, options?: RequestOptions): Promise<OperationResponse<"GetMessageAttachmentPage">> {
+    return this.transport.execute("GetMessageAttachmentPage", input, options);
   }
 
   /** A draft's editable state: content, recipients and scheduled delivery as the

@@ -13343,6 +13343,263 @@
         "x-hey-untrusted-content": false
       }
     },
+    "/messages/{messageId}/attachments/{attachmentId}": {
+      "get": {
+        "description": "A file attached to a message: what it is, how many pages it has, and, for plain text and\nCSV, its text. attachmentId is the blob's signed id, the path segment after\n/rails/active_storage/blobs/redirect/ in the url of the file's figure in GetMessage's\ncontent. It is opaque: pass it as it is, and treat it as you would that url. A file that is\nnot on this message is not found. A message whose sender the caller hasn't screened in, or\none in Spam, is forbidden ({\"error\": \"not_screened_in\"} or {\"error\": \"spam\"}). Counting a\nPDF's pages can fail as GetMessageAttachmentPage's rendering does: 422 for a file HEY\ncan't read, 503 with Retry-After while the renderer is busy.",
+        "operationId": "GetMessageAttachment",
+        "parameters": [
+          {
+            "name": "messageId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "description": "The blob's signed id from the url of the file's figure in GetMessage's content. Opaque.",
+            "schema": {
+              "type": "string",
+              "description": "The blob's signed id from the url of the file's figure in GetMessage's content. Opaque."
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GetMessageAttachment 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetMessageAttachmentResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ForbiddenError 403 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "UnprocessableEntityError 422 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Messages"
+        ],
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
+      }
+    },
+    "/messages/{messageId}/attachments/{attachmentId}/pages/{page}": {
+      "get": {
+        "description": "One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its\nlong edge: a PDF's page, or an image (page 1 only). page counts from 1 and must be no more\nthan the attachment's page count; one past it is not found. A file HEY can't render\nanswers 422 with {\"error\": ...}: \"password_protected\", \"unreadable\", \"unsupported\" (not\na PDF or an image) or \"too_large\". Rendering is limited per caller (429) and answers 503\nwith Retry-After while the renderer is busy; both are retried. Screening and Spam refuse\nit as GetMessageAttachment does.",
+        "operationId": "GetMessageAttachmentPage",
+        "parameters": [
+          {
+            "name": "messageId",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "required": true
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "description": "The blob's signed id, as GetMessageAttachment takes it. Opaque.",
+            "schema": {
+              "type": "string",
+              "description": "The blob's signed id, as GetMessageAttachment takes it. Opaque."
+            },
+            "required": true
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "description": "The page to render, counting from 1.",
+            "schema": {
+              "type": "integer",
+              "description": "The page to render, counting from 1.",
+              "format": "int32"
+            },
+            "required": true
+          },
+          {
+            "name": "filtered_account_id",
+            "in": "query",
+            "description": "Optional account filter, an id from GetIdentity's accounts[].id. Reads that filter by account narrow to that account. Omit it to leave the filter unset, and what an unfiltered request returns depends on the operation. Some operations ignore it. To choose a sending address, use an operation's explicit sender-selection fields rather than relying on this filter. GetIdentity also lists accounts the filter does not accept, and an id HEY does not recognize or cannot use for this identity can leave the filter unset instead of returning an error.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "x-hey-account-scope": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GetMessageAttachmentPage 200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetMessageAttachmentPageResponseContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError 401 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorResponseContent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ForbiddenError 403 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorResponseContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFoundError 404 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundErrorResponseContent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "UnprocessableEntityError 422 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityErrorResponseContent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "InternalServerError 500 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponseContent"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError 503 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorResponseContent"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Messages"
+        ],
+        "x-hey-retry": {
+          "maxAttempts": 3,
+          "baseDelayMs": 1000,
+          "backoff": "exponential",
+          "retryOn": [
+            429,
+            503
+          ]
+        },
+        "x-hey-untrusted-content": true
+      }
+    },
     "/messages/{messageId}/edit.json": {
       "get": {
         "description": "A draft's editable state: content, recipients and scheduled delivery as the\ncomposer would load them (GET /messages/{id}/edit).",
@@ -27470,6 +27727,72 @@
       },
       "GetLaterboxResponseContent": {
         "$ref": "#/components/schemas/BoxShowResponse"
+      },
+      "GetMessageAttachmentPageResponseContent": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "content_type": {
+            "type": "string",
+            "description": "The image's media type: image/jpeg."
+          },
+          "image": {
+            "type": "string",
+            "description": "The page image, base64-encoded (standard alphabet, padded). A string rather than a\nbinary body, since every SDK reads an operation's 2xx as JSON or a download."
+          }
+        },
+        "required": [
+          "content_type",
+          "image",
+          "page",
+          "page_count"
+        ]
+      },
+      "GetMessageAttachmentResponseContent": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "description": "The file's name, as its sender gave it."
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "byte_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "How many pages GetMessageAttachmentPage can render: a PDF's page count, 1 for an\nimage, null for any other kind of file. HEY always sends it.",
+            "format": "int32",
+            "x-hey-nullable": {},
+            "x-go-type-skip-optional-pointer": false
+          },
+          "text": {
+            "type": "string",
+            "description": "The file's text, for text/plain and text/csv only: the first 256 KB as UTF-8, with\ninvalid bytes replaced."
+          },
+          "text_truncated": {
+            "type": "boolean",
+            "description": "True when text stops short of the whole file."
+          }
+        },
+        "required": [
+          "byte_size",
+          "content_type",
+          "filename"
+        ]
       },
       "GetMessageEditResponseContent": {
         "$ref": "#/components/schemas/MessageEditState"

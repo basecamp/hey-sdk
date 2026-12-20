@@ -84,6 +84,71 @@ func (s *MessagesService) DownloadOriginal(ctx context.Context, messageID int64,
 	return written, err
 }
 
+// GetAttachment describes a file attached to a message: its name, media type, size, page
+// count (nil for a file that is neither a PDF nor an image) and, for text/plain and text/csv,
+// its first 256 KB of text. attachmentID is the blob's signed id, the path segment after
+// /rails/active_storage/blobs/redirect/ in the url of the file's figure in Get's content;
+// it is opaque, so pass it as it is. A file that is not on this message is a not-found
+// error; a message from a sender the caller hasn't screened in, or one in Spam, is forbidden.
+func (s *MessagesService) GetAttachment(ctx context.Context, messageID int64, attachmentID string) (result *generated.GetMessageAttachmentResponseContent, err error) {
+	op := OperationInfo{
+		Service: "Messages", Operation: "GetMessageAttachment",
+		ResourceType: "message", IsMutation: false, ResourceID: messageID,
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		if attachmentID == "" {
+			return ErrUsage("reading an attachment needs its signed id")
+		}
+		resp, rerr := s.client.genClient().GetMessageAttachmentWithResponse(ctx, messageID, attachmentID)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the attachment of message %d", resp.StatusCode(), messageID))
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
+// GetAttachmentPage renders one page of a message's attachment as a JPEG no larger than
+// 1568 pixels on its long edge, base64-encoded in the result's Image. page counts from 1
+// and must be no more than the page count GetAttachment reports; an image has one page.
+// A file HEY can't render is a validation error whose message is the reason HEY gives
+// (password_protected, unreadable, unsupported or too_large). attachmentID is as
+// GetAttachment takes it.
+func (s *MessagesService) GetAttachmentPage(ctx context.Context, messageID int64, attachmentID string, page int32) (result *generated.GetMessageAttachmentPageResponseContent, err error) {
+	op := OperationInfo{
+		Service: "Messages", Operation: "GetMessageAttachmentPage",
+		ResourceType: "attachment_page", IsMutation: false, ResourceID: int64(page),
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		if attachmentID == "" {
+			return ErrUsage("rendering an attachment's page needs its signed id")
+		}
+		if page < 1 {
+			return ErrUsage(fmt.Sprintf("pages count from 1, not %d", page))
+		}
+		resp, rerr := s.client.genClient().GetMessageAttachmentPageWithResponse(ctx, messageID, attachmentID, page)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without page %d of an attachment of message %d", resp.StatusCode(), page, messageID))
+		}
+		result = resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
 // Delete trashes one message by its entry ID, as Get or Topics().GetEntries reports
 // it. Other active messages remain in the thread. The thread goes to the trash too
 // when the message is its only entry, or when the thread is active and this was its

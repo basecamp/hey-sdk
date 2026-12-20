@@ -1240,6 +1240,44 @@
       }
     },
     {
+      "pattern": "/messages/{messageId}/attachments/{attachmentId}",
+      "resource": "Messages",
+      "operations": {
+        "GET": "GetMessageAttachment"
+      },
+      "params": {
+        "attachmentId": {
+          "role": "recording",
+          "type": "string"
+        },
+        "messageId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
+      "resource": "Messages",
+      "operations": {
+        "GET": "GetMessageAttachmentPage"
+      },
+      "params": {
+        "attachmentId": {
+          "role": "parent",
+          "type": "string"
+        },
+        "messageId": {
+          "role": "parent",
+          "type": "int64"
+        },
+        "page": {
+          "role": "recording",
+          "type": "int"
+        }
+      }
+    },
+    {
       "pattern": "/messages/{messageId}/edit",
       "resource": "Messages",
       "operations": {

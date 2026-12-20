@@ -3329,6 +3329,83 @@ pub static GET_MESSAGE: Route = Route {
     },
 };
 
+pub static GET_MESSAGE_ATTACHMENT: Route = Route {
+    id: "GetMessageAttachment",
+    service: "Messages",
+    method: Method::GET,
+    path: "/messages/{messageId}/attachments/{attachmentId}",
+    pattern: "/messages/{messageId}/attachments/{attachmentId}",
+    resource: "Messages",
+    resource_type: "message",
+    params: &[
+        RouteParam {
+            name: "messageId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "attachmentId",
+            role: ParamRole::Recording,
+            kind: ParamKind::String,
+        },
+    ],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    download: None,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static GET_MESSAGE_ATTACHMENT_PAGE: Route = Route {
+    id: "GetMessageAttachmentPage",
+    service: "Messages",
+    method: Method::GET,
+    path: "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
+    pattern: "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
+    resource: "Messages",
+    resource_type: "attachment_page",
+    params: &[
+        RouteParam {
+            name: "messageId",
+            role: ParamRole::Parent,
+            kind: ParamKind::Int64,
+        },
+        RouteParam {
+            name: "attachmentId",
+            role: ParamRole::Parent,
+            kind: ParamKind::String,
+        },
+        RouteParam {
+            name: "page",
+            role: ParamRole::Recording,
+            kind: ParamKind::Int32,
+        },
+    ],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    download: None,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
 pub static GET_MESSAGE_EDIT: Route = Route {
     id: "GetMessageEdit",
     service: "Messages",
@@ -6996,6 +7073,8 @@ pub static ROUTES: &[&Route] = &[
     &GET_JOURNAL_ENTRY,
     &GET_LATERBOX,
     &GET_MESSAGE,
+    &GET_MESSAGE_ATTACHMENT,
+    &GET_MESSAGE_ATTACHMENT_PAGE,
     &GET_MESSAGE_EDIT,
     &GET_MY_CLEARANCES,
     &GET_NAVIGATION,

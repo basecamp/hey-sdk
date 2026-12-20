@@ -98,6 +98,46 @@ public final class MessagesService: BaseService, @unchecked Sendable {
         return try await client.send(operation)
     }
 
+    /// A file attached to a message: what it is, how many pages it has, and, for plain text and
+    /// CSV, its text. attachmentId is the blob's signed id, the path segment after
+    /// /rails/active_storage/blobs/redirect/ in the url of the file's figure in GetMessage's
+    /// content. It is opaque: pass it as it is, and treat it as you would that url. A file that is
+    /// not on this message is not found. A message whose sender the caller hasn't screened in, or
+    /// one in Spam, is forbidden ({"error": "not_screened_in"} or {"error": "spam"}). Counting a
+    /// PDF's pages can fail as GetMessageAttachmentPage's rendering does: 422 for a file HEY
+    /// can't read, 503 with Retry-After while the renderer is busy.
+    ///
+    /// - Parameters:
+    ///   - messageId: The message ID
+    ///   - attachmentId: The attachment ID
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getAttachment(messageId: Int, attachmentId: String, requestOptions: RequestOptions = RequestOptions()) async throws -> GetMessageAttachmentResponseContent {
+        var operation = try client.operation(Routes.getMessageAttachment, [messageId, attachmentId])
+        operation.resourceId(messageId)
+        operation.requestOptions(requestOptions)
+        return try await client.send(operation)
+    }
+
+    /// One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
+    /// long edge: a PDF's page, or an image (page 1 only). page counts from 1 and must be no more
+    /// than the attachment's page count; one past it is not found. A file HEY can't render
+    /// answers 422 with {"error": ...}: "password_protected", "unreadable", "unsupported" (not
+    /// a PDF or an image) or "too_large". Rendering is limited per caller (429) and answers 503
+    /// with Retry-After while the renderer is busy; both are retried. Screening and Spam refuse
+    /// it as GetMessageAttachment does.
+    ///
+    /// - Parameters:
+    ///   - messageId: The message ID
+    ///   - attachmentId: The attachment ID
+    ///   - page: The page
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func getAttachmentPage(messageId: Int, attachmentId: String, page: Int32, requestOptions: RequestOptions = RequestOptions()) async throws -> GetMessageAttachmentPageResponseContent {
+        var operation = try client.operation(Routes.getMessageAttachmentPage, [messageId, attachmentId, page])
+        operation.resourceId(Int(page))
+        operation.requestOptions(requestOptions)
+        return try await client.send(operation)
+    }
+
     /// A draft's editable state: content, recipients and scheduled delivery as the
     /// composer would load them (GET /messages/{id}/edit).
     ///

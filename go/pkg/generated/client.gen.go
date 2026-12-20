@@ -2101,6 +2101,38 @@ type GetJournalEntryResponseContent = Recording
 // SDK response decoders normalize the nested variant to flat before decoding.
 type GetLaterboxResponseContent = BoxShowResponse
 
+// GetMessageAttachmentPageResponseContent defines model for GetMessageAttachmentPageResponseContent.
+type GetMessageAttachmentPageResponseContent struct {
+	// ContentType The image's media type: image/jpeg.
+	ContentType string `json:"content_type"`
+
+	// Image The page image, base64-encoded (standard alphabet, padded). A string rather than a
+	// binary body, since every SDK reads an operation's 2xx as JSON or a download.
+	Image     string `json:"image"`
+	Page      int32  `json:"page"`
+	PageCount int32  `json:"page_count"`
+}
+
+// GetMessageAttachmentResponseContent defines model for GetMessageAttachmentResponseContent.
+type GetMessageAttachmentResponseContent struct {
+	ByteSize    int64  `json:"byte_size"`
+	ContentType string `json:"content_type"`
+
+	// Filename The file's name, as its sender gave it.
+	Filename string `json:"filename"`
+
+	// PageCount How many pages GetMessageAttachmentPage can render: a PDF's page count, 1 for an
+	// image, null for any other kind of file. HEY always sends it.
+	PageCount *int32 `json:"page_count,omitempty"`
+
+	// Text The file's text, for text/plain and text/csv only: the first 256 KB as UTF-8, with
+	// invalid bytes replaced.
+	Text string `json:"text,omitempty"`
+
+	// TextTruncated True when text stops short of the whole file.
+	TextTruncated bool `json:"text_truncated,omitempty"`
+}
+
 // GetMessageEditResponseContent MessageEditState — a saved draft as the editor sees it. The same compose fields as
 // MessageDraft, plus the identity and scheduling a saved entry carries.
 type GetMessageEditResponseContent = MessageEditState
@@ -4749,6 +4781,8 @@ var operationRetryPolicies = map[string]RetryPolicy{
 	"DeleteMessage":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetMessage":                    {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"UpdateMessage":                 {MaxAttempts: 2, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"GetMessageAttachment":          {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
+	"GetMessageAttachmentPage":      {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"GetMessageEdit":                {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"DownloadMessageOriginal":       {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
 	"ListContactGroups":             {MaxAttempts: 3, RetryableStatuses: []int{429, 503}, BaseDelay: 1000 * time.Millisecond},
@@ -5911,6 +5945,12 @@ type ClientInterface interface {
 	UpdateMessageWithBody(ctx context.Context, messageId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	UpdateMessage(ctx context.Context, messageId int64, body UpdateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMessageAttachment request
+	GetMessageAttachment(ctx context.Context, messageId int64, attachmentId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMessageAttachmentPage request
+	GetMessageAttachmentPage(ctx context.Context, messageId int64, attachmentId string, page int32, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMessageEdit request
 	GetMessageEdit(ctx context.Context, messageId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7818,6 +7858,22 @@ func (c *Client) UpdateMessage(ctx context.Context, messageId int64, body Update
 	return c.doWithRetry(ctx, func() (*http.Request, error) {
 		return NewUpdateMessageRequest(c.Server, messageId, body)
 	}, false, "UpdateMessage", reqEditors...)
+}
+
+// GetMessageAttachment is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetMessageAttachment(ctx context.Context, messageId int64, attachmentId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetMessageAttachmentRequest(c.Server, messageId, attachmentId)
+	}, true, "GetMessageAttachment", reqEditors...)
+}
+
+// GetMessageAttachmentPage is marked as idempotent and will be retried on transient failures.
+
+func (c *Client) GetMessageAttachmentPage(ctx context.Context, messageId int64, attachmentId string, page int32, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	return c.doWithRetry(ctx, func() (*http.Request, error) {
+		return NewGetMessageAttachmentPageRequest(c.Server, messageId, attachmentId, page)
+	}, true, "GetMessageAttachmentPage", reqEditors...)
 }
 
 // GetMessageEdit is marked as idempotent and will be retried on transient failures.
@@ -14984,6 +15040,95 @@ func NewUpdateMessageRequestWithBody(server string, messageId int64, contentType
 	return req, nil
 }
 
+// NewGetMessageAttachmentRequest generates requests for GetMessageAttachment
+func NewGetMessageAttachmentRequest(server string, messageId int64, attachmentId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "messageId", runtime.ParamLocationPath, messageId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "attachmentId", runtime.ParamLocationPath, attachmentId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/messages/%s/attachments/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMessageAttachmentPageRequest generates requests for GetMessageAttachmentPage
+func NewGetMessageAttachmentPageRequest(server string, messageId int64, attachmentId string, page int32) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "messageId", runtime.ParamLocationPath, messageId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "attachmentId", runtime.ParamLocationPath, attachmentId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "page", runtime.ParamLocationPath, page)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/messages/%s/attachments/%s/pages/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetMessageEditRequest generates requests for GetMessageEdit
 func NewGetMessageEditRequest(server string, messageId int64) (*http.Request, error) {
 	var err error
@@ -19695,6 +19840,8 @@ var operationMetadata = map[string]OperationMetadata{
 	"DeleteMessage":                           {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
 	"GetMessage":                              {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"UpdateMessage":                           {Idempotent: false, HasSensitiveParams: false, Unsigned: false, NoRedirect: true},
+	"GetMessageAttachment":                    {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
+	"GetMessageAttachmentPage":                {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"GetMessageEdit":                          {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"DownloadMessageOriginal":                 {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
 	"ListContactGroups":                       {Idempotent: true, HasSensitiveParams: false, Unsigned: false, NoRedirect: false},
@@ -22198,6 +22345,33 @@ type ClientWithResponsesInterface interface {
 	// *delivers*, so a transparent retry after an ambiguous first attempt could send the
 	// message again. The client must not retry it.
 	UpdateMessageWithResponse(ctx context.Context, messageId int64, body UpdateMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMessageResponse, error)
+
+	// GetMessageAttachmentWithResponse performs a GET /messages/{messageId}/attachments/{attachmentId} (the `GetMessageAttachment` operationId) request.
+	//
+	// A file attached to a message: what it is, how many pages it has, and, for plain text and
+	// CSV, its text. attachmentId is the blob's signed id, the path segment after
+	// /rails/active_storage/blobs/redirect/ in the url of the file's figure in GetMessage's
+	// content. It is opaque: pass it as it is, and treat it as you would that url. A file that is
+	// not on this message is not found. A message whose sender the caller hasn't screened in, or
+	// one in Spam, is forbidden ({"error": "not_screened_in"} or {"error": "spam"}). Counting a
+	// PDF's pages can fail as GetMessageAttachmentPage's rendering does: 422 for a file HEY
+	// can't read, 503 with Retry-After while the renderer is busy.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetMessageAttachmentWithResponse(ctx context.Context, messageId int64, attachmentId string, reqEditors ...RequestEditorFn) (*GetMessageAttachmentResponse, error)
+
+	// GetMessageAttachmentPageWithResponse performs a GET /messages/{messageId}/attachments/{attachmentId}/pages/{page} (the `GetMessageAttachmentPage` operationId) request.
+	//
+	// One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
+	// long edge: a PDF's page, or an image (page 1 only). page counts from 1 and must be no more
+	// than the attachment's page count; one past it is not found. A file HEY can't render
+	// answers 422 with {"error": ...}: "password_protected", "unreadable", "unsupported" (not
+	// a PDF or an image) or "too_large". Rendering is limited per caller (429) and answers 503
+	// with Retry-After while the renderer is busy; both are retried. Screening and Spam refuse
+	// it as GetMessageAttachment does.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetMessageAttachmentPageWithResponse(ctx context.Context, messageId int64, attachmentId string, page int32, reqEditors ...RequestEditorFn) (*GetMessageAttachmentPageResponse, error)
 
 	// GetMessageEditWithResponse performs a GET /messages/{messageId}/edit.json (the `GetMessageEdit` operationId) request.
 	//
@@ -32649,6 +32823,172 @@ func (r UpdateMessageResponse) ContentType() string {
 	return ""
 }
 
+type GetMessageAttachmentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetMessageAttachmentResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMessageAttachmentResponse) GetJSON200() *GetMessageAttachmentResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMessageAttachmentResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetMessageAttachmentResponse) GetJSON403() *ForbiddenErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMessageAttachmentResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetMessageAttachmentResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetMessageAttachmentResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetMessageAttachmentResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMessageAttachmentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMessageAttachmentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMessageAttachmentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMessageAttachmentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMessageAttachmentPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetMessageAttachmentPageResponseContent
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UnauthorizedErrorResponseContent
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ForbiddenErrorResponseContent
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFoundErrorResponseContent
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *UnprocessableEntityErrorResponseContent
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerErrorResponseContent
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailableErrorResponseContent
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMessageAttachmentPageResponse) GetJSON200() *GetMessageAttachmentPageResponseContent {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMessageAttachmentPageResponse) GetJSON401() *UnauthorizedErrorResponseContent {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetMessageAttachmentPageResponse) GetJSON403() *ForbiddenErrorResponseContent {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMessageAttachmentPageResponse) GetJSON404() *NotFoundErrorResponseContent {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetMessageAttachmentPageResponse) GetJSON422() *UnprocessableEntityErrorResponseContent {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetMessageAttachmentPageResponse) GetJSON500() *InternalServerErrorResponseContent {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetMessageAttachmentPageResponse) GetJSON503() *ServiceUnavailableErrorResponseContent {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMessageAttachmentPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMessageAttachmentPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMessageAttachmentPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMessageAttachmentPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetMessageEditResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -42597,6 +42937,45 @@ func (c *ClientWithResponses) UpdateMessageWithResponse(ctx context.Context, mes
 		return nil, err
 	}
 	return ParseUpdateMessageResponse(rsp)
+}
+
+// GetMessageAttachmentWithResponse performs a GET /messages/{messageId}/attachments/{attachmentId} (the `GetMessageAttachment` operationId) request.
+//
+// A file attached to a message: what it is, how many pages it has, and, for plain text and
+// CSV, its text. attachmentId is the blob's signed id, the path segment after
+// /rails/active_storage/blobs/redirect/ in the url of the file's figure in GetMessage's
+// content. It is opaque: pass it as it is, and treat it as you would that url. A file that is
+// not on this message is not found. A message whose sender the caller hasn't screened in, or
+// one in Spam, is forbidden ({"error": "not_screened_in"} or {"error": "spam"}). Counting a
+// PDF's pages can fail as GetMessageAttachmentPage's rendering does: 422 for a file HEY
+// can't read, 503 with Retry-After while the renderer is busy.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetMessageAttachmentWithResponse(ctx context.Context, messageId int64, attachmentId string, reqEditors ...RequestEditorFn) (*GetMessageAttachmentResponse, error) {
+	rsp, err := c.GetMessageAttachment(ctx, messageId, attachmentId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMessageAttachmentResponse(rsp)
+}
+
+// GetMessageAttachmentPageWithResponse performs a GET /messages/{messageId}/attachments/{attachmentId}/pages/{page} (the `GetMessageAttachmentPage` operationId) request.
+//
+// One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
+// long edge: a PDF's page, or an image (page 1 only). page counts from 1 and must be no more
+// than the attachment's page count; one past it is not found. A file HEY can't render
+// answers 422 with {"error": ...}: "password_protected", "unreadable", "unsupported" (not
+// a PDF or an image) or "too_large". Rendering is limited per caller (429) and answers 503
+// with Retry-After while the renderer is busy; both are retried. Screening and Spam refuse
+// it as GetMessageAttachment does.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetMessageAttachmentPageWithResponse(ctx context.Context, messageId int64, attachmentId string, page int32, reqEditors ...RequestEditorFn) (*GetMessageAttachmentPageResponse, error) {
+	rsp, err := c.GetMessageAttachmentPage(ctx, messageId, attachmentId, page, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMessageAttachmentPageResponse(rsp)
 }
 
 // GetMessageEditWithResponse performs a GET /messages/{messageId}/edit.json (the `GetMessageEdit` operationId) request.
@@ -53614,6 +53993,164 @@ func ParseUpdateMessageResponse(rsp *http.Response) (*UpdateMessageResponse, err
 
 		return response, nil
 	}()
+
+	return response, nil
+}
+
+// ParseGetMessageAttachmentResponse parses an HTTP response from a GetMessageAttachmentWithResponse call
+func ParseGetMessageAttachmentResponse(rsp *http.Response) (*GetMessageAttachmentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMessageAttachmentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetMessageAttachmentResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest GetMessageAttachmentResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest ForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// ParseGetMessageAttachmentPageResponse parses an HTTP response from a GetMessageAttachmentPageWithResponse call
+func ParseGetMessageAttachmentPageResponse(rsp *http.Response) (*GetMessageAttachmentPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	received := rsp.Body
+	defer func() { _ = received.Close() }()
+	if err == nil && rsp.StatusCode/100 != 2 {
+		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMessageAttachmentPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	// An undecodable body fails only a 2xx; an error status answers on its own, body or not.
+	if _, err := func() (*GetMessageAttachmentPageResponse, error) {
+		switch {
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+			var dest GetMessageAttachmentPageResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON200 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+			var dest UnauthorizedErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON401 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+			var dest ForbiddenErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON403 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+			var dest NotFoundErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON404 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+			var dest UnprocessableEntityErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON422 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+			var dest InternalServerErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON500 = &dest
+
+		case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+			var dest ServiceUnavailableErrorResponseContent
+			if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+				return nil, err
+			}
+			response.JSON503 = &dest
+
+		}
+
+		return response, nil
+	}(); err != nil && rsp.StatusCode/100 == 2 {
+		return nil, err
+	}
 
 	return response, nil
 }

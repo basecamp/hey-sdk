@@ -581,6 +581,16 @@
   },
   {
     "method": "GET",
+    "operationId": "GetMessageAttachment",
+    "path": "/messages/{messageId}/attachments/{attachmentId}"
+  },
+  {
+    "method": "GET",
+    "operationId": "GetMessageAttachmentPage",
+    "path": "/messages/{messageId}/attachments/{attachmentId}/pages/{page}"
+  },
+  {
+    "method": "GET",
     "operationId": "GetMessageEdit",
     "path": "/messages/{messageId}/edit.json"
   },

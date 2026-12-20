@@ -61,6 +61,8 @@
   "GetJournalEntry": "f045610c5289ac1d282c60805cc787a4df2d6b2ab8d41a59ba2299a56abab6a4",
   "GetLaterbox": "6cc7e63b0f9142d966565eae669bbd7e3d0475164e904b277961c657d75da23f",
   "GetMessage": "449eb645bc61901cd766000b7f7acc22f0432336e3ba1d9f1503f79dda61fe14",
+  "GetMessageAttachment": "82fc39051f49d09fb05e1b8c05f7b608ce42e2ab700441d1bc45a9a9ccfa7dc8",
+  "GetMessageAttachmentPage": "9b251e74615ab4280cca110031069d60d4d70707ec1599b258672776fb8e89a0",
   "GetMessageEdit": "4be395011a244a2ce19ffeed0ef98bbe5325d7f668d81228379301e1a06a714c",
   "GetMyClearances": "c477f38fb70e472bc2e653f56a812de9e161e364bbab6fb6c5a7e68183723547",
   "GetNavigation": "37f9720f7dbacb2beb0dba5eaa65937569f2d4ac7b1feafb6980f0c7ecc618fe",

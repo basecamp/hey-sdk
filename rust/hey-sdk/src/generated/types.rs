@@ -3713,6 +3713,66 @@ pub type GetJournalEntryResponseContent = Recording;
 
 pub type GetLaterboxResponseContent = BoxShowResponse;
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetMessageAttachmentPageResponseContent {
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub page: i32,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub page_count: i32,
+    /// The image's media type: image/jpeg.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub content_type: String,
+    /// The page image, base64-encoded (standard alphabet, padded). A string rather than a
+    /// binary body, since every SDK reads an operation's 2xx as JSON or a download.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub image: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GetMessageAttachmentResponseContent {
+    /// The file's name, as its sender gave it.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub filename: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub content_type: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub byte_size: i64,
+    /// How many pages GetMessageAttachmentPage can render: a PDF's page count, 1 for an
+    /// image, null for any other kind of file. HEY always sends it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_count: Option<i32>,
+    /// The file's text, for text/plain and text/csv only: the first 256 KB as UTF-8, with
+    /// invalid bytes replaced.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// True when text stops short of the whole file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_truncated: Option<bool>,
+}
+
 pub type GetMessageEditResponseContent = MessageEditState;
 
 pub type GetMessageResponseContent = Message;

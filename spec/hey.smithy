@@ -209,6 +209,8 @@ service HEY {
         // Messages (3 MVP)
         GetMessage
         DownloadMessageOriginal
+        GetMessageAttachment
+        GetMessageAttachmentPage
         CreateMessage
         UpdateMessage
         DeleteMessage
@@ -3284,6 +3286,111 @@ structure DownloadMessageOriginalOutput {
 /// An email's RFC 822 source.
 @mediaType("message/rfc822")
 blob MessageOriginal
+
+/// A file attached to a message: what it is, how many pages it has, and, for plain text and
+/// CSV, its text. attachmentId is the blob's signed id, the path segment after
+/// /rails/active_storage/blobs/redirect/ in the url of the file's figure in GetMessage's
+/// content. It is opaque: pass it as it is, and treat it as you would that url. A file that is
+/// not on this message is not found. A message whose sender the caller hasn't screened in, or
+/// one in Spam, is forbidden ({"error": "not_screened_in"} or {"error": "spam"}). Counting a
+/// PDF's pages can fail as GetMessageAttachmentPage's rendering does: 422 for a file HEY
+/// can't read, 503 with Retry-After while the renderer is busy.
+@readonly
+@http(method: "GET", uri: "/messages/{messageId}/attachments/{attachmentId}")
+@tags(["Messages"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation GetMessageAttachment {
+    input: GetMessageAttachmentInput
+    output: GetMessageAttachmentOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetMessageAttachmentInput {
+    @httpLabel
+    @required
+    messageId: Long
+
+    /// The blob's signed id from the url of the file's figure in GetMessage's content. Opaque.
+    @httpLabel
+    @required
+    attachmentId: String
+}
+
+structure GetMessageAttachmentOutput {
+    /// The file's name, as its sender gave it.
+    @required
+    filename: String
+
+    @required
+    content_type: String
+
+    @required
+    byte_size: Long
+
+    /// How many pages GetMessageAttachmentPage can render: a PDF's page count, 1 for an
+    /// image, null for any other kind of file. HEY always sends it.
+    @heyNullable
+    page_count: Integer
+
+    /// The file's text, for text/plain and text/csv only: the first 256 KB as UTF-8, with
+    /// invalid bytes replaced.
+    text: String
+
+    /// True when text stops short of the whole file.
+    text_truncated: Boolean
+}
+
+/// One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
+/// long edge: a PDF's page, or an image (page 1 only). page counts from 1 and must be no more
+/// than the attachment's page count; one past it is not found. A file HEY can't render
+/// answers 422 with {"error": ...}: "password_protected", "unreadable", "unsupported" (not
+/// a PDF or an image) or "too_large". Rendering is limited per caller (429) and answers 503
+/// with Retry-After while the renderer is busy; both are retried. Screening and Spam refuse
+/// it as GetMessageAttachment does.
+@readonly
+@http(method: "GET", uri: "/messages/{messageId}/attachments/{attachmentId}/pages/{page}")
+@tags(["Messages"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation GetMessageAttachmentPage {
+    input: GetMessageAttachmentPageInput
+    output: GetMessageAttachmentPageOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, UnprocessableEntityError, InternalServerError, ServiceUnavailableError]
+}
+
+structure GetMessageAttachmentPageInput {
+    @httpLabel
+    @required
+    messageId: Long
+
+    /// The blob's signed id, as GetMessageAttachment takes it. Opaque.
+    @httpLabel
+    @required
+    attachmentId: String
+
+    /// The page to render, counting from 1.
+    @httpLabel
+    @required
+    page: Integer
+}
+
+structure GetMessageAttachmentPageOutput {
+    @required
+    page: Integer
+
+    @required
+    page_count: Integer
+
+    /// The image's media type: image/jpeg.
+    @required
+    content_type: String
+
+    /// The page image, base64-encoded (standard alphabet, padded). A string rather than a
+    /// binary body, since every SDK reads an operation's 2xx as JSON or a download.
+    @required
+    image: String
+}
 
 /// Create a new message (start a new topic).
 /// The acting sender ID must be included; the Go SDK resolves this automatically.
