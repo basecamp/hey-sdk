@@ -3342,10 +3342,10 @@ structure MessageAttachment {
 /// A file attached to a message: what it is, how many pages it has, and, for plain text and
 /// CSV, its text. attachment is the file's number, as ListMessageAttachments gives it; a
 /// number it doesn't list is not found. A message whose sender the caller hasn't screened in, or one in Spam, is forbidden
-/// ({"error": "not_screened_in"} or {"error": "spam"}). Reading a PDF counts
-/// its pages, so a PDF HEY can't read answers 422 with {"error": ...}: "password_protected",
-/// "unreadable" or "too_large", and one read while the renderer is busy answers 503 with
-/// Retry-After, which is retried.
+/// ({"error": "not_screened_in"} or {"error": "spam"}). A file HEY
+/// can't read answers 422 with {"error": ...}: "password_protected", "unreadable" or
+/// "too_large". A PDF's pages are counted by the renderer, which answers 503 with
+/// Retry-After while it's busy; that is retried.
 @readonly
 @http(method: "GET", uri: "/messages/{messageId}/attachments/{attachment}")
 @tags(["Messages"])

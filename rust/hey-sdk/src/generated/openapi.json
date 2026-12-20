@@ -13448,7 +13448,7 @@
     },
     "/messages/{messageId}/attachments/{attachment}": {
       "get": {
-        "description": "A file attached to a message: what it is, how many pages it has, and, for plain text and\nCSV, its text. attachment is the file's number, as ListMessageAttachments gives it; a\nnumber it doesn't list is not found. A message whose sender the caller hasn't screened in, or one in Spam, is forbidden\n({\"error\": \"not_screened_in\"} or {\"error\": \"spam\"}). Reading a PDF counts\nits pages, so a PDF HEY can't read answers 422 with {\"error\": ...}: \"password_protected\",\n\"unreadable\" or \"too_large\", and one read while the renderer is busy answers 503 with\nRetry-After, which is retried.",
+        "description": "A file attached to a message: what it is, how many pages it has, and, for plain text and\nCSV, its text. attachment is the file's number, as ListMessageAttachments gives it; a\nnumber it doesn't list is not found. A message whose sender the caller hasn't screened in, or one in Spam, is forbidden\n({\"error\": \"not_screened_in\"} or {\"error\": \"spam\"}). A file HEY\ncan't read answers 422 with {\"error\": ...}: \"password_protected\", \"unreadable\" or\n\"too_large\". A PDF's pages are counted by the renderer, which answers 503 with\nRetry-After while it's busy; that is retried.",
         "operationId": "GetMessageAttachment",
         "parameters": [
           {

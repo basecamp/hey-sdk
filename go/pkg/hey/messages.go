@@ -114,7 +114,7 @@ func (s *MessagesService) ListAttachments(ctx context.Context, messageID int64) 
 // GetAttachment describes a file attached to a message: its name, media type, size, page
 // count (nil for a file that is neither a PDF nor an image) and, for text/plain and text/csv,
 // its first 256 KB of text. attachment is the file's number, as ListAttachments gives
-// it; one it doesn't list is a not-found error. A PDF HEY can't read is a validation error
+// it; one it doesn't list is a not-found error. A file HEY can't read is a validation error
 // (password_protected, unreadable or too_large). A message from a sender the caller hasn't screened in, or one in Spam, is forbidden.
 func (s *MessagesService) GetAttachment(ctx context.Context, messageID int64, attachment int32) (result *generated.GetMessageAttachmentResponseContent, err error) {
 	op := OperationInfo{
