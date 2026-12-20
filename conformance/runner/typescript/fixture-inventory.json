@@ -631,7 +631,11 @@
   ],
   "message-attachments.json": [
     {
-      "name": "Describing an attachment reads it by its signed id under its message",
+      "name": "Listing a message's attachments numbers them by position",
+      "operation": "ListMessageAttachments"
+    },
+    {
+      "name": "Describing an attachment reads it by its position under its message",
       "operation": "GetMessageAttachment"
     },
     {

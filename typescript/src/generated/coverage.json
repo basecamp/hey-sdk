@@ -165,6 +165,7 @@
     "ListEntryIcalEvents",
     "ListInboundRedeliveries",
     "ListJournalEntries",
+    "ListMessageAttachments",
     "ListNotificationBells",
     "ListPublications",
     "ListRecyclables",

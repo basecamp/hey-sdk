@@ -1,4 +1,4 @@
-//! Wire-level tests for describing a message's attachment and rendering its pages.
+//! Wire-level tests for listing a message's attachments, describing one and rendering its pages.
 
 mod support;
 
@@ -11,9 +11,6 @@ use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use support::{builder, client};
-
-/// A made-up signed id in the shape `ActiveStorage`'s url-safe verifier writes.
-const SIGNED_ID: &str = "eyJfcmFpbHMiOnsiZGF0YSI6NDIsInB1ciI6ImJsb2JfaWQifX0--0123456789abcdef";
 
 /// What each operation named as its record: resource type and id.
 #[derive(Default)]
@@ -30,10 +27,35 @@ impl Hooks for Records {
 }
 
 #[tokio::test]
-async fn an_attachment_is_described_by_its_signed_id_under_its_message() {
+async fn a_message_lists_its_attachments_by_position() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
-        .and(path(format!("/messages/42/attachments/{SIGNED_ID}.json")))
+        .and(path("/messages/42/attachments.json"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"attachment": 1, "filename": "invoice.pdf", "content_type": "application/pdf", "byte_size": 52_000},
+            {"attachment": 2, "filename": "notes.txt", "content_type": "text/plain", "byte_size": 300}
+        ])))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let attachments = client(&server)
+        .messages()
+        .list_attachments(42)
+        .await
+        .unwrap();
+    let listed: Vec<(i32, &str)> = attachments
+        .iter()
+        .map(|a| (a.attachment, a.filename.as_str()))
+        .collect();
+    assert_eq!(listed, [(1, "invoice.pdf"), (2, "notes.txt")]);
+}
+
+#[tokio::test]
+async fn an_attachment_is_described_by_its_position_under_its_message() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/messages/42/attachments/2.json"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "filename": "notes.txt",
             "content_type": "text/plain",
@@ -48,11 +70,7 @@ async fn an_attachment_is_described_by_its_signed_id_under_its_message() {
     let records = Arc::new(Records::default());
     let client = builder(&server).hooks(records.clone()).build().unwrap();
 
-    let attachment = client
-        .messages()
-        .get_attachment(42, SIGNED_ID)
-        .await
-        .unwrap();
+    let attachment = client.messages().get_attachment(42, 2).await.unwrap();
     assert_eq!(attachment.filename, "notes.txt");
     assert_eq!(attachment.content_type, "text/plain");
     assert_eq!(attachment.byte_size, 300_000);
@@ -61,7 +79,7 @@ async fn an_attachment_is_described_by_its_signed_id_under_its_message() {
     assert_eq!(attachment.text_truncated, Some(true));
     assert_eq!(
         records.0.lock().unwrap().clone(),
-        [("message".to_string(), Some(42))]
+        [("attachment".to_string(), Some(2))]
     );
 }
 
@@ -80,7 +98,7 @@ async fn a_pdf_attachment_counts_its_pages() {
 
     let attachment = client(&server)
         .messages()
-        .get_attachment(42, SIGNED_ID)
+        .get_attachment(42, 1)
         .await
         .unwrap();
     assert_eq!(attachment.page_count, Some(3));
@@ -92,9 +110,7 @@ async fn a_pdf_attachment_counts_its_pages() {
 async fn a_page_is_rendered_as_a_base64_jpeg() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
-        .and(path(format!(
-            "/messages/42/attachments/{SIGNED_ID}/pages/2.json"
-        )))
+        .and(path("/messages/42/attachments/1/pages/2.json"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "page": 2,
             "page_count": 3,
@@ -109,7 +125,7 @@ async fn a_page_is_rendered_as_a_base64_jpeg() {
 
     let page = client
         .messages()
-        .get_attachment_page(42, SIGNED_ID, 2)
+        .get_attachment_page(42, 1, 2)
         .await
         .unwrap();
     assert_eq!(page.page, 2);
@@ -134,7 +150,7 @@ async fn a_page_hey_cannot_render_says_why() {
 
     let error = client(&server)
         .messages()
-        .get_attachment_page(42, SIGNED_ID, 1)
+        .get_attachment_page(42, 1, 1)
         .await
         .unwrap_err();
     assert_eq!(error.code(), ErrorCode::Validation);
@@ -156,7 +172,7 @@ async fn an_attachment_of_a_message_in_spam_is_forbidden() {
 
     let error = client(&server)
         .messages()
-        .get_attachment(42, SIGNED_ID)
+        .get_attachment(42, 1)
         .await
         .unwrap_err();
     assert_eq!(error.code(), ErrorCode::Forbidden);
@@ -172,7 +188,7 @@ async fn an_attachment_not_on_the_message_is_not_found() {
 
     let error = client(&server)
         .messages()
-        .get_attachment_page(42, SIGNED_ID, 9)
+        .get_attachment_page(42, 1, 9)
         .await
         .unwrap_err();
     assert_eq!(error.code(), ErrorCode::NotFound);

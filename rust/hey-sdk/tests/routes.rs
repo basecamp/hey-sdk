@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use hey_sdk::route::ParamKind;
 use hey_sdk::routes::{self, ROUTES};
 use hey_sdk::url::router;
 
@@ -67,4 +68,27 @@ fn modelled_operations() -> Option<usize> {
             .filter(|method| matches!(method.as_str(), "get" | "post" | "put" | "patch" | "delete"))
             .count(),
     )
+}
+
+/// A message's attachments are addressed by their position among its files, never by a blob's
+/// signed id: a signed id can be a bearer for the file, and a path lands in access logs,
+/// proxies, hooks and error text.
+#[test]
+fn no_attachment_route_takes_a_string_id() {
+    let attachment_routes: Vec<_> = ROUTES
+        .iter()
+        .filter(|route| route.path.starts_with("/messages/{messageId}/attachments"))
+        .collect();
+    assert_eq!(attachment_routes.len(), 3);
+    for route in attachment_routes {
+        for param in route.params {
+            assert!(
+                matches!(param.kind, ParamKind::Int32 | ParamKind::Int64),
+                "{} takes {} as {:?}",
+                route.id,
+                param.name,
+                param.kind
+            );
+        }
+    }
 }

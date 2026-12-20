@@ -209,6 +209,7 @@ service HEY {
         // Messages (3 MVP)
         GetMessage
         DownloadMessageOriginal
+        ListMessageAttachments
         GetMessageAttachment
         GetMessageAttachmentPage
         CreateMessage
@@ -3287,16 +3288,64 @@ structure DownloadMessageOriginalOutput {
 @mediaType("message/rfc822")
 blob MessageOriginal
 
-/// A file attached to a message: what it is, how many pages it has, and, for plain text and
-/// CSV, its text. attachmentId is the blob's signed id, the path segment after
-/// /rails/active_storage/blobs/redirect/ in the url of the file's figure in GetMessage's
-/// content. It is opaque: pass it as it is, and treat it as you would that url. A file that is
-/// not on this message is not found. A message whose sender the caller hasn't screened in, or
-/// one in Spam, is forbidden ({"error": "not_screened_in"} or {"error": "spam"}). Counting a
-/// PDF's pages can fail as GetMessageAttachmentPage's rendering does: 422 for a file HEY
-/// can't read, 503 with Retry-After while the renderer is busy.
+/// The files attached to a message, in the order they appear in its content, each with its
+/// position: the number GetMessageAttachment and GetMessageAttachmentPage take. Positions
+/// count from 1 among the message's files. A received or sent message's content is settled,
+/// so a position always names the same file; on a draft it names whatever file is at that
+/// position now. A message whose sender the caller hasn't screened in, or one in Spam, is
+/// forbidden ({"error": "not_screened_in"} or {"error": "spam"}).
 @readonly
-@http(method: "GET", uri: "/messages/{messageId}/attachments/{attachmentId}")
+@http(method: "GET", uri: "/messages/{messageId}/attachments")
+@tags(["Messages"])
+@heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
+@heyUntrustedContent(true)
+operation ListMessageAttachments {
+    input: ListMessageAttachmentsInput
+    output: ListMessageAttachmentsOutput
+    errors: [UnauthorizedError, ForbiddenError, NotFoundError, InternalServerError, ServiceUnavailableError]
+}
+
+structure ListMessageAttachmentsInput {
+    @httpLabel
+    @required
+    messageId: Long
+}
+
+structure ListMessageAttachmentsOutput {
+    @required
+    attachments: MessageAttachmentList
+}
+
+list MessageAttachmentList {
+    member: MessageAttachment
+}
+
+/// One file attached to a message, as ListMessageAttachments lists it.
+structure MessageAttachment {
+    /// The file's position among the message's files, counting from 1.
+    @required
+    attachment: Integer
+
+    /// The file's name, as its sender gave it.
+    @required
+    filename: String
+
+    @required
+    content_type: String
+
+    @required
+    byte_size: Long
+}
+
+/// A file attached to a message: what it is, how many pages it has, and, for plain text and
+/// CSV, its text. attachment is the file's position among the message's files, counting from
+/// 1, as ListMessageAttachments numbers them; a position past the last file is not found. A
+/// message whose sender the caller hasn't screened in, or one in Spam, is forbidden
+/// ({"error": "not_screened_in"} or {"error": "spam"}). Counting a PDF's pages can fail as
+/// GetMessageAttachmentPage's rendering does: 422 for a file HEY can't read, 503 with
+/// Retry-After while the renderer is busy.
+@readonly
+@http(method: "GET", uri: "/messages/{messageId}/attachments/{attachment}")
 @tags(["Messages"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
@@ -3311,10 +3360,10 @@ structure GetMessageAttachmentInput {
     @required
     messageId: Long
 
-    /// The blob's signed id from the url of the file's figure in GetMessage's content. Opaque.
+    /// The file's position among the message's files, counting from 1.
     @httpLabel
     @required
-    attachmentId: String
+    attachment: Integer
 }
 
 structure GetMessageAttachmentOutput {
@@ -3342,14 +3391,15 @@ structure GetMessageAttachmentOutput {
 }
 
 /// One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
-/// long edge: a PDF's page, or an image (page 1 only). page counts from 1 and must be no more
-/// than the attachment's page count; one past it is not found. A file HEY can't render
-/// answers 422 with {"error": ...}: "password_protected", "unreadable", "unsupported" (not
-/// a PDF or an image) or "too_large". Rendering is limited per caller (429) and answers 503
-/// with Retry-After while the renderer is busy; both are retried. Screening and Spam refuse
-/// it as GetMessageAttachment does.
+/// long edge: a PDF's page, or an image (page 1 only). attachment is the file's position, as
+/// GetMessageAttachment takes it. page counts from 1 and must be no more than the
+/// attachment's page count; one past it is not found. A file HEY can't render answers 422
+/// with {"error": ...}: "password_protected", "unreadable", "unsupported" (not a PDF or an
+/// image) or "too_large". Rendering is limited per caller (429) and answers 503 with
+/// Retry-After while the renderer is busy; both are retried. Screening and Spam refuse it as
+/// GetMessageAttachment does.
 @readonly
-@http(method: "GET", uri: "/messages/{messageId}/attachments/{attachmentId}/pages/{page}")
+@http(method: "GET", uri: "/messages/{messageId}/attachments/{attachment}/pages/{page}")
 @tags(["Messages"])
 @heyRetry(maxAttempts: 3, baseDelayMs: 1000, backoff: "exponential", retryOn: [429, 503])
 @heyUntrustedContent(true)
@@ -3364,10 +3414,10 @@ structure GetMessageAttachmentPageInput {
     @required
     messageId: Long
 
-    /// The blob's signed id, as GetMessageAttachment takes it. Opaque.
+    /// The file's position among the message's files, counting from 1.
     @httpLabel
     @required
-    attachmentId: String
+    attachment: Integer
 
     /// The page to render, counting from 1.
     @httpLabel

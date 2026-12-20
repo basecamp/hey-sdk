@@ -168,11 +168,15 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "GetEverythingTopics": return try await page(client, try await client.topics.getEverything(), follow)
 
     case "GetMessage": return try asJSON(try await client.messages.get(messageId: path.int("messageId")))
+    case "ListMessageAttachments":
+        return try asJSON(try await client.messages.listAttachments(messageId: path.int("messageId")))
     case "GetMessageAttachment":
-        return try asJSON(try await client.messages.getAttachment(messageId: path.int("messageId"), attachmentId: path.string("attachmentId")))
+        return try asJSON(try await client.messages.getAttachment(
+            messageId: path.int("messageId"), attachment: Int32(clamping: path.int("attachment"))))
     case "GetMessageAttachmentPage":
         return try asJSON(try await client.messages.getAttachmentPage(
-            messageId: path.int("messageId"), attachmentId: path.string("attachmentId"), page: Int32(clamping: path.int("page"))))
+            messageId: path.int("messageId"), attachment: Int32(clamping: path.int("attachment")),
+            page: Int32(clamping: path.int("page"))))
     case "CreateMessage": return try asJSON(try await client.messages.create(body: messageBody(body)))
     case "UpdateMessage":
         return try asJSON(try await client.messages.update(messageId: path.int("messageId"), body: messageBody(body)))

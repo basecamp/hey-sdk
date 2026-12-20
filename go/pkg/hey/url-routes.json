@@ -1240,15 +1240,28 @@
       }
     },
     {
-      "pattern": "/messages/{messageId}/attachments/{attachmentId}",
+      "pattern": "/messages/{messageId}/attachments",
+      "resource": "Messages",
+      "operations": {
+        "GET": "ListMessageAttachments"
+      },
+      "params": {
+        "messageId": {
+          "role": "parent",
+          "type": "int64"
+        }
+      }
+    },
+    {
+      "pattern": "/messages/{messageId}/attachments/{attachment}",
       "resource": "Messages",
       "operations": {
         "GET": "GetMessageAttachment"
       },
       "params": {
-        "attachmentId": {
+        "attachment": {
           "role": "recording",
-          "type": "string"
+          "type": "int"
         },
         "messageId": {
           "role": "parent",
@@ -1257,15 +1270,15 @@
       }
     },
     {
-      "pattern": "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
+      "pattern": "/messages/{messageId}/attachments/{attachment}/pages/{page}",
       "resource": "Messages",
       "operations": {
         "GET": "GetMessageAttachmentPage"
       },
       "params": {
-        "attachmentId": {
+        "attachment": {
           "role": "parent",
-          "type": "string"
+          "type": "int"
         },
         "messageId": {
           "role": "parent",

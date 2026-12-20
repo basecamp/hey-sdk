@@ -99,40 +99,40 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     }
 
     /// A file attached to a message: what it is, how many pages it has, and, for plain text and
-    /// CSV, its text. attachmentId is the blob's signed id, the path segment after
-    /// /rails/active_storage/blobs/redirect/ in the url of the file's figure in GetMessage's
-    /// content. It is opaque: pass it as it is, and treat it as you would that url. A file that is
-    /// not on this message is not found. A message whose sender the caller hasn't screened in, or
-    /// one in Spam, is forbidden ({"error": "not_screened_in"} or {"error": "spam"}). Counting a
-    /// PDF's pages can fail as GetMessageAttachmentPage's rendering does: 422 for a file HEY
-    /// can't read, 503 with Retry-After while the renderer is busy.
+    /// CSV, its text. attachment is the file's position among the message's files, counting from
+    /// 1, as ListMessageAttachments numbers them; a position past the last file is not found. A
+    /// message whose sender the caller hasn't screened in, or one in Spam, is forbidden
+    /// ({"error": "not_screened_in"} or {"error": "spam"}). Counting a PDF's pages can fail as
+    /// GetMessageAttachmentPage's rendering does: 422 for a file HEY can't read, 503 with
+    /// Retry-After while the renderer is busy.
     ///
     /// - Parameters:
     ///   - messageId: The message ID
-    ///   - attachmentId: The attachment ID
+    ///   - attachment: The attachment
     ///   - requestOptions: How this one call is sent: ``RequestOptions``
-    public func getAttachment(messageId: Int, attachmentId: String, requestOptions: RequestOptions = RequestOptions()) async throws -> GetMessageAttachmentResponseContent {
-        var operation = try client.operation(Routes.getMessageAttachment, [messageId, attachmentId])
-        operation.resourceId(messageId)
+    public func getAttachment(messageId: Int, attachment: Int32, requestOptions: RequestOptions = RequestOptions()) async throws -> GetMessageAttachmentResponseContent {
+        var operation = try client.operation(Routes.getMessageAttachment, [messageId, attachment])
+        operation.resourceId(Int(attachment))
         operation.requestOptions(requestOptions)
         return try await client.send(operation)
     }
 
     /// One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
-    /// long edge: a PDF's page, or an image (page 1 only). page counts from 1 and must be no more
-    /// than the attachment's page count; one past it is not found. A file HEY can't render
-    /// answers 422 with {"error": ...}: "password_protected", "unreadable", "unsupported" (not
-    /// a PDF or an image) or "too_large". Rendering is limited per caller (429) and answers 503
-    /// with Retry-After while the renderer is busy; both are retried. Screening and Spam refuse
-    /// it as GetMessageAttachment does.
+    /// long edge: a PDF's page, or an image (page 1 only). attachment is the file's position, as
+    /// GetMessageAttachment takes it. page counts from 1 and must be no more than the
+    /// attachment's page count; one past it is not found. A file HEY can't render answers 422
+    /// with {"error": ...}: "password_protected", "unreadable", "unsupported" (not a PDF or an
+    /// image) or "too_large". Rendering is limited per caller (429) and answers 503 with
+    /// Retry-After while the renderer is busy; both are retried. Screening and Spam refuse it as
+    /// GetMessageAttachment does.
     ///
     /// - Parameters:
     ///   - messageId: The message ID
-    ///   - attachmentId: The attachment ID
+    ///   - attachment: The attachment
     ///   - page: The page
     ///   - requestOptions: How this one call is sent: ``RequestOptions``
-    public func getAttachmentPage(messageId: Int, attachmentId: String, page: Int32, requestOptions: RequestOptions = RequestOptions()) async throws -> GetMessageAttachmentPageResponseContent {
-        var operation = try client.operation(Routes.getMessageAttachmentPage, [messageId, attachmentId, page])
+    public func getAttachmentPage(messageId: Int, attachment: Int32, page: Int32, requestOptions: RequestOptions = RequestOptions()) async throws -> GetMessageAttachmentPageResponseContent {
+        var operation = try client.operation(Routes.getMessageAttachmentPage, [messageId, attachment, page])
         operation.resourceId(Int(page))
         operation.requestOptions(requestOptions)
         return try await client.send(operation)
@@ -146,6 +146,23 @@ public final class MessagesService: BaseService, @unchecked Sendable {
     ///   - requestOptions: How this one call is sent: ``RequestOptions``
     public func getEdit(messageId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> GetMessageEditResponseContent {
         var operation = try client.operation(Routes.getMessageEdit, [messageId])
+        operation.resourceId(messageId)
+        operation.requestOptions(requestOptions)
+        return try await client.send(operation)
+    }
+
+    /// The files attached to a message, in the order they appear in its content, each with its
+    /// position: the number GetMessageAttachment and GetMessageAttachmentPage take. Positions
+    /// count from 1 among the message's files. A received or sent message's content is settled,
+    /// so a position always names the same file; on a draft it names whatever file is at that
+    /// position now. A message whose sender the caller hasn't screened in, or one in Spam, is
+    /// forbidden ({"error": "not_screened_in"} or {"error": "spam"}).
+    ///
+    /// - Parameters:
+    ///   - messageId: The message ID
+    ///   - requestOptions: How this one call is sent: ``RequestOptions``
+    public func listAttachments(messageId: Int, requestOptions: RequestOptions = RequestOptions()) async throws -> ListMessageAttachmentsResponseContent {
+        var operation = try client.operation(Routes.listMessageAttachments, [messageId])
         operation.resourceId(messageId)
         operation.requestOptions(requestOptions)
         return try await client.send(operation)

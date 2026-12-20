@@ -4220,6 +4220,8 @@ pub type ListInboundRedeliveriesResponseContent = InboundRedeliveriesResponse;
 
 pub type ListJournalEntriesResponseContent = Vec<Recording>;
 
+pub type ListMessageAttachmentsResponseContent = Vec<MessageAttachment>;
+
 pub type ListNotificationBellsResponseContent = NotificationBellsResponse;
 
 pub type ListPublicationsResponseContent = PublicationsResponse;
@@ -4387,6 +4389,34 @@ pub struct MessageAddressed {
     pub copied: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blindcopied: Option<Vec<String>>,
+}
+
+/// One file attached to a message, as ListMessageAttachments lists it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct MessageAttachment {
+    /// The file's position among the message's files, counting from 1.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub attachment: i32,
+    /// The file's name, as its sender gave it.
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub filename: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub content_type: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::types::null_as_default::deserialize"
+    )]
+    pub byte_size: i64,
 }
 
 /// MessageDraft — a prefilled compose payload (forward, reply). Unsent, so it has no id.

@@ -84,22 +84,18 @@ func (s *MessagesService) DownloadOriginal(ctx context.Context, messageID int64,
 	return written, err
 }
 
-// GetAttachment describes a file attached to a message: its name, media type, size, page
-// count (nil for a file that is neither a PDF nor an image) and, for text/plain and text/csv,
-// its first 256 KB of text. attachmentID is the blob's signed id, the path segment after
-// /rails/active_storage/blobs/redirect/ in the url of the file's figure in Get's content;
-// it is opaque, so pass it as it is. A file that is not on this message is a not-found
-// error; a message from a sender the caller hasn't screened in, or one in Spam, is forbidden.
-func (s *MessagesService) GetAttachment(ctx context.Context, messageID int64, attachmentID string) (result *generated.GetMessageAttachmentResponseContent, err error) {
+// ListAttachments lists the files attached to a message, in the order they appear in its
+// content, each with its position: the number GetAttachment and GetAttachmentPage take.
+// Positions count from 1. A received or sent message's content is settled, so a position
+// always names the same file; on a draft it names whatever file is at that position now. A
+// message from a sender the caller hasn't screened in, or one in Spam, is forbidden.
+func (s *MessagesService) ListAttachments(ctx context.Context, messageID int64) (result []generated.MessageAttachment, err error) {
 	op := OperationInfo{
-		Service: "Messages", Operation: "GetMessageAttachment",
+		Service: "Messages", Operation: "ListMessageAttachments",
 		ResourceType: "message", IsMutation: false, ResourceID: messageID,
 	}
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		if attachmentID == "" {
-			return ErrUsage("reading an attachment needs its signed id")
-		}
-		resp, rerr := s.client.genClient().GetMessageAttachmentWithResponse(ctx, messageID, attachmentID)
+		resp, rerr := s.client.genClient().ListMessageAttachmentsWithResponse(ctx, messageID)
 		if rerr != nil {
 			return rerr
 		}
@@ -107,7 +103,37 @@ func (s *MessagesService) GetAttachment(ctx context.Context, messageID int64, at
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the attachment of message %d", resp.StatusCode(), messageID))
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the attachments of message %d", resp.StatusCode(), messageID))
+		}
+		result = *resp.JSON200
+		return nil
+	})
+	return result, err
+}
+
+// GetAttachment describes a file attached to a message: its name, media type, size, page
+// count (nil for a file that is neither a PDF nor an image) and, for text/plain and text/csv,
+// its first 256 KB of text. attachment is the file's position among the message's files,
+// counting from 1, as ListAttachments numbers them; one past the last file is a not-found
+// error. A message from a sender the caller hasn't screened in, or one in Spam, is forbidden.
+func (s *MessagesService) GetAttachment(ctx context.Context, messageID int64, attachment int32) (result *generated.GetMessageAttachmentResponseContent, err error) {
+	op := OperationInfo{
+		Service: "Messages", Operation: "GetMessageAttachment",
+		ResourceType: "attachment", IsMutation: false, ResourceID: int64(attachment),
+	}
+	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
+		if attachment < 1 {
+			return ErrUsage(fmt.Sprintf("attachments count from 1, not %d", attachment))
+		}
+		resp, rerr := s.client.genClient().GetMessageAttachmentWithResponse(ctx, messageID, attachment)
+		if rerr != nil {
+			return rerr
+		}
+		if cerr := CheckResponse(resp.HTTPResponse); cerr != nil {
+			return cerr
+		}
+		if resp.JSON200 == nil {
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without attachment %d of message %d", resp.StatusCode(), attachment, messageID))
 		}
 		result = resp.JSON200
 		return nil
@@ -116,24 +142,21 @@ func (s *MessagesService) GetAttachment(ctx context.Context, messageID int64, at
 }
 
 // GetAttachmentPage renders one page of a message's attachment as a JPEG no larger than
-// 1568 pixels on its long edge, base64-encoded in the result's Image. page counts from 1
-// and must be no more than the page count GetAttachment reports; an image has one page.
-// A file HEY can't render is a validation error whose message is the reason HEY gives
-// (password_protected, unreadable, unsupported or too_large). attachmentID is as
-// GetAttachment takes it.
-func (s *MessagesService) GetAttachmentPage(ctx context.Context, messageID int64, attachmentID string, page int32) (result *generated.GetMessageAttachmentPageResponseContent, err error) {
+// 1568 pixels on its long edge, base64-encoded in the result's Image. attachment is the
+// file's position, as GetAttachment takes it; page counts from 1 and must be no more than
+// the page count GetAttachment reports, and an image has one page. A file HEY can't render
+// is a validation error whose reason is the one HEY gives (password_protected, unreadable,
+// unsupported or too_large).
+func (s *MessagesService) GetAttachmentPage(ctx context.Context, messageID int64, attachment, page int32) (result *generated.GetMessageAttachmentPageResponseContent, err error) {
 	op := OperationInfo{
 		Service: "Messages", Operation: "GetMessageAttachmentPage",
 		ResourceType: "attachment_page", IsMutation: false, ResourceID: int64(page),
 	}
 	err = s.client.instrument(ctx, op, func(ctx context.Context) error {
-		if attachmentID == "" {
-			return ErrUsage("rendering an attachment's page needs its signed id")
+		if attachment < 1 || page < 1 {
+			return ErrUsage(fmt.Sprintf("attachments and pages count from 1, not attachment %d page %d", attachment, page))
 		}
-		if page < 1 {
-			return ErrUsage(fmt.Sprintf("pages count from 1, not %d", page))
-		}
-		resp, rerr := s.client.genClient().GetMessageAttachmentPageWithResponse(ctx, messageID, attachmentID, page)
+		resp, rerr := s.client.genClient().GetMessageAttachmentPageWithResponse(ctx, messageID, attachment, page)
 		if rerr != nil {
 			return rerr
 		}
@@ -141,7 +164,7 @@ func (s *MessagesService) GetAttachmentPage(ctx context.Context, messageID int64
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without page %d of an attachment of message %d", resp.StatusCode(), page, messageID))
+			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without page %d of attachment %d of message %d", resp.StatusCode(), page, attachment, messageID))
 		}
 		result = resp.JSON200
 		return nil

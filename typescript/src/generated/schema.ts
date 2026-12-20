@@ -2402,7 +2402,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/messages/{messageId}/attachments/{attachmentId}": {
+    "/messages/{messageId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The files attached to a message, in the order they appear in its content, each with its
+         *     position: the number GetMessageAttachment and GetMessageAttachmentPage take. Positions
+         *     count from 1 among the message's files. A received or sent message's content is settled,
+         *     so a position always names the same file; on a draft it names whatever file is at that
+         *     position now. A message whose sender the caller hasn't screened in, or one in Spam, is
+         *     forbidden ({"error": "not_screened_in"} or {"error": "spam"}).
+         */
+        get: operations["ListMessageAttachments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/{messageId}/attachments/{attachment}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2411,13 +2435,12 @@ export interface paths {
         };
         /**
          * @description A file attached to a message: what it is, how many pages it has, and, for plain text and
-         *     CSV, its text. attachmentId is the blob's signed id, the path segment after
-         *     /rails/active_storage/blobs/redirect/ in the url of the file's figure in GetMessage's
-         *     content. It is opaque: pass it as it is, and treat it as you would that url. A file that is
-         *     not on this message is not found. A message whose sender the caller hasn't screened in, or
-         *     one in Spam, is forbidden ({"error": "not_screened_in"} or {"error": "spam"}). Counting a
-         *     PDF's pages can fail as GetMessageAttachmentPage's rendering does: 422 for a file HEY
-         *     can't read, 503 with Retry-After while the renderer is busy.
+         *     CSV, its text. attachment is the file's position among the message's files, counting from
+         *     1, as ListMessageAttachments numbers them; a position past the last file is not found. A
+         *     message whose sender the caller hasn't screened in, or one in Spam, is forbidden
+         *     ({"error": "not_screened_in"} or {"error": "spam"}). Counting a PDF's pages can fail as
+         *     GetMessageAttachmentPage's rendering does: 422 for a file HEY can't read, 503 with
+         *     Retry-After while the renderer is busy.
          */
         get: operations["GetMessageAttachment"];
         put?: never;
@@ -2428,7 +2451,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/messages/{messageId}/attachments/{attachmentId}/pages/{page}": {
+    "/messages/{messageId}/attachments/{attachment}/pages/{page}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2437,12 +2460,13 @@ export interface paths {
         };
         /**
          * @description One page of a message's attachment, rendered as a JPEG no larger than 1568 pixels on its
-         *     long edge: a PDF's page, or an image (page 1 only). page counts from 1 and must be no more
-         *     than the attachment's page count; one past it is not found. A file HEY can't render
-         *     answers 422 with {"error": ...}: "password_protected", "unreadable", "unsupported" (not
-         *     a PDF or an image) or "too_large". Rendering is limited per caller (429) and answers 503
-         *     with Retry-After while the renderer is busy; both are retried. Screening and Spam refuse
-         *     it as GetMessageAttachment does.
+         *     long edge: a PDF's page, or an image (page 1 only). attachment is the file's position, as
+         *     GetMessageAttachment takes it. page counts from 1 and must be no more than the
+         *     attachment's page count; one past it is not found. A file HEY can't render answers 422
+         *     with {"error": ...}: "password_protected", "unreadable", "unsupported" (not a PDF or an
+         *     image) or "too_large". Rendering is limited per caller (429) and answers 503 with
+         *     Retry-After while the renderer is busy; both are retried. Screening and Spam refuse it as
+         *     GetMessageAttachment does.
          */
         get: operations["GetMessageAttachmentPage"];
         put?: never;
@@ -5695,6 +5719,7 @@ export interface components {
         ListEntryIcalEventsResponseContent: components["schemas"]["EntryIcalEvent"][];
         ListInboundRedeliveriesResponseContent: components["schemas"]["InboundRedeliveriesResponse"];
         ListJournalEntriesResponseContent: components["schemas"]["Recording"][];
+        ListMessageAttachmentsResponseContent: components["schemas"]["MessageAttachment"][];
         ListNotificationBellsResponseContent: components["schemas"]["NotificationBellsResponse"];
         ListPublicationsResponseContent: components["schemas"]["PublicationsResponse"];
         ListRecyclablesResponseContent: components["schemas"]["RecyclablesResponse"];
@@ -5808,6 +5833,19 @@ export interface components {
             directly?: string[];
             copied?: string[];
             blindcopied?: string[];
+        };
+        /** @description One file attached to a message, as ListMessageAttachments lists it. */
+        MessageAttachment: {
+            /**
+             * Format: int32
+             * @description The file's position among the message's files, counting from 1.
+             */
+            attachment: number;
+            /** @description The file's name, as its sender gave it. */
+            filename: string;
+            content_type: string;
+            /** Format: int64 */
+            byte_size: number | bigint;
         };
         /** @description MessageDraft — a prefilled compose payload (forward, reply). Unsent, so it has no id. */
         MessageDraft: {
@@ -15335,14 +15373,81 @@ export interface operations {
             };
         };
     };
+    ListMessageAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: number | bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ListMessageAttachments 200 response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListMessageAttachmentsResponseContent"];
+                };
+            };
+            /** @description UnauthorizedError 401 response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorResponseContent"];
+                };
+            };
+            /** @description ForbiddenError 403 response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForbiddenErrorResponseContent"];
+                };
+            };
+            /** @description NotFoundError 404 response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundErrorResponseContent"];
+                };
+            };
+            /** @description InternalServerError 500 response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalServerErrorResponseContent"];
+                };
+            };
+            /** @description ServiceUnavailableError 503 response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUnavailableErrorResponseContent"];
+                };
+            };
+        };
+    };
     GetMessageAttachment: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 messageId: number | bigint;
-                /** @description The blob's signed id from the url of the file's figure in GetMessage's content. Opaque. */
-                attachmentId: string;
+                /** @description The file's position among the message's files, counting from 1. */
+                attachment: number;
             };
             cookie?: never;
         };
@@ -15419,8 +15524,8 @@ export interface operations {
             header?: never;
             path: {
                 messageId: number | bigint;
-                /** @description The blob's signed id, as GetMessageAttachment takes it. Opaque. */
-                attachmentId: string;
+                /** @description The file's position among the message's files, counting from 1. */
+                attachment: number;
                 /** @description The page to render, counting from 1. */
                 page: number;
             };

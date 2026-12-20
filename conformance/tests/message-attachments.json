@@ -1,10 +1,34 @@
 [
   {
-    "name": "Describing an attachment reads it by its signed id under its message",
+    "name": "Listing a message's attachments numbers them by position",
+    "operation": "ListMessageAttachments",
+    "method": "GET",
+    "path": "/messages/{messageId}/attachments",
+    "pathParams": { "messageId": 42 },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": [
+          { "attachment": 1, "filename": "invoice.pdf", "content_type": "application/pdf", "byte_size": 52000 },
+          { "attachment": 2, "filename": "notes.txt", "content_type": "text/plain", "byte_size": 300 }
+        ]
+      }
+    ],
+    "assertions": [
+      { "type": "requestMethod", "expected": "GET" },
+      { "type": "requestPath", "expected": "/messages/42/attachments" },
+      { "type": "noError" },
+      { "type": "responseBody", "path": "1.attachment", "expected": 2 },
+      { "type": "responseBody", "path": "1.filename", "expected": "notes.txt" }
+    ],
+    "tags": ["messages", "attachments"]
+  },
+  {
+    "name": "Describing an attachment reads it by its position under its message",
     "operation": "GetMessageAttachment",
     "method": "GET",
-    "path": "/messages/{messageId}/attachments/{attachmentId}",
-    "pathParams": { "messageId": 42, "attachmentId": "eyJfcmFpbHMiOnt9fQ--0123abcd" },
+    "path": "/messages/{messageId}/attachments/{attachment}",
+    "pathParams": { "messageId": 42, "attachment": 1 },
     "mockResponses": [
       {
         "status": 200,
@@ -13,7 +37,7 @@
     ],
     "assertions": [
       { "type": "requestMethod", "expected": "GET" },
-      { "type": "requestPath", "expected": "/messages/42/attachments/eyJfcmFpbHMiOnt9fQ--0123abcd" },
+      { "type": "requestPath", "expected": "/messages/42/attachments/1" },
       { "type": "noError" },
       { "type": "responseBody", "path": "filename", "expected": "invoice.pdf" },
       { "type": "responseBody", "path": "byte_size", "expected": 52000 },
@@ -25,8 +49,8 @@
     "name": "A text attachment carries its text and no page count",
     "operation": "GetMessageAttachment",
     "method": "GET",
-    "path": "/messages/{messageId}/attachments/{attachmentId}",
-    "pathParams": { "messageId": 42, "attachmentId": "eyJfcmFpbHMiOnt9fQ--0123abcd" },
+    "path": "/messages/{messageId}/attachments/{attachment}",
+    "pathParams": { "messageId": 42, "attachment": 1 },
     "mockResponses": [
       {
         "status": 200,
@@ -51,8 +75,8 @@
     "name": "Rendering an attachment's page reads it by its number and answers a base64 JPEG",
     "operation": "GetMessageAttachmentPage",
     "method": "GET",
-    "path": "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
-    "pathParams": { "messageId": 42, "attachmentId": "eyJfcmFpbHMiOnt9fQ--0123abcd", "page": 2 },
+    "path": "/messages/{messageId}/attachments/{attachment}/pages/{page}",
+    "pathParams": { "messageId": 42, "attachment": 1, "page": 2 },
     "mockResponses": [
       {
         "status": 200,
@@ -61,7 +85,7 @@
     ],
     "assertions": [
       { "type": "requestMethod", "expected": "GET" },
-      { "type": "requestPath", "expected": "/messages/42/attachments/eyJfcmFpbHMiOnt9fQ--0123abcd/pages/2" },
+      { "type": "requestPath", "expected": "/messages/42/attachments/1/pages/2" },
       { "type": "noError" },
       { "type": "responseBody", "path": "page", "expected": 2 },
       { "type": "responseBody", "path": "content_type", "expected": "image/jpeg" },
@@ -73,8 +97,8 @@
     "name": "A page HEY can't render is a validation error, not retried",
     "operation": "GetMessageAttachmentPage",
     "method": "GET",
-    "path": "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
-    "pathParams": { "messageId": 42, "attachmentId": "eyJfcmFpbHMiOnt9fQ--0123abcd", "page": 1 },
+    "path": "/messages/{messageId}/attachments/{attachment}/pages/{page}",
+    "pathParams": { "messageId": 42, "attachment": 1, "page": 1 },
     "mockResponses": [{ "status": 422, "body": { "error": "password_protected" } }],
     "assertions": [
       { "type": "errorCode", "expected": "validation" },
@@ -88,8 +112,8 @@
     "name": "An attachment of a message in Spam is forbidden",
     "operation": "GetMessageAttachment",
     "method": "GET",
-    "path": "/messages/{messageId}/attachments/{attachmentId}",
-    "pathParams": { "messageId": 42, "attachmentId": "eyJfcmFpbHMiOnt9fQ--0123abcd" },
+    "path": "/messages/{messageId}/attachments/{attachment}",
+    "pathParams": { "messageId": 42, "attachment": 1 },
     "mockResponses": [{ "status": 403, "body": { "error": "spam" } }],
     "assertions": [
       { "type": "errorCode", "expected": "forbidden" },
@@ -102,8 +126,8 @@
     "name": "A busy renderer is waited out: 503 is retried",
     "operation": "GetMessageAttachmentPage",
     "method": "GET",
-    "path": "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
-    "pathParams": { "messageId": 42, "attachmentId": "eyJfcmFpbHMiOnt9fQ--0123abcd", "page": 1 },
+    "path": "/messages/{messageId}/attachments/{attachment}/pages/{page}",
+    "pathParams": { "messageId": 42, "attachment": 1, "page": 1 },
     "mockResponses": [
       { "status": 503, "headers": { "Retry-After": "0" } },
       { "status": 200, "body": { "page": 1, "page_count": 1, "content_type": "image/jpeg", "image": "/9j/" } }

@@ -3333,10 +3333,10 @@ pub static GET_MESSAGE_ATTACHMENT: Route = Route {
     id: "GetMessageAttachment",
     service: "Messages",
     method: Method::GET,
-    path: "/messages/{messageId}/attachments/{attachmentId}",
-    pattern: "/messages/{messageId}/attachments/{attachmentId}",
+    path: "/messages/{messageId}/attachments/{attachment}",
+    pattern: "/messages/{messageId}/attachments/{attachment}",
     resource: "Messages",
-    resource_type: "message",
+    resource_type: "attachment",
     params: &[
         RouteParam {
             name: "messageId",
@@ -3344,9 +3344,9 @@ pub static GET_MESSAGE_ATTACHMENT: Route = Route {
             kind: ParamKind::Int64,
         },
         RouteParam {
-            name: "attachmentId",
+            name: "attachment",
             role: ParamRole::Recording,
-            kind: ParamKind::String,
+            kind: ParamKind::Int32,
         },
     ],
     idempotent: true,
@@ -3369,8 +3369,8 @@ pub static GET_MESSAGE_ATTACHMENT_PAGE: Route = Route {
     id: "GetMessageAttachmentPage",
     service: "Messages",
     method: Method::GET,
-    path: "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
-    pattern: "/messages/{messageId}/attachments/{attachmentId}/pages/{page}",
+    path: "/messages/{messageId}/attachments/{attachment}/pages/{page}",
+    pattern: "/messages/{messageId}/attachments/{attachment}/pages/{page}",
     resource: "Messages",
     resource_type: "attachment_page",
     params: &[
@@ -3380,9 +3380,9 @@ pub static GET_MESSAGE_ATTACHMENT_PAGE: Route = Route {
             kind: ParamKind::Int64,
         },
         RouteParam {
-            name: "attachmentId",
+            name: "attachment",
             role: ParamRole::Parent,
-            kind: ParamKind::String,
+            kind: ParamKind::Int32,
         },
         RouteParam {
             name: "page",
@@ -4651,6 +4651,35 @@ pub static LIST_JOURNAL_ENTRIES: Route = Route {
     unsigned: false,
     no_redirect: false,
     pagination: Pagination::Link,
+    retry: Retry {
+        max: 3,
+        base_delay_ms: 1000,
+        retry_on: &[429, 503],
+    },
+};
+
+pub static LIST_MESSAGE_ATTACHMENTS: Route = Route {
+    id: "ListMessageAttachments",
+    service: "Messages",
+    method: Method::GET,
+    path: "/messages/{messageId}/attachments",
+    pattern: "/messages/{messageId}/attachments",
+    resource: "Messages",
+    resource_type: "message",
+    params: &[RouteParam {
+        name: "messageId",
+        role: ParamRole::Parent,
+        kind: ParamKind::Int64,
+    }],
+    idempotent: true,
+    readonly: true,
+    html: false,
+    download: None,
+    empty_on: &[],
+    lenient_success: false,
+    unsigned: false,
+    no_redirect: false,
+    pagination: Pagination::None,
     retry: Retry {
         max: 3,
         base_delay_ms: 1000,
@@ -7121,6 +7150,7 @@ pub static ROUTES: &[&Route] = &[
     &LIST_ENTRY_ICAL_EVENTS,
     &LIST_INBOUND_REDELIVERIES,
     &LIST_JOURNAL_ENTRIES,
+    &LIST_MESSAGE_ATTACHMENTS,
     &LIST_NOTIFICATION_BELLS,
     &LIST_PUBLICATIONS,
     &LIST_RECYCLABLES,
