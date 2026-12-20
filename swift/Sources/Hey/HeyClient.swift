@@ -368,8 +368,9 @@ public final class HeyClient: Sendable {
         }
         var answered = try await attempt(operation, url, key: key)
         // A server that refuses keys gets the create once more without the one the SDK minted: a
-        // new request, never retried. A caller's key is the caller's to drop.
-        if key?.minted == true, answered.received.status == 400,
+        // new request, never retried. A caller's key is the caller's to drop, and an open-world
+        // create, which can reach people outside the mailbox, is never sent again.
+        if key?.minted == true, !isOpenWorld(operation), answered.received.status == 400,
            IdempotencyKey.errorCode(answered.received.body) == IdempotencyKey.unsupported
         {
             let refusal = HeyError.fromResponse(
@@ -468,6 +469,12 @@ public final class HeyClient: Sendable {
         var leftOrigin = false
     }
 
+    /// Whether the operation's route can reach people outside the mailbox: such a write is sent
+    /// once, whatever answer comes back.
+    private func isOpenWorld(_ operation: HeyOperation) -> Bool {
+        operation.route.map { Routes.openWorld.contains($0.id) } ?? false
+    }
+
     /// The auth strategy failed to sign a hop; the failure is passed on as the strategy threw it.
     private struct Unsigned: Error {
         let failure: any Error
@@ -479,7 +486,7 @@ public final class HeyClient: Sendable {
         let hooks = shared.hooks
         let keyed = key != nil
         let budget = budget(operation, keyed: keyed)
-        let openWorld = operation.route.map { Routes.openWorld.contains($0.id) } ?? false
+        let openWorld = isOpenWorld(operation)
         // A keyed create is resent only to an origin that has said it honours keys, and never when
         // it can reach people outside the mailbox. Read at each decision: the answer before it may
         // have just said so.
@@ -1117,6 +1124,9 @@ public final class HeyClient: Sendable {
                 empty: operation.emptyOn.contains(status), bodyError: bodyError)
         }
         if operation.emptyOn.contains(status) || (operation.capturesRedirects && formAnswerStatuses.contains(status)) {
+            // A status the route answers as empty (GetOngoingTimeTrack's 404) is a success, and a
+            // `require` read needs it confirmed as much as any 2xx.
+            try confirmFresh(operation, received, status: status)
             return Response(status: status, headers: headers, body: body, url: received.url, fromCache: false, empty: true)
         }
         if operation.capturesRedirects, redirectStatuses.contains(status) {

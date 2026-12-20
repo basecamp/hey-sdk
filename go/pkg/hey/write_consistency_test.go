@@ -3,6 +3,7 @@ package hey
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -641,7 +642,7 @@ func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 
 // net/http cannot replay a keyed create on its own: a bodied one has no GetBody, and a
 // bodiless one carries its key under the non-canonical map key net/http's replay check
-// does not read, unless its origin honours keys and the client would resend it anyway.
+// does not read, whatever its origin's support and whether the client would resend it.
 func TestGuardTransportReplay(t *testing.T) {
 	base := &recordingTransport{}
 	client := NewClient(&Config{BaseURL: "https://app.hey.com"}, &StaticTokenProvider{Token: "test-token"},
@@ -672,8 +673,44 @@ func TestGuardTransportReplay(t *testing.T) {
 	if !hidden(once) {
 		t.Errorf("NoRetry bodiless create on an honoured origin: header %v", once.Header)
 	}
-	if !canonical(resendable) {
-		t.Errorf("resendable bodiless create on an honoured origin: header %v, want the canonical key", resendable.Header)
+	if !hidden(resendable) {
+		t.Errorf("resendable bodiless create on an honoured origin: header %v, want the key hidden", resendable.Header)
+	}
+}
+
+// On an origin that honours keys, a bodiless keyed create whose reused keep-alive
+// connection dies unanswered is still sent no more times than the client's own budget
+// allows: with no retries, once, net/http replaying nothing behind the loop's back.
+func TestBodilessKeyedCreateHonouredNotReplayedPastBudget(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Idempotency-Key-Honored", "?1")
+		if r.Method == http.MethodPost {
+			dropConnection(w)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `[]`)
+	})
+	client := consistencyClient(s, WithMaxRetries(0))
+	ctx := context.Background()
+	if _, err := client.Get(ctx, "/boxes.json"); err != nil {
+		t.Fatal(err)
+	}
+	if !client.idempotency.honoured() {
+		t.Fatal("the read did not leave the origin honoured")
+	}
+	_, err := client.TimeTracks().Start(ctx)
+	var posts int
+	for _, r := range s.recorded() {
+		if r.Method == http.MethodPost {
+			posts++
+		}
+	}
+	if posts != 1 {
+		t.Fatalf("the create reached the server %d times, want once", posts)
+	}
+	if e := AsError(err); e.Code != CodeNetwork || e.IdempotencyKey == "" {
+		t.Fatalf("err = %#v, want a network error carrying the key", err)
 	}
 }
 
@@ -728,5 +765,160 @@ func TestKeyedCreatePlain409MapsAsBefore(t *testing.T) {
 	}
 	if n := len(s.recorded()); n != 1 {
 		t.Fatalf("requests = %d, want 1", n)
+	}
+}
+
+// A refused minted key on an open-world create is not resent without it: the refusal fails
+// as any 400, carrying the key, after the one request.
+func TestOpenWorldRefusedKeyNotResent(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"code":"idempotency_unsupported"}`)
+	})
+	client := consistencyClient(s)
+	_, err := client.Messages().Send(context.Background(), MessageContent{
+		ActingSenderID: 314, Subject: "Lunch", Content: "<div>Noon?</div>", To: []string{"maria@example.com"},
+	})
+	reqs := s.recorded()
+	if len(reqs) != 1 {
+		t.Fatalf("requests = %d, want the one keyed send", len(reqs))
+	}
+	if e := AsError(err); e.HTTPStatus != http.StatusBadRequest || e.IdempotencyKey == "" ||
+		e.IdempotencyKey != reqs[0].Header.Get("Idempotency-Key") {
+		t.Fatalf("err = %#v, want the 400 carrying the key sent", err)
+	}
+}
+
+// A refused minted key on a create that is not open-world is sent once more without it,
+// under NoRetry too: that request is a new one the server did not run, not a retry.
+func TestRefusedMintedKeyResentKeylessUnderNoRetry(t *testing.T) {
+	s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		w.Header().Set("Content-Type", "application/json")
+		if n == 0 {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"code":"idempotency_unsupported"}`)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":1}`)
+	})
+	client := consistencyClient(s)
+	ctx := WithRequestOptions(context.Background(), RequestOptions{NoRetry: true})
+	if _, err := client.Habits().Create(ctx, habit); err != nil {
+		t.Fatal(err)
+	}
+	reqs := s.recorded()
+	if len(reqs) != 2 || reqs[0].Header.Get("Idempotency-Key") == "" || reqs[1].Header.Get("Idempotency-Key") != "" {
+		t.Fatalf("requests = %d, want a keyed create, then one without the key", len(reqs))
+	}
+}
+
+// Every error a keyed create fails with carries its key, a failure to read or decode the
+// response included, keeping its status and its cause.
+func TestKeyedCreateResponseFailureCarriesKey(t *testing.T) {
+	keyOf := func(s *consistencyServer) string {
+		for _, r := range s.recorded() {
+			if r.Method == http.MethodPost {
+				return r.Header.Get("Idempotency-Key")
+			}
+		}
+		return ""
+	}
+	t.Run("oversized error body", func(t *testing.T) {
+		s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = io.WriteString(w, `{"errors":["`+strings.Repeat("x", 4096)+`"]}`)
+		})
+		client := consistencyClient(s, WithMaxResponseBodyBytes(256))
+		_, err := client.Habits().Create(context.Background(), habit)
+		e := AsError(err)
+		if !errors.Is(err, ErrResponseTooLarge) || e.HTTPStatus != http.StatusUnprocessableEntity ||
+			e.IdempotencyKey == "" || e.IdempotencyKey != keyOf(s) {
+			t.Fatalf("err = %#v, want ErrResponseTooLarge with status 422 and the key sent", err)
+		}
+	})
+	t.Run("truncated success", func(t *testing.T) {
+		s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Content-Length", "100")
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":`)
+		})
+		client := consistencyClient(s)
+		_, err := client.Habits().Create(context.Background(), habit)
+		e := AsError(err)
+		if !errors.Is(err, io.ErrUnexpectedEOF) || e.HTTPStatus != http.StatusCreated ||
+			e.IdempotencyKey == "" || e.IdempotencyKey != keyOf(s) {
+			t.Fatalf("err = %#v, want the read failure with status 201 and the key sent", err)
+		}
+	})
+	t.Run("malformed success", func(t *testing.T) {
+		s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":`)
+		})
+		client := consistencyClient(s)
+		_, err := client.Habits().Create(context.Background(), habit)
+		var syntax *json.SyntaxError
+		e := AsError(err)
+		if !errors.As(err, &syntax) || e.HTTPStatus != http.StatusCreated ||
+			e.IdempotencyKey == "" || e.IdempotencyKey != keyOf(s) {
+			t.Fatalf("err = %#v, want the decode failure with status 201 and the key sent", err)
+		}
+	})
+	t.Run("direct parse", func(t *testing.T) {
+		s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Content-Length", "100")
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = io.WriteString(w, `{"error":`)
+		})
+		client := consistencyClient(s, WithMaxRetries(0))
+		_, err := client.Topics().UndoSend(context.Background(), 7)
+		e := AsError(err)
+		if e.HTTPStatus != http.StatusInternalServerError || e.IdempotencyKey == "" || e.IdempotencyKey != keyOf(s) {
+			t.Fatalf("err = %#v, want the read failure with status 500 and the key sent", err)
+		}
+	})
+}
+
+// GetOngoingTimeTrack's 404 is an empty answer, which maps to success: under
+// FreshnessRequire it fails not confirmed unless HEY answered it Freshness: fresh.
+func TestEmptyAnswerRequiresFresh(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		freshness string
+		want      string
+	}{
+		{"unknown", "", "unknown"},
+		{"stale", "stale", "stale"},
+		{"fresh", "fresh", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newConsistencyServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+				if tc.freshness != "" {
+					w.Header().Set("Freshness", tc.freshness)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = io.WriteString(w, `{"error":"Not found"}`)
+			})
+			client := consistencyClient(s)
+			ctx := WithRequestOptions(context.Background(), RequestOptions{Freshness: FreshnessRequire})
+			track, err := client.TimeTracks().GetOngoing(ctx)
+			var nc *NotConfirmedError
+			switch {
+			case tc.want == "" && (err != nil || track != nil):
+				t.Fatalf("GetOngoing = %v, %v; want no track, no error", track, err)
+			case tc.want != "" && (!errors.As(err, &nc) || nc.Freshness != tc.want || nc.HTTPStatus != http.StatusNotFound):
+				t.Fatalf("err = %#v, want not confirmed (%s, 404)", err, tc.want)
+			}
+			if n := len(s.recorded()); n != 1 {
+				t.Fatalf("requests = %d, want 1", n)
+			}
+		})
 	}
 }

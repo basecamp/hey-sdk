@@ -4938,7 +4938,32 @@ type RetryGate interface {
 	// Resend reports whether resp refuses the call's key in a way that sends the request
 	// once more without it, and the context that one request is built under. That
 	// request is never resent itself.
+	// It is never asked about an open-world operation, which is never sent again.
 	Resend(ctx context.Context, req *http.Request, resp *http.Response) (context.Context, bool)
+}
+
+// ResponseFailureGate is a RetryGate that also hears of a gated call's response that could
+// not be read or decoded: a body past its limit or lost mid-stream, a success whose body
+// does not decode. The Parse function hands it the response and the failure, and returns
+// what it answers, so the error a keyed create fails with can name the key it sent.
+type ResponseFailureGate interface {
+	ResponseFailed(resp *http.Response, err error) error
+}
+
+// responseFailureKey carries a call's ResponseFailureGate on the context every attempt of
+// it is sent with, where a Parse function, which sees only the response, finds it.
+type responseFailureKey struct{}
+
+// responseFailed is err, a failure to read or decode rsp, as the gate that began rsp's call
+// answers it; err itself for a call no ResponseFailureGate began.
+func responseFailed(rsp *http.Response, err error) error {
+	if rsp == nil || rsp.Request == nil {
+		return err
+	}
+	if gate, ok := rsp.Request.Context().Value(responseFailureKey{}).(ResponseFailureGate); ok {
+		return gate.ResponseFailed(rsp, err)
+	}
+	return err
 }
 
 // ClientOption allows setting custom parameters during construction
@@ -5112,7 +5137,8 @@ func (c *Client) doWithRetry(ctx context.Context, buildRequest func() (*http.Req
 // once more only after a 401 the AuthRefresher answered. With one, every attempt carries
 // the context the gate began the call with, and the call is resent under the operation's
 // retry policy while the gate finds it eligible at each decision. An open-world operation
-// (openWorldOperations) and a call SendOnce names are never eligible, and never probe.
+// (openWorldOperations) and a call SendOnce names are never eligible, and never probe; an
+// open-world operation is not resent without its key either.
 func (c *Client) doGatedPost(ctx context.Context, buildRequest func() (*http.Request, error), operationId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	if c.RetryGate == nil || operationMetadata[operationId].Unsigned {
 		return c.doWithRetry(ctx, buildRequest, false, operationId, reqEditors...)
@@ -5120,6 +5146,9 @@ func (c *Client) doGatedPost(ctx context.Context, buildRequest func() (*http.Req
 	gate := c.RetryGate
 	resendable := !openWorldOperations[operationId] && (c.SendOnce == nil || !c.SendOnce(ctx))
 	ctx = gate.BeginCall(ctx, operationId, resendable)
+	if failures, ok := gate.(ResponseFailureGate); ok {
+		ctx = context.WithValue(ctx, responseFailureKey{}, failures)
+	}
 	policy := c.RetryPolicy(operationId)
 	last := policy.MaxAttempts
 	delay := policy.BaseDelay
@@ -5185,7 +5214,9 @@ func (c *Client) doGatedPost(ctx context.Context, buildRequest func() (*http.Req
 			continue
 		}
 
-		if !keyless {
+		// An open-world operation is never sent again, a keyless resend included: its
+		// refusal answers as any other status does.
+		if !keyless && !openWorldOperations[operationId] {
 			if resendCtx, ok := gate.Resend(ctx, req, resp); ok {
 				_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 				_ = resp.Body.Close()
@@ -44878,7 +44909,7 @@ func ParseGetAccountBillingResponse(rsp *http.Response) (*GetAccountBillingRespo
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetAccountBillingResponse{
@@ -44935,7 +44966,7 @@ func ParseGetAccountBillingResponse(rsp *http.Response) (*GetAccountBillingRespo
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -44950,7 +44981,7 @@ func ParseCreateAccountCancellationResponse(rsp *http.Response) (*CreateAccountC
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateAccountCancellationResponse{
@@ -45010,7 +45041,7 @@ func ParseCreateAccountCancellationResponse(rsp *http.Response) (*CreateAccountC
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45025,7 +45056,7 @@ func ParseGetCatchallResponse(rsp *http.Response) (*GetCatchallResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetCatchallResponse{
@@ -45082,7 +45113,7 @@ func ParseGetCatchallResponse(rsp *http.Response) (*GetCatchallResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45097,7 +45128,7 @@ func ParseToggleCatchallResponse(rsp *http.Response) (*ToggleCatchallResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ToggleCatchallResponse{
@@ -45154,7 +45185,7 @@ func ParseToggleCatchallResponse(rsp *http.Response) (*ToggleCatchallResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45169,7 +45200,7 @@ func ParseGetClosedAccountResponse(rsp *http.Response) (*GetClosedAccountRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetClosedAccountResponse{
@@ -45219,7 +45250,7 @@ func ParseGetClosedAccountResponse(rsp *http.Response) (*GetClosedAccountRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45234,7 +45265,7 @@ func ParseCreateAccountDeletionResponse(rsp *http.Response) (*CreateAccountDelet
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateAccountDeletionResponse{
@@ -45294,7 +45325,7 @@ func ParseCreateAccountDeletionResponse(rsp *http.Response) (*CreateAccountDelet
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45309,7 +45340,7 @@ func ParseDeleteExtenzionResponse(rsp *http.Response) (*DeleteExtenzionResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteExtenzionResponse{
@@ -45362,7 +45393,7 @@ func ParseDeleteExtenzionResponse(rsp *http.Response) (*DeleteExtenzionResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45377,7 +45408,7 @@ func ParseListAccountExportsResponse(rsp *http.Response) (*ListAccountExportsRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListAccountExportsResponse{
@@ -45434,7 +45465,7 @@ func ParseListAccountExportsResponse(rsp *http.Response) (*ListAccountExportsRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45449,7 +45480,7 @@ func ParseCreateAccountExportResponse(rsp *http.Response) (*CreateAccountExportR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateAccountExportResponse{
@@ -45520,7 +45551,7 @@ func ParseCreateAccountExportResponse(rsp *http.Response) (*CreateAccountExportR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45541,7 +45572,7 @@ func ParseGetAccountExportDownloadResponse(rsp *http.Response) (*GetAccountExpor
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetAccountExportDownloadResponse{
@@ -45598,7 +45629,7 @@ func ParseGetAccountExportDownloadResponse(rsp *http.Response) (*GetAccountExpor
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45613,7 +45644,7 @@ func ParseGetAccountFamilyResponse(rsp *http.Response) (*GetAccountFamilyRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetAccountFamilyResponse{
@@ -45670,7 +45701,7 @@ func ParseGetAccountFamilyResponse(rsp *http.Response) (*GetAccountFamilyRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45685,7 +45716,7 @@ func ParseCreateAccountFamilyInvitationAcceptanceResponse(rsp *http.Response) (*
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateAccountFamilyInvitationAcceptanceResponse{
@@ -45745,7 +45776,7 @@ func ParseCreateAccountFamilyInvitationAcceptanceResponse(rsp *http.Response) (*
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45760,7 +45791,7 @@ func ParseGetAccountFamilyInvitationResponse(rsp *http.Response) (*GetAccountFam
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetAccountFamilyInvitationResponse{
@@ -45810,7 +45841,7 @@ func ParseGetAccountFamilyInvitationResponse(rsp *http.Response) (*GetAccountFam
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45825,7 +45856,7 @@ func ParseGetAccountInvoiceResponse(rsp *http.Response) (*GetAccountInvoiceRespo
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetAccountInvoiceResponse{
@@ -45882,7 +45913,7 @@ func ParseGetAccountInvoiceResponse(rsp *http.Response) (*GetAccountInvoiceRespo
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45897,7 +45928,7 @@ func ParseGetAccountPaidStatusResponse(rsp *http.Response) (*GetAccountPaidStatu
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetAccountPaidStatusResponse{
@@ -45954,7 +45985,7 @@ func ParseGetAccountPaidStatusResponse(rsp *http.Response) (*GetAccountPaidStatu
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -45969,7 +46000,7 @@ func ParseAdvancedSearchResponse(rsp *http.Response) (*AdvancedSearchResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &AdvancedSearchResponse{
@@ -46012,7 +46043,7 @@ func ParseAdvancedSearchResponse(rsp *http.Response) (*AdvancedSearchResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46027,7 +46058,7 @@ func ParseGetAdvancedSearchFiltersResponse(rsp *http.Response) (*GetAdvancedSear
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetAdvancedSearchFiltersResponse{
@@ -46070,7 +46101,7 @@ func ParseGetAdvancedSearchFiltersResponse(rsp *http.Response) (*GetAdvancedSear
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46085,7 +46116,7 @@ func ParseListAddressableContactsResponse(rsp *http.Response) (*ListAddressableC
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListAddressableContactsResponse{
@@ -46128,7 +46159,7 @@ func ParseListAddressableContactsResponse(rsp *http.Response) (*ListAddressableC
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46143,7 +46174,7 @@ func ParseListBoxesResponse(rsp *http.Response) (*ListBoxesResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListBoxesResponse{
@@ -46186,7 +46217,7 @@ func ParseListBoxesResponse(rsp *http.Response) (*ListBoxesResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46201,7 +46232,7 @@ func ParseGetBoxResponse(rsp *http.Response) (*GetBoxResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetBoxResponse{
@@ -46251,7 +46282,7 @@ func ParseGetBoxResponse(rsp *http.Response) (*GetBoxResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46266,7 +46297,7 @@ func ParseCreateBoxDesignationResponse(rsp *http.Response) (*CreateBoxDesignatio
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateBoxDesignationResponse{
@@ -46319,7 +46350,7 @@ func ParseCreateBoxDesignationResponse(rsp *http.Response) (*CreateBoxDesignatio
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46334,7 +46365,7 @@ func ParseDeleteBoxDesignationResponse(rsp *http.Response) (*DeleteBoxDesignatio
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteBoxDesignationResponse{
@@ -46380,7 +46411,7 @@ func ParseDeleteBoxDesignationResponse(rsp *http.Response) (*DeleteBoxDesignatio
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46395,7 +46426,7 @@ func ParseGetBoxGlanceResponse(rsp *http.Response) (*GetBoxGlanceResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetBoxGlanceResponse{
@@ -46445,7 +46476,7 @@ func ParseGetBoxGlanceResponse(rsp *http.Response) (*GetBoxGlanceResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46460,7 +46491,7 @@ func ParseRecordBoxGlanceResponse(rsp *http.Response) (*RecordBoxGlanceResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &RecordBoxGlanceResponse{
@@ -46506,7 +46537,7 @@ func ParseRecordBoxGlanceResponse(rsp *http.Response) (*RecordBoxGlanceResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46521,7 +46552,7 @@ func ParseListBoxGroupsResponse(rsp *http.Response) (*ListBoxGroupsResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListBoxGroupsResponse{
@@ -46571,7 +46602,7 @@ func ParseListBoxGroupsResponse(rsp *http.Response) (*ListBoxGroupsResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46586,7 +46617,7 @@ func ParseCreateBoxGroupResponse(rsp *http.Response) (*CreateBoxGroupResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateBoxGroupResponse{
@@ -46636,7 +46667,7 @@ func ParseCreateBoxGroupResponse(rsp *http.Response) (*CreateBoxGroupResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46651,7 +46682,7 @@ func ParseDeleteBoxGroupResponse(rsp *http.Response) (*DeleteBoxGroupResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteBoxGroupResponse{
@@ -46697,7 +46728,7 @@ func ParseDeleteBoxGroupResponse(rsp *http.Response) (*DeleteBoxGroupResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46712,7 +46743,7 @@ func ParseGetBoxGroupResponse(rsp *http.Response) (*GetBoxGroupResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetBoxGroupResponse{
@@ -46762,7 +46793,7 @@ func ParseGetBoxGroupResponse(rsp *http.Response) (*GetBoxGroupResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46777,7 +46808,7 @@ func ParseMarkBoxSeenResponse(rsp *http.Response) (*MarkBoxSeenResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MarkBoxSeenResponse{
@@ -46823,7 +46854,7 @@ func ParseMarkBoxSeenResponse(rsp *http.Response) (*MarkBoxSeenResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46838,7 +46869,7 @@ func ParseGetBoxPostingChangesResponse(rsp *http.Response) (*GetBoxPostingChange
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetBoxPostingChangesResponse{
@@ -46895,7 +46926,7 @@ func ParseGetBoxPostingChangesResponse(rsp *http.Response) (*GetBoxPostingChange
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46910,7 +46941,7 @@ func ParseGetBubbleboxResponse(rsp *http.Response) (*GetBubbleboxResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetBubbleboxResponse{
@@ -46953,7 +46984,7 @@ func ParseGetBubbleboxResponse(rsp *http.Response) (*GetBubbleboxResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -46968,7 +46999,7 @@ func ParseCreateBulkReplyResponse(rsp *http.Response) (*CreateBulkReplyResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateBulkReplyResponse{
@@ -47018,7 +47049,7 @@ func ParseCreateBulkReplyResponse(rsp *http.Response) (*CreateBulkReplyResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47033,7 +47064,7 @@ func ParseNewBulkReplyResponse(rsp *http.Response) (*NewBulkReplyResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &NewBulkReplyResponse{
@@ -47083,7 +47114,7 @@ func ParseNewBulkReplyResponse(rsp *http.Response) (*NewBulkReplyResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47098,7 +47129,7 @@ func ParseListAttendableContactsResponse(rsp *http.Response) (*ListAttendableCon
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListAttendableContactsResponse{
@@ -47141,7 +47172,7 @@ func ParseListAttendableContactsResponse(rsp *http.Response) (*ListAttendableCon
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47156,7 +47187,7 @@ func ParseListCalendarDaysResponse(rsp *http.Response) (*ListCalendarDaysRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListCalendarDaysResponse{
@@ -47199,7 +47230,7 @@ func ParseListCalendarDaysResponse(rsp *http.Response) (*ListCalendarDaysRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47214,7 +47245,7 @@ func ParseGetCalendarDayResponse(rsp *http.Response) (*GetCalendarDayResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetCalendarDayResponse{
@@ -47264,7 +47295,7 @@ func ParseGetCalendarDayResponse(rsp *http.Response) (*GetCalendarDayResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47279,7 +47310,7 @@ func ParseUncompleteHabitResponse(rsp *http.Response) (*UncompleteHabitResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UncompleteHabitResponse{
@@ -47329,7 +47360,7 @@ func ParseUncompleteHabitResponse(rsp *http.Response) (*UncompleteHabitResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47344,7 +47375,7 @@ func ParseCompleteHabitResponse(rsp *http.Response) (*CompleteHabitResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CompleteHabitResponse{
@@ -47394,7 +47425,7 @@ func ParseCompleteHabitResponse(rsp *http.Response) (*CompleteHabitResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47409,7 +47440,7 @@ func ParseGetJournalEntryResponse(rsp *http.Response) (*GetJournalEntryResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetJournalEntryResponse{
@@ -47459,7 +47490,7 @@ func ParseGetJournalEntryResponse(rsp *http.Response) (*GetJournalEntryResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47474,7 +47505,7 @@ func ParseUpdateJournalEntryResponse(rsp *http.Response) (*UpdateJournalEntryRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateJournalEntryResponse{
@@ -47531,7 +47562,7 @@ func ParseUpdateJournalEntryResponse(rsp *http.Response) (*UpdateJournalEntryRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47546,7 +47577,7 @@ func ParseDeleteCalendarEventResponse(rsp *http.Response) (*DeleteCalendarEventR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteCalendarEventResponse{
@@ -47592,7 +47623,7 @@ func ParseDeleteCalendarEventResponse(rsp *http.Response) (*DeleteCalendarEventR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47607,7 +47638,7 @@ func ParseDeleteCalendarEventOccurrenceResponse(rsp *http.Response) (*DeleteCale
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteCalendarEventOccurrenceResponse{
@@ -47653,7 +47684,7 @@ func ParseDeleteCalendarEventOccurrenceResponse(rsp *http.Response) (*DeleteCale
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47674,7 +47705,7 @@ func ParseReplyToCalendarEventResponse(rsp *http.Response) (*ReplyToCalendarEven
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ReplyToCalendarEventResponse{
@@ -47741,7 +47772,7 @@ func ParseReplyToCalendarEventResponse(rsp *http.Response) (*ReplyToCalendarEven
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47756,7 +47787,7 @@ func ParseCreateHabitResponse(rsp *http.Response) (*CreateHabitResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateHabitResponse{
@@ -47806,7 +47837,7 @@ func ParseCreateHabitResponse(rsp *http.Response) (*CreateHabitResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47821,7 +47852,7 @@ func ParseDeleteHabitResponse(rsp *http.Response) (*DeleteHabitResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteHabitResponse{
@@ -47867,7 +47898,7 @@ func ParseDeleteHabitResponse(rsp *http.Response) (*DeleteHabitResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47882,7 +47913,7 @@ func ParseUpdateHabitResponse(rsp *http.Response) (*UpdateHabitResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateHabitResponse{
@@ -47939,7 +47970,7 @@ func ParseUpdateHabitResponse(rsp *http.Response) (*UpdateHabitResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -47954,7 +47985,7 @@ func ParseResumeHabitResponse(rsp *http.Response) (*ResumeHabitResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ResumeHabitResponse{
@@ -48000,7 +48031,7 @@ func ParseResumeHabitResponse(rsp *http.Response) (*ResumeHabitResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48015,7 +48046,7 @@ func ParseStopHabitResponse(rsp *http.Response) (*StopHabitResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &StopHabitResponse{
@@ -48061,7 +48092,7 @@ func ParseStopHabitResponse(rsp *http.Response) (*StopHabitResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48082,7 +48113,7 @@ func ParseCreateIcalFileUploadResponse(rsp *http.Response) (*CreateIcalFileUploa
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateIcalFileUploadResponse{
@@ -48142,7 +48173,7 @@ func ParseCreateIcalFileUploadResponse(rsp *http.Response) (*CreateIcalFileUploa
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48157,7 +48188,7 @@ func ParseUpdateFirstWeekDayResponse(rsp *http.Response) (*UpdateFirstWeekDayRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateFirstWeekDayResponse{
@@ -48207,7 +48238,7 @@ func ParseUpdateFirstWeekDayResponse(rsp *http.Response) (*UpdateFirstWeekDayRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48222,7 +48253,7 @@ func ParseListJournalEntriesResponse(rsp *http.Response) (*ListJournalEntriesRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListJournalEntriesResponse{
@@ -48265,7 +48296,7 @@ func ParseListJournalEntriesResponse(rsp *http.Response) (*ListJournalEntriesRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48280,7 +48311,7 @@ func ParseGetOngoingTimeTrackResponse(rsp *http.Response) (*GetOngoingTimeTrackR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetOngoingTimeTrackResponse{
@@ -48323,7 +48354,7 @@ func ParseGetOngoingTimeTrackResponse(rsp *http.Response) (*GetOngoingTimeTrackR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48338,7 +48369,7 @@ func ParseStartTimeTrackResponse(rsp *http.Response) (*StartTimeTrackResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &StartTimeTrackResponse{
@@ -48395,7 +48426,7 @@ func ParseStartTimeTrackResponse(rsp *http.Response) (*StartTimeTrackResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48410,7 +48441,7 @@ func ParseListTimeTracksResponse(rsp *http.Response) (*ListTimeTracksResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListTimeTracksResponse{
@@ -48460,7 +48491,7 @@ func ParseListTimeTracksResponse(rsp *http.Response) (*ListTimeTracksResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48475,7 +48506,7 @@ func ParseCreateTimeTrackResponse(rsp *http.Response) (*CreateTimeTrackResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateTimeTrackResponse{
@@ -48532,7 +48563,7 @@ func ParseCreateTimeTrackResponse(rsp *http.Response) (*CreateTimeTrackResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48547,7 +48578,7 @@ func ParseListTimeTrackCategoriesResponse(rsp *http.Response) (*ListTimeTrackCat
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListTimeTrackCategoriesResponse{
@@ -48590,7 +48621,7 @@ func ParseListTimeTrackCategoriesResponse(rsp *http.Response) (*ListTimeTrackCat
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48605,7 +48636,7 @@ func ParseDeleteTimeTrackResponse(rsp *http.Response) (*DeleteTimeTrackResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteTimeTrackResponse{
@@ -48651,7 +48682,7 @@ func ParseDeleteTimeTrackResponse(rsp *http.Response) (*DeleteTimeTrackResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48666,7 +48697,7 @@ func ParseUpdateTimeTrackResponse(rsp *http.Response) (*UpdateTimeTrackResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateTimeTrackResponse{
@@ -48730,7 +48761,7 @@ func ParseUpdateTimeTrackResponse(rsp *http.Response) (*UpdateTimeTrackResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48745,7 +48776,7 @@ func ParseCreateCalendarTodoResponse(rsp *http.Response) (*CreateCalendarTodoRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateCalendarTodoResponse{
@@ -48795,7 +48826,7 @@ func ParseCreateCalendarTodoResponse(rsp *http.Response) (*CreateCalendarTodoRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48810,7 +48841,7 @@ func ParseDeleteCalendarTodoResponse(rsp *http.Response) (*DeleteCalendarTodoRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteCalendarTodoResponse{
@@ -48856,7 +48887,7 @@ func ParseDeleteCalendarTodoResponse(rsp *http.Response) (*DeleteCalendarTodoRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48871,7 +48902,7 @@ func ParseUpdateCalendarTodoResponse(rsp *http.Response) (*UpdateCalendarTodoRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateCalendarTodoResponse{
@@ -48928,7 +48959,7 @@ func ParseUpdateCalendarTodoResponse(rsp *http.Response) (*UpdateCalendarTodoRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -48943,7 +48974,7 @@ func ParseUncompleteCalendarTodoResponse(rsp *http.Response) (*UncompleteCalenda
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UncompleteCalendarTodoResponse{
@@ -48993,7 +49024,7 @@ func ParseUncompleteCalendarTodoResponse(rsp *http.Response) (*UncompleteCalenda
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49008,7 +49039,7 @@ func ParseCompleteCalendarTodoResponse(rsp *http.Response) (*CompleteCalendarTod
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CompleteCalendarTodoResponse{
@@ -49058,7 +49089,7 @@ func ParseCompleteCalendarTodoResponse(rsp *http.Response) (*CompleteCalendarTod
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49073,7 +49104,7 @@ func ParseListCalendarWeeksResponse(rsp *http.Response) (*ListCalendarWeeksRespo
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListCalendarWeeksResponse{
@@ -49116,7 +49147,7 @@ func ParseListCalendarWeeksResponse(rsp *http.Response) (*ListCalendarWeeksRespo
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49131,7 +49162,7 @@ func ParseGetCalendarWeekResponse(rsp *http.Response) (*GetCalendarWeekResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetCalendarWeekResponse{
@@ -49181,7 +49212,7 @@ func ParseGetCalendarWeekResponse(rsp *http.Response) (*GetCalendarWeekResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49196,7 +49227,7 @@ func ParseGetCalendarYearResponse(rsp *http.Response) (*GetCalendarYearResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetCalendarYearResponse{
@@ -49246,7 +49277,7 @@ func ParseGetCalendarYearResponse(rsp *http.Response) (*GetCalendarYearResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49261,7 +49292,7 @@ func ParseListCalendarsResponse(rsp *http.Response) (*ListCalendarsResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListCalendarsResponse{
@@ -49304,7 +49335,7 @@ func ParseListCalendarsResponse(rsp *http.Response) (*ListCalendarsResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49319,7 +49350,7 @@ func ParseGetCalendarRecordingsResponse(rsp *http.Response) (*GetCalendarRecordi
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetCalendarRecordingsResponse{
@@ -49369,7 +49400,7 @@ func ParseGetCalendarRecordingsResponse(rsp *http.Response) (*GetCalendarRecordi
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49384,7 +49415,7 @@ func ParseToggleCalendarResponse(rsp *http.Response) (*ToggleCalendarResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ToggleCalendarResponse{
@@ -49434,7 +49465,7 @@ func ParseToggleCalendarResponse(rsp *http.Response) (*ToggleCalendarResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49449,7 +49480,7 @@ func ParseGetClearancesResponse(rsp *http.Response) (*GetClearancesResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetClearancesResponse{
@@ -49492,7 +49523,7 @@ func ParseGetClearancesResponse(rsp *http.Response) (*GetClearancesResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49507,7 +49538,7 @@ func ParseBulkUpdateClearancesResponse(rsp *http.Response) (*BulkUpdateClearance
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &BulkUpdateClearancesResponse{
@@ -49557,7 +49588,7 @@ func ParseBulkUpdateClearancesResponse(rsp *http.Response) (*BulkUpdateClearance
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49572,7 +49603,7 @@ func ParsePuntClearancesResponse(rsp *http.Response) (*PuntClearancesResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &PuntClearancesResponse{
@@ -49611,7 +49642,7 @@ func ParsePuntClearancesResponse(rsp *http.Response) (*PuntClearancesResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49626,7 +49657,7 @@ func ParseUpdateClearanceResponse(rsp *http.Response) (*UpdateClearanceResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateClearanceResponse{
@@ -49683,7 +49714,7 @@ func ParseUpdateClearanceResponse(rsp *http.Response) (*UpdateClearanceResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49704,7 +49735,7 @@ func ParseCreateClipResponse(rsp *http.Response) (*CreateClipResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateClipResponse{
@@ -49761,7 +49792,7 @@ func ParseCreateClipResponse(rsp *http.Response) (*CreateClipResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49776,7 +49807,7 @@ func ParseListClipsResponse(rsp *http.Response) (*ListClipsResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListClipsResponse{
@@ -49819,7 +49850,7 @@ func ParseListClipsResponse(rsp *http.Response) (*ListClipsResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49840,7 +49871,7 @@ func ParseDeleteClipResponse(rsp *http.Response) (*DeleteClipResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteClipResponse{
@@ -49886,7 +49917,7 @@ func ParseDeleteClipResponse(rsp *http.Response) (*DeleteClipResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49907,7 +49938,7 @@ func ParseCreateCollectionResponse(rsp *http.Response) (*CreateCollectionRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateCollectionResponse{
@@ -49957,7 +49988,7 @@ func ParseCreateCollectionResponse(rsp *http.Response) (*CreateCollectionRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -49972,7 +50003,7 @@ func ParseListCollectionsResponse(rsp *http.Response) (*ListCollectionsResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListCollectionsResponse{
@@ -50015,7 +50046,7 @@ func ParseListCollectionsResponse(rsp *http.Response) (*ListCollectionsResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50036,7 +50067,7 @@ func ParseDeleteCollectionResponse(rsp *http.Response) (*DeleteCollectionRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteCollectionResponse{
@@ -50082,7 +50113,7 @@ func ParseDeleteCollectionResponse(rsp *http.Response) (*DeleteCollectionRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50097,7 +50128,7 @@ func ParseGetCollectionResponse(rsp *http.Response) (*GetCollectionResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetCollectionResponse{
@@ -50147,7 +50178,7 @@ func ParseGetCollectionResponse(rsp *http.Response) (*GetCollectionResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50162,7 +50193,7 @@ func ParseUpdateCollectionResponse(rsp *http.Response) (*UpdateCollectionRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateCollectionResponse{
@@ -50215,7 +50246,7 @@ func ParseUpdateCollectionResponse(rsp *http.Response) (*UpdateCollectionRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50230,7 +50261,7 @@ func ParseListContactsResponse(rsp *http.Response) (*ListContactsResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListContactsResponse{
@@ -50273,7 +50304,7 @@ func ParseListContactsResponse(rsp *http.Response) (*ListContactsResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50288,7 +50319,7 @@ func ParseCreateContactResponse(rsp *http.Response) (*CreateContactResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateContactResponse{
@@ -50345,7 +50376,7 @@ func ParseCreateContactResponse(rsp *http.Response) (*CreateContactResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50360,7 +50391,7 @@ func ParseEraseScreenedOutResponse(rsp *http.Response) (*EraseScreenedOutRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &EraseScreenedOutResponse{
@@ -50399,7 +50430,7 @@ func ParseEraseScreenedOutResponse(rsp *http.Response) (*EraseScreenedOutRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50414,7 +50445,7 @@ func ParseGetScreenedOutTopicsResponse(rsp *http.Response) (*GetScreenedOutTopic
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetScreenedOutTopicsResponse{
@@ -50457,7 +50488,7 @@ func ParseGetScreenedOutTopicsResponse(rsp *http.Response) (*GetScreenedOutTopic
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50472,7 +50503,7 @@ func ParseGetContactImportResponse(rsp *http.Response) (*GetContactImportRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetContactImportResponse{
@@ -50522,7 +50553,7 @@ func ParseGetContactImportResponse(rsp *http.Response) (*GetContactImportRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50537,7 +50568,7 @@ func ParseHideContactResponse(rsp *http.Response) (*HideContactResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &HideContactResponse{
@@ -50583,7 +50614,7 @@ func ParseHideContactResponse(rsp *http.Response) (*HideContactResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50598,7 +50629,7 @@ func ParseGetContactResponse(rsp *http.Response) (*GetContactResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetContactResponse{
@@ -50648,7 +50679,7 @@ func ParseGetContactResponse(rsp *http.Response) (*GetContactResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50663,7 +50694,7 @@ func ParseUpdateContactResponse(rsp *http.Response) (*UpdateContactResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateContactResponse{
@@ -50727,7 +50758,7 @@ func ParseUpdateContactResponse(rsp *http.Response) (*UpdateContactResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50742,7 +50773,7 @@ func ParseListContactAttachmentsResponse(rsp *http.Response) (*ListContactAttach
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListContactAttachmentsResponse{
@@ -50792,7 +50823,7 @@ func ParseListContactAttachmentsResponse(rsp *http.Response) (*ListContactAttach
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50807,7 +50838,7 @@ func ParseUnbundleContactResponse(rsp *http.Response) (*UnbundleContactResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UnbundleContactResponse{
@@ -50853,7 +50884,7 @@ func ParseUnbundleContactResponse(rsp *http.Response) (*UnbundleContactResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50868,7 +50899,7 @@ func ParseBundleContactResponse(rsp *http.Response) (*BundleContactResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &BundleContactResponse{
@@ -50921,7 +50952,7 @@ func ParseBundleContactResponse(rsp *http.Response) (*BundleContactResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -50936,7 +50967,7 @@ func ParseUpdateContactClearanceResponse(rsp *http.Response) (*UpdateContactClea
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateContactClearanceResponse{
@@ -50989,7 +51020,7 @@ func ParseUpdateContactClearanceResponse(rsp *http.Response) (*UpdateContactClea
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51004,7 +51035,7 @@ func ParseListContactEmailsFromResponse(rsp *http.Response) (*ListContactEmailsF
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListContactEmailsFromResponse{
@@ -51054,7 +51085,7 @@ func ParseListContactEmailsFromResponse(rsp *http.Response) (*ListContactEmailsF
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51069,7 +51100,7 @@ func ParseListContactEmailsToResponse(rsp *http.Response) (*ListContactEmailsToR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListContactEmailsToResponse{
@@ -51119,7 +51150,7 @@ func ParseListContactEmailsToResponse(rsp *http.Response) (*ListContactEmailsToR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51140,7 +51171,7 @@ func ParseMergeContactsResponse(rsp *http.Response) (*MergeContactsResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MergeContactsResponse{
@@ -51204,7 +51235,7 @@ func ParseMergeContactsResponse(rsp *http.Response) (*MergeContactsResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51219,7 +51250,7 @@ func ParseDeleteContactNoteResponse(rsp *http.Response) (*DeleteContactNoteRespo
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteContactNoteResponse{
@@ -51265,7 +51296,7 @@ func ParseDeleteContactNoteResponse(rsp *http.Response) (*DeleteContactNoteRespo
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51280,7 +51311,7 @@ func ParseGetContactNoteResponse(rsp *http.Response) (*GetContactNoteResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetContactNoteResponse{
@@ -51330,7 +51361,7 @@ func ParseGetContactNoteResponse(rsp *http.Response) (*GetContactNoteResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51345,7 +51376,7 @@ func ParseUpdateContactNoteResponse(rsp *http.Response) (*UpdateContactNoteRespo
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateContactNoteResponse{
@@ -51402,7 +51433,7 @@ func ParseUpdateContactNoteResponse(rsp *http.Response) (*UpdateContactNoteRespo
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51417,7 +51448,7 @@ func ParseCreateContactNoteTypingResponse(rsp *http.Response) (*CreateContactNot
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateContactNoteTypingResponse{
@@ -51463,7 +51494,7 @@ func ParseCreateContactNoteTypingResponse(rsp *http.Response) (*CreateContactNot
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51478,7 +51509,7 @@ func ParseRevealContactResponse(rsp *http.Response) (*RevealContactResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &RevealContactResponse{
@@ -51528,7 +51559,7 @@ func ParseRevealContactResponse(rsp *http.Response) (*RevealContactResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51543,7 +51574,7 @@ func ParseDeleteContactAvatarResponse(rsp *http.Response) (*DeleteContactAvatarR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteContactAvatarResponse{
@@ -51589,7 +51620,7 @@ func ParseDeleteContactAvatarResponse(rsp *http.Response) (*DeleteContactAvatarR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51604,7 +51635,7 @@ func ParseUpdateContactAvatarResponse(rsp *http.Response) (*UpdateContactAvatarR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateContactAvatarResponse{
@@ -51661,7 +51692,7 @@ func ParseUpdateContactAvatarResponse(rsp *http.Response) (*UpdateContactAvatarR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51676,7 +51707,7 @@ func ParseUpdateContactUserResponse(rsp *http.Response) (*UpdateContactUserRespo
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateContactUserResponse{
@@ -51736,7 +51767,7 @@ func ParseUpdateContactUserResponse(rsp *http.Response) (*UpdateContactUserRespo
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51751,7 +51782,7 @@ func ParseGetContactUserResponse(rsp *http.Response) (*GetContactUserResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetContactUserResponse{
@@ -51801,7 +51832,7 @@ func ParseGetContactUserResponse(rsp *http.Response) (*GetContactUserResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51816,7 +51847,7 @@ func ParseCreateDeviceResponse(rsp *http.Response) (*CreateDeviceResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateDeviceResponse{
@@ -51880,7 +51911,7 @@ func ParseCreateDeviceResponse(rsp *http.Response) (*CreateDeviceResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51895,7 +51926,7 @@ func ParseDestroyDeviceResponse(rsp *http.Response) (*DestroyDeviceResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DestroyDeviceResponse{
@@ -51941,7 +51972,7 @@ func ParseDestroyDeviceResponse(rsp *http.Response) (*DestroyDeviceResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -51956,7 +51987,7 @@ func ParseUpdateDeviceResponse(rsp *http.Response) (*UpdateDeviceResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateDeviceResponse{
@@ -52016,7 +52047,7 @@ func ParseUpdateDeviceResponse(rsp *http.Response) (*UpdateDeviceResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52031,7 +52062,7 @@ func ParseListDomainAttachmentsResponse(rsp *http.Response) (*ListDomainAttachme
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListDomainAttachmentsResponse{
@@ -52081,7 +52112,7 @@ func ParseListDomainAttachmentsResponse(rsp *http.Response) (*ListDomainAttachme
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52096,7 +52127,7 @@ func ParseListDraftsResponse(rsp *http.Response) (*ListDraftsResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListDraftsResponse{
@@ -52139,7 +52170,7 @@ func ParseListDraftsResponse(rsp *http.Response) (*ListDraftsResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52154,7 +52185,7 @@ func ParseDeleteAllDraftsResponse(rsp *http.Response) (*DeleteAllDraftsResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteAllDraftsResponse{
@@ -52193,7 +52224,7 @@ func ParseDeleteAllDraftsResponse(rsp *http.Response) (*DeleteAllDraftsResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52208,7 +52239,7 @@ func ParseDeleteDraftResponse(rsp *http.Response) (*DeleteDraftResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteDraftResponse{
@@ -52254,7 +52285,7 @@ func ParseDeleteDraftResponse(rsp *http.Response) (*DeleteDraftResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52269,7 +52300,7 @@ func ParseNewEntryForwardResponse(rsp *http.Response) (*NewEntryForwardResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &NewEntryForwardResponse{
@@ -52319,7 +52350,7 @@ func ParseNewEntryForwardResponse(rsp *http.Response) (*NewEntryForwardResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52334,7 +52365,7 @@ func ParseListEntryIcalEventsResponse(rsp *http.Response) (*ListEntryIcalEventsR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListEntryIcalEventsResponse{
@@ -52384,7 +52415,7 @@ func ParseListEntryIcalEventsResponse(rsp *http.Response) (*ListEntryIcalEventsR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52405,7 +52436,7 @@ func ParseReplyToEntryIcalEventResponse(rsp *http.Response) (*ReplyToEntryIcalEv
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ReplyToEntryIcalEventResponse{
@@ -52465,7 +52496,7 @@ func ParseReplyToEntryIcalEventResponse(rsp *http.Response) (*ReplyToEntryIcalEv
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52486,7 +52517,7 @@ func ParseSyncEntryIcalEventResponse(rsp *http.Response) (*SyncEntryIcalEventRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &SyncEntryIcalEventResponse{
@@ -52532,7 +52563,7 @@ func ParseSyncEntryIcalEventResponse(rsp *http.Response) (*SyncEntryIcalEventRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52547,7 +52578,7 @@ func ParseSendEntryAgainResponse(rsp *http.Response) (*SendEntryAgainResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &SendEntryAgainResponse{
@@ -52600,7 +52631,7 @@ func ParseSendEntryAgainResponse(rsp *http.Response) (*SendEntryAgainResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52626,7 +52657,7 @@ func ParseCreateReplyResponse(rsp *http.Response) (*CreateReplyResponse, error) 
 		if rsp.StatusCode >= 200 && rsp.StatusCode < 300 && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 			return &CreateReplyResponse{HTTPResponse: rsp}, nil
 		}
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateReplyResponse{
@@ -52697,7 +52728,7 @@ func ParseNewEntryReplyResponse(rsp *http.Response) (*NewEntryReplyResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &NewEntryReplyResponse{
@@ -52747,7 +52778,7 @@ func ParseNewEntryReplyResponse(rsp *http.Response) (*NewEntryReplyResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52768,7 +52799,7 @@ func ParseRestoreEntryResponse(rsp *http.Response) (*RestoreEntryResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &RestoreEntryResponse{
@@ -52821,7 +52852,7 @@ func ParseRestoreEntryResponse(rsp *http.Response) (*RestoreEntryResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52842,7 +52873,7 @@ func ParseMarkEntrySpamResponse(rsp *http.Response) (*MarkEntrySpamResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MarkEntrySpamResponse{
@@ -52888,7 +52919,7 @@ func ParseMarkEntrySpamResponse(rsp *http.Response) (*MarkEntrySpamResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52903,7 +52934,7 @@ func ParseGetFeedboxResponse(rsp *http.Response) (*GetFeedboxResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetFeedboxResponse{
@@ -52946,7 +52977,7 @@ func ParseGetFeedboxResponse(rsp *http.Response) (*GetFeedboxResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -52961,7 +52992,7 @@ func ParseCreateFolderResponse(rsp *http.Response) (*CreateFolderResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateFolderResponse{
@@ -53011,7 +53042,7 @@ func ParseCreateFolderResponse(rsp *http.Response) (*CreateFolderResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53026,7 +53057,7 @@ func ParseGetFolderResponse(rsp *http.Response) (*GetFolderResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetFolderResponse{
@@ -53076,7 +53107,7 @@ func ParseGetFolderResponse(rsp *http.Response) (*GetFolderResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53091,7 +53122,7 @@ func ParseGetIdentityResponse(rsp *http.Response) (*GetIdentityResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetIdentityResponse{
@@ -53134,7 +53165,7 @@ func ParseGetIdentityResponse(rsp *http.Response) (*GetIdentityResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53149,7 +53180,7 @@ func ParseUpdateAutoTimeZoneResponse(rsp *http.Response) (*UpdateAutoTimeZoneRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateAutoTimeZoneResponse{
@@ -53202,7 +53233,7 @@ func ParseUpdateAutoTimeZoneResponse(rsp *http.Response) (*UpdateAutoTimeZoneRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53217,7 +53248,7 @@ func ParseUpdateDefaultSenderResponse(rsp *http.Response) (*UpdateDefaultSenderR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateDefaultSenderResponse{
@@ -53270,7 +53301,7 @@ func ParseUpdateDefaultSenderResponse(rsp *http.Response) (*UpdateDefaultSenderR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53285,7 +53316,7 @@ func ParseUpdateTimeFormatResponse(rsp *http.Response) (*UpdateTimeFormatRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateTimeFormatResponse{
@@ -53328,7 +53359,7 @@ func ParseUpdateTimeFormatResponse(rsp *http.Response) (*UpdateTimeFormatRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53343,7 +53374,7 @@ func ParseUpdateUndoSendResponse(rsp *http.Response) (*UpdateUndoSendResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateUndoSendResponse{
@@ -53389,7 +53420,7 @@ func ParseUpdateUndoSendResponse(rsp *http.Response) (*UpdateUndoSendResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53404,7 +53435,7 @@ func ParseGetImboxResponse(rsp *http.Response) (*GetImboxResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetImboxResponse{
@@ -53447,7 +53478,7 @@ func ParseGetImboxResponse(rsp *http.Response) (*GetImboxResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53462,7 +53493,7 @@ func ParseGetImboxSeenResponse(rsp *http.Response) (*GetImboxSeenResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetImboxSeenResponse{
@@ -53505,7 +53536,7 @@ func ParseGetImboxSeenResponse(rsp *http.Response) (*GetImboxSeenResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53531,7 +53562,7 @@ func ParseCreateMessageResponse(rsp *http.Response) (*CreateMessageResponse, err
 		if rsp.StatusCode >= 200 && rsp.StatusCode < 300 && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 			return &CreateMessageResponse{HTTPResponse: rsp}, nil
 		}
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateMessageResponse{
@@ -53601,7 +53632,7 @@ func ParseDeleteMessageResponse(rsp *http.Response) (*DeleteMessageResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteMessageResponse{
@@ -53654,7 +53685,7 @@ func ParseDeleteMessageResponse(rsp *http.Response) (*DeleteMessageResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53669,7 +53700,7 @@ func ParseGetMessageResponse(rsp *http.Response) (*GetMessageResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetMessageResponse{
@@ -53719,7 +53750,7 @@ func ParseGetMessageResponse(rsp *http.Response) (*GetMessageResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53745,7 +53776,7 @@ func ParseUpdateMessageResponse(rsp *http.Response) (*UpdateMessageResponse, err
 		if rsp.StatusCode >= 200 && rsp.StatusCode < 300 && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 			return &UpdateMessageResponse{HTTPResponse: rsp}, nil
 		}
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateMessageResponse{
@@ -53816,7 +53847,7 @@ func ParseGetMessageEditResponse(rsp *http.Response) (*GetMessageEditResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetMessageEditResponse{
@@ -53866,7 +53897,7 @@ func ParseGetMessageEditResponse(rsp *http.Response) (*GetMessageEditResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53881,7 +53912,7 @@ func ParseDownloadMessageOriginalResponse(rsp *http.Response) (*DownloadMessageO
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DownloadMessageOriginalResponse{
@@ -53931,7 +53962,7 @@ func ParseDownloadMessageOriginalResponse(rsp *http.Response) (*DownloadMessageO
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -53946,7 +53977,7 @@ func ParseListContactGroupsResponse(rsp *http.Response) (*ListContactGroupsRespo
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListContactGroupsResponse{
@@ -53996,7 +54027,7 @@ func ParseListContactGroupsResponse(rsp *http.Response) (*ListContactGroupsRespo
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54011,7 +54042,7 @@ func ParseCreateContactGroupResponse(rsp *http.Response) (*CreateContactGroupRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateContactGroupResponse{
@@ -54075,7 +54106,7 @@ func ParseCreateContactGroupResponse(rsp *http.Response) (*CreateContactGroupRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54090,7 +54121,7 @@ func ParseDeleteContactGroupResponse(rsp *http.Response) (*DeleteContactGroupRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteContactGroupResponse{
@@ -54136,7 +54167,7 @@ func ParseDeleteContactGroupResponse(rsp *http.Response) (*DeleteContactGroupRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54151,7 +54182,7 @@ func ParseGetContactGroupResponse(rsp *http.Response) (*GetContactGroupResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetContactGroupResponse{
@@ -54201,7 +54232,7 @@ func ParseGetContactGroupResponse(rsp *http.Response) (*GetContactGroupResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54216,7 +54247,7 @@ func ParseUpdateContactGroupResponse(rsp *http.Response) (*UpdateContactGroupRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateContactGroupResponse{
@@ -54276,7 +54307,7 @@ func ParseUpdateContactGroupResponse(rsp *http.Response) (*UpdateContactGroupRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54291,7 +54322,7 @@ func ParseListContactGroupContactsResponse(rsp *http.Response) (*ListContactGrou
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListContactGroupContactsResponse{
@@ -54341,7 +54372,7 @@ func ParseListContactGroupContactsResponse(rsp *http.Response) (*ListContactGrou
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54356,7 +54387,7 @@ func ParseListPublicationsResponse(rsp *http.Response) (*ListPublicationsRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListPublicationsResponse{
@@ -54406,7 +54437,7 @@ func ParseListPublicationsResponse(rsp *http.Response) (*ListPublicationsRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54421,7 +54452,7 @@ func ParseDeletePublicationResponse(rsp *http.Response) (*DeletePublicationRespo
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeletePublicationResponse{
@@ -54467,7 +54498,7 @@ func ParseDeletePublicationResponse(rsp *http.Response) (*DeletePublicationRespo
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54482,7 +54513,7 @@ func ParseListRecyclablesResponse(rsp *http.Response) (*ListRecyclablesResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListRecyclablesResponse{
@@ -54532,7 +54563,7 @@ func ParseListRecyclablesResponse(rsp *http.Response) (*ListRecyclablesResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54547,7 +54578,7 @@ func ParseDeleteRecyclerResponse(rsp *http.Response) (*DeleteRecyclerResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteRecyclerResponse{
@@ -54593,7 +54624,7 @@ func ParseDeleteRecyclerResponse(rsp *http.Response) (*DeleteRecyclerResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54608,7 +54639,7 @@ func ParseUpdateRecyclerResponse(rsp *http.Response) (*UpdateRecyclerResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateRecyclerResponse{
@@ -54668,7 +54699,7 @@ func ParseUpdateRecyclerResponse(rsp *http.Response) (*UpdateRecyclerResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54683,7 +54714,7 @@ func ParseListAutoRespondersResponse(rsp *http.Response) (*ListAutoRespondersRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListAutoRespondersResponse{
@@ -54726,7 +54757,7 @@ func ParseListAutoRespondersResponse(rsp *http.Response) (*ListAutoRespondersRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54741,7 +54772,7 @@ func ParseGetMyClearancesResponse(rsp *http.Response) (*GetMyClearancesResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetMyClearancesResponse{
@@ -54784,7 +54815,7 @@ func ParseGetMyClearancesResponse(rsp *http.Response) (*GetMyClearancesResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54799,7 +54830,7 @@ func ParseUpdateMyClearanceResponse(rsp *http.Response) (*UpdateMyClearanceRespo
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateMyClearanceResponse{
@@ -54856,7 +54887,7 @@ func ParseUpdateMyClearanceResponse(rsp *http.Response) (*UpdateMyClearanceRespo
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54871,7 +54902,7 @@ func ParseListInboundRedeliveriesResponse(rsp *http.Response) (*ListInboundRedel
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListInboundRedeliveriesResponse{
@@ -54914,7 +54945,7 @@ func ParseListInboundRedeliveriesResponse(rsp *http.Response) (*ListInboundRedel
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54929,7 +54960,7 @@ func ParseDeleteInboundRedeliveryResponse(rsp *http.Response) (*DeleteInboundRed
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteInboundRedeliveryResponse{
@@ -54975,7 +55006,7 @@ func ParseDeleteInboundRedeliveryResponse(rsp *http.Response) (*DeleteInboundRed
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -54990,7 +55021,7 @@ func ParseGetNavigationResponse(rsp *http.Response) (*GetNavigationResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetNavigationResponse{
@@ -55033,7 +55064,7 @@ func ParseGetNavigationResponse(rsp *http.Response) (*GetNavigationResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55048,7 +55079,7 @@ func ParseListNotificationBellsResponse(rsp *http.Response) (*ListNotificationBe
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListNotificationBellsResponse{
@@ -55091,7 +55122,7 @@ func ParseListNotificationBellsResponse(rsp *http.Response) (*ListNotificationBe
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55106,7 +55137,7 @@ func ParseDisableNotificationBellResponse(rsp *http.Response) (*DisableNotificat
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DisableNotificationBellResponse{
@@ -55152,7 +55183,7 @@ func ParseDisableNotificationBellResponse(rsp *http.Response) (*DisableNotificat
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55167,7 +55198,7 @@ func ParseEnableNotificationBellResponse(rsp *http.Response) (*EnableNotificatio
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &EnableNotificationBellResponse{
@@ -55213,7 +55244,7 @@ func ParseEnableNotificationBellResponse(rsp *http.Response) (*EnableNotificatio
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55228,7 +55259,7 @@ func ParseToggleNotificationBellResponse(rsp *http.Response) (*ToggleNotificatio
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ToggleNotificationBellResponse{
@@ -55274,7 +55305,7 @@ func ParseToggleNotificationBellResponse(rsp *http.Response) (*ToggleNotificatio
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55289,7 +55320,7 @@ func ParseLeaveSpamCorpsResponse(rsp *http.Response) (*LeaveSpamCorpsResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &LeaveSpamCorpsResponse{
@@ -55328,7 +55359,7 @@ func ParseLeaveSpamCorpsResponse(rsp *http.Response) (*LeaveSpamCorpsResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55343,7 +55374,7 @@ func ParseJoinSpamCorpsResponse(rsp *http.Response) (*JoinSpamCorpsResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &JoinSpamCorpsResponse{
@@ -55382,7 +55413,7 @@ func ParseJoinSpamCorpsResponse(rsp *http.Response) (*JoinSpamCorpsResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55397,7 +55428,7 @@ func ParseUpdateAutoResponderResponse(rsp *http.Response) (*UpdateAutoResponderR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateAutoResponderResponse{
@@ -55457,7 +55488,7 @@ func ParseUpdateAutoResponderResponse(rsp *http.Response) (*UpdateAutoResponderR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55472,7 +55503,7 @@ func ParseGetAutoResponderResponse(rsp *http.Response) (*GetAutoResponderRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetAutoResponderResponse{
@@ -55522,7 +55553,7 @@ func ParseGetAutoResponderResponse(rsp *http.Response) (*GetAutoResponderRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55543,7 +55574,7 @@ func ParseRevokeTokenResponse(rsp *http.Response) (*RevokeTokenResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &RevokeTokenResponse{
@@ -55596,7 +55627,7 @@ func ParseRevokeTokenResponse(rsp *http.Response) (*RevokeTokenResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55617,7 +55648,7 @@ func ParseCreateTokenResponse(rsp *http.Response) (*CreateTokenResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateTokenResponse{
@@ -55681,7 +55712,7 @@ func ParseCreateTokenResponse(rsp *http.Response) (*CreateTokenResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55696,7 +55727,7 @@ func ParseGetTrailboxResponse(rsp *http.Response) (*GetTrailboxResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetTrailboxResponse{
@@ -55739,7 +55770,7 @@ func ParseGetTrailboxResponse(rsp *http.Response) (*GetTrailboxResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55754,7 +55785,7 @@ func ParseRemovePostingsFromBoxGroupResponse(rsp *http.Response) (*RemovePosting
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &RemovePostingsFromBoxGroupResponse{
@@ -55793,7 +55824,7 @@ func ParseRemovePostingsFromBoxGroupResponse(rsp *http.Response) (*RemovePosting
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55808,7 +55839,7 @@ func ParseAddPostingsToBoxGroupResponse(rsp *http.Response) (*AddPostingsToBoxGr
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &AddPostingsToBoxGroupResponse{
@@ -55854,7 +55885,7 @@ func ParseAddPostingsToBoxGroupResponse(rsp *http.Response) (*AddPostingsToBoxGr
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55869,7 +55900,7 @@ func ParseCancelPostingsBubbleUpResponse(rsp *http.Response) (*CancelPostingsBub
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CancelPostingsBubbleUpResponse{
@@ -55915,7 +55946,7 @@ func ParseCancelPostingsBubbleUpResponse(rsp *http.Response) (*CancelPostingsBub
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55930,7 +55961,7 @@ func ParseSchedulePostingsBubbleUpResponse(rsp *http.Response) (*SchedulePosting
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &SchedulePostingsBubbleUpResponse{
@@ -55976,7 +56007,7 @@ func ParseSchedulePostingsBubbleUpResponse(rsp *http.Response) (*SchedulePosting
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -55991,7 +56022,7 @@ func ParseBubbleUpPostingsNowResponse(rsp *http.Response) (*BubbleUpPostingsNowR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &BubbleUpPostingsNowResponse{
@@ -56037,7 +56068,7 @@ func ParseBubbleUpPostingsNowResponse(rsp *http.Response) (*BubbleUpPostingsNowR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56052,7 +56083,7 @@ func ParseUnfilePostingsResponse(rsp *http.Response) (*UnfilePostingsResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UnfilePostingsResponse{
@@ -56098,7 +56129,7 @@ func ParseUnfilePostingsResponse(rsp *http.Response) (*UnfilePostingsResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56113,7 +56144,7 @@ func ParseFilePostingsResponse(rsp *http.Response) (*FilePostingsResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &FilePostingsResponse{
@@ -56159,7 +56190,7 @@ func ParseFilePostingsResponse(rsp *http.Response) (*FilePostingsResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56174,7 +56205,7 @@ func ParseCreateFolderForPostingsResponse(rsp *http.Response) (*CreateFolderForP
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateFolderForPostingsResponse{
@@ -56227,7 +56258,7 @@ func ParseCreateFolderForPostingsResponse(rsp *http.Response) (*CreateFolderForP
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56242,7 +56273,7 @@ func ParseMovePostingsResponse(rsp *http.Response) (*MovePostingsResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MovePostingsResponse{
@@ -56288,7 +56319,7 @@ func ParseMovePostingsResponse(rsp *http.Response) (*MovePostingsResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56303,7 +56334,7 @@ func ParseUnmutePostingsResponse(rsp *http.Response) (*UnmutePostingsResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UnmutePostingsResponse{
@@ -56349,7 +56380,7 @@ func ParseUnmutePostingsResponse(rsp *http.Response) (*UnmutePostingsResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56364,7 +56395,7 @@ func ParseMutePostingsResponse(rsp *http.Response) (*MutePostingsResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MutePostingsResponse{
@@ -56410,7 +56441,7 @@ func ParseMutePostingsResponse(rsp *http.Response) (*MutePostingsResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56425,7 +56456,7 @@ func ParseMarkPostingsSeenResponse(rsp *http.Response) (*MarkPostingsSeenRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MarkPostingsSeenResponse{
@@ -56464,7 +56495,7 @@ func ParseMarkPostingsSeenResponse(rsp *http.Response) (*MarkPostingsSeenRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56479,7 +56510,7 @@ func ParseMarkPostingsSpamResponse(rsp *http.Response) (*MarkPostingsSpamRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MarkPostingsSpamResponse{
@@ -56525,7 +56556,7 @@ func ParseMarkPostingsSpamResponse(rsp *http.Response) (*MarkPostingsSpamRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56540,7 +56571,7 @@ func ParseTrashPostingsResponse(rsp *http.Response) (*TrashPostingsResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &TrashPostingsResponse{
@@ -56586,7 +56617,7 @@ func ParseTrashPostingsResponse(rsp *http.Response) (*TrashPostingsResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56601,7 +56632,7 @@ func ParseMarkPostingsUnseenResponse(rsp *http.Response) (*MarkPostingsUnseenRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MarkPostingsUnseenResponse{
@@ -56640,7 +56671,7 @@ func ParseMarkPostingsUnseenResponse(rsp *http.Response) (*MarkPostingsUnseenRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56655,7 +56686,7 @@ func ParseGetBundleUnseenPostingsResponse(rsp *http.Response) (*GetBundleUnseenP
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetBundleUnseenPostingsResponse{
@@ -56705,7 +56736,7 @@ func ParseGetBundleUnseenPostingsResponse(rsp *http.Response) (*GetBundleUnseenP
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56720,7 +56751,7 @@ func ParseCreateDirectUploadResponse(rsp *http.Response) (*CreateDirectUploadRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateDirectUploadResponse{
@@ -56770,7 +56801,7 @@ func ParseCreateDirectUploadResponse(rsp *http.Response) (*CreateDirectUploadRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56785,7 +56816,7 @@ func ParseGetLaterboxResponse(rsp *http.Response) (*GetLaterboxResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetLaterboxResponse{
@@ -56828,7 +56859,7 @@ func ParseGetLaterboxResponse(rsp *http.Response) (*GetLaterboxResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56849,7 +56880,7 @@ func ParseCreateSudoSessionResponse(rsp *http.Response) (*CreateSudoSessionRespo
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateSudoSessionResponse{
@@ -56909,7 +56940,7 @@ func ParseCreateSudoSessionResponse(rsp *http.Response) (*CreateSudoSessionRespo
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56924,7 +56955,7 @@ func ParseGetAsideboxResponse(rsp *http.Response) (*GetAsideboxResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetAsideboxResponse{
@@ -56967,7 +56998,7 @@ func ParseGetAsideboxResponse(rsp *http.Response) (*GetAsideboxResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -56988,7 +57019,7 @@ func ParseCreateSnippetResponse(rsp *http.Response) (*CreateSnippetResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateSnippetResponse{
@@ -57038,7 +57069,7 @@ func ParseCreateSnippetResponse(rsp *http.Response) (*CreateSnippetResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57053,7 +57084,7 @@ func ParseListSnippetsResponse(rsp *http.Response) (*ListSnippetsResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListSnippetsResponse{
@@ -57096,7 +57127,7 @@ func ParseListSnippetsResponse(rsp *http.Response) (*ListSnippetsResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57117,7 +57148,7 @@ func ParseDeleteSnippetResponse(rsp *http.Response) (*DeleteSnippetResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteSnippetResponse{
@@ -57163,7 +57194,7 @@ func ParseDeleteSnippetResponse(rsp *http.Response) (*DeleteSnippetResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57184,7 +57215,7 @@ func ParseUpdateSnippetResponse(rsp *http.Response) (*UpdateSnippetResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateSnippetResponse{
@@ -57237,7 +57268,7 @@ func ParseUpdateSnippetResponse(rsp *http.Response) (*UpdateSnippetResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57252,7 +57283,7 @@ func ParseListStickiesResponse(rsp *http.Response) (*ListStickiesResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListStickiesResponse{
@@ -57295,7 +57326,7 @@ func ParseListStickiesResponse(rsp *http.Response) (*ListStickiesResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57310,7 +57341,7 @@ func ParseCreateStickyResponse(rsp *http.Response) (*CreateStickyResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateStickyResponse{
@@ -57360,7 +57391,7 @@ func ParseCreateStickyResponse(rsp *http.Response) (*CreateStickyResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57375,7 +57406,7 @@ func ParseMoveStickyResponse(rsp *http.Response) (*MoveStickyResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MoveStickyResponse{
@@ -57421,7 +57452,7 @@ func ParseMoveStickyResponse(rsp *http.Response) (*MoveStickyResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57436,7 +57467,7 @@ func ParseDeleteStickyResponse(rsp *http.Response) (*DeleteStickyResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteStickyResponse{
@@ -57482,7 +57513,7 @@ func ParseDeleteStickyResponse(rsp *http.Response) (*DeleteStickyResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57497,7 +57528,7 @@ func ParseUpdateStickyResponse(rsp *http.Response) (*UpdateStickyResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateStickyResponse{
@@ -57554,7 +57585,7 @@ func ParseUpdateStickyResponse(rsp *http.Response) (*UpdateStickyResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57569,7 +57600,7 @@ func ParseGetStorefrontLocationResponse(rsp *http.Response) (*GetStorefrontLocat
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetStorefrontLocationResponse{
@@ -57626,7 +57657,7 @@ func ParseGetStorefrontLocationResponse(rsp *http.Response) (*GetStorefrontLocat
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57641,7 +57672,7 @@ func ParseGetEverythingTopicsResponse(rsp *http.Response) (*GetEverythingTopicsR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetEverythingTopicsResponse{
@@ -57684,7 +57715,7 @@ func ParseGetEverythingTopicsResponse(rsp *http.Response) (*GetEverythingTopicsR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57699,7 +57730,7 @@ func ParseGetTopicNettingsResponse(rsp *http.Response) (*GetTopicNettingsRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetTopicNettingsResponse{
@@ -57749,7 +57780,7 @@ func ParseGetTopicNettingsResponse(rsp *http.Response) (*GetTopicNettingsRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57764,7 +57795,7 @@ func ParseGetSentTopicsResponse(rsp *http.Response) (*GetSentTopicsResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetSentTopicsResponse{
@@ -57807,7 +57838,7 @@ func ParseGetSentTopicsResponse(rsp *http.Response) (*GetSentTopicsResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57822,7 +57853,7 @@ func ParseGetSpamTopicsResponse(rsp *http.Response) (*GetSpamTopicsResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetSpamTopicsResponse{
@@ -57865,7 +57896,7 @@ func ParseGetSpamTopicsResponse(rsp *http.Response) (*GetSpamTopicsResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57880,7 +57911,7 @@ func ParseEmptySpamResponse(rsp *http.Response) (*EmptySpamResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &EmptySpamResponse{
@@ -57919,7 +57950,7 @@ func ParseEmptySpamResponse(rsp *http.Response) (*EmptySpamResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57934,7 +57965,7 @@ func ParseGetTrashTopicsResponse(rsp *http.Response) (*GetTrashTopicsResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetTrashTopicsResponse{
@@ -57977,7 +58008,7 @@ func ParseGetTrashTopicsResponse(rsp *http.Response) (*GetTrashTopicsResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -57992,7 +58023,7 @@ func ParseEmptyTrashResponse(rsp *http.Response) (*EmptyTrashResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &EmptyTrashResponse{
@@ -58031,7 +58062,7 @@ func ParseEmptyTrashResponse(rsp *http.Response) (*EmptyTrashResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58046,7 +58077,7 @@ func ParseGetTopicResponse(rsp *http.Response) (*GetTopicResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetTopicResponse{
@@ -58096,7 +58127,7 @@ func ParseGetTopicResponse(rsp *http.Response) (*GetTopicResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58117,7 +58148,7 @@ func ParseRenameTopicResponse(rsp *http.Response) (*RenameTopicResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &RenameTopicResponse{
@@ -58170,7 +58201,7 @@ func ParseRenameTopicResponse(rsp *http.Response) (*RenameTopicResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58191,7 +58222,7 @@ func ParseDeleteTopicCollectingResponse(rsp *http.Response) (*DeleteTopicCollect
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteTopicCollectingResponse{
@@ -58237,7 +58268,7 @@ func ParseDeleteTopicCollectingResponse(rsp *http.Response) (*DeleteTopicCollect
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58258,7 +58289,7 @@ func ParseCreateTopicCollectingResponse(rsp *http.Response) (*CreateTopicCollect
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateTopicCollectingResponse{
@@ -58304,7 +58335,7 @@ func ParseCreateTopicCollectingResponse(rsp *http.Response) (*CreateTopicCollect
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58319,7 +58350,7 @@ func ParseCreateTopicCommentResponse(rsp *http.Response) (*CreateTopicCommentRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateTopicCommentResponse{
@@ -58376,7 +58407,7 @@ func ParseCreateTopicCommentResponse(rsp *http.Response) (*CreateTopicCommentRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58391,7 +58422,7 @@ func ParseGetTopicCommentAudienceResponse(rsp *http.Response) (*GetTopicCommentA
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetTopicCommentAudienceResponse{
@@ -58441,7 +58472,7 @@ func ParseGetTopicCommentAudienceResponse(rsp *http.Response) (*GetTopicCommentA
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58456,7 +58487,7 @@ func ParseGetTopicEntriesResponse(rsp *http.Response) (*GetTopicEntriesResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetTopicEntriesResponse{
@@ -58506,7 +58537,7 @@ func ParseGetTopicEntriesResponse(rsp *http.Response) (*GetTopicEntriesResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58521,7 +58552,7 @@ func ParseMoveTopicResponse(rsp *http.Response) (*MoveTopicResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MoveTopicResponse{
@@ -58567,7 +58598,7 @@ func ParseMoveTopicResponse(rsp *http.Response) (*MoveTopicResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58582,7 +58613,7 @@ func ParseDisableTopicNotificationBellResponse(rsp *http.Response) (*DisableTopi
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DisableTopicNotificationBellResponse{
@@ -58628,7 +58659,7 @@ func ParseDisableTopicNotificationBellResponse(rsp *http.Response) (*DisableTopi
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58643,7 +58674,7 @@ func ParseGetTopicNotificationBellResponse(rsp *http.Response) (*GetTopicNotific
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetTopicNotificationBellResponse{
@@ -58693,7 +58724,7 @@ func ParseGetTopicNotificationBellResponse(rsp *http.Response) (*GetTopicNotific
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58708,7 +58739,7 @@ func ParseEnableTopicNotificationBellResponse(rsp *http.Response) (*EnableTopicN
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &EnableTopicNotificationBellResponse{
@@ -58754,7 +58785,7 @@ func ParseEnableTopicNotificationBellResponse(rsp *http.Response) (*EnableTopicN
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58769,7 +58800,7 @@ func ParseGetTopicPublicationResponse(rsp *http.Response) (*GetTopicPublicationR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetTopicPublicationResponse{
@@ -58826,7 +58857,7 @@ func ParseGetTopicPublicationResponse(rsp *http.Response) (*GetTopicPublicationR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58847,7 +58878,7 @@ func ParseDeleteSpamTopicResponse(rsp *http.Response) (*DeleteSpamTopicResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteSpamTopicResponse{
@@ -58893,7 +58924,7 @@ func ParseDeleteSpamTopicResponse(rsp *http.Response) (*DeleteSpamTopicResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58908,7 +58939,7 @@ func ParseRestoreTopicResponse(rsp *http.Response) (*RestoreTopicResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &RestoreTopicResponse{
@@ -58961,7 +58992,7 @@ func ParseRestoreTopicResponse(rsp *http.Response) (*RestoreTopicResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -58976,7 +59007,7 @@ func ParseMarkTopicHamResponse(rsp *http.Response) (*MarkTopicHamResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MarkTopicHamResponse{
@@ -59022,7 +59053,7 @@ func ParseMarkTopicHamResponse(rsp *http.Response) (*MarkTopicHamResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59037,7 +59068,7 @@ func ParseTrashTopicResponse(rsp *http.Response) (*TrashTopicResponse, error) {
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &TrashTopicResponse{
@@ -59083,7 +59114,7 @@ func ParseTrashTopicResponse(rsp *http.Response) (*TrashTopicResponse, error) {
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59098,7 +59129,7 @@ func ParseUndoTopicSendResponse(rsp *http.Response) (*UndoTopicSendResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UndoTopicSendResponse{
@@ -59158,7 +59189,7 @@ func ParseUndoTopicSendResponse(rsp *http.Response) (*UndoTopicSendResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59173,7 +59204,7 @@ func ParseListTopicWorkflowsResponse(rsp *http.Response) (*ListTopicWorkflowsRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListTopicWorkflowsResponse{
@@ -59223,7 +59254,7 @@ func ParseListTopicWorkflowsResponse(rsp *http.Response) (*ListTopicWorkflowsRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59244,7 +59275,7 @@ func ParseDeleteWorkflowStagingResponse(rsp *http.Response) (*DeleteWorkflowStag
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteWorkflowStagingResponse{
@@ -59290,7 +59321,7 @@ func ParseDeleteWorkflowStagingResponse(rsp *http.Response) (*DeleteWorkflowStag
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59311,7 +59342,7 @@ func ParseMoveWorkflowStagingResponse(rsp *http.Response) (*MoveWorkflowStagingR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MoveWorkflowStagingResponse{
@@ -59371,7 +59402,7 @@ func ParseMoveWorkflowStagingResponse(rsp *http.Response) (*MoveWorkflowStagingR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59392,7 +59423,7 @@ func ParseCreateWorkflowStagingResponse(rsp *http.Response) (*CreateWorkflowStag
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateWorkflowStagingResponse{
@@ -59452,7 +59483,7 @@ func ParseCreateWorkflowStagingResponse(rsp *http.Response) (*CreateWorkflowStag
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59467,7 +59498,7 @@ func ParseListWorkflowsResponse(rsp *http.Response) (*ListWorkflowsResponse, err
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListWorkflowsResponse{
@@ -59510,7 +59541,7 @@ func ParseListWorkflowsResponse(rsp *http.Response) (*ListWorkflowsResponse, err
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59531,7 +59562,7 @@ func ParseCreateWorkflowResponse(rsp *http.Response) (*CreateWorkflowResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateWorkflowResponse{
@@ -59588,7 +59619,7 @@ func ParseCreateWorkflowResponse(rsp *http.Response) (*CreateWorkflowResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59609,7 +59640,7 @@ func ParseDeleteWorkflowResponse(rsp *http.Response) (*DeleteWorkflowResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteWorkflowResponse{
@@ -59655,7 +59686,7 @@ func ParseDeleteWorkflowResponse(rsp *http.Response) (*DeleteWorkflowResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59670,7 +59701,7 @@ func ParseGetWorkflowResponse(rsp *http.Response) (*GetWorkflowResponse, error) 
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetWorkflowResponse{
@@ -59720,7 +59751,7 @@ func ParseGetWorkflowResponse(rsp *http.Response) (*GetWorkflowResponse, error) 
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59741,7 +59772,7 @@ func ParseUpdateWorkflowResponse(rsp *http.Response) (*UpdateWorkflowResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateWorkflowResponse{
@@ -59794,7 +59825,7 @@ func ParseUpdateWorkflowResponse(rsp *http.Response) (*UpdateWorkflowResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59815,7 +59846,7 @@ func ParseMoveWorkflowStageResponse(rsp *http.Response) (*MoveWorkflowStageRespo
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &MoveWorkflowStageResponse{
@@ -59861,7 +59892,7 @@ func ParseMoveWorkflowStageResponse(rsp *http.Response) (*MoveWorkflowStageRespo
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59882,7 +59913,7 @@ func ParseCreateWorkflowStageResponse(rsp *http.Response) (*CreateWorkflowStageR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateWorkflowStageResponse{
@@ -59939,7 +59970,7 @@ func ParseCreateWorkflowStageResponse(rsp *http.Response) (*CreateWorkflowStageR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -59960,7 +59991,7 @@ func ParseDeleteWorkflowStageResponse(rsp *http.Response) (*DeleteWorkflowStageR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteWorkflowStageResponse{
@@ -60006,7 +60037,7 @@ func ParseDeleteWorkflowStageResponse(rsp *http.Response) (*DeleteWorkflowStageR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -60021,7 +60052,7 @@ func ParseGetWorkflowStageResponse(rsp *http.Response) (*GetWorkflowStageRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetWorkflowStageResponse{
@@ -60071,7 +60102,7 @@ func ParseGetWorkflowStageResponse(rsp *http.Response) (*GetWorkflowStageRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -60092,7 +60123,7 @@ func ParseUpdateWorkflowStageResponse(rsp *http.Response) (*UpdateWorkflowStageR
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateWorkflowStageResponse{
@@ -60145,7 +60176,7 @@ func ParseUpdateWorkflowStageResponse(rsp *http.Response) (*UpdateWorkflowStageR
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -60166,7 +60197,7 @@ func ParseRepositionWorkflowStagingResponse(rsp *http.Response) (*RepositionWork
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &RepositionWorkflowStagingResponse{
@@ -60212,7 +60243,7 @@ func ParseRepositionWorkflowStagingResponse(rsp *http.Response) (*RepositionWork
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -60233,7 +60264,7 @@ func ParseClearWorkflowStageResponse(rsp *http.Response) (*ClearWorkflowStageRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ClearWorkflowStageResponse{
@@ -60279,7 +60310,7 @@ func ParseClearWorkflowStageResponse(rsp *http.Response) (*ClearWorkflowStageRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -60294,7 +60325,7 @@ func ParseListWorldListsResponse(rsp *http.Response) (*ListWorldListsResponse, e
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &ListWorldListsResponse{
@@ -60344,7 +60375,7 @@ func ParseListWorldListsResponse(rsp *http.Response) (*ListWorldListsResponse, e
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -60359,7 +60390,7 @@ func ParseGetWorldListResponse(rsp *http.Response) (*GetWorldListResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetWorldListResponse{
@@ -60416,7 +60447,7 @@ func ParseGetWorldListResponse(rsp *http.Response) (*GetWorldListResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -60437,7 +60468,7 @@ func ParseDeleteWorldPostResponse(rsp *http.Response) (*DeleteWorldPostResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteWorldPostResponse{
@@ -60483,7 +60514,7 @@ func ParseDeleteWorldPostResponse(rsp *http.Response) (*DeleteWorldPostResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -60498,7 +60529,7 @@ func ParseGetWorldPostResponse(rsp *http.Response) (*GetWorldPostResponse, error
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetWorldPostResponse{
@@ -60548,7 +60579,7 @@ func ParseGetWorldPostResponse(rsp *http.Response) (*GetWorldPostResponse, error
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -60569,7 +60600,7 @@ func ParseUpdateWorldPostResponse(rsp *http.Response) (*UpdateWorldPostResponse,
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &UpdateWorldPostResponse{
@@ -60626,7 +60657,7 @@ func ParseUpdateWorldPostResponse(rsp *http.Response) (*UpdateWorldPostResponse,
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -60641,7 +60672,7 @@ func ParseGetWorldPostEditResponse(rsp *http.Response) (*GetWorldPostEditRespons
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &GetWorldPostEditResponse{
@@ -60691,7 +60722,7 @@ func ParseGetWorldPostEditResponse(rsp *http.Response) (*GetWorldPostEditRespons
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -60712,7 +60743,7 @@ func ParseDeleteWorldPostPinResponse(rsp *http.Response) (*DeleteWorldPostPinRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &DeleteWorldPostPinResponse{
@@ -60758,7 +60789,7 @@ func ParseDeleteWorldPostPinResponse(rsp *http.Response) (*DeleteWorldPostPinRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil
@@ -60779,7 +60810,7 @@ func ParseCreateWorldPostPinResponse(rsp *http.Response) (*CreateWorldPostPinRes
 		rsp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 	if err != nil {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	response := &CreateWorldPostPinResponse{
@@ -60825,7 +60856,7 @@ func ParseCreateWorldPostPinResponse(rsp *http.Response) (*CreateWorldPostPinRes
 
 		return response, nil
 	}(); err != nil && rsp.StatusCode/100 == 2 {
-		return nil, err
+		return nil, responseFailed(rsp, err)
 	}
 
 	return response, nil

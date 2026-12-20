@@ -721,7 +721,8 @@ impl Error {
 
     /// The `Idempotency-Key` a keyed create was sent with, on any error that create failed
     /// with: an [`ErrorCode::OutcomeUnknown`], and every other error too (a network error, a
-    /// 5xx, retries spent). Look for the record, or send again under the same key through
+    /// 5xx, retries spent, the operation timeout once the request may have gone out, an
+    /// answer that would not decode). Look for the record, or send again under the same key through
     /// [`Client::with_idempotency_key`](crate::Client::with_idempotency_key).
     pub fn idempotency_key(&self) -> Option<&str> {
         self.extras.as_ref()?.idempotency_key.as_deref()
@@ -750,7 +751,10 @@ impl Error {
     }
 
     /// The operation ran past [`crate::ClientBuilder::operation_timeout`] and was dropped
-    /// where it stood. Retryable: nothing says the next call would take as long.
+    /// where it stood. Retryable: nothing says the next call would take as long. A keyed
+    /// create that may already have gone out is the exception: its timeout is not
+    /// retryable and carries the key ([`Error::idempotency_key`]), since a blind resend
+    /// duplicates on a server that does not honour keys.
     pub fn timed_out(limit: std::time::Duration) -> Error {
         Error::new(
             ErrorCode::Network,

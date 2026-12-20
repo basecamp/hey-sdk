@@ -64,6 +64,9 @@ class Operation internal constructor(
     /** The caller's `Idempotency-Key` for a create ([RequestOptions.idempotencyKey]), sent as given. */
     internal var idempotencyKey: String? = null
 
+    /** The `Idempotency-Key` this operation's answered create carried: what an error reading its answer names. */
+    internal var sentKey: String? = null
+
     /**
      * The read the client sends to learn whether its origin honours `Idempotency-Key`, after a
      * create's answer was lost: one attempt, no tokens, and its answer read for that alone.

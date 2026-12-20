@@ -311,7 +311,7 @@ func (t *consistencyTransport) RoundTrip(req *http.Request) (*http.Response, err
 			}
 		}
 	}
-	guardTransportReplay(out, &s.idempotency)
+	guardTransportReplay(out)
 
 	resp, err := t.inner.RoundTrip(out)
 	if resp == nil {

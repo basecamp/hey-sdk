@@ -2173,6 +2173,9 @@ func executeHEYOperation(client *hey.Client, ctx context.Context, tc TestCase) (
 			Body: getStringParam(tc.RequestBody, "body"), Size: getStringParam(tc.RequestBody, "size"),
 			ClearBody: clearsParam(tc.RequestBody, "body"),
 		})
+	case "GetOngoingTimeTrack":
+		// The HEY client answers the 404 as no ongoing track (ADR-004).
+		return client.TimeTracks().GetOngoing(ctx)
 	case "UpdateTimeTrack":
 		return client.TimeTracks().UpdateWithParams(ctx, getInt64Param(tc.PathParams, "timeTrackId"), hey.UpdateTimeTrackParams{
 			Changes:    generated.UpdateTimeTrackPayload{Notes: getStringParam(tc.RequestBody, "notes")},

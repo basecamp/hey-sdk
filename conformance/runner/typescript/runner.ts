@@ -166,7 +166,8 @@ const sends = new Set(["SendMessage", "CreateMessage", "CreateReply", "SendDraft
 /** A request's index from the case's `index`: 0-based, negative from the end, absent `fallback`. */
 function requestAt<T>(requests: T[], index: number | undefined, fallback = 0): T | undefined {
   const i = index ?? fallback;
-  return requests.at(i < 0 ? requests.length + i : i);
+  const resolved = i < 0 ? requests.length + i : i;
+  return resolved < 0 || resolved >= requests.length ? undefined : requests[resolved];
 }
 /** The values a request carried for one header, each line separate (Node joins repeats with ", "). */
 function headerValues(request: { headersDistinct: IncomingMessage["headersDistinct"] } | undefined, name: string): string[] {

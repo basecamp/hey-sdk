@@ -505,15 +505,12 @@ async fn a_stale_answer_is_not_stored_and_the_old_entry_stays() {
 fn a_minted_key_is_a_quoted_uuidv7_off_the_injected_clock() {
     let key = mint_idempotency_key_at(Duration::from_millis(0x0190_1234_5678), [0xff; 10]);
     let text = key.to_str().unwrap();
-    assert!(is_idempotency_key(text.as_bytes()), "{text}");
+    assert!(is_idempotency_key(text.as_bytes()));
     let uuid = text.trim_matches('"');
     assert_eq!(text.len(), 38);
-    assert_eq!(&uuid[..13], "01901234-5678", "{uuid}");
-    assert_eq!(&uuid[14..15], "7", "version 7: {uuid}");
-    assert!(
-        matches!(&uuid[19..20], "8" | "9" | "a" | "b"),
-        "variant: {uuid}"
-    );
+    assert_eq!(&uuid[..13], "01901234-5678");
+    assert_eq!(&uuid[14..15], "7", "version 7");
+    assert!(matches!(&uuid[19..20], "8" | "9" | "a" | "b"), "variant");
     assert_eq!(uuid, uuid.to_lowercase());
 }
 
@@ -903,4 +900,148 @@ async fn a_scoped_clients_probe_reads_the_identity_unscoped() {
         sent[0].url
     );
     assert_eq!(sent[1].url, "https://hey.test/identity.json");
+}
+
+#[tokio::test]
+async fn a_refused_minted_key_on_an_open_world_create_is_not_resent() {
+    let script = Script::new(vec![
+        (400, vec![], UNSUPPORTED),
+        (400, vec![], UNSUPPORTED),
+        (400, vec![], UNSUPPORTED),
+    ]);
+    let clock = ManualClock::new();
+    let client = client(script.clone(), &clock);
+    let error = create_message(&client).await.unwrap_err();
+    assert_eq!(error.http_status(), Some(400));
+    assert_eq!(script.sent().len(), 1, "no keyless resend of a message");
+    // The key went out and was never dropped, so the error still carries it.
+    assert_eq!(error.idempotency_key(), script.keys()[0].as_deref());
+    assert!(error.idempotency_key().is_some());
+    // A create that is not open-world still goes once more, keyless.
+    let error = create(&client).await.unwrap_err();
+    assert_eq!(error.http_status(), Some(400));
+    assert_eq!(script.keys()[2], None);
+}
+
+/// `GetOngoingTimeTrack`, whose 404 is "no ongoing track".
+async fn ongoing(client: &Client) -> Result<crate::Response, Error> {
+    client
+        .execute(client.operation(&routes::GET_ONGOING_TIME_TRACK, &[]))
+        .await
+}
+
+#[tokio::test]
+async fn require_holds_an_empty_answer_to_freshness_too() {
+    let clock = ManualClock::new();
+    let not_found = r#"{"error": "Not found"}"#;
+    for (headers, freshness) in [
+        (vec![], Freshness::Unknown),
+        (vec![("Freshness", "stale")], Freshness::Stale),
+    ] {
+        let script = Script::new(vec![(404, headers, not_found)]);
+        let require = client(script.clone(), &clock)
+            .with_request_options(RequestOptions::new().freshness(FreshnessMode::Require));
+        let error = ongoing(&require).await.unwrap_err();
+        assert_eq!(error.code(), ErrorCode::NotConfirmed);
+        assert_eq!(error.freshness(), Some(freshness));
+        assert_eq!(error.http_status(), Some(404));
+        assert!(!error.is_retryable());
+        assert_eq!(script.sent().len(), 1, "never resent");
+    }
+    let script = Script::new(vec![
+        (404, vec![("Freshness", "fresh")], not_found),
+        (404, vec![], not_found),
+    ]);
+    let plain = client(script.clone(), &clock);
+    let require =
+        plain.with_request_options(RequestOptions::new().freshness(FreshnessMode::Require));
+    assert!(ongoing(&require).await.unwrap().empty, "fresh and empty");
+    assert!(ongoing(&plain).await.unwrap().empty, "automatic ignores it");
+}
+
+#[tokio::test]
+async fn a_keyed_creates_answer_that_will_not_decode_carries_its_key() {
+    let script = Script::new(vec![(201, vec![], "{not json"), (200, vec![], "{not json")]);
+    let clock = ManualClock::new();
+    let client = client(script.clone(), &clock);
+    // Through `send`, which decodes after the answer is in: `execute` alone never decodes.
+    let error = client
+        .send::<Value>(client.operation(&routes::CREATE_HABIT, &[]))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Api);
+    assert_eq!(error.http_status(), Some(201));
+    assert!(error.idempotency_key().is_some());
+    assert_eq!(error.idempotency_key(), script.keys()[0].as_deref());
+    let error = client
+        .send::<Value>(client.operation(&routes::LIST_BOXES, &[]))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Api);
+    assert_eq!(error.idempotency_key(), None);
+}
+
+/// Records each request, then never answers.
+#[derive(Default)]
+struct Hang(Mutex<Vec<Option<String>>>);
+
+#[async_trait]
+impl HttpClient for Hang {
+    async fn send(&self, request: Request<Bytes>) -> Result<HttpResponse<Body>, Error> {
+        self.0.lock().unwrap().push(
+            request
+                .headers()
+                .get("idempotency-key")
+                .map(|value| value.to_str().unwrap().to_string()),
+        );
+        std::future::pending().await
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_create_past_the_operation_timeout_fails_carrying_its_key() {
+    let hang = Arc::new(Hang::default());
+    let clock = ManualClock::new();
+    let client = builder(hang.clone(), &clock)
+        .operation_timeout(Duration::from_secs(1))
+        .build()
+        .unwrap();
+
+    let error = create(&client).await.unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Network);
+    assert!(!error.is_retryable(), "a blind resend duplicates");
+    let sent = hang.0.lock().unwrap().clone();
+    assert_eq!(sent.len(), 1, "no resend and no probe");
+    assert!(sent[0].is_some());
+    assert_eq!(error.idempotency_key(), sent[0].as_deref());
+
+    // Decoding goes the same way.
+    let error = client
+        .send::<Value>(client.operation(&routes::CREATE_HABIT, &[]))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.idempotency_key(),
+        hang.0.lock().unwrap()[1].as_deref()
+    );
+
+    // Inside a convenience, whose own deadline is the same instant.
+    let mut operation = client.operation(&routes::CREATE_HABIT, &[]);
+    operation.quiet();
+    let info = operation.info.clone();
+    let error = client
+        .as_operation(&info, Box::pin(client.execute(operation)))
+        .await
+        .unwrap_err();
+    assert!(!error.is_retryable());
+    assert_eq!(
+        error.idempotency_key(),
+        hang.0.lock().unwrap()[2].as_deref()
+    );
+
+    // A read that times out is the retryable network error it was.
+    let error = read(&client).await.unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Network);
+    assert!(error.is_retryable());
+    assert_eq!(error.idempotency_key(), None);
 }

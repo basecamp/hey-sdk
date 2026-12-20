@@ -47,8 +47,9 @@ pub enum FreshnessMode {
     /// `Freshness` changes nothing about the call.
     #[default]
     Automatic,
-    /// Tokens are attached, and a GET or HEAD whose response maps to success (a 2xx, or a
-    /// 304 the cache resolved) fails with
+    /// Tokens are attached, and a GET or HEAD whose response maps to success (a 2xx, a 304
+    /// the cache resolved, or a status the operation answers as empty, such as
+    /// `GetOngoingTimeTrack`'s 404) fails with
     /// [`ErrorCode::NotConfirmed`](crate::ErrorCode::NotConfirmed) unless that response
     /// carries `Freshness: fresh`. Never resent. For a walk, every page must be fresh. A
     /// response that maps to an error surfaces that error. Ignored on any other method.

@@ -5,6 +5,7 @@ import com.basecamp.hey.generated.models.CreateMessageRequestContent
 import com.basecamp.hey.generated.models.HabitPayload
 import com.basecamp.hey.generated.models.HabitRequestContent
 import com.basecamp.hey.generated.models.MessagePayload
+import com.basecamp.hey.services.MessageContent
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -347,6 +348,31 @@ class WriteConsistencyTest {
         val hey = mockHey(status(400, """{"code":"idempotency_unsupported"}"""))
         assertFailsWith<HeyException.Api> { hey.client().messages.create(message) }
         assertEquals(1, hey.requests.size)
+    }
+
+    @Test
+    fun aKeyedCreateWhoseAnswerWillNotDecodeFailsWithTheKey() = runTest {
+        val caller = mockHey(Answer(201, "{not json", mapOf("Content-Type" to "application/json")))
+        val error = assertFailsWith<HeyException.Api> {
+            caller.client().habits.create(habit, RequestOptions(idempotencyKey = "key-malformed"))
+        }
+        assertEquals(201, error.httpStatus)
+        assertEquals("key-malformed", error.idempotencyKey)
+
+        val minted = mockHey(Answer(201, "{not json", mapOf("Content-Type" to "application/json")))
+        val mintedError = assertFailsWith<HeyException.Api> { minted.client().habits.create(habit) }
+        assertEquals(minted.requests.single().header("Idempotency-Key"), mintedError.idempotencyKey)
+    }
+
+    @Test
+    fun aCompositeCreateFailingOnItsAnswerFailsWithTheKey() = runTest {
+        // A redirect that is no World post is the composite's own error, read off the answer.
+        val hey = mockHey(status(302, headers = mapOf("Location" to "/somewhere")))
+        val error = assertFailsWith<HeyException.Api> {
+            hey.client().messages.send(MessageContent("Hello", "World", to = listOf("a@example.com"), actingSenderId = 1))
+        }
+        assertEquals(302, error.httpStatus)
+        assertEquals(hey.requests.single().header("Idempotency-Key"), error.idempotencyKey)
     }
 
     @Test

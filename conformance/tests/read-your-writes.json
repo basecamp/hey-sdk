@@ -1571,6 +1571,82 @@
     ]
   },
   {
+    "name": "require: an empty answer without Freshness: fresh fails not confirmed",
+    "description": "docs/write-consistency.md, Freshness mode. GetOngoingTimeTrack answers a 404 as no ongoing track, which maps to success, so under require it fails not confirmed unless it carries Freshness: fresh.",
+    "operation": "GetOngoingTimeTrack",
+    "method": "GET",
+    "path": "/calendar/ongoing_time_track.json",
+    "requestOptions": {
+      "freshness": "require"
+    },
+    "mockResponses": [
+      {
+        "status": 404,
+        "body": {
+          "error": "Not found"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "not_confirmed"
+      },
+      {
+        "type": "errorField",
+        "path": "freshness",
+        "expected": "unknown"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 404
+      }
+    ],
+    "tags": [
+      "read-your-writes",
+      "require"
+    ]
+  },
+  {
+    "name": "require: an empty answer with Freshness: fresh is confirmed",
+    "description": "docs/write-consistency.md, Freshness mode. GetOngoingTimeTrack's 404 carrying Freshness: fresh returns no ongoing track.",
+    "operation": "GetOngoingTimeTrack",
+    "method": "GET",
+    "path": "/calendar/ongoing_time_track.json",
+    "requestOptions": {
+      "freshness": "require"
+    },
+    "mockResponses": [
+      {
+        "status": 404,
+        "headers": {
+          "Freshness": "fresh"
+        },
+        "body": {
+          "error": "Not found"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "read-your-writes",
+      "require"
+    ]
+  },
+  {
     "name": "require: a read with no Freshness answer fails not confirmed",
     "description": "docs/write-consistency.md, Freshness mode. A 200 that does not say fresh fails with the not-confirmed error, its freshness unknown, once: it is never resent.",
     "operation": "ListBoxes",

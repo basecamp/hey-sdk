@@ -666,8 +666,8 @@ class HeyClient internal constructor(
      */
     suspend fun <T> execute(operation: Operation, transform: (Response) -> T): T {
         if (shared.closed) throw HeyException.Usage("client is closed")
-        if (operation.quiet) return transform(sent(operation))
-        return asOperation(operation.info) { transform(sent(operation)) }
+        if (operation.quiet) return carryingKey(operation) { transform(sent(operation)) }
+        return asOperation(operation) { transform(sent(operation)) }
     }
 
     /** [dispatch], noting a default sender HEY has accepted a change to. */
@@ -701,6 +701,28 @@ class HeyClient internal constructor(
         }
     }
 
+    /**
+     * [asOperation] for an operation of [operation]'s own, whose error names the
+     * `Idempotency-Key` that [operation]'s create went out under ([carryingKey]).
+     */
+    internal suspend fun <T> asOperation(operation: Operation, block: suspend () -> T): T =
+        asOperation(operation.info) { carryingKey(operation, block) }
+
+    /**
+     * Runs [block] so that whatever [HeyException] it ends with names the `Idempotency-Key`
+     * [operation]'s create went out under, when that error names none of its own: a body that
+     * will not decode, or a composite's error read off the create's answer, fails a create that
+     * may have happened, and the key is what lets the caller resend it safely. The error is
+     * thrown as itself, never a copy.
+     */
+    private suspend fun <T> carryingKey(operation: Operation, block: suspend () -> T): T =
+        try {
+            block()
+        } catch (error: HeyException) {
+            if (error.idempotencyKey == null) operation.sentKey?.let { error.idempotencyKey = it }
+            throw error
+        }
+
     /** What the hooks are told an operation or request failed with: a cancellation is named as one. */
     private fun reported(error: Throwable, cancelled: String): Throwable =
         if (error is CancellationException) HeyException.Network(cancelled, retryable = false) else error
@@ -715,6 +737,7 @@ class HeyClient internal constructor(
         }
         val url = urlFor(operation)
         val answered = attempt(operation, url)
+        answered.key?.let { operation.sentKey = it }
         val outcome = runCatching { confirmed(operation, answered, finish(operation, answered)) }
             .onFailure { error -> if (error is HeyException && answered.key != null) error.idempotencyKey = answered.key }
         shared.hooks.safeRequestEnd(

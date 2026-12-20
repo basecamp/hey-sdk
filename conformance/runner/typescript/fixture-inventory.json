@@ -655,6 +655,10 @@
       "operation": "CreateHabit"
     },
     {
+      "name": "A refused minted key on an open-world create is not resent",
+      "operation": "CreateMessage"
+    },
+    {
       "name": "A caller's key is sent as given on every attempt",
       "operation": "CreateHabit"
     },
@@ -1571,6 +1575,14 @@
     {
       "name": "require: an unrecognised Freshness fails not confirmed",
       "operation": "ListBoxes"
+    },
+    {
+      "name": "require: an empty answer without Freshness: fresh fails not confirmed",
+      "operation": "GetOngoingTimeTrack"
+    },
+    {
+      "name": "require: an empty answer with Freshness: fresh is confirmed",
+      "operation": "GetOngoingTimeTrack"
     },
     {
       "name": "require: a read with no Freshness answer fails not confirmed",

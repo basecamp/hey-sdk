@@ -179,17 +179,18 @@ type readCloser struct {
 	io.Closer
 }
 
-// checkResponseEmptyOn converts HTTP response errors to SDK errors, but returns
-// nil for the specified status codes (treating them as "empty" rather than error).
-// Used for operations like GetOngoingTimeTrack where 404 means "no active track"
-// rather than "resource not found" (ADR-004).
+// checkResponseEmptyOn converts HTTP response errors to SDK errors, but treats the
+// specified status codes as "empty" rather than error. Used for operations like
+// GetOngoingTimeTrack where 404 means "no active track" rather than "resource not found"
+// (ADR-004). An empty answer maps to success, so a read made with FreshnessRequire still
+// fails as not confirmed unless HEY answered it Freshness: fresh (notConfirmed).
 func checkResponseEmptyOn(resp *http.Response, emptyOnCodes []int) error {
 	if resp == nil {
 		return nil
 	}
 	for _, code := range emptyOnCodes {
 		if resp.StatusCode == code {
-			return nil
+			return notConfirmed(resp)
 		}
 	}
 	return CheckResponse(resp)

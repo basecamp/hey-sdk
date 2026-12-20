@@ -191,7 +191,7 @@ class PostingsService(client: HeyClient) : GeneratedPostingsService(client) {
         // inside an operation that ends well either way: the hooks hear the read succeed
         // when what they are handed is a full-sync answer.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val page = try {
                 client.sendPage<GetBoxPostingChangesResponseContent>(operation)
             } catch (conflict: HeyException.Conflict) {

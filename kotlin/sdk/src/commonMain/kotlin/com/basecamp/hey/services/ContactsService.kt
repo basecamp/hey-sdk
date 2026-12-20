@@ -218,7 +218,7 @@ class ContactsService(client: HeyClient) : GeneratedContactsService(client) {
      */
     private suspend fun <T> write(operation: Operation, deserializer: DeserializationStrategy<T>): T {
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             try {
                 client.send(operation, deserializer)
             } catch (error: HeyException.Conflict) {

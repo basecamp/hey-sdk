@@ -451,6 +451,35 @@ describe("refusals and the key on errors", () => {
     expect((error as HeyError).idempotencyKey).toBeUndefined();
   });
 
+  it("idempotency_unsupported on an open-world create fails as any 400: it is not resent without its key", async () => {
+    const send = (c: HeyClient) =>
+      c.createMessage({ body: { acting_sender_id: 1, message: { subject: "s", content: "c" } } } as never);
+    for (const name of ["createMessage", "createReply"]) {
+      const m = mock([
+        json({ error: "x", code: "idempotency_unsupported" }, 400, honoured),
+        json({}, 201, honoured),
+      ]);
+      const client = new HeyClient({ token: "t", fetch: m.fetch });
+      const error = await failure(
+        name === "createMessage"
+          ? send(client)
+          : client.createReply({ path: { entryId: 1 }, body: { acting_sender_id: 1, message: { content: "c" } } } as never),
+      );
+      expect(m.requests, name).toHaveLength(1);
+      expect(error, name).toMatchObject({ httpStatus: 400 });
+      expect((error as HeyError).idempotencyKey, name).toBe(m.requests[0]!.headers.get("Idempotency-Key"));
+    }
+  });
+
+  it("a keyed create whose success body is not JSON fails carrying its key", async () => {
+    const m = mock([
+      new Response("{not json", { status: 201, headers: { "Content-Type": "application/json" } }),
+    ]);
+    const client = new HeyClient({ token: "t", fetch: m.fetch });
+    const error = await failure(create(client, { idempotencyKey: "k-malformed" }));
+    expect(error).toMatchObject({ code: "api_error", httpStatus: 201, idempotencyKey: "k-malformed" });
+  });
+
   it("outcome unknown names the key; a refusal code on a request without a key maps as its status", async () => {
     const m = mock([
       json({ error: "x", code: "idempotency_outcome_unknown" }, 409),

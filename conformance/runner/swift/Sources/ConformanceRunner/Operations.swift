@@ -252,7 +252,7 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "UncompleteHabit": return try asJSON(try await client.habits.uncomplete(day: path.string("day"), habitId: path.int("habitId")))
 
     case "GetOngoingTimeTrack":
-        guard let track = try await client.timeTracks.getOngoing() else { return .unit }
+        guard let track = try await client.timeTracks.getOngoing(requestOptions: testCase.requestOptions) else { return .unit }
         return try asJSON(track)
     case "StartTimeTrack": return try asJSON(try await client.timeTracks.start())
     case "UpdateTimeTrack":

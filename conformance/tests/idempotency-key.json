@@ -929,6 +929,54 @@
     ]
   },
   {
+    "name": "A refused minted key on an open-world create is not resent",
+    "description": "docs/write-consistency.md, Refusals, Open-world operations are never resent. CreateMessage delivers mail, so a 400 idempotency_unsupported fails as any 400 though the SDK minted the key.",
+    "operation": "CreateMessage",
+    "method": "POST",
+    "path": "/messages.json",
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Lunch on Friday",
+      "content": "<div>Are you free at noon?</div>",
+      "to": [
+        "maria@example.com"
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_unsupported"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "headerPresent",
+        "path": "Idempotency-Key",
+        "index": 0
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 400
+      }
+    ],
+    "tags": [
+      "idempotency-key",
+      "open-world"
+    ]
+  },
+  {
     "name": "A caller's key is sent as given on every attempt",
     "description": "docs/write-consistency.md, The key. A caller's quoted key goes out exactly as given, on the first attempt and on the retry.",
     "operation": "CreateHabit",

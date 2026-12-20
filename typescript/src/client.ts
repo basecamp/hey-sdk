@@ -860,10 +860,12 @@ class HttpTransport implements Transport {
           response.headers.get("X-Request-Id") ?? "",
         );
       // HEY takes no key for the operation and ran nothing: a minted key's create goes once
-      // more without it, a new request, never retried. A caller's key fails as any 400.
+      // more without it, a new request, never retried. A caller's key fails as any 400, and so
+      // does an open-world create's, which is never resent.
       if (
         sentKey !== undefined &&
         options.idempotencyKey === undefined &&
+        !openWorld &&
         response.status === 400 &&
         refusal === "idempotency_unsupported"
       ) {

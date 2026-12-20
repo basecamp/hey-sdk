@@ -41,7 +41,8 @@ public struct NotConfirmedError: Error, Sendable, Equatable, LocalizedError, Cus
 
     /// What HEY said: `stale` or `unknown`.
     public let freshness: Freshness
-    /// The response's HTTP status: a 2xx, or 200 for a 304 the cache answered.
+    /// The response's HTTP status: a 2xx, 200 for a 304 the cache answered, or a status the
+    /// operation answers as empty, such as `GetOngoingTimeTrack`'s 404.
     public let httpStatus: Int
 
     public init(freshness: Freshness, httpStatus: Int) {
@@ -101,9 +102,10 @@ public final class FreshAfterJar: Sendable {
 
     /// The live tokens, oldest first.
     public func tokens() -> [String] {
-        let now = clock()
-        return state.withLock { state in
-            Self.pruneExpired(&state, now)
+        // The clock is read under the lock, as `add` reads it, so no entry is ever newer than the
+        // `now` it is pruned against.
+        state.withLock { state in
+            Self.pruneExpired(&state, clock())
             return state.entries.map(\.token)
         }
     }
@@ -149,16 +151,16 @@ public final class FreshAfterJar: Sendable {
     /// newer token never replaces an older one: a token names only the writes its minting primary
     /// had made, so after a failover it need not cover a write an older token names.
     private func add(_ token: String) {
-        let now = clock()
         state.withLock { state in
             state.entries.removeAll { $0.token == token }
-            state.entries.append(Entry(token: token, receivedAt: now))
+            state.entries.append(Entry(token: token, receivedAt: clock()))
             while state.entries.count > Self.maxTokens { state.entries.removeFirst() }
         }
     }
 
     private static func pruneExpired(_ state: inout State, _ now: Duration) {
-        state.entries.removeAll { now - $0.receivedAt >= ttl || now < $0.receivedAt }
+        // Only an entry 15 s old or more goes: one dated after `now` is never dropped.
+        state.entries.removeAll { $0.receivedAt + ttl <= now }
     }
 
     /// One whole token: 1 to 512 characters of `[A-Za-z0-9._-]`.

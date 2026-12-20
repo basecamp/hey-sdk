@@ -387,7 +387,7 @@ private suspend fun executeOperation(client: HeyClient, case: TestCase): Outcome
         "CompleteHabit" -> asJson(client.habits.complete(path.string("day"), path.int64("habitId")))
         "UncompleteHabit" -> asJson(client.habits.uncomplete(path.string("day"), path.int64("habitId")))
 
-        "GetOngoingTimeTrack" -> client.timeTracks.getOngoing()?.let { asJson(it) } ?: Outcome.Unit
+        "GetOngoingTimeTrack" -> client.timeTracks.getOngoing(requestOptions = case.requestOptions.options)?.let { asJson(it) } ?: Outcome.Unit
         "StartTimeTrack" -> asJson(client.timeTracks.start())
         "UpdateTimeTrack" -> asJson(client.timeTracks.update(path.int64("timeTrackId"), UpdateTimeTrackRequestContent(calendarTimeTrack = UpdateTimeTrackPayload(notes = body.stringOrNull("notes")))))
 

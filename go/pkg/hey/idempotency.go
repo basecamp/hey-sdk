@@ -88,7 +88,7 @@ func mintIdempotencyKey(now time.Time, random io.Reader) string {
 	if _, err := io.ReadFull(random, b[6:]); err != nil {
 		panic("hey: reading random bytes for an Idempotency-Key: " + err.Error())
 	}
-	ms := uint64(now.UnixMilli()) //nolint:gosec // a clock before 1970 is not one to mint by
+	ms := uint64(now.UnixMilli()) // #nosec G115 -- a clock before 1970 is not one to mint by
 	for i := 5; i >= 0; i-- {
 		b[i] = byte(ms)
 		ms >>= 8
@@ -234,30 +234,27 @@ func ambiguousFailure(err error) bool {
 // guardTransportReplay keeps net/http from resending a keyed create on its own. net/http
 // treats a request as replayable when its body can be sent again (none, or GetBody set) and
 // its header map holds the canonical key "Idempotency-Key", and resends such a request,
-// silently, after a reused keep-alive connection fails before an answer: for a create on
-// an origin not known to honour keys, the duplicate the key exists to prevent.
+// silently, after a reused keep-alive connection fails before an answer: outside the
+// client's retry budget, and on an origin not known to honour keys the duplicate the key
+// exists to prevent. Only the client's own loop resends a keyed create, counting every
+// attempt against the call's policy.
 //
 // A bodied create loses GetBody, so it is never replayable; the SDK's own loops build every
 // attempt afresh, and never follow a write's redirect, GetBody's other reader. A bodiless
-// create has nothing to drop, so while its origin is not known to honour keys, or when the
-// client would never resend the call itself (an open-world operation, or NoRetry), its key
-// moves to the non-canonical map key "idempotency-key". net/http's check reads only the
-// canonical key, and writes header names as given, so the bytes on the wire are the same
-// (header names are case-insensitive, and HTTP/2 lowercases them anyway). On an honoured
-// origin a resendable create keeps the canonical key: a replay there is the resend under
-// the same key the SDK would make itself.
+// create has nothing to drop, so its key moves to the non-canonical map key
+// "idempotency-key". net/http's check reads only the canonical key, and writes header
+// names as given, so the bytes on the wire are the same (header names are
+// case-insensitive, and HTTP/2 lowercases them anyway).
 //
 // Anything reading the key back off a request goes through idempotencyKeyOf, which knows
 // both spellings.
-func guardTransportReplay(req *http.Request, support *idempotencySupport) {
-	call := keyedCallOf(req.Context())
+func guardTransportReplay(req *http.Request) {
 	key := idempotencyKeyOf(req.Header)
-	if call == nil || req.Method != http.MethodPost || key == "" {
+	if keyedCallOf(req.Context()) == nil || req.Method != http.MethodPost || key == "" {
 		return
 	}
 	req.GetBody = nil
-	bodiless := req.Body == nil || req.Body == http.NoBody
-	if bodiless && (!support.honoured() || !call.resendable) {
+	if req.Body == nil || req.Body == http.NoBody {
 		req.Header.Del("Idempotency-Key")
 		req.Header[nonCanonicalIdempotencyKey] = []string{key}
 	}
@@ -326,7 +323,9 @@ func (g idempotencyGate) Probe(ctx context.Context, _ *http.Request, err error) 
 }
 
 // Resend: a 400 idempotency_unsupported refusing the key the SDK minted is sent once more
-// without it, as a new request. A caller's key fails as any 400.
+// without it, as a new request. A caller's key fails as any 400, and so does the refusal of
+// an open-world operation, which the generated loop never asks about: it is never sent
+// again.
 func (g idempotencyGate) Resend(ctx context.Context, req *http.Request, resp *http.Response) (context.Context, bool) {
 	call := keyedCallOf(ctx)
 	if call == nil || !call.minted || resp.StatusCode != http.StatusBadRequest ||
@@ -334,4 +333,30 @@ func (g idempotencyGate) Resend(ctx context.Context, req *http.Request, resp *ht
 		return ctx, false
 	}
 	return withoutKeyedCall(ctx), true
+}
+
+// ResponseFailed: a keyed create whose response could not be read or decoded (a body past
+// its limit or lost mid-stream, a success that does not decode) fails with an error that
+// carries the key it sent. An *Error keeps its type and code; any other failure becomes a
+// CodeAPI *Error, the code AsError would give it, with the response's status and request
+// id, and the failure as its Cause, so errors.Is still finds ErrResponseTooLarge or the
+// caller's own cancellation. The keyless request a refused minted key is resent as sent no
+// key, and its failure passes through as it is.
+func (g idempotencyGate) ResponseFailed(resp *http.Response, err error) error {
+	key := sentIdempotencyKey(resp.Request)
+	if key == "" || err == nil {
+		return err
+	}
+	var sdkErr *Error
+	if errors.As(err, &sdkErr) {
+		if sdkErr.IdempotencyKey == "" {
+			sdkErr.IdempotencyKey = key
+		}
+		return err
+	}
+	keyed := AsError(err)
+	keyed.HTTPStatus = resp.StatusCode
+	keyed.RequestID = resp.Header.Get("X-Request-Id")
+	keyed.IdempotencyKey = key
+	return keyed
 }

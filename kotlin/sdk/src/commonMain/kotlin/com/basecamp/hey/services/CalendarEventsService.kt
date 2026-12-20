@@ -507,7 +507,7 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
         operation.captureRedirects()
         // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val response = client.execute(operation)
             redirectLocation(response)?.let { calendarEventReplied(it, eventId) }
                 ?: throw replyRedirected(response)
@@ -580,7 +580,7 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
         operation.captureRedirects()
         // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        client.asOperation(operation.info) {
+        client.asOperation(operation) {
             val response = client.execute(operation)
             val answered = redirectLocation(response)?.let { entryIcalEventAnswered(it, entryId, icalEventId) } ?: false
             if (!answered) throw calendarWriteRedirected(response, done, otherwise)

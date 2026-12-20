@@ -142,6 +142,29 @@ final class WriteConsistencyTests: XCTestCase {
         XCTAssertNil(jar.requestHeader())
     }
 
+    func testATokenStampedAfterTheReadersNowIsNotDropped() throws {
+        // A capture that lands between a reader's clock read and its prune would be dated after
+        // the reader's `now`; such an entry is young, not expired, and must survive the prune.
+        let clock = ManualClock()
+        let reader = FreshAfterJar(clock: clock.read)
+        try reader.absorb("v1.future")
+        clock.advance(.seconds(-1))
+        XCTAssertEqual(reader.tokens(), ["v1.future"], "an entry dated after now is never dropped")
+        clock.advance(.seconds(16))
+        XCTAssertEqual(reader.tokens(), [], "it still expires 15 s after it arrived")
+    }
+
+    func testConcurrentCapturesAndReadsLoseNoLiveToken() async throws {
+        let jar = FreshAfterJar(clock: ContinuousClock().monotonicNow)
+        await withTaskGroup(of: Void.self) { group in
+            for i in 0..<200 {
+                group.addTask { jar.capture("v1.t\(i % 4)") }
+                group.addTask { _ = jar.tokens() }
+            }
+        }
+        XCTAssertEqual(Set(jar.tokens()), ["v1.t0", "v1.t1", "v1.t2", "v1.t3"])
+    }
+
     func testAnExpiredTokenIsNotSent() async throws {
         let clock = ManualClock()
         let hey = mockHey(Answer(status: 201, body: habitJSON, headers: [token("v1.a")]), ok("[]"))
@@ -221,6 +244,23 @@ final class WriteConsistencyTests: XCTestCase {
             XCTAssertEqual(error, NotConfirmedError(freshness: .unknown, httpStatus: 200))
         }
         _ = try await client.boxes.list(requestOptions: RequestOptions(freshness: .require))
+    }
+
+    func testRequireHoldsAnEmptyAnswerToFreshnessToo() async throws {
+        let hey = mockHey(status(404), status(404, nil, [("Freshness", "stale")]), status(404, nil, [("Freshness", "fresh")]))
+        let client = try hey.client()
+        let require = RequestOptions(freshness: .require)
+        for expected in [NotConfirmedError.Freshness.unknown, .stale] {
+            do {
+                _ = try await client.timeTracks.getOngoing(requestOptions: require)
+                XCTFail("an empty answer not marked fresh is not confirmed")
+            } catch let error as NotConfirmedError {
+                XCTAssertEqual(error, NotConfirmedError(freshness: expected, httpStatus: 404))
+            }
+        }
+        let confirmed = try await client.timeTracks.getOngoing(requestOptions: require)
+        XCTAssertNil(confirmed, "a fresh empty answer is nothing there")
+        XCTAssertEqual(hey.requests.count, 3, "never resent")
     }
 
     // MARK: - Keys
@@ -379,6 +419,22 @@ final class WriteConsistencyTests: XCTestCase {
         XCTAssertEqual(hey.requests.count, 2, "the resend without a key is never retried")
         XCTAssertNotNil(hey.requests[0].header("Idempotency-Key"))
         XCTAssertNil(hey.requests[1].header("Idempotency-Key"))
+    }
+
+    func testARefusedMintedKeyOnAnOpenWorldCreateIsNotResent() async throws {
+        let refusal = #"{"error":"no","code":"idempotency_unsupported"}"#
+        for honouredFirst in [true, false] {
+            let hey = mockHey(status(400, refusal), ok("{}"))
+            let client = try hey.client()
+            if honouredFirst { client.shared.idempotency.observe(status: 200, honored: "?1") }
+            do {
+                _ = try await client.messages.create(body: message)
+                XCTFail("the refusal surfaces")
+            } catch let error as HeyError {
+                XCTAssertEqual(error.httpStatus, 400)
+            }
+            XCTAssertEqual(hey.requests.count, 1, "an open-world create is never sent again")
+        }
     }
 
     func testOutcomeUnknownCarriesTheKey() async throws {

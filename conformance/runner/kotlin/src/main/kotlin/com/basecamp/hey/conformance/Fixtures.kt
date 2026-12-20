@@ -177,4 +177,4 @@ data class CaseRequestOptions(
  * parameter of every generated method, so each arm passes them itself; a case that sets them on any
  * other operation fails rather than run without them.
  */
-val REQUEST_OPTION_OPERATIONS = setOf("ListBoxes", "CreateHabit")
+val REQUEST_OPTION_OPERATIONS = setOf("ListBoxes", "CreateHabit", "GetOngoingTimeTrack")

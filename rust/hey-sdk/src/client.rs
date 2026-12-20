@@ -238,6 +238,10 @@ pub struct Response {
     /// nothing, and can simply be repeated. [`Response::json`] answers this error. Read it
     /// through [`Response::body_error`].
     body_error: Option<UnreadBody>,
+    /// The `Idempotency-Key` the keyed create this answers went out with, so a body that
+    /// will not decode fails carrying it too (docs/write-consistency.md "The key on other
+    /// errors"). `None` for anything but a keyed create.
+    idempotency_key: Option<String>,
 }
 
 /// A success answer's read failure, as a [`Response`] holds it. An [`Error`] can carry a
@@ -260,6 +264,7 @@ impl Response {
             from_cache: false,
             empty: true,
             body_error: None,
+            idempotency_key: None,
         }
     }
 
@@ -272,19 +277,34 @@ impl Response {
 
     /// Decodes the body as JSON. A body that will not decode is an error that still says
     /// what HEY answered: the status, and the request id when the answer named one.
+    ///
+    /// The answer to a keyed create fails carrying the key it went out with, as every error
+    /// that create fails with does.
     pub fn json<T: DeserializeOwned>(&self) -> Result<T, Error> {
         if let Some(UnreadBody(unread)) = &self.body_error {
-            Err(Error::unread_body(self.status.as_u16(), unread))
+            Err(self.keyed(Error::unread_body(self.status.as_u16(), unread)))
         } else if self.body.is_empty() {
             let error = Error::api(self.status.as_u16(), "empty response body");
-            Err(match self.header("x-request-id") {
+            Err(self.keyed(match self.header("x-request-id") {
                 Some(request_id) => error.with_request_id(request_id),
                 None => error,
-            })
+            }))
         } else {
             serde_json::from_slice(&self.body).map_err(|error| {
-                Error::decoding(self.status.as_u16(), self.header("x-request-id"), error)
+                self.keyed(Error::decoding(
+                    self.status.as_u16(),
+                    self.header("x-request-id"),
+                    error,
+                ))
             })
+        }
+    }
+
+    /// An error reading this answer, carrying the key its create went out with.
+    fn keyed(&self, error: Error) -> Error {
+        match &self.idempotency_key {
+            Some(key) => keyed(key, error),
+            None => error,
         }
     }
 
@@ -772,7 +792,9 @@ impl Client {
     pub async fn send_text(&self, operation: Operation) -> Result<String, Error> {
         let response = self.execute(operation).await?;
         match &response.body_error {
-            Some(UnreadBody(unread)) => Err(Error::unread_body(response.status.as_u16(), unread)),
+            Some(UnreadBody(unread)) => {
+                Err(response.keyed(Error::unread_body(response.status.as_u16(), unread)))
+            }
             None => Ok(String::from_utf8_lossy(&response.body).into_owned()),
         }
     }
@@ -870,8 +892,14 @@ impl Client {
         let changes_default_sender = operation
             .route
             .is_some_and(|route| route.id == crate::generated::routes::UPDATE_DEFAULT_SENDER.id);
+        let sent = SentKey::default();
         let response = span
-            .wrap(self.instrument(&operation, deadline, self.dispatch(&operation, &span)))
+            .wrap(self.instrument(
+                &operation,
+                deadline,
+                &sent,
+                self.dispatch(&operation, &span, &sent),
+            ))
             .await?;
         if changes_default_sender && response.status.is_success() {
             self.shared
@@ -893,8 +921,14 @@ impl Client {
         deadline: Option<Instant>,
     ) -> Result<HttpResponse<Body>, Error> {
         let span = span_for(&operation);
-        span.wrap(self.instrument(&operation, deadline, self.streamed(&operation, &span)))
-            .await
+        let sent = SentKey::default();
+        span.wrap(self.instrument(
+            &operation,
+            deadline,
+            &sent,
+            self.streamed(&operation, &span, &sent),
+        ))
+        .await
     }
 
     /// When the operation in progress has to be over: the deadline of the operation this
@@ -964,7 +998,10 @@ impl Client {
         let span = OperationSpan::announced(info);
         span.wrap(ENCLOSING.scope(
             span.clone(),
-            DEADLINE.scope(deadline, self.announced(info, deadline, work)),
+            DEADLINE.scope(
+                deadline,
+                self.announced(info, deadline, &SentKey::default(), work),
+            ),
         ))
         .await
     }
@@ -973,16 +1010,23 @@ impl Client {
     /// one request inside another and skips that lifecycle — see [`Operation::quiet`].
     /// The `tracing` span around all of this is the caller's to put on, so that the gate and
     /// the end hook are inside it too.
+    ///
+    /// `sent` is the key the operation's create last went out with, read when the deadline
+    /// drops the work: a create that may have happened fails as a keyed create, not as a
+    /// network error a caller would answer by sending it again.
     async fn instrument<T>(
         &self,
         operation: &Operation,
         deadline: Option<Instant>,
+        sent: &SentKey,
         work: impl Future<Output = Result<T, Error>>,
     ) -> Result<T, Error> {
         if operation.quiet {
-            self.within_deadline(deadline, work).await
+            self.within_deadline(deadline, work)
+                .await
+                .map_err(|error| sent.decorate(error))
         } else {
-            self.announced(&operation.info, deadline, work).await
+            self.announced(&operation.info, deadline, sent, work).await
         }
     }
 
@@ -1000,6 +1044,7 @@ impl Client {
         &self,
         info: &OperationInfo,
         deadline: Option<Instant>,
+        sent: &SentKey,
         work: impl Future<Output = Result<T, Error>>,
     ) -> Result<T, Error> {
         let hooks = &self.shared.hooks;
@@ -1012,7 +1057,10 @@ impl Client {
             state: Some(hooks.on_operation_start(info)),
             started: Instant::now(),
         };
-        let outcome = self.within_deadline(deadline, work).await;
+        let outcome = self
+            .within_deadline(deadline, work)
+            .await
+            .map_err(|error| sent.decorate(error));
         running.finished(outcome.as_ref().map(|_| ()));
         outcome
     }
@@ -1023,10 +1071,11 @@ impl Client {
         &self,
         operation: &Operation,
         span: &OperationSpan,
+        sent: &SentKey,
     ) -> Result<Response, Error> {
         let url = self.url_for(operation)?;
         let bound = self.buffer_bound(operation);
-        let mut call = self.call_for(operation);
+        let mut call = self.call_for(operation, sent);
         let mut answered = match self.attempt(operation, &url, Some(bound), &mut call).await {
             Ok(answered) => answered,
             Err(error) => return Err(Client::keyed_error(&call, error)),
@@ -1048,6 +1097,14 @@ impl Client {
                 self.confirm(operation, freshness, status, response.status)
                     .map(|()| response)
             })
+            .map(|response| Response {
+                idempotency_key: call
+                    .key
+                    .as_ref()
+                    .and_then(|key| key.to_str().ok())
+                    .map(str::to_string),
+                ..response
+            })
             .map_err(|error| Client::keyed_error(&call, error));
         answered.sending.end(&RequestResult {
             status: Some(status),
@@ -1065,9 +1122,10 @@ impl Client {
         &self,
         operation: &Operation,
         span: &OperationSpan,
+        sent: &SentKey,
     ) -> Result<HttpResponse<Body>, Error> {
         let url = self.url_for(operation)?;
-        let mut call = self.call_for(operation);
+        let mut call = self.call_for(operation, sent);
         let mut answered = match self.attempt(operation, &url, None, &mut call).await {
             Ok(answered) => answered,
             Err(error) => return Err(Client::keyed_error(&call, error)),
@@ -1143,7 +1201,7 @@ impl Client {
         operation: &Operation,
         url: &Url,
         bound: Option<usize>,
-        call: &mut Call,
+        call: &mut Call<'_>,
     ) -> Result<Answered, Error> {
         let hooks = &self.shared.hooks;
         let budget = self.budget(operation);
@@ -1173,6 +1231,9 @@ impl Client {
             if let Some(key) = &call.key {
                 request.headers_mut().insert(IDEMPOTENCY_KEY, key.clone());
             }
+            // From here the request may reach HEY, so a deadline that ends the call answers
+            // as this key's create.
+            call.sent.record(call.key.as_ref());
             let mut sending = Sending::start(
                 hooks.clone(),
                 RequestInfo {
@@ -1242,8 +1303,10 @@ impl Client {
                     };
                     let in_progress = status == StatusCode::CONFLICT
                         && refusal.as_deref() == Some(REFUSAL_IN_PROGRESS);
+                    // An open-world create is never resent, not even without its key.
                     let unsupported = status == StatusCode::BAD_REQUEST
                         && call.minted
+                        && !call.open_world
                         && call.key.is_some()
                         && refusal.as_deref() == Some(REFUSAL_UNSUPPORTED);
                     let retryable = budget.retry_on.contains(&status.as_u16()) || in_progress;
@@ -1299,6 +1362,7 @@ impl Client {
                         );
                         hooks.on_retry(&sending.info, attempt + 1, &cause);
                         call.key = None;
+                        call.sent.record(None);
                         attempt += 1;
                         attempts = attempts.max(attempt);
                     } else if retryable
@@ -1807,6 +1871,7 @@ impl Client {
                     from_cache: true,
                     empty: false,
                     body_error: None,
+                    idempotency_key: None,
                 })
             }
             _ => Err(Error::api(
@@ -1887,6 +1952,7 @@ impl Client {
                     from_cache: false,
                     empty: false,
                     body_error: Some(UnreadBody(Arc::new(refusal.not_retryable()))),
+                    idempotency_key: None,
                 });
             }
             Err(refusal) if status.is_success() => return Err(refusal),
@@ -1918,6 +1984,7 @@ impl Client {
                 from_cache: false,
                 empty,
                 body_error: None,
+                idempotency_key: None,
             })
         } else if operation.empty_on.contains(&status.as_u16()) {
             Ok(Response {
@@ -1928,6 +1995,7 @@ impl Client {
                 from_cache: false,
                 empty: true,
                 body_error: None,
+                idempotency_key: None,
             })
         } else {
             // A hop's refusal is a document from wherever the redirect pointed — a storage
@@ -1945,7 +2013,7 @@ impl Client {
     /// What a call carries across its attempts for docs/write-consistency.md: the
     /// `Idempotency-Key` a create goes out with — the caller's, or one minted here, once, before
     /// the first attempt and outside the retry and 401 loops — and whether it is open-world.
-    fn call_for(&self, operation: &Operation) -> Call {
+    fn call_for<'a>(&self, operation: &Operation, sent: &'a SentKey) -> Call<'a> {
         let creates = operation.method == Method::POST
             && !operation.storage
             && !operation.probe
@@ -1964,13 +2032,14 @@ impl Client {
                 .route
                 .is_some_and(|route| OPEN_WORLD.contains(&route.id)),
             probed: false,
+            sent,
         }
     }
 
     /// Whether a failed attempt may be sent again, read at each failure since a create's
     /// eligibility can change mid-call: an idempotent operation, or a keyed create on an origin
     /// that honours keys and that is not open-world; never under [`RequestOptions::no_retry`].
-    fn resendable(&self, operation: &Operation, call: &Call) -> bool {
+    fn resendable(&self, operation: &Operation, call: &Call<'_>) -> bool {
         !self.options.no_retry
             && (operation.idempotent
                 || (call.key.is_some() && !call.open_world && self.shared.idempotency.honoured()))
@@ -1984,7 +2053,7 @@ impl Client {
     fn probes(
         &self,
         operation: &Operation,
-        call: &Call,
+        call: &Call<'_>,
         error: &Error,
         attempt: u32,
         attempts: u32,
@@ -2057,7 +2126,8 @@ impl Client {
     }
 
     /// Under [`FreshnessMode::Require`], a GET or HEAD whose answer maps to success — a 2xx,
-    /// or a 304 the cache resolved — is an error unless HEY answered `Freshness: fresh`.
+    /// a 304 the cache resolved, or a status the operation answers as empty (`GetOngoingTimeTrack`'s
+    /// 404) — is an error unless HEY answered `Freshness: fresh`.
     fn confirm(
         &self,
         operation: &Operation,
@@ -2067,7 +2137,7 @@ impl Client {
     ) -> Result<(), Error> {
         if self.options.freshness == FreshnessMode::Require
             && is_read(&operation.method)
-            && mapped.is_success()
+            && maps_to_success(operation, mapped)
             && freshness != Freshness::Fresh
         {
             Err(Error::not_confirmed(freshness, answered.as_u16()))
@@ -2080,19 +2150,10 @@ impl Client {
     /// leaves the outcome unknown becomes [`ErrorCode::OutcomeUnknown`]; anything else keeps
     /// its code and carries the key, and a network error is not retryable, since a blind
     /// resend duplicates on a server that does not honour keys.
-    fn keyed_error(call: &Call, error: Error) -> Error {
-        let Some(key) = call.key.as_ref().and_then(|key| key.to_str().ok()) else {
-            return error;
-        };
-        let code = error.body().and_then(error_body_code);
-        match error.http_status() {
-            Some(status) if refuses_outcome_unknown(status, code.as_deref()) => {
-                Error::outcome_unknown(key, status, error.request_id())
-            }
-            _ if error.code() == ErrorCode::Network => {
-                error.not_retryable().with_idempotency_key(key)
-            }
-            _ => error.with_idempotency_key(key),
+    fn keyed_error(call: &Call<'_>, error: Error) -> Error {
+        match call.key.as_ref().and_then(|key| key.to_str().ok()) {
+            Some(key) => keyed(key, error),
+            None => error,
         }
     }
 
@@ -2153,7 +2214,7 @@ impl Drop for Running<'_> {
 }
 
 /// What one call carries across its attempts for write consistency.
-struct Call {
+struct Call<'a> {
     /// The `Idempotency-Key` the call's create goes out with; `None` for anything but a create,
     /// and once a minted key was refused.
     key: Option<HeaderValue>,
@@ -2163,6 +2224,56 @@ struct Call {
     open_world: bool,
     /// Whether the call has sent its one probe.
     probed: bool,
+    /// Where the key the create last went out with is kept for the deadline to read.
+    sent: &'a SentKey,
+}
+
+/// The `Idempotency-Key` a call's create last went out with, kept outside the work a
+/// deadline drops: past [`ClientBuilder::operation_timeout`] the work is gone, and with it
+/// the [`Call`] that knew the key, while the create it sent may have happened. Set as each
+/// attempt goes out and cleared when a refused key is dropped, so it is only ever the key
+/// of a request that may have reached HEY.
+#[derive(Default)]
+struct SentKey(std::sync::Mutex<Option<HeaderValue>>);
+
+impl SentKey {
+    fn record(&self, key: Option<&HeaderValue>) {
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = key.cloned();
+    }
+
+    /// An error the operation ended with outside the work — the deadline's — as the keyed
+    /// create's error it is, once a request under the key may have gone out. An error the
+    /// work already keyed, or one from a call that sent no key, is left as it is.
+    fn decorate(&self, error: Error) -> Error {
+        let sent = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        match sent.as_ref().and_then(|key| key.to_str().ok()) {
+            Some(key) if error.idempotency_key().is_none() => keyed(key, error),
+            _ => error,
+        }
+    }
+}
+
+/// A keyed create's error, as docs/write-consistency.md has it surface, whichever layer it
+/// comes from — an attempt, the decoding of its answer, or the deadline: a refusal that
+/// leaves the outcome unknown becomes [`ErrorCode::OutcomeUnknown`]; anything else keeps
+/// its code and carries the key, and a network error (a timeout among them) is not
+/// retryable, since a blind resend duplicates on a server that does not honour keys.
+fn keyed(key: &str, error: Error) -> Error {
+    let code = error.body().and_then(error_body_code);
+    match error.http_status() {
+        Some(status) if refuses_outcome_unknown(status, code.as_deref()) => {
+            Error::outcome_unknown(key, status, error.request_id())
+        }
+        _ if error.code() == ErrorCode::Network => error.not_retryable().with_idempotency_key(key),
+        _ => error.with_idempotency_key(key),
+    }
 }
 
 /// What one operation may spend on being resent: the sends it gets in all, the statuses
@@ -2487,6 +2598,15 @@ fn follows_redirects(operation: &Operation) -> bool {
 }
 
 /// Whether a request is a read, the only kind whose redirect is followed.
+/// Whether an answer the call returns maps to success for [`FreshnessMode::Require`]: a 2xx
+/// (a 304 the cache resolved arrives as its entry's 200), or a status the operation answers
+/// as empty. A redirect the operation captures is not among them: it answers where to go,
+/// not what is there.
+fn maps_to_success(operation: &Operation, mapped: StatusCode) -> bool {
+    mapped.is_success()
+        || (!mapped.is_redirection() && operation.empty_on.contains(&mapped.as_u16()))
+}
+
 fn is_read(method: &Method) -> bool {
     method == Method::GET || method == Method::HEAD
 }

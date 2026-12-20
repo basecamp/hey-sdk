@@ -126,7 +126,7 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
         operation.captureRedirects()
         // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val response = client.execute(operation)
             when {
                 redirectsToWorldPost(response) -> SentMessage()
@@ -178,7 +178,7 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
         operation.captureRedirects()
         // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val response = client.execute(operation)
             if (response.status in 300..399) {
                 throw entryWriteRedirected(
@@ -228,7 +228,7 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
         operation.captureRedirects()
         // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val response = client.execute(operation)
             when {
                 redirectsToWorldPost(response) -> SentMessage()
@@ -274,7 +274,7 @@ internal suspend fun HeyClient.savedDraft(operation: com.basecamp.hey.Operation,
 internal suspend fun HeyClient.savedVersionedDraft(operation: com.basecamp.hey.Operation, entryId: Long, otherwise: String): SavedDraft {
     operation.captureRedirects()
     operation.quiet()
-    return asOperation(operation.info) {
+    return asOperation(operation) {
         val response = execute(operation)
         if (response.status in 300..399) {
             throw entryWriteRedirected(response, entryId, flushes = false, done = "saved", otherwise = otherwise)

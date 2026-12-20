@@ -42,7 +42,7 @@ public struct TestCase: Sendable {
     /// The operations whose dispatch arms pass a case's request options on. The options are a
     /// trailing parameter of every generated method, so each arm passes them itself; a case that
     /// sets them on any other operation fails rather than run without them.
-    public static let requestOptionOperations: Set<String> = ["ListBoxes", "CreateHabit"]
+    public static let requestOptionOperations: Set<String> = ["ListBoxes", "CreateHabit", "GetOngoingTimeTrack"]
 
     public var isHeyLayer: Bool { configOverrides.clientLayer == "hey" }
 

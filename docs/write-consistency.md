@@ -77,7 +77,7 @@ A per-call request option:
 | Mode | Meaning |
 |------|---------|
 | `automatic` | The default. Tokens are attached; `Freshness` changes nothing about the call. |
-| `require` | Tokens are attached, and a GET or HEAD whose response maps to success (a 2xx, or a 304 the cache resolved) fails unless that response carries `Freshness: fresh`: `stale` and unknown fail alike, with the not-confirmed error. Never resent. For a walk, every page must be fresh. A response that maps to an error surfaces that error. Ignored on any other method. |
+| `require` | Tokens are attached, and a GET or HEAD whose response maps to success (a 2xx, a 304 the cache resolved, or a status the operation answers as empty, such as `GetOngoingTimeTrack`'s 404) fails unless that response carries `Freshness: fresh`: `stale` and unknown fail alike, with the not-confirmed error. Never resent. For a walk, every page must be fresh. A response that maps to an error surfaces that error. Ignored on any other method. |
 | `omit` | No tokens are attached; capture still runs. For a background poller. |
 
 `require` is how a writer confirms a write: read with it, and on the error keep the pending
@@ -159,7 +159,7 @@ cannot be sent again, a failure to connect at all, the caller's cancellation or 
 | 409 `idempotency_outcome_unknown` | fails with the outcome-unknown error |
 | 409 `idempotency_unreplayable` | fails with the outcome-unknown error |
 | 410 `idempotency_key_expired` | fails with the outcome-unknown error |
-| 400 `idempotency_unsupported` | resends once without the key if the SDK minted it (a new request, never retried); a caller's key fails as any 400 |
+| 400 `idempotency_unsupported` | resends once without the key if the SDK minted it and the operation is not open-world (a new request, never retried); a caller's key, or an open-world operation, fails as any 400 |
 
 **The outcome-unknown error** says the create may or may not have happened, and names the
 key. It is never retryable, carries `idempotencyKey` and the HTTP status, and has exit code 7.

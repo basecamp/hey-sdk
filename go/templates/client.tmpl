@@ -152,7 +152,32 @@ type RetryGate interface {
 	// Resend reports whether resp refuses the call's key in a way that sends the request
 	// once more without it, and the context that one request is built under. That
 	// request is never resent itself.
+	// It is never asked about an open-world operation, which is never sent again.
 	Resend(ctx context.Context, req *http.Request, resp *http.Response) (context.Context, bool)
+}
+
+// ResponseFailureGate is a RetryGate that also hears of a gated call's response that could
+// not be read or decoded: a body past its limit or lost mid-stream, a success whose body
+// does not decode. The Parse function hands it the response and the failure, and returns
+// what it answers, so the error a keyed create fails with can name the key it sent.
+type ResponseFailureGate interface {
+	ResponseFailed(resp *http.Response, err error) error
+}
+
+// responseFailureKey carries a call's ResponseFailureGate on the context every attempt of
+// it is sent with, where a Parse function, which sees only the response, finds it.
+type responseFailureKey struct{}
+
+// responseFailed is err, a failure to read or decode rsp, as the gate that began rsp's call
+// answers it; err itself for a call no ResponseFailureGate began.
+func responseFailed(rsp *http.Response, err error) error {
+	if rsp == nil || rsp.Request == nil {
+		return err
+	}
+	if gate, ok := rsp.Request.Context().Value(responseFailureKey{}).(ResponseFailureGate); ok {
+		return gate.ResponseFailed(rsp, err)
+	}
+	return err
 }
 
 // ClientOption allows setting custom parameters during construction
@@ -326,7 +351,8 @@ func (c *{{ $clientTypeName }}) doWithRetry(ctx context.Context, buildRequest fu
 // once more only after a 401 the AuthRefresher answered. With one, every attempt carries
 // the context the gate began the call with, and the call is resent under the operation's
 // retry policy while the gate finds it eligible at each decision. An open-world operation
-// (openWorldOperations) and a call SendOnce names are never eligible, and never probe.
+// (openWorldOperations) and a call SendOnce names are never eligible, and never probe; an
+// open-world operation is not resent without its key either.
 func (c *{{ $clientTypeName }}) doGatedPost(ctx context.Context, buildRequest func() (*http.Request, error), operationId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	if c.RetryGate == nil || operationMetadata[operationId].Unsigned {
 		return c.doWithRetry(ctx, buildRequest, false, operationId, reqEditors...)
@@ -334,6 +360,9 @@ func (c *{{ $clientTypeName }}) doGatedPost(ctx context.Context, buildRequest fu
 	gate := c.RetryGate
 	resendable := !openWorldOperations[operationId] && (c.SendOnce == nil || !c.SendOnce(ctx))
 	ctx = gate.BeginCall(ctx, operationId, resendable)
+	if failures, ok := gate.(ResponseFailureGate); ok {
+		ctx = context.WithValue(ctx, responseFailureKey{}, failures)
+	}
 	policy := c.RetryPolicy(operationId)
 	last := policy.MaxAttempts
 	delay := policy.BaseDelay
@@ -399,7 +428,9 @@ func (c *{{ $clientTypeName }}) doGatedPost(ctx context.Context, buildRequest fu
 			continue
 		}
 
-		if !keyless {
+		// An open-world operation is never sent again, a keyless resend included: its
+		// refusal answers as any other status does.
+		if !keyless && !openWorldOperations[operationId] {
 			if resendCtx, ok := gate.Resend(ctx, req, resp); ok {
 				_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 				_ = resp.Body.Close()
