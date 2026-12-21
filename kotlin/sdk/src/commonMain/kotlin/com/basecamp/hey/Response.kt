@@ -28,6 +28,11 @@ class Response internal constructor(
      * A GET whose body cannot be read, and a modelled operation, still fail as before.
      */
     val bodyError: HeyException? = null,
+    /**
+     * The `Idempotency-Key` the keyed create this answers went out with, as the call's record
+     * had it when the answer came in; null for anything but a keyed create's answer.
+     */
+    internal val idempotencyKey: String? = null,
 ) {
     /** One header's value, when HEY sent it. */
     fun header(name: String): String? = headers[name]
@@ -73,6 +78,22 @@ class Response internal constructor(
 
     /** Decodes the body as [T]. */
     inline fun <reified T> json(): T = json(serializer<T>())
+
+    /**
+     * The one way a convenience makes an error of an answer it reads itself — a redirect it
+     * takes as a refusal, an answer that names nothing it can read: [build] makes it from this
+     * answer's status and request id, and it gains, when this answers a keyed create, the key
+     * the create went out with ([idempotencyKey]). The key is the call's, recorded on the
+     * answer, so it does not depend on where in the call the error is built
+     * (docs/write-consistency.md, "The key on other errors"). Only this file reads an answer's
+     * request id: `AnswerErrorGuardTest` holds the services to it.
+     */
+    internal fun <E : HeyException> answerError(build: (status: Int, requestId: String?) -> E): E =
+        build(status, header("X-Request-Id")).also { if (it.idempotencyKey == null) it.idempotencyKey = idempotencyKey }
+
+    /** [answerError] for a [HeyException.Api] with this answer's status and [message], not retryable. */
+    internal fun refusal(message: String): HeyException.Api =
+        answerError { status, requestId -> HeyException.Api(message, httpStatus = status, retryable = false, requestId = requestId) }
 }
 
 /**

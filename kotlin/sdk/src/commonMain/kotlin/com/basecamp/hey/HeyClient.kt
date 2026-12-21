@@ -666,8 +666,8 @@ class HeyClient internal constructor(
      */
     suspend fun <T> execute(operation: Operation, transform: (Response) -> T): T {
         if (shared.closed) throw HeyException.Usage("client is closed")
-        if (operation.quiet) return ended(operation) { transform(sent(operation)) }
-        return asOperation(operation.info) { ended(operation) { transform(sent(operation)) } }
+        if (operation.quiet) return ended(operation) { transform(sent(operation, it)) }
+        return asOperation(operation.info) { ended(operation) { transform(sent(operation, it)) } }
     }
 
     /**
@@ -676,19 +676,19 @@ class HeyClient internal constructor(
      * ([CreateRecord.decide]), whichever layer threw it. Nothing below decides a key or a
      * retryability of its own.
      */
-    private suspend fun <T> ended(operation: Operation, block: suspend () -> T): T {
-        val record = CreateRecord()
-        operation.record = record
+    private suspend fun <T> ended(operation: Operation, block: suspend (CreateRecord) -> T): T {
+        // The composite's record when this is its create ([carryingKey]), else this call's own.
+        val record = currentCoroutineContext()[CreateRecord]?.takeIf { it.operation === operation } ?: CreateRecord(operation)
         return try {
-            block()
+            block(record)
         } catch (error: Throwable) {
             throw record.decide(error)
         }
     }
 
     /** [dispatch], noting a default sender HEY has accepted a change to. */
-    private suspend fun sent(operation: Operation): Response {
-        val response = dispatch(operation)
+    private suspend fun sent(operation: Operation, record: CreateRecord): Response {
+        val response = dispatch(operation, record)
         if (operation.route?.id == Routes.UPDATE_DEFAULT_SENDER.id) shared.defaultSenderChanges.incrementAndFetch()
         return response
     }
@@ -726,7 +726,8 @@ class HeyClient internal constructor(
 
     /**
      * Runs a composite's [block] so that whatever [HeyException] it ends with names the
-     * `Idempotency-Key` [operation]'s create last went out under ([Operation.record]), when that
+     * `Idempotency-Key` [operation]'s create last went out under, by the [CreateRecord] this call
+     * of the composite makes and the create's send writes ([ended]), when that
      * error names none of its own: a composite's error read off the create's answer, or a later
      * step's, fails a create that may have happened, and the key is what lets the caller resend
      * it safely. The create's own failure was decided where its call ended ([ended]); this
@@ -735,14 +736,15 @@ class HeyClient internal constructor(
      * retryability: a later step's own request, such as an upload's storage PUT, is not the
      * create.
      */
-    private suspend fun <T> carryingKey(operation: Operation, block: suspend () -> T): T =
-        try {
-            block()
+    private suspend fun <T> carryingKey(operation: Operation, block: suspend () -> T): T {
+        val record = CreateRecord(operation)
+        return try {
+            withContext(record) { block() }
         } catch (error: HeyException) {
-            val record = operation.record
             val key = record.key
             throw if (record.wentOut && error.idempotencyKey == null && key != null) error.keyedCopy(key, unretryable = false) else error
         }
+    }
 
     /** What the hooks are told an operation or request failed with: a cancellation is named as one. */
     private fun reported(error: Throwable, cancelled: String): Throwable =
@@ -751,14 +753,14 @@ class HeyClient internal constructor(
     /** How long since [started] on the client's clock, which only runs forward. */
     private fun elapsedSince(started: TimeMark): Duration = started.elapsedNow()
 
-    private suspend fun dispatch(operation: Operation): Response {
+    private suspend fun dispatch(operation: Operation, record: CreateRecord): Response {
         val callerKey = operation.idempotencyKey?.takeIf { operation.keyed }
         if (callerKey != null && !IdempotencyKeys.isSendable(callerKey)) {
             throw HeyException.Usage("an Idempotency-Key is 1 to ${IdempotencyKeys.MAX_KEY_LENGTH} characters, each a printable ASCII character (0x20 to 0x7E)")
         }
         val url = urlFor(operation)
-        val answered = attempt(operation, url)
-        val outcome = runCatching { confirmed(operation, answered, finish(operation, answered)) }
+        val answered = attempt(operation, url, record)
+        val outcome = runCatching { confirmed(operation, answered, finish(operation, answered, record)) }
         shared.hooks.safeRequestEnd(
             answered.info,
             RequestResult(
@@ -869,7 +871,7 @@ class HeyClient internal constructor(
     }
 
     /** Sends the operation as many times as its retry budget and HEY's answers call for, and hands back the answer it stopped on. */
-    private suspend fun attempt(operation: Operation, url: Url): Answered {
+    private suspend fun attempt(operation: Operation, url: Url, record: CreateRecord): Answered {
         val hooks = shared.hooks
         val budget = budget(operation)
         var attempts = budget.attempts
@@ -906,7 +908,7 @@ class HeyClient internal constructor(
             val started = shared.timeSource.markNow()
             // The request is handed to the transport: from here the create may happen, and
             // the call's record says so, under the key this request carries.
-            if (keyed != null) operation.record.handedOff(keyed.sentKey)
+            if (keyed != null) record.handedOff(keyed.sentKey)
             val outcome = try {
                 Result.success(listened(operation.download) { transmit(operation, url, prepared) })
             } catch (error: CancellationException) {
@@ -966,7 +968,7 @@ class HeyClient internal constructor(
                 hooks.safeRequestEnd(info, RequestResult(status, duration, error = cause))
                 hooks.safeRetry(info, attempt + 1, cause, 0)
                 keyed.resent = true
-                operation.record.keyRefused()
+                record.keyRefused()
                 attempt += 1
                 lastAttempt = attempt
                 continue
@@ -1060,7 +1062,7 @@ class HeyClient internal constructor(
             noCache = true
         }
         try {
-            dispatch(probe)
+            dispatch(probe, CreateRecord(probe))
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
@@ -1581,14 +1583,14 @@ class HeyClient internal constructor(
         return request
     }
 
-    private fun finish(operation: Operation, answered: Answered): Response {
+    private fun finish(operation: Operation, answered: Answered, record: CreateRecord): Response {
         val received = answered.received
         val status = received.status
         val headers = received.headers
         // A keyed create HEY refused because it cannot tell whether an earlier attempt under
         // the key happened: the create may or may not have, which no other error says.
         // The key the answered request carried: the last one handed off, by the call's record.
-        val sentKey = operation.record.key
+        val sentKey = record.key
         if (sentKey != null && (status == 409 || status == 410)) {
             if (IdempotencyKeys.isOutcomeUnknown(status, IdempotencyKeys.errorCode(received.body))) {
                 throw OutcomeUnknownException(
@@ -1621,7 +1623,7 @@ class HeyClient internal constructor(
         }
         received.refusal?.takeUnless { status in 200..299 && operation.route?.lenientSuccess == true }?.let { refusal ->
             if (status in 200..299 && operation.rawWrite) {
-                return Response(status, headers, ByteArray(0), received.url, fromCache = false, empty = false, bodyError = refusal)
+                return Response(status, headers, ByteArray(0), received.url, fromCache = false, empty = false, bodyError = refusal, idempotencyKey = sentKey)
             }
             if (status in 200..299) throw refusal
             // The status is what matters about a failure, and a body the client would not
@@ -1651,10 +1653,10 @@ class HeyClient internal constructor(
             }
             // A success the route lists as empty (a 204 for a day with no journal entry) is
             // "nothing there": its body went unread above, and the entry it replaced is gone.
-            return Response(status, headers, body, received.url, fromCache = false, empty = status in operation.emptyOn)
+            return Response(status, headers, body, received.url, fromCache = false, empty = status in operation.emptyOn, idempotencyKey = sentKey)
         }
         if (status in operation.emptyOn || (operation.captureRedirects && status in FORM_ANSWER_STATUSES)) {
-            return Response(status, headers, body, received.url, fromCache = false, empty = true)
+            return Response(status, headers, body, received.url, fromCache = false, empty = true, idempotencyKey = sentKey)
         }
         if (operation.captureRedirects && status in REDIRECT_STATUSES) {
             throw HeyException.Api(

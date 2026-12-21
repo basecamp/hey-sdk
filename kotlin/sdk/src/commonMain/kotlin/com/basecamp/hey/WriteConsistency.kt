@@ -4,6 +4,8 @@ package com.basecamp.hey
 
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.http.Headers
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.TimeSource
@@ -308,8 +310,16 @@ internal class KeyedCall(
  * cleared when HEY refuses the key and the create is resent without it ([keyRefused]); nothing
  * else writes it, and nothing infers it from an attempt's number. The point where the
  * create's call ends decides every failure from it ([decide]).
+ *
+ * A record belongs to one call of [operation], never to the [Operation] itself, which a
+ * caller may send from several coroutines at once. A composite whose first step is the create
+ * ([HeyClient.asOperation]) makes the record and puts it in the coroutine context, so the
+ * create's send inside it writes that record and the composite reads it after; any other send
+ * makes its own.
  */
-internal class CreateRecord {
+internal class CreateRecord(internal val operation: Operation?) : AbstractCoroutineContextElement(CreateRecord) {
+    companion object Key : CoroutineContext.Key<CreateRecord>
+
     /** Whether a request for the create has been handed to the transport. */
     var wentOut: Boolean = false
         private set

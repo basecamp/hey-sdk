@@ -65,12 +65,6 @@ class Operation internal constructor(
     internal var idempotencyKey: String? = null
 
     /**
-     * What this operation's call, a create, has sent ([CreateRecord]): made afresh as each call
-     * starts, and read where the call ends and by a composite the create is the first step of.
-     */
-    internal var record: CreateRecord = CreateRecord()
-
-    /**
      * The read the client sends to learn whether its origin honours `Idempotency-Key`, after a
      * create's answer was lost: one attempt, no tokens, and its answer read for that alone.
      */

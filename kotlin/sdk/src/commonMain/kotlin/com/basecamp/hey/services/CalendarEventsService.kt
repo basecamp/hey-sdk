@@ -435,21 +435,11 @@ class CalendarEventsService(client: HeyClient) : GeneratedCalendarEventsService(
         return client.submitForm(operation, FormSuccess.answersDocument()) { response ->
             response.bodyError?.let { throw it }
             if (response.body.isEmpty()) {
-                throw HeyException.Api(
-                    "HEY answered HTTP ${response.status} with no recording",
-                    httpStatus = response.status,
-                    retryable = false,
-                    requestId = response.header("X-Request-Id"),
-                )
+                throw response.refusal("HEY answered HTTP ${response.status} with no recording")
             }
             val recording = response.json(Recording.serializer())
             if (recording.id == null && !(unsavedOccurrence && recording.type.isNotEmpty() && namesNullId(response))) {
-                throw HeyException.Api(
-                    "HEY answered HTTP ${response.status} with a recording that names no id",
-                    httpStatus = response.status,
-                    retryable = false,
-                    requestId = response.header("X-Request-Id"),
-                )
+                throw response.refusal("HEY answered HTTP ${response.status} with a recording that names no id")
             }
             recording
         }
@@ -618,7 +608,7 @@ internal fun calendarWriteRedirected(response: Response, done: String, otherwise
     } else {
         otherwise
     }
-    return HeyException.Api(message, httpStatus = response.status, retryable = false, requestId = response.header("X-Request-Id"))
+    return response.refusal(message)
 }
 
 /**
@@ -652,7 +642,7 @@ private fun replyRedirected(response: Response): HeyException {
     } else {
         "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"
     }
-    return HeyException.Api(message, httpStatus = response.status, retryable = false, requestId = response.header("X-Request-Id"))
+    return response.refusal(message)
 }
 
 internal fun updateFields(update: CalendarEventUpdate): List<Pair<String, String>> {

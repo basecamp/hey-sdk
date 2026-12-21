@@ -59,6 +59,9 @@ class CalendarEventRepliesTest {
                 assertFalse(error.retryable, location)
                 assertEquals(message, error.message, location)
                 assertEquals(1, hey.requests.size, "$location: the redirect is not followed")
+                // The reply is a keyed create, and its error names the key it went out with.
+                assertEquals(hey.requests.single().header("Idempotency-Key"), error.idempotencyKey, location)
+                kotlin.test.assertNotNull(error.idempotencyKey, location)
                 assertEquals(listOf("CalendarEvents.ReplyToCalendarEvent:api_error"), log.ended, "the hooks hear the error the caller gets")
             }
         }

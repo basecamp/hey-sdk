@@ -95,8 +95,11 @@ private suspend fun runMockServerCase(case: TestCase) {
     val refreshes = AtomicInteger()
     val outcome = try {
         executeCase(case, server.baseUrl, refreshes) { synchronized(server.recorded) { server.recorded.count } }
-    } finally {
-        // The recording is read after shutdown either way.
+    } catch (failure: Throwable) {
+        // A case that fails before its checks, a prior call's failure among them, still stops
+        // its loopback server, so the next case does not run beside it.
+        server.shutdown()
+        throw failure
     }
     val recorded = server.shutdown()
     checkAll(Run(case, outcome, recorded, refreshes.get(), server.baseUrl))

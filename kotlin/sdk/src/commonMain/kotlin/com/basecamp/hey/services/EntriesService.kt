@@ -242,7 +242,7 @@ internal fun entryWriteRedirected(response: Response, entryId: Long, flushes: Bo
             "the account is inactive until its family organizer reactivates it, so nothing was $done"
         else -> otherwise
     }
-    return HeyException.Api(message, httpStatus = response.status, retryable = false, requestId = response.header("X-Request-Id")).apply {
+    return response.refusal(message).apply {
         // The draft's editor or its thread with the draft expanded (haystack's `EntryResponses`),
         // which are the Locations an undo send answers with; the thread alone, where HEY sends a
         // message sent and since trashed, names no draft.
