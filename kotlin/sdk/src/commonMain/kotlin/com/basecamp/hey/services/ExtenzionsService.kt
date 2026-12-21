@@ -136,12 +136,7 @@ private fun extenzionFromFormResponse(answered: Response): Extenzion? {
     val appUrl = payload.appUrl.orEmpty()
     // An answer naming no contact, or one the SDK cannot read, is still HEY's answer: the error
     // carries its status and request id.
-    fun answeredError(message: String) = HeyException.Api(
-        message,
-        httpStatus = answered.status,
-        retryable = false,
-        requestId = answered.header("X-Request-Id"),
-    )
+    fun answeredError(message: String) = answered.refusal(message)
     val id = try {
         contactIdFromUrl(appUrl)
     } catch (unreadable: HeyException.Api) {

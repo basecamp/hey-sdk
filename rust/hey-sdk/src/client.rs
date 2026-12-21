@@ -13,9 +13,16 @@ use crate::cache::{
     CachedResponse, FileCache, ResponseCache, cache_key, revalidated_headers, storable_headers,
 };
 use crate::config::Config;
+use crate::consistency::{
+    FRESH_AFTER, FreshAfterJar, Freshness, FreshnessMode, IDEMPOTENCY_KEY, IdempotencySupport,
+    MAX_IDEMPOTENCY_KEY_LENGTH, REFUSAL_IN_PROGRESS, REFUSAL_UNSUPPORTED, error_body_code,
+    is_idempotency_key, mint_idempotency_key, refuses_outcome_unknown,
+};
 use crate::error::{Error, ErrorCode, retry_after_seconds};
+use crate::generated::routes::OPEN_WORLD;
 use crate::http::header::{
-    ACCEPT, AUTHORIZATION, CONTENT_TYPE, COOKIE, IF_NONE_MATCH, PROXY_AUTHORIZATION, USER_AGENT,
+    ACCEPT, AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE, COOKIE, IF_NONE_MATCH, PROXY_AUTHORIZATION,
+    USER_AGENT,
 };
 use crate::http::{
     Body, HeaderMap, HeaderValue, HttpClient, Method, Request, Response as HttpResponse, StatusCode,
@@ -95,6 +102,9 @@ pub struct Client {
     pub(crate) scope: Arc<ScopeState>,
     /// How every call made through this client is sent ([`Client::with_request_options`]).
     pub(crate) options: RequestOptions,
+    /// The `Idempotency-Key` every create sent through this client carries in place of one
+    /// the SDK mints ([`Client::with_idempotency_key`]).
+    pub(crate) idempotency_key: Option<HeaderValue>,
 }
 
 pub(crate) struct Shared {
@@ -157,6 +167,11 @@ pub(crate) struct Shared {
     /// How many times an `UpdateDefaultSender` through this client, or any client derived
     /// from it, has succeeded. A default sender cached under an earlier count is stale.
     pub(crate) default_sender_changes: AtomicU64,
+    /// The read-your-writes tokens this client's writes earned, shared by every client
+    /// derived from it ([`Client::fresh_after`]).
+    pub(crate) fresh_after: FreshAfterJar,
+    /// What the API origin has said about `Idempotency-Key`, shared the same way.
+    pub(crate) idempotency: IdempotencySupport,
 }
 
 impl Shared {
@@ -223,6 +238,10 @@ pub struct Response {
     /// nothing, and can simply be repeated. [`Response::json`] answers this error. Read it
     /// through [`Response::body_error`].
     body_error: Option<UnreadBody>,
+    /// The `Idempotency-Key` the keyed create this answers went out with, so a body that
+    /// will not decode fails carrying it too (docs/write-consistency.md "The key on other
+    /// errors"). `None` for anything but a keyed create.
+    idempotency_key: Option<String>,
 }
 
 /// A success answer's read failure, as a [`Response`] holds it. An [`Error`] can carry a
@@ -245,6 +264,7 @@ impl Response {
             from_cache: false,
             empty: true,
             body_error: None,
+            idempotency_key: None,
         }
     }
 
@@ -257,19 +277,56 @@ impl Response {
 
     /// Decodes the body as JSON. A body that will not decode is an error that still says
     /// what HEY answered: the status, and the request id when the answer named one.
+    ///
+    /// The answer to a keyed create fails carrying the key it went out with, as every error
+    /// that create fails with does.
     pub fn json<T: DeserializeOwned>(&self) -> Result<T, Error> {
         if let Some(UnreadBody(unread)) = &self.body_error {
-            Err(Error::unread_body(self.status.as_u16(), unread))
+            Err(self.keyed(Error::unread_body(self.status.as_u16(), unread)))
         } else if self.body.is_empty() {
             let error = Error::api(self.status.as_u16(), "empty response body");
-            Err(match self.header("x-request-id") {
+            Err(self.keyed(match self.header("x-request-id") {
                 Some(request_id) => error.with_request_id(request_id),
                 None => error,
-            })
+            }))
         } else {
             serde_json::from_slice(&self.body).map_err(|error| {
-                Error::decoding(self.status.as_u16(), self.header("x-request-id"), error)
+                self.keyed(Error::decoding(
+                    self.status.as_u16(),
+                    self.header("x-request-id"),
+                    error,
+                ))
             })
+        }
+    }
+
+    /// The one way a convenience makes an error of an answer it reads itself — a redirect it
+    /// takes as a refusal, an answer that names nothing it can read: `error`, built for this
+    /// call, gains the request id HEY answered with (when it names none) and, when this answers
+    /// a keyed create, the key the create went out with ([`Response::keyed`]). The key is the
+    /// call's, recorded on the answer, so it does not depend on where in the call the error is
+    /// built (docs/write-consistency.md, "The key on other errors"). Only this file reads an
+    /// answer's request id: `only_answer_error_keys_an_answer` holds `src/services` to it.
+    pub(crate) fn answer_error(&self, error: Error) -> Error {
+        let mut error = error;
+        if error.request_id().is_none()
+            && let Some(request_id) = self.header("x-request-id")
+        {
+            error = error.with_request_id(request_id);
+        }
+        self.keyed(error)
+    }
+
+    /// [`Response::answer_error`] for an API error with this answer's status and `message`.
+    pub(crate) fn api_error(&self, message: impl Into<String>) -> Error {
+        self.answer_error(Error::api(self.status.as_u16(), message))
+    }
+
+    /// An error reading this answer, carrying the key its create went out with.
+    pub(crate) fn keyed(&self, error: Error) -> Error {
+        match &self.idempotency_key {
+            Some(key) => keyed(key, error),
+            None => error,
         }
     }
 
@@ -300,6 +357,9 @@ pub struct ClientBuilder {
     /// The storage hops' connect and stall bounds, shortened for a test.
     #[cfg(test)]
     storage_bounds: Option<(Duration, Duration)>,
+    /// The clock the jar ages its tokens by, moved by hand in a test.
+    #[cfg(test)]
+    fresh_after_clock: Option<crate::consistency::Clock>,
 }
 
 impl ClientBuilder {
@@ -323,6 +383,8 @@ impl ClientBuilder {
             operation_timeout: None,
             #[cfg(test)]
             storage_bounds: None,
+            #[cfg(test)]
+            fresh_after_clock: None,
         }
     }
 
@@ -467,6 +529,13 @@ impl ClientBuilder {
         self
     }
 
+    /// Ages the jar's tokens by `clock` rather than the system's monotonic clock.
+    #[cfg(test)]
+    pub(crate) fn fresh_after_clock(mut self, clock: crate::consistency::Clock) -> ClientBuilder {
+        self.fresh_after_clock = Some(clock);
+        self
+    }
+
     /// The client, or a usage error for a builder without credentials, with no timeout, or
     /// with no pages to read.
     pub fn build(self) -> Result<Client, Error> {
@@ -516,6 +585,13 @@ impl ClientBuilder {
             0 => DEFAULT_MAX_RESPONSE_BODY_BYTES,
             bytes => bytes,
         };
+        #[cfg(test)]
+        let fresh_after = match self.fresh_after_clock {
+            Some(clock) => FreshAfterJar::with_clock(clock),
+            None => FreshAfterJar::new(),
+        };
+        #[cfg(not(test))]
+        let fresh_after = FreshAfterJar::new();
         let shared = Shared {
             config: self.config,
             base_url,
@@ -538,12 +614,15 @@ impl ClientBuilder {
             refreshing: tokio::sync::RwLock::new(()),
             signing: Mutex::new(None),
             default_sender_changes: AtomicU64::new(0),
+            fresh_after,
+            idempotency: IdempotencySupport::default(),
         };
         Ok(Client {
             shared: Arc::new(shared),
             account_id: None,
             scope: Arc::default(),
             options: RequestOptions::default(),
+            idempotency_key: None,
         })
     }
 }
@@ -606,6 +685,53 @@ impl Client {
     /// The options every call made through this client is sent under.
     pub fn request_options(&self) -> RequestOptions {
         self.options
+    }
+
+    /// A client like this one that sends `key` as the `Idempotency-Key` of every create made
+    /// through it, exactly as given on every attempt, in place of the key the SDK would mint
+    /// for each call (docs/write-consistency.md "The key."). Derive one per create: an app
+    /// that queues a write mints its own key (a `UUIDv7`) at the first send, keeps it with the
+    /// pending record, and sends every later try under it.
+    ///
+    /// A create is the `POST` of a modelled operation that is not idempotent and not unsigned;
+    /// every other request goes out as it would have, without the key. The key is refused
+    /// with `usage` before anything is sent when it is empty, longer than 257 characters, or
+    /// holds a character outside `0x20`–`0x7E`.
+    ///
+    /// ```no_run
+    /// # async fn run(client: hey_sdk::Client, key: String) -> Result<(), hey_sdk::Error> {
+    /// let keyed = client.with_idempotency_key(&key)?;
+    /// # let _ = keyed;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn with_idempotency_key(&self, key: impl AsRef<str>) -> Result<Client, Error> {
+        let key = key.as_ref();
+        if !is_idempotency_key(key.as_bytes()) {
+            return Err(Error::usage(format!(
+                "an Idempotency-Key is 1 to {MAX_IDEMPOTENCY_KEY_LENGTH} characters from 0x20 to 0x7E"
+            )));
+        }
+        let key = HeaderValue::from_str(key)
+            .map_err(|_| Error::usage("the Idempotency-Key is not a header value"))?;
+        Ok(Client {
+            idempotency_key: Some(key),
+            ..self.clone()
+        })
+    }
+
+    /// The `Idempotency-Key` [`Client::with_idempotency_key`] set, if any.
+    pub fn idempotency_key(&self) -> Option<&str> {
+        self.idempotency_key
+            .as_ref()
+            .and_then(|key| key.to_str().ok())
+    }
+
+    /// This client's read-your-writes tokens (docs/write-consistency.md "The jar"), shared by
+    /// every client derived from it: for carrying a token to or from traffic the SDK does not
+    /// send — a web view, an app's own networking, another process.
+    pub fn fresh_after(&self) -> &FreshAfterJar {
+        &self.shared.fresh_after
     }
 
     /// The linked account this client presents, or `None` for All Accounts.
@@ -688,7 +814,9 @@ impl Client {
     pub async fn send_text(&self, operation: Operation) -> Result<String, Error> {
         let response = self.execute(operation).await?;
         match &response.body_error {
-            Some(UnreadBody(unread)) => Err(Error::unread_body(response.status.as_u16(), unread)),
+            Some(UnreadBody(unread)) => {
+                Err(response.keyed(Error::unread_body(response.status.as_u16(), unread)))
+            }
             None => Ok(String::from_utf8_lossy(&response.body).into_owned()),
         }
     }
@@ -786,8 +914,14 @@ impl Client {
         let changes_default_sender = operation
             .route
             .is_some_and(|route| route.id == crate::generated::routes::UPDATE_DEFAULT_SENDER.id);
+        let sent = SentKey::default();
         let response = span
-            .wrap(self.instrument(&operation, deadline, self.dispatch(&operation, &span)))
+            .wrap(self.instrument(
+                &operation,
+                deadline,
+                &sent,
+                self.dispatch(&operation, &span, &sent),
+            ))
             .await?;
         if changes_default_sender && response.status.is_success() {
             self.shared
@@ -809,8 +943,14 @@ impl Client {
         deadline: Option<Instant>,
     ) -> Result<HttpResponse<Body>, Error> {
         let span = span_for(&operation);
-        span.wrap(self.instrument(&operation, deadline, self.streamed(&operation, &span)))
-            .await
+        let sent = SentKey::default();
+        span.wrap(self.instrument(
+            &operation,
+            deadline,
+            &sent,
+            self.streamed(&operation, &span, &sent),
+        ))
+        .await
     }
 
     /// When the operation in progress has to be over: the deadline of the operation this
@@ -880,7 +1020,10 @@ impl Client {
         let span = OperationSpan::announced(info);
         span.wrap(ENCLOSING.scope(
             span.clone(),
-            DEADLINE.scope(deadline, self.announced(info, deadline, work)),
+            DEADLINE.scope(
+                deadline,
+                self.announced(info, deadline, &SentKey::default(), work),
+            ),
         ))
         .await
     }
@@ -889,16 +1032,23 @@ impl Client {
     /// one request inside another and skips that lifecycle — see [`Operation::quiet`].
     /// The `tracing` span around all of this is the caller's to put on, so that the gate and
     /// the end hook are inside it too.
+    ///
+    /// `sent` is the key the operation's create last went out with, read when the deadline
+    /// drops the work: a create that may have happened fails as a keyed create, not as a
+    /// network error a caller would answer by sending it again.
     async fn instrument<T>(
         &self,
         operation: &Operation,
         deadline: Option<Instant>,
+        sent: &SentKey,
         work: impl Future<Output = Result<T, Error>>,
     ) -> Result<T, Error> {
         if operation.quiet {
-            self.within_deadline(deadline, work).await
+            self.within_deadline(deadline, work)
+                .await
+                .map_err(|error| sent.decorate(error))
         } else {
-            self.announced(&operation.info, deadline, work).await
+            self.announced(&operation.info, deadline, sent, work).await
         }
     }
 
@@ -916,6 +1066,7 @@ impl Client {
         &self,
         info: &OperationInfo,
         deadline: Option<Instant>,
+        sent: &SentKey,
         work: impl Future<Output = Result<T, Error>>,
     ) -> Result<T, Error> {
         let hooks = &self.shared.hooks;
@@ -928,7 +1079,10 @@ impl Client {
             state: Some(hooks.on_operation_start(info)),
             started: Instant::now(),
         };
-        let outcome = self.within_deadline(deadline, work).await;
+        let outcome = self
+            .within_deadline(deadline, work)
+            .await
+            .map_err(|error| sent.decorate(error));
         running.finished(outcome.as_ref().map(|_| ()));
         outcome
     }
@@ -939,12 +1093,18 @@ impl Client {
         &self,
         operation: &Operation,
         span: &OperationSpan,
+        sent: &SentKey,
     ) -> Result<Response, Error> {
         let url = self.url_for(operation)?;
         let bound = self.buffer_bound(operation);
-        let mut answered = self.attempt(operation, &url, Some(bound)).await?;
+        let mut call = self.call_for(operation, sent);
+        let mut answered = match self.attempt(operation, &url, Some(bound), &mut call).await {
+            Ok(answered) => answered,
+            Err(error) => return Err(Client::keyed_error(&call, error)),
+        };
         let status = answered.response.status();
         span.answered(status, request_id(answered.response.headers()));
+        let freshness = self.freshness_of(&answered.url, answered.response.headers());
         let finished = self
             .finish(
                 operation,
@@ -954,7 +1114,20 @@ impl Client {
                 answered.response,
                 answered.cached,
             )
-            .await;
+            .await
+            .and_then(|response| {
+                self.confirm(operation, freshness, status, response.status)
+                    .map(|()| response)
+            })
+            .map(|response| Response {
+                idempotency_key: call
+                    .key
+                    .as_ref()
+                    .and_then(|key| key.to_str().ok())
+                    .map(str::to_string),
+                ..response
+            })
+            .map_err(|error| Client::keyed_error(&call, error));
         answered.sending.end(&RequestResult {
             status: Some(status),
             duration: answered.duration,
@@ -971,14 +1144,28 @@ impl Client {
         &self,
         operation: &Operation,
         span: &OperationSpan,
+        sent: &SentKey,
     ) -> Result<HttpResponse<Body>, Error> {
         let url = self.url_for(operation)?;
-        let mut answered = self.attempt(operation, &url, None).await?;
+        let mut call = self.call_for(operation, sent);
+        let mut answered = match self.attempt(operation, &url, None, &mut call).await {
+            Ok(answered) => answered,
+            Err(error) => return Err(Client::keyed_error(&call, error)),
+        };
         let status = answered.response.status();
         span.answered(status, request_id(answered.response.headers()));
-        let failure = (!status.is_success()).then(|| {
-            Error::from_response(status, &operation.method, answered.response.headers(), &[])
-        });
+        let freshness = self.freshness_of(&answered.url, answered.response.headers());
+        let failure = if status.is_success() {
+            self.confirm(operation, freshness, status, status).err()
+        } else {
+            Some(Error::from_response(
+                status,
+                &operation.method,
+                answered.response.headers(),
+                &[],
+            ))
+        }
+        .map(|error| Client::keyed_error(&call, error));
         answered.sending.end(&RequestResult {
             status: Some(status),
             duration: answered.duration,
@@ -999,9 +1186,10 @@ impl Client {
     /// [`ClientBuilder::max_retries`] caps the sends, [`ClientBuilder::base_delay`] holds
     /// the wait up and [`ClientBuilder::max_delay`] holds it down. A route the model gives
     /// no policy is sent once. A path the caller wrote has no policy to bring, so it runs
-    /// on the client's settings alone. Whatever the policy, an operation that is not
-    /// idempotent is sent once, and so is every operation of a client made with
-    /// [`RequestOptions::no_retry`].
+    /// on the client's settings alone. Whether the call may spend it is decided at each
+    /// failure ([`Client::resendable`]): an operation that is not idempotent is sent once
+    /// unless it is a create keyed to an origin that honours keys, and every operation of a
+    /// client made with [`RequestOptions::no_retry`] is sent once.
     fn budget(&self, operation: &Operation) -> Budget {
         let shared = &self.shared;
         let ceiling = shared.max_retries.saturating_add(1);
@@ -1020,11 +1208,7 @@ impl Client {
             ),
         };
         Budget {
-            attempts: if operation.idempotent && !self.options.no_retry {
-                attempts
-            } else {
-                1
-            },
+            attempts,
             retry_on,
             delay: delay.min(shared.max_delay),
         }
@@ -1039,6 +1223,7 @@ impl Client {
         operation: &Operation,
         url: &Url,
         bound: Option<usize>,
+        call: &mut Call<'_>,
     ) -> Result<Answered, Error> {
         let hooks = &self.shared.hooks;
         let budget = self.budget(operation);
@@ -1056,12 +1241,23 @@ impl Client {
             // unsigned request carries no credentials for a refresh to change, and does not
             // wait its turn: a refresh that trades its token through this same client sends
             // one from inside the write half.
-            let (request, signed) = if unsigned(operation) {
+            let (mut request, signed) = if unsigned(operation) {
                 self.prepare(operation, url, &mut cached).await?
             } else {
                 let _no_refresh = self.shared.refreshing.read().await;
                 self.prepare(operation, url, &mut cached).await?
             };
+            if self.attaches_tokens(operation, url) {
+                self.shared.fresh_after.attach_to(request.headers_mut());
+            }
+            if let Some(key) = &call.key {
+                request.headers_mut().insert(IDEMPOTENCY_KEY, key.clone());
+            }
+            // From here the request may reach HEY, so a deadline that ends the call answers
+            // as this key's create.
+            if call.creates {
+                call.sent.record(call.key.as_ref());
+            }
             let mut sending = Sending::start(
                 hooks.clone(),
                 RequestInfo {
@@ -1094,7 +1290,15 @@ impl Client {
                         retryable: true,
                         retry_after: None,
                     });
-                    if attempt < attempts {
+                    let mut resend = self.resendable(operation, call) && attempt < attempts;
+                    // A create's lost answer, on an origin not yet known to honour keys: one
+                    // probe finds out whether resending under the same key is safe.
+                    if !resend && self.probes(operation, call, &error, attempt, attempts) {
+                        call.probed = true;
+                        self.probe().await;
+                        resend = self.resendable(operation, call);
+                    }
+                    if resend {
                         crate::trace::debug!(operation = label(operation), attempt, error = %error.code(), "request failed, retrying");
                         hooks.on_retry(&sending.info, attempt + 1, &error);
                         self.wait(delay).await;
@@ -1104,9 +1308,32 @@ impl Client {
                         return Err(error);
                     }
                 }
-                Ok(received) => {
+                Ok(mut received) => {
                     let status = received.response.status();
-                    let retryable = budget.retry_on.contains(&status.as_u16());
+                    // A keyed create's refusal is read from its body's `code`, which is kept
+                    // for the error the answer may still become.
+                    let refusal = if call.key.is_some()
+                        && matches!(status, StatusCode::BAD_REQUEST | StatusCode::CONFLICT)
+                    {
+                        let body = std::mem::replace(received.response.body_mut(), Body::empty());
+                        let bytes = read_prefix(body, crate::error::MAX_ERROR_BODY_BYTES)
+                            .await
+                            .unwrap_or_default();
+                        let code = error_body_code(&bytes);
+                        *received.response.body_mut() = Body::from(bytes);
+                        code
+                    } else {
+                        None
+                    };
+                    let in_progress = status == StatusCode::CONFLICT
+                        && refusal.as_deref() == Some(REFUSAL_IN_PROGRESS);
+                    // An open-world create is never resent, not even without its key.
+                    let unsupported = status == StatusCode::BAD_REQUEST
+                        && call.minted
+                        && !call.open_world
+                        && call.key.is_some()
+                        && refusal.as_deref() == Some(REFUSAL_UNSUPPORTED);
+                    let retryable = budget.retry_on.contains(&status.as_u16()) || in_progress;
                     let retry_after = retry_after_asked(retryable, received.response.headers());
                     // A 401 from a hop that carried no credentials rejected none of HEY's:
                     // there is nothing to refresh, and nothing a resend would change.
@@ -1136,7 +1363,37 @@ impl Client {
                         refreshed = true;
                         attempt += 1;
                         attempts = attempts.max(attempt);
-                    } else if retryable && attempt < attempts && !past_ceiling(retry_after) {
+                    } else if unsupported {
+                        // A server that refuses keys outright took nothing: the create goes
+                        // once more without the key the SDK minted, and is never resent after.
+                        let cause = Error::from_response(
+                            status,
+                            &operation.method,
+                            received.response.headers(),
+                            &[],
+                        );
+                        sending.end(&RequestResult {
+                            status: Some(status),
+                            duration,
+                            error: Some(&cause),
+                            from_cache: false,
+                            retryable,
+                            retry_after,
+                        });
+                        crate::trace::debug!(
+                            operation = label(operation),
+                            "idempotency key refused, resending without it"
+                        );
+                        hooks.on_retry(&sending.info, attempt + 1, &cause);
+                        call.key = None;
+                        call.sent.drop_key();
+                        attempt += 1;
+                        attempts = attempts.max(attempt);
+                    } else if retryable
+                        && self.resendable(operation, call)
+                        && attempt < attempts
+                        && !past_ceiling(retry_after)
+                    {
                         let cause = Error::from_response(
                             status,
                             &operation.method,
@@ -1521,6 +1778,11 @@ impl Client {
             } else {
                 self.shared.http.send(request).await?
             };
+            // Every answer from the API origin is read for what it leaves the next call,
+            // before anything else looks at it: a hop off the origin leaves nothing.
+            if is_same_origin(&url, &self.shared.base_url) {
+                self.observe(operation, &response);
+            }
             // A hop from https down to plain http is never taken, on any hop of the chain: a
             // 307 or 308 would resend the body in the clear. The 3xx is the answer, an error
             // carrying its status, as for a route that follows no redirect, and its body goes
@@ -1584,6 +1846,12 @@ impl Client {
                     request = redirected(outgoing, &url, &next)?;
                     url = next;
                     hops += 1;
+                    // A hop that stays on the API origin carries the jar's tokens as they
+                    // are now, not as the request before it did: the answer it left may
+                    // have brought one, and a read carries every live token.
+                    if to_hey && self.attaches_tokens(operation, &url) {
+                        self.shared.fresh_after.reattach_to(request.headers_mut());
+                    }
                 }
             }
         }
@@ -1633,6 +1901,7 @@ impl Client {
                     from_cache: true,
                     empty: false,
                     body_error: None,
+                    idempotency_key: None,
                 })
             }
             _ => Err(Error::api(
@@ -1713,6 +1982,7 @@ impl Client {
                     from_cache: false,
                     empty: false,
                     body_error: Some(UnreadBody(Arc::new(refusal.not_retryable()))),
+                    idempotency_key: None,
                 });
             }
             Err(refusal) if status.is_success() => return Err(refusal),
@@ -1730,8 +2000,12 @@ impl Client {
             // A success the route lists as empty (a 204 for a day with no journal entry) is
             // "nothing there", not a body to decode, and nothing to hold for a later 304.
             let empty = operation.empty_on.contains(&status.as_u16());
-            self.remember(operation, cached, &headers, &body, empty)
-                .await;
+            // A stale answer is handed back but never stored, and what was held stays: the
+            // next read revalidates the fresher entry, not this one.
+            if Freshness::of(&headers) != Freshness::Stale {
+                self.remember(operation, cached, &headers, &body, empty)
+                    .await;
+            }
             Ok(Response {
                 status,
                 headers,
@@ -1740,6 +2014,7 @@ impl Client {
                 from_cache: false,
                 empty,
                 body_error: None,
+                idempotency_key: None,
             })
         } else if operation.empty_on.contains(&status.as_u16()) {
             Ok(Response {
@@ -1750,6 +2025,7 @@ impl Client {
                 from_cache: false,
                 empty: true,
                 body_error: None,
+                idempotency_key: None,
             })
         } else {
             // A hop's refusal is a document from wherever the redirect pointed — a storage
@@ -1762,6 +2038,151 @@ impl Client {
                 if redirected { &[] } else { &body },
             ))
         }
+    }
+
+    /// What a call carries across its attempts for docs/write-consistency.md: the
+    /// `Idempotency-Key` a create goes out with — the caller's, or one minted here, once, before
+    /// the first attempt and outside the retry and 401 loops — and whether it is open-world.
+    fn call_for<'a>(&self, operation: &Operation, sent: &'a SentKey) -> Call<'a> {
+        let creates = operation.method == Method::POST
+            && !operation.storage
+            && !operation.probe
+            && operation
+                .route
+                .is_some_and(|route| !route.idempotent && !route.unsigned);
+        let (key, minted) = match (creates, &self.idempotency_key) {
+            (false, _) => (None, false),
+            (true, Some(key)) => (Some(key.clone()), false),
+            (true, None) => (Some(mint_idempotency_key()), true),
+        };
+        Call {
+            creates,
+            key,
+            minted,
+            open_world: operation
+                .route
+                .is_some_and(|route| OPEN_WORLD.contains(&route.id)),
+            probed: false,
+            sent,
+        }
+    }
+
+    /// Whether a failed attempt may be sent again, read at each failure since a create's
+    /// eligibility can change mid-call: an idempotent operation, or a keyed create on an origin
+    /// that honours keys and that is not open-world; never under [`RequestOptions::no_retry`].
+    fn resendable(&self, operation: &Operation, call: &Call<'_>) -> bool {
+        !self.options.no_retry
+            && (operation.idempotent
+                || (call.key.is_some() && !call.open_world && self.shared.idempotency.honoured()))
+    }
+
+    /// Whether a keyed create's lost answer earns the probe (docs/write-consistency.md "Probe
+    /// on ambiguity"): once per call, only while the origin is unknown, never for an
+    /// open-world operation, and never where the SDK would not resend the failure on an
+    /// honoured origin — one attempt in its policy, `noRetry`, or a request that never went
+    /// out. The caller's cancellation or deadline drops the call before it gets here.
+    fn probes(
+        &self,
+        operation: &Operation,
+        call: &Call<'_>,
+        error: &Error,
+        attempt: u32,
+        attempts: u32,
+    ) -> bool {
+        call.key.is_some()
+            && !call.probed
+            && !call.open_world
+            && !self.options.no_retry
+            && !operation.probe
+            && attempt < attempts
+            && error.code() == ErrorCode::Network
+            && !error.is_never_sent()
+            && self.shared.idempotency.unknown()
+    }
+
+    /// The probe: one `GetIdentity` through this client, carrying no key and no
+    /// `Fresh-After`, sent once, past the cache, quietly inside the create. Its answer is
+    /// read for the origin's support and nothing else, and its failure is not the create's.
+    fn probe(&self) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(async move {
+            let mut operation = Operation::for_route(&crate::generated::routes::GET_IDENTITY, &[]);
+            operation.quiet().no_cache();
+            operation.probe = true;
+            let probing = Client {
+                options: self.options.and(
+                    RequestOptions::new()
+                        .no_retry()
+                        .freshness(FreshnessMode::Omit),
+                ),
+                idempotency_key: None,
+                // `GET /identity.json` as written: the identity is the whole login's, read
+                // unscoped as `for_account` reads it.
+                account_id: None,
+                ..self.clone()
+            };
+            let _ = probing.execute(operation).await;
+        })
+    }
+
+    /// Whether a request carries the jar's tokens: a GET or HEAD to the API origin, unless the
+    /// call is in the omit mode or is the probe.
+    fn attaches_tokens(&self, operation: &Operation, url: &Url) -> bool {
+        is_read(&operation.method)
+            && !operation.probe
+            && self.options.freshness != FreshnessMode::Omit
+            && is_same_origin(url, &self.shared.base_url)
+    }
+
+    /// Reads an answer from the API origin, before anything else does: the origin's support
+    /// for keys from any answer, and, from any answer but the probe's, the `Fresh-After` it
+    /// earned.
+    fn observe(&self, operation: &Operation, response: &HttpResponse<Body>) {
+        self.shared
+            .idempotency
+            .observe(response.status(), response.headers());
+        if !operation.probe {
+            self.shared.fresh_after.record(response.headers());
+        }
+    }
+
+    /// What an answer's `Freshness` said, read off the wire rather than from what a cache
+    /// merged into a 304: unknown for an answer from another origin, which cannot vouch for
+    /// HEY's reads.
+    fn freshness_of(&self, url: &Url, headers: &HeaderMap) -> Freshness {
+        if is_same_origin(url, &self.shared.base_url) {
+            Freshness::of(headers)
+        } else {
+            Freshness::Unknown
+        }
+    }
+
+    /// Under [`FreshnessMode::Require`], a GET or HEAD whose answer maps to success — a 2xx,
+    /// a 304 the cache resolved, or a status the operation answers as empty (`GetOngoingTimeTrack`'s
+    /// 404) — is an error unless HEY answered `Freshness: fresh`.
+    fn confirm(
+        &self,
+        operation: &Operation,
+        freshness: Freshness,
+        answered: StatusCode,
+        mapped: StatusCode,
+    ) -> Result<(), Error> {
+        if self.options.freshness == FreshnessMode::Require
+            && is_read(&operation.method)
+            && maps_to_success(operation, mapped)
+            && freshness != Freshness::Fresh
+        {
+            Err(Error::not_confirmed(freshness, answered.as_u16()))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// A keyed create's error, as docs/write-consistency.md has it surface: a refusal that
+    /// leaves the outcome unknown becomes [`ErrorCode::OutcomeUnknown`]; anything else keeps
+    /// its code and carries the key, and a network error is not retryable, since a blind
+    /// resend duplicates on a server that does not honour keys.
+    fn keyed_error(call: &Call<'_>, error: Error) -> Error {
+        call.sent.keyed(error)
     }
 
     /// Sleeps the backoff's wait plus a little jitter, held under the longest wait the
@@ -1817,6 +2238,107 @@ impl Drop for Running<'_> {
         if self.state.is_some() {
             self.finished(Err(&Error::cancelled()));
         }
+    }
+}
+
+/// What one call carries across its attempts for write consistency.
+#[allow(clippy::struct_excessive_bools)] // independent facts about the call, not a state machine
+struct Call<'a> {
+    /// The `Idempotency-Key` the call's create goes out with; `None` for anything but a create,
+    /// and once a minted key was refused.
+    key: Option<HeaderValue>,
+    /// Whether the call is a create, a request for which may make what it sends.
+    creates: bool,
+    /// Whether the SDK minted [`Call::key`] rather than the caller giving it.
+    minted: bool,
+    /// Whether the operation's effect reaches beyond HEY, so it is never resent.
+    open_world: bool,
+    /// Whether the call has sent its one probe.
+    probed: bool,
+    /// Where the key the create last went out with is kept for the deadline to read.
+    sent: &'a SentKey,
+}
+
+/// The `Idempotency-Key` a call's create last went out with, kept outside the work a
+/// deadline drops: past [`ClientBuilder::operation_timeout`] the work is gone, and with it
+/// the [`Call`] that knew the key, while the create it sent may have happened. Set as each
+/// attempt goes out, to no key once a refused key is dropped, so it is only ever the key
+/// of a request that may have reached HEY; and it remembers that a request went out at
+/// all, since the resend without a refused key may have created what it sent too.
+#[derive(Default)]
+struct SentKey(std::sync::Mutex<Sent>);
+
+/// Whether a create's request has gone out, and the key the last one carried.
+#[derive(Default, Clone)]
+struct Sent {
+    went_out: bool,
+    key: Option<HeaderValue>,
+}
+
+impl SentKey {
+    fn record(&self, key: Option<&HeaderValue>) {
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Sent {
+            went_out: true,
+            key: key.cloned(),
+        };
+    }
+
+    /// Notes that the refused key is dropped: the resend that follows goes out without one.
+    fn drop_key(&self) {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .key = None;
+    }
+
+    fn sent(&self) -> Sent {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// A keyed create's error, once a request for it may have gone out: under the key the
+    /// last one carried ([`keyed`]); after the resend without a refused key, keyless but, as
+    /// a network error, not retryable. An error from before anything went out — a first
+    /// signing that failed — is left as it is.
+    fn keyed(&self, error: Error) -> Error {
+        let sent = self.sent();
+        match sent.key.as_ref().and_then(|key| key.to_str().ok()) {
+            Some(key) => keyed(key, error),
+            None if sent.went_out && error.code() == ErrorCode::Network => error.not_retryable(),
+            None => error,
+        }
+    }
+
+    /// An error the operation ended with outside the work — the deadline's — as the keyed
+    /// create's error it is, once a request may have gone out. An error the work already
+    /// keyed is left as it is.
+    fn decorate(&self, error: Error) -> Error {
+        if error.idempotency_key().is_some() {
+            error
+        } else {
+            self.keyed(error)
+        }
+    }
+}
+
+/// A keyed create's error, as docs/write-consistency.md has it surface, whichever layer it
+/// comes from — an attempt, the decoding of its answer, or the deadline: a refusal that
+/// leaves the outcome unknown becomes [`ErrorCode::OutcomeUnknown`]; anything else keeps
+/// its code and carries the key, and a network error (a timeout among them) is not
+/// retryable, since a blind resend duplicates on a server that does not honour keys.
+fn keyed(key: &str, error: Error) -> Error {
+    let code = error.body().and_then(error_body_code);
+    match error.http_status() {
+        Some(status) if refuses_outcome_unknown(status, code.as_deref()) => {
+            Error::outcome_unknown(key, status, error.request_id())
+        }
+        _ if error.code() == ErrorCode::Network => error.not_retryable().with_idempotency_key(key),
+        _ => error.with_idempotency_key(key),
     }
 }
 
@@ -2024,6 +2546,10 @@ fn redirected(
         headers.remove(AUTHORIZATION);
         headers.remove(COOKIE);
         headers.remove(PROXY_AUTHORIZATION);
+        // The read-your-writes tokens are the API origin's, and so is the `no-cache` that
+        // rides with them: the SDK sets no other `Cache-Control`.
+        headers.remove(FRESH_AFTER);
+        headers.remove(CACHE_CONTROL);
     }
     let mut request = Request::builder()
         .method(method)
@@ -2138,6 +2664,15 @@ fn follows_redirects(operation: &Operation) -> bool {
 }
 
 /// Whether a request is a read, the only kind whose redirect is followed.
+/// Whether an answer the call returns maps to success for [`FreshnessMode::Require`]: a 2xx
+/// (a 304 the cache resolved arrives as its entry's 200), or a status the operation answers
+/// as empty. A redirect the operation captures is not among them: it answers where to go,
+/// not what is there.
+fn maps_to_success(operation: &Operation, mapped: StatusCode) -> bool {
+    mapped.is_success()
+        || (!mapped.is_redirection() && operation.empty_on.contains(&mapped.as_u16()))
+}
+
 fn is_read(method: &Method) -> bool {
     method == Method::GET || method == Method::HEAD
 }

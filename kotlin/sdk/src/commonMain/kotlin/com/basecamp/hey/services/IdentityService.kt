@@ -95,7 +95,7 @@ class IdentityService(client: HeyClient) : GeneratedIdentityService(client) {
         val operation = client.operation(Routes.UPDATE_FIRST_WEEK_DAY, emptyList())
         operation.json(UpdateFirstWeekDayRequestContent(FirstWeekDayParams(firstWeekDay = day.wire)))
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val stored = client.send<UpdateFirstWeekDayResponseContent>(operation)
             Weekday.fromIndex(stored.firstWeekDay)
                 ?: throw HeyException.Api("first week day ${stored.firstWeekDay} is not a day of the week", httpStatus = null, retryable = false)
@@ -111,7 +111,7 @@ class IdentityService(client: HeyClient) : GeneratedIdentityService(client) {
         val operation = client.operation(Routes.UPDATE_TIME_FORMAT, emptyList())
         operation.json(UpdateTimeFormatRequestContent(twentyFourHourTimeFormat = format == TimeFormat.TWENTY_FOUR_HOUR))
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val stored = client.send<UpdateTimeFormatResponseContent>(operation)
             TimeFormat.entries.firstOrNull { it.wire == stored.timeFormat.value }
                 ?: throw HeyException.Api("time format \"${stored.timeFormat}\" is neither \"twelve_hour\" nor \"twenty_four_hour\"", httpStatus = null, retryable = false)

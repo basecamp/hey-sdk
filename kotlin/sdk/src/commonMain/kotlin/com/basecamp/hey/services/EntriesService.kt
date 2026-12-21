@@ -99,7 +99,7 @@ class EntriesService(client: HeyClient) : GeneratedEntriesService(client) {
         operation.captureRedirects()
         // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val response = client.execute(operation)
             if (response.status in 300..399) {
                 throw entryWriteRedirected(response, entryId, flushes = false, done = "sent", otherwise = sendRedirected("the reply"))
@@ -156,7 +156,7 @@ class EntriesService(client: HeyClient) : GeneratedEntriesService(client) {
         operation.captureRedirects()
         // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val response = client.execute(operation)
             redirectLocation(response)?.let(::restoredTopicId)
                 ?: throw entryWriteRedirected(
@@ -186,7 +186,7 @@ class EntriesService(client: HeyClient) : GeneratedEntriesService(client) {
         // The refusals are answers the caller gets, so the request goes quiet inside an operation that
         // ends with what the caller is handed, as the hooks should hear it.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             try {
                 client.sendUnit(operation)
                 SentAgain.PRESSED
@@ -242,7 +242,7 @@ internal fun entryWriteRedirected(response: Response, entryId: Long, flushes: Bo
             "the account is inactive until its family organizer reactivates it, so nothing was $done"
         else -> otherwise
     }
-    return HeyException.Api(message, httpStatus = response.status, retryable = false, requestId = response.header("X-Request-Id")).apply {
+    return response.refusal(message).apply {
         // The draft's editor or its thread with the draft expanded (haystack's `EntryResponses`),
         // which are the Locations an undo send answers with; the thread alone, where HEY sends a
         // message sent and since trashed, names no draft.

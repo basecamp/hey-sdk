@@ -618,9 +618,7 @@ func (s *CalendarEventsService) Reply(ctx context.Context, eventID int64, reply 
 			if isFamilyReactivation(location) {
 				message = "the account is inactive until its family organizer reactivates it, so no reply was sent"
 			}
-			e := ErrAPI(resp.StatusCode, message)
-			e.RequestID = resp.Header.Get("X-Request-Id")
-			return e
+			return answerError(resp, ErrAPI(resp.StatusCode, message))
 		}
 		parsed, perr := generated.ParseReplyToCalendarEventResponse(resp)
 		if perr != nil {
@@ -842,7 +840,7 @@ func (s *CalendarEventsService) ListForEntry(ctx context.Context, entryID, recen
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the calendar files", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the calendar files", resp.StatusCode())))
 		}
 		result = &EntryIcalEventsPage{
 			IcalEvents: *resp.JSON200,

@@ -31,7 +31,7 @@ class TimeTracksService(client: HeyClient) : GeneratedTimeTracksService(client) 
     suspend fun startTracking(): Recording {
         val operation = client.operation(Routes.START_TIME_TRACK, emptyList())
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             try {
                 client.send<Recording>(operation)
             } catch (error: HeyException) {

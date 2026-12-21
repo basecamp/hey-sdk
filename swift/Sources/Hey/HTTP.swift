@@ -18,6 +18,13 @@ public struct HTTPHeaders: Sendable, Equatable, Sequence {
         fields.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value
     }
 
+    /// The value under `name` when exactly one field carries it, whatever its case; nil when none
+    /// or several do, since repeated fields of a header meant to appear once are ambiguous.
+    func single(_ name: String) -> String? {
+        let values = values(for: name)
+        return values.count == 1 ? values[0] : nil
+    }
+
     /// Every value under `name`, whatever its case, in order.
     public func values(for name: String) -> [String] {
         fields.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }.map(\.value)

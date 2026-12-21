@@ -161,7 +161,5 @@ func calendarWriteRedirected(resp *http.Response, location, done, otherwise stri
 	if isFamilyReactivation(location) {
 		message = "the account is inactive until its family organizer reactivates it, so nothing was " + done
 	}
-	e := ErrAPI(resp.StatusCode, message)
-	e.RequestID = resp.Header.Get("X-Request-Id")
-	return e
+	return answerError(resp, ErrAPI(resp.StatusCode, message))
 }

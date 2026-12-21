@@ -3,6 +3,7 @@ package hey
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -29,6 +30,32 @@ func (d *projectingDoer) Do(req *http.Request) (*http.Response, error) {
 		err = redactTransportError(err, hopOrigin(d.client.trustedOrigin(req.Context()), req, err))
 	}
 	return resp, err
+}
+
+// keyedDoer hands the generated client a keyed create's raw transport failure, the
+// client's own timeout among them, as the SDK's network error, so the create's one exit
+// (idempotencyGate.Failed) has an *Error to decide on. It decides nothing itself: no key,
+// and the error as retryable as networkError makes it. An SDK error a transport below
+// returned, the caller's own cancellation or deadline, and any request that is not one the
+// create's record saw go out pass through as projectingDoer left them.
+type keyedDoer struct {
+	inner  generated.HttpRequestDoer
+	client *Client
+}
+
+func (d *keyedDoer) Do(req *http.Request) (*http.Response, error) {
+	resp, err := d.inner.Do(req)
+	if err == nil || req.Context().Err() != nil {
+		return resp, err
+	}
+	if record := createRecordOf(req.Context()); record == nil || !record.carries(req) {
+		return resp, err
+	}
+	var sdkErr *Error
+	if errors.As(err, &sdkErr) {
+		return resp, err
+	}
+	return resp, networkError(err, hopOrigin(d.client.trustedOrigin(req.Context()), req, err))
 }
 
 // cachingDoer sends the generated client's requests through the response cache the way
@@ -90,7 +117,9 @@ func (d *cachingDoer) Do(req *http.Request) (*http.Response, error) {
 		header := revalidatedHeaders(cachedHeader, resp.Header)
 		_ = c.cache.revalidate(key, etag, revalidatedETag(etag, resp.Header), header)
 		return cachedResponse(req, resp, header, cached), nil
-	case resp.StatusCode == http.StatusOK:
+	case resp.StatusCode == http.StatusOK && storesAnswer(resp.Header):
+		// An answer HEY marked stale is returned but never stored, and the entry already
+		// held stays.
 		if etag := resp.Header.Get("ETag"); etag != "" {
 			d.store(key, etag, resp, c.bufferBound(req))
 		}

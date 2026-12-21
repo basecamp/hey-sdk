@@ -72,3 +72,53 @@ async fn a_refused_connection_withholds_the_signed_query() {
     let error = client().send(signed_request(port)).await.err().unwrap();
     assert_signature_withheld(&error);
 }
+
+/// A connection refused sent nothing, so a create it carried cannot have happened: the error
+/// says so, and the client does not probe for key support over it.
+#[tokio::test]
+async fn a_refused_connection_is_never_sent() {
+    let port = TcpListener::bind("127.0.0.1:0")
+        .await
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+
+    let error = client().send(signed_request(port)).await.err().unwrap();
+    assert!(error.is_never_sent());
+}
+
+/// The shipped transport keeps no cookie jar and sends no cookie: HEY's session cookie would
+/// otherwise ride beside the bearer token, and its `Fresh-After` must come from the header the
+/// SDK reads, not a cookie (docs/write-consistency.md).
+#[tokio::test]
+async fn the_transport_keeps_and_sends_no_cookies() {
+    use wiremock::matchers::method;
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("Set-Cookie", "session=abc; Path=/")
+                .insert_header("Set-Cookie", "fresh_after=v1.cookie; Path=/"),
+        )
+        .mount(&server)
+        .await;
+    let http = client();
+    for _ in 0..2 {
+        let request = Request::get(format!("{}/boxes.json", server.uri()))
+            .body(Bytes::new())
+            .unwrap();
+        http.send(request).await.unwrap();
+    }
+    let received = server.received_requests().await.unwrap();
+    assert_eq!(received.len(), 2);
+    for request in received {
+        assert!(
+            !request.headers.contains_key("cookie"),
+            "{:?}",
+            request.headers
+        );
+    }
+}

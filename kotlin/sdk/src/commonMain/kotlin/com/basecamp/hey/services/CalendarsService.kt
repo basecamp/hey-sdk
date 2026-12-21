@@ -114,7 +114,7 @@ class CalendarsService(client: HeyClient) : GeneratedCalendarsService(client) {
         // Read inside the operation, as the recording feed is, so a link the client refuses
         // ends the operation the hooks hear with that refusal.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val page = client.sendPage<CalendarChangesPayload>(operation)
             val (nextPage, nextCursor) = nextCursors(page.nextUrl, page.nextCursor)
             CalendarChanges(
@@ -170,7 +170,7 @@ class CalendarsService(client: HeyClient) : GeneratedCalendarsService(client) {
         // So the request goes quiet inside an operation that ends well either way, and the
         // hooks hear the read succeed when what they are handed is a full-sync answer.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val page = try {
                 client.sendPage<RecordingChangesPayload>(operation)
             } catch (tooFarBehind: HeyException.Conflict) {
@@ -225,7 +225,7 @@ class CalendarsService(client: HeyClient) : GeneratedCalendarsService(client) {
         operation.captureRedirects()
         // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        client.asOperation(operation.info) {
+        client.asOperation(operation) {
             val response = client.execute(operation)
             if (redirectLocation(response)?.let(::icalFileImported) != true) {
                 throw calendarWriteRedirected(

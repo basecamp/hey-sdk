@@ -89,5 +89,12 @@ fn chunks(response: reqwest::Response) -> impl stream::Stream<Item = Result<Byte
 /// A transport failure as the SDK's network error, less the URL reqwest writes into its
 /// own message: the failure ends up in logs and hints, and the URL carries the query.
 pub(crate) fn network(error: reqwest::Error) -> Error {
-    Error::network(error.without_url())
+    // A failure to connect sent nothing: a create it carried cannot have happened.
+    let never_sent = error.is_connect();
+    let error = Error::network(error.without_url());
+    if never_sent {
+        error.never_sent()
+    } else {
+        error
+    }
 }

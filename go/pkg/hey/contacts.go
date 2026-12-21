@@ -563,10 +563,15 @@ func conflictMessage(conflict *generated.ConflictErrorResponseContent) string {
 // rejected answers with HEY's reasons (CheckResponse).
 func contactWriteError(conflict *generated.ConflictErrorResponseContent, resp *http.Response) error {
 	if conflict != nil {
+		// A keyed create's 409 may refuse the key rather than the write (answerError).
+		e := answerError(resp, ErrConflict(conflictMessage(conflict)))
+		if e.Code == CodeOutcomeUnknown {
+			return e
+		}
 		return &ContactConflictError{
 			ContactID:             conflict.ContactId,
 			ConflictingContactIDs: conflict.ConflictingContactIds,
-			err:                   ErrConflict(conflictMessage(conflict)),
+			err:                   e,
 		}
 	}
 	return CheckResponse(resp)
@@ -886,7 +891,9 @@ func (s *ContactsService) CreateImport(ctx context.Context, filename string, vca
 		}
 		segments, _ := redirectSegments(resp.Location)
 		if len(segments) == 1 {
-			return &Error{Code: CodeConflict, Message: "HEY is still importing the last contacts file; nothing was imported", HTTPStatus: resp.StatusCode, RequestID: resp.RequestID}
+			busy := ErrConflict("HEY is still importing the last contacts file; nothing was imported")
+			busy.HTTPStatus = resp.StatusCode
+			return formAnswerError(resp, busy)
 		}
 		importID, err = strconv.ParseInt(segments[2], 10, 64)
 		return err

@@ -1,0 +1,1768 @@
+[
+  {
+    "name": "A create carries a key, and a 503 is final while support is unknown",
+    "description": "docs/write-consistency.md, Which requests carry a key, Retry. A non-idempotent POST carries an Idempotency-Key; with support unknown it is not resent, and a status sends no probe.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 503
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "headerPresent",
+        "path": "Idempotency-Key",
+        "index": 0
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 503
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A lost response with support unknown sends one probe, and a server that doesn't advertise ends it",
+    "description": "docs/write-consistency.md, Probe on ambiguity. The create's connection closes unanswered; the SDK sends one GetIdentity, which carries no key, and since its answer does not advertise, the create's own network error surfaces, carrying the key it sent, not retryable.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "requestOptions": {
+      "idempotencyKey": "key-lost"
+    },
+    "mockResponses": [
+      {
+        "networkError": true
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "requestPath",
+        "expected": "/identity.json",
+        "index": 1
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Idempotency-Key",
+        "index": 1
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Fresh-After",
+        "index": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "network"
+      },
+      {
+        "type": "errorField",
+        "path": "idempotencyKey",
+        "expected": "key-lost"
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "idempotency-key",
+      "probe"
+    ]
+  },
+  {
+    "name": "A 500 sends no probe",
+    "description": "docs/write-consistency.md, Probe on ambiguity. A status is an answer, never ambiguous.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 500
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 500
+      }
+    ],
+    "tags": [
+      "idempotency-key",
+      "probe"
+    ]
+  },
+  {
+    "name": "A probe that advertises resends the create under the same key",
+    "description": "docs/write-consistency.md, Probe on ambiguity. The probe's answer carries Idempotency-Key-Honored: ?1, so the origin honours keys and the lost create is resent with the key its first attempt carried.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "mockResponses": [
+      {
+        "networkError": true
+      },
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "status": 201,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        },
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "requestPath",
+        "expected": "/identity.json",
+        "index": 1
+      },
+      {
+        "type": "requestPath",
+        "expected": "/calendar/habits.json",
+        "index": 2
+      },
+      {
+        "type": "requestHeaderSame",
+        "path": "Idempotency-Key",
+        "index": 0,
+        "otherIndex": 2,
+        "expected": true
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "idempotency-key",
+      "probe",
+      "retry"
+    ]
+  },
+  {
+    "name": "An honoured origin retries a 503 with one key",
+    "description": "docs/write-consistency.md, Retry. Once an answer has advertised support, a keyed create retries under its retry block: the 503 is resent with the same key.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "status": 503,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        }
+      },
+      {
+        "status": 201,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        },
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "requestHeaderSame",
+        "path": "Idempotency-Key",
+        "index": 1,
+        "otherIndex": 2,
+        "expected": true
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "idempotency-key",
+      "retry"
+    ]
+  },
+  {
+    "name": "An honoured origin retries a lost response with one key, without a probe",
+    "description": "docs/write-consistency.md, Retry, Probe on ambiguity. Support is known, so a lost response is resent at once under the same key.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "networkError": true
+      },
+      {
+        "status": 201,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        },
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "requestPath",
+        "expected": "/calendar/habits.json",
+        "index": 1
+      },
+      {
+        "type": "requestPath",
+        "expected": "/calendar/habits.json",
+        "index": 2
+      },
+      {
+        "type": "requestHeaderSame",
+        "path": "Idempotency-Key",
+        "index": 1,
+        "otherIndex": 2,
+        "expected": true
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "idempotency-key",
+      "retry"
+    ]
+  },
+  {
+    "name": "An honoured origin retries a 409 in progress",
+    "description": "docs/write-consistency.md, Retry. A 409 whose code is idempotency_in_progress is the first attempt still running, and is retried like a 503, its Retry-After honoured.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "status": 409,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1",
+          "Retry-After": "1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_in_progress"
+        }
+      },
+      {
+        "status": 201,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        },
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "requestHeaderSame",
+        "path": "Idempotency-Key",
+        "index": 1,
+        "otherIndex": 2,
+        "expected": true
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "idempotency-key",
+      "retry"
+    ]
+  },
+  {
+    "name": "A plain 409 is final on an honoured origin",
+    "description": "docs/write-consistency.md, Retry. Any other 409 stays final.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "status": 409,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Conflict"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 409
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A 2xx without the header withdraws support",
+    "description": "docs/write-consistency.md, Support, per origin. A later 2xx that does not advertise makes the origin not honoured, so the create's 503 is final.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      },
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "status": 503
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 503
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "An outcome-unknown 409 surfaces the key",
+    "description": "docs/write-consistency.md, Refusals. 409 idempotency_outcome_unknown: the create may or may not have happened. The SDK fails with the outcome-unknown error, naming the key the request sent, never retryable.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "requestOptions": {
+      "idempotencyKey": "key-ou"
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "status": 409,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_outcome_unknown"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "errorCode",
+        "expected": "outcome_unknown"
+      },
+      {
+        "type": "errorField",
+        "path": "idempotencyKey",
+        "expected": "key-ou"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 409
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "An unreplayable 409 surfaces the key",
+    "description": "docs/write-consistency.md, Refusals. 409 idempotency_unreplayable: the create may or may not have happened. The SDK fails with the outcome-unknown error, naming the key the request sent, never retryable.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "requestOptions": {
+      "idempotencyKey": "key-ou"
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "status": 409,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_unreplayable"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "errorCode",
+        "expected": "outcome_unknown"
+      },
+      {
+        "type": "errorField",
+        "path": "idempotencyKey",
+        "expected": "key-ou"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 409
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "An expired key's 410 is outcome unknown",
+    "description": "docs/write-consistency.md, Refusals. 410 idempotency_key_expired: the create may or may not have happened. The SDK fails with the outcome-unknown error, naming the key the request sent, never retryable.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "requestOptions": {
+      "idempotencyKey": "key-ou"
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "status": 410,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_key_expired"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "errorCode",
+        "expected": "outcome_unknown"
+      },
+      {
+        "type": "errorField",
+        "path": "idempotencyKey",
+        "expected": "key-ou"
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 410
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A refused minted key is resent once without one",
+    "description": "docs/write-consistency.md, Refusals. A 400 idempotency_unsupported: the operation takes no key and the server did not run the request. The SDK minted the key, so it sends the request once more without it.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_unsupported"
+        }
+      },
+      {
+        "status": 201,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        },
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "headerPresent",
+        "path": "Idempotency-Key",
+        "index": 0
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Idempotency-Key",
+        "index": 1
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A refused minted key's keyless resend that loses its response is not retryable",
+    "description": "docs/write-consistency.md, Refusals, The key on other errors. The resend without the refused key carries none, but it is a create that may have happened: its network failure carries no key and is not retryable.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_unsupported"
+        }
+      },
+      {
+        "networkError": true
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "headerPresent",
+        "path": "Idempotency-Key",
+        "index": 0
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Idempotency-Key",
+        "index": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "network"
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A refused caller key is not resent",
+    "description": "docs/write-consistency.md, Refusals. The caller chose the key, so a 400 idempotency_unsupported fails as any 400.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "requestOptions": {
+      "idempotencyKey": "\"caller-1\""
+    },
+    "mockResponses": [
+      {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_unsupported"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 400
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A refused minted key on an open-world create is not resent",
+    "description": "docs/write-consistency.md, Refusals, Open-world operations are never resent. CreateMessage delivers mail, so a 400 idempotency_unsupported fails as any 400 though the SDK minted the key.",
+    "operation": "CreateMessage",
+    "method": "POST",
+    "path": "/messages.json",
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Lunch on Friday",
+      "content": "<div>Are you free at noon?</div>",
+      "to": [
+        "maria@example.com"
+      ]
+    },
+    "mockResponses": [
+      {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_unsupported"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "headerPresent",
+        "path": "Idempotency-Key",
+        "index": 0
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 400
+      }
+    ],
+    "tags": [
+      "idempotency-key",
+      "open-world"
+    ]
+  },
+  {
+    "name": "A caller's key is sent as given on every attempt",
+    "description": "docs/write-consistency.md, The key. A caller's quoted key goes out exactly as given, on the first attempt and on the retry.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "requestOptions": {
+      "idempotencyKey": "\"0190f3c2-7b1e-7000-8000-000000000001\""
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "status": 503,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        }
+      },
+      {
+        "status": 201,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        },
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 3
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Idempotency-Key",
+        "expected": "\"0190f3c2-7b1e-7000-8000-000000000001\"",
+        "index": 1
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Idempotency-Key",
+        "expected": "\"0190f3c2-7b1e-7000-8000-000000000001\"",
+        "index": 2
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A caller's bare key is sent as given",
+    "description": "docs/write-consistency.md, The key. The SDK neither quotes nor unquotes a caller's key.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "requestOptions": {
+      "idempotencyKey": "key-4"
+    },
+    "mockResponses": [
+      {
+        "status": 201,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Idempotency-Key",
+        "expected": "key-4",
+        "index": 0
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A caller's key no header can carry is refused",
+    "description": "docs/write-consistency.md, The key. A key holding a character outside 0x20-0x7E is refused with usage before anything is sent.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "requestOptions": {
+      "idempotencyKey": "caf\u00e9"
+    },
+    "mockResponses": [
+      {
+        "status": 201,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 0
+      },
+      {
+        "type": "errorCode",
+        "expected": "usage"
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "Each call mints its own key",
+    "description": "docs/write-consistency.md, The key. A key is minted once per call: two creates carry two keys.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "priorCalls": [
+      {
+        "operation": "CreateHabit",
+        "method": "POST",
+        "path": "/calendar/habits.json",
+        "requestBody": {
+          "name": "Morning run",
+          "icon": "run",
+          "color": "green",
+          "days": [
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 201,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      },
+      {
+        "status": 201,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "requestHeaderSame",
+        "path": "Idempotency-Key",
+        "index": 0,
+        "otherIndex": 1,
+        "expected": false
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "An idempotent POST carries no minted key",
+    "description": "docs/write-consistency.md, Which requests carry a key. CompleteHabit is idempotent, so it carries none.",
+    "operation": "CompleteHabit",
+    "method": "POST",
+    "path": "/calendar/days/{day}/habits/{habitId}/completions",
+    "pathParams": {
+      "day": "2026-03-04",
+      "habitId": 789
+    },
+    "mockResponses": [
+      {
+        "status": 200,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Idempotency-Key",
+        "index": 0
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A PUT carries no minted key",
+    "description": "docs/write-consistency.md, Which requests carry a key. Only a POST does.",
+    "operation": "UpdateDefaultSender",
+    "method": "PUT",
+    "path": "/identity/default_sender",
+    "requestBody": {
+      "contact_id": 315
+    },
+    "configOverrides": {
+      "clientLayer": "hey"
+    },
+    "mockResponses": [
+      {
+        "status": 204
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Idempotency-Key",
+        "index": 0
+      },
+      {
+        "type": "noError"
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "An open-world create carries a key but is never resent on an honoured origin",
+    "description": "docs/write-consistency.md, Open-world operations are never resent. CreateMessage delivers mail: its 503 is final though the origin honours keys.",
+    "operation": "CreateMessage",
+    "method": "POST",
+    "path": "/messages.json",
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Lunch on Friday",
+      "content": "<div>Are you free at noon?</div>",
+      "to": [
+        "maria@example.com"
+      ]
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "status": 503,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "headerPresent",
+        "path": "Idempotency-Key",
+        "index": 1
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 503
+      }
+    ],
+    "tags": [
+      "idempotency-key",
+      "open-world"
+    ]
+  },
+  {
+    "name": "An open-world create's lost response sends no probe",
+    "description": "docs/write-consistency.md, Open-world operations are never resent, Probe on ambiguity. No resend could follow, so no probe is sent.",
+    "operation": "CreateMessage",
+    "method": "POST",
+    "path": "/messages.json",
+    "requestBody": {
+      "acting_sender_id": 314,
+      "subject": "Lunch on Friday",
+      "content": "<div>Are you free at noon?</div>",
+      "to": [
+        "maria@example.com"
+      ]
+    },
+    "mockResponses": [
+      {
+        "networkError": true
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "network"
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      }
+    ],
+    "tags": [
+      "idempotency-key",
+      "open-world",
+      "probe"
+    ]
+  },
+  {
+    "name": "noRetry sends a keyed create once on an honoured origin",
+    "description": "docs/write-consistency.md, Retry. noRetry holds for a keyed create as for any request.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "requestOptions": {
+      "noRetry": true
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "status": 503,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "errorField",
+        "path": "httpStatus",
+        "expected": 503
+      }
+    ],
+    "tags": [
+      "idempotency-key",
+      "request-options"
+    ]
+  },
+  {
+    "name": "A first attempt whose signing fails is left as it was",
+    "description": "docs/write-consistency.md, The key on other errors. Nothing went out, so the signing failure is the create's error unchanged: no key, and as retryable as the credentials made it.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "configOverrides": {
+      "signingFailsAfter": 0
+    },
+    "mockResponses": [],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 0
+      },
+      {
+        "type": "errorCode",
+        "expected": "network"
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": true
+      },
+      {
+        "type": "errorField",
+        "path": "idempotencyKey",
+        "expected": null
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A later attempt whose signing fails after a lost answer carries the key and is not retryable",
+    "description": "docs/write-consistency.md, The key on other errors. The first attempt went out and lost its answer on an honoured origin; signing the resend fails before it goes out. The create may have happened, so the error names the key the first attempt carried and is not retryable.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "requestOptions": {
+      "idempotencyKey": "key-presend"
+    },
+    "configOverrides": {
+      "signingFailsAfter": 2
+    },
+    "priorCalls": [
+      {
+        "operation": "GetIdentity",
+        "method": "GET",
+        "path": "/identity.json"
+      }
+    ],
+    "mockResponses": [
+      {
+        "status": 200,
+        "headers": {
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "id": 1,
+          "email_address": "user@hey.com"
+        }
+      },
+      {
+        "networkError": true
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "requestHeaderValue",
+        "path": "Idempotency-Key",
+        "expected": "key-presend",
+        "index": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "network"
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "idempotencyKey",
+        "expected": "key-presend"
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A refused minted key's keyless resend whose signing fails is not retryable and carries no key",
+    "description": "docs/write-consistency.md, Refusals, The key on other errors. The keyed request went out and its key was refused, so the key is dropped; signing the keyless resend then fails before it goes out. A request for the create already went out, so the network error is not retryable, and it names no key, since the server refused the one it had.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "configOverrides": {
+      "signingFailsAfter": 1
+    },
+    "mockResponses": [
+      {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_unsupported"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 1
+      },
+      {
+        "type": "headerPresent",
+        "path": "Idempotency-Key",
+        "index": 0
+      },
+      {
+        "type": "errorCode",
+        "expected": "network"
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "idempotencyKey",
+        "expected": null
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  },
+  {
+    "name": "A refused minted key's keyless resend that times out is not retryable and carries no key",
+    "description": "docs/write-consistency.md, Refusals, The key on other errors. The client's own timeout ends the keyless resend: a lost answer like any other, so a network error that is not retryable, and keyless, since the server refused the key.",
+    "operation": "CreateHabit",
+    "method": "POST",
+    "path": "/calendar/habits.json",
+    "requestBody": {
+      "name": "Morning run",
+      "icon": "run",
+      "color": "green",
+      "days": [
+        1,
+        3,
+        5
+      ]
+    },
+    "configOverrides": {
+      "timeoutMs": 300
+    },
+    "mockResponses": [
+      {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key-Honored": "?1"
+        },
+        "body": {
+          "error": "Idempotency refusal",
+          "code": "idempotency_unsupported"
+        }
+      },
+      {
+        "status": 201,
+        "delay": 3000,
+        "body": {
+          "id": 789,
+          "type": "Calendar::Habit",
+          "title": "Morning run"
+        }
+      }
+    ],
+    "assertions": [
+      {
+        "type": "requestCount",
+        "expected": 2
+      },
+      {
+        "type": "headerPresent",
+        "path": "Idempotency-Key",
+        "index": 0
+      },
+      {
+        "type": "headerAbsent",
+        "path": "Idempotency-Key",
+        "index": 1
+      },
+      {
+        "type": "errorCode",
+        "expected": "network"
+      },
+      {
+        "type": "errorField",
+        "path": "retryable",
+        "expected": false
+      },
+      {
+        "type": "errorField",
+        "path": "idempotencyKey",
+        "expected": null
+      }
+    ],
+    "tags": [
+      "idempotency-key"
+    ]
+  }
+]

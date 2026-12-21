@@ -50,7 +50,7 @@ func (s *WorkflowsService) List(ctx context.Context, accountID int64) (result []
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without a workflow list", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without a workflow list", resp.StatusCode())))
 		}
 		result = make([]generated.Workflow, 0, len(*resp.JSON200))
 		for _, workflow := range *resp.JSON200 {
@@ -105,7 +105,7 @@ func (s *WorkflowsService) GetStage(ctx context.Context, workflowID, stageID int
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without workflow stage %d", resp.StatusCode(), stageID))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without workflow stage %d", resp.StatusCode(), stageID)))
 		}
 		result = workflowStageView(resp.JSON200)
 		return nil
@@ -126,7 +126,7 @@ func (s *WorkflowsService) GetStageDetail(ctx context.Context, workflowID, stage
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without workflow stage %d", resp.StatusCode(), stageID))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without workflow stage %d", resp.StatusCode(), stageID)))
 		}
 		result = resp.JSON200
 		return nil
@@ -166,7 +166,7 @@ func (s *WorkflowsService) Create(ctx context.Context, name string, accountID in
 			return cerr
 		}
 		if resp.JSON201 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the new workflow", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the new workflow", resp.StatusCode())))
 		}
 		result = resp.JSON201
 		return nil
@@ -225,7 +225,7 @@ func (s *WorkflowsService) CreateStage(ctx context.Context, workflowID int64, na
 			return cerr
 		}
 		if resp.JSON201 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the new stage", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the new stage", resp.StatusCode())))
 		}
 		result = resp.JSON201
 		return nil
@@ -319,7 +319,7 @@ func (s *WorkflowsService) TopicWorkflows(ctx context.Context, topicID int64) (r
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without topic %d's workflows", resp.StatusCode(), topicID))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without topic %d's workflows", resp.StatusCode(), topicID)))
 		}
 		result = *resp.JSON200
 		return nil

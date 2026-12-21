@@ -170,7 +170,7 @@ class ContactsService(client: HeyClient) : GeneratedContactsService(client) {
         return client.submitForm(operation, FormSuccess.redirectsTo("/contacts/imports/#/edit", "/contacts")) { response ->
             val segments = redirectSegments(response.header("Location").orEmpty()).orEmpty()
             if (segments.size == 1) {
-                throw HeyException.Conflict("HEY is still importing the last contacts file; nothing was imported", requestId = response.header("X-Request-Id"))
+                throw response.answerError { _, requestId -> HeyException.Conflict("HEY is still importing the last contacts file; nothing was imported", requestId = requestId) }
             }
             segments[2].toLong()
         }
@@ -218,7 +218,7 @@ class ContactsService(client: HeyClient) : GeneratedContactsService(client) {
      */
     private suspend fun <T> write(operation: Operation, deserializer: DeserializationStrategy<T>): T {
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             try {
                 client.send(operation, deserializer)
             } catch (error: HeyException.Conflict) {

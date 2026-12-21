@@ -6074,6 +6074,29 @@ export const operationMetadata = {
 } as const;
 export type OperationName = keyof typeof operationMetadata;
 
+/** The operations that can reach people outside the mailbox (behavior-model.json's open_world): never resent, never probed for. Internal: not part of an operation's metadata. */
+export const openWorldOperations: ReadonlySet<OperationName> = new Set<OperationName>([
+  "CreateAccountFamilyInvitationAcceptance",
+  "CreateBulkReply",
+  "CreateMessage",
+  "CreateReply",
+  "CreateWorldPostPin",
+  "DeleteCalendarEvent",
+  "DeleteCalendarEventOccurrence",
+  "DeleteWorldPost",
+  "DeleteWorldPostPin",
+  "MarkEntrySpam",
+  "MarkTopicHam",
+  "ReplyToCalendarEvent",
+  "ReplyToEntryIcalEvent",
+  "RestoreEntry",
+  "RestoreTopic",
+  "SendEntryAgain",
+  "UpdateAutoResponder",
+  "UpdateMessage",
+  "UpdateWorldPost"
+]);
+
 export class GeneratedOperations {
   constructor(protected transport: Transport) {}
   /** The plan an account is on, as haystack's billing page shows it: the subscription, the

@@ -133,6 +133,9 @@ pub(crate) struct Operation {
     pub no_redirect: bool,
     pub pagination: Pagination,
     pub retry: Retry,
+    /// Its effect reaches beyond HEY (`open_world` in behavior-model.json): mail sent, an
+    /// invitation answered. A keyed retry never resends it (docs/write-consistency.md).
+    pub open_world: bool,
 }
 
 pub(crate) struct PathParam {
@@ -547,6 +550,7 @@ fn build_services(
                 no_redirect: operation.get("x-hey-no-redirect").is_some(),
                 pagination: pagination(semantics)?,
                 retry: retry(semantics),
+                open_world: semantics["open_world"].as_bool().unwrap_or(false),
             };
             services.entry(service).or_default().push(operation);
         }

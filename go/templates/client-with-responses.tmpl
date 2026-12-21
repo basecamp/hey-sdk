@@ -220,7 +220,7 @@ func Parse{{genResponseTypeName $opid | ucFirst}}(rsp *http.Response) (*{{genRes
             return &{{genResponseTypeName $opid}}{HTTPResponse: rsp}, nil
         }
         {{- end}}
-        return nil, err
+        return nil, responseFailed(rsp, err)
     }
 
     response := {{genResponsePayload $opid}}
@@ -241,7 +241,7 @@ func Parse{{genResponseTypeName $opid | ucFirst}}(rsp *http.Response) (*{{genRes
         {{.}}
         return response, nil
     }(); err != nil && rsp.StatusCode/100 == 2 {
-        return nil, err
+        return nil, responseFailed(rsp, err)
     }
     {{- end}}
     {{- end}}

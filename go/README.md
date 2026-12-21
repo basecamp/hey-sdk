@@ -52,6 +52,35 @@ these operations as the answer and, handed an `*http.Client`, follows no redirec
 The `oauth` package's `Exchanger` remains the client for an authorization server the caller
 discovered.
 
+### Write consistency
+
+The client keeps HEY's read-your-writes tokens and sends them on every GET and HEAD to the
+API origin ([docs/write-consistency.md](../docs/write-consistency.md)). Nothing is needed to
+turn it on. A call can ask for a confirmed-fresh read, or send none of the tokens:
+
+```go
+ctx := hey.WithRequestOptions(ctx, hey.RequestOptions{Freshness: hey.FreshnessRequire})
+boxes, err := client.Boxes().List(ctx)
+var notConfirmed *hey.NotConfirmedError
+if errors.As(err, &notConfirmed) {
+	// HEY did not vouch for this read: keep the write's pending state, read again later.
+}
+```
+
+`hey.FreshnessOmit` sends no tokens, for a background poller. `client.FreshAfter()` is the
+jar, shared by every client `ForAccount` derives: `Tokens()` to hand them to other traffic,
+`Absorb(token)` to take one received elsewhere, `Clear()` on sign-out. A stale answer is
+returned but never stored in the cache, and the transport neither keeps nor sends haystack's
+`_fresh_after` cookie.
+
+Every create (a POST that is neither idempotent nor unsigned) carries an `Idempotency-Key`:
+the caller's, from `RequestOptions{IdempotencyKey: …}`, sent as given, or a UUIDv7 minted at
+the call's first send. While the API origin answers `Idempotency-Key-Honored: ?1`, a create
+retries under its operation's retry policy with that one key, except an open-world operation
+(sending a message, for one), which is never resent. A create whose outcome HEY cannot report
+fails with `Code` `hey.CodeOutcomeUnknown`, and every error from a create names the key it
+sent in `Error.IdempotencyKey`, so the caller can resend under it.
+
 The [existing service tests](pkg/hey/services_test.go) are hermetic usage examples.
 From the repository root, run `make go-check conformance-go`; the complete shipped
 SDK gate is `make check` (requires TypeScript dependencies installed with `make ts-install`).

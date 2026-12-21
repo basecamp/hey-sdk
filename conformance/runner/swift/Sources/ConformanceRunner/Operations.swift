@@ -9,11 +9,19 @@ private let refreshedToken = "conformance-refreshed-token"
 /// says, answering what the last run did. A case at the generated layer goes on past a run that
 /// failed with a status HEY answered, as the Go runner's generated client does; any other failure
 /// ends the case. Each refresh the client asks for is counted in `refreshes`.
-func executeCase(_ testCase: TestCase, _ baseURL: String, _ refreshes: RefreshCounter) async -> Result<Outcome, any Error> {
+func executeCase(
+    _ testCase: TestCase, _ baseURL: String, _ refreshes: RefreshCounter, received: @escaping @Sendable () -> Int = { 0 }
+) async -> Result<Outcome, any Error> {
     let client: HeyClient
-    switch await capture({ try await clientFor(testCase, baseURL, refreshes) }) {
+    switch await capture({ try await clientFor(testCase, baseURL, refreshes, received: received) }) {
     case let .success(built): client = built
     case let .failure(error): return .failure(error)
+    }
+    // The case's prior calls run first, in order, on the same client; one that fails fails the case.
+    for prior in testCase.priorCalls {
+        if case let .failure(error) = await capture({ try await execute(client, prior) }) {
+            return .failure(PriorCallFailed(name: prior.name, error: error))
+        }
     }
     var outcome: Result<Outcome, any Error> = .success(.unit)
     for _ in 0..<testCase.runs {
@@ -26,22 +34,37 @@ func executeCase(_ testCase: TestCase, _ baseURL: String, _ refreshes: RefreshCo
     return outcome
 }
 
-/// The client layer the case exercises.
-func clientFor(_ testCase: TestCase, _ baseURL: String, _ refreshes: RefreshCounter = RefreshCounter()) async throws -> HeyClient {
+/// The client layer the case exercises. `received` counts the requests the mock server has had,
+/// for `signingFailsAfter`.
+func clientFor(
+    _ testCase: TestCase, _ baseURL: String, _ refreshes: RefreshCounter = RefreshCounter(),
+    received: @escaping @Sendable () -> Int = { 0 }
+) async throws -> HeyClient {
     let overrides = testCase.configOverrides
-    let credentials = ConformanceCredentials(refreshable: overrides.refreshableCredentials, refreshes: refreshes)
+    let credentials = ConformanceCredentials(
+        refreshable: overrides.refreshableCredentials, refreshes: refreshes, failsAfter: overrides.signingFailsAfter, received: received)
+    // The client's own per-request timeout, when the case sets one; the SDK's default otherwise.
+    let timeout = overrides.timeoutMs.map { Duration.milliseconds($0) } ?? HeyConfig.defaultTimeout
     if testCase.isHeyLayer {
-        var config = HeyConfig(baseURL: baseURL, enableCache: overrides.cacheEnabled, maxRetries: overrides.maxRetries ?? 0)
+        var config = HeyConfig(baseURL: baseURL, enableCache: overrides.cacheEnabled, timeout: timeout, maxRetries: overrides.maxRetries ?? 0)
         if let delay = overrides.baseDelayMs { config.baseRetryDelay = .milliseconds(delay) }
         return try HeyClient(tokenProvider: credentials, config: config)
     }
     if let accountId = overrides.accountId {
-        return try await HeyClient(tokenProvider: credentials, config: HeyConfig(baseURL: baseURL, maxRetries: 0))
+        return try await HeyClient(tokenProvider: credentials, config: HeyConfig(baseURL: baseURL, timeout: timeout, maxRetries: 0))
             .forAccount(accountId)
     }
     return try HeyClient(
         tokenProvider: credentials,
-        config: HeyConfig(baseURL: baseURL, maxRetries: 3, baseRetryDelay: .seconds(1), maxRetryDelay: .seconds(30)))
+        config: HeyConfig(baseURL: baseURL, timeout: timeout, maxRetries: 3, baseRetryDelay: .seconds(1), maxRetryDelay: .seconds(30)))
+}
+
+/// A prior call that failed, which fails the case whatever its assertions say.
+struct PriorCallFailed: Error, CustomStringConvertible {
+    let name: String
+    let error: any Error
+
+    var description: String { "\(name) failed: \(error)" }
 }
 
 /// How many times a client asked its credentials to refresh, whether or not the refresh succeeded.
@@ -55,19 +78,29 @@ final class RefreshCounter: @unchecked Sendable {
 }
 
 /// The token every request goes out with. A refreshable one is swapped for the refreshed token on a 401.
+/// With `failsAfter`, once the server has received that many requests every signing fails with
+/// the SDK's own retryable network error: counted in requests, not reads of the token, since the
+/// SDK may read it more than once per request.
 private final class ConformanceCredentials: TokenProvider, @unchecked Sendable {
     private let refreshable: Bool
     private let refreshes: RefreshCounter
+    private let failsAfter: Int?
+    private let received: @Sendable () -> Int
     private let lock = NSLock()
     private var token = conformanceToken
 
-    init(refreshable: Bool, refreshes: RefreshCounter) {
+    init(refreshable: Bool, refreshes: RefreshCounter, failsAfter: Int?, received: @escaping @Sendable () -> Int) {
         self.refreshable = refreshable
         self.refreshes = refreshes
+        self.failsAfter = failsAfter
+        self.received = received
     }
 
     func accessToken() async throws -> String {
-        lock.withLock { token }
+        if let failsAfter, received() >= failsAfter {
+            throw HeyError.network(message: "signing failed", retryable: true, detail: ErrorDetail())
+        }
+        return lock.withLock { token }
     }
 
     func refresh() async throws -> Bool {
@@ -238,7 +271,7 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
     case "UncompleteHabit": return try asJSON(try await client.habits.uncomplete(day: path.string("day"), habitId: path.int("habitId")))
 
     case "GetOngoingTimeTrack":
-        guard let track = try await client.timeTracks.getOngoing() else { return .unit }
+        guard let track = try await client.timeTracks.getOngoing(requestOptions: testCase.requestOptions) else { return .unit }
         return try asJSON(track)
     case "StartTimeTrack": return try asJSON(try await client.timeTracks.start())
     case "UpdateTimeTrack":
@@ -696,7 +729,8 @@ private func executeOperation(_ client: HeyClient, _ testCase: TestCase) async t
         try await client.timeTracks.delete(timeTrackId: path.int("timeTrackId"))
         return .unit
 
-    case "CreateHabit": return try asJSON(try await client.habits.create(body: habitBody(body)))
+    case "CreateHabit":
+        return try asJSON(try await client.habits.create(body: habitBody(body), requestOptions: testCase.requestOptions))
     case "UpdateHabit": return try asJSON(try await client.habits.update(habitId: path.int("habitId"), body: habitBody(body)))
     case "DeleteHabit":
         try await client.habits.delete(habitId: path.int("habitId"))
@@ -735,7 +769,7 @@ private func executeHeyOperation(_ client: HeyClient, _ testCase: TestCase) asyn
     let body = testCase.requestBody
     switch testCase.operation {
     // Generated operations, sent through the client a HEY-layer case configures.
-    case "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow", "CreateSnippet",
+    case "DeleteMessage", "DownloadMessageOriginal", "GetAccountInvoice", "RenameTopic", "GetCollection", "CreateCalendarTodo", "DeleteCollection", "UpdateWorkflow", "CreateSnippet", "CreateHabit",
         "CreateTopicCollecting", "CreateClip", "CreateCollection", "CreateFolder", "UpdateSnippet", "DeleteSnippet", "DeleteTopicCollecting", "DeleteClip",
         // update-clears.json: each sends a member as "", which the generated payload carries.
         "UpdateCollection", "UpdateWorldPost", "UpdateSticky", "UpdateTimeTrack", "UpdateDevice":

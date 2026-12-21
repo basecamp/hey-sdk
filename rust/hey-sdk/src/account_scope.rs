@@ -24,6 +24,7 @@ impl Client {
             account_id: None,
             scope: Arc::default(),
             options: self.options,
+            idempotency_key: None,
         };
         let sender_changes = self.shared.default_sender_changes.load(Ordering::SeqCst);
         let identity = root.identity().get().await?;
@@ -49,6 +50,7 @@ impl Client {
             account_id: Some(account_id),
             scope: Arc::new(scope),
             options: self.options,
+            idempotency_key: self.idempotency_key.clone(),
         })
     }
 

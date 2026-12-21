@@ -868,11 +868,7 @@ fn names_null_id(answered: &Response) -> bool {
 
 /// An API error about what HEY answered, carrying its status and request id.
 fn answered_error(answered: &Response, message: String) -> Error {
-    let error = Error::api(answered.status.as_u16(), message);
-    match answered.header("x-request-id") {
-        Some(request_id) => error.with_request_id(request_id),
-        None => error,
-    }
+    answered.api_error(message)
 }
 
 /// Whether the write reaches the following days too.
@@ -1011,11 +1007,7 @@ fn reply_redirected(response: &Response) -> Error {
     } else {
         "HEY answered with a redirect that is neither the event nor the calendar, so no reply is known to be sent"
     };
-    let error = Error::api(response.status.as_u16(), message.to_string());
-    match response.header("x-request-id") {
-        Some(request_id) => error.with_request_id(request_id),
-        None => error,
-    }
+    response.api_error(message)
 }
 
 impl CalendarEvents<'_> {
@@ -1166,9 +1158,5 @@ pub(crate) fn calendar_write_redirected(response: &Response, done: &str, otherwi
     } else {
         otherwise.to_string()
     };
-    let error = Error::api(response.status.as_u16(), message);
-    match response.header("x-request-id") {
-        Some(request_id) => error.with_request_id(request_id),
-        None => error,
-    }
+    response.api_error(message)
 }

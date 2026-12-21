@@ -126,7 +126,7 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
         operation.captureRedirects()
         // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val response = client.execute(operation)
             when {
                 redirectsToWorldPost(response) -> SentMessage()
@@ -178,7 +178,7 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
         operation.captureRedirects()
         // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val response = client.execute(operation)
             if (response.status in 300..399) {
                 throw entryWriteRedirected(
@@ -228,7 +228,7 @@ class MessagesService(client: HeyClient) : GeneratedMessagesService(client) {
         operation.captureRedirects()
         // The redirect is made the error inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             val response = client.execute(operation)
             when {
                 redirectsToWorldPost(response) -> SentMessage()
@@ -274,7 +274,7 @@ internal suspend fun HeyClient.savedDraft(operation: com.basecamp.hey.Operation,
 internal suspend fun HeyClient.savedVersionedDraft(operation: com.basecamp.hey.Operation, entryId: Long, otherwise: String): SavedDraft {
     operation.captureRedirects()
     operation.quiet()
-    return asOperation(operation.info) {
+    return asOperation(operation) {
         val response = execute(operation)
         if (response.status in 300..399) {
             throw entryWriteRedirected(response, entryId, flushes = false, done = "saved", otherwise = otherwise)
@@ -336,12 +336,12 @@ internal fun sentMessageFrom(response: Response): SentMessage {
 /** The entry id out of the `Location` a draft save answers with: the save serves no body, so the header is the only place the id is named. */
 internal fun entryIdFromLocation(response: Response): Long {
     val location = response.header("Location")
-        ?: throw HeyException.Api("draft saved but the response named no Location; cannot report the draft's id", httpStatus = response.status, retryable = false)
+        ?: throw response.refusal("draft saved but the response named no Location; cannot report the draft's id")
     val path = runCatching { URLBuilder(response.url).takeFrom(location).build().encodedPath }.getOrNull()
-        ?: throw HeyException.Api("draft saved but its Location \"${redactLocation(location)}\" is unreadable", httpStatus = response.status, retryable = false)
+        ?: throw response.refusal("draft saved but its Location \"${redactLocation(location)}\" is unreadable")
     val entryId = path.trimEnd('/').substringAfterLast('/').toLongOrNull()
     if (entryId == null || entryId <= 0) {
-        throw HeyException.Api("draft saved but its Location \"${redactLocation(location)}\" names no entry id", httpStatus = response.status, retryable = false)
+        throw response.refusal("draft saved but its Location \"${redactLocation(location)}\" names no entry id")
     }
     return entryId
 }

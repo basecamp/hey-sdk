@@ -64,8 +64,9 @@ func runCase(_ testCase: TestCase) async throws {
     } else {
         let server = try MockHEY(testCase.mockResponses)
         let refreshes = RefreshCounter()
-        let outcome = await executeCase(testCase, server.baseURL, refreshes)
+        let outcome = await executeCase(testCase, server.baseURL, refreshes, received: { server.receivedCount })
         let recorded = server.shutdown()
+        if case let .failure(prior as PriorCallFailed) = outcome { throw AssertionFailure("\(prior)") }
         try checkAll(
             Run(testCase: testCase, outcome: outcome, recorded: recorded, refreshes: refreshes.value, baseURL: server.baseURL))
     }

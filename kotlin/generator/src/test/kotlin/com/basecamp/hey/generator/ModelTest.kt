@@ -29,7 +29,7 @@ class ModelTest {
             for (item in (openapi["paths"] as JsonObject).values) {
                 for (operation in (item as JsonObject).values) {
                     val id = (operation as JsonObject).string("operationId")!!
-                    put(id, Json.parseToJsonElement(behavior[id] ?: """{"readonly": false}"""))
+                    put(id, Json.parseToJsonElement(behavior[id] ?: """{"readonly": false, "open_world": false}"""))
                 }
             }
         }
@@ -174,7 +174,7 @@ class ModelTest {
             boxPaths,
             boxSchemas,
             mapOf(
-                "ListBoxes" to """{"readonly":true,"pagination":{"style":"link"},"retry":{"max":3,"base_delay_ms":1000,"retry_on":[429,503]}}""",
+                "ListBoxes" to """{"readonly":true,"open_world":false,"pagination":{"style":"link"},"retry":{"max":3,"base_delay_ms":1000,"retry_on":[429,503]}}""",
             ),
         )
         val boxes = model.services.first { it.name == "boxes" }
@@ -291,14 +291,28 @@ class ModelTest {
     fun idempotencyComesFromTheOverrideThenTheModelThenTheVerb() {
         val markSeen = """"operationId":"MarkBoxSeen","tags":["Boxes"],"x-hey-idempotent":{"natural":true},"""
         val patched = boxPaths.replace(markSeen, """"operationId":"MarkBoxSeen","tags":["Boxes"],""").replace(""""/boxes/{boxId}/observation.json": {"post":""", """"/boxes/{boxId}/observation.json": {"patch":""")
-        val fromModel = model(patched, boxSchemas, mapOf("MarkBoxSeen" to """{"readonly":false,"idempotent":true}"""))
+        val fromModel = model(patched, boxSchemas, mapOf("MarkBoxSeen" to """{"readonly":false,"open_world":false,"idempotent":true}"""))
         assertTrue(fromModel.services.first { it.name == "boxes" }.operations.single { it.id == "MarkBoxSeen" }.idempotent, "a PATCH the model calls idempotent is")
-        val fromVerb = model(patched, boxSchemas, mapOf("MarkBoxSeen" to """{"readonly":false}"""))
+        val fromVerb = model(patched, boxSchemas, mapOf("MarkBoxSeen" to """{"readonly":false,"open_world":false}"""))
         assertEquals(false, fromVerb.services.first { it.name == "boxes" }.operations.single { it.id == "MarkBoxSeen" }.idempotent, "and one it says nothing about goes by its verb")
 
         val put = boxPaths.replace(markSeen, """"operationId":"MarkBoxSeen","tags":["Boxes"],"x-hey-idempotent":{"natural":false},""").replace(""""/boxes/{boxId}/observation.json": {"post":""", """"/boxes/{boxId}/observation.json": {"put":""")
-        val overridden = model(put, boxSchemas, mapOf("MarkBoxSeen" to """{"readonly":false,"idempotent":true}"""))
+        val overridden = model(put, boxSchemas, mapOf("MarkBoxSeen" to """{"readonly":false,"open_world":false,"idempotent":true}"""))
         assertEquals(false, overridden.services.first { it.name == "boxes" }.operations.single { it.id == "MarkBoxSeen" }.idempotent, "the override wins over the model, as UpdateMessage needs")
+    }
+
+    @Test
+    fun theOpenWorldOperationsAreAnInternalSetAndNeverDefaulted() {
+        val openWorld = model(boxPaths, boxSchemas, mapOf("MarkBoxSeen" to """{"readonly":false,"open_world":true}"""))
+        assertTrue(openWorld.services.first { it.name == "boxes" }.operations.single { it.id == "MarkBoxSeen" }.openWorld)
+        val source = renderOpenWorld(openWorld)
+        assertContains(source, "internal val OPEN_WORLD_OPERATIONS: Set<String> = setOf(\n    \"MarkBoxSeen\",\n)")
+        assertFalse("ListBoxes" in source, "a read is never open-world")
+        assertContains(render(openWorld).keys, "OpenWorld.kt")
+        assertContains(renderOpenWorld(model(boxPaths, boxSchemas)), "internal val OPEN_WORLD_OPERATIONS: Set<String> = emptySet()")
+
+        val missing = assertFailsWith<GeneratorException> { model(boxPaths, boxSchemas, mapOf("MarkBoxSeen" to """{"readonly":false}""")) }
+        assertContains(missing.message!!, "MarkBoxSeen has no open_world in behavior-model.json")
     }
 
     @Test
@@ -313,7 +327,7 @@ class ModelTest {
         val model = model(
             boxPaths,
             boxSchemas,
-            mapOf("ListBoxes" to """{"readonly":true,"pagination":{"style":"link","pageParameter":"page"},"retry":{"max":3,"base_delay_ms":1000,"retry_on":[429,503]}}"""),
+            mapOf("ListBoxes" to """{"readonly":true,"open_world":false,"pagination":{"style":"link","pageParameter":"page"},"retry":{"max":3,"base_delay_ms":1000,"retry_on":[429,503]}}"""),
         )
         val files = render(model)
         val box = files.getValue("models/Box.kt")
@@ -398,7 +412,7 @@ class ModelTest {
                 "OAuthToken":{"type":"object","properties":{"access_token":{"type":"string","x-hey-sensitive":{"category":"credential"}}},"required":["access_token"]}
             }}}""",
         ) as JsonObject
-        val behavior = Json.parseToJsonElement("""{"operations":{"CreateToken":{"readonly":false}}}""") as JsonObject
+        val behavior = Json.parseToJsonElement("""{"operations":{"CreateToken":{"readonly":false,"open_world":false}}}""") as JsonObject
         val naming = Naming.parse(
             """
             [service_names]

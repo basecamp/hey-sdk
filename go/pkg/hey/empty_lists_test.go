@@ -260,7 +260,7 @@ var notWireData = map[string]string{
 	// Client plumbing and transport results.
 	"Client": "client handle", "Response": "raw transport response", "FormResponse": "raw transport response",
 	"BodyReadError": "error", "Error": "error", "FieldError": "error", "ContactConflictError": "error",
-	"Router": "URL router handle",
+	"NotConfirmedError": "error", "Router": "URL router handle",
 	// Hooks and their arguments.
 	"RequestInfo": "hook argument", "OperationInfo": "hook argument", "RequestResult": "hook argument",
 	"NoopHooks": "hooks", "ChainHooks": "hooks",

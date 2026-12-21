@@ -66,18 +66,14 @@ func (s *TopicsService) Rename(ctx context.Context, topicID int64, name string) 
 		// RenameTopic follows no redirect: HEY answers a topic merged into another with a
 		// redirect to the one it was merged into, and renames nothing.
 		if isRedirectStatus(resp.HTTPResponse) {
-			err := ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY did not rename topic %d: it answered with a redirect, as it does for a topic merged into another", topicID))
-			err.RequestID = resp.HTTPResponse.Header.Get("X-Request-Id")
-			return err
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY did not rename topic %d: it answered with a redirect, as it does for a topic merged into another", topicID)))
 		}
 		if err := CheckResponse(resp.HTTPResponse); err != nil {
 			return err
 		}
 		// Anything but the 204 is no acknowledgement that the name was changed.
 		if resp.StatusCode() != http.StatusNoContent {
-			err := ErrAPI(resp.StatusCode(), "topic rename was not acknowledged (expected HTTP 204)")
-			err.RequestID = resp.HTTPResponse.Header.Get("X-Request-Id")
-			return err
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), "topic rename was not acknowledged (expected HTTP 204)"))
 		}
 		return nil
 	})
@@ -101,7 +97,7 @@ func (s *TopicsService) GetNotificationBell(ctx context.Context, topicID int64) 
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the bell of topic %d", resp.StatusCode(), topicID))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the bell of topic %d", resp.StatusCode(), topicID)))
 		}
 		notifying = resp.JSON200.Notifying
 		return nil
@@ -239,7 +235,7 @@ func (s *TopicsService) GetCommentAudience(ctx context.Context, topicID int64) (
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the audience of topic %d", resp.StatusCode(), topicID))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the audience of topic %d", resp.StatusCode(), topicID)))
 		}
 		audience = resp.JSON200
 		return nil
@@ -278,9 +274,9 @@ func (s *TopicsService) CreateComment(ctx context.Context, topicID int64, conten
 		if resp.JSON201 == nil {
 			// A HEY that predates the JSON answer redirects to the box after adding the
 			// note, so a success without the entry may still have written one.
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf(
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf(
 				"HEY answered HTTP %d without the note it created; check topic %d before adding it again",
-				resp.StatusCode(), topicID))
+				resp.StatusCode(), topicID)))
 		}
 		entry = resp.JSON201
 		return nil
@@ -653,9 +649,7 @@ func (s *TopicsService) UndoSend(ctx context.Context, topicID int64) (entryID in
 			return perr
 		}
 		if parsed.StatusCode() == http.StatusBadRequest {
-			nothing := ErrAPI(http.StatusBadRequest, "nothing to undo: the message was already sent, or none was held")
-			nothing.RequestID = parsed.HTTPResponse.Header.Get("X-Request-Id")
-			return nothing
+			return answerError(parsed.HTTPResponse, ErrAPI(http.StatusBadRequest, "nothing to undo: the message was already sent, or none was held"))
 		}
 		return CheckResponse(parsed.HTTPResponse)
 	})

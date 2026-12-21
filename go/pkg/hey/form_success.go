@@ -134,9 +134,7 @@ func checkFormAnswer(resp *FormResponse, want formSuccess) (*FormResponse, error
 	if target, err := url.Parse(resp.Location); resp.Location != "" && err == nil && target.Path != "" {
 		message = fmt.Sprintf("HEY answered HTTP %d to %s, not this write's success answer, so the write is not confirmed", resp.StatusCode, target.EscapedPath())
 	}
-	apiErr := ErrAPI(resp.StatusCode, message)
-	apiErr.RequestID = resp.RequestID
-	return nil, apiErr
+	return nil, formAnswerError(resp, ErrAPI(resp.StatusCode, message))
 }
 
 // submitForm sends a form write, with values form-encoded (nil sends no body), and answers
@@ -154,8 +152,7 @@ func (c *Client) submitForm(ctx context.Context, method, path string, values url
 // formDocumentError is the API error for a 2xx form answer that does not carry the document
 // the write answers with: HEY's status and request id, not retryable, with the cause kept.
 func formDocumentError(resp *FormResponse, msg string, cause error) *Error {
-	apiErr := ErrAPI(resp.StatusCode, msg)
-	apiErr.RequestID = resp.RequestID
+	apiErr := formAnswerError(resp, ErrAPI(resp.StatusCode, msg))
 	apiErr.Cause = cause
 	return apiErr
 }

@@ -17,6 +17,9 @@ public struct TestCase: Sendable {
     /// The per-call options the operation is made with. Only the operations
     /// `requestOptionOperations` names pass them on.
     public var requestOptions: RequestOptions
+    /// Calls made, in order, on the same client before the case's own operation, each taking its
+    /// answers from the front of `mockResponses` (docs/write-consistency.md, "Conformance").
+    public var priorCalls: [TestCase] = []
 
     public init(
         name: String, operation: String, pathParams: FixtureJSON = .object([]), queryParams: FixtureJSON = .object([]),
@@ -39,7 +42,7 @@ public struct TestCase: Sendable {
     /// The operations whose dispatch arms pass a case's request options on. The options are a
     /// trailing parameter of every generated method, so each arm passes them itself; a case that
     /// sets them on any other operation fails rather than run without them.
-    public static let requestOptionOperations: Set<String> = ["ListBoxes"]
+    public static let requestOptionOperations: Set<String> = ["ListBoxes", "CreateHabit", "GetOngoingTimeTrack"]
 
     public var isHeyLayer: Bool { configOverrides.clientLayer == "hey" }
 
@@ -78,12 +81,37 @@ public struct TestCase: Sendable {
             configOverrides: try fixture["configOverrides"].map(ConfigOverrides.init(fixture:)) ?? ConfigOverrides(),
             repeatOperation: fixture["repeatOperation"]?.int ?? 0,
             requestOptions: try Self.requestOptions(fixture, name))
+        guard let prior = fixture["priorCalls"], prior != .null else { return }
+        guard let calls = prior.array else { throw FixtureError("case \"\(name)\": priorCalls is not an array") }
+        priorCalls = try calls.enumerated().map { index, call in
+            guard call.object != nil else { throw FixtureError("case \"\(name)\": priorCalls[\(index)] is not an object") }
+            let label = "\(name) (prior call \(index))"
+            guard let operation = call["operation"]?.string else { throw FixtureError("case \"\(label)\" has no operation") }
+            // A prior call runs on the case's client, so it shares the case's configuration.
+            var prior = TestCase(
+                name: label, operation: operation,
+                pathParams: try Self.object(call, "pathParams", label),
+                queryParams: try Self.object(call, "queryParams", label),
+                requestBody: try Self.object(call, "requestBody", label),
+                requestOptions: try Self.requestOptions(call, label))
+            prior.configOverrides = configOverrides
+            return prior
+        }
     }
 
     private static func requestOptions(_ fixture: FixtureJSON, _ name: String) throws -> RequestOptions {
         guard let value = fixture["requestOptions"], value != .null else { return RequestOptions() }
         guard value.object != nil else { throw FixtureError("case \"\(name)\": requestOptions is not an object") }
-        return RequestOptions(noCache: value["noCache"]?.bool ?? false, noRetry: value["noRetry"]?.bool ?? false)
+        var freshness = FreshnessMode.automatic
+        if let mode = value["freshness"]?.string {
+            guard let parsed = FreshnessMode(rawValue: mode) else {
+                throw FixtureError("case \"\(name)\": requestOptions.freshness \"\(mode)\" is not automatic, require or omit")
+            }
+            freshness = parsed
+        }
+        return RequestOptions(
+            noCache: value["noCache"]?.bool ?? false, noRetry: value["noRetry"]?.bool ?? false, freshness: freshness,
+            idempotencyKey: value["idempotencyKey"]?.string)
     }
 
     private static func object(_ fixture: FixtureJSON, _ key: String, _ name: String) throws -> FixtureJSON {
@@ -101,6 +129,11 @@ public struct ConfigOverrides: Sendable {
     public var accountId: Int?
     public var maxRetries: Int?
     public var baseDelayMs: Int?
+    /// Once the mock server has received this many requests, every later signing fails with the
+    /// SDK's own retryable network error.
+    public var signingFailsAfter: Int?
+    /// The client's own per-request timeout, in milliseconds.
+    public var timeoutMs: Int?
 
     public init() {}
 
@@ -112,6 +145,8 @@ public struct ConfigOverrides: Sendable {
         accountId = fixture["accountId"]?.int
         maxRetries = fixture["maxRetries"]?.int
         baseDelayMs = fixture["baseDelayMs"]?.int
+        signingFailsAfter = fixture["signingFailsAfter"]?.int
+        timeoutMs = fixture["timeoutMs"]?.int
     }
 }
 
@@ -121,12 +156,15 @@ public struct MockResponse: Sendable {
     public var body: FixtureJSON?
     /// Milliseconds to wait before answering.
     public var delay: Int
+    /// The server reads the request and closes the connection unanswered.
+    public var networkError: Bool
 
-    public init(status: Int, headers: [(String, String)] = [], body: FixtureJSON? = nil, delay: Int = 0) {
+    public init(status: Int, headers: [(String, String)] = [], body: FixtureJSON? = nil, delay: Int = 0, networkError: Bool = false) {
         self.status = status
         self.headers = headers
         self.body = body
         self.delay = delay
+        self.networkError = networkError
     }
 
     init(fixture: FixtureJSON) throws {
@@ -137,7 +175,7 @@ public struct MockResponse: Sendable {
         let body = fixture["body"]
         self.init(
             status: fixture["status"]?.int ?? 0, headers: headers, body: body == .null ? nil : body,
-            delay: fixture["delay"]?.int ?? 0)
+            delay: fixture["delay"]?.int ?? 0, networkError: fixture["networkError"]?.bool ?? false)
     }
 
     public var contentType: String? {
@@ -161,12 +199,19 @@ public struct Assertion: Sendable {
     public var expected: FixtureJSON
     public var min: Double
     public var path: String
+    /// The request an assertion reads, 0-based and negative from the end; nil keeps the
+    /// assertion's older meaning.
+    public var index: Int?
+    /// The other request `requestHeaderSame` compares with.
+    public var otherIndex: Int?
 
-    public init(type: String, expected: FixtureJSON = .null, min: Double = 0, path: String = "") {
+    public init(type: String, expected: FixtureJSON = .null, min: Double = 0, path: String = "", index: Int? = nil, otherIndex: Int? = nil) {
         self.type = type
         self.expected = expected
         self.min = min
         self.path = path
+        self.index = index
+        self.otherIndex = otherIndex
     }
 
     init(fixture: FixtureJSON) throws {
@@ -174,7 +219,7 @@ public struct Assertion: Sendable {
         self.init(
             type: type, expected: fixture["expected"] ?? .null,
             min: fixture["min"].flatMap { if case let .number(text) = $0 { Double(text) } else { nil } } ?? 0,
-            path: fixture["path"]?.string ?? "")
+            path: fixture["path"]?.string ?? "", index: fixture["index"]?.int, otherIndex: fixture["otherIndex"]?.int)
     }
 }
 

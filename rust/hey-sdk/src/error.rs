@@ -2,6 +2,7 @@ use std::fmt;
 
 use serde::de::DeserializeOwned;
 
+use crate::consistency::Freshness;
 use crate::http::{HeaderMap, Method, StatusCode};
 
 /// The call succeeded.
@@ -95,6 +96,15 @@ pub enum ErrorCode {
     /// the call again. Every other 403 is [`ErrorCode::Forbidden`]; both leave with
     /// [`EXIT_FORBIDDEN`].
     SudoRequired,
+    /// A read made under [`FreshnessMode::Require`](crate::FreshnessMode::Require) succeeded,
+    /// but its response did not carry `Freshness: fresh`: what it read may predate the
+    /// caller's write. [`Error::freshness`] says what the response did carry. Never
+    /// retryable; leaves with [`EXIT_API`].
+    NotConfirmed,
+    /// HEY could not say whether a keyed create happened: a 409 `idempotency_outcome_unknown`
+    /// or `idempotency_unreplayable`, or a 410 `idempotency_key_expired`.
+    /// [`Error::idempotency_key`] names the key. Never retryable; leaves with [`EXIT_API`].
+    OutcomeUnknown,
 }
 
 impl ErrorCode {
@@ -114,6 +124,8 @@ impl ErrorCode {
             ErrorCode::Conflict => "conflict",
             ErrorCode::CircuitOpen => "circuit_open",
             ErrorCode::BulkheadFull => "bulkhead_full",
+            ErrorCode::NotConfirmed => "not_confirmed",
+            ErrorCode::OutcomeUnknown => "outcome_unknown",
         }
     }
 
@@ -131,7 +143,11 @@ impl ErrorCode {
             ErrorCode::Network => EXIT_NETWORK,
             ErrorCode::Validation | ErrorCode::Conflict => EXIT_VALIDATION,
             ErrorCode::Ambiguous => EXIT_AMBIGUOUS,
-            ErrorCode::Api | ErrorCode::CircuitOpen | ErrorCode::BulkheadFull => EXIT_API,
+            ErrorCode::Api
+            | ErrorCode::CircuitOpen
+            | ErrorCode::BulkheadFull
+            | ErrorCode::NotConfirmed
+            | ErrorCode::OutcomeUnknown => EXIT_API,
         }
     }
 }
@@ -153,16 +169,27 @@ pub struct Error {
     request_id: Option<String>,
     source: Option<Box<dyn std::error::Error + Send + Sync>>,
     response_too_large: bool,
-    /// The draft HEY kept a send as instead of sending it. See [`Error::kept_draft_id`].
-    /// Never zero, which keeps `Option` from widening the error past clippy's
-    /// `result_large_err` bound.
-    kept_draft_id: Option<std::num::NonZeroI64>,
     /// What HEY answered the failure with, kept whole so a caller can read the model's own
     /// account of the refusal. See [`Error::body`]. A boxed slice rather than a
     /// [`bytes::Bytes`]: an error is never cloned, so there is nothing for the sharing to
     /// buy, and half the width keeps every `Result` in the crate under clippy's
     /// `result_large_err` bound.
     body: Option<Box<[u8]>>,
+    /// A network failure the transport says happened before any of the request was sent (it
+    /// never connected), so a create it carried cannot have happened.
+    never_sent: bool,
+    /// What only a few errors carry, boxed: inline it would widen every `Result` in the
+    /// crate past clippy's `result_large_err` bound.
+    extras: Option<Box<Extras>>,
+}
+
+/// See [`Error::kept_draft_id`], [`Error::freshness`] and [`Error::idempotency_key`].
+#[derive(Debug, Default)]
+struct Extras {
+    /// The draft HEY kept a send as instead of sending it.
+    kept_draft_id: Option<std::num::NonZeroI64>,
+    freshness: Option<Freshness>,
+    idempotency_key: Option<String>,
 }
 
 impl Error {
@@ -177,8 +204,9 @@ impl Error {
             request_id: None,
             source: None,
             response_too_large: false,
-            kept_draft_id: None,
             body: None,
+            never_sent: false,
+            extras: None,
         }
     }
 
@@ -514,7 +542,10 @@ impl Error {
     /// for any other error, a send's redirect to anywhere else included. A reply's draft on a
     /// collection's comment thread is at `/collections/{id}?expanded_draft={id}` instead.
     pub fn kept_draft_id(&self) -> Option<i64> {
-        self.kept_draft_id.map(std::num::NonZeroI64::get)
+        self.extras
+            .as_ref()?
+            .kept_draft_id
+            .map(std::num::NonZeroI64::get)
     }
 
     /// Records the draft a send's redirect named as the one HEY kept it as.
@@ -523,7 +554,9 @@ impl Error {
         mut self,
         kept_draft_id: Option<std::num::NonZeroI64>,
     ) -> Error {
-        self.kept_draft_id = kept_draft_id;
+        if kept_draft_id.is_some() || self.extras.is_some() {
+            self.extras_mut().kept_draft_id = kept_draft_id;
+        }
         self
     }
 
@@ -640,6 +673,87 @@ impl Error {
         }
     }
 
+    /// A read under [`FreshnessMode::Require`](crate::FreshnessMode::Require) whose `status`
+    /// success carried `freshness` rather than `fresh`.
+    pub(crate) fn not_confirmed(freshness: Freshness, status: u16) -> Error {
+        let mut error = Error::new(
+            ErrorCode::NotConfirmed,
+            format!("the read was not confirmed fresh (Freshness: {freshness})"),
+        )
+        .with_status(status)
+        .with_hint("it may not reflect your latest write; keep the pending state");
+        error.extras_mut().freshness = Some(freshness);
+        error
+    }
+
+    /// A keyed create HEY could not say happened or not, answered `status`.
+    pub(crate) fn outcome_unknown(key: &str, status: u16, request_id: Option<&str>) -> Error {
+        let error = Error::new(
+            ErrorCode::OutcomeUnknown,
+            "the create may or may not have happened",
+        )
+        .with_status(status)
+        .with_hint(format!(
+            "look for it before creating again; it was sent with Idempotency-Key {key}"
+        ))
+        .with_idempotency_key(key);
+        match request_id {
+            Some(request_id) => error.with_request_id(request_id),
+            None => error,
+        }
+    }
+
+    /// The same error, carrying the `Idempotency-Key` the keyed create it failed was sent with.
+    #[must_use]
+    pub(crate) fn with_idempotency_key(mut self, key: &str) -> Error {
+        self.extras_mut().idempotency_key = Some(key.to_string());
+        self
+    }
+
+    /// A convenience's own wording of `from`, a keyed create's refusal, still naming the key
+    /// the create was sent with.
+    #[must_use]
+    pub(crate) fn keeping_key_of(self, from: &Error) -> Error {
+        match from.idempotency_key() {
+            Some(key) => self.with_idempotency_key(key),
+            None => self,
+        }
+    }
+
+    fn extras_mut(&mut self) -> &mut Extras {
+        self.extras.get_or_insert_with(Box::default)
+    }
+
+    /// What the response's `Freshness` said, on a [`ErrorCode::NotConfirmed`] error.
+    pub fn freshness(&self) -> Option<Freshness> {
+        self.extras.as_ref()?.freshness
+    }
+
+    /// The `Idempotency-Key` a keyed create was sent with, on any error that create failed
+    /// with: an [`ErrorCode::OutcomeUnknown`], and every other error too (a network error, a
+    /// 5xx, retries spent, the operation timeout once the request may have gone out, an
+    /// answer that would not decode). Look for the record, or send again under the same key through
+    /// [`Client::with_idempotency_key`](crate::Client::with_idempotency_key).
+    pub fn idempotency_key(&self) -> Option<&str> {
+        self.extras.as_ref()?.idempotency_key.as_deref()
+    }
+
+    /// The same network error, marked as failing before any of the request went out: the
+    /// transport never connected. The transport the SDK ships marks its connect failures so;
+    /// an [`HttpClient`](crate::HttpClient) of the application's own marks its own, and a
+    /// create that failed so sends no idempotency probe (docs/write-consistency.md "Probe on
+    /// ambiguity"), since it cannot have happened.
+    #[must_use]
+    pub fn never_sent(mut self) -> Error {
+        self.never_sent = true;
+        self
+    }
+
+    /// Whether the transport said the request never went out ([`Error::never_sent`]).
+    pub fn is_never_sent(&self) -> bool {
+        self.never_sent
+    }
+
     /// Names the operation an error belongs to, in front of its message.
     pub(crate) fn about(mut self, operation: &str) -> Error {
         self.message = format!("{operation}: {}", self.message);
@@ -647,7 +761,10 @@ impl Error {
     }
 
     /// The operation ran past [`crate::ClientBuilder::operation_timeout`] and was dropped
-    /// where it stood. Retryable: nothing says the next call would take as long.
+    /// where it stood. Retryable: nothing says the next call would take as long. A keyed
+    /// create that may already have gone out is the exception: its timeout is not
+    /// retryable and carries the key ([`Error::idempotency_key`]), since a blind resend
+    /// duplicates on a server that does not honour keys.
     pub fn timed_out(limit: std::time::Duration) -> Error {
         Error::new(
             ErrorCode::Network,

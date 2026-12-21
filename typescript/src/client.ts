@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { validateHeaderValue } from "node:http";
 import {
   GeneratedOperations,
+  openWorldOperations,
   operationMetadata,
 } from "./generated/operations.js";
 import type { components } from "./generated/schema.js";
@@ -34,6 +35,20 @@ import {
   proxyInPlay,
   putToStorage,
 } from "./storage-hop.js";
+import {
+  Consistency,
+  NotConfirmedError,
+  OutcomeUnknownError,
+  freshnessOf,
+  isCarriableIdempotencyKey,
+  isOutcomeUnknownRefusal,
+  mayHaveBeenSent,
+  mintIdempotencyKey,
+  refusalCode,
+  withIdempotencyKey,
+  type FreshAfterJar,
+  type FreshnessMode,
+} from "./consistency.js";
 import {
   resolveUrl,
   type ResolvedUrl,
@@ -163,6 +178,49 @@ function waitForCredentials<T>(
       },
     );
   });
+}
+/** What a keyed create has sent: whether a request went out, and the key the latest carried. */
+interface Sent {
+  wentOut: boolean;
+  key: string | undefined;
+}
+/**
+ * The error a keyed create's call ends with, from its record. Nothing went out: the error as
+ * it is. Once something has: first the client's own timeout becomes the lost answer it is, a
+ * network error (the caller's cancellation passes as it is), then a HeyError carries the key
+ * the latest request carried, or none once the server refused it, and a network error is not
+ * retryable.
+ */
+function decided(
+  error: unknown,
+  sent: Sent,
+  signal: AbortSignal,
+  callerSignal: AbortSignal | undefined,
+): unknown {
+  if (!sent.wentOut) return error;
+  let normalised = error;
+  if (!(error instanceof HeyError) && signal.aborted && !callerSignal?.aborted)
+    normalised = new HeyError(
+      "network",
+      "The request timed out",
+      0,
+      false,
+      "",
+      sent.key === undefined
+        ? "The create may or may not have happened: check before sending it again"
+        : "The create may or may not have happened: check, or resend it under the same Idempotency-Key to a server that honours keys",
+      { cause: error },
+    );
+  return normalised instanceof HeyError ? withIdempotencyKey(normalised, sent.key) : normalised;
+}
+/** A body's JSON, or undefined when it is none. */
+function parseQuietly(text: string): unknown {
+  if (!text) return undefined;
+  try {
+    return parseJSON(text);
+  } catch {
+    return undefined;
+  }
 }
 function responseErrorFromText(
   response: Response,
@@ -341,6 +399,8 @@ class HttpTransport implements Transport {
   constructor(
     readonly options: ClientOptions,
     readonly credentials: Credentials,
+    /** The jar and key support, shared by every transport of the client and its derived clients. */
+    readonly consistency: Consistency,
   ) {
     this.base = secureURL(options.baseUrl ?? "https://app.hey.com");
     if (this.base.search || !["", "/"].includes(this.base.pathname))
@@ -466,6 +526,7 @@ class HttpTransport implements Transport {
     input: RawInput,
     options: RequestOptions,
     destination?: WritableStream<Uint8Array>,
+    probe = false,
   ): Promise<ApiResponse<unknown>> {
     const meta: Metadata = operationMetadata[operation];
     url = sameOriginURL(url.href, this.base);
@@ -474,6 +535,18 @@ class HttpTransport implements Transport {
       url.searchParams.set("filtered_account_id", String(this.accountId));
     if (meta.bodyRequired && input.body === undefined)
       throw new HeyError("usage", `Missing body for ${operation}`);
+    // A caller's key is checked only where it would be sent: every other call ignores it.
+    if (
+      options.idempotencyKey !== undefined &&
+      meta.method === "POST" &&
+      !meta.safe &&
+      !meta.unsigned &&
+      !isCarriableIdempotencyKey(options.idempotencyKey)
+    )
+      throw new HeyError(
+        "usage",
+        "idempotencyKey must be 1 to 257 characters, each 0x20 to 0x7E",
+      );
     let body = input.body;
     if (body && typeof body === "object" && this.accountId !== undefined) {
       const value = { ...body } as Record<string, unknown>;
@@ -490,7 +563,7 @@ class HttpTransport implements Transport {
       ...(options.signal ? [options.signal] : []),
     ]);
     try {
-      return await this.send(operation, meta, url, encoded, signal, destination, stall, options);
+      return await this.send(operation, meta, url, encoded, signal, destination, stall, options, probe);
     } finally {
       stall?.stop();
     }
@@ -504,15 +577,104 @@ class HttpTransport implements Transport {
     destination: WritableStream<Uint8Array> | undefined,
     stall: StallTimer | undefined,
     options: RequestOptions,
+    probe: boolean,
+  ): Promise<ApiResponse<unknown>> {
+    // A create carries a key: the POST of an operation that is neither idempotent nor unsigned.
+    // The caller's, or one minted here, once per call, before the first attempt and outside the
+    // retry and refresh loops, so every attempt carries the same one.
+    const keyed = meta.method === "POST" && !meta.safe && !meta.unsigned;
+    const key = keyed ? (options.idempotencyKey ?? mintIdempotencyKey()) : undefined;
+    // The create's one record: whether a request went out, and the key the latest carried.
+    // Written as each request is handed to fetch, and its key cleared when HEY refuses the key
+    // and the create goes again without it (a resend that may create what it sends all the
+    // same).
+    const sent: Sent = { wentOut: false, key: undefined };
+    try {
+      return await this.attempts(operation, meta, url, encoded, signal, destination, stall, options, probe, key, sent);
+    } catch (error) {
+      // The one exit a keyed create's failure leaves by, decided from the record alone.
+      throw keyed ? decided(error, sent, signal, options.signal) : error;
+    }
+  }
+  /** The probe: one GetIdentity, one attempt, no key, no token, only its key support read. */
+  private async probe(signal: AbortSignal): Promise<void> {
+    try {
+      await this.request(
+        "GetIdentity",
+        this.url("GetIdentity", {}, {}),
+        {},
+        { signal, noRetry: true, noCache: true, freshness: "omit" },
+        undefined,
+        true,
+      );
+    } catch {
+      // Its failure is discarded: the create's own surfaces.
+    }
+  }
+  /** Whether a response answered from the API origin (one built by hand has no URL, and did). */
+  private onOrigin(response: Response): boolean {
+    if (!response.url) return true;
+    try {
+      return new URL(response.url).origin === this.base.origin;
+    } catch {
+      return false;
+    }
+  }
+  private async attempts(
+    operation: OperationName,
+    meta: Metadata,
+    url: URL,
+    encoded: string | undefined,
+    signal: AbortSignal,
+    destination: WritableStream<Uint8Array> | undefined,
+    stall: StallTimer | undefined,
+    options: RequestOptions,
+    probe: boolean,
+    key: string | undefined,
+    sent: Sent,
   ): Promise<ApiResponse<unknown>> {
     let refreshed = false;
-    // A call made with `noRetry` is resent only after a refreshed 401, which counts no retry.
-    const retries = options.noRetry
+    const mode: FreshnessMode =
+      options.freshness === "require" || options.freshness === "omit"
+        ? options.freshness
+        : "automatic";
+    const require =
+      mode === "require" && (meta.method === "GET" || meta.method === "HEAD");
+    // An open-world operation is never resent, whatever its retry block says.
+    const openWorld = openWorldOperations.has(operation);
+    // Set for the one resend without a minted key that HEY refused as unsupported.
+    let keyless = false;
+    let probed = false;
+    // A call made with `noRetry` is resent only after a refreshed 401, which counts no retry; the
+    // probe is sent once.
+    const retries = options.noRetry || probe
       ? 0
       : Math.min(
           this.options.maxRetries ?? 3,
           Math.max(0, (meta.retry?.maxAttempts ?? 1) - 1),
         );
+    // Read at each decision: a create is resent only under its key, to an origin that has said
+    // it honours keys.
+    const resendable = () =>
+      meta.safe ||
+      (key !== undefined &&
+        !keyless &&
+        !openWorld &&
+        this.consistency.support === "honoured");
+    // A GET or HEAD under `require` that maps to success must have been answered fresh.
+    const confirm = (response: Response, status: number) => {
+      if (!require) return;
+      const freshness = this.onOrigin(response)
+        ? freshnessOf(response.headers)
+        : "unknown";
+      if (freshness === "fresh") return;
+      response.body?.cancel().catch(() => {});
+      throw new NotConfirmedError(
+        freshness,
+        status,
+        response.headers.get("X-Request-Id") ?? "",
+      );
+    };
     for (let attempt = 0; ; attempt++) {
       signal.throwIfAborted();
       const token = meta.unsigned
@@ -538,6 +700,10 @@ class HttpTransport implements Transport {
       }
       if (encoded !== undefined)
         headers.set("Content-Type", "application/json");
+      const sentKey = key !== undefined && !keyless ? key : undefined;
+      if (sentKey !== undefined) headers.set("Idempotency-Key", sentKey);
+      // The probe carries no token, and its answer counts for nothing but key support.
+      if (!probe) this.consistency.begin(headers, meta.method, mode);
       const cacheKey = `${token ? createHash("sha256").update(token.value).digest("hex") : "unsigned"} ${url.href}`;
       const cacheable =
         this.options.cache &&
@@ -548,6 +714,9 @@ class HttpTransport implements Transport {
       if (cached) headers.set("If-None-Match", cached.headers.get("ETag")!);
       let response: Response;
       signal.throwIfAborted();
+      // Handed to fetch: as far as the record knows, it went out.
+      sent.wentOut = true;
+      sent.key = sentKey;
       try {
         response = await this.fetch(url, {
           method: meta.method,
@@ -558,7 +727,21 @@ class HttpTransport implements Transport {
         });
       } catch (cause) {
         signal.throwIfAborted();
-        if (meta.safe && attempt < retries) {
+        // A create whose answer was lost while nothing is known of the origin's keys sends one
+        // probe, when the call would resend that failure on an origin that honours them.
+        if (
+          sentKey !== undefined &&
+          !openWorld &&
+          !probed &&
+          attempt < retries &&
+          this.consistency.support === "unknown" &&
+          mayHaveBeenSent(cause)
+        ) {
+          probed = true;
+          await this.probe(signal);
+          signal.throwIfAborted();
+        }
+        if (resendable() && attempt < retries) {
           const ms = retryDelayMs(meta, this.options, attempt);
           if (ms <= 2_147_483_647) {
             await waitForRetry(ms, signal);
@@ -567,6 +750,12 @@ class HttpTransport implements Transport {
         }
         // Mutations are not replayed after an ambiguous network failure.
         networkFailure(cause, signal);
+      }
+      // Every answer from the API origin, before anything reads it: its key support and its
+      // token.
+      if (this.onOrigin(response)) {
+        if (!probe) this.consistency.end(response);
+        else this.consistency.observe(response);
       }
       if (
         meta.noRedirect &&
@@ -590,20 +779,25 @@ class HttpTransport implements Transport {
         response.status !== 304
       ) {
         response.body?.cancel().catch(() => {});
-        if (meta.emptyOn?.includes(response.status))
+        if (meta.emptyOn?.includes(response.status)) {
+          confirm(response, response.status);
           return {
             data: undefined,
             status: response.status,
             headers: response.headers,
           };
+        }
         throw responseError(response, undefined, false, String(url));
       }
-      if (destination && response.status >= 200 && response.status < 300)
+      if (destination && response.status >= 200 && response.status < 300) {
+        // Judged before a byte reaches the destination.
+        confirm(response, response.status);
         return {
           data: await writeTo(destination, response, signal, stall!),
           status: response.status,
           headers: response.headers,
         };
+      }
       let text: string;
       // An error's body is read to a prefix of at most 1 MiB, the status keeping its
       // mapping; a success's is refused past maxResponseBodyBytes. A token exchange or
@@ -648,10 +842,16 @@ class HttpTransport implements Transport {
         );
         continue;
       }
+      // An idempotency refusal names itself in the error body's `code`.
+      const refusal =
+        sentKey !== undefined && [400, 409, 410].includes(response.status)
+          ? refusalCode(parseQuietly(text))
+          : undefined;
       if (
-        meta.safe &&
+        resendable() &&
         attempt < retries &&
-        (meta.retry?.retryOn ?? [429, 503]).includes(response.status)
+        ((meta.retry?.retryOn ?? [429, 503]).includes(response.status) ||
+          (response.status === 409 && refusal === "idempotency_in_progress"))
       ) {
         const retryAfter = response.headers.get("Retry-After");
         let ms = retryDelayMs(meta, this.options, attempt);
@@ -678,12 +878,34 @@ class HttpTransport implements Transport {
         await waitForRetry(ms, signal);
         continue;
       }
-      if (meta.emptyOn?.includes(response.status))
+      if (sentKey !== undefined && isOutcomeUnknownRefusal(response.status, refusal))
+        throw new OutcomeUnknownError(
+          sentKey,
+          response.status,
+          response.headers.get("X-Request-Id") ?? "",
+        );
+      // HEY takes no key for the operation and ran nothing: a minted key's create goes once
+      // more without it, a new request, never retried. A caller's key fails as any 400, and so
+      // does an open-world create's, which is never resent.
+      if (
+        sentKey !== undefined &&
+        options.idempotencyKey === undefined &&
+        !openWorld &&
+        response.status === 400 &&
+        refusal === "idempotency_unsupported"
+      ) {
+        keyless = true;
+        sent.key = undefined;
+        continue;
+      }
+      if (meta.emptyOn?.includes(response.status)) {
+        confirm(response, response.status);
         return {
           data: undefined,
           status: response.status,
           headers: response.headers,
         };
+      }
       let responseHeaders = response.headers;
       let status = response.status;
       if (status === 304 && cached) {
@@ -714,7 +936,9 @@ class HttpTransport implements Transport {
       }
       if (status < 200 || status >= 300)
         throw responseError(response, data, meta.oauthErrors);
-      if (cacheable && status === 200) {
+      confirm(response, status);
+      // A stale answer is returned but never stored, and the entry already held stays.
+      if (cacheable && status === 200 && freshnessOf(response.headers) !== "stale") {
         if (
           responseHeaders.has("ETag") &&
           !/no-store/i.test(responseHeaders.get("Cache-Control") ?? "")
@@ -782,12 +1006,28 @@ export class HeyClient extends GeneratedOperations {
       typeof options.token === "string"
         ? { getToken: () => options.token as string }
         : options.token;
-    const http = new HttpTransport({ ...options }, new Credentials(provider));
+    const http = new HttpTransport(
+      { ...options },
+      new Credentials(provider),
+      new Consistency(),
+    );
     super(http);
     this.http = http;
   }
   get accountId() {
     return this.http.accountId;
+  }
+  /**
+   * The client's read-your-writes tokens, shared with every client `forAccount` derives from
+   * it: `tokens()`, `absorb(token)` and `clear()`, for traffic the SDK does not send.
+   */
+  get freshAfter(): FreshAfterJar {
+    const jar = this.http.consistency.jar;
+    return {
+      tokens: () => jar.tokens(),
+      absorb: (token: string) => jar.absorb(token),
+      clear: () => jar.clear(),
+    };
   }
   /** Verifies linked-account access once; scope is mail filtering, not authorization. */
   async forAccount(
@@ -800,7 +1040,11 @@ export class HeyClient extends GeneratedOperations {
       accountId <= 0
     )
       throw new HeyError("usage", "Account ID must be a positive integer");
-    const root = new HttpTransport(this.http.options, this.http.credentials);
+    const root = new HttpTransport(
+      this.http.options,
+      this.http.credentials,
+      this.http.consistency,
+    );
     const { data: identity } = await root.execute("GetIdentity", {}, options);
     if (
       !identity?.accounts?.some(
@@ -813,8 +1057,13 @@ export class HeyClient extends GeneratedOperations {
     )
       throw new HeyError("not_found", "Accessible account not found");
     const client = new HeyClient(this.http.options);
-    // Share the provider and refresh single-flight, never mutable account state or cache.
-    const scoped = new HttpTransport(this.http.options, this.http.credentials);
+    // Share the provider and refresh single-flight, and the jar and key support (one identity
+    // on one origin), never mutable account state or cache.
+    const scoped = new HttpTransport(
+      this.http.options,
+      this.http.credentials,
+      this.http.consistency,
+    );
     scoped.accountId = accountId;
     scoped.identity = identity;
     client.http = scoped;

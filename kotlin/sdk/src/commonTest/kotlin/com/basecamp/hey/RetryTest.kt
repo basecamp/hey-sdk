@@ -9,6 +9,7 @@ import com.basecamp.hey.generated.Routes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -118,7 +119,10 @@ class RetryTest {
         val error = assertFailsWith<HeyException.Network> { mutation.client().messages.create(message) }
         assertEquals(1, mutation.requests.size)
         assertEquals("connection reset", error.hint)
-        assertTrue(error.retryable)
+        // A create carries an Idempotency-Key, and its network failure is not retryable: a
+        // blind resend duplicates on a server that does not honour keys (docs/write-consistency.md).
+        assertFalse(error.retryable)
+        assertEquals(mutation.requests.single().header("Idempotency-Key"), error.idempotencyKey)
     }
 
     @Test

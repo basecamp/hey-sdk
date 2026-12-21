@@ -7,7 +7,7 @@ use bytes::{Bytes, BytesMut};
 use serde::de::DeserializeOwned;
 
 use crate::client::Response;
-use crate::error::Error;
+use crate::error::{Error, ErrorCode};
 use crate::form_success::{FormSuccess, redirect_segments};
 use crate::generated::routes;
 use crate::generated::types::{
@@ -243,7 +243,12 @@ impl Contacts<'_> {
                 Box::pin(async {
                     match self.client().execute(operation).await {
                         Ok(response) => response.json(),
-                        Err(error) if error.http_status() == Some(409) => Err(clash(&error)),
+                        Err(error)
+                            if error.http_status() == Some(409)
+                                && error.code() != ErrorCode::OutcomeUnknown =>
+                        {
+                            Err(clash(&error).keeping_key_of(&error))
+                        }
                         Err(error) if error.http_status() == Some(422) => Err(rejection(error)),
                         Err(error) => Err(error),
                     }
@@ -350,13 +355,10 @@ fn contact_import_from_form_response(response: &Response) -> Result<i64, Error> 
     let segments =
         redirect_segments(response.header("location"), &response.url).unwrap_or_default();
     if segments.len() == 1 {
-        let busy =
+        return Err(response.answer_error(
             Error::conflict("HEY is still importing the last contacts file; nothing was imported")
-                .with_status(response.status.as_u16());
-        return Err(match response.header("x-request-id") {
-            Some(request_id) => busy.with_request_id(request_id),
-            None => busy,
-        });
+                .with_status(response.status.as_u16()),
+        ));
     }
     Ok(segments
         .get(2)

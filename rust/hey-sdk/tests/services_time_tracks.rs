@@ -36,6 +36,56 @@ async fn starting_a_second_track_is_a_conflict_carrying_heys_own_message() {
 }
 
 #[tokio::test]
+async fn a_conflict_still_names_the_key_the_start_was_sent_with() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/calendar/ongoing_time_track.json"))
+        .respond_with(
+            ResponseTemplate::new(409)
+                .set_body_json(json!({ "error": "Ongoing time track already in progress" })),
+        )
+        .mount(&server)
+        .await;
+
+    let refused = client(&server)
+        .time_tracks()
+        .start_tracking()
+        .await
+        .unwrap_err();
+
+    let sent = server.received_requests().await.unwrap();
+    let key = sent[0]
+        .headers
+        .get("idempotency-key")
+        .unwrap()
+        .to_str()
+        .unwrap();
+    assert_eq!(refused.code(), ErrorCode::Conflict);
+    assert_eq!(refused.idempotency_key(), Some(key));
+}
+
+#[tokio::test]
+async fn an_outcome_unknown_refusal_is_not_reworded_as_a_conflict() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/calendar/ongoing_time_track.json"))
+        .respond_with(ResponseTemplate::new(409).set_body_json(
+            json!({ "error": "Idempotency refusal", "code": "idempotency_outcome_unknown" }),
+        ))
+        .mount(&server)
+        .await;
+
+    let refused = client(&server)
+        .time_tracks()
+        .start_tracking()
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.code(), ErrorCode::OutcomeUnknown);
+    assert!(refused.idempotency_key().is_some());
+}
+
+#[tokio::test]
 async fn starting_the_first_track_answers_the_recording() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))

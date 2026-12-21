@@ -199,13 +199,7 @@ fn extenzion_from_form_response(answered: &Response) -> Result<Option<Extenzion>
         let app_url = payload.app_url.unwrap_or_default();
         // An answer naming no contact, or one the SDK cannot read, is still HEY's answer: the
         // error carries its status and request id.
-        let answered_error = |message: String| {
-            let error = Error::api(answered.status.as_u16(), message);
-            match answered.header("x-request-id") {
-                Some(request_id) => error.with_request_id(request_id),
-                None => error,
-            }
-        };
+        let answered_error = |message: String| answered.api_error(message);
         let id = contact_id_from_url(&app_url)
             .map_err(|error| answered_error(error.message().to_owned()))?
             .ok_or_else(|| answered_error(format!("no contact id in {app_url:?}")))?;

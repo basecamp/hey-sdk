@@ -37,7 +37,7 @@ fn check(run: &Run, assertion: &Assertion) -> Result<(), String> {
         "errorMessageContains" => check_error_message_contains(run, assertion),
         "errorField" => check_error_field(run, assertion),
         "statusCode" => check_status_code(run, assertion),
-        "requestPath" => check_request_path(run, assertion, First),
+        "requestPath" => check_request_path(run, assertion, Which::of(assertion, First)),
         "lastRequestPath" => check_request_path(run, assertion, Last),
         "requestMethod" => check_request_method(run, assertion),
         "requestQuery" => check_request_query(run, assertion, First),
@@ -48,6 +48,8 @@ fn check(run: &Run, assertion: &Assertion) -> Result<(), String> {
         "headerPresent" => check_header_present(run, assertion),
         "headerAbsent" => check_header_absent(run, assertion),
         "lastRequestHeader" => check_last_request_header(run, assertion),
+        "requestHeaderValue" => check_request_header_value(run, assertion),
+        "requestHeaderSame" => check_request_header_same(run, assertion),
         "responseMeta" => check_response_meta(run, assertion),
         "urlOrigin" => check_url_origin(run, assertion),
         "responseBody" => check_response_body(run, assertion),
@@ -162,6 +164,33 @@ fn check_error_field(run: &Run, assertion: &Assertion) -> Result<(), String> {
             } else {
                 Err(format!(
                     "Expected error httpStatus {expected}, got {actual}"
+                ))
+            }
+        }
+        "idempotencyKey" => {
+            // `null` says the error carries no key at all.
+            let expected = if assertion.expected.is_null() {
+                None
+            } else {
+                Some(expected_string(assertion, "errorField.idempotencyKey")?)
+            };
+            let actual = error.idempotency_key();
+            if actual == expected {
+                Ok(())
+            } else {
+                Err(format!(
+                    "Expected error idempotencyKey {expected:?}, got {actual:?}"
+                ))
+            }
+        }
+        "freshness" => {
+            let expected = expected_string(assertion, "errorField.freshness")?;
+            let actual = error.freshness().map(|freshness| freshness.as_str());
+            if actual == Some(expected) {
+                Ok(())
+            } else {
+                Err(format!(
+                    "Expected error freshness {expected:?}, got {actual:?}"
                 ))
             }
         }
@@ -435,12 +464,17 @@ fn check_request_form(run: &Run, assertion: &Assertion, which: Which) -> Result<
 
 fn check_header_present(run: &Run, assertion: &Assertion) -> Result<(), String> {
     let name = &assertion.path;
-    let headers = run.recorded.headers.first().ok_or_else(|| {
-        format!("Expected request with header {name:?}, but no requests were recorded")
+    let which = Which::of(assertion, First);
+    let headers = which.pick(&run.recorded.headers).ok_or_else(|| {
+        format!(
+            "Expected {} request with header {name:?}, but it was not recorded",
+            which.label()
+        )
     })?;
     if header(headers, name).is_empty() {
         Err(format!(
-            "Expected header {name:?} to be present, but it was not"
+            "Expected header {name:?} to be present on the {} request, but it was not",
+            which.label()
         ))
     } else {
         Ok(())
@@ -452,6 +486,23 @@ fn check_header_present(run: &Run, assertion: &Assertion) -> Result<(), String> 
 /// own `requestCount` says whether that is right.
 fn check_header_absent(run: &Run, assertion: &Assertion) -> Result<(), String> {
     let name = &assertion.path;
+    if assertion.index.is_some() {
+        let which = Which::of(assertion, First);
+        let headers = which.pick(&run.recorded.headers).ok_or_else(|| {
+            format!(
+                "Expected {} request without header {name:?}, but it was not recorded",
+                which.label()
+            )
+        })?;
+        return if headers.contains_key(name.as_str()) {
+            Err(format!(
+                "Expected the {} request not to carry header {name:?}, but it did",
+                which.label()
+            ))
+        } else {
+            Ok(())
+        };
+    }
     match run
         .recorded
         .headers
@@ -478,6 +529,65 @@ fn check_last_request_header(run: &Run, assertion: &Assertion) -> Result<(), Str
     } else {
         Err(format!(
             "Expected last request header {name:?} = {expected:?}, got {actual:?}"
+        ))
+    }
+}
+
+/// The one value the indexed request carries for a header: an error when it carries none, or
+/// carries it more than once.
+fn single_header<'a>(run: &'a Run, name: &str, which: Which) -> Result<&'a str, String> {
+    let headers = which.pick(&run.recorded.headers).ok_or_else(|| {
+        format!(
+            "Expected {} request with header {name:?}, but it was not recorded",
+            which.label()
+        )
+    })?;
+    let values: Vec<_> = headers.get_all(name).iter().collect();
+    match values.as_slice() {
+        [value] => value
+            .to_str()
+            .map_err(|_| format!("The {} request's {name:?} is not text", which.label())),
+        [] => Err(format!(
+            "Expected the {} request to carry header {name:?}, but it did not",
+            which.label()
+        )),
+        _ => Err(format!(
+            "Expected the {} request to carry header {name:?} once, but it carried it {} times",
+            which.label(),
+            values.len()
+        )),
+    }
+}
+
+fn check_request_header_value(run: &Run, assertion: &Assertion) -> Result<(), String> {
+    let name = &assertion.path;
+    let expected = expected_string(assertion, "requestHeaderValue")?;
+    let which = Which::of(assertion, First);
+    let actual = single_header(run, name, which)?;
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(format!(
+            "Expected the {} request's header {name:?} = {expected:?}, got {actual:?}",
+            which.label()
+        ))
+    }
+}
+
+fn check_request_header_same(run: &Run, assertion: &Assertion) -> Result<(), String> {
+    let name = &assertion.path;
+    let expected = expected_bool(assertion, "requestHeaderSame")?;
+    let (Some(index), Some(other)) = (assertion.index, assertion.other_index) else {
+        return Err("requestHeaderSame: index and otherIndex are required".to_string());
+    };
+    let one = single_header(run, name, Which::At(index))?;
+    let two = single_header(run, name, Which::At(other))?;
+    if (one == two) == expected {
+        Ok(())
+    } else {
+        Err(format!(
+            "Expected header {name:?} on requests {index} and {other} to be {}: {one:?} and {two:?}",
+            if expected { "the same" } else { "different" }
         ))
     }
 }
@@ -610,27 +720,43 @@ fn check_response_body(run: &Run, assertion: &Assertion) -> Result<(), String> {
     }
 }
 
-/// Which recorded request an assertion reads: the first or the last.
+/// Which recorded request an assertion reads: the first, the last, or one by index.
 #[derive(Clone, Copy)]
 enum Which {
     First,
     Last,
+    /// The request at an assertion's `index`: 0-based, negative from the end.
+    At(i64),
 }
 
 use Which::{First, Last};
 
 impl Which {
+    /// The request an assertion's `index` names, or `otherwise` without one.
+    fn of(assertion: &Assertion, otherwise: Which) -> Which {
+        assertion.index.map_or(otherwise, Which::At)
+    }
+
     fn pick<'a, T>(&self, values: &'a [T]) -> Option<&'a T> {
-        match self {
+        match *self {
             First => values.first(),
             Last => values.last(),
+            Which::At(index) => {
+                let resolved = if index < 0 {
+                    i64::try_from(values.len()).ok()? + index
+                } else {
+                    index
+                };
+                values.get(usize::try_from(resolved).ok()?)
+            }
         }
     }
 
-    fn label(&self) -> &'static str {
-        match self {
-            First => "first",
-            Last => "last",
+    fn label(&self) -> String {
+        match *self {
+            First => "first".to_string(),
+            Last => "last".to_string(),
+            Which::At(index) => format!("#{index}"),
         }
     }
 }

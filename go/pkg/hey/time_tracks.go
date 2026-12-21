@@ -151,8 +151,9 @@ func (s *TimeTracksService) Start(ctx context.Context) (result *generated.Record
 	}
 	if resp.JSON409 != nil {
 		// A track is already running; hand back the server's message so the
-		// caller can branch on CodeConflict rather than parse a generic error.
-		return nil, ErrConflict(resp.JSON409.Error)
+		// caller can branch on CodeConflict rather than parse a generic error. A keyed
+		// start's 409 may refuse the key rather than the write (answerError).
+		return nil, answerError(resp.HTTPResponse, ErrConflict(resp.JSON409.Error))
 	}
 	if err = CheckResponse(resp.HTTPResponse); err != nil {
 		return nil, err

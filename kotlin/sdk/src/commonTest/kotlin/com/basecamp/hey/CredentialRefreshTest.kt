@@ -403,6 +403,46 @@ class CredentialRefreshTest {
         }
     }
 
+    /**
+     * Keyed creates that share one failed refresh each fail with their own key: the refresh's
+     * failure is one instance every waiter gets, so each create's is a copy naming its key,
+     * and a network failure is not retryable, since an earlier send of the create may have
+     * happened.
+     */
+    @Test
+    fun keyedCreatesSharingAFailedRefreshEachNameTheirOwnKey() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val shared = HeyException.Network("issuer unreachable")
+        val credentials = object : TokenProvider {
+            override suspend fun accessToken(): String = "stale"
+            override suspend fun refresh(): Boolean {
+                started.complete(Unit)
+                release.await()
+                throw shared
+            }
+        }
+        val hey = Gated { arrival -> if (arrival == 2) started.await() }
+        hey.bothOutFirst()
+        val client = HeyClient {
+            accessToken(credentials)
+            engine = hey.engine
+            timeout = Duration.INFINITE
+        }
+        val contact = CreateContactRequestContent(contact = ContactPayload(name = "Jane", emailAddress = SensitiveString("jane@example.com")))
+        val a = async { runCatching { client.contacts.create(contact, RequestOptions(idempotencyKey = "key-a")) } }
+        val b = async { runCatching { client.contacts.create(contact, RequestOptions(idempotencyKey = "key-b")) } }
+        started.await()
+        release.complete(Unit)
+        val errors = listOf(a.await(), b.await()).map { assertIs<HeyException.Network>(it.exceptionOrNull()) }
+        assertEquals(listOf("key-a", "key-b"), errors.map { it.idempotencyKey })
+        assertTrue(errors.none { it.retryable })
+        assertTrue(errors.none { it === shared })
+        assertNull(shared.idempotencyKey, "the refresh's own failure is left as it was")
+        assertTrue(shared.retryable)
+        assertEquals(2, hey.arrivals)
+    }
+
     /** A request whose 401 arrives while the failing refresh is still running joins it, and gets its answer too. */
     @Test
     fun aRequestJoinsTheFailingRefreshInFlight() = runTest {

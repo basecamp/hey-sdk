@@ -430,25 +430,21 @@ pub(crate) fn sent_message(response: &Response) -> SentMessage {
 /// The entry id out of the `Location` a draft save answers with: the save serves no body,
 /// so the header is the only place the id is named.
 pub(crate) fn entry_id_from_location(response: &Response) -> Result<i64, Error> {
-    let status = response.status.as_u16();
     let location = response.header("location").ok_or_else(|| {
-        Error::api(
-            status,
+        response.api_error(
             "draft saved but the response named no Location; cannot report the draft's id",
         )
     })?;
     let url = response.url.join(location).map_err(|error| {
-        Error::api(
-            status,
-            format!("draft saved but its Location {location:?} is unreadable: {error}"),
-        )
+        response.api_error(format!(
+            "draft saved but its Location {location:?} is unreadable: {error}"
+        ))
     })?;
     match url.path().rsplit('/').next().unwrap_or_default().parse() {
         Ok(entry_id) if entry_id > 0 => Ok(entry_id),
-        _ => Err(Error::api(
-            status,
-            format!("draft saved but its Location {location:?} names no entry id"),
-        )),
+        _ => Err(response.api_error(format!(
+            "draft saved but its Location {location:?} names no entry id"
+        ))),
     }
 }
 

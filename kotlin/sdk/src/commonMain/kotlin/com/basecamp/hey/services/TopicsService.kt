@@ -77,7 +77,7 @@ class TopicsService(client: HeyClient) : GeneratedTopicsService(client) {
         operation.captureRedirects()
         // The refusal is reworded inside the operation, so the hooks hear the error the caller gets.
         operation.quiet()
-        return client.asOperation(operation.info) {
+        return client.asOperation(operation) {
             try {
                 calledBack(client.execute(operation))
             } catch (error: HeyException) {

@@ -29,19 +29,44 @@ type RequestOptions struct {
 	// on it. For a write that must not go out twice even where its operation's policy would
 	// resend it.
 	NoRetry bool
+
+	// Freshness is how the call uses the client's read-your-writes tokens
+	// (docs/write-consistency.md "Freshness mode"): FreshnessAutomatic, the zero value,
+	// attaches them to every GET and HEAD; FreshnessRequire also fails a read HEY does not
+	// confirm fresh, with a *NotConfirmedError; FreshnessOmit attaches none. Ignored on a
+	// write but for FreshnessOmit, which a write never needs.
+	Freshness FreshnessMode
+
+	// IdempotencyKey is the key a create sends as its Idempotency-Key, exactly as given on
+	// every attempt, in place of the one the SDK would mint: for an app that persists a
+	// queued write's key with it. It applies to the POST of a modelled operation that is
+	// neither idempotent nor unsigned, and is ignored on any other request. A key empty
+	// (no key), over 257 characters or holding a character outside 0x20-0x7E is refused
+	// with a usage error before anything is sent.
+	IdempotencyKey string
 }
 
 type requestOptionsKey struct{}
 
 // WithRequestOptions returns a copy of ctx carrying opts for the calls made with it, added
 // to any options ctx already carries: an option set on an outer context stays set, so a
-// helper that adds NoRetry does not undo its caller's NoCache.
+// helper that adds NoRetry does not undo its caller's NoCache. A Freshness or an
+// IdempotencyKey opts sets replaces the outer one; left unset, the outer one stays.
 func WithRequestOptions(ctx context.Context, opts RequestOptions) context.Context {
 	outer := requestOptionsOf(ctx)
-	return context.WithValue(ctx, requestOptionsKey{}, RequestOptions{
-		NoCache: outer.NoCache || opts.NoCache,
-		NoRetry: outer.NoRetry || opts.NoRetry,
-	})
+	merged := RequestOptions{
+		NoCache:        outer.NoCache || opts.NoCache,
+		NoRetry:        outer.NoRetry || opts.NoRetry,
+		Freshness:      outer.Freshness,
+		IdempotencyKey: outer.IdempotencyKey,
+	}
+	if opts.Freshness != "" {
+		merged.Freshness = opts.Freshness
+	}
+	if opts.IdempotencyKey != "" {
+		merged.IdempotencyKey = opts.IdempotencyKey
+	}
+	return context.WithValue(ctx, requestOptionsKey{}, merged)
 }
 
 // RequestOptionsFromContext returns the options WithRequestOptions attached to ctx, and

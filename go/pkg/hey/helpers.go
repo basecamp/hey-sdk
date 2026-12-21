@@ -26,11 +26,69 @@ import (
 // for the caller to read again. A response from anywhere but HEY — a redirect's hop, the
 // attachment upload's storage request — is converted by its status alone.
 //
+// Two answers depend on the call the response belongs to, read off its request's context
+// (docs/write-consistency.md). A keyed create's error carries the Idempotency-Key it sent
+// (Error.IdempotencyKey), and its 409 or 410 refusal saying the outcome is unknown is
+// CodeOutcomeUnknown. A GET or HEAD made with FreshnessRequire whose response is a success
+// is a *NotConfirmedError unless HEY answered Freshness: fresh.
+//
 // Converting the response is all this does. Of what the model says about an operation, the
 // generated client honours that a 401 on an unsigned one is its answer, and that a
 // no-redirect one follows no redirect when its Doer is an *http.Client; leaving an unsigned
 // operation's credentials off is a request editor's to do, and only the Client's own does.
 func CheckResponse(resp *http.Response) error {
+	err := checkResponse(resp)
+	if resp == nil {
+		return err
+	}
+	if key := sentIdempotencyKey(resp.Request); key != "" {
+		return keyedResponseError(resp, err, key)
+	}
+	if err == nil {
+		return notConfirmed(resp)
+	}
+	return err
+}
+
+// answerError is the one way a convenience makes an error of a response it reads itself, in
+// place of CheckResponse: a redirect it takes as a refusal, a 409 it words, a status that
+// acknowledges nothing. e is the error it built, fresh for this call. It gains the request id
+// HEY answered with and, when resp answers a keyed create, the Idempotency-Key that request
+// carried, read off resp.Request as CheckResponse reads it, so the key does not depend on
+// where in the call the error is built (docs/write-consistency.md, "The key on other
+// errors"). A keyed create's refusal that leaves the outcome unknown is that error instead
+// (outcomeUnknown). Only the core reads a response's request id or a request's key, which
+// TestOnlyAnswerErrorKeysAResponse holds every other file of the package to.
+func answerError(resp *http.Response, e *Error) *Error {
+	if resp == nil {
+		return e
+	}
+	key := sentIdempotencyKey(resp.Request)
+	if key != "" {
+		if unknown := outcomeUnknown(resp, key); unknown != nil {
+			return unknown
+		}
+	}
+	if e.RequestID == "" {
+		e.RequestID = resp.Header.Get("X-Request-Id")
+	}
+	if e.IdempotencyKey == "" {
+		e.IdempotencyKey = key
+	}
+	return e
+}
+
+// formAnswerError is answerError for a browser form's answer (submitForm, submitMultipart),
+// which carries no key: e gains the request id HEY answered with.
+func formAnswerError(resp *FormResponse, e *Error) *Error {
+	if resp != nil && e.RequestID == "" {
+		e.RequestID = resp.RequestID
+	}
+	return e
+}
+
+// checkResponse is CheckResponse's conversion of a response by its status and body alone.
+func checkResponse(resp *http.Response) error {
 	if resp != nil && !answeredByHEY(resp) {
 		// A storage service's refusal is a document of its own, and one that echoes the
 		// signature it refused would carry it into the message: its status says it all.
@@ -158,17 +216,18 @@ type readCloser struct {
 	io.Closer
 }
 
-// checkResponseEmptyOn converts HTTP response errors to SDK errors, but returns
-// nil for the specified status codes (treating them as "empty" rather than error).
-// Used for operations like GetOngoingTimeTrack where 404 means "no active track"
-// rather than "resource not found" (ADR-004).
+// checkResponseEmptyOn converts HTTP response errors to SDK errors, but treats the
+// specified status codes as "empty" rather than error. Used for operations like
+// GetOngoingTimeTrack where 404 means "no active track" rather than "resource not found"
+// (ADR-004). An empty answer maps to success, so a read made with FreshnessRequire still
+// fails as not confirmed unless HEY answered it Freshness: fresh (notConfirmed).
 func checkResponseEmptyOn(resp *http.Response, emptyOnCodes []int) error {
 	if resp == nil {
 		return nil
 	}
 	for _, code := range emptyOnCodes {
 		if resp.StatusCode == code {
-			return nil
+			return notConfirmed(resp)
 		}
 	}
 	return CheckResponse(resp)

@@ -156,7 +156,7 @@ func (s *IdentityService) GetStorefrontLocation(ctx context.Context, userID int6
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the storefront's address", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the storefront's address", resp.StatusCode())))
 		}
 		result = resp.JSON200.Url
 		return nil

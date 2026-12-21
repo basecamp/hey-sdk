@@ -79,7 +79,7 @@ func (s *ContactsService) ListAttachments(ctx context.Context, contactID int64, 
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the files", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the files", resp.StatusCode())))
 		}
 		result = &ListedAttachmentsPage{
 			Attachments: *resp.JSON200,
@@ -111,7 +111,7 @@ func (s *ContactsService) ListDomainAttachments(ctx context.Context, domainID in
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the files", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the files", resp.StatusCode())))
 		}
 		result = &ListedAttachmentsPage{
 			Attachments: *resp.JSON200,
@@ -150,7 +150,7 @@ func (s *ContactsService) ListEmailsFrom(ctx context.Context, contactID int64, p
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the emails", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the emails", resp.StatusCode())))
 		}
 		result = &CorrespondedEntriesPage{
 			Entries:  *resp.JSON200,
@@ -182,7 +182,7 @@ func (s *ContactsService) ListEmailsTo(ctx context.Context, contactID int64, pag
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the emails", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the emails", resp.StatusCode())))
 		}
 		result = &CorrespondedEntriesPage{
 			Entries:  *resp.JSON200,

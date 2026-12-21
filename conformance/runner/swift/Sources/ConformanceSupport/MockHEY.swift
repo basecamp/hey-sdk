@@ -30,6 +30,9 @@ public final class MockHEY: @unchecked Sendable {
 
     public var baseURL: String { server.baseURL }
 
+    /// How many requests the server has received so far.
+    public var receivedCount: Int { server.requests.count }
+
     public init(_ responses: [MockResponse]) throws {
         server = try LoopbackServer { [weak self] index, _ in
             guard index < responses.count else {
@@ -42,7 +45,8 @@ public final class MockHEY: @unchecked Sendable {
                 self.answered[index] = (mock.status, link)
                 self.lock.unlock()
             }
-            return ServedResponse(status: mock.status, headers: mock.headers, body: mock.bodyData, delay: .milliseconds(mock.delay))
+            return ServedResponse(
+                status: mock.status, headers: mock.headers, body: mock.bodyData, delay: .milliseconds(mock.delay), drop: mock.networkError)
         }
     }
 

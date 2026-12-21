@@ -120,6 +120,9 @@ struct Operation {
     let unsigned: Bool
     /// A 3xx is the answer, never followed (`x-hey-no-redirect`).
     let noRedirect: Bool
+    /// The call can reach people outside the mailbox (`open_world` in `behavior-model.json`), so
+    /// a create is never resent, even under an idempotency key.
+    let openWorld: Bool
     let pagination: Pagination
     let pageParameter: String?
     let retry: Retry
@@ -415,6 +418,7 @@ private func buildServices(_ openapi: JSON, _ behavior: JSON, _ naming: Naming) 
                 lenientSuccess: operation["x-hey-lenient-success"] != nil,
                 unsigned: operation["x-hey-unsigned"] != nil,
                 noRedirect: operation["x-hey-no-redirect"] != nil,
+                openWorld: semantics["open_world"]?.bool ?? false,
                 pagination: try pagination(semantics),
                 pageParameter: semantics["pagination"]?["pageParameter"]?.string,
                 retry: retry(semantics)

@@ -13,19 +13,29 @@ import { createServer, type IncomingMessage } from "node:http";
 import {
   HeyClient,
   HeyError,
+  NotConfirmedError,
+  OutcomeUnknownError,
   keptDraftId,
   type OperationName,
+  type RequestOptions,
 } from "../../../typescript/src/index.js";
 import { operationMetadata } from "../../../typescript/src/generated/operations.js";
 import { parseJSON } from "../../../typescript/src/security.js";
 
 type RecordValue = Record<string, any>;
-interface Fixture extends RecordValue {
-  name: string;
+/** One call a case makes: its own operation, or one of its `priorCalls`. */
+interface Call extends RecordValue {
   operation: string;
+  pathParams?: RecordValue;
+  queryParams?: RecordValue;
+  requestBody?: RecordValue;
+  requestOptions?: Pick<RequestOptions, "noCache" | "noRetry" | "freshness" | "idempotencyKey">;
+}
+interface Fixture extends Call {
+  name: string;
   mockResponses: RecordValue[];
   assertions: (RecordValue & { type: string })[];
-  requestOptions?: { noCache?: boolean; noRetry?: boolean };
+  priorCalls?: Call[];
 }
 const testsDir = new URL("../../tests/", import.meta.url);
 const spec = JSON.parse(
@@ -89,7 +99,7 @@ function bodyFor(s: any, values: RecordValue): RecordValue {
   }
   return body;
 }
-function adapt(tc: Fixture): { operation: OperationName; input: RecordValue } {
+function adapt(tc: Call): { operation: OperationName; input: RecordValue } {
   const operation = aliases[tc.operation] ?? (tc.operation as OperationName);
   if (!Object.hasOwn(operationMetadata, operation))
     throw new Error(`Unknown operation: ${tc.operation}`);
@@ -153,11 +163,36 @@ function queryFields(query: URLSearchParams, expected: RecordValue) {
 // The fixture operations that send: the only ones whose error can name a draft HEY kept.
 const sends = new Set(["SendMessage", "CreateMessage", "CreateReply", "SendDraft"]);
 
+/** A request's index from the case's `index`: 0-based, negative from the end, absent `fallback`. */
+function requestAt<T>(requests: T[], index: number | undefined, fallback = 0): T | undefined {
+  const i = index ?? fallback;
+  const resolved = i < 0 ? requests.length + i : i;
+  return resolved < 0 || resolved >= requests.length ? undefined : requests[resolved];
+}
+/** The values a request carried for one header, each line separate (Node joins repeats with ", "). */
+function headerValues(request: { headersDistinct: IncomingMessage["headersDistinct"] } | undefined, name: string): string[] {
+  return request?.headersDistinct[name.toLowerCase()] ?? [];
+}
+/** The one value a request carried for a header: exactly one line of it. */
+function onlyHeader(request: { headersDistinct: IncomingMessage["headersDistinct"] } | undefined, name: string, index: unknown): string {
+  assert.ok(request, `no request at index ${index}`);
+  const values = headerValues(request, name);
+  assert.equal(values.length, 1, `request ${index} carried ${name} ${values.length} times`);
+  return values[0]!;
+}
+/** How a case names an error: the code, or the SDK's own type where that code is api_error. */
+function errorCodeOf(error: unknown): string | undefined {
+  if (error instanceof NotConfirmedError) return "not_confirmed";
+  if (error instanceof OutcomeUnknownError) return "outcome_unknown";
+  return error instanceof HeyError ? error.code : undefined;
+}
 async function run(tc: Fixture) {
   const { operation, input } = adapt(tc);
+  const prior = (tc.priorCalls ?? []).map((call) => ({ call, ...adapt(call) }));
   const requests: {
     url: URL;
     headers: IncomingMessage["headers"];
+    headersDistinct: IncomingMessage["headersDistinct"];
     method: string;
     body: string;
     time: number;
@@ -171,6 +206,7 @@ async function run(tc: Fixture) {
       requests.push({
         url: new URL(req.url!, "http://localhost"),
         headers: req.headers,
+        headersDistinct: req.headersDistinct,
         method: req.method!,
         body: Buffer.concat(chunks).toString(),
         time: Date.now(),
@@ -178,6 +214,11 @@ async function run(tc: Fixture) {
       const mock = tc.mockResponses[index];
       if (!mock) throw new Error(`Unexpected request ${index + 1}`);
       if (mock.delay) await new Promise((r) => setTimeout(r, mock.delay));
+      // The request was read; the connection closes without an answer.
+      if (mock.networkError) {
+        req.socket.destroy();
+        return;
+      }
       const headers = { "Content-Type": "application/json", ...mock.headers };
       res.writeHead(mock.status, headers);
       // An HTML fixture is already wire text, as every runner serves it; a JSON fixture is a
@@ -200,26 +241,53 @@ async function run(tc: Fixture) {
   let error: any, result: any;
   // Every refresh the client asks for is counted; a token that cannot be refreshed offers none.
   let refreshes = 0;
+  let priorFailure: Error | undefined;
   try {
     let token = "conformance-test-token";
+    // Once the server has received this many requests, every later signing fails with the
+    // SDK's own retryable network error: counted from what the server received, not from how
+    // often the token was read.
+    const signingFailsAfter: number | undefined = tc.configOverrides?.signingFailsAfter;
+    const getToken = () => {
+      if (signingFailsAfter !== undefined && requests.length >= signingFailsAfter)
+        throw new HeyError("network", "Signing failed", 0, true);
+      return token;
+    };
     let client = new HeyClient({
       baseUrl: tc.configOverrides?.baseUrl ?? baseUrl,
       token: tc.configOverrides?.refreshableCredentials
         ? {
-            getToken: () => token,
+            getToken,
             refresh: () => {
               refreshes++;
               token = "conformance-refreshed-token";
             },
           }
-        : token,
+        : signingFailsAfter !== undefined
+          ? { getToken }
+          : token,
       cache: !!tc.configOverrides?.cacheEnabled,
       maxRetries: tc.configOverrides?.maxRetries,
       baseDelayMs: tc.configOverrides?.baseDelayMs,
+      timeoutMs: tc.configOverrides?.timeoutMs,
     });
     if (tc.configOverrides?.accountId)
       client = await client.forAccount(tc.configOverrides.accountId);
-    const method = operation[0]!.toLowerCase() + operation.slice(1);
+    const methodOf = (name: OperationName) => name[0]!.toLowerCase() + name.slice(1);
+    const method = methodOf(operation);
+    const layer = tc.configOverrides?.clientLayer === "hey" ? { format: "json" } : {};
+    // Each prior call takes its answers from the front of mockResponses, on the same client;
+    // one that fails fails the case.
+    for (const { call, operation: priorOperation, input: priorInput } of prior)
+      try {
+        await (client as any)[methodOf(priorOperation)](priorInput, {
+          ...layer,
+          ...call.requestOptions,
+        });
+      } catch (cause) {
+        priorFailure = new Error(`Prior call ${call.operation} failed`, { cause });
+        throw priorFailure;
+      }
     for (
       let repeat = 0;
       repeat < repetitionCount(tc.repeatOperation ?? 0);
@@ -228,10 +296,7 @@ async function run(tc: Fixture) {
       result = undefined;
       error = undefined;
       try {
-        const options = {
-          ...(tc.configOverrides?.clientLayer === "hey" ? { format: "json" } : {}),
-          ...tc.requestOptions,
-        };
+        const options = { ...layer, ...tc.requestOptions };
         result = (operationMetadata[operation] as { download?: string })
           .download
           ? await (client as any)[method](
@@ -252,6 +317,7 @@ async function run(tc: Fixture) {
     );
   }
   if (serverFailure) throw serverFailure;
+  if (priorFailure) throw priorFailure;
   const first = requests[0];
   const last = requests.at(-1);
   for (const a of tc.assertions) {
@@ -276,7 +342,7 @@ async function run(tc: Fixture) {
         break;
       case "errorCode":
         assert.ok(error instanceof HeyError, String(error));
-        assert.equal(error.code, a.expected);
+        assert.equal(errorCodeOf(error), a.expected);
         break;
       case "errorMessageContains":
         assert.ok(error instanceof Error, String(error));
@@ -288,7 +354,7 @@ async function run(tc: Fixture) {
       case "errorField":
         assert.ok(error);
         assert.ok(
-          ["httpStatus", "retryable", "requestId", "fieldErrors", "keptDraftId"].includes(a.path),
+          ["httpStatus", "retryable", "requestId", "fieldErrors", "keptDraftId", "idempotencyKey", "freshness"].includes(a.path),
           `Unknown error field ${a.path}`,
         );
         // The TypeScript surface is generated only, so a send's error carries the redirect's
@@ -299,13 +365,15 @@ async function run(tc: Fixture) {
             (sends.has(tc.operation) ? keptDraftId((error as HeyError).location) : undefined) ?? 0,
             a.expected,
           );
+        // null is the field absent: an error that carries no key.
+        else if (a.expected === null) assert.equal(at(error, a.path) ?? null, null, `error carries ${a.path}`);
         else assert.deepEqual(at(error, a.path), a.expected);
         break;
       case "statusCode":
         assert.equal(result?.status ?? error?.httpStatus, a.expected);
         break;
       case "requestPath":
-        assert.equal(first?.url.pathname, a.expected);
+        assert.equal(requestAt(requests, a.index)?.url.pathname, a.expected);
         break;
       case "lastRequestPath":
         assert.equal(last?.url.pathname, a.expected);
@@ -333,16 +401,44 @@ async function run(tc: Fixture) {
         break;
       }
       case "headerPresent":
-        assert.ok(first?.headers[a.path.toLowerCase()]);
+        assert.ok(
+          requestAt(requests, a.index)?.headers[a.path.toLowerCase()],
+          `request ${a.index ?? 0} lacks ${a.path}`,
+        );
         break;
       case "headerAbsent":
         // Node lower-cases the header names it records, so the lookup is case-insensitive.
-        for (const [index, request] of requests.entries())
+        // With an index, that one request; without one, every request.
+        if (a.index !== undefined) {
+          const request = requestAt(requests, a.index);
+          assert.ok(request, `no request at index ${a.index}`);
           assert.equal(
             request.headers[a.path.toLowerCase()],
             undefined,
-            `request ${index + 1} carried ${a.path}`,
+            `request ${a.index} carried ${a.path}`,
           );
+        } else
+          for (const [index, request] of requests.entries())
+            assert.equal(
+              request.headers[a.path.toLowerCase()],
+              undefined,
+              `request ${index + 1} carried ${a.path}`,
+            );
+        break;
+      case "requestHeaderValue":
+        assert.equal(
+          onlyHeader(requestAt(requests, a.index), a.path, a.index),
+          a.expected,
+          `request ${a.index} ${a.path}`,
+        );
+        break;
+      case "requestHeaderSame":
+        assert.equal(
+          onlyHeader(requestAt(requests, a.index), a.path, a.index) ===
+            onlyHeader(requestAt(requests, a.otherIndex), a.path, a.otherIndex),
+          a.expected,
+          `requests ${a.index} and ${a.otherIndex} ${a.path}`,
+        );
         break;
       case "lastRequestHeader":
         assert.equal(last?.headers[a.path.toLowerCase()] ?? "", a.expected);

@@ -303,7 +303,8 @@ pub(crate) fn entry_write_redirected(
         ),
         _ => otherwise.to_string(),
     };
-    let mut error = Error::api(response.status.as_u16(), message);
+    // The write's own key goes with it, as on any other failure of a keyed create.
+    let mut error = response.api_error(message);
     if done == "sent" && matches!(response.status.as_u16(), 302 | 303) {
         // The draft's editor or its thread with the draft expanded (haystack's
         // `EntryResponses`), which are the Locations an undo send answers with; the thread
@@ -314,10 +315,7 @@ pub(crate) fn entry_write_redirected(
                 .and_then(std::num::NonZeroI64::new),
         );
     }
-    match response.header("x-request-id") {
-        Some(request_id) => error.with_request_id(request_id),
-        None => error,
-    }
+    error
 }
 
 /// Whether `response` is the redirect HEY answers a message it has just published to HEY World

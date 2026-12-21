@@ -2,6 +2,8 @@ package com.basecamp.hey.conformance
 
 import com.basecamp.hey.FieldError
 import com.basecamp.hey.HeyException
+import com.basecamp.hey.NotConfirmedException
+import com.basecamp.hey.OutcomeUnknownException
 import com.basecamp.hey.nextLink
 import com.basecamp.hey.generated.Routes
 import kotlinx.serialization.json.JsonArray
@@ -41,7 +43,7 @@ private fun check(run: Run, assertion: Assertion) {
         "errorMessageContains" -> checkErrorMessageContains(run, assertion)
         "errorField" -> checkErrorField(run, assertion)
         "statusCode" -> checkStatusCode(run, assertion)
-        "requestPath" -> checkRequestPath(run, assertion, Which.FIRST)
+        "requestPath" -> if (assertion.index != null) checkRequestPathAt(run, assertion) else checkRequestPath(run, assertion, Which.FIRST)
         "lastRequestPath" -> checkRequestPath(run, assertion, Which.LAST)
         "requestMethod" -> checkRequestMethod(run, assertion)
         "requestQuery" -> checkRequestQuery(run, assertion, Which.FIRST)
@@ -52,6 +54,8 @@ private fun check(run: Run, assertion: Assertion) {
         "headerPresent" -> checkHeaderPresent(run, assertion)
         "headerAbsent" -> checkHeaderAbsent(run, assertion)
         "lastRequestHeader" -> checkLastRequestHeader(run, assertion)
+        "requestHeaderValue" -> checkRequestHeaderValue(run, assertion)
+        "requestHeaderSame" -> checkRequestHeaderSame(run, assertion)
         "responseMeta" -> checkResponseMeta(run, assertion)
         "urlOrigin" -> checkUrlOrigin(run, assertion)
         "responseBody" -> checkResponseBody(run, assertion)
@@ -91,7 +95,7 @@ private fun checkNoError(run: Run) {
 private fun checkErrorCode(run: Run, assertion: Assertion) {
     val expected = expectedString(assertion, "errorCode")
     val error = run.outcome.exceptionOrNull() ?: fail("Expected error code \"$expected\", but got no error")
-    val code = (error as? HeyException)?.code ?: fail("Expected error code \"$expected\", got a non-SDK failure: $error")
+    val code = codeOf(error) ?: fail("Expected error code \"$expected\", got a non-SDK failure: $error")
     if (code != expected) fail("Expected error code \"$expected\", got \"$code\"")
 }
 
@@ -103,19 +107,65 @@ private fun checkErrorMessageContains(run: Run, assertion: Assertion) {
     if (!message.contains(expected)) fail("Expected the error message to contain \"$expected\", got \"$message\"")
 }
 
+/**
+ * The code an SDK failure reports. The two write-consistency errors sit outside the sealed
+ * [HeyException], so they are read by type (docs/write-consistency.md, "Conformance").
+ */
+private fun codeOf(error: Throwable): String? = when (error) {
+    is HeyException -> error.code
+    is NotConfirmedException -> error.code
+    is OutcomeUnknownException -> error.code
+    else -> null
+}
+
+private fun httpStatusOf(error: Throwable): Int? = when (error) {
+    is HeyException -> error.httpStatus
+    is NotConfirmedException -> error.httpStatus
+    is OutcomeUnknownException -> error.httpStatus
+    else -> null
+}
+
 private fun checkErrorField(run: Run, assertion: Assertion) {
-    val error = run.outcome.exceptionOrNull() as? HeyException
+    val failure = run.outcome.exceptionOrNull()
         ?: fail("Expected error field \"${assertion.path}\", but got no error")
     when (assertion.path) {
         "httpStatus" -> {
             val expected = expectedInt(assertion, "errorField.httpStatus")
-            val actual = error.httpStatus ?: 0
+            val actual = httpStatusOf(failure) ?: 0
             if (actual.toLong() != expected) fail("Expected error httpStatus $expected, got $actual")
+            return
         }
         "retryable" -> {
             val expected = expectedBool(assertion, "errorField.retryable")
-            if (error.retryable != expected) fail("Expected error retryable=$expected, got ${error.retryable}")
+            val actual = when (failure) {
+                is HeyException -> failure.retryable
+                is NotConfirmedException -> failure.retryable
+                is OutcomeUnknownException -> failure.retryable
+                else -> fail("Expected error retryable=$expected, got a non-SDK failure: $failure")
+            }
+            if (actual != expected) fail("Expected error retryable=$expected, got $actual")
+            return
         }
+        "idempotencyKey" -> {
+            // `expected: null` says the error carries no key.
+            val expected = if (assertion.expected is JsonNull) null else expectedString(assertion, "errorField.idempotencyKey")
+            val actual = when (failure) {
+                is HeyException -> failure.idempotencyKey
+                is OutcomeUnknownException -> failure.idempotencyKey
+                else -> null
+            }
+            if (actual != expected) fail("Expected error idempotencyKey ${expected?.let { "\"$it\"" } ?: "none"}, got ${actual?.let { "\"$it\"" } ?: "none"}")
+            return
+        }
+        "freshness" -> {
+            val expected = expectedString(assertion, "errorField.freshness")
+            val actual = (failure as? NotConfirmedException)?.freshness
+            if (actual != expected) fail("Expected error freshness \"$expected\", got ${actual ?: "none (${failure::class.simpleName})"}")
+            return
+        }
+    }
+    val error = failure as? HeyException ?: fail("Expected error field \"${assertion.path}\" on an SDK error, got: $failure")
+    when (assertion.path) {
         "requestId" -> {
             val expected = expectedString(assertion, "errorField.requestId")
             val actual = error.requestId ?: ""
@@ -152,7 +202,7 @@ private fun checkStatusCode(run: Run, assertion: Assertion) {
     val expected = expectedInt(assertion, "statusCode")
     val error = run.outcome.exceptionOrNull()
     val actual = if (error != null) {
-        (error as? HeyException)?.httpStatus?.takeIf { it > 0 }
+        httpStatusOf(error)?.takeIf { it > 0 }
             ?: fail("Expected status code $expected, but the SDK error carries no HTTP status: $error")
     } else {
         lastStatus(run)
@@ -246,15 +296,62 @@ private fun checkRequestForm(run: Run, assertion: Assertion, which: Which) {
 private fun checkHeaderPresent(run: Run, assertion: Assertion) {
     val name = assertion.path
     if (run.recorded.headers.isEmpty()) fail("Expected request with header \"$name\", but no requests were recorded")
-    if (run.recorded.header(0, name).isNullOrEmpty()) fail("Expected header \"$name\" to be present, but it was not")
+    val index = assertion.index?.let { requestIndex(run, it) } ?: 0
+    if (run.recorded.header(index, name).isNullOrEmpty()) fail("Expected header \"$name\" to be present on request ${index + 1}, but it was not")
 }
 
-/** Absent from every request recorded, not only the first: a credential on a resend or a hop has gone out all the same. */
+/**
+ * Absent from every request recorded, not only the first: a credential on a resend or a hop
+ * has gone out all the same. With an index, absent from that request alone.
+ */
 private fun checkHeaderAbsent(run: Run, assertion: Assertion) {
     val name = assertion.path
-    for (index in run.recorded.headers.indices) {
+    val indices = assertion.index?.let { listOf(requestIndex(run, it)) } ?: run.recorded.headers.indices.toList()
+    for (index in indices) {
         if (run.recorded.header(index, name) != null) fail("Expected header \"$name\" to be absent, but request ${index + 1} carried it")
     }
+}
+
+/** A request index as a fixture writes it, 0-based and negative from the end, held to the requests recorded. */
+private fun requestIndex(run: Run, index: Int): Int {
+    val count = run.recorded.count
+    val resolved = if (index < 0) count + index else index
+    if (resolved !in 0 until count) fail("Expected a request at index $index, but $count were recorded")
+    return resolved
+}
+
+/** The one value request [index] carried for [name]; a header missing or sent more than once fails. */
+private fun singleHeader(run: Run, index: Int, name: String, label: String): String {
+    val values = run.recorded.headerValues(index, name)
+    if (values.size != 1) fail("$label: expected request $index to carry \"$name\" exactly once, got ${values.size}: $values")
+    return values.single()
+}
+
+private fun checkRequestHeaderValue(run: Run, assertion: Assertion) {
+    val name = assertion.path
+    val expected = expectedString(assertion, "requestHeaderValue")
+    val index = requestIndex(run, assertion.index ?: 0)
+    val actual = singleHeader(run, index, name, "requestHeaderValue")
+    if (actual != expected) fail("Expected request $index header \"$name\" = \"$expected\", got \"$actual\"")
+}
+
+private fun checkRequestHeaderSame(run: Run, assertion: Assertion) {
+    val name = assertion.path
+    val expected = expectedBool(assertion, "requestHeaderSame")
+    val first = requestIndex(run, assertion.index ?: fail("requestHeaderSame: index is required"))
+    val second = requestIndex(run, assertion.otherIndex ?: fail("requestHeaderSame: otherIndex is required"))
+    val a = singleHeader(run, first, name, "requestHeaderSame")
+    val b = singleHeader(run, second, name, "requestHeaderSame")
+    if ((a == b) != expected) fail("Expected \"$name\" on requests $first and $second to be ${if (expected) "equal" else "different"}, got \"$a\" and \"$b\"")
+}
+
+/** The path of the request at the assertion's index, normalised as [checkRequestPath] does. */
+private fun checkRequestPathAt(run: Run, assertion: Assertion) {
+    val raw = expectedString(assertion, "requestPath")
+    val expected = if (run.case.asksAsWritten || !run.case.isGeneratedRoute) raw else withJsonExtension(raw)
+    val index = requestIndex(run, assertion.index!!)
+    val actual = run.recorded.paths[index]
+    if (actual != expected) fail("Expected request $index path \"$expected\", got \"$actual\"")
 }
 
 private fun checkLastRequestHeader(run: Run, assertion: Assertion) {

@@ -1,0 +1,306 @@
+/**
+ * Read-your-writes tokens and idempotency keys (docs/write-consistency.md).
+ *
+ * Each client holds one {@link Consistency}, shared by every client derived from it: the jar of
+ * `Fresh-After` tokens its writes earned, and what its API origin has said about honouring
+ * `Idempotency-Key`. Both live in memory for the client's lifetime. Against a server that sends
+ * neither header nothing here changes a request but the `Idempotency-Key` on a create.
+ */
+import { HeyError } from "./errors.js";
+
+/** How long a captured token stays live, in milliseconds. */
+export const FRESH_AFTER_TTL_MS = 15_000;
+/** The jar's capacity, and the most tokens a read carries. */
+export const FRESH_AFTER_MAX_TOKENS = 4;
+/** The longest request `Fresh-After` the SDK sends, in bytes; the oldest tokens are left off until it fits. */
+export const FRESH_AFTER_MAX_HEADER_BYTES = 2048;
+/** One token: 1 to 512 characters of `[A-Za-z0-9._-]`, the whole value. */
+const TOKEN = /^[A-Za-z0-9._-]{1,512}$/;
+const SEPARATOR = ", ";
+
+/**
+ * Per-call freshness mode:
+ *
+ * - `"automatic"`, the default: the jar's live tokens ride on every GET and HEAD to the API, and
+ *   the response's `Freshness` changes nothing about the call.
+ * - `"require"`: as automatic, and a GET or HEAD whose answer maps to success fails with
+ *   {@link NotConfirmedError} unless HEY said `Freshness: fresh`. Never resent; every page of a
+ *   walk must be fresh. Ignored on any other method.
+ * - `"omit"`: no tokens are sent; capture still runs. For a background poller.
+ */
+export type FreshnessMode = "automatic" | "require" | "omit";
+
+/** What a response's `Freshness` says, compared case-sensitively; anything else is unknown. */
+export type Freshness = "fresh" | "stale" | "unknown";
+
+export function freshnessOf(headers: Headers): Freshness {
+  const value = headers.get("Freshness");
+  return value === "fresh" || value === "stale" ? value : "unknown";
+}
+
+/**
+ * A read made with `freshness: "require"` that HEY did not confirm fresh: its response said
+ * `stale`, or said nothing usable (`unknown`: a server without read-your-writes
+ * tokens, no live token to judge, an error while it checked). Keep the pending state and read
+ * again later. A `HeyError` with code `api_error`, never retryable.
+ */
+export class NotConfirmedError extends HeyError {
+  constructor(
+    /** What the response said: `stale`, or `unknown` when it said nothing usable. */
+    readonly freshness: Exclude<Freshness, "fresh">,
+    httpStatus: number,
+    requestId = "",
+  ) {
+    super(
+      "api_error",
+      freshness === "unknown"
+        ? `The read was not confirmed fresh: the response carried no Freshness it could read (HTTP ${httpStatus})`
+        : `The read was not confirmed fresh: HEY answered Freshness: ${freshness} (HTTP ${httpStatus})`,
+      httpStatus,
+      false,
+      requestId,
+      "Keep the write pending and read again later",
+    );
+  }
+}
+
+/**
+ * A create HEY may or may not have made: it refused the `Idempotency-Key` as one whose first
+ * attempt's outcome it cannot report (409 `idempotency_outcome_unknown` or
+ * `idempotency_unreplayable`, 410 `idempotency_key_expired`). Check whether it happened before
+ * making it again. A `HeyError` with code `api_error`, never retryable, naming the key.
+ */
+export class OutcomeUnknownError extends HeyError {
+  declare readonly idempotencyKey: string;
+  constructor(idempotencyKey: string, httpStatus: number, requestId = "", options?: ErrorOptions) {
+    super(
+      "api_error",
+      `The create may or may not have happened: HEY could not report the outcome of Idempotency-Key ${idempotencyKey} (HTTP ${httpStatus})`,
+      httpStatus,
+      false,
+      requestId,
+      "Check whether the create happened, or resend it under the same Idempotency-Key",
+      options,
+      [],
+      undefined,
+      undefined,
+      idempotencyKey,
+    );
+  }
+}
+
+/**
+ * A client's read-your-writes tokens (`client.freshAfter`), for traffic the SDK does not send: a
+ * WebView, an app's own networking, a CLI carrying a token across processes.
+ */
+export interface FreshAfterJar {
+  /** The live tokens, oldest first. */
+  tokens(): string[];
+  /**
+   * Adds a token received elsewhere, as if it arrived now. A value outside the token grammar
+   * (1 to 512 characters of `[A-Za-z0-9._-]`) is refused with `usage`.
+   */
+  absorb(token: string): void;
+  /** Drops every token. */
+  clear(): void;
+}
+
+interface Entry {
+  token: string;
+  /** The monotonic clock's reading when the token arrived. */
+  receivedAt: number;
+}
+
+/** The jar. JavaScript runs one step of a call at a time, so it needs no lock. */
+export class TokenJar implements FreshAfterJar {
+  #entries: Entry[] = [];
+  readonly #now: () => number;
+
+  /** `now` is a monotonic clock in milliseconds (`performance.now` unless a test injects one). */
+  constructor(now: () => number = () => performance.now()) {
+    this.#now = now;
+  }
+
+  #live(): Entry[] {
+    const now = this.#now();
+    this.#entries = this.#entries.filter((e) => now - e.receivedAt < FRESH_AFTER_TTL_MS);
+    return this.#entries;
+  }
+
+  tokens(): string[] {
+    return this.#live().map((e) => e.token);
+  }
+
+  absorb(token: string): void {
+    if (typeof token !== "string" || !TOKEN.test(token))
+      throw new HeyError(
+        "usage",
+        "A Fresh-After token is 1 to 512 characters of [A-Za-z0-9._-]",
+        0,
+        false,
+        "",
+        "Absorb the whole value of a response's Fresh-After header, unchanged",
+      );
+    this.capture(token);
+  }
+
+  clear(): void {
+    this.#entries = [];
+  }
+
+  /**
+   * Adds a response's token: drops any equal entry, adds it as the newest, and keeps the newest
+   * four. A newer token never replaces an older one: a token names only the writes its minting
+   * primary had made, so after a failover it need not cover a write an older token names.
+   */
+  capture(token: string): void {
+    this.#entries = this.#live().filter((e) => e.token !== token);
+    this.#entries.push({ token, receivedAt: this.#now() });
+    while (this.#entries.length > FRESH_AFTER_MAX_TOKENS) this.#entries.shift();
+  }
+
+  /** The live tokens a read carries, oldest first, the oldest left off until they fit 2,048 bytes. */
+  outgoing(): string | undefined {
+    let selected = this.#live();
+    // Tokens are ASCII, so a character is a byte.
+    while (selected.length > 0 && selected.map((e) => e.token).join(SEPARATOR).length > FRESH_AFTER_MAX_HEADER_BYTES)
+      selected = selected.slice(1);
+    return selected.length === 0 ? undefined : selected.map((e) => e.token).join(SEPARATOR);
+  }
+}
+
+/** What a client knows about its API origin's handling of `Idempotency-Key`. */
+export type IdempotencySupport = "unknown" | "honoured" | "not-honoured";
+
+/** A client's jar and its API origin's key support, shared with every client derived from it. */
+export class Consistency {
+  readonly jar: TokenJar;
+  support: IdempotencySupport = "unknown";
+  constructor(now?: () => number) {
+    this.jar = new TokenJar(now);
+  }
+
+  /**
+   * Sets `Fresh-After` and `Cache-Control: no-cache` on a GET or HEAD to the API when the jar
+   * holds a live token and the mode is not omit.
+   */
+  begin(headers: Headers, method: string, mode: FreshnessMode): void {
+    const outgoing = (method === "GET" || method === "HEAD") && mode !== "omit" ? this.jar.outgoing() : undefined;
+    if (!outgoing) return;
+    headers.set("Fresh-After", outgoing);
+    headers.set("Cache-Control", "no-cache");
+  }
+
+  /** Reads one response's `Idempotency-Key-Honored`: `?1` at any status honours; a 2xx without it does not. */
+  observe(response: Response): void {
+    if (response.headers.get("Idempotency-Key-Honored")?.trim() === "?1") this.support = "honoured";
+    else if (response.status >= 200 && response.status < 300) this.support = "not-honoured";
+  }
+
+  /**
+   * Reads one response from the API origin, whatever its method and status, before anything
+   * decodes it: key support and its token.
+   */
+  end(response: Response): void {
+    this.observe(response);
+    const token = response.headers.get("Fresh-After");
+    if (token !== null && TOKEN.test(token)) this.jar.capture(token);
+  }
+}
+
+/** Whether a caller's `Idempotency-Key` can be sent as given: 1 to 257 characters, each 0x20–0x7E. */
+export function isCarriableIdempotencyKey(value: unknown): value is string {
+  return typeof value === "string" && /^[\x20-\x7E]{1,257}$/.test(value);
+}
+
+/**
+ * A new key: a lowercase version 7 UUID (RFC 9562) between double quotes, a structured-field
+ * string. Its first 48 bits are `now` in Unix milliseconds, then the version (7), 12 random
+ * bits, the variant (10) and 62 more random bits.
+ */
+export function mintIdempotencyKey(
+  now: number = Date.now(),
+  random: (bytes: Uint8Array<ArrayBuffer>) => void = (bytes) => {
+    crypto.getRandomValues(bytes);
+  },
+): string {
+  const bytes = new Uint8Array(16);
+  random(bytes.subarray(6));
+  let ms = Math.max(0, Math.floor(now));
+  for (let i = 5; i >= 0; i--) {
+    bytes[i] = ms % 256;
+    ms = Math.floor(ms / 256);
+  }
+  bytes[6] = (bytes[6]! & 0x0f) | 0x70;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `"${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}"`;
+}
+
+/** The top-level `code` of an error body, which names an idempotency refusal. */
+export function refusalCode(body: unknown): string | undefined {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return undefined;
+  const code = (body as Record<string, unknown>).code;
+  return typeof code === "string" ? code : undefined;
+}
+
+/** Whether a status and code say HEY cannot report what became of the key's first attempt. */
+export function isOutcomeUnknownRefusal(status: number, code: string | undefined): boolean {
+  return (
+    (status === 409 && (code === "idempotency_outcome_unknown" || code === "idempotency_unreplayable")) ||
+    (status === 410 && code === "idempotency_key_expired")
+  );
+}
+
+/** Codes Node's fetch gives a failure to connect: the request was never sent. */
+const NOT_SENT = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EAI_NONAME",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+/**
+ * Whether a transport failure happened once the request may have been sent: anything but a
+ * failure to connect, which Node's fetch names in its cause's `code`. A platform that names
+ * neither counts as sent.
+ */
+export function mayHaveBeenSent(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current instanceof Error; depth++) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === "string" && NOT_SENT.has(code)) return false;
+    current = current.cause;
+  }
+  return true;
+}
+
+/**
+ * `error`, which ended a keyed create once a request for it went out, as that create reports
+ * it: carrying `key`, the key the last request carried (none once the server refused it),
+ * unless it already carries one, and not retryable when it is a network error. A copy when
+ * anything changes, never the error changed in place: a fetch, a credential provider or a
+ * shared refresh may hand the same error to many calls. The one place a key or retryability
+ * is set on an error that already exists.
+ */
+export function withIdempotencyKey(error: HeyError, key: string | undefined): HeyError {
+  const carried = error.idempotencyKey ?? key;
+  const retryable = error.code === "network" ? false : error.retryable;
+  if (carried === error.idempotencyKey && retryable === error.retryable) return error;
+  return new HeyError(
+    error.code,
+    error.message,
+    error.httpStatus,
+    retryable,
+    error.requestId,
+    error.hint,
+    { cause: error.cause },
+    error.fieldErrors,
+    error.oauthError,
+    error.location,
+    carried,
+  );
+}

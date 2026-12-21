@@ -152,7 +152,7 @@ class AttachmentsService(client: HeyClient) : GeneratedAttachmentsService(client
         val reservation = client.operation(Routes.CREATE_DIRECT_UPLOAD, emptyList())
         reservation.json(body)
         reservation.quiet()
-        return client.asOperation(reservation.info) {
+        return client.asOperation(reservation) {
             val upload = reserved(client.send<DirectUpload>(reservation))
             // Within the operation, so its hooks hear the failure the caller gets.
             try {

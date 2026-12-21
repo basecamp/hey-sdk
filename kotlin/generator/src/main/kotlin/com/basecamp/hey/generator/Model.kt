@@ -118,6 +118,11 @@ class Operation(
     val unsigned: Boolean,
     /** Follows no redirect: a 3xx is the answer, an error with its status (`x-hey-no-redirect`). */
     val noRedirect: Boolean,
+    /**
+     * The call can reach people outside the mailbox (`open_world` in `behavior-model.json`):
+     * it carries an `Idempotency-Key` but is never resent under it, nor probed for.
+     */
+    val openWorld: Boolean,
     val pagination: Pagination,
     val pageParameter: String?,
     val retry: Retry,
@@ -327,6 +332,10 @@ private fun buildServices(openapi: JsonObject, behavior: JsonObject, naming: Nam
                 lenientSuccess = "x-hey-lenient-success" in operationObject,
                 unsigned = "x-hey-unsigned" in operationObject,
                 noRedirect = "x-hey-no-redirect" in operationObject,
+                // Never defaulted: an operation read as closed-world when the model left it out
+                // would be resent where HEY's rule says it never may be.
+                openWorld = semantics["open_world"]?.let { (it as? JsonPrimitive)?.booleanOrNull }
+                    ?: throw GeneratorException("$id has no open_world in behavior-model.json"),
                 pagination = pagination(semantics),
                 pageParameter = semantics.obj("pagination")?.string("pageParameter"),
                 retry = retry(semantics),

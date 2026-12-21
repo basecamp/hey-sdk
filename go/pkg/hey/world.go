@@ -146,7 +146,7 @@ func (s *WorldService) Lists(ctx context.Context) (result []generated.WorldListS
 			return err
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the lists", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the lists", resp.StatusCode())))
 		}
 		result = resp.JSON200.Lists
 		return nil
@@ -171,7 +171,7 @@ func (s *WorldService) List(ctx context.Context, listID, page string) (result *W
 			return err
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the list", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the list", resp.StatusCode())))
 		}
 		result = &WorldListPage{
 			List:     resp.JSON200.List,
@@ -196,7 +196,7 @@ func (s *WorldService) Post(ctx context.Context, token string) (result *generate
 			return err
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the post", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the post", resp.StatusCode())))
 		}
 		result = &resp.JSON200.Post
 		return nil
@@ -216,7 +216,7 @@ func (s *WorldService) PostForEditing(ctx context.Context, token string) (result
 			return err
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the post", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the post", resp.StatusCode())))
 		}
 		result = &resp.JSON200.Post
 		return nil

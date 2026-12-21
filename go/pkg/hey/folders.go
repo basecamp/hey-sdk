@@ -82,7 +82,7 @@ func (s *FoldersService) Create(ctx context.Context, name string) (result *gener
 		var folder generated.Folder
 		status := resp.StatusCode()
 		if (status != http.StatusCreated && status != http.StatusOK) || json.Unmarshal(resp.Body, &folder) != nil || folder.Id == 0 {
-			return ErrAPI(status, fmt.Sprintf("HEY answered HTTP %d without the label", status))
+			return answerError(resp.HTTPResponse, ErrAPI(status, fmt.Sprintf("HEY answered HTTP %d without the label", status)))
 		}
 		result = &folder
 		return nil

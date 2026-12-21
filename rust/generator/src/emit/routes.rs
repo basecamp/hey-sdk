@@ -27,6 +27,19 @@ pub(crate) fn render(model: &Model) -> String {
     for operation in &operations {
         writeln!(out, "    &{},", constant_name(&operation.id)).unwrap();
     }
+    out.push_str("];\n\n");
+
+    out.push_str(
+        "/// The operations whose effect reaches beyond HEY (`open_world` in behavior-model.json).\n",
+    );
+    out.push_str(
+        "/// A keyed retry never resends one, and no probe goes out for one: an internal set,\n",
+    );
+    out.push_str("/// read by route id, not part of the public `Route`.\n");
+    out.push_str("pub(crate) static OPEN_WORLD: &[&str] = &[\n");
+    for operation in operations.iter().filter(|operation| operation.open_world) {
+        writeln!(out, "    \"{}\",", operation.id).unwrap();
+    }
     out.push_str("];\n");
     out
 }

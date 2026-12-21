@@ -24,7 +24,7 @@ func (s *BoxesService) GetGlance(ctx context.Context, boxID int64) (result *gene
 			return cerr
 		}
 		if resp.JSON200 == nil {
-			return ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the glance", resp.StatusCode()))
+			return answerError(resp.HTTPResponse, ErrAPI(resp.StatusCode(), fmt.Sprintf("HEY answered HTTP %d without the glance", resp.StatusCode())))
 		}
 		result = resp.JSON200
 		return nil

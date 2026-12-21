@@ -12,6 +12,10 @@ private let retryableStatuses = [429, 500, 502, 503, 504]
 private let accountFilterParameter = "filtered_account_id"
 private let maxRedirects = 10
 private let redirectStatuses: Set<Int> = [301, 302, 303, 307, 308]
+/// The read-your-writes token, on a response and, as the live tokens joined, on a read.
+let freshAfterHeader = "Fresh-After"
+/// What HEY says of a tokened read: `fresh` or `stale`.
+let freshnessHeader = "Freshness"
 
 /// The longest `Retry-After` the client waits out, in seconds (basecamp-sdk SPEC §6
 /// `RETRY_AFTER_CEILING_SECONDS`). A longer one is not slept and the request is not resent: the
@@ -51,6 +55,10 @@ public final class HeyClient: Sendable {
 
     /// The hooks this client reports to.
     public var hooks: any HeyHooks { shared.hooks }
+
+    /// The client's read-your-writes tokens, shared by every client derived from it: for traffic
+    /// the SDK does not send (``FreshAfterJar``).
+    public var freshAfter: FreshAfterJar { shared.freshAfter }
 
     /// A client that signs every request with a fixed access token.
     public convenience init(
@@ -351,8 +359,44 @@ public final class HeyClient: Sendable {
 
     private func dispatch(_ operation: HeyOperation) async throws -> Response {
         let url = urlFor(operation)
-        let answered = try await attempt(operation, url)
-        let outcome = Result { try finish(operation, answered) }
+        // A create's key is chosen once per call, immediately before its first attempt and
+        // outside the retry and refresh loops, so every attempt carries the same one.
+        // A caller's key is checked only where it would be sent: every other call ignores it.
+        var key: CallKey?
+        if operation.isKeyedCreate {
+            if let callerKey = operation.callerKey { try IdempotencyKey.validate(callerKey) }
+            key = operation.callerKey.map { CallKey(value: $0, minted: false) } ?? CallKey(value: IdempotencyKey.mint(), minted: true)
+        }
+        // The one record of what this call has sent, kept by the call across every attempt and
+        // the keyless resend, and the one place a create's failure is decided from it
+        // (docs/write-consistency.md, "The key on other errors"). Nothing below decides it.
+        var record = CreateRecord()
+        do {
+            return try await exchange(operation, url, key: key, record: &record)
+        } catch {
+            throw operation.isKeyedCreate ? record.decided(error) : error
+        }
+    }
+
+    /// Sends the operation through its attempts, and a refused minted key's one resend without it,
+    /// noting in `record` each request handed to the transport and the key it carried.
+    private func exchange(_ operation: HeyOperation, _ url: URL, key: CallKey?, record: inout CreateRecord) async throws -> Response {
+        var answered = try await attempt(operation, url, key: key, record: &record)
+        // A server that refuses keys gets the create once more without the one the SDK minted: a
+        // new request, never retried. A caller's key is the caller's to drop, and an open-world
+        // create, which can reach people outside the mailbox, is never sent again.
+        if key?.minted == true, !isOpenWorld(operation), answered.received.status == 400,
+           IdempotencyKey.errorCode(answered.received.body) == IdempotencyKey.unsupported
+        {
+            let refusal = HeyError.fromResponse(
+                status: 400, method: operation.method, headers: answered.received.headers, body: answered.received.body)
+            shared.hooks.onRequestEnd(answered.info, result: RequestResult(statusCode: 400, duration: answered.duration, error: refusal))
+            var once = operation
+            once.skipsRetry = true
+            record.dropKey()
+            answered = try await attempt(once, url, key: nil, record: &record)
+        }
+        let outcome = Result { try finish(operation, answered, key: record.key) }
         let fromCache = (try? outcome.get())?.fromCache ?? false
         var error: (any Error)?
         if case let .failure(failure) = outcome { error = failure }
@@ -367,7 +411,7 @@ public final class HeyClient: Sendable {
     /// client's settings alone. Whatever the policy, an operation that is not idempotent is sent
     /// once, and so is everything when retries are off or the call asked for none
     /// (``RequestOptions/noRetry``).
-    private func budget(_ operation: HeyOperation) -> Budget {
+    private func budget(_ operation: HeyOperation, keyed: Bool) -> Budget {
         let config = shared.config
         // One send plus the retries, without wrapping when the retries are as many as an Int holds.
         let ceiling = config.maxRetries == Int.max ? Int.max : config.maxRetries + 1
@@ -388,7 +432,9 @@ public final class HeyClient: Sendable {
             delay = config.baseRetryDelay ?? defaultBaseDelay
         }
         return Budget(
-            attempts: operation.idempotent && config.enableRetry && !operation.skipsRetry ? attempts : 1,
+            // A keyed create is budgeted as its route's policy says; each resend still waits on its
+            // origin honouring keys (`resendsKeyed`).
+            attempts: (operation.idempotent || keyed) && config.enableRetry && !operation.skipsRetry ? attempts : 1,
             retryOn: retryOn,
             delay: min(delay, config.maxRetryDelay))
     }
@@ -438,16 +484,30 @@ public final class HeyClient: Sendable {
         var leftOrigin = false
     }
 
+    /// Whether the operation's route can reach people outside the mailbox: such a write is sent
+    /// once, whatever answer comes back.
+    private func isOpenWorld(_ operation: HeyOperation) -> Bool {
+        operation.route.map { Routes.openWorld.contains($0.id) } ?? false
+    }
+
     /// The auth strategy failed to sign a hop; the failure is passed on as the strategy threw it.
     private struct Unsigned: Error {
         let failure: any Error
     }
 
     /// Sends the operation as many times as its retry budget and HEY's answers call for, and hands
-    /// back the answer it stopped on.
-    private func attempt(_ operation: HeyOperation, _ url: URL) async throws -> Answered {
+    /// back the answer it stopped on. Each request is noted in `record` as it is handed to the
+    /// transport; what a failure means for the create is the call's to decide (`dispatch`), not this.
+    private func attempt(_ operation: HeyOperation, _ url: URL, key: CallKey?, record: inout CreateRecord) async throws -> Answered {
         let hooks = shared.hooks
-        let budget = budget(operation)
+        let keyed = key != nil
+        let budget = budget(operation, keyed: keyed)
+        let openWorld = isOpenWorld(operation)
+        // A keyed create is resent only to an origin that has said it honours keys, and never when
+        // it can reach people outside the mailbox. Read at each decision: the answer before it may
+        // have just said so.
+        let resendsKeyed = { [shared] in !keyed || (!openWorld && shared.idempotency.state == .honoured) }
+        var probed = false
         var attempts = budget.attempts
         var attempt = 1
         var delay = budget.delay
@@ -455,7 +515,7 @@ public final class HeyClient: Sendable {
         var cached: (key: String, entry: CachedResponse)?
 
         while true {
-            let prepared = try await prepare(operation, url, cached)
+            let prepared = try await prepare(operation, url, cached, key: key?.value)
             cached = prepared.cached
             // A URL that authenticates itself carries its signature in the open, so the hooks hear
             // its origin and nothing more.
@@ -466,6 +526,8 @@ public final class HeyClient: Sendable {
             hooks.onRequestStart(info)
             let started = shared.clock()
             let received: Received
+            // Handed to the transport: gone out, as far as the record knows, under this key.
+            record.record(key: key?.value)
             do {
                 received = try await transmit(operation, url, prepared)
             } catch let unsigned as Unsigned {
@@ -486,7 +548,16 @@ public final class HeyClient: Sendable {
                     ? networkFailure(error, requested: requestedURL(operation, url), retryable: false)
                     : (error as? HeyError) ?? networkFailure(error, requested: requestedURL(operation, url))
                 hooks.onRequestEnd(info, result: RequestResult(statusCode: 0, duration: shared.clock() - started, error: failure))
-                if failure.isRetryable, attempt < attempts {
+                // A keyed create's lost answer, while its origin's support is unknown, earns one
+                // probe when an honoured origin would have resent it: if the probe says keys are
+                // honoured, the create is resent under the same key.
+                if keyed, !probed, !openWorld, failure.isRetryable, attempt < attempts,
+                   shared.idempotency.state == .unknown, IdempotencyKey.isAmbiguous(error), !Task.isCancelled
+                {
+                    probed = true
+                    await probeIdempotencySupport()
+                }
+                if failure.isRetryable, attempt < attempts, resendsKeyed() {
                     let wait = waitFor(delay)
                     hooks.onRetry(info, attempt: attempt + 1, error: failure, delay: wait)
                     try await shared.sleep(wait)
@@ -499,7 +570,10 @@ public final class HeyClient: Sendable {
             let duration = shared.clock() - started
 
             let status = received.status
-            let retryable = budget.retryOn.contains(status)
+            // A keyed create HEY is still running under its key is retried like a 503, its
+            // Retry-After honoured; any other 409 is final.
+            let inProgress = keyed && status == 409 && IdempotencyKey.errorCode(received.body) == IdempotencyKey.inProgress
+            let retryable = (budget.retryOn.contains(status) || inProgress) && resendsKeyed()
             // A 401 from a hop that carried no credentials rejected none of HEY's: there is nothing
             // to refresh, and nothing a resend would change.
             if status == 401, received.authenticated, !refreshed {
@@ -741,7 +815,9 @@ public final class HeyClient: Sendable {
 
     /// Builds the request for one attempt, and looks the response cache up the first time it is
     /// asked for a key.
-    private func prepare(_ operation: HeyOperation, _ url: URL, _ previous: (key: String, entry: CachedResponse)?) async throws -> Prepared {
+    private func prepare(
+        _ operation: HeyOperation, _ url: URL, _ previous: (key: String, entry: CachedResponse)?, key: String?
+    ) async throws -> Prepared {
         var request = HTTPRequest(method: operation.method.rawValue, url: url)
         request.storageHop = operation.storageHop
         request.bodySink = operation.bodySink
@@ -773,7 +849,30 @@ public final class HeyClient: Sendable {
         if let etag = cached?.entry.etag, !etag.isEmpty {
             request.headers.set("If-None-Match", etag)
         }
+        // The read-your-writes tokens ride on a read to HEY's origin, after the signing so they
+        // never partition the cache: the cache still revalidates and stores a tokened read.
+        if carriesTokens(operation, url) { attachTokens(&request, hop: false) }
+        if let key { request.headers.set(IdempotencyKey.header, key) }
         return Prepared(request: request, cached: cached, credentials: credentials, signedUnder: signedUnder)
+    }
+
+    /// Whether a request to `url` carries the jar's tokens: a read of HEY's own origin, unless it
+    /// omits them or carries its own signature.
+    private func carriesTokens(_ operation: HeyOperation, _ url: URL) -> Bool {
+        operation.method == .get && operation.freshness != .omit && !operation.carriesItsSignature
+            && isSameOrigin(url, shared.baseURL)
+    }
+
+    /// Sets the jar's live tokens on the request, with the `no-cache` that rides with them, as the
+    /// jar holds them now. With none live, a hop takes off those it copied from the request before it.
+    private func attachTokens(_ request: inout HTTPRequest, hop: Bool) {
+        if let tokens = shared.freshAfter.requestHeader() {
+            request.headers.set(freshAfterHeader, tokens)
+            request.headers.set("Cache-Control", "no-cache")
+        } else if hop, request.headers[freshAfterHeader] != nil {
+            request.headers.remove(freshAfterHeader)
+            request.headers.remove("Cache-Control")
+        }
     }
 
     private func lookUp(_ cache: any ResponseCache, _ key: String) -> (key: String, entry: CachedResponse) {
@@ -855,6 +954,7 @@ public final class HeyClient: Sendable {
                 }
                 return limitFor(status)
             }
+            settle(operation, response, from: from)
             // A hop from https down to plain http is never taken, on any hop of the chain: a 307 or
             // 308 would resend the body in the clear. Nor is one to a URL carrying a userinfo, on
             // any origin: it would go out as credentials, and be rendered wherever the URL is. The
@@ -891,6 +991,9 @@ public final class HeyClient: Sendable {
                         throw Unsigned(failure: error)
                     }
                 }
+                // A hop that stays on HEY's origin carries the jar's tokens as they are now, not as
+                // the request before it did: the answer it left may have brought one.
+                if !leftOrigin, carriesTokens(operation, next) { attachTokens(&request, hop: true) }
                 url = next
                 hops += 1
                 continue
@@ -984,10 +1087,13 @@ public final class HeyClient: Sendable {
 
     // MARK: - Finishing
 
-    private func finish(_ operation: HeyOperation, _ answered: Answered) throws -> Response {
+    private func finish(_ operation: HeyOperation, _ answered: Answered, key: String?) throws -> Response {
         let received = answered.received
         let status = received.status
         let headers = received.headers
+        // A read HEY answered from data that does not reflect the tokens it carried is returned but
+        // never stored, and what the cache already held stays: HEY marks it no-store besides.
+        let stale = headers.single(freshnessHeader) == "stale"
         if status == 304 {
             guard let (key, entry) = answered.cached, !entry.etag.isEmpty else {
                 throw HeyError.api(message: "304 received but no cached response available", httpStatus: 304, retryable: false, detail: ErrorDetail())
@@ -996,7 +1102,7 @@ public final class HeyClient: Sendable {
             // carried, and the entry keeps that update: a validator or cursor HEY moved is what the
             // next read goes out with, and a no-store on the 304 ends the entry.
             let merged = entry.headersUpdated(by: headers)
-            if let cache = shared.cache {
+            if let cache = shared.cache, !stale {
                 if forbidsStoring(merged) {
                     cache.invalidate(key)
                 } else {
@@ -1005,6 +1111,7 @@ public final class HeyClient: Sendable {
                         headers: storableHeaders(merged, answered.credentialNames)))
                 }
             }
+            try confirmFresh(operation, received, status: 200)
             return Response(status: 200, headers: merged, body: entry.body, url: received.url, fromCache: true, empty: false)
         }
         // A form write that declared its success takes nothing else for one: any other 2xx, 302 or
@@ -1030,7 +1137,7 @@ public final class HeyClient: Sendable {
         }
         let body = received.body
         if (200...299).contains(status) {
-            if let key = answered.cached?.key, let cache = shared.cache {
+            if let key = answered.cached?.key, let cache = shared.cache, !stale {
                 let etag = headers["ETag"]
                 if forbidsStoring(headers) {
                     // An answer HEY says not to keep is not kept, and neither is what it replaced.
@@ -1044,6 +1151,7 @@ public final class HeyClient: Sendable {
                     cache.invalidate(key)
                 }
             }
+            try confirmFresh(operation, received, status: status)
             // A success the route lists as empty (a 204 for a day with no journal entry) is "nothing
             // there": its body went unread, and the entry it replaced is gone.
             return Response(
@@ -1051,6 +1159,9 @@ public final class HeyClient: Sendable {
                 empty: operation.emptyOn.contains(status), bodyError: bodyError)
         }
         if operation.emptyOn.contains(status) || (operation.capturesRedirects && formAnswerStatuses.contains(status)) {
+            // A status the route answers as empty (GetOngoingTimeTrack's 404) is a success, and a
+            // `require` read needs it confirmed as much as any 2xx.
+            try confirmFresh(operation, received, status: status)
             return Response(status: status, headers: headers, body: body, url: received.url, fromCache: false, empty: true)
         }
         if operation.capturesRedirects, redirectStatuses.contains(status) {
@@ -1073,10 +1184,52 @@ public final class HeyClient: Sendable {
                 message: "\(operation.label) answered \(status): a write's redirect is its answer, never followed",
                 httpStatus: status, retryable: false, detail: ErrorDetail(requestId: headers["X-Request-Id"]))
         }
+        // A keyed create HEY could not tell the outcome of: an earlier attempt under its key may or
+        // may not have created it.
+        if let key, let unknown = IdempotencyKey.outcomeUnknown(status: status, headers: headers, body: body, key: key) {
+            throw unknown
+        }
         // A storage service's refusal, or a hop's, is a document of its own, and one that echoes the
         // signature it refused would carry it into the error: its status says it all.
         let answeredByHEY = !operation.carriesItsSignature && !received.redirected
         throw HeyError.fromResponse(status: status, method: operation.method, headers: headers, body: answeredByHEY ? body : Data())
+    }
+
+    // MARK: - Write consistency
+
+    /// Reads one hop's answer, whatever its status, before anything decodes or maps it: captures
+    /// its read-your-writes token and notes what it says about `Idempotency-Key` support. Only an
+    /// answer from HEY's own origin counts; the probe's counts for support alone.
+    private func settle(_ operation: HeyOperation, _ response: HTTPResponse, from url: URL) {
+        guard isSameOrigin(url, shared.baseURL), !operation.carriesItsSignature else { return }
+        shared.idempotency.observe(status: response.status, honored: response.headers.single(IdempotencyKey.honoredHeader))
+        guard !operation.isProbe else { return }
+        shared.freshAfter.capture(response.headers.single(freshAfterHeader))
+    }
+
+    /// Fails a ``FreshnessMode/require`` read whose success HEY did not mark `Freshness: fresh`. An
+    /// answer from anywhere but HEY's origin speaks for nothing the tokens name.
+    private func confirmFresh(_ operation: HeyOperation, _ received: Received, status: Int) throws {
+        guard operation.method == .get, operation.freshness == .require else { return }
+        let said = isSameOrigin(received.url, shared.baseURL) ? received.headers.single(freshnessHeader) : nil
+        switch said {
+        case "fresh": return
+        case "stale": throw NotConfirmedError(freshness: .stale, httpStatus: status)
+        default: throw NotConfirmedError(freshness: .unknown, httpStatus: status)
+        }
+    }
+
+    /// The one probe a keyed create's lost answer earns while its origin's support is unknown:
+    /// `GetIdentity` through this client, with no key, no tokens and no cache, sent once. Only what
+    /// its answer says about support counts; its body, its status and any failure are dropped.
+    private func probeIdempotencySupport() async {
+        guard var probe = try? operation(Routes.getIdentity, []) else { return }
+        probe.quiet()
+        probe.isProbe = true
+        probe.freshness = .omit
+        probe.skipsCache = true
+        probe.skipsRetry = true
+        _ = try? await dispatch(probe)
     }
 
     private func waitFor(_ delay: Duration) -> Duration {
@@ -1189,6 +1342,12 @@ final class Shared: Sendable {
     let clock: @Sendable () -> Duration
     let sleeper: @Sendable (Duration) async throws -> Void
 
+    /// The read-your-writes tokens every client derived from this root shares.
+    let freshAfter: FreshAfterJar
+
+    /// What every client derived from this root knows about its origin's `Idempotency-Key` support.
+    let idempotency = IdempotencySupport()
+
     /// Signing and refreshing go one at a time, and never together. Held for a refresh's whole run.
     let refreshing = AsyncMutex()
 
@@ -1232,6 +1391,7 @@ final class Shared: Sendable {
         self.hooks = hooks
         self.clock = clock
         self.sleeper = sleeper
+        self.freshAfter = FreshAfterJar(clock: clock)
     }
 
     var isClosed: Bool { refreshState.withLock { $0.closed } }
@@ -1356,7 +1516,12 @@ private func forbidsStoring(_ headers: HTTPHeaders) -> Bool {
 /// The headers a cache entry keeps beside the body: everything HEY sent that is not a credential —
 /// the usual suspects, and whatever the strategy signs with, should HEY echo it.
 private func storableHeaders(_ headers: HTTPHeaders, _ credentialNames: Set<String>) -> HTTPHeaders {
-    HTTPHeaders(headers.filter { !isSensitiveHeader($0.name) && !credentialNames.contains($0.name.lowercased()) }.map { ($0.name, $0.value) })
+    // `Freshness` speaks for the read that carried it, never for a later 304 that says nothing.
+    HTTPHeaders(
+        headers.filter {
+            !isSensitiveHeader($0.name) && !credentialNames.contains($0.name.lowercased())
+                && $0.name.caseInsensitiveCompare(freshnessHeader) != .orderedSame
+        }.map { ($0.name, $0.value) })
 }
 
 /// Whether the answer to a request that asked for this is a document the SDK holds whole and goes
