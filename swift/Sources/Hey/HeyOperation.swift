@@ -166,11 +166,13 @@ public struct HeyOperation: Sendable, CustomStringConvertible {
 
     /// Sends this request under `options`: what they take away is taken from it, and what the
     /// operation already left out stays out, so options never add back a cache or a resend the
-    /// request was built without.
+    /// request was built without. A freshness mode other than `.automatic` replaces the one the
+    /// request has; `.automatic`, the default, leaves it, so options applied for something
+    /// else never relax a `.require`.
     public mutating func requestOptions(_ options: RequestOptions) {
         if options.noCache { skipsCache = true }
         if options.noRetry { skipsRetry = true }
-        freshness = options.freshness
+        if options.freshness != .automatic { freshness = options.freshness }
         if let key = options.idempotencyKey { callerKey = key }
     }
 

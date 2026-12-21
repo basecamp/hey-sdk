@@ -216,6 +216,24 @@ final class WriteConsistencyTests: XCTestCase {
         }
     }
 
+    func testOptionsAppliedForSomethingElseKeepARequire() async throws {
+        let hey = mockHey(ok("{}"))
+        let client = try hey.client()
+        var read = client.request(.get, "/somewhere")
+        read.requestOptions(RequestOptions(freshness: .require))
+        read.requestOptions(RequestOptions(noRetry: true))
+        do {
+            try await client.execute(read)
+            XCTFail("an unconfirmed read under .require fails, whatever options came after")
+        } catch let error as NotConfirmedError {
+            XCTAssertEqual(error.freshness, .unknown)
+        }
+        var omitted = client.request(.get, "/somewhere")
+        omitted.requestOptions(RequestOptions(freshness: .require))
+        omitted.requestOptions(RequestOptions(freshness: .omit))
+        XCTAssertEqual(omitted.sentOptions.freshness, .omit, "a mode named outright still replaces it")
+    }
+
     func testTheJarIsSharedWithAnAccountScopedClient() async throws {
         let hey = mockHey(ok(identityJSON), Answer(status: 201, body: habitJSON, headers: [token("v1.scoped")]), ok("[]"))
         let root = try hey.client()
