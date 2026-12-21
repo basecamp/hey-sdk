@@ -300,6 +300,28 @@ impl Response {
         }
     }
 
+    /// The one way a convenience makes an error of an answer it reads itself — a redirect it
+    /// takes as a refusal, an answer that names nothing it can read: `error`, built for this
+    /// call, gains the request id HEY answered with (when it names none) and, when this answers
+    /// a keyed create, the key the create went out with ([`Response::keyed`]). The key is the
+    /// call's, recorded on the answer, so it does not depend on where in the call the error is
+    /// built (docs/write-consistency.md, "The key on other errors"). Only this file reads an
+    /// answer's request id: `only_answer_error_keys_an_answer` holds `src/services` to it.
+    pub(crate) fn answer_error(&self, error: Error) -> Error {
+        let mut error = error;
+        if error.request_id().is_none()
+            && let Some(request_id) = self.header("x-request-id")
+        {
+            error = error.with_request_id(request_id);
+        }
+        self.keyed(error)
+    }
+
+    /// [`Response::answer_error`] for an API error with this answer's status and `message`.
+    pub(crate) fn api_error(&self, message: impl Into<String>) -> Error {
+        self.answer_error(Error::api(self.status.as_u16(), message))
+    }
+
     /// An error reading this answer, carrying the key its create went out with.
     pub(crate) fn keyed(&self, error: Error) -> Error {
         match &self.idempotency_key {

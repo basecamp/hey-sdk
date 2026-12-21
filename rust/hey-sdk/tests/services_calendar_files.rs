@@ -138,14 +138,23 @@ async fn a_calendar_write_redirected_anywhere_else_did_nothing() {
                 .await
                 .unwrap_err(),
         ];
-        for error in errors {
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 3);
+        for (error, request) in errors.iter().zip(&requests) {
             assert_eq!(error.code(), hey_sdk::ErrorCode::Api, "{location}");
             assert_eq!(error.http_status(), Some(303), "{location}");
             assert!(!error.is_retryable(), "{location}");
             assert_eq!(error.request_id(), Some("req-1"), "{location}");
             assert!(error.to_string().contains(says), "{location}: {error}");
+            // Each is a keyed create, and its error names the key it went out with
+            // (`Response::answer_error`).
+            let sent = request
+                .headers
+                .get("idempotency-key")
+                .map(|key| key.to_str().unwrap());
+            assert!(sent.is_some(), "{location}: {}", request.url);
+            assert_eq!(error.idempotency_key(), sent, "{location}: {}", request.url);
         }
-        assert_eq!(server.received_requests().await.unwrap().len(), 3);
     }
 }
 

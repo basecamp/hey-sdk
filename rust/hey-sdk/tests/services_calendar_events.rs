@@ -1209,11 +1209,16 @@ async fn an_rsvp_redirected_anywhere_else_replied_to_nothing() {
         assert!(!error.is_retryable(), "{location}");
         assert_eq!(error.request_id(), Some("req-1"), "{location}");
         assert!(error.to_string().contains(says), "{location}: {error}");
-        assert_eq!(
-            server.received_requests().await.unwrap().len(),
-            1,
-            "{location}"
-        );
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 1, "{location}");
+        // The reply is a keyed create, and its error names the key it went out with
+        // (`Response::answer_error`).
+        let sent = requests[0]
+            .headers
+            .get("idempotency-key")
+            .map(|key| key.to_str().unwrap());
+        assert!(sent.is_some(), "{location}");
+        assert_eq!(error.idempotency_key(), sent, "{location}");
     }
 }
 
